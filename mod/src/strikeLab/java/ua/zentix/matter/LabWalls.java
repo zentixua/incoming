@@ -1,0 +1,95 @@
+package ua.zentix.matter;
+
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
+import org.lwjgl.system.MemoryUtil;
+import ua.zentix.blast.client.LandBlast;
+import ua.zentix.blast.client.Shot;
+import ua.zentix.blast.client.Soil;
+import ua.zentix.matter.source.Dust;
+import ua.zentix.matter.source.MatterSource;
+import ua.zentix.scene.Scene;
+
+import java.io.File;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
+ * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}; {@code limit=} share of all matter that may be outside.
+ */
+final class LabWalls {
+    private LabWalls() {}
+
+    private static final Map<Dust, Scene.Lies> GROUNDS = Map.of(Dust.EARTH, Scene.Lies.LOOSE, Dust.GREY, Scene.Lies.SETTLED);
+
+    private static int i(Map<String, String> s, String k, int or) { return Math.round(LabScenes.f(s, k, or)); }
+
+    static void run(File out, Map<String, String> set) throws Exception {
+        String place = set.getOrDefault("place", "cave"); int rock = i(set, "rock", 4), size = i(set, "size", 5), hole = i(set, "hole", 0), tnt = i(set, "tnt", 1), high = Math.min(size, 12), g = i(set, "deep", 0);
+        float coarse = LabScenes.f(set, "coarse", 1), eye = LabScenes.f(set, "eye", 30), end = LabScenes.f(set, "end", 6), limit = LabScenes.f(set, "limit", -1);
+        int half = 96; LabWorld w = new LabWorld(-half, -half, 2 * half, 2 * half, -64, 32); w.ground = Dust.EARTH; w.walls = Dust.GREY; w.box(-half, -64, -half, half, 32, half, 0); w.box(-half, -64, -half, half, g, half, 1);
+        // the room's low corner and floor; its opening
+        int x0 = -size / 2, z0 = -size / 2, floor, hx = x0 + (size - hole) / 2, hz = z0 + (size - hole) / 2;
+        if (place.equals("house")) { floor = g; w.box(x0 - rock, g, z0 - rock, x0 + size + rock, g + high + rock, z0 + size + rock, 2); if (hole > 0) w.box(x0 + size, g + 1, hz, x0 + size + rock, g + 1 + hole, hz + hole, 0); }
+        else {
+            floor = g - rock - high;
+            if (hole > 0 && place.equals("cave")) w.box(hx, g - rock, hz, hx + hole, g, hz + hole, 0);
+            // a level passage, then a shaft to the sky
+            if (hole > 0 && place.equals("tunnel")) { w.box(x0 + size, floor, hz, x0 + size + 24, floor + hole, hz + hole, 0); w.box(x0 + size + 24 - hole, floor, hz, x0 + size + 24, g, hz + hole, 0); }
+            if (hole > 0 && place.equals("stairs")) for (int s = 0; floor + s < g; s++) w.box(x0 + size + s, floor + s, hz, x0 + size + s + 1, floor + s + hole + 1, hz + hole, 0);
+        }
+        w.box(x0, floor, z0, x0 + size, floor + high, z0 + size, 0); if (hole > 0 && place.equals("cave")) w.box(hx, g - rock, hz, hx + hole, g, hz + hole, 0);
+        MatterLab lab = new MatterLab(w, i(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; LabPlay play = new LabPlay(lab, new Vec3(0, g + 3, -eye)); play.air.windX = 2; play.air.windZ = 1; MatterSettings m = play.air.settings;
+        play.air.settings = new MatterSettings(m.bricks(), coarse > 1 ? 1 : m.few(), m.angle() * coarse, m.budget());
+        double kg = Math.min(19.2 * tnt, 1e6), h = .5, dug = .325 * Math.cbrt(kg); Vec3 at = new Vec3(x0 + size / 2. + .1, floor + h, z0 + size / 2. + .1);
+        MatterSource source = LandBlast.of(Shot.bare(kg, Shot.TNT), new LandBlast.Place(new Soil(Dust.GREY, 2300, Soil.CRUSHED, 1, 0, 2650, false), h, dug, Math.PI / 2 * dug * dug * dug, Double.POSITIVE_INFINITY, false, GROUNDS), 5);
+        if (set.containsKey("wave") && i(set, "wave", 1) == 0) source = new MatterSource(source.emitters(), null);
+        play.at(0, sourceAt(play, source, at, floor)); int walls = w.walls(at.x, at.y, at.z);
+        // later the cells grow (grow=s:times), the player walks off (away=s:m) or an opening comes (opens=s:blocks); the blocks of a brick are known so many steps after it is made (late=)
+        if (set.containsKey("grow")) { String[] p = set.get("grow").split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }
+        if (set.containsKey("away")) { String[] p = set.get("away").split(":"); play.at(Double.parseDouble(p[0]), () -> play.eye = new Vec3(0, g + 3, -Double.parseDouble(p[1]))); }
+        if (set.containsKey("back")) play.at(Double.parseDouble(set.get("back")), () -> play.eye = new Vec3(0, g + 3, -eye));
+        if (set.containsKey("opens")) { String[] p = set.get("opens").split(":"); int n = Integer.parseInt(p[1]); play.at(Double.parseDouble(p[0]), () -> { w.box(x0 + (size - n) / 2, floor + high, z0 + (size - n) / 2, x0 + (size + n) / 2, floor + high + rock, z0 + (size + n) / 2, 0); w.changed(2); lab.upload(); }); }
+        w.late = i(set, "late", 0);
+        play.begin(0, 0, 0); int k = 0; double worst = 0, all = 0; float next = 0; String[] shots = set.getOrDefault("shots", "").isEmpty() ? new String[0] : set.get("shots").split(","); int shot = 0;
+        System.out.printf(Locale.ROOT, "walls %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d: %d of %d ways end at a wall%n", place, rock, size, hole, tnt, coarse, eye, g, walls, MatterBlocks.WAYS);
+        int sky = place.equals("house") ? Integer.MIN_VALUE : g; int[] in = {x0 - rock, z0 - rock, x0 + size + rock, z0 + size + rock, g + high + rock};
+        while (play.time() < end - 1e-3) {
+            if (play.step() == 0) break; float t = (float) play.time(); k++;
+            boolean log = t >= next - 1e-3; if (log) {
+                next += t < 1 ? .1f : .5f; double[] s = held(e, w, sky, in); all = Math.max(all, s[0] + s[1] + s[3] + s[4]); worst = Math.max(worst, s[0] + s[1]);
+                System.out.printf(Locale.ROOT, "  t=%.2f outside soot %.3g dust %.3g, in the rock %.3g, inside soot %.3g dust %.3g; given soot %.4g dust %.4g raised %.4g; outside cells to level %.0f, inside %.0f; bricks %s tight %.2f%n", t, s[0], s[1], s[2], s[3], s[4], e.given, e.dust, e.raised, s[5], s[6], java.util.Arrays.toString(e.bricksByLevel()), e.tight());
+            }
+            if (shot < shots.length && t >= Float.parseFloat(shots[shot]) - 1e-3) { shot++; play.lit(1); float mid = floor + high / 2f; lab.shoot(18, g + 12, -26, 0, g + 3, 0, 60); lab.shoot(x0 + .7f, floor + 1.7f, z0 + .7f, x0 + size / 2f, mid, z0 + size / 2f, 90); }
+        }
+        if (shots.length > 0) lab.save(String.format("walls-%s-%d-%d-%d-%d-%.0f", place, rock, size, hole, tnt, coarse), 2);
+        System.out.printf(Locale.ROOT, "RESULT %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d outside at most %.4g of %.4g (%.2f %%)%n", place, rock, size, hole, tnt, coarse, eye, g, worst, all, 100 * worst / Math.max(all, 1e-9));
+        if (limit >= 0 && worst > limit * all) { System.out.println("walls: FAILS"); System.exit(1); }
+    }
+
+    private static Runnable sourceAt(LabPlay play, MatterSource s, Vec3 at, double ground) { return () -> play.matter.add(s, at, ground, 0, 5).sudden(); }
+
+    /**
+     * Matter by where the air of its cell is, m² of soot and fine dust: outside, no air there at all, inside; then the coarsest cells of the first and the last that hold any. A cell's air is that of its larger part.
+     */
+    private static double[] held(MatterEngine e, LabWorld w, int sky, int[] in) {
+        int PAD = MatterEngine.PAD, sx = e.ax * PAD, sy = e.ay * PAD; java.nio.FloatBuffer all = MemoryUtil.memAllocFloat(sx * sy * e.az * PAD * 4); double[] r = new double[7]; r[5] = r[6] = -1;
+        GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, e.m); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all);
+        for (Brick b : e.grid.at) {
+            if (b == null) continue;
+            float s = MatterGrid.ACROSS[b.level], t = MatterGrid.UP[b.level]; double v = (double) s * s * t; int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
+                int k = 4 * (b.slot % e.ax * PAD + 1 + x + sx * (b.slot / e.ax % e.ay * PAD + 1 + y + sy * (b.slot / (e.ax * e.ay) * PAD + 1 + z))); double soot = all.get(k) * v, dust = all.get(k + 1) * v; if (soot + dust <= 0) continue;
+                int[] n = new int[2]; float ax = (b.x * 16 + x) * s, ay = (b.y * 16 + y) * t, az = (b.z * 16 + z) * s;
+                for (int c = (int) Math.floor(ay); c < ay + t; c++) for (int d = (int) Math.floor(az); d < az + s; d++) for (int a = (int) Math.floor(ax); a < ax + s; a++)
+                    if (!w.full(a, c, d)) n[c >= sky && !(sky == Integer.MIN_VALUE && a >= in[0] && d >= in[1] && a < in[2] && d < in[3] && c < in[4]) ? 0 : 1]++;
+                if (n[0] + n[1] == 0) r[2] += soot + dust; else if (n[0] >= n[1]) { r[0] += soot; r[1] += dust; if (soot + dust > 1e-3) r[5] = Math.max(r[5], b.level); } else { r[3] += soot; r[4] += dust; if (soot + dust > 1e-3) r[6] = Math.max(r[6], b.level); }
+            }
+        }
+        MemoryUtil.memFree(all); return r;
+    }
+}
