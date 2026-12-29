@@ -20,6 +20,7 @@ lab joined-ball joined ball=1            # where a ball stood in for it, it fade
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
+lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)

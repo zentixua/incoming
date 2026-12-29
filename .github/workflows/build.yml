@@ -41,3 +41,20 @@ jobs:
           path: |
             mod/**/build/reports/tests/
             mod/**/run/gametest/logs/
+
+  # An evening's haze in the matter engine on the CPU: old smoke leaves the air and the store, and the account of all matter closes (tools/matter_lab/README.md, "hour").
+  smoke:
+    name: Old smoke leaves
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Software renderer
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1
+      - name: An evening's haze, ten quiet minutes, a late blast
+        run: tools/matter_lab/run.sh hour "$RUNNER_TEMP/hour" minutes=0 haze=20 dt=8 finest=5
