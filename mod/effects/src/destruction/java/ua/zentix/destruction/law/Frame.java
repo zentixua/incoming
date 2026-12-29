@@ -2,6 +2,7 @@ package ua.zentix.destruction.law;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -427,6 +428,8 @@ public final class Frame {
     private static final LongOpenHashSet NOTHING = new LongOpenHashSet(0);
     /** For {@link #hangs}, which asks of few places: land goes down this far, and more than so many blocks are never asked what they lie on. */
     private static final int BOTTOM = 128, WIDE = 20_000;
+    /** Less than one in so many of a body that hung in the air is a crumb of it (est.). */
+    private static final int CRUMB = 4;
 
     private interface Looked {
         boolean at(int x, int y, int z);
@@ -455,6 +458,8 @@ public final class Frame {
         private final Cells cells;
         private final Looked firm, not;
         private final LongOpenHashSet held = new LongOpenHashSet(), hangs = new LongOpenHashSet();
+        /** For each place without a hold, of how many it is joined to. */
+        private final Long2IntOpenHashMap sizes = new Long2IntOpenHashMap();
         private LongOpenHashSet way = new LongOpenHashSet();
         private final LongArrayList open = new LongArrayList();
 
@@ -497,6 +502,7 @@ public final class Frame {
                 }
             }
             (stands ? held : hangs).addAll(way);
+            if (!stands) for (long p : way) sizes.put(p, way.size());
             return stands ? null : way;
         }
     }
@@ -538,11 +544,14 @@ public final class Frame {
         return all;
     }
 
-    /** An island hung there though a bridge joined it to the land. */
+    /**
+     * An island hung there though a bridge joined it to the land. Of anything else that hung, what is left of it hangs on, but not a crumb: a chain broken off a floating town was
+     * held by the town.
+     */
     private static boolean hung(LongOpenHashSet part, Ground old, Hold was, Kept kept) {
         for (long p : part) {
             int x = Ground.x(p), y = Ground.y(p), z = Ground.z(p);
-            if (kept.at(x, y, z) && (old.what(x, y, z) == Ground.FLOATS || !was.stands(x, y, z))) return true;
+            if (kept.at(x, y, z) && (old.what(x, y, z) == Ground.FLOATS || !was.stands(x, y, z) && part.size() * CRUMB >= was.sizes.get(p))) return true;
         }
         return false;
     }

@@ -128,8 +128,6 @@ public final class Collapse {
     private int open, steps, ids;
     /** Blocks that left a cell so far, and how many had when it was last asked whether all that is left stands. */
     private int moves, stands;
-    /** What {@link Frame#hangs} found: the next look takes none of it for ground or for what hung before. */
-    private LongOpenHashSet cut = new LongOpenHashSet();
     /** The front has passed, the look at what it did is still to come. */
     private boolean due;
     /** The next steps leave the look for later: it takes long, and what is knocked out is to be told first. */
@@ -385,10 +383,38 @@ public final class Collapse {
         // one that came to lie in this tick is asked in the next
         if (!still() || hangsFresh()) return;
         stands = moves;
-        LongOpenHashSet more = hangs();
-        if (more.isEmpty()) return;
-        cut = more;
-        tore = due = true;
+        drop(hangs());
+    }
+
+    /**
+     * What has no hold at all comes down, that and nothing else: no strength is asked for it, and the building beside it, which may have lost a wall here and a window there,
+     * is not judged anew.
+     */
+    private void drop(LongOpenHashSet places) {
+        if (places.isEmpty()) return;
+        if (why != null) why.accept(places.size() + " blocks have lost their hold and come down");
+        int n = 0;
+        int[] x = new int[places.size()], y = x.clone(), z = x.clone();
+        Stuff[] s = new Stuff[x.length];
+        for (long k : places) {
+            x[n] = keyX(k);
+            y[n] = keyY(k);
+            z[n] = keyZ(k);
+            s[n] = at(x[n], y[n], z[n]);
+            if (frame != null) frame.remove(x[n], y[n], z[n]);
+            n++;
+        }
+        fallen(x, y, z, s, 0, 0);
+    }
+
+    /** Glass that others broke far away, at {@code x, y, z} each, {@code was} stood there: what it alone held comes down. */
+    public void unheld(int[] at, Stuff[] was) {
+        for (int i = 0; i < was.length; i++) {
+            int x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2];
+            if (first.at(x, y, z).form() == Stuff.Form.VOID) stood.put(key(x, y, z), was[i]);
+            if (now.get(x, y, z) == Changed.NONE && at(x, y, z).equals(was[i])) now.put(x, y, z, EMPTY);
+        }
+        if (falls) drop(Frame.hangs(this::at, first, this::kept, at, why));
     }
 
     private LongOpenHashSet hangs() {
@@ -419,8 +445,15 @@ public final class Collapse {
             py.add(y);
             pz.add(z);
         }
-        cut.addAll(Frame.hangs(this::at, first, this::kept, at, why));
-        tore = due = true;
+        LongOpenHashSet more = Frame.hangs(this::at, first, this::kept, at, why);
+        for (long k : more) {
+            pending.putIfAbsent(k, at(keyX(k), keyY(k), keyZ(k)));
+            px.add(keyX(k));
+            py.add(keyY(k));
+            pz.add(keyZ(k));
+        }
+        drop(more);
+        due = true;
     }
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
@@ -500,9 +533,9 @@ public final class Collapse {
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
         boolean asked = asked();
-        if (px.isEmpty() && !asked && cut.isEmpty() && !(tore && frame != null)) return;
+        if (px.isEmpty() && !asked && !(tore && frame != null)) return;
         if (!falls) {
-            cut.clear();
+
             px.clear();
             py.clear();
             pz.clear();
@@ -524,11 +557,6 @@ public final class Collapse {
                 py.add(keyY(k));
                 pz.add(keyZ(k));
             }
-            Frame.each(cut, (x, y, z) -> {
-                px.add(x);
-                py.add(y);
-                pz.add(z);
-            });
             Frame old = frame;
             int n = px.size(), m = old == null ? 0 : old.n;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
@@ -551,8 +579,7 @@ public final class Collapse {
                 public boolean loosened(int x, int y, int z) {
                     return torn.contains(key(x, y, z));
                 }
-            }, sx, sy, sz, c, reach, cut);
-            cut = new LongOpenHashSet();
+            }, sx, sy, sz, c, reach);
             if (why != null) frame.tells();
             if (old != null) frame.inherit(old);
             // rubble that the frame counts as a part now is no loose rubble any more
@@ -589,7 +616,7 @@ public final class Collapse {
             what.merge(s == null ? "weakened" : s.name(), 1, Integer::sum);
             corners(c, px.getInt(i), py.getInt(i), pz.getInt(i));
         }
-        return "an event took " + what + (px.isEmpty() ? "" : box(c)) + (tore ? ", the world or the ground has changed" : "") + (cut.isEmpty() ? "" : ", " + cut.size() + " blocks have lost their hold");
+        return "an event took " + what + (px.isEmpty() ? "" : box(c)) + (tore ? ", the world or the ground has changed" : "");
     }
 
     private static void corners(int[] c, int x, int y, int z) {
@@ -716,19 +743,35 @@ public final class Collapse {
 
     private void fallen(Frame.Loose l) {
         int n = l.nodes().length;
-        int[] b = new int[n], x = new int[n], y = new int[n], z = new int[n], all = new int[n];
+        int[] x = new int[n], y = new int[n], z = new int[n];
+        Stuff[] s = new Stuff[n];
+        for (int k = 0; k < n; k++) {
+            int i = l.nodes()[k];
+            x[k] = frame.x[i];
+            y[k] = frame.y[i];
+            z[k] = frame.z[i];
+            s[k] = frame.stuff[i];
+        }
+        fallen(x, y, z, s, l.tipX(), l.tipZ());
+    }
+
+    /** These leave their cells and fly on as pieces; the arrays are used up. */
+    private void fallen(int[] x, int[] y, int[] z, Stuff[] of, double tipX, double tipZ) {
+        int n = x.length;
+        int[] b = new int[n], all = new int[n];
         int low = Integer.MAX_VALUE, c = 0;
-        for (int i : l.nodes()) {
-            Stuff s = frame.stuff[i];
-            int k = leave(frame.x[i], frame.y[i], frame.z[i], s);
+        for (int i = 0; i < n; i++) {
+            Stuff s = of[i];
+            int k = leave(x[i], y[i], z[i], s);
             if (!s.solid() || s.form() == Stuff.Form.PANE) {
-                crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));
+                crumbs.add(new Crumb(k, x[i] - x0 + .5f, y[i] - y0 + .5f, z[i] - z0 + .5f, 0, 0, 0));
                 continue;
             }
             b[c] = k;
-            x[c] = frame.x[i] - x0;
-            y[c] = frame.y[i] - y0;
-            z[c] = frame.z[i] - z0;
+            // never ahead of what is still to be read
+            x[c] = x[i] - x0;
+            y[c] = y[i] - y0;
+            z[c] = z[i] - z0;
             low = Math.min(low, y[c]);
             all[c] = c++;
         }
@@ -740,11 +783,11 @@ public final class Collapse {
         for (int g = 0; g < parts.count; g++) {
             int[] pick = parts.of(g);
             Vector3f speed = new Vector3f(0, -.2f, 0), spin = lie;
-            if (l.tipX() != 0 || l.tipZ() != 0) {
+            if (tipX != 0 || tipZ != 0) {
                 float w = .16f, my = 0;
                 for (int k : pick) my += y[k];
-                spin = new Vector3f((float) l.tipZ() * w, 0, (float) -l.tipX() * w);
-                speed = new Vector3f((float) l.tipX(), 0, (float) l.tipZ()).mul(w * (my / pick.length - low));
+                spin = new Vector3f((float) tipZ * w, 0, (float) -tipX * w);
+                speed = new Vector3f((float) tipX, 0, (float) tipZ).mul(w * (my / pick.length - low));
             }
             piece(0, b, x, y, z, pick, pick.length, half, 0, 0, 0, new Quaternionf(), speed, spin);
         }
@@ -1092,10 +1135,7 @@ public final class Collapse {
             for (int[] c : f.fell) ends.put(key(c[0], c[1], c[2]), leave(c[0], c[1], c[2], at(c[0], c[1], c[2])));
             if (moves == stands) break;
             stands = moves;
-            cut = hangs();
-            if (cut.isEmpty()) break;
-            tore = true;
-            look();
+            drop(hangs());
         }
         // and no more questions to it
         frame = null;

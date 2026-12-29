@@ -915,6 +915,29 @@ public final class BlastGameTests {
         });
     }
 
+    /** Far glass goes, and with it the bars that only it held. The house whose wall it was is not judged by it: its wide roof stands on its corners as it did. */
+    @GameTest(template = "pad", batch = "glass_bars", timeoutTicks = 2000)
+    public static void barsFallWithFarGlassAndTheHouseStands(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        on = false;
+        BlockPos o = floor(test, 41, 60, Blocks.STONE);
+        BlockPos h = o.offset(0, 0, 52);
+        fill(level, h.offset(-8, 0, -8), h.offset(8, 4, 8), Blocks.GLASS);
+        fill(level, h.offset(-7, 0, -7), h.offset(7, 4, 7), Blocks.AIR);
+        for (int x : new int[]{-8, 8}) for (int z : new int[]{-8, 8}) fill(level, h.offset(x, 0, z), h.offset(x, 4, z), Blocks.STONE_BRICKS);
+        fill(level, h.offset(-8, 5, -8), h.offset(8, 5, 8), Blocks.STONE_BRICKS);
+        fill(level, h.offset(-3, 2, -9), h.offset(3, 2, -9), Blocks.IRON_BARS);
+        long[] when = new long[1];
+        test.runAfterDelay(5, () -> Detonation.of(Vec3.atBottomCenterOf(o), 100, cause()).go(level, a -> when[0] = level.getGameTime()));
+        int[] waited = new int[1];
+        test.succeedWhen(() -> {
+            test.assertTrue(when[0] > 0 && waited[0]++ > 400 && !Destruction.falls(level, h, 60), "still going");
+            int glass = count(level, h.offset(-8, 0, -8), h.offset(8, 4, 8), Blocks.GLASS), bars = count(level, h.offset(-3, 2, -9), h.offset(3, 2, -9), Blocks.IRON_BARS), roof = count(level, h.offset(-8, 5, -8), h.offset(8, 5, 8), Blocks.STONE_BRICKS);
+            System.out.println("LAB bars: " + glass + " glass, " + bars + " bars, " + roof + " of 289 of the roof left");
+            test.assertTrue(glass < 280 && bars == 0 && roof == 289, glass + " glass, " + bars + " bars, " + roof + " of 289 of the roof left");
+        });
+    }
+
     /** Windows far beyond the broken walls: those on the street go, nearest first, not all of them, and not the tank inside a house or the glass of a claim. */
     @GameTest(template = "pad", batch = "glass", timeoutTicks = 2000)
     public static void windowsGoFarAway(GameTestHelper test) {
@@ -934,15 +957,14 @@ public final class BlastGameTests {
         fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
         fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
         fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
-        // lamps on posts with chains between them, and one on an arm with a chain under it
+        // lamps on posts with chains between them, and a pair on an arm with a chain under it: no link touches a post or the arm, not even over an edge
         BlockPos lamps = green.offset(0, 6, 8);
-        for (int k = -7; k <= 7; k += 7) level.setBlock(lamps.offset(k, 0, 0), Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
+        int[][] lamp = {{-8, -6}, {-1, 1}, {6, 7}}, chain = {{-5, 0, -2, 0}, {2, 0, 5, 0}, {6, -4, 6, -1}};
+        for (int[] at : lamp) fill(level, lamps.offset(at[0], 0, 0), lamps.offset(at[1], 0, 0), Blocks.SEA_LANTERN);
         for (int k = -7; k <= 0; k += 7) fill(level, lamps.offset(k, -6, 0), lamps.offset(k, -1, 0), Blocks.STONE_BRICKS);
         fill(level, lamps.offset(10, -6, 0), lamps.offset(10, 0, 0), Blocks.STONE_BRICKS);
         fill(level, lamps.offset(8, 0, 0), lamps.offset(9, 0, 0), Blocks.STONE_BRICKS);
-        fill(level, lamps.offset(-6, 0, 0), lamps.offset(-1, 0, 0), Blocks.CHAIN);
-        fill(level, lamps.offset(1, 0, 0), lamps.offset(6, 0, 0), Blocks.CHAIN);
-        fill(level, lamps.offset(7, -4, 0), lamps.offset(7, -1, 0), Blocks.CHAIN);
+        for (int[] at : chain) fill(level, lamps.offset(at[0], at[1], 0), lamps.offset(at[2], at[3], 0), Blocks.CHAIN);
         // two storeys, each on glass alone
         BlockPos tower = o.offset(0, 0, -34);
         for (int k = 0; k < 2; k++) {
@@ -969,16 +991,14 @@ public final class BlastGameTests {
             told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
             int floors = count(level, tower.offset(-3, 3, -3), tower.offset(3, 3, 3), Blocks.STONE_BRICKS) + count(level, tower.offset(-3, 7, -3), tower.offset(3, 7, 3), Blocks.STONE_BRICKS);
             told.append("tower: ").append(floors).append(" of 98 of its floors up; ");
-            boolean[] lit = new boolean[3];
-            for (int k = 0; k < 3; k++) lit[k] = level.getBlockState(lamps.offset(7 * k - 7, 0, 0)).is(Blocks.SEA_LANTERN);
+            int[] lit = new int[3];
+            for (int k = 0; k < 3; k++) lit[k] = count(level, lamps.offset(lamp[k][0], 0, 0), lamps.offset(lamp[k][1], 0, 0), Blocks.SEA_LANTERN);
             int links = 0;
-            if (!lit[0] && !lit[1]) links += count(level, lamps.offset(-6, 0, 0), lamps.offset(-1, 0, 0), Blocks.CHAIN);
-            if (!lit[1] && !lit[2]) links += count(level, lamps.offset(1, 0, 0), lamps.offset(6, 0, 0), Blocks.CHAIN);
-            if (!lit[2]) links += count(level, lamps.offset(7, -4, 0), lamps.offset(7, -1, 0), Blocks.CHAIN);
+            for (int k = 0; k < 3; k++) if (lit[k] == 0 && (k == 2 || lit[k + 1] == 0)) links += count(level, lamps.offset(chain[k][0], chain[k][1], 0), lamps.offset(chain[k][2], chain[k][3], 0), Blocks.CHAIN);
             told.append("lamps left: ").append(java.util.Arrays.toString(lit)).append(", ").append(links).append(" links hang; ");
             claim = null;
             System.out.println("LAB glass, 100 kg: " + told);
-            test.assertTrue(links == 0 && !lit[1] && !(lit[0] && lit[2]), "chains hang without their lamps, or no lamp went: " + told);
+            test.assertTrue(links == 0 && lit[2] == 0 && lit[0] + lit[1] == 0, "chains hang without their lamps, or no lamp went: " + told);
             test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);

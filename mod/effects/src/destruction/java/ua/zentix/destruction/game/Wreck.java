@@ -53,7 +53,9 @@ import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.DestructionMod;
+import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Fall;
+import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.run.Collapse;
@@ -914,6 +916,35 @@ public final class Wreck {
     void closes() {
         if (!broken) over();
         free();
+    }
+
+    /** Far glass has gone ({@code was}: what stood in each place): what it alone held comes down. */
+    void unheld(Map<BlockPos, BlockState> was) {
+        if (was.isEmpty() || !cause.may().falls()) return;
+        idle = 0;
+        told = ticks;
+        stays = true;
+        drops = Math.max(drops, DROPS);
+        int[] at = new int[was.size() * 3];
+        Stuff[] of = new Stuff[was.size()];
+        int n = 0;
+        for (var e : was.entrySet()) {
+            at[n * 3] = e.getKey().getX();
+            at[n * 3 + 1] = e.getKey().getY();
+            at[n * 3 + 2] = e.getKey().getZ();
+            of[n++] = Materials.of(e.getValue());
+        }
+        if (run != null) orders.add(() -> run.unheld(at, of));
+        else {
+            Seen now = new Seen(level, centre, SEEN, writer, halted);
+            Map<BlockPos, Stuff> glass = new HashMap<>();
+            was.forEach((p, s) -> glass.put(p, Materials.of(s)));
+            Cells before = (x, y, z) -> {
+                Stuff s = glass.get(new BlockPos(x, y, z));
+                return s != null ? s : now.at(x, y, z);
+            };
+            Frame.each(Frame.hangs(now, before, (x, y, z) -> !glass.containsKey(new BlockPos(x, y, z)), at, null), (x, y, z) -> still.add(x, y, z, 0, 0, 0, true, false));
+        }
     }
 
     /** A fall that went down with its server goes on: what hangs beside the places it emptied. */
