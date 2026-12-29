@@ -67,7 +67,7 @@ public final class FlashRehearsal {
             for (String name : names) {
                 try {
                     Class.forName(name, false, FlashRehearsal.class.getClassLoader());
-                } catch (ClassNotFoundException | LinkageError x) {
+                } catch (ClassNotFoundException | LinkageError | RuntimeException x) {
                     // a class for another mod that is not here
                     Incoming.LOG.debug("Not loaded ahead: {}", name, x);
                 }

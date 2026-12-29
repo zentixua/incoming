@@ -718,7 +718,8 @@ public final class ScorchGameTests {
             WorkClock clock = WorkClock.counting(1_000_000L);
             for (int pass = 0; pass < 10 && flash.appliedChunks() < keys.length; pass++) {
                 clock.start(1_000_000_000L);
-                flash.workUrgent(level, now, clock);
+                // a tick each, the last at the pulse's end: the layer's part of one tick is limited
+                flash.workUrgent(level, now - 9 + pass, clock);
                 RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
             }
             h.assertTrue(flash.appliedChunks() == keys.length, "marked by the pulse's end: " + flash.appliedChunks() + " of " + keys.length);

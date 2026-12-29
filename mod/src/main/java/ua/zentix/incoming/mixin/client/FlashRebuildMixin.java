@@ -28,16 +28,17 @@ public abstract class FlashRebuildMixin implements KeptSection.Rebuild {
     }
 
     @WrapOperation(method = "lambda$doTask$0", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;uploadSectionLayer(Lcom/mojang/blaze3d/vertex/MeshData;Lcom/mojang/blaze3d/vertex/VertexBuffer;)Ljava/util/concurrent/CompletableFuture;"))
+            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;uploadSectionLayer(Lcom/mojang/blaze3d/vertex/MeshData;Lcom/mojang/blaze3d/vertex/VertexBuffer;)Ljava/util/concurrent/CompletableFuture;"), require = 1)
     private CompletableFuture<Void> incoming$upload(SectionRenderDispatcher builder, MeshData mesh, VertexBuffer shown, Operation<CompletableFuture<Void>> upload,
                                                     @Local(argsOnly = true) RenderType layer) {
         KeptSection kept = incoming$kept;
-        return kept == null ? upload.call(builder, mesh, shown) : kept.take(layer, mesh, builder.toUpload);
+        // a builder that is over takes nothing in any more
+        return kept == null || builder.closed ? upload.call(builder, mesh, shown) : kept.take(layer, mesh, builder.toUpload);
     }
 
     /** Both ends of the task: a section with blocks, once its layers are on the card, and an empty one at once. */
     @WrapOperation(method = {"doTask", "lambda$doTask$1"}, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;setCompiled(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;)V"))
+            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;setCompiled(Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;)V"), require = 2)
     private void incoming$built(SectionRenderDispatcher.RenderSection section, SectionRenderDispatcher.CompiledSection compiled, Operation<Void> show) {
         KeptSection kept = incoming$kept;
         if (kept == null) show.call(section, compiled);

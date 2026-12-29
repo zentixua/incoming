@@ -159,7 +159,7 @@ public final class RuinWorkers {
         return Math.max(2, active * QUEUE_PER_THREAD);
     }
 
-    /** Tasks of {@code priority} and higher held in the pool at once. */
+    /** Tasks of {@code priority} and higher ({@link #inFlight(Priority)}) held in the pool at once. */
     private static int capacity(Priority priority) {
         int n = capacity();
         return switch (priority) {
@@ -170,7 +170,7 @@ public final class RuinWorkers {
     }
 
     /**
-     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below its {@link #capacity(Priority)}.
+     * Whether another {@code priority} task admitted: pool tasks at its priority and higher ({@link #inFlight(Priority)}) below its {@link #capacity(Priority)}.
      * Lower priorities excluded from count: queue puts this task before them.
      */
     public static boolean admit(Priority priority) {
@@ -189,7 +189,7 @@ public final class RuinWorkers {
         return n;
     }
 
-    /** Total pool tasks (running/queued). */
+    /** Pool tasks of all priorities but flash layers (running/queued). */
     static int inFlight() {
         return inFlight(Priority.FAR);
     }
@@ -299,8 +299,8 @@ public final class RuinWorkers {
 
     /** Does a task of the pool that still waits for a thread, on this one; false: it runs, is done, or is not the pool's. */
     static boolean help(Future<?> future) {
-        if (!(future instanceof Task<?> t) || t.started || t.isDone()) return false;
-        // the pool's own run of it ends at once: a task runs only once
+        // out of the queue first: a thread may be taking it at this moment
+        if (!(future instanceof Task<?> t) || t.started || t.isDone() || t.owner != null && !t.owner.remove(t)) return false;
         t.run();
         return true;
     }

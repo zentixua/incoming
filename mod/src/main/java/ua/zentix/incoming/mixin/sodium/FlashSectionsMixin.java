@@ -2,6 +2,7 @@ package ua.zentix.incoming.mixin.sodium;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.caffeinemc.mods.sodium.client.render.chunk.TaskQueueType;
@@ -10,6 +11,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.estimation.UploadResourceBudget;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobCollector;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegionManager;
+import net.minecraft.core.SectionPos;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -44,6 +46,11 @@ public abstract class FlashSectionsMixin {
     /** Sections given to the builder whose result is to be kept. */
     @Unique
     private final Set<RenderSection> incoming$building = new HashSet<>();
+    /** What the player changes by hand is not kept back: places of such sections, and once at the builder the sections. */
+    @Unique
+    private final LongOpenHashSet incoming$byHand = new LongOpenHashSet();
+    @Unique
+    private final Set<RenderSection> incoming$free = new HashSet<>();
     @Unique
     private final FlashUploads incoming$uploads = new FlashUploads();
     /** Results given to Sodium in this frame. */
@@ -84,9 +91,15 @@ public abstract class FlashSectionsMixin {
         return has.call(budget) || incoming$until != 0 && System.nanoTime() < incoming$until;
     }
 
+    @Inject(method = "scheduleRebuild", at = @At("HEAD"))
+    private void incoming$changed(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
+        if (byPlayer && !FlashSections.idle() && FlashSections.holds(x, z)) incoming$byHand.add(SectionPos.asLong(x, y, z));
+    }
+
     @Inject(method = "submitSectionTask", at = @At("RETURN"))
     private void incoming$building(@Coerce Object collector, RenderSection section, int type, UploadResourceBudget budget, boolean blocking, CallbackInfo ci) {
-        if (!FlashSections.idle() && section.getRunningJob() != null && incoming$holds(section)) incoming$building.add(section);
+        if (!incoming$byHand.isEmpty() && section.getRunningJob() != null && incoming$byHand.remove(section.getPosition().asLong())) incoming$free.add(section);
+        else if (!FlashSections.idle() && section.getRunningJob() != null && incoming$holds(section)) incoming$building.add(section);
     }
 
     @Inject(method = "collectChunkBuildResults", at = @At("RETURN"))
@@ -98,19 +111,28 @@ public abstract class FlashSectionsMixin {
         for (var it = results.iterator(); it.hasNext(); ) {
             if (!(it.next() instanceof ChunkBuildOutput now)) continue;
             incoming$building.remove(now.render);
-            if (!incoming$holds(now.render)) continue;
-            it.remove();
+            boolean free = incoming$free.remove(now.render);
+            if (!free && !incoming$holds(now.render)) continue;
             incoming$kept.removeIf(was -> {
                 if (was.render != now.render || was.submitTime > now.submitTime) return false;
                 incoming$uploads.forget(was);
                 was.destroy();
                 return true;
             });
+            if (free) continue;
+            it.remove();
             incoming$kept.add(now);
             built.add(now);
             // free for the next build, if something in it changes meanwhile
             if (now.submitTime >= now.render.getLastSubmittedFrame()) now.render.setRunningJob(null);
         }
+        // see-through faces of the section on screen, sorted anew as the camera moved: taken up, they would be the later result and Sodium would drop the kept build for good
+        if (!incoming$kept.isEmpty()) results.removeIf(sorted -> {
+            if (sorted instanceof ChunkBuildOutput || incoming$kept.stream().noneMatch(k -> k.render == sorted.render)) return false;
+            sorted.destroy();
+            if (sorted.submitTime >= sorted.render.getLastSubmittedFrame()) sorted.render.setRunningJob(null);
+            return true;
+        });
         if (regions instanceof FlashUploads.Takes) incoming$uploads.ahead(built);
         boolean show = FlashSections.frame(incoming$allBuilt(), 2);
         for (var it = incoming$kept.iterator(); it.hasNext(); ) {
@@ -132,6 +154,8 @@ public abstract class FlashSectionsMixin {
 
     @Unique
     private boolean incoming$allBuilt() {
+        incoming$free.removeIf(RenderSection::isDisposed);
+        if (FlashSections.idle()) incoming$byHand.clear();
         incoming$building.removeIf(s -> s.isDisposed() || s.getRunningJob() == null);
         if (!incoming$building.isEmpty()) return false;
         for (ArrayDeque<RenderSection> list : taskLists.values()) for (RenderSection s : list) if (s.getPendingUpdate() != 0 && incoming$holds(s)) return false;
@@ -150,6 +174,8 @@ public abstract class FlashSectionsMixin {
         incoming$kept.forEach(BuilderTaskOutput::destroy);
         incoming$kept.clear();
         incoming$building.clear();
+        incoming$free.clear();
+        incoming$byHand.clear();
         incoming$uploads.end();
     }
 }

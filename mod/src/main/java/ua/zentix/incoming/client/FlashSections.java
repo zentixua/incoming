@@ -37,6 +37,8 @@ public final class FlashSections {
     private static final long EVERY_NANOS = 1_000_000_000L;
     /** The picture is this white while the flash still outshines the land ({@code NukeFlash.whiteness}: overexposed half as much again). */
     private static final float STILL_WHITE = 1 / 3f;
+    /** And so long after the burst by the real clock, ns, whatever its age says: a server whose ticks stand still sends no word, and the burst does not age. */
+    private static final long LONGEST_NANOS = 10_000_000_000L;
     /** At most so many ns after the word: something in view may change all the time. */
     private static final long BUILD_NANOS = 1_000_000_000L;
     /** Of a frame for the light of burnt chunks and as much for giving them to the builders ({@link #share}): ns at least, and one part in this many of the last frame. */
@@ -65,7 +67,7 @@ public final class FlashSections {
     private static ClientLevel world;
     /** Frames in a row with nothing to build. */
     private static int still;
-    private static long word, last, frame, showed, came;
+    private static long word, last, frame, showed, came, born;
 
     private FlashSections() {}
 
@@ -79,6 +81,7 @@ public final class FlashSections {
         now.add(new Burst(d.id(), d.burst().x, d.burst().z, FlashScorch.reach(d), Double.NaN, false, false));
         bursts = List.copyOf(now);
         still = 0;
+        born = System.nanoTime();
     }
 
     /** No burnt land in sight is still to come, or with {@code all} none the player holds; said again after more has come. */
@@ -139,7 +142,8 @@ public final class FlashSections {
         still = built && level.isLightUpdateQueueEmpty() ? still + 1 : 0;
         boolean white = NukeFlash.whiteness(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) > STILL_WHITE;
         long time = System.nanoTime();
-        boolean show = shows(now, still >= quiet || time - word > BUILD_NANOS) || late(youngest, white, time - came, time - showed);
+        boolean show = shows(now, still >= quiet || time - word > BUILD_NANOS) || late(youngest, white, time - came, time - showed)
+                || time - born > LONGEST_NANOS && time - showed >= EVERY_NANOS;
         if (show) {
             showed = time;
             now.removeIf(Burst::all);

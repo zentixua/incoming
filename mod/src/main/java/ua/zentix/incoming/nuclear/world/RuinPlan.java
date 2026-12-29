@@ -957,7 +957,7 @@ public final class RuinPlan {
             for (ServerPlayer p : w.players) p.connection.chunkSender.markChunkPendingToSend(chunk);
         }
         // after the block entities: the whole chunk carries them too
-        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0);
+        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0 || w.anySlow);
         // Distant Horizons LOD: ruins with wave, not next chunk save
         long dh = System.nanoTime();
         if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);
@@ -990,6 +990,8 @@ public final class RuinPlan {
         List<ServerPlayer> players = List.of();
         boolean watched, ticking, whole, sections;
         int changed;
+        /** Some blocks went through the world, which finds their light itself. */
+        boolean anySlow;
         BlockState slowBlock;
         long slowBlockNanos;
 
@@ -1085,7 +1087,6 @@ public final class RuinPlan {
          * onRemove may be costly (entire Create shaft network traversed, belt removes whole chain).
          */
         void slowCells() {
-            boolean anySlow = false;
             for (int c : cells) if ((c & SLOW) != 0) {
                 anySlow = true;
                 break;

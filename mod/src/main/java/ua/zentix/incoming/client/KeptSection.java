@@ -109,6 +109,11 @@ public final class KeptSection {
     public void show() {
         CompiledSection now = compiled;
         if (now != null && !gone) {
+            // a sort of the faces on screen, still at the builder, would put its order into the new buffer
+            if (section.lastResortTransparencyTask != null) {
+                section.lastResortTransparencyTask.cancel();
+                section.lastResortTransparencyTask = null;
+            }
             buffers.forEach((layer, buffer) -> {
                 VertexBuffer was = section.buffers.put(layer, buffer);
                 if (was != null) was.close();

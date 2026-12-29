@@ -3,6 +3,10 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{FlashFaces,FlashScorch,ThermalShadow,ScorchedBiomes}.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{Kindling,NukeFires}.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{NuclearWorld,RuinPlan,RuinPlanner,RuinContext,ScarQueue}.java"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FlashRehearsal.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/{FlashSections,KeptSection,sodium/FlashUploads}.java"
+  - "mod/src/main/java/ua/zentix/incoming/mixin/{client,sodium}/Flash*.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/FlashSectionsTest.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/world/{FlashScorchOrder,PlanCurrent,ThermalShadow}Test.java"
 ---
 
@@ -46,9 +50,11 @@ Ruins, plans and their order: `nuclear-world.md`. Fires in general: `fire.md`.
 
 ## Shown in one frame (client)
 - `S2C.FlashDone` tells each player when nothing they look at is still to come (`FlashScorch.tell`). Until then `client/FlashSections` holds the rebuilt
-  sections of burnt chunks and shows them together; the word lost or late, it shows what has come by itself (`late`; `FlashSectionsTest`), so nothing waits without end.
+  sections of burnt chunks and shows them together; the word lost or late, it shows what has come by itself (`late`; `FlashSectionsTest`), at last by the real clock (`LONGEST_NANOS`: `/tick freeze`).
+  What the player changes by hand is never held.
 - Vanilla: `KeptSection` holds the new mesh in buffers of its own beside the drawn one. Sodium: the build results wait in the section manager and
-  `FlashUploads` puts the vertices on the card ahead, so the frame of the swap only switches. Both close what they hold when a section or the level goes.
+  `FlashUploads` puts the vertices on the card ahead, so the frame of the swap only switches. A sort of see-through faces must not reach a section whose build is kept: Sodium would then drop
+  the build for good. Both close what they hold when a section or the level goes.
 - Tests: `nuke_flash_white` (all in view under the white), `FlashSectionsTest`.
 
 ## What a layer writes
