@@ -42,6 +42,8 @@ public final class Frame {
      * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing; the last two in the small way a post gives ({@link #UPRIGHT}). {@link #EASE}: overload that is let be.
      */
     private static final double SHEARS = 2.5, TEARS = 10, CRUSHES = 10, EASE = 1.02;
+    /** The same load worked out twice differs by less than this. */
+    private static final double HAIR = 1.05;
     /** What stands on a foot narrower than its height over this falls over. */
     private static final double SLENDER = 6.5;
     /** What stood askew or slender before the event topples only once it stands this many times worse. */
@@ -837,7 +839,7 @@ public final class Frame {
     /**
      * What the former look left at rest stands, whatever is found by working out its load again: bonds that gave are right at their limit, and a hair more would start a fall
      * nothing has caused. Asked after {@link #inherit} and {@link #rest}, if the former look was {@link #quiet}, before anything new is taken. What hangs on nothing is held
-     * for this one sum, it is let go all the same.
+     * for this one sum, it is let go all the same. An overload past {@link #HAIR} is no matter of counting: something else took a support meanwhile, and that is judged.
      */
     public void stood() {
         boolean[] held = fixed.clone(), seen = fixed.clone();
@@ -849,9 +851,9 @@ public final class Frame {
         solve(LAST, 1e-7);
         System.arraycopy(held, 0, fixed, 0, n);
         for (int e = 0; e < m; e++) if (on[e]) {
-            double bore = Math.abs(stiff[e] * (u[b[e]] - u[a[e]])) * EASE * 1.03;
-            bears[e] = Math.max(bears[e], bore);
-            if (kind[e] == 2) hangs[e] = Math.max(hangs[e], bore);
+            double f = stiff[e] * (u[b[e]] - u[a[e]]), over = Math.abs(f);
+            double[] limit = kind[e] == 2 && f < 0 ? hangs : bears;
+            if (over > limit[e] && over <= limit[e] * HAIR) limit[e] = over;
         }
     }
 

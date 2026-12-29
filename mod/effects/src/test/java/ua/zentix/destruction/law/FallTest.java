@@ -261,6 +261,23 @@ class FallTest {
         }
     }
 
+    /** Between two looks something else took the walls under one end: that is no load worked out twice, the end comes down. */
+    @Test
+    void whatWasTakenBetweenTwoLooksIsNotForgiven() {
+        Town t = Buildings.flats();
+        Frame f = Frame.around(t, new int[]{20}, new int[]{3}, new int[]{4}, 1, 48);
+        f.remove(20, 3, 4);
+        Set<Long> gone = new HashSet<>(Set.of(Town.key(20, 3, 4)));
+        rest(f, gone);
+        for (int x = 0; x <= 12; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 5; z++) if (t.at(x, y, z).solid()) gone.add(Town.key(x, y, z));
+        Set<Long> before = Set.copyOf(gone);
+        Frame again = Frame.around((x, y, z) -> before.contains(Town.key(x, y, z)) ? Stuff.AIR : t.at(x, y, z), f.x, f.y, f.z, f.n, 48);
+        again.inherit(f);
+        again.stood();
+        rest(again, gone);
+        assertTrue(gone.size() - before.size() > 500, "fell " + (gone.size() - before.size()));
+    }
+
     /** Steps the frame until it is still. */
     private static void rest(Frame f, Set<Long> gone) {
         for (int k = 0; k < 4000 && !f.quiet(); k++) {
