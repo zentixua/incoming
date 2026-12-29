@@ -80,6 +80,11 @@ final class FarLandCheck {
         pause(60);
         run(() -> command(String.format(Locale.ROOT, "tp @s %d 170 %d -90 12", x - AWAY, z)));
         pause(200);
+        // whole columns: what Voxy saw only from above gets its depths together with the ruins, and that is not a change of the land (FarRecorder.arrives)
+        run(() -> command("save-all flush"));
+        pause(100);
+        run(() -> command("voxy import current"));
+        pause(300);
         quiet();
         frame("live_before");
         run(() -> {
@@ -179,7 +184,7 @@ final class FarLandCheck {
     /** Voxy has taken in all it was given. */
     private void quiet() {
         int[] calm = {0};
-        steps.add(() -> (calm[0] = waiting() == 0 ? calm[0] + 1 : 0) > 60);
+        steps.add(() -> (calm[0] = waiting() == 0 ? calm[0] + 1 : 0) > 100);
     }
 
     private void frame(String name) {

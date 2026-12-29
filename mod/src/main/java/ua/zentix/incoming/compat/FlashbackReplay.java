@@ -112,7 +112,7 @@ public final class FlashbackReplay {
             Collection<byte[]> all;
             try {
                 all = bytes.get();
-            } catch (RuntimeException | LinkageError e) {
+            } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
                 // an exception that leaves this thread ends the player's recording
                 Incoming.LOG.warn("Flashback: {} not written into the recording", name, e);
                 return;

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Keeps in a Flashback recording what Voxy's far land was. Flashback records near chunks, but of Voxy only where its database lies, and a replay opens that same database: the ruins
@@ -27,13 +28,17 @@ import java.util.UUID;
  * holds what it was ({@link #changing}). A change goes into the recording at the tick it was made ({@link FarPast}). Without a recording the cost is one field read a section.
  */
 public final class FarRecorder {
-    /** Bytes waiting for the next tick, of a paused recording too; what is above it is not kept and shows as it is now. */
-    private static final long MOST = 192L << 20;
+    /** Bytes in memory on the way into the recording, a paused one's too, and packed bytes in it (Flashback holds five minutes of it in memory). Past either it takes no more. */
+    private static final long MOST = 192L << 20, MOST_WRITTEN = 384L << 20;
     /** Client ticks in which a chunk Voxy never saw arrives whole: its empty sections are not air that was there. */
     private static final int ARRIVES = 100;
     private static final int KNOWN = -1, RUINS = -2;
     /** What Voxy fills a section with that it does not have: air in daylight. */
     private static final long NOTHING = 15L << 56;
+
+    /** Packed on the way, counted on Voxy's, Flashback's and the game's threads. */
+    private final AtomicLong bytes = new AtomicLong(), written = new AtomicLong();
+    private volatile boolean full;
 
     private static final class Scratch {
         final long[] before = new long[FarPast.VOXELS], after = new long[FarPast.VOXELS];
@@ -48,29 +53,23 @@ public final class FarRecorder {
     private final WorldEngine engine;
     private final String dimension;
     private final int bottom, top;
-    private final long journal;
+    /** The numbers of another database mean something else: each has a journal of its own. */
+    private final long journal = UUID.randomUUID().getMostSignificantBits();
     /** Numbers whose meaning the recording has. */
-    private final IntOpenHashSet blocks, biomes;
+    private final IntOpenHashSet blocks = new IntOpenHashSet(), biomes = new IntOpenHashSet();
     /** What the recording last says of a section, as a hash. */
     private final Long2LongOpenHashMap last = new Long2LongOpenHashMap();
     private final Long2IntOpenHashMap seen = new Long2IntOpenHashMap();
     private final LongOpenHashSet struck = new LongOpenHashSet();
     private List<FarPast.Change> waiting = new ArrayList<>();
-    private long bytes;
-    private int ticks;
-    private boolean lost;
+    private volatile int ticks;
 
-    private FarRecorder(Object recorder, WorldEngine engine, ClientLevel level, @Nullable FarRecorder before) {
+    private FarRecorder(Object recorder, WorldEngine engine, ClientLevel level) {
         this.recorder = recorder;
         this.engine = engine;
         dimension = level.dimension().location().toString();
         bottom = level.getMinSection();
         top = level.getMaxSection();
-        // the numbers of another database mean something else: a journal of its own
-        boolean same = before != null && before.recorder == recorder && before.engine == engine;
-        journal = same ? before.journal : UUID.randomUUID().getMostSignificantBits();
-        blocks = same ? before.blocks : new IntOpenHashSet();
-        biomes = same ? before.biomes : new IntOpenHashSet();
         blocks.add(0);
     }
 
@@ -87,7 +86,7 @@ public final class FarRecorder {
             WorldEngine engine = VoxyWorld.of(level);
             if (r != null && r.recorder == recorder) r.flush();
             if (engine == null) now = null;
-            else if (r == null || r.recorder != recorder || r.engine != engine) now = new FarRecorder(recorder, engine, level, r);
+            else if (r == null || r.recorder != recorder || r.engine != engine) now = new FarRecorder(recorder, engine, level);
         } catch (LinkageError | RuntimeException e) {
             off(e);
         }
@@ -106,7 +105,7 @@ public final class FarRecorder {
     /** {@code WorldUpdater.insertUpdate} is about to write this section; any thread ({@code mixin/voxy/WorldUpdaterMixin}). */
     public static void changing(Object into, Object section) {
         FarRecorder r = now;
-        if (r == null || r.engine != into) return;
+        if (r == null || r.engine != into || r.full) return;
         try {
             r.changing((VoxelizedSection) section);
         } catch (LinkageError | RuntimeException e) {
@@ -137,16 +136,21 @@ public final class FarRecorder {
         long key = FarPast.key(s.x, s.y, s.z), was = hash(before);
         byte[] packed = FarPast.pack(after);
         synchronized (this) {
-            if (bytes > MOST) {
-                if (!lost) Incoming.LOG.warn("Far land changes faster than the recording takes it: some of it will show as it is now");
-                lost = true;
+            if (full) return;
+            if (bytes.get() > MOST || written.get() > MOST_WRITTEN) {
+                full = true;
+                Incoming.LOG.warn("The recording holds {} MB of far land and takes no more: what changes from here on shows as it is now", written.get() >> 20);
                 return;
             }
             byte[] old = last.containsKey(key) && last.get(key) == was ? null : FarPast.pack(before);
             last.put(key, hash(after));
             waiting.add(new FarPast.Change(s.x, s.y, s.z, old, packed));
-            bytes += packed.length + (old == null ? 0 : old.length);
+            bytes.addAndGet(size(waiting.getLast()));
         }
+    }
+
+    private static long size(FarPast.Change c) {
+        return c.after().length + (c.before() == null ? 0 : c.before().length);
     }
 
     /** The mod is about to give Voxy a chunk struck far away. */
@@ -162,11 +166,17 @@ public final class FarRecorder {
      * {@link #KNOWN}: Voxy had this chunk before it began to be written just now (its coarsest level has a voxel for each section). {@link #RUINS}: it did not, and gets it already
      * struck: there was nothing to see before the strike, and nothing is what the replay shows. Else the tick it began to arrive at.
      */
-    private synchronized int known(int x, int z) {
+    private int known(int x, int z) {
         long chunk = ChunkPos.asLong(x, z);
-        int since = seen.getOrDefault(chunk, Integer.MIN_VALUE);
+        int since;
+        boolean ruins;
+        synchronized (this) {
+            since = seen.getOrDefault(chunk, Integer.MIN_VALUE);
+            ruins = struck.contains(chunk);
+        }
         if (since == Integer.MIN_VALUE) {
-            since = struck.contains(chunk) ? RUINS : ticks;
+            // read from the disk maybe, so not under the lock the client's tick takes; whoever was first is believed, since the chunk is written only after that
+            since = ruins ? RUINS : ticks;
             for (int y = bottom >> 5; y <= top - 1 >> 5 && since != KNOWN; y++) {
                 WorldSection coarse = engine.acquireIfExists(WorldEngine.MAX_LOD_LAYER, x >> 5, y, z >> 5);
                 if (coarse == null) continue;
@@ -177,7 +187,10 @@ public final class FarRecorder {
                     coarse.release();
                 }
             }
-            seen.put(chunk, since);
+            synchronized (this) {
+                int first = seen.putIfAbsent(chunk, since);
+                if (seen.get(chunk) != since) since = first;
+            }
         }
         return since >= 0 && ticks - since > ARRIVES ? KNOWN : since;
     }
@@ -214,16 +227,21 @@ public final class FarRecorder {
             if (waiting.isEmpty() || !FlashbackReplay.writes(recorder)) return;
             all = waiting;
             waiting = new ArrayList<>();
-            bytes = 0;
         }
         // packed on Flashback's own writing thread, in the order given here
         FlashbackReplay.record(recorder, FarPast.ACTION, () -> {
-            List<byte[]> actions = new ArrayList<>();
-            for (int i = 0; i < all.size(); i += FarPast.TOGETHER) {
-                List<FarPast.Change> some = all.subList(i, Math.min(all.size(), i + FarPast.TOGETHER));
-                actions.add(FarPast.write(journal, dimension, names(some), some));
+            try {
+                List<byte[]> actions = new ArrayList<>();
+                for (int i = 0; i < all.size(); i += FarPast.TOGETHER) {
+                    List<FarPast.Change> some = all.subList(i, Math.min(all.size(), i + FarPast.TOGETHER));
+                    byte[] action = FarPast.write(journal, dimension, names(some), some);
+                    written.addAndGet(action.length);
+                    actions.add(action);
+                }
+                return actions;
+            } finally {
+                for (FarPast.Change c : all) bytes.addAndGet(-size(c));
             }
-            return actions;
         });
     }
 

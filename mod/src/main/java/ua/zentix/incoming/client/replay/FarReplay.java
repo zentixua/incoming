@@ -58,6 +58,7 @@ public final class FarReplay {
     private final FarPast.Land land;
     /** The state each section was given last. */
     private final Long2LongOpenHashMap given = new Long2LongOpenHashMap();
+    private volatile boolean left;
     private int place = Integer.MIN_VALUE;
     @Nullable
     private CompletableFuture<Void> working;
@@ -97,8 +98,20 @@ public final class FarReplay {
         }
     }
 
+    /** The replay is left: what is being given ends first, or Voxy, closing, would wait for a section saved too late. */
     public static void reset() {
+        FarReplay r = now;
         now = null;
+        if (r == null) return;
+        r.left = true;
+        if (r.working == null) return;
+        try {
+            r.working.get(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | TimeoutException e) {
+            Incoming.LOG.warn("Replay: far land was left half given", e);
+        }
     }
 
     private static void off(Throwable e) {
@@ -115,8 +128,17 @@ public final class FarReplay {
             working = null;
         }
         if (to == place) return;
+        int from = place;
+        place = to;
+        // Voxy closes a world only when nobody holds it
+        engine.acquireRef();
+        working = CompletableFuture.supplyAsync(() -> plan(from, to), WORK).thenCompose(this::give).whenComplete((v, t) -> engine.releaseRef());
+    }
+
+    /** What is to be given on the way between two ticks: by frame of the recording, sections and their states. */
+    private Int2ObjectOpenHashMap<LongArrayList> plan(int from, int to) {
         Int2ObjectOpenHashMap<LongArrayList> frames = new Int2ObjectOpenHashMap<>();
-        LongIterator sections = (place == Integer.MIN_VALUE ? land.sections() : land.between(place, to)).iterator();
+        LongIterator sections = (from == Integer.MIN_VALUE ? land.sections() : land.between(from, to)).iterator();
         int count = 0;
         while (sections.hasNext()) {
             long at = sections.nextLong(), state = land.at(at, to);
@@ -127,18 +149,18 @@ public final class FarReplay {
             of.add(state);
             count++;
         }
-        if (place == Integer.MIN_VALUE) Incoming.LOG.info("Replay: far land as it was at tick {}: {} sections of {}", to, count, past);
-        place = to;
-        if (frames.isEmpty()) return;
-        // Voxy closes a world only when nobody holds it
-        engine.acquireRef();
+        if (from == Integer.MIN_VALUE) Incoming.LOG.info("Replay: far land as it was at tick {}: {} sections of {}", to, count, past);
+        return frames;
+    }
+
+    private CompletableFuture<Void> give(Int2ObjectOpenHashMap<LongArrayList> frames) {
         List<CompletableFuture<Void>> parts = new ArrayList<>();
         frames.int2ObjectEntrySet().forEach(e -> {
             int frame = e.getIntKey();
             LongArrayList of = e.getValue();
             parts.add(CompletableFuture.runAsync(() -> give(frame, of), WORK));
         });
-        working = CompletableFuture.allOf(parts.toArray(CompletableFuture[]::new)).whenComplete((v, t) -> engine.releaseRef());
+        return CompletableFuture.allOf(parts.toArray(CompletableFuture[]::new));
     }
 
     private void give(int frame, LongArrayList of) {
@@ -159,7 +181,7 @@ public final class FarReplay {
     }
 
     private boolean closing() {
-        return engine.instanceIn != null && !engine.instanceIn.isRunning();
+        return left || engine.instanceIn != null && !engine.instanceIn.isRunning();
     }
 
     /** The recording's numbers in this database. */

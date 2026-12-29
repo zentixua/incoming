@@ -50,7 +50,7 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   `FarRecorder` keeps each section Voxy overwrites, whoever does it (`WorldUpdater.insertUpdate`), as it was and as it became, in an action of ours beside the packets (`incoming:far_land_optional`:
   Flashback skips an unknown action whose name ends in `optional`, and no packet of it reaches the client). `RecordedBursts` reads them with the clock, `FarReplay` gives Voxy the state of the replay's tick both ways;
   an export waits for it each tick. **A replay never writes into the player's database:** `FarCopy` lies over it in memory (`VoxyClientInstance.createStorage`), and `FarReplay` writes into nothing else.
-  Not covered: what changes after the recording was stopped shows from its beginning, as in a recording made before this. Check: `far-land` scenario (`FarLandCheck`) in a launcher's folder with Connector.
+  Not covered: what changes after the recording was stopped, or past 384 MB of far land in it, shows from its beginning, as in a recording made before this. Check: `far-land` scenario (`FarLandCheck`) in a launcher's folder with Connector.
 - Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
   (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
   real-time, so frame-budget controls must not lower quality. The frame has the video's size

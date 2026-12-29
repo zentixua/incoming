@@ -12,6 +12,7 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.incoming.Incoming;
 
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -44,20 +45,34 @@ public final class FarCopy extends SectionStorage {
     /** What Voxy opened for {@code instance} ({@code mixin/voxy/VoxyClientInstanceMixin}): in a replay its copy, unless the replay has a database of its own in its temporary world. */
     public static Object over(Object storage, Object instance) {
         if (!Replay.active()) return storage;
-        Path base = ((VoxyClientInstance) instance).getStorageBasePath();
+        try {
+            return copy((SectionStorage) storage, ((VoxyClientInstance) instance).getStorageBasePath());
+        } catch (LinkageError | RuntimeException e) {
+            // Voxy holds a lock here and would keep it
+            Incoming.LOG.warn("Replay: Voxy differs from the one the mod knows ({}), far land stays as it is now", e.toString());
+            return storage;
+        }
+    }
+
+    private static SectionStorage copy(SectionStorage storage, Path base) {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null) return storage;
         Path replay = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
         if (base.toAbsolutePath().normalize().startsWith(replay)) return storage;
         Incoming.LOG.info("Replay: Voxy's far land at {} is only read", base);
-        return new FarCopy((SectionStorage) storage, new FarFile(replay.resolve("incoming_far_copy_" + COPIES.incrementAndGet() + ".tmp")));
+        return new FarCopy(storage, new FarFile(replay.resolve("incoming_far_copy_" + COPIES.incrementAndGet() + ".tmp")));
     }
 
     @Override
     public int loadSection(WorldSection into) {
         FarFile.Piece kept = sections.get(into.key);
         if (kept == null) return own.loadSection(into);
-        ByteBuffer packed = ByteBuffer.wrap(file.read(kept));
+        ByteBuffer packed;
+        try {
+            packed = ByteBuffer.wrap(file.read(kept));
+        } catch (UncheckedIOException e) {
+            return -1; // Voxy waits for ever for a section whose reading threw
+        }
         MemoryBuffer data = new MemoryBuffer(packed.getInt());
         Inflater inflater = new Inflater();
         try {
