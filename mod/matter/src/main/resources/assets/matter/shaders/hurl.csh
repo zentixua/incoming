@@ -27,7 +27,9 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 }
 // presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
 // churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.2, STIRS = 2.4; const vec2 SPENT = vec2(4., 12.);
+const float BURSTS = 3.6, STIRS = 3.2; const vec2 SPENT = vec2(4., 12.);
+// How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
+const float DIES = 2.;
 // presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
 const vec2 LID = vec2(1., 1.5);
 // How open the four sides of a cell are, and so how freely the air there gives way as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
@@ -62,7 +64,7 @@ void main() {
             // where the air of each side was a step ago, and the roll there: what the air now has over that is not the roll's
             vec3 was; float runs = dot(u.xz, dir) * step_ * (cs.x - course(k, max(r - th.z, 1.)).x) / th.z, down = u.y * DT / th.z;
             was.x = rolled((lo.x - step_ + runs) * pace, a - down, high).x * dir.x * V; was.z = rolled((lo.y - step_ + runs) * pace, a - down, high).x * dir.y * V; was.y = rolled((s - step_ + runs) * pace, a - .5 * b - down, high).y * up_;
-            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.); }
+            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.) * exp(-DIES * step_); }
             // the roll's air has sources and sinks, for the pressure of its front is not told: just what its sides differ by goes in and comes out, or the engine's pressure would undo it
             if (only < 0) {
                 vec3 far_ = vec3(rolled(hi.x * pace, a, high).x * dir.x * V, rolled(s * pace, a + .5 * b, high).y * up_, rolled(hi.y * pace, a, high).x * dir.y * V);

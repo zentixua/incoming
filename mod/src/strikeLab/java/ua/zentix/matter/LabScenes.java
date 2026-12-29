@@ -340,12 +340,15 @@ final class LabScenes {
     }
 
     /** By the time since the front came to a place, from {@code far} m away and {@code turn} radians off the axis: speed ahead and up of its dust, how high its middle and its top tenth are, how fast it whirls across and upright. */
-    private static double[][] ages(MatterEngine e, double far, double turn, double v, double now) {
+    private static double[][] ages(MatterEngine e, double far, double turn, double v, double now) { return ages(e, -far * Math.sin(turn), -far * Math.cos(turn), turn, 0, v, now); }
+
+    /** The same of a burst at {@code bx}, {@code bz} over ground {@code base} high, along the way that {@code turn} tells. */
+    static double[][] ages(MatterEngine e, double bx, double bz, double turn, double base, double v, double now) {
         var u = LabMushroom.volume(e.u); var m = LabMushroom.volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD, N = 18; double[] ends = {-.1, 0, .05, .1, .15, .2, .3, .4, .5, .6, .7, .8, 1, 1.3, 1.6, 2, 2.5, 3.2, 4}; double[][] a = new double[N][8]; List<List<double[]>> all = new ArrayList<>(); for (int i = 0; i < N; i++) all.add(new ArrayList<>());
-        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 4) continue;
+        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 8) continue;
             for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
                 if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, MatterGrid.UP[b.level] / MatterGrid.UP[b.level - 1] > 1.5 ? 2 * b.y + y / 8 : b.y, 2 * b.z + z / 8) != null) continue;
-                double X = (b.x * 16 + x + .5) * g + far * Math.sin(turn), Y = (b.y * 16 + y + .5) * h, Z = (b.z * 16 + z + .5) * g + far * Math.cos(turn), r = Math.hypot(X, Z), s = now - r / v; if (Math.abs(X * Math.cos(turn) - Z * Math.sin(turn)) > 120) continue; int n = -1; for (int i = 0; i < N; i++) if (s >= ends[i] && s < ends[i + 1]) n = i; if (n < 0) continue;
+                double X = (b.x * 16 + x + .5) * g - bx, Y = (b.y * 16 + y + .5) * h - base, Z = (b.z * 16 + z + .5) * g - bz, r = Math.hypot(X, Z), s = now - r / v; if (Math.abs(X * Math.cos(turn) - Z * Math.sin(turn)) > 120) continue; int n = -1; for (int i = 0; i < N; i++) if (s >= ends[i] && s < ends[i + 1]) n = i; if (n < 0) continue;
                 int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double d = m.get(i + 1) * g * g * h; if (!(d > 0)) continue;
                 a[n][0] += d; a[n][1] += d * (u.get(i) * X + u.get(i + 2) * Z) / r; a[n][2] += d * u.get(i + 1); a[n][3] += d * Y; a[n][6] += d * u.get(i + 1) * u.get(i + 1); double c = (u.get(i) * Z - u.get(i + 2) * X) / r; a[n][7] += d * c * c; all.get(n).add(new double[]{Y, d}); } }
         for (int n = 0; n < N; n++) if (a[n][0] > 0) { var l = all.get(n); l.sort((o, q) -> Double.compare(q[0], o[0])); double sum = 0, top = 0, crest = 0; for (double[] o : l) { sum += o[1]; if (crest == 0 && sum > .02 * a[n][0]) crest = o[0]; if (sum > .1 * a[n][0]) { top = o[0]; break; } }

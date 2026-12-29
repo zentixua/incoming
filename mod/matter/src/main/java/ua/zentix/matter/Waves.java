@@ -288,6 +288,11 @@ final class Waves {
         }
     }
 
+    double @org.jetbrains.annotations.Nullable [] running(double now) {
+        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law.arrival(), w.law.r(), a); return new double[]{out, (out - reach(w.law.arrival(), w.law.r(), a - .1)) / .1}; }
+        return null;
+    }
+
     private static double reach(double[] when, double[] r, double age) {
         if (age <= when[0]) return 0;
         for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);

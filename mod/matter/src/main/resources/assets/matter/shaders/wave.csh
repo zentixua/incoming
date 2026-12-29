@@ -16,11 +16,12 @@ uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mi
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 // presentation: a front that throws tears its dust from the ground at its edge and stands it in the round face of its roll at once; this share of it comes after, as another front's does, by the ground: the floor of the mass
 const float AFTER = .22, FLOOR = .25, WARM = .25;        // so many crests high; the ground's heat goes into the lowest quarter
-// presentation: that dust comes in clumps of a tenth to a half of a crest, dense or thin from their birth: what is seen to rise and turn over is they. Cells that cannot hold them give their mean, and the detail draws them (thrown.glsl)
-float clump(vec3 x, float top, float cell) {
-    vec3 p = x * vec3(1., .5, 1.) / top; vec4 told = 1. - smoothstep(vec4(.3), vec4(.6), cell / (top * vec4(1.6, .8, .4, .19)));
+// presentation: that dust comes in lumps of a tenth to a whole crest with clear hollows between them, from their birth: what is seen to rise and turn over is they, and at some depth of dust a metre a hollow only thinner is no hollow. The foot of the
+// face is whole. Cells that cannot hold a lump give its mean, and the detail draws it
+float clump(vec3 x, float at, float top, float cell) {
+    vec3 p = x * vec3(1., .7, 1.) / top; vec4 told = 1. - smoothstep(vec4(.3), vec4(.6), cell / (top * vec4(1.6, .8, .4, .19)));
     vec4 n = vec4(unoise(81, p / .8), unoise(82, p / .4), unoise(83, p / .2), 0.) - .5; if (told.w > 0.) n.w = unoise(84, p / .095) - .5;
-    float t = dot(told * n, vec4(.3, .3, .3, .3)); return mix(1., .1 + 1.8 * smoothstep(-.14, .14, t), max(told.x, .3));
+    return mix(1., 1.8 * smoothstep(-.05, .09, .3 * dot(told * n, vec4(1.))), told.x * smoothstep(.1, .45, at));
 }
 // Share of the dust of a part of the face that has come up by age s, throws; at: its height in parts of the roll's; round_: throws the face takes to pass
 float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / .1, 0., 1.); }
@@ -39,7 +40,7 @@ void lift() {
         if (throws_) {
             low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
             float at = clamp(y / high, 0., FACE), come = s.y > 0. ? risen(s.y, at, round_) - risen(s.x, at, round_) : 0.;
-            if (come > 0.) in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, th.z, h.x) * high / th.z;
+            if (come > 0.) in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, at, th.z, h.x) * high / th.z;
         } else in_ = share * within(lo, lo + h.y, g.x, top) / (top * h.y);
         hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         // only under open air: the map of surfaces is too coarse for the walls of a room

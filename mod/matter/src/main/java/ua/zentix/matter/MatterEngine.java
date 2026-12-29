@@ -562,6 +562,9 @@ public final class MatterEngine {
         room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL : 1), z + side);
     }
 
+    /** How far the first front that throws has run by the last step, m, and how fast it goes there, m/s; null: none. */
+    double @org.jetbrains.annotations.Nullable [] running() { return waves.running(time); }
+
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
     public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
 
