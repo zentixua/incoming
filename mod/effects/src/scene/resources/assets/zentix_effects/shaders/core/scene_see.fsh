@@ -9,12 +9,16 @@
 // on main, and the pass's samples (an occlusion query) tell whether any see-through surface is on screen.
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
-// x: 1 BLEND, 2 Fabulous
+// x: 1 BLEND, 2 Fabulous, 3 nothing covers anything: alpha 0 over the whole frame
 uniform vec4 See;
 
 out vec4 fragColor;
 
 void main() {
+    if (See.x > 2.5) {
+        fragColor = vec4(0.0);
+        return;
+    }
     ivec2 px = ivec2(gl_FragCoord.xy);
     vec4 after = texelFetch(Sampler0, px, 0);
     float through = 1.0 - after.a;

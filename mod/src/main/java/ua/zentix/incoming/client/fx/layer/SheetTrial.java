@@ -31,10 +31,11 @@ final class SheetTrial {
 
     /** The live sheet, given the way INCOMING_SHEET names. */
     static int live(int id, NativeImage[] levels) {
+        if (HOW.equals("speck")) for (int l = 0; l < levels.length; l++) for (int y = 0; y < H >> l; y += 8) for (int x = 0; x < W >> l; x += 8) if (levels[l].getPixelRGBA(x, y) == 0) levels[l].setPixelRGBA(x, y, 1);
         truth = new int[levels.length][];
         for (int l = 0; l < levels.length; l++) truth[l] = levels[l].getPixelsRGBA();
         Incoming.LOG.info("[sheet] {} | {} | live sheet: {}", GL11.glGetString(GL11.GL_RENDERER), GL11.glGetString(GL11.GL_VERSION), HOW);
-        try { for (String w : WAYS) { dirty(); int t = give(TextureUtil.generateTextureId(), w, levels); tell("trial " + w, t); GL11.glDeleteTextures(t); } } catch (RuntimeException x) { Incoming.LOG.error("[sheet] trial", x); }
+        try { for (String w : new String[]{"as"}) { dirty(); int t = give(TextureUtil.generateTextureId(), w, levels); tell("trial " + w, t); GL11.glDeleteTextures(t); } } catch (RuntimeException x) { Incoming.LOG.error("[sheet] trial", x); }
         dirty(); live = give(id < 0 ? TextureUtil.generateTextureId() : id, HOW, levels); tell("live " + HOW, live); checks = 0; next = System.nanoTime() + 5_000_000_000L;
         return live;
     }
