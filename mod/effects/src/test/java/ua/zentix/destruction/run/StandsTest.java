@@ -273,6 +273,31 @@ class StandsTest {
         }
     }
 
+    /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
+    @Test
+    void theEndOfAFallTakesOnlyWhatHangs() {
+        int[][] holes = {{1, 6, 3}, {1, 12, 7}, {2, 4, 7}};
+        for (int[] h : holes) {
+            Town t = Buildings.flats(), other = Buildings.flats();
+            for (int x = 0; x < 37; x++) for (int y = 0; y < 36; y++) for (int z = 0; z < 12; z++) if (other.at(x, y, z) != Stuff.AIR) t.set(x, y, z + 15, other.at(x, y, z));
+            t.ground = Stuffs.ROCK;
+            t.box(-12, 0, 3, -7, 14, 8, Stuffs.ROCK);
+            Collapse c = new Collapse(t, 7, 0, 6, 48, 3000, h[0]);
+            c.open();
+            for (int x = 0; x < h[1]; x++) for (int z = 0; z < 12; z++) for (int y = 0; y < h[2]; y++) c.remove(x, y, z, 0, 0, 0, false);
+            for (int x = -12; x < -6; x++) for (int z = 3; z < 9; z++) for (int y = 0; y < 4; y++) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            int[] before = {-1};
+            c.why = s -> {
+                if (before[0] < 0 && s.contains("lost their hold")) before[0] = c.count;
+            };
+            run(c);
+            assertTrue(before[0] > 1000, "nothing was found at the end");
+            assertEquals(6 * 6 * 11, c.count - before[0], "blocks that went with the rock, hole " + h[1] + " x " + h[2]);
+            c.free();
+        }
+    }
+
     /** Chains go with what they hang on: in the hall that falls, down to its ground, beside a wall, and under the far end of a deck that only the question at the end finds; one that hung on nothing hangs on. */
     @Test
     void chainsGoWithWhatTheyHangOn() {
