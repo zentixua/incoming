@@ -3,8 +3,10 @@ package ua.zentix.blast.client;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.util.Map;
+import java.util.function.IntBinaryOperator;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Front;
@@ -22,6 +24,9 @@ public final class Swept {
     private static final int BACK = 24000;
     /** The client's clock steps back by so many ticks at most when the server lags; what was swept later than that is of another telling. */
     private static final int STEP = 100;
+
+    /** A roof is looked for this far to each side, m, and is higher than this over the charge: a wall or a step beside it is none. */
+    private static final int ROOF = 2, LOW = 2;
 
     /** By square: when it was last swept, and what has been taken of a square metre, m². */
     private final Long2LongOpenHashMap taken = new Long2LongOpenHashMap();
@@ -44,13 +49,23 @@ public final class Swept {
 
     /** The same source with a wave that lifts only what earlier ones have left round {@code at}; {@code age}: of the event, ticks. Once for each event. */
     public static MatterSource by(ClientLevel level, MatterSource source, Vec3 at, long age) {
-        if (source.wave() == null) return source;
+        if (source.wave() == null || covered((x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), at)) return source;
         if (!of.refersTo(level)) {
             of = new WeakReference<>(level);
             here = new Swept();
         }
         Front left = here.sweep(source.wave(), Scene.grounds(), at.x, at.z, Math.max(0, level.getGameTime() - age));
         return left == source.wave() ? source : new MatterSource(source.emitters(), left);
+    }
+
+    /**
+     * Most of what is round the place has a roof or ground over it, as in a cave or a house: what its wave reaches the engine finds, and it is not the street above,
+     * which stays as it lies. {@code top}: of the first air under the sky.
+     */
+    static boolean covered(IntBinaryOperator top, Vec3 at) {
+        int under = 0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (top.applyAsInt(Mth.floor(at.x) + ROOF * i, Mth.floor(at.z) + ROOF * j) > at.y + LOW) under++;
+        return under > 4;
     }
 
     /** What is left for {@code wave} from a point, at tick {@code now}; it is taken by that. */

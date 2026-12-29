@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Shown;
@@ -34,6 +35,16 @@ class LandBlastTest {
             for (int i = 0; i < hard.length; i++) assertTrue(hard[i] <= hard[0] && hard[i] <= soil[i]);
             assertEquals(0, f.fine()[0][hard.length - 1]);
         }
+    }
+
+    /** A blast in a cave or a house leaves the dust of the street over it where it lies; one beside a wall or in a crater is in the street. */
+    @Test
+    void aBlastUnderARoofSweepsNoStreet() {
+        Vec3 at = new Vec3(.5, 60, .5);
+        assertTrue(Swept.covered((x, z) -> 80, at), "a cave");
+        assertTrue(!Swept.covered((x, z) -> 60, at), "a street");
+        assertTrue(!Swept.covered((x, z) -> x > 0 ? 80 : 60, at), "at the foot of a tower");
+        assertTrue(!Swept.covered((x, z) -> x == 0 && z == 0 ? 60 : 62, at), "in a hole");
     }
 
     /** Dust lies on a street once: however many charges go off there, all their waves lift no more than lay under them; a day later it lies there again. */
