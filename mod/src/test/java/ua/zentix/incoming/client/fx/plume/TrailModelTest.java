@@ -111,7 +111,7 @@ class TrailModelTest {
     }
 
     @Test
-    void ribbonIsDrawnAtHalfTheCentreOpacity() {
+    void trailIsDrawnAtHalfTheCentreOpacity() {
         Trail t = trail(WeaponType.ROCKET, FlightPhase.BOOST);
         double[] out = new double[TrailModel.LOOK];
         double age = 20, u = 4, inv = TrailModel.inverseSpeed(300, u);

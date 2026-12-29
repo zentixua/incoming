@@ -251,7 +251,7 @@ public final class FireSmoke {
     static final double FLAME_ON_SCREEN = 0.8;
 
     /**
-     * Source flame lights surrounding particles, billows and ribbons ({@link FxLights}): a visible-flame sphere
+     * Source flame lights surrounding particles, billows and trails ({@link FxLights}): a visible-flame sphere
      * ({@link FirePlume#flameLight}) of half flame-height radius above source, with frame eye adaptation. Without it, only the moon
      * would light smoke above a fire at night.
      */

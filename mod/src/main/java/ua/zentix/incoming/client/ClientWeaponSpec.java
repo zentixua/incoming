@@ -128,7 +128,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
      * Fire and smoke of a flight entity by phase and its appearance at distance, where the client has no entity
      * ({@code client.far.FarFlightView}): body uses the same model as nearby ({@code client.render.FarModels});
      * smaller than a couple of pixels, a soft dark point. The plume ({@link Flame}) is shared nearby and at distance:
-     * jet ({@code PlumeRenderer}) and light. The trail ({@link Trail}) is a ribbon through track points nearby and
+     * jet ({@code PlumeRenderer}) and light. The trail ({@link Trail}) is a tube of smoke through track points nearby and
      * at distance, shared from launch to the end of the trail.
      *
      * @param size     largest body dimension (span or model length), blocks: model length on screen (point-to-model
@@ -192,7 +192,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
             return motor == null || share >= 1 ? motor : share <= 0 ? null : motor.throttled(share);
         }
 
-        /** Motor burning and leaving a trail (one ribbon point every step ticks). */
+        /** Motor burning and leaving a trail (one trail point every step ticks). */
         static Stage burning(Motor motor, boolean booster, int step) {
             return new Stage(motor, booster, Trail.of(motor, step));
         }
@@ -331,7 +331,7 @@ public record ClientWeaponSpec(ClientAirframe airframe, @Nullable ClientAirframe
 
     /**
      * 9M96 SAM: length and calibre from the spec, silhouette πDL/4. Fire and trail use the boost motor during boost,
-     * then cruise mode (one ribbon point every tick during boost: the launch rail exit arc is steep). Beyond entity
+     * then cruise mode (one trail point every tick during boost: the launch rail exit arc is steep). Beyond entity
      * range, FarFlights packets supply the track: without them, no cruise smoke segment was born at all.
      */
     private static final FarLook SAM_FAR = new FarLook(InterceptorSpec.SAM.passport().length(),

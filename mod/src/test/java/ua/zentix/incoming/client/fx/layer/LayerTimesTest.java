@@ -46,7 +46,7 @@ class LayerTimesTest {
             byte[] part = new byte[n];
             int[] order = new int[n];
             for (int i = 0; i < n; i++) {
-                // long series of one part and frequent changes - like billows in smoke and ribbons between them
+                // long series of one part and frequent changes - like billows in smoke and trails between them
                 part[i] = (byte) (random.nextInt(3) == 0 ? random.nextInt(parts) : i > 0 ? part[i - 1] : 0);
                 order[i] = i;
             }

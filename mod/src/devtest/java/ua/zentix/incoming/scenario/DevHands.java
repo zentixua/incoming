@@ -401,7 +401,7 @@ public final class DevHands {
                 done(id, "ok");
             }
             case "smoke" -> {
-                // the ribbons' state, now and twice a second while on
+                // the thin smoke's state, now and twice a second while on
                 smoke = arg.equals("on");
                 Incoming.LOG.info("DEV smoke {}", ua.zentix.incoming.client.far.FarRenderer.describeSmoke());
                 done(id, "ok");

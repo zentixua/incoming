@@ -120,6 +120,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, CameraShake::hands);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
         NeoForge.EVENT_BUS.addListener(Designator::turn);
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);
@@ -130,6 +131,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
@@ -154,6 +156,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.FlashSounds::music);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);

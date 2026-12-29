@@ -25,8 +25,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Client pall after the shock wave ({@link PallField}): the frame's nuclear light for the effects layer ({@link #frame}: fireballs, Wilson
- * clouds and the storms' fires for {@link NukePass}), and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
+ * Client pall after the shock wave ({@link PallField}): the frame's nuclear light for the effects layer ({@link #frame}: fireballs and
+ * the storms' fires for {@link NukePass}), and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
  * the field follows the detonation model.
  */
 public final class NukePall {
@@ -34,8 +34,8 @@ public final class NukePall {
     static final double MUFFLE_PER_SIGMA = 25;
 
     private static final NukePass.Frame FRAME = new NukePass.Frame();
-    /** Slot dust-wall parameters ({@link BlastWall#slot}): the Wilson cloud for the frame, the head at the camera. */
-    private static final float[] WALL = new float[BlastWall.SLOT], WALL_TICK = new float[BlastWall.SLOT];
+    /** Slot dust-wall parameters ({@link BlastWall#slot}): the head at the camera. */
+    private static final float[] WALL_TICK = new float[BlastWall.SLOT];
     /** Sun through the air for {@link #sky} (client thread). */
     private static final double[] THROUGH_AIR = new double[3];
     /** Frame light ({@link #frame}). */
@@ -170,7 +170,7 @@ public final class NukePall {
     }
 
     /**
-     * The frame's nuclear light, null: none. Drawn are up to four detonations with a ball or a Wilson cloud, the nearest to the camera; two storms' fires on the
+     * The frame's nuclear light, null: none. Drawn are up to four detonations with a ball, the nearest to the camera; two storms' fires on the
      * surfaces; the balls that light the world, also from behind the viewer.
      */
     @Nullable
@@ -194,17 +194,7 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first
-        double high = 0;
-        for (int i = 0; i < f.drawn; i++) {
-            ClientNuclear.Active a = near.get(f.drawn - 1 - i); NukeBall.write(a, i, eye, partial, f);
-            // without a shell the column stays empty: its numbers are the shell's
-            if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
-            float y = (float) (a.d.groundY() - eye.y) + WALL[19];
-            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
-            high = Math.max(high, y + 0.85 * WALL[16]);
-        }
-        // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them
-        if (high > 0) { SKY.sunAt(SKY.eyeUp + high, BEAM); f.sunLight.set(BEAM[0], BEAM[1], BEAM[2]); }
+        for (int i = 0; i < f.drawn; i++) NukeBall.write(near.get(f.drawn - 1 - i), i, eye, partial, f);
         boolean flashed = f.flash.x < 1 || f.flash.z > 0;
         return f.drawn > 0 || f.ballsLit || fires || flashed ? f : null;
     }
@@ -222,9 +212,8 @@ public final class NukePall {
                 level.getShade(Direction.EAST, true));
     }
 
-    /** The detonation still has its fireball, or a Wilson cloud round it. */
+    /** The detonation still has its fireball. */
     private static boolean shown(ClientNuclear.Active a, float partial) {
-        if (a.wall.wilsonReach(a.seconds(partial)) > 0) return true;
         ua.zentix.incoming.nuclear.model.MushroomModel.Shape s = NukeBall.shape(a, partial);
         return s != null && NukeBall.left(s.t(), a.d) > 0;
     }
@@ -355,7 +344,6 @@ public final class NukePall {
     static final double VEIL_FLOOR = 0.002;
     /** Copy of the composite's {@code FLASH_VEIL}: Stiles–Holladay 10·E/θ² over a white wall E/π is 31.4·F/θ², × this. */
     static final double FLASH_VEIL = 0.35;
-    private static final double[] BEAM = new double[3];
     private static final org.joml.Vector4f COLUMN = new org.joml.Vector4f();
 
     /**

@@ -518,6 +518,7 @@ final class IncomingPart implements SandboxPart {
                 sameDetonationNumber(server);
                 sameGameTime(server, at);
             }
+            else if (box.airReal()) box.sameAir();
             console(server, String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d %s", at.x, at.y, at.z, (int) c.number(0),
                     c.air() ? "air" : "ground"));
         }, begin);

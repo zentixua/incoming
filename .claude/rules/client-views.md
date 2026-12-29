@@ -25,11 +25,11 @@ place there.
   global matrix before dispatching `AFTER_LEVEL`.
 - Validate the bound depth texture and viewport; default, renderbuffer or multisample targets skip Incoming FX with
   one INFO line, no copy/resolve fallback. Override `ScreenSize` after default uniforms at each FX shader bind.
-- Secondary views use world depth only, their own targets and smoke plan, and never end the primary LOD frame
+- Secondary views use world depth only, their own targets, and never end the primary LOD frame
   or clear its plumes. Each has its own pictures of the engine's matter (`MatterView` in `MatterPass.ViewState`). Four lazy secondary histories live five seconds after last use; pin suspended scopes, retire
   replaced attachments, skip a fifth live feed rather than reallocate. The primary path keeps its storage and order.
 - `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake to the
-  player. A delayed smoke worker captures its own Draw, never the currently bound view's static job.
+  player.
 - Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
   Views of one frame time reuse the first one's trail point laws (`FarFlightView.LAW_T`; `TrailViewsTest`).
 - Keep initializer sentinels: bloom texture/FBO arrays start at -1, never zero (the default framebuffer).

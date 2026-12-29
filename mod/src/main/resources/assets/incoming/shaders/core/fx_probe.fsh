@@ -3,7 +3,7 @@
 // Source share visible in frame (client/fx/layer/SourceProbes): world distance behind pixel (SceneDepth,
 // including Distant Horizons LOD) at screen source center and around its upper half-circle, versus
 // front-half distance. Outside frame: 1, caller rays decide visibility there. World depth misses volumes: a
-// Wilson shell or another fireball in front of the source is taken here inside and outside the frame (nuke.glsl, as for layer quads), the
+// another fireball in front of the source is taken here inside and outside the frame (nuke.glsl, as for layer quads), the
 // matter engine's clouds inside it (matter_front.glsl).
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:nuke.glsl>
@@ -24,7 +24,7 @@ uniform mat4 SourceView;
 uniform mat4 SourceProj;
 // pixel angle, rad
 uniform float Pixel;
-// fireballs and Wilson clouds of the frame (nuke.glsl)
+// fireballs of the frame (nuke.glsl)
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
 uniform mat4 NukeShell;

@@ -1,28 +1,13 @@
 package ua.zentix.incoming.client.fx.smoke;
 
 /**
- * Optics of thin smoke and fog (ribbons): soot (albedo 0.25, asymmetry 0.5), dust (albedo from its colour, asymmetry 0.6), drops
- * (albedo ~1, asymmetry 0.85), after delta-Eddington. Without Minecraft or OpenGL.
+ * Optics of dust in thin smoke: albedo from its colour, asymmetry 0.6, after delta-Eddington. Without Minecraft or OpenGL.
  */
 public final class SmokeOptics {
     private SmokeOptics() {}
 
-    /** Soot, dust, drops: albedo ω' and asymmetry g' after delta-Eddington (f = g²), mass extinction σ', m²/kg. */
-    public static final float SOOT_W, SOOT_G, DUST_G, DROP_W, DROP_G;
-    public static final double SOOT_K, DROP_K;
-
-    static {
-        double f = CloudModel.SOOT_G * CloudModel.SOOT_G;
-        SOOT_W = (float) ((1 - f) * CloudModel.SOOT_W / (1 - f * CloudModel.SOOT_W));
-        SOOT_G = (float) (CloudModel.SOOT_G / (1 + CloudModel.SOOT_G));
-        SOOT_K = CloudModel.SOOT_K * (1 - CloudModel.SOOT_W * f);
-        DUST_G = (float) (0.6 / 1.6);
-        // 5 µm drops barely absorb: ω = 0.9999 (water in visible spectrum), f = g²
-        double fw = CloudModel.DROP_G * CloudModel.DROP_G, ww = 0.9999;
-        DROP_W = (float) ((1 - fw) * ww / (1 - fw * ww));
-        DROP_G = (float) (CloudModel.DROP_G / (1 + CloudModel.DROP_G));
-        DROP_K = CloudModel.DROP_K * (1 - ww * fw);
-    }
+    /** Dust's asymmetry g' after delta-Eddington (f = g²). */
+    public static final float DUST_G = (float) (0.6 / 1.6);
 
     /** Dust forward-scattering share f = g² (asymmetry 0.6), removed from extinction by delta-Eddington. */
     static final double DUST_F = 0.36;

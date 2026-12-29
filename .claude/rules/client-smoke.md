@@ -22,12 +22,12 @@ paths:
 
 Smoke, dust and haze of every strike are the matter engine's (`matter.md`, sources in `client/matter/source`). This file: the
 smoke thinner than an engine's cell, the `FarBlasts` event, strikes the client did not see, clocks. Fireball:
-`client-blast-cloud.md`; other effects: `client-blast-fx.md`; ribbons: `client-ribbons.md`.
+`client-blast-cloud.md`; other effects: `client-blast-fx.md`; how thin smoke is drawn: `client-tubes.md`.
 
 ## Thin smoke
-- `ThinSmoke` holds the sources drawn as strips by `SmokeRibbons.collect`: trails of burning debris, clods and spent boosters
-  (`Puffs`), short wisps (`Wisps`), a blast's pressure fog (`Condensation`). A source lays its strips each frame from
-  absolute ages (`Source.draw`) and ends itself; it reads no terrain. Anything as wide as a cell of the engine near the eye is
+- `ThinSmoke` holds the sources drawn as tubes by `SmokeTubes.collect`: trails of burning debris, clods and spent boosters
+  (`Puffs`), short wisps (`Wisps`), a blast's pressure fog (`Condensation`). A source lays its lines each frame from
+  absolute ages (`Source.lines`) and ends itself; it reads no terrain. Anything as wide as a cell of the engine near the eye is
   the engine's, never a new thin source.
 - Never a second drawer for the engine's matter: with Effects OFF, without GL 4.3 or after the GPU watch stops the volumes, strikes
   have fire, light, clods and sound but no smoke or dust.
@@ -36,7 +36,7 @@ smoke thinner than an engine's cell, the `FarBlasts` event, strikes the client d
   world change).
 - `LaunchJet`: how far a motor's jet reaches as a jet (Morton length), the share of its products the ground takes
   (`groundShare`, a ramp, never a switch) and the column between nozzle and ground. The ground's share goes to the engine each tick
-  (`FarFlightView.launch` → `MatterGame.jet`), the rest is the trail's ribbon.
+  (`FarFlightView.launch` → `MatterGame.jet`), the rest is the trail's.
 
 ## Strikes the client did not see
 - `ClientStrikeClouds` (late join, dimension change, replay seek) builds by the same paths with `FarBlasts.Resent`:

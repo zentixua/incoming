@@ -420,11 +420,11 @@ public final class IncomingConfig {
                     .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.CINEMA);
             // the last word of each: its effect is in the game, so the settings show it; the task that brings the effect turns it to true
             flashStrike = part(b.comment("Set by the style (atmosphere). A dull double blow at a nuclear flash.")
-                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), false);
+                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), true);
             flashDeafness = part(b.comment("Set by the style (atmosphere). Deafness and ringing ears from a nuclear flash until the fireball is revealed.")
-                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), false);
-            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, then a hush before the blast wave.")
-                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), false);
+                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), true);
+            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, until it dies away or the blast wave strikes.")
+                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), true);
             wideHaze = part(b.comment("Set by the style (atmosphere). A wide haze round a nuclear blast.")
                     .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze()), false);
             flashHand = part(b.comment("Set by the style (atmosphere). An arm before the eyes at a nuclear flash, your own and that of the players you see: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")

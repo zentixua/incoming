@@ -41,7 +41,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 /**
  * What players see and hear in nearby explosions: flash from the cloud model ({@link CloudModel}), solid matter as particles —
  * fragments, sparks, soil clods, tongues of flame while fuel burns; the fireball is {@link FarBlasts}',
- * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud a ribbon. Sound, hearing effects and body impulse arrive together
+ * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud thin smoke ({@code ThinSmoke}). Sound, hearing effects and body impulse arrive together
  * with the shock front (17 blocks per tick). Underground bombs retain their previous visuals.
  */
 public final class BlastEffects {

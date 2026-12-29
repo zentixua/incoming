@@ -40,7 +40,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   (`SourceProbes`, `fx_probe`) measures world distance over the source's upper half disk; a quad takes its probe by
   number (`FxQuads.seenBy`). A terrain ray (`Sightline`) alone misses DH LODs: fire outside the city shone through
   distant houses. The probe also takes engine matter (`matter_front.glsl`, `tools/matter_front_gl.py`) to the source's front
-  edge, balls and Wilson shells (`nuke.glsl` `nukeThrough`, same numbers as quads, a source's own ball excepted). The nuclear
+  edge, balls (`nuke.glsl` `nukeThrough`, same numbers as quads, a source's own ball excepted). The nuclear
   ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
   (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
@@ -48,7 +48,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
   night dust by a yellow ball came out lilac), capped by the fire's own frame brightness (`FxAtlas.fireLightAt`,
   `fireball.json` from `tools/bake_fx/pack.py`; else soot under a night ball rings orange).
-- Minecraft fog dims particles rather than tinting (fog-coloured patches at the draw edge lie as beads on ribbons);
+- Minecraft fog dims particles rather than tinting (fog-coloured patches at the draw edge lie as beads on trails);
   beyond 0.8 of draw distance particles fade by `FxFrame.near` (1 − `FarView.farShare`) while the distant picture takes
   over, also with DH (no vanilla fog there).
 - Under Iris the first-person hand is in world depth at `AFTER_LEVEL` (`HandRenderer.DEPTH` × 0.125: 0.09–0.115 m);
@@ -60,9 +60,9 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   balls, pools, fires, debris collected by `HeatPass` before the quads; projectile torches from the previous frame; the
   previous frame's fire alone over-lit a flash's first frame). `Sight.adapted` only for nukes, `Sight` and the screen
   flash (`ExposureSourceTest`).
-- Sky light on veil and ribbons equals light on blocks in the open (`WorldLight.open`: light map sky 15, block 0, ~0.3 at
+- Sky light on thin smoke equals light on blocks in the open (`WorldLight.open`: light map sky 15, block 0, ~0.3 at
   night), not `FarView.ambient` (0.17: smoke darker than moonlit stone); the tint is Minecraft's cloud colour
-  (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles and ribbons take the map in `fx.vsh`,
+  (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles take the map in `fx.vsh`,
   sky share × `FxSkyFix` (`FarViewSkyTest`). Fire light on particles is a share of white (night lives in eye
   adaptation); the veil at the eye also takes the frame's fire (`FxLights`).
 
@@ -99,7 +99,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   run after a shader change, fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.
 - What a first strike asks for is asked at world entry, unseen and unheard: `FxLayer.rehearse` runs the layer's passes one a frame
-  (a new pass joins them: log `Effects layer: warm-up n of 6`), `client/StrikeWarm` loads a strike's classes and runs its pure
+  (a new pass joins them: log `Effects layer: warm-up n of 7`), `client/StrikeWarm` loads a strike's classes and runs its pure
   laws in the background, `fx/StrikeRehearsal` runs what asks the world (fragments, litter, echoes, trails) 1 ms a frame and
   lets pieces without size or light fly in the game's own particle list, where other mods take part. Vary what it plays (ages, ways, materials): Java
   throws away code compiled for the one case it has seen, and `jfr print --events jdk.Deoptimization` of a first hit names what is missing. New
