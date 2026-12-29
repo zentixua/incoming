@@ -26,26 +26,27 @@ uniform vec2 BallRest;
 
 out vec4 fragColor;
 
-// The mean kept for the place at from the eye, where the frame before saw it; y: of how many frames, 0: it did not; z 1: it was there, and turned away from the ball
-vec3 past(vec3 at, ivec2 size) {
+// The mean kept for the place at from the eye, where the frame before saw it; y: of how many frames, 0: it did not; z 1: it was there, and turned away from the ball; w: the share of it asked in that frame, not carried
+vec4 past(vec3 at, ivec2 size) {
     vec4 clip = BallBefore * vec4(at, 1.0);
-    if (BallCount.z < 2.0 || clip.w <= 0.0) return vec3(0.0);
+    if (BallCount.z < 2.0 || clip.w <= 0.0) return vec4(0.0);
     vec2 cell = ((clip.xy / clip.w * 0.5 + 0.5) * vec2(size) - 0.5) * 0.5, part = fract(cell), sum = vec2(0.0);
     ivec2 low = ivec2(floor(cell)), last = textureSize(Sampler0, 0) - 1;
-    float weight = 0.0, away = 0.0;
+    float weight = 0.0, away = 0.0, fresh = 0.0;
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1), t = low + o;
         if (any(lessThan(t, ivec2(0))) || any(greaterThan(t, last))) continue;
-        vec4 was = texelFetch(Sampler0, t, 0);
+        vec4 kept = texelFetch(Sampler0, t, 0);
         vec2 side = abs(1.0 - vec2(o) - part);
-        float w = side.x * side.y * step(abs(shadeFar(was.g) - clip.w), 0.05 + 0.03 * clip.w), asked = step(0.002, was.r);
+        float w = side.x * side.y * step(abs(shadeFar(kept.g) - clip.w), 0.05 + 0.03 * clip.w), asked = step(0.002, kept.r);
         away += w * (1.0 - asked);
+        fresh += w * kept.a;
         w *= asked;
-        sum += w * was.rb;
+        sum += w * kept.rb;
         weight += w;
     }
-    if (weight < 0.05) return vec3(0.0, 0.0, step(0.5, away));
-    return vec3(shadeSeen(vec4(sum.x / weight)).x, sum.y / weight * 255.0, 0.0);
+    if (weight < 0.05) return vec4(0.0, 0.0, step(0.5, away), fresh / max(away + weight, 1e-6));
+    return vec4(shadeSeen(vec4(sum.x / weight)).x, sum.y / weight * 255.0, 0.0, fresh / (away + weight));
 }
 
 void main() {
@@ -54,7 +55,7 @@ void main() {
     vec3 p = vec3(0.0), n = vec3(0.0);
     bool eye = BallCount.y > 0.5, one = BallCount.z > 0.5;
     float far0 = 0.0;
-    vec3 was = vec3(0.0);
+    vec4 was = vec4(0.0);
     if (!eye) {
         float depth = pallScene(texelFetch(Sampler1, px, 0).r);
         if (depth >= 1e8 || pallHand(depth)) {
@@ -65,9 +66,10 @@ void main() {
         p = sceneAt(Sampler1, InvViewProj, PallForward, px, size);
         if (one) was = past(p, size);
         ivec2 square = cell >> 3;
-        // carried before the face is asked for: far off that alone reads the distance dozens of times
-        if (BallRest.x > 0.5 && ((square.x + square.y + int(BallRest.y)) & 1) == 0 && (was.y > 3.5 || was.z > 0.5)) {
-            fragColor = vec4(shadeKept(vec4(was.x)).x * (1.0 - was.z), shadeNear(far0), floor(was.y + 0.5) / 255.0, 1.0);
+        // carried before the face is asked for: far off that alone reads the distance dozens of times. Never twice running (alpha 0: carried): in a turn a place goes from square to square,
+        // and at eight texels a frame it came to each as that one rested, without a new ray as long as the turn went on
+        if (BallRest.x > 0.5 && ((square.x + square.y + int(BallRest.y)) & 1) == 0 && was.w > 0.5 && (was.y > 3.5 || was.z > 0.5)) {
+            fragColor = vec4(shadeKept(vec4(was.x)).x * (1.0 - was.z), shadeNear(far0), floor(was.y + 0.5) / 255.0, 0.0);
             return;
         }
         n = sceneNormal(Sampler1, InvViewProj, PallForward, px, size, p);

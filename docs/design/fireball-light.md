@@ -264,7 +264,7 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   shadows stand still, so nothing drags behind a turned head. The mean is short while the ball grows, and never longer than .2 s of a broken house. Fewer places without the past showed as bands
   (16 of 64: up to a fifth of the beam); asking the rest only where neighbours disagree saved nothing, for in a town by so wide a ball nearly all is half shade.
 - **Half of them rest.** From 40 FPS up, and once the ball changes slowly, every second square of eight texels carries its mean over without a ray (`BallShadow.rests`): as long a memory of half as many
-  answers. What the frame before did not show is asked at once. The rays' order (`ballFirst`) spreads each frame's sixteen over the disc and goes round among groups, or a wide edge would pulse as a whole.
+  answers. What the frame before did not show is asked at once, and no place rests twice running, whatever squares it crosses in a turn. The rays' order (`ballFirst`) spreads each frame's sixteen over the disc and goes round among groups, or a wide edge would pulse as a whole.
 - **One answer all round** is not laid together: the filter passes it on and says so in its alpha, and the composite reads one texel there for eight.
 - **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
   they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is
