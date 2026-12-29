@@ -175,9 +175,9 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - The detail is a third of the march on a card. It is left out behind nine tenths of cover, and its own shade where a sample gives under 3 %:
   a tenth of a brightness step of 255 near, two tenths in a raid. Measured dearer and not used: noise from coarser levels of the texture, one flat
   loop of samples, the tilings read by index, a brick's record kept from sample to sample.
-- **On a card that falls behind** the picture has fewer rays (`Screen.rays`, `MatterCost.rays`): fewer pixels in the same textures, down to half as many each way. The past goes on, read by its place on the screen (`LAST` in
+- **On a card that falls behind** the picture has fewer rays (`Screen.rays`, `Relief.rays`): fewer pixels in the same textures, down to half as many each way. The past goes on, read by its place on the screen (`LAST` in
   `resolve.csh`), and detail finer than a pixel fades by its own law, so a change shows neither in shape nor in light, only in how sharp the folds are. Rays go first because that is seen least: longer steps of a ray eat thin smoke, and light refreshed later
-  leaves it lit as it was. The front volume keeps its size, for others read it.
+  stands still while the smoke moves. The front volume keeps its size, for others read it.
 - The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
   began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.

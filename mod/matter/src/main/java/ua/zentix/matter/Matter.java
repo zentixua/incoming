@@ -1055,7 +1055,7 @@ public final class Matter {
             boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
-            if (step == STEP && !past && pass.cost().rare) step = 2 * STEP;
+            if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already

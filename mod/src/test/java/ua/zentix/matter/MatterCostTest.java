@@ -113,17 +113,19 @@ class MatterCostTest {
     }
 
     /**
-     * A card by its times, ms: all else of a frame, a step with its light ({@code less}: it falls with the root of the cells' size, else bricks are short and it does not), the picture's passes that go by the screen, its rays.
-     * Windows of the law follow one another; {a frame, the smoke in it, cells, share of rays, 1 where steps are rare, turns of the rays, changes of the steps}.
+     * A card by its times, ms: all else of a frame, a step with its light ({@code scarce}: bricks are short and it stays, else it falls with the root of the cells' size), the picture's passes that go by the screen, its rays;
+     * {@code sync}: a frame lasts whole refreshes of so many ms, 0: none, {@code cap}: no less than this. Windows of the law follow one another; {a frame, the smoke in it, cells, share of rays, 1 where steps are rare, how
+     * often the frame got longer than 20 ms in the last half}.
      */
-    private static double[] plays(double rest, double step, boolean less, double fixed, double rays, double budget, int windows) {
-        double c = 1, r = 1, frame = rest, smoke = 0, before = 0; boolean rare = false; int turns = 0, changes = 0;
+    private static double[] plays(double rest, double step, boolean scarce, double fixed, double rays, double budget, double sync, double cap, int windows) {
+        Relief r = new Relief(); double c = 1, frame = rest, smoke = 0; int falls = 0;
         for (int i = 0; i < windows; i++) {
-            double share = (less ? step / Math.sqrt(c) : step) / (rare ? 100 : 50), picture = fixed + rays * r; frame = Math.min((rest + picture) / Math.max(1 - share, .1), 400); double steps = share * frame; smoke = steps + picture;
-            double m = MatterCost.rays(r, smoke, steps, frame, budget); boolean now = MatterCost.rare(rare, !less, c, smoke, steps, frame, budget); c = MatterCost.next(c, smoke, steps, frame, budget);
-            if ((m - r) * before < 0) turns++; if (m != r) before = m - r; if (now != rare) changes++; r = m; rare = now;
+            double picture = fixed + rays * r.rays, steps = 0, each = (scarce ? step : step / Math.sqrt(c)) / (r.rare ? 100 : 50), was = frame; frame = cap;
+            for (int k = 0; k < 60; k++) { steps = each * frame; double f = Math.min(rest + picture + steps, 100); if (sync > 0) f = Math.ceil(f / sync - 1e-9) * sync; f = Math.max(f, cap); if (f <= frame) break; frame = f; }
+            smoke = steps + picture; if (i > windows / 2 && was <= 20 && frame > 20) falls++;
+            double all = c; c = MatterCost.next(c, smoke, steps, frame, budget); r.steps(scarce, all, smoke, steps, frame, budget); r.rays(smoke, steps, frame, budget);
         }
-        return new double[]{frame, smoke, c, r, rare ? 1 : 0, turns, changes};
+        return new double[]{frame, smoke, c, r.rays, r.rare ? 1 : 0, falls};
     }
 
     /**
@@ -132,40 +134,41 @@ class MatterCostTest {
      */
     @Test
     void aLongBattleDoesNotHoldAWeakCard() {
-        double[] is = plays(9, 33, false, 3, 7, 7, 300);
-        assertTrue(is[0] < 22, "a frame of " + is[0]); assertTrue(is[1] < 13, "the smoke in it " + is[1]); assertEquals(1, is[4]); assertTrue(is[5] <= 1 && is[6] == 1, "it swings");
-        assertTrue(plays(9, 33, false, 3, 7, 7, 10)[0] < 28, "within some seconds");
+        double[] is = plays(9, 33, true, 3, 7, 7, 0, 0, 400); assertTrue(is[0] < 22, "a frame of " + is[0]); assertTrue(is[1] < 13, "the smoke in it " + is[1]); assertEquals(1, is[4]);
+        assertTrue(plays(9, 33, true, 3, 7, 7, 0, 0, 10)[0] < 28, "within some seconds");
     }
 
-    /** Smoke all over the view whose picture alone is too dear: the rays answer for it, and rest. */
+    /** Smoke all over the view whose picture alone is too dear: the rays answer for it. */
     @Test
     void theRaysAnswerForThePicture() {
-        for (double budget : new double[]{4, 7, 12}) {
-            double[] is = plays(12, 8, true, 2, 24, budget, 300); assertTrue(is[1] <= 14.5 && is[0] < 27, budget + ": the smoke " + is[1] + " ms of " + is[0]); assertTrue(is[3] < 1); assertTrue(is[5] <= 1 && is[6] <= 1, "it swings");
-        }
+        for (double budget : new double[]{4, 7, 12}) { double[] is = plays(12, 8, false, 2, 24, budget, 0, 0, 400); assertTrue(is[1] <= Math.max(14, 1.5 * budget) + .5 && is[0] < (budget > 7 ? 31 : 27), budget + ": the smoke " + is[1] + " ms of " + is[0]); assertTrue(is[3] < 1); }
     }
 
-    /** Short steps come back once the cells have and there is room for twice as many steps, and then they stay. */
+    /** With vertical sync a frame does not tell how near the next refresh is: what is given back too early is not tried again and again. Twenty minutes, every kind of card. */
     @Test
-    void shortStepsComeBackOnlyWhereThereIsRoom() {
-        assertTrue(MatterCost.rare(true, false, 2, 3, 1, 25, 7)); assertTrue(MatterCost.rare(true, false, 1, 9, 5, 25, 7)); assertFalse(MatterCost.rare(true, false, 1, 4, 1.5, 25, 7));
-        assertFalse(MatterCost.rare(true, true, 4, 5, 2, 13, 7), "short steps leave it its 50 frames"); assertTrue(MatterCost.rare(true, true, 4, 6, 3.8, 12.5, 7), "with them it would lose them again");
-        assertFalse(MatterCost.rare(false, false, 1, 30, 20, 40, 7)); assertFalse(MatterCost.rare(false, false, 3.9, 30, 20, 40, 7)); assertTrue(MatterCost.rare(false, false, 4, 30, 20, 40, 7)); assertTrue(MatterCost.rare(false, true, 1, 30, 20, 40, 7));
+    void nothingSwingsWithVerticalSync() {
+        for (double sync : new double[]{0, 1000 / 60., 1000 / 144.}) for (double budget : new double[]{4, 7, 12}) for (boolean scarce : new boolean[]{false, true})
+            for (double rest : new double[]{6, 9, 12}) for (double step : new double[]{8, 15, 22, 33}) for (double rays : new double[]{3, 8, 16}) {
+                double falls = plays(rest, step, scarce, 2, rays, budget, sync, 0, 2400)[5];
+                assertTrue(falls <= 5, "sync " + sync + ", budget " + budget + (scarce ? ", scarce" : "") + ", " + rest + " + " + step + " + " + rays + ": " + falls + " times in ten minutes");
+            }
     }
 
-    /** The smoke is gone from the view: the picture has all its rays again within half a minute, and never leaps to them. */
+    /** What was taken in a battle is back within half a minute after it. */
     @Test
-    void theRaysComeBackWhereThereIsRoom() {
-        double r = MatterCost.FEWEST; int n = 0; for (; r < 1; n++) { double next = MatterCost.rays(r, 3, 2, 16, 7); assertTrue(next > r && next <= 1.05 * r); r = next; }
-        assertTrue(n * .5 < 30, n + " windows of half a second");
+    void allComesBackAfterTheBattle() {
+        Relief r = new Relief(); for (int i = 0; i < 40; i++) { r.steps(true, 4, 43, 33, 50, 7); r.rays(43, 33, 50, 7); } assertTrue(r.rare); assertEquals(Relief.FEWEST, r.rays);
+        for (int i = 0; i < 60; i++) { double was = r.rays; r.steps(false, 1, 3, 1, 14, 7); r.rays(3, 1, 14, 7); assertTrue(r.rays <= 1.05 * was); } assertFalse(r.rare); assertEquals(1, r.rays);
     }
 
-    /** A card that keeps 50 frames a second gives up no ray and no step whatever they take, nor does one whose smoke is within the budget; and the steps' cells are what they were. */
+    /** A card that keeps 50 frames a second gives up no ray and no step whatever they take, nor does one whose smoke is within what it is allowed; and the steps' cells are what they were. */
     @Test
     void aStrongCardKeepsItsPicture() {
-        assertEquals(1, MatterCost.rays(1, 17, 7, 19.9, 7)); assertFalse(MatterCost.rare(false, true, 4, 17, 9, 19.9, 7)); assertEquals(1, MatterCost.rays(1, 11.9, 4, 30, 12)); assertEquals(1, MatterCost.rays(1, 12.7, 7.2, 33, 7), "a house at 30 frames a second");
+        for (double[] of : new double[][]{{17, 9, 19.9, 7}, {11.9, 4, 30, 12}, {12.7, 7.2, 33, 7}}) { Relief r = new Relief(); r.steps(false, 1, of[0], of[1], of[2], of[3]); r.rays(of[0], of[1], of[2], of[3]); assertEquals(1, r.rays); assertFalse(r.rare); }
+        Relief raid = new Relief(); raid.steps(true, 4, 17, 9, 19.9, 7); assertFalse(raid.rare);
         for (double frame : new double[]{5, 9, 16.6}) for (double step : new double[]{1, 4, 6, 9}) for (double picture : new double[]{1, 5, 9}) {
             double may = Math.max(7 - picture, .6 * 7), was = step > may ? 2 * Math.min(Math.sqrt(step / may), 1.4) : step < .85 * may ? 2 * .96 : 2; assertEquals(was, MatterCost.next(2, step + picture, step, frame, 7), 1e-9);
         }
+        double c = 1; for (int i = 0; i < 100; i++) { double step = 10 / Math.sqrt(c); c = MatterCost.next(c, 7 + step, step, 33.3, 12); } assertEquals(1, c, "the finest setting under a limit of 30 frames");
     }
 }

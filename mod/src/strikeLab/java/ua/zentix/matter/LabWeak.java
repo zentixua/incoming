@@ -9,7 +9,7 @@ import java.util.TreeMap;
 
 /**
  * What of the smoke a weak card pays for ({@code tools/matter_lab/weak.sh}): a battle of many blasts, stopped at some seconds and drawn from several places at several sizes of the screen, with all rays and with the
- * fewest a slow card gets ({@link MatterCost#rays}); {@code cells=1,4}: with cells so many times the setting's, which changes nothing while bricks are short. A row each: the card's time of a whole step, of the light of a solution and of a frame's picture by pass. {@code many=600 over=90 radius=120 kg=20 at=10,45,90 widths=1280,1920,2560 views=mid,inside,far cells=1 slots=384 frames=16 rays=1,.25}.
+ * fewest a slow card gets ({@link Relief#rays}); {@code cells=1,4}: with cells so many times the setting's, which changes nothing while bricks are short. A row each: the card's time of a whole step, of the light of a solution and of a frame's picture by pass. {@code many=600 over=90 radius=120 kg=20 at=10,45,90 widths=1280,1920,2560 views=mid,inside,far cells=1 slots=384 frames=16 rays=1,.25}.
  */
 final class LabWeak {
     private LabWeak() {}

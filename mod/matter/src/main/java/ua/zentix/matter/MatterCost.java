@@ -45,14 +45,13 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
 
     /** Checks: rare steps whatever they cost, {@code -Dmatter.rare=true}; and where every step is waited for the card's time changes none. */
     private static final boolean RARE = Boolean.getBoolean("matter.rare"), EXACT = Boolean.getBoolean("matter.exact");
-    /** Steps are rare ({@link #rare}). */
-    boolean rare = RARE;
+    /** Steps are rare ({@link Relief#rare}); never in a video export, which is not real time. */
+    boolean rare() { return RARE || relief.rare && around.live() && !EXACT && CELLS <= 0; }
     /** Checks: the picture has this share of its rays whatever it costs, {@code -Dmatter.rays=.25}. */
     private static final double RAYS = Double.parseDouble(System.getProperty("matter.rays", "0"));
-    /** The share of its rays the picture has ({@link #rays}). */
-    private double rays = RAYS > 0 ? RAYS : 1;
-    /** The same in force: a video export is not real time, its frames have all. */
-    double rays() { return around.live() || RAYS > 0 ? rays : 1; }
+    /** The share of its rays the picture has ({@link Relief#rays}); a video export has all. */
+    double rays() { return RAYS > 0 ? RAYS : around.live() ? relief.rays : 1; }
+    private final Relief relief = new Relief();
 
     private final Surroundings around;
     /** What gives way has taken the larger cells on itself. */
@@ -113,63 +112,38 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     static double card(double ms, double made) { return Math.max(ms - made, 0); }
 
     /** What of the time allowed the steps may always take, however dear the picture is; the rest is the picture's, however dear they are. */
-    private static final double STEPS = .6;
-    /** The most the smoke takes of a long frame, ms, whatever share of it that is: a card this slow shall not be held by smoke. */
-    private static final double LONGEST = 14;
+    static final double STEPS = .6;
+    /** The most the smoke takes of a long frame, whatever share of it that is: so many ms, or budgets if that is more. What makes a frame long is not known here: where it is the processor or a limit of frames, smoke dearer than this gives way too. */
+    private static final double LONGEST = 14, SLOWEST = 1.5;
     /** Cells grow by no more than so many times at once, and where a frame takes over {@link #CRAWLS} ms by so many: there the next window is far off. The picture's rays give way as fast. */
     private static final double GROWS = 1.4, LEAPS = 2, CRAWLS = 66;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
     private static final double SIXTY = 1000 / 60., PAUSE = 100;
-    /** A frame, ms, at which a game runs smoothly, 50 a second: the picture and the steps give up nothing of theirs there. */
-    private static final double STEADY = 20;
-    /** The least share of its rays the picture keeps: half as many pixels each way. With fewer the lumps by the eye go. */
-    static final double FEWEST = .25;
+    static double grows(double frame) { return frame > CRAWLS ? LEAPS : GROWS; }
 
     /**
      * What the whole of the smoke may take of a {@code frame}, ms: its budget, and of a frame longer than one at 60 a second the same share, for a slow game holds more of the steps, of which there are as many a second at
      * any frame rate; up to {@link #LONGEST}. The card may be what makes the frame long, and then the frame is as long as all else on it and this: it never grows with the smoke itself.
      */
-    static double allowed(double frame, double budget) { return Math.max(budget, Math.min(budget * frame / SIXTY, LONGEST)); }
+    static double allowed(double frame, double budget) { return Math.max(budget, Math.min(budget * frame / SIXTY, Math.max(LONGEST, SLOWEST * budget))); }
 
     /** What of that is the steps', beside the picture there is. */
-    private static double ours(double ms, double step, double frame, double budget) { double all = allowed(frame, budget); return Math.max(all - (ms - step), STEPS * all); }
-
-    /**
-     * Whether every step is a tenth of a second long, as in calm smoke, and none half of that for a burst's first seconds: a step costs the same however long it is, so there are half as many to pay for. The cells give way
-     * first; this comes once they are as large as they get, or at once where the bricks are {@code scarce}: there {@link MatterEngine#tight} sizes the cells so that all bricks but a reserve are used, and gives back whatever
-     * the cells give up here. So it is in a long battle, whose smoke lies over kilometres: cells four times as large had the same 350 bricks, and a card on which a step takes 33 ms spent two thirds of its time on twenty of them a
-     * second. Fewer bricks would pay as well, but by the look of every cloud. A game that has its frames ({@link #STEADY}) keeps short steps, and gets them back where it still would have them, or once the cells are back and there is room for twice as many steps.
-     */
-    static boolean rare(boolean was, boolean scarce, double coarser, double ms, double step, double frame, double budget) {
-        double may = ours(ms, step, frame, budget); if (!was) return (scarce || coarser >= MOST) && step > may && frame > STEADY;
-        double part = step / frame, then = part < .45 ? frame * (1 - part) / (1 - 2 * part) : PAUSE; return then > .85 * STEADY && (coarser > 1 || 2 * step > .85 * may);
-    }
+    static double ours(double ms, double step, double frame, double budget) { double all = allowed(frame, budget); return Math.max(all - (ms - step), STEPS * all); }
 
     /**
      * Cells after a window of frames of {@code ms}, of them {@code step} for the steps and the light, against {@code budget}: larger at once, smaller again slowly and only with room
      * to spare. Larger cells make the steps cheaper, for there are fewer bricks. The picture goes by the pixels: with cells four times as large its rays read a cloud an eighth to a
-     * fifth less close by, about the same far off ({@code run.sh check count=1}). So the steps answer for what is theirs, and the picture for its own by its rays ({@link #rays}): held against the whole frame, a house's smoke
+     * fifth less close by, about the same far off ({@code run.sh check count=1}). So the steps answer for what is theirs, and the picture for its own by its rays ({@link Relief#rays}): held against the whole frame, a house's smoke
      * had cells four times too large for good and gained little by it.
      */
     static double next(double coarser, double ms, double step, double frame, double budget) {
         double may = ours(ms, step, frame, budget);
-        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), frame > CRAWLS ? LEAPS : GROWS) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
-    }
-
-    /**
-     * The share of its rays the picture has after the same window: what the steps leave of the time allowed, and never less than their share leaves. It gives way first by its rays, for that is seen least: smoke is soft, its
-     * past goes on, and neither its shape nor its light goes by them; longer steps of a ray eat thin smoke, and a light that comes late makes it flicker. Fewer at once, more again slowly and only with room to spare.
-     * A game that has its frames ({@link #STEADY}) lacks nothing, whatever the picture takes: there it gives up none.
-     */
-    static double rays(double share, double ms, double step, double frame, double budget) {
-        double all = allowed(frame, budget), picture = ms - step, may = Math.max(Math.max(all - step, (1 - STEPS) * all), picture + STEADY - frame);
-        return Math.clamp(picture > may ? share * Math.max(may / picture, 1 / (frame > CRAWLS ? LEAPS : GROWS)) : picture < .85 * may ? share * 1.04 : share, FEWEST, 1);
+        return Math.clamp(step > may ? coarser * Math.min(Math.sqrt(step / may), grows(frame)) : step < .85 * may ? coarser * .96 : coarser, 1, MOST);
     }
 
     private void weigh(double ms, double step, double frame) {
-        if (watch.state() == GpuWatch.State.FLOOR) { if (CELLS <= 0) { coarser = MOST; rare = RARE || !EXACT; } if (RAYS <= 0) rays = FEWEST; return; }
-        if (CELLS <= 0 && !RARE && !EXACT) rare = rare(rare, scarce, coarser, ms, step, frame, around.settings().budget());
-        if (RAYS <= 0) rays = rays(rays, ms, step, frame, around.settings().budget());
+        if (watch.state() == GpuWatch.State.FLOOR) { if (CELLS <= 0) coarser = MOST; relief.all(); return; }
+        relief.steps(scarce, coarser, ms, step, frame, around.settings().budget()); relief.rays(ms, step, frame, around.settings().budget());
         double[] to = next(coarser, aside, asides, spare, ms, step, frame, around.settings().budget()); if (CELLS <= 0) { coarser = to[0]; aside = to[1]; }
     }
 

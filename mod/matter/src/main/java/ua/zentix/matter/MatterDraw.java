@@ -177,6 +177,6 @@ final class MatterDraw {
         second = now; if (sight == null) sight = new MatterSight();
         sight.ask(e, v, f.shine() == null ? f.distance() : f.shine().behind(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f born=%.0f/%.0f settled=%.0f/%.0f dispersed=%.0f/%.0f missing=%.1f/%.1f%% top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f rays=%.2f steps=%s tight=%.2f aside=%s read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f works=%s ms",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.givenThen, e.dustThen, e.raised, e.gave[0], e.gave[1], e.settled[0], e.settled[1], e.dispersed(0), e.dispersed(1), 100 * e.missing(0), 100 * e.missing(1), e.top, e.worstDivergence, e.topSpeed, e.bounded, e.broken, e.law.windX, e.law.windZ,
-                cost().last, cost().coarser, cost().rays(), cost().rare ? "rare" : "all", e.tight(), e.giving(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind, e.costs));
+                cost().last, cost().coarser, cost().rays(), cost().rare() ? "rare" : "all", e.tight(), e.giving(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind, e.costs));
     }
 }

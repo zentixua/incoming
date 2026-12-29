@@ -104,7 +104,7 @@ public final class MatterLab {
         sheet.add(i); return i;
     }
 
-    /** Shares of its rays that a picture has, each for {@link #EACH} frames in turn, {@code -Dlab.rays=1:.7:.5:.7}: what a slow card gives up ({@code MatterCost.rays}). */
+    /** Shares of its rays that a picture has, each for {@link #EACH} frames in turn, {@code -Dlab.rays=1:.7:.5:.7}: what a slow card gives up ({@code Relief.rays}). */
     private static final double[] RAYS = Arrays.stream(System.getProperty("lab.rays", "1").split(":")).mapToDouble(Double::parseDouble).toArray(); private static final int EACH = 15;
 
     MatterPicture.Screen screen() {
