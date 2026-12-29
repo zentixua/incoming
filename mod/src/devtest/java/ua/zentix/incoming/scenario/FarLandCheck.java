@@ -2,6 +2,7 @@ package ua.zentix.incoming.scenario;
 
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.WorldSection;
 import me.cortex.voxy.common.world.other.Mapper;
@@ -81,7 +82,10 @@ final class FarLandCheck {
         run(() -> command(String.format(Locale.ROOT, "tp @s %d 170 %d -90 12", x - AWAY, z)));
         pause(200);
         // whole columns: what Voxy saw only from above gets its depths together with the ruins, and that is not a change of the land (FarRecorder.arrives)
-        run(() -> command("save-all flush"));
+        run(() -> {
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> server.saveEverything(false, true, true));
+        });
         pause(100);
         run(() -> command("voxy import current"));
         pause(300);
@@ -94,6 +98,7 @@ final class FarLandCheck {
         pause(100);
         run(() -> {
             before = sums();
+            kept = keep(before);
             tickBefore = written();
             command(String.format(Locale.ROOT, "incoming nuke now at %d 80 %d %d ground", x, z, KT));
         });
@@ -209,9 +214,12 @@ final class FarLandCheck {
             if (inStep < 40 || inStep % 20 != 0 || (int) Replay.position() != tick.getAsInt()) return false;
             int wrong = differ(held.get(), sums());
             if (first[0] < 0) first[0] = wrong;
-            if (wrong > 0 && inStep < 1200) return false;
+            if (wrong > 0 && inStep < 400) return false;
             Incoming.LOG.info("SCENARIO far-land {} at tick {}: {} of {} sections wrong after {} ticks ({} at first)", name, tick.getAsInt(), wrong, held.get().size(), inStep, first[0]);
-            if (wrong > 0) fails.add(name + ": " + wrong + " sections");
+            if (wrong > 0) {
+                fails.add(name + ": " + wrong + " sections");
+                explain(held.get());
+            }
             return true;
         });
         frame(name);
@@ -267,6 +275,65 @@ final class FarLandCheck {
                     }
                 }
             }
+        }
+        return out;
+    }
+
+    /** What the first of the wrong sections held before the strike and what they hold now. */
+    private void explain(Long2LongOpenHashMap held) {
+        if (held != before) return;
+        Long2LongOpenHashMap now = sums();
+        int[] levels = new int[WorldEngine.MAX_LOD_LAYER + 1];
+        for (Long2LongMap.Entry e : before.long2LongEntrySet()) {
+            long key = e.getLongKey();
+            if (now.containsKey(key) && now.get(key) == e.getLongValue()) continue;
+            int level = WorldEngine.getLevel(key);
+            if (levels[level]++ >= 6) continue;
+            WorldSection s = engine().acquireIfExists(key);
+            if (s == null) {
+                Incoming.LOG.info("SCENARIO far-land wrong {}: gone", WorldEngine.pprintPos(key));
+                continue;
+            }
+            long[] is = s.copyData(), was = unpack(kept.get(key));
+            java.util.Map<String, Integer> changes = new java.util.TreeMap<>();
+            for (int i = 0; i < is.length; i++) {
+                if (is[i] == was[i]) continue;
+                String kind = Mapper.getBlockId(was[i]) + ">" + Mapper.getBlockId(is[i]) + (Mapper.getBiomeId(was[i]) == Mapper.getBiomeId(is[i]) ? "" : " biome") + (Mapper.getLightId(was[i]) == Mapper.getLightId(is[i]) ? "" : " light") + " y" + (i >> 10 >> 4);
+                changes.merge(kind, 1, Integer::sum);
+            }
+            Incoming.LOG.info("SCENARIO far-land wrong {}, children {}: {}", WorldEngine.pprintPos(key), s.getNonEmptyChildren(),
+                    changes.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(6).toList());
+            s.release();
+        }
+        Incoming.LOG.info("SCENARIO far-land wrong by level {}", Arrays.toString(levels));
+    }
+
+    private Long2ObjectOpenHashMap<byte[]> kept;
+
+    private Long2ObjectOpenHashMap<byte[]> keep(Long2LongOpenHashMap of) {
+        Long2ObjectOpenHashMap<byte[]> out = new Long2ObjectOpenHashMap<>();
+        for (long key : of.keySet()) {
+            WorldSection s = engine().acquireIfExists(key);
+            if (s == null) continue;
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var to = new java.io.DataOutputStream(new java.util.zip.DeflaterOutputStream(bytes, new java.util.zip.Deflater(1)))) {
+                for (long v : s._unsafeGetRawDataArray()) to.writeLong(v);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            } finally {
+                s.release();
+            }
+            out.put(key, bytes.toByteArray());
+        }
+        return out;
+    }
+
+    private static long[] unpack(byte[] bytes) {
+        long[] out = new long[WorldSection.SECTION_VOLUME];
+        try (var from = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.InflaterInputStream(new java.io.ByteArrayInputStream(bytes))))) {
+            for (int i = 0; i < out.length; i++) out[i] = from.readLong();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
         return out;
     }
