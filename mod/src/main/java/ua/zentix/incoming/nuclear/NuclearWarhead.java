@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.NuclearDetonationEvent;
 import ua.zentix.incoming.strike.Orders;
@@ -98,6 +99,7 @@ public final class NuclearWarhead {
                 IncomingConfig.SERVER.nukeFires.get() && IncomingConfig.SERVER.nukeMaxFires.get() > 0,
                 IncomingConfig.SERVER.nukeBlackRain.get(), ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         events.add(d, level);
+        if (Trace.on()) Trace.write("nuclear.burst", d.burst(), yieldKt, scale, "kt, scale: #%d, %s", d.id(), d.surface() ? "on the ground" : "in the air");
         if (!IncomingConfig.SERVER.nukeBlockDamage.get() && !IncomingConfig.SERVER.nukeFires.get()) events.spare(d.id());
         if (round != null) events.impact(d.id(), round, owner);
         // grid.enabled as the order was made (a strike without one: the config now)

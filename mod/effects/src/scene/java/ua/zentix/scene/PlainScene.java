@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.DustTop;
 import ua.zentix.base.api.Sea;
+import ua.zentix.base.api.Trace;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterSettings;
 import ua.zentix.matter.MatterView;
@@ -62,6 +63,8 @@ final class PlainScene implements Surroundings, Scene.Host {
     @Override public Sky sky(Matter.Frame f) { return WorldLight.sky(f, fog.colour); }
 
     @Override public MatterSettings settings() { return SmokeSetting.spend(SmokeSetting.now()); }
+    @Override public boolean watched() { return Trace.on(); }
+    @Override public void told(String what, double a, double b, String text) { Trace.write("smoke." + what, null, a, b, text); }
     @Override public boolean on() { return SmokeSetting.now() != SmokeSetting.Quality.OFF; }
 
     /** One line for the player: the world mods go on, only their smoke is gone. */

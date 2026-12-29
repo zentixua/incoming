@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.DestructionMod;
 
@@ -139,6 +140,7 @@ public final class Falls {
         }
         Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
         all.add(w);
+        if (Trace.on()) Trace.write("fall", Vec3.atCenterOf(at), w.id, all.size(), "its number, falls under way: %s", cause.brief(level));
         return w;
     }
 
@@ -170,6 +172,8 @@ public final class Falls {
             }
             w.free();
             all.remove(i--);
+            if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
+                    w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.nsPhysics / 1e6, w.longest / 1e6, w.late);
             DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
                     w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }

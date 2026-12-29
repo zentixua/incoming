@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
+import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.PowerMix;
 import ua.zentix.scene.sound.SoundFilters;
@@ -292,6 +293,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
 
     /** Release channel: layer fades and stops itself. */
     void release() {
+        if (!released && Trace.on()) Trace.write("flight.sound.end", heard == null ? null : heard.position(), smoothVolume, 0, "volume now: %s of %.8s lets its channel go", layer, track.id);
         released = true;
     }
 
@@ -312,6 +314,13 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
     @Override
     public float lowpassHighs() {
         return filterHighs;
+    }
+
+    @Override
+    public String law() {
+        Emission now = heard;
+        Tone plays = tone;
+        return now == null || plays == null ? ", nothing comes from it" : String.format(Locale.ROOT, ", %s of %.8s %.0f m off: %.0f dBA, asks %.3f, under blasts × %.2f%s", layer, track.id, now.distance(), plays.level(), plays.gain(), ClientSounds.duck(), released ? ", let go" : "");
     }
 
     @Override

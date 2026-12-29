@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.sound;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.stream.IntStream;
+import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.PowerMix;
 
@@ -79,6 +80,16 @@ final class VoiceBudget {
         float[] out = gain.clone();
         for (int j = 0; j < bus.length; j++) out[bus[j]] = j < m ? (float) (gain[bus[j]] * scale) : 0;
         return out;
+    }
+
+    /** For a Java recording: how many of the layers that could be heard have a channel. */
+    static void trace(float[] plays, boolean[] keep) {
+        int heard = 0, held = 0;
+        for (int i = 0; i < plays.length; i++) {
+            if (plays[i] >= AUDIBLE) heard++;
+            if (keep[i]) held++;
+        }
+        Trace.write("flight.sound.voices", null, heard, held, "layers to be heard, layers let play, of %d and at most %d", plays.length, CAP);
     }
 
     /** Audibility floor for a layer: a playing one keeps its channel down to {@link #KEEP} times quieter, as in {@link #select}. */
