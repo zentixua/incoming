@@ -638,9 +638,9 @@ public final class WaveFalls {
         if (wanted()) Sweep.load(ModList.get().isLoaded("iris"));
     }
 
-    /** Whether there will ever be pieces here: a replay has none, nor a game without Sodium. */
+    /** Whether anything is to be made ahead: there will be no pieces in a replay, nor in a game without Sodium. */
     private static boolean wanted() {
-        return ON && !Replay.active() && ModList.get().isLoaded("sodium");
+        return Sweep.AHEAD && ON && !Replay.active() && ModList.get().isLoaded("sodium");
     }
 
 

@@ -154,6 +154,11 @@ public final class Sweep {
     private final int[] sum = new int[4];
     /** Who gets how much of the room there is, all waves together. */
     public static final Share SHARE = room();
+    /**
+     * Whether what depends on no wave is made before one comes and stays after it. {@code -Dzentix.sweep.ahead=false}: all of it is made with a wave's first pieces and goes after the last wave,
+     * to tell on a card what holding it costs.
+     */
+    public static final boolean AHEAD = Boolean.parseBoolean(System.getProperty("zentix.sweep.ahead", "true"));
     /** One for all waves, so that what one has done with is there for the next: with stores of its own each a second burst would take the card's memory anew. */
     private static Store faceStore, pieceStore, slabStore, boxStore, poseStore;
     private final Own own = Own.take();
@@ -247,6 +252,9 @@ public final class Sweep {
         this.origin = origin;
         stores();
         SWEEPS.add(this);
+        if (AHEAD) return;
+        wide = true;
+        ready();
     }
 
     private static boolean stores() {
@@ -302,7 +310,7 @@ public final class Sweep {
         }
 
         void back() {
-            if (spare == null) {
+            if (spare == null && AHEAD) {
                 spare = this;
                 used = true;
                 return;
@@ -577,14 +585,18 @@ public final class Sweep {
     private boolean ready() {
         if (broken) return false;
         if (anew) {
-            for (int p : new int[] {pieceProgram, FACE_PROGRAMS[0], FACE_PROGRAMS[1], hideProgram}) GL20C.glDeleteProgram(p);
-            pieceProgram = hideProgram = FACE_PROGRAMS[0] = FACE_PROGRAMS[1] = 0;
-            places.clear();
+            dropPrograms();
             anew = false;
         }
         fit();
         while (make());
         return !broken;
+    }
+
+    private static void dropPrograms() {
+        for (int p : new int[] {pieceProgram, FACE_PROGRAMS[0], FACE_PROGRAMS[1], hideProgram}) GL20C.glDeleteProgram(p);
+        pieceProgram = hideProgram = FACE_PROGRAMS[0] = FACE_PROGRAMS[1] = 0;
+        places.clear();
     }
 
     /** What was made for another way of drawing the world goes. */
@@ -1047,9 +1059,15 @@ public final class Sweep {
         batches.clear();
         SWEEPS.remove(this);
         if (SWEEPS.isEmpty()) {
-            if (faceStore.grown() || pieceStore.grown() || slabStore.grown() || boxStore.grown()) {
+            if (!AHEAD || faceStore.grown() || pieceStore.grown() || slabStore.grown() || boxStore.grown()) {
                 for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) GL15C.glDeleteBuffers(s.id);
                 faceStore = null;
+            }
+            if (!AHEAD) {
+                dropArray();
+                dropPrograms();
+                GL15C.glDeleteBuffers(indices);
+                indices = 0;
             }
             SHARE.forget();
         }
