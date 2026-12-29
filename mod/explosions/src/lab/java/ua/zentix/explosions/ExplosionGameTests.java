@@ -92,6 +92,14 @@ public final class ExplosionGameTests {
         t.succeed();
     }
 
+    /** So is that which puts fires out. */
+    @GameTest(template = "pad", batch = "put_out")
+    public static void firesArePutOutWithoutIncoming(GameTestHelper t) throws Exception {
+        var server = t.getLevel().getServer();
+        t.assertTrue(server.getCommands().getDispatcher().execute("clearfire", server.createCommandSourceStack().withSuppressedOutput()) == 1, "it did not work");
+        t.succeed();
+    }
+
     /** A strong charge is counted beside the tick; two metres from a free wall of bricks it leaves little of it. */
     @GameTest(template = "pad", batch = "strong", timeoutTicks = 4000)
     public static void aStrongOneBreaksTheWallBesideIt(GameTestHelper t) {

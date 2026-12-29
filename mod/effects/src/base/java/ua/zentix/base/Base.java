@@ -37,7 +37,7 @@ public final class Base {
         Events.register(bus);
         SeaLevels.register(bus);
         Hush.register();
-        Cleared.register(bus);
+        Cleared.AIR.register(bus);
         Grains.register(bus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
