@@ -312,18 +312,16 @@ stop() {
   running || { waits=$(queued) && kill -TERM "$waits" && echo "the start waiting for the card is cancelled" || echo "dev client is not running"; return 0; }
   # the client JVM first, alone (its shutdown saves the world and writes the JFR ring), then the unit with KWin and
   # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
-  local u cg p own java=() alive lead=
-  if no_user_manager; then
-    lead=$(job_pid_lead "$DEV/job.pid"); java=($(pgrep -g "$lead" -x java))
-  fi
-  for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
+  local u cg p own java=() alive
+  if no_user_manager; then java=($(pgrep -g "$(job_pid_lead "$DEV/job.pid")" -x java))
+  else for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
     cg=$(systemctl --user show "$u" -p ControlGroup --value)
     [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
     for p in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
       own=$(sed -n 's/^0:://p' "/proc/$p/cgroup" 2>/dev/null)
       [ "$(cat /proc/"$p"/comm 2>/dev/null)" = java ] && { [ "$own" = "$cg" ] || [[ $own == "$cg"/* ]]; } && java+=("$p")
     done
-  done
+  done; fi
   if [ ${#java[@]} -gt 0 ]; then
     kill -TERM "${java[@]}" 2>/dev/null
     for _ in $(seq 600); do
@@ -331,7 +329,7 @@ stop() {
       [ $alive = 0 ] && break; sleep 0.1
     done
   fi
-  if [ -n "$lead" ]; then job_pid_stop "$DEV/job.pid"
+  if no_user_manager; then job_pid_stop "$DEV/job.pid"
   else systemctl --user stop "$UNIT-*"; fi
   [ -z "$(cat "$DEV/lease" 2>/dev/null)" ] || { "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1; rm -f "$DEV/lease"; }
   echo "dev client stopped"

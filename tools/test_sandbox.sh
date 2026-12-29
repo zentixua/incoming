@@ -165,6 +165,12 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
   printf "#!/usr/bin/env bash\nexec env 'A=x y' '/opt/jbr/bin/java' '@/x/args.txt' '-cp' 'a:b' Main\n" > "$tmp/rig.sh"
   [ "$(rig_java "$tmp/rig.sh")" = /opt/jbr/bin/java ] && echo "ok: dev client java from the rig script" \
     || { echo "FAIL: rig_java: $(rig_java "$tmp/rig.sh")"; exit 1; }
+  # where systemd is not init `stop` ends the job by its pid file, the game first, and asks systemd nothing
+  no_user_manager() { true; }; systemctl() { echo "systemctl called" >&2; }; unset -f running; running() { job_pid_lead "$DEV/job.pid" >/dev/null; }
+  mkdir -p "$tmp/jvm"; printf '#!/bin/bash\ntrap "echo saved > %s; kill \\$s; exit" TERM; sleep 60 & s=$!; wait\n' "$tmp/saved" > "$tmp/jvm/java"; chmod +x "$tmp/jvm/java"
+  setsid bash -c '"$1"; true' _ "$tmp/jvm/java" & lead=$!; sleep 0.5; job_pid_write "$DEV/job.pid" $lead
+  out=$(stop 2>&1)
+  [ "$out" = "dev client stopped" ] && [ -f "$tmp/saved" ] && ! running && echo "ok: dev client stop without systemd: quiet, the game first" || { echo "FAIL: dev client stop: $out"; exit 1; }
 ) || fail=1
 # Idle limit: a client whose job ended without `stop` (no command for INCOMING_SANDBOX_IDLE s) stops itself, its JVM
 # first (the client JVM is a grandchild of the display wrapper), and says why; a command keeps it alive; 0 never stops
