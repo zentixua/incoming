@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.far;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.ShaderPack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -804,14 +805,18 @@ public final class FarFlightView {
             }
             // entity body drawn by its model while within its own model render range, and passes to the far view before the edge fog eats it
             if (entity && d < FarView.entityReach(view.far())) {
-                double share = FarView.bodyShare(dx, dy, dz, f.look.size(), view.world(), ShaderPack.on());
-                if (share > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * f.look.size())) {
+                // other views and SAM missiles leave the body to the entity
+                double size = f.look.size(), share = track.weapon == null || FxViews.secondary() ? 0 : FarView.bodyShare(dx, dy, dz, size, view.world(), ShaderPack.on());
+                boolean had = track.tiled(), whole = share >= 1, has = false;
+                if (share > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * size)) {
                     pose(track, t, false);
-                    // before the entity's own body, else its nearer half would hide the tile
-                    out.model(f.model, POSE, dx, dy, dz, f.look.size(), view.pixel(), view.up(), (float) (share * tr), FarModels.TILE_RADIUS * f.look.size());
+                    // while the entity's own body stands there, before it: else its nearer half would hide the tile
+                    has = out.model(f.model, POSE, dx, dy, dz, size, view.pixel(), view.up(), (float) (share * tr), had && whole ? 0 : FarModels.TILE_RADIUS * size);
                 }
-                continue;
-            }
+                if (!FxViews.secondary()) track.tiled(whole && has);
+                // the atlas is full in this very frame and the entity has left its body out: the dot, and the entity again from the next frame on
+                if (!had || has || !whole) continue;
+            } else if (!FxViews.secondary()) track.tiled(false);
             if (inPass && inWorld(f, track, d, view.far())) continue;
             double length = f.look.size() / (d * view.pixel());
             double model = modelShare(length);

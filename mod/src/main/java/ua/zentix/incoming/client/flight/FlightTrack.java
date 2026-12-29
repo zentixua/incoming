@@ -84,6 +84,8 @@ public final class FlightTrack implements Acoustics.Path {
     /** Entity the last sample was taken from; null: none, or a path without one (tests, SAM missiles). */
     @Nullable
     private StrikeProjectile entity;
+    /** The far view had a tile for the whole of the entity's body in the last frame of the player's own view: the entity leaves it out. */
+    private boolean tiled;
     /** Bomb is drilling. */
     private boolean drilling;
     /** Bank the last packet told, °, and the ticks over which the drawn bank comes to it ({@link #bank}). */
@@ -337,6 +339,14 @@ public final class FlightTrack implements Acoustics.Path {
      */
     public boolean byEntity() {
         return fromEntity && (entity == null || !entity.isRemoved());
+    }
+
+    public boolean tiled() {
+        return tiled;
+    }
+
+    public void tiled(boolean yes) {
+        tiled = yes;
     }
 
     /** Bomb is drilling. */
