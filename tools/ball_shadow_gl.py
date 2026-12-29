@@ -261,6 +261,17 @@ def main():
     check(same > .99 and not r[closed, 0].any() and r[~closed, 0].mean() > .05,
           f"{100 * same:.2f} % of {len(p)} floor points agree; lit: closed {100 * (r[closed, 0] > .5).mean():.1f} %, with a window {100 * (r[~closed, 0] > .5).mean():.1f} %")
 
+    print("points inside a solid: the blocks are the rubble's already, the picture still the wall's")
+    heap = np.zeros((SIDE, HIGH, SIDE), np.uint8)
+    heap[:, :GROUND, :] = 1
+    heap[258:266, GROUND:GROUND + 4, 226:234] = 1        # rubble where a wall still stands in the picture
+    heap[150:380, GROUND:GROUND + 40, 200:203] = 1       # and a wall behind it that hides the ball from low places
+    buried = World(prog, heap)
+    p = np.stack([RNG.uniform(258.2, 265.8, 4000), BASE + GROUND + RNG.uniform(.1, 3.9, 4000), RNG.uniform(226.2, 233.8, 4000)], 1)
+    over, under = p + np.array([0, 1500, -500.0]), p + np.array([0, 60, -900.0])
+    r, hidden = buried.rays(eye, p, over), buried.rays(eye, p, under)
+    check((r[:, 0] > .99).all() and not hidden[:, 0].any(), f"lit where the way out is free: {100 * (r[:, 0] > .99).mean():.1f} %, behind the next wall: {100 * (hidden[:, 0] > 0).mean():.1f} %")
+
     print("land past the maps")
     wrapped = np.stack([RNG.uniform(200, 480, 2000) + 8192, np.full(2000, BASE + GROUND + .5), RNG.uniform(100, 480, 2000)], 1)
     r = town.rays(eye, wrapped, wrapped + np.array([0, 20, -900.0]))

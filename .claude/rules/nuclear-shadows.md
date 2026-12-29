@@ -16,6 +16,7 @@ paths:
   from the frame's depth: they came and went with the turn of the head. After a change of `ball_shadow.glsl`: `uv run tools/ball_shadow_gl.py`.
   - Only the beam is held back; what is scattered and bounced stays. Outside the block window a column is solid to its top; seams are spread over the rays (`u`).
   - The start of a ray stands off its face by the depth buffer's grain, or far ground shades itself in strokes.
+  - A ray that begins inside solid blocks goes on until it has come out: as the wave breaks a wall the blocks are the rubble's a frame or two before the picture is.
   - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.
   - A frozen sandbox reads the land over several frames: `wait` before `snap` after a far jump of the camera.
 - One ray a texel a frame, the mean of the last frames by the texel's place in the world (`BallShadow.frames`). What it costs: `tools/dev_client.sh variants` (held, and `--live`), by pass `probe`.
