@@ -61,6 +61,14 @@ vec3 ringLight(int column, vec3 dir, float t, vec3 skyLight) {
     return l;
 }
 
+// How much of the way behind distance t is through the glowing body of a burst, its ball or cap and the hot column under it: 0 to 1, less as it goes dark
+float ringBefore(int column, vec3 dir, float t) {
+    vec4 body = ringFrame(RINGS_BALL + column);
+    float level = max(length(dir.xz), 1e-4), along = dot(body.xz, dir.xz) / level, aside = abs(body.x * dir.z - body.z * dir.x) / level;
+    if (body.w <= 0.0 || t * level > along) return 0.0;
+    return ringGlows(ringFrame(RINGS_LIGHT + column).w) * (1.0 - smoothstep(1.35, 1.6, aside / body.w));
+}
+
 // The frame with mist of depth tau at distance t laid over it: seen, its light and transmittance so far; glow, linear, what it adds to the open sky; nuke, the frame's balls on this pixel
 vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t, float tau, vec3 behind, vec2 uv, float end, float pixel, float pane) {
     if (nuke.a < 0.999) {
@@ -81,8 +89,14 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
     open *= nuke.a;
     float shown = ringMatter();
     if (shown > 0.0) {
+        // what of the engine's picture stands behind the mist: the glowing body, if it is there
+        float past = texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a;
         vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(nuke.rgb, 0.0), uv, t, min(end, 15600.0));
-        open *= mix(1.0, clamp(texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a / max(front.a, 1e-3), 0.0, 1.0), shown);
+        open *= mix(1.0, clamp(past / max(front.a, 1e-3), 0.0, 1.0), shown);
+        // toward a glowing body mist takes away only what it throws aside and back
+        tau *= 1.0 - RINGS_FORWARD_SHARE * ringBefore(ball, dir, t) * shown * clamp(1.0 - past / max(front.a, 1e-3), 0.0, 1.0);
+        tr = exp(-tau);
+        cover = 1.0 - tr;
         matter = vec4(front.rgb * shown, mix(1.0, front.a, shown));
     }
     // Mist scatters all it takes: of a sky as bright on every side as behind it it gives back what it took. So before the open sky it takes nothing away, whoever painted that
@@ -160,12 +174,14 @@ void main() {
             if (till <= from) continue;
             // the open middle: half the way across it, 0 where the ray goes round it
             float hollow = sqrt(max(now.z * now.z - near2, 0.0)) / level;
+            float smoothed = 0.0;
+            vec2 halves = vec2(0.0);
             for (int side = 0; side < 2; side++) {
                 float s0 = from, s1 = till;
                 if (side == 0) s0 = max(s0, axis + hollow);
                 else s1 = min(s1, axis - hollow);
                 if (s1 <= s0) continue;
-                float stride = (s1 - s0) / float(RINGS_STEPS), sum = 0.0, mean = 0.0;
+                float stride = (s1 - s0) / float(RINGS_STEPS), sum = 0.0, mean = 0.0, even = 0.0;
                 // the noise is no finer than the steps on a ray that runs along the sheet
                 float lod = log2(max(stride * level * own.z * float(textureSize(Sampler2, 0).x) * 0.5, 1.0));
                 for (int k = 0; k < RINGS_STEPS; k++) {
@@ -179,22 +195,27 @@ void main() {
                     vec2 node = ringNode(row, away * ringBent(n.g, finer, away / max(now.w, 1.0)) / body.z);
                     if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
-                    float mist = node.r * exp(-y * y) * ringMelt(patchy, node.g, uneven) * ringDense(patchy, uneven) * (0.85 + 0.3 * n.g) * stride;
+                    float whole = node.r * exp(-y * y) * stride, mist = whole * ringMelt(patchy, node.g, uneven) * ringDense(patchy, uneven) * (0.85 + 0.3 * n.g);
+                    even += whole;
                     sum += mist;
                     mean += mist * t;
                 }
                 tau[side] = sum;
+                halves[side] = even;
+                smoothed += even;
                 place[side] = mean / max(sum, 1e-6);
             }
-            // of both sides together: each by itself left a bright seam where they meet
-            float all = tau.x + tau.y;
-            tau *= ringAcross(all) / max(all, 1e-6);
+            // of both sides together: each by itself left a bright seam where they meet. By the depth of an even sheet, so that its patches are seen from its edge too: by its own
+            // depth all of it came to one tone
+            float whole = ringAcross(smoothed);
+            for (int side = 0; side < 2; side++) if (halves[side] > 1e-6) tau[side] = whole * halves[side] / smoothed * ringBands(smoothed, tau[side] / halves[side]);
         }
         int ball = int(body.w + 0.5);
         for (int side = 0; side < 2; side++) if (tau[side] > 2e-4) seen = ringLaid(seen, glow, nuke, ball, dir, max(place[side], 0.0), tau[side], behind, uv, end, pixel, pane);
     }
     // light adds up as light, not as what the screen shows of it: over a bright sky a little is little, and two rings one before another are no twice as white
-    vec3 more = behind + glow;
+    float bright = dot(behind, PALL_LUMA), added = dot(glow, PALL_LUMA);
+    vec3 more = behind + glow * (ringHeld(bright, added) / max(added, 1e-6));
     seen.rgb += vec3(pallDisplay(more.r), pallDisplay(more.g), pallDisplay(more.b)) - vec3(pallDisplay(behind.r), pallDisplay(behind.g), pallDisplay(behind.b));
     if (!pallValid(seen)) seen = vec4(0.0, 0.0, 0.0, 1.0);
     fragColor = seen;

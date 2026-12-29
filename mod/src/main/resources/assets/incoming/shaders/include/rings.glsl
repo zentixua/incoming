@@ -65,8 +65,31 @@ float ringUnder(float l, float cap) {
 // presentation: mist shows no brighter than this share of the ball it stands round
 const float RINGS_UNDER = 0.85;
 
+// Share of the light droplets of some micrometres throw almost straight on: from a body wide on the sky it is not lost, only blurred a little (est., g of Mie scattering is .85 to .9)
+const float RINGS_FORWARD_SHARE = 0.9;
+
+// How much of a glowing body mist lets through as if it were not there, by what the picture shows of its fire: all while it is white or gold, none when it is dark red and patchy
+float ringGlows(float fire) {
+    return smoothstep(0.32, 0.42, fire);
+}
+
+// Light added to a sky of brightness behind, both linear, a white wall at noon 1. As it is while the two are under the sky by day; over that it nears white and never comes to it:
+// cut off there, sheets seen from their edge were hoops of one white
+const float RINGS_KNEE = 0.62;
+const float RINGS_WHITEST = 0.88;
+float ringHeld(float behind, float added) {
+    float room = max(RINGS_WHITEST - max(behind, RINGS_KNEE), 0.02), free = min(added, max(RINGS_KNEE - behind, 0.0));
+    return free + room * (1.0 - exp((free - added) / room));
+}
+
 // presentation: depth along a sheet seen edge on is no more than this: it is ragged, and through its gaps the stem behind it is seen; whole, it cut the stem in two
 const float RINGS_EDGE = 1.3;
 float ringAcross(float tau) {
     return RINGS_EDGE * (1.0 - exp(-tau / RINGS_EDGE));
+}
+
+// presentation: a sheet seen from its edge shows its patches as strongly as from above: along so long a way they average out, and on the photograph of Dominic Yeso the low ring too has
+// its bands and its duller places. smoothed is its depth if it were even, share what its patches leave of that
+float ringBands(float smoothed, float share) {
+    return share * mix(1.0, share, clamp(1.6 * smoothed / RINGS_EDGE - 0.6, 0.0, 1.0));
 }

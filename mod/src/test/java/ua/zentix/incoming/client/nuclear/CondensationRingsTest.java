@@ -330,6 +330,49 @@ class CondensationRingsTest {
         }
     }
 
+    /** Light on a bright sky never comes to white and never goes down as more is added; a night's and a thin veil's stay as they are. */
+    @Test
+    void noHoopOfWhite() throws IOException {
+        GlslFunction held = GlslFunction.parse(Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl")).replace("RINGS_KNEE", "0.62").replace("RINGS_WHITEST", "0.88"), "ringHeld");
+        for (double behind = 0; behind <= .8; behind += .05) {
+            double was = 0;
+            for (double added = .01; added < 5; added *= 1.15) {
+                double more = held.call(Map.of("behind", behind, "added", added));
+                assertTrue(more >= was && more <= added + 1e-9 && behind + more <= .88 + 1e-9, behind + " and " + added + ": " + more);
+                if (behind + added < .62) assertEquals(added, more, 1e-9);
+                was = more;
+            }
+        }
+    }
+
+    /** The ball is seen through the mist while it glows; a dark red cap has it before it as any smoke. */
+    @Test
+    void theBallShinesThrough() throws IOException {
+        GlslFunction glows = GlslFunction.parse(Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl")), "ringGlows");
+        for (double t = 2; t < 12; t += .25) for (int hob = 0; hob <= 500; hob += 500) {
+            double fire = NukeRings.shown(NukeBall.fire(ua.zentix.incoming.nuclear.model.MushroomModel.shape(t, 15, hob, hob == 0), 15, hob == 0)), share = glows.call(Map.of("fire", fire));
+            assertTrue(t > 4 || share == 1, "a gold ball at " + t + " s: " + share); assertTrue(t < 6 || share < .1, "a dark cap at " + t + " s: " + share);
+        }
+    }
+
+    /** Its last tenth fades all round at once, and not a moment of its growth and its best seconds is dimmed. */
+    @Test
+    void noLoneSpotsAtTheEnd() {
+        int rings = 0;
+        for (int day = 0; day < 6; day++) for (CondensationRings.Mist m : of(15, 500, day * DAY, CLEAR).mists) {
+            if (m.layer == null) continue;
+            rings++;
+            double most = 0, was = 1;
+            for (double t = .1; t < m.until; t += .01) {
+                double h = m.holds(t), left = m.leaves(t); most = Math.max(most, h);
+                if (h > .15 * most || h >= most) assertTrue(left > .99, "whole with " + h / most + " of its mist, at " + t + ": " + left);
+                if (most > 0 && h < .02 * most) assertTrue(left < .01, "gone with " + h / most + " at " + t + ": " + left);
+                assertTrue(was - left < .2, "no step at " + t + " s: " + was + " to " + left); was = left;
+            }
+        }
+        assertTrue(rings > 6);
+    }
+
     private static double read(float[] noise, double u, double v) {
         double x = u * RingPass.NOISE - .5, y = v * RingPass.NOISE - .5;
         int i = (int) Math.floor(x), j = (int) Math.floor(y), n = RingPass.NOISE;

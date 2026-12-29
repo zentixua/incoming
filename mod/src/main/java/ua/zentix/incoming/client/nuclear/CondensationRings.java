@@ -102,6 +102,7 @@ public final class CondensationRings {
                 double left = calm[i] < 0 ? Math.max(0, Math.log(1000 * sigma / most[i])) * most[i] / (-RATE * calm[i]) : 1e9;
                 until = Math.max(until, front[i] + CALM * phase[i] + (sigma > 0 ? Math.min(3 * lasts, left) : 0));
             }
+            if (layer != null) for (int i = 1; i < 200; i++) { double t = until * i / 200, h = holds(t); if (h > whole) { whole = h; fullest = t; } }
         }
 
         /** (est.) A thicker sheet, and a greater burst's, holds together longer. */
@@ -127,6 +128,21 @@ public final class CondensationRings {
             double from = front[i - 1] + phase[i - 1];
             return reach / (NODES - 1) * (i - 1 + (t - from) / (front[i] + phase[i] - from));
         }
+
+        /** The most mist it ever holds ({@link #holds}), and when, s after the burst. */
+        private double whole, fullest;
+
+        /** Its mist as it is seen from above, what dries at its patches left out; no unit. */
+        double holds(double t) {
+            double sum = 0;
+            for (int i = 0; i < NODES; i++) { double e = extinction(i, t); if (e > 0) { double wet = 1 - dried(i, t); sum += i * veil(e * layer.half(), SHEET) * wet * wet; } }
+            return sum;
+        }
+
+        /**
+         * presentation: the last tenth of a ring fades all round at once. By the melting of its patches alone two or three lone spots of it were left in the sky for a second.
+         */
+        double leaves(double t) { return layer == null || whole <= 0 || t < fullest ? 1 : BlastWall.smooth(.02, .14, holds(t) / whole); }
 
         /** How much of its mist node {@code i} has lost since it was thickest, 0..1: by this it melts. */
         double dried(int i, double t) {
@@ -284,13 +300,13 @@ public final class CondensationRings {
             dome(m, out, nodes);
             return true;
         }
-        double across = Math.sqrt(Math.PI) * half;
+        double across = Math.sqrt(Math.PI) * half, leaves = m.leaves(t);
         double most = 0;
         for (int i = 0; i < NODES; i++) {
             double tau = veil(sigma[i] * across, SHEET);
             // from the thickest place outward alone: inward of it nothing is thicker yet
             most = Math.max(most, tau);
-            out[nodes + 4 * i] = (float) (crisp(tau, most) / across / d.scale());
+            out[nodes + 4 * i] = (float) (leaves * crisp(tau, most) / across / d.scale());
             out[nodes + 4 * i + 1] = (float) m.dried(i, t);
             out[nodes + 4 * i + 2] = out[nodes + 4 * i + 3] = 0;
         }
