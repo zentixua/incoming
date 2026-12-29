@@ -1,0 +1,519 @@
+[29дек.2026 05:55:10.213] [Render thread/INFO] [sandbox/]: SANDBOX < fright village 15 3000 5
+[29дек.2026 05:55:10.214] [Server thread/INFO] [sandbox/]: SANDBOX /tp Dev 5000.50 65.00 -13.50 facing 5000.50 67.00 0.50
+[29дек.2026 05:55:10.367] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Teleported Dev to 5000.500000, 65.000000, -13.500000
+[29дек.2026 05:55:10.369] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: Teleported Dev to 5000.500000, 65.000000, -13.500000]
+[29дек.2026 05:55:10.371] [Server thread/INFO] [sandbox/]: SANDBOX /kill @e[tag=sandbox_mob]
+[29дек.2026 05:55:10.371] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: No entity was found
+[29дек.2026 05:55:10.717] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 20.0
+[29дек.2026 05:55:10.837] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -5
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 2
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 1
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, 3
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 0
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -1
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -2
+[29дек.2026 05:55:10.884] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -3
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -5
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -5
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -5
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -5
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -3
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -2
+[29дек.2026 05:55:10.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -4
+[29дек.2026 05:55:10.941] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -5
+[29дек.2026 05:55:11.042] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -2
+[29дек.2026 05:55:11.042] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 4
+[29дек.2026 05:55:11.043] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, 4
+[29дек.2026 05:55:11.043] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 3
+[29дек.2026 05:55:11.043] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -1
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -4
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -3
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 4
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 4
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, 0
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -1
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -2
+[29дек.2026 05:55:11.081] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -3
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -6
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -6
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 4
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -6
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -6
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -6
+[29дек.2026 05:55:11.132] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -6
+[29дек.2026 05:55:11.133] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -6
+[29дек.2026 05:55:11.133] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -6
+[29дек.2026 05:55:11.133] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -5
+[29дек.2026 05:55:11.133] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -6
+[29дек.2026 05:55:11.133] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -6
+[29дек.2026 05:55:11.181] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, 4
+[29дек.2026 05:55:11.181] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -3
+[29дек.2026 05:55:11.234] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 5
+[29дек.2026 05:55:11.234] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -1
+[29дек.2026 05:55:11.234] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -2
+[29дек.2026 05:55:11.291] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 5
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -3
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -4
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -5
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -6
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -7
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -7
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -7
+[29дек.2026 05:55:11.331] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -2
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 5
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, 5
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 5
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 4
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 3
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 0
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -1
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -6
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -7
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 5
+[29дек.2026 05:55:11.383] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -7
+[29дек.2026 05:55:11.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, 5
+[29дек.2026 05:55:11.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 5
+[29дек.2026 05:55:11.531] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 5
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 6
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 6
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 6
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 6
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, 6
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -8
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -8
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -8
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -8
+[29дек.2026 05:55:11.532] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -8
+[29дек.2026 05:55:11.632] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 5
+[29дек.2026 05:55:11.632] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -8
+[29дек.2026 05:55:11.632] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 4
+[29дек.2026 05:55:11.632] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -8
+[29дек.2026 05:55:11.632] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -8
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 6
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 1
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -4
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -5
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -6
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -8
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -7
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 0
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -1
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -2
+[29дек.2026 05:55:11.633] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -3
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, 6
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 6
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, 6
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 6
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 0
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -1
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -2
+[29дек.2026 05:55:11.681] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -3
+[29дек.2026 05:55:11.682] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -7
+[29дек.2026 05:55:11.682] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -8
+[29дек.2026 05:55:11.781] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -9
+[29дек.2026 05:55:11.781] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -9
+[29дек.2026 05:55:11.781] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, -9
+[29дек.2026 05:55:11.781] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -9
+[29дек.2026 05:55:11.831] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -7
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -9
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -8
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -5
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -6
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -9
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -9
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -9
+[29дек.2026 05:55:11.832] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -9
+[29дек.2026 05:55:11.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 7
+[29дек.2026 05:55:11.885] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -4
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 7
+[29дек.2026 05:55:11.886] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -3
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, 7
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, 7
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -1
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -2
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 7
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 7
+[29дек.2026 05:55:11.933] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, 7
+[29дек.2026 05:55:11.980] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -1
+[29дек.2026 05:55:11.980] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 0
+[29дек.2026 05:55:11.980] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -4
+[29дек.2026 05:55:11.980] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -2
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, 7
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, 6
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, 0
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 5
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 1
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -5
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -6
+[29дек.2026 05:55:12.031] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -7
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, 1
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 8
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -10
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, -10
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 8
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, 0
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -1
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -2
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -10
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -10
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 8
+[29дек.2026 05:55:12.183] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -10
+[29дек.2026 05:55:12.247] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, 7
+[29дек.2026 05:55:12.247] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, 5
+[29дек.2026 05:55:12.285] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -10
+[29дек.2026 05:55:12.285] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -10
+[29дек.2026 05:55:12.285] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -10
+[29дек.2026 05:55:12.285] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, 8
+[29дек.2026 05:55:12.285] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 8
+[29дек.2026 05:55:12.337] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 8
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -3
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -6
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -6
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -5
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -4
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -7
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -7
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -8
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -10
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -5
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, 0
+[29дек.2026 05:55:12.381] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -1
+[29дек.2026 05:55:12.385] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -2
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 321, -9
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -10
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -9
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -10
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -10
+[29дек.2026 05:55:12.430] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -10
+[29дек.2026 05:55:12.437] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 8
+[29дек.2026 05:55:12.480] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -10
+[29дек.2026 05:55:12.481] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -11
+[29дек.2026 05:55:12.481] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -10
+[29дек.2026 05:55:12.481] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -11
+[29дек.2026 05:55:12.481] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -11
+[29дек.2026 05:55:12.533] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -11
+[29дек.2026 05:55:12.533] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -11
+[29дек.2026 05:55:12.533] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -11
+[29дек.2026 05:55:12.533] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -11
+[29дек.2026 05:55:12.580] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, 9
+[29дек.2026 05:55:12.580] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, 9
+[29дек.2026 05:55:12.580] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -6
+[29дек.2026 05:55:12.580] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -7
+[29дек.2026 05:55:12.580] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 9
+[29дек.2026 05:55:12.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -11
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -10
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -11
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, 9
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -8
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -9
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -11
+[29дек.2026 05:55:12.584] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -11
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, -11
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -11
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -4
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -5
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -5
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -3
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -4
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 303, -11
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -2
+[29дек.2026 05:55:12.634] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -11
+[29дек.2026 05:55:12.635] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -11
+[29дек.2026 05:55:12.635] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -11
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -1
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -7
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 9
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 9
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 9
+[29дек.2026 05:55:12.689] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 9
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, 1
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, 9
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, 9
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 9
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, 5
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -8
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, 0
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -1
+[29дек.2026 05:55:12.731] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, -2
+[29дек.2026 05:55:12.780] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 9
+[29дек.2026 05:55:12.780] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 9
+[29дек.2026 05:55:12.780] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, 5
+[29дек.2026 05:55:12.784] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, 4
+[29дек.2026 05:55:12.784] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 302, 8
+[29дек.2026 05:55:12.835] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 322, -9
+[29дек.2026 05:55:12.935] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, 3
+[29дек.2026 05:55:12.935] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, 4
+[29дек.2026 05:55:12.936] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, 7
+[29дек.2026 05:55:12.936] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, 6
+[29дек.2026 05:55:12.936] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, 5
+[29дек.2026 05:55:12.936] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, 0
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -12
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -12
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -12
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, 10
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -1
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 10
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 320, -12
+[29дек.2026 05:55:13.037] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -1
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 304, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -12
+[29дек.2026 05:55:13.086] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -12
+[29дек.2026 05:55:13.190] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 10
+[29дек.2026 05:55:13.190] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 10
+[29дек.2026 05:55:13.190] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 10
+[29дек.2026 05:55:13.191] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 10
+[29дек.2026 05:55:13.191] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 10
+[29дек.2026 05:55:13.191] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, 10
+[29дек.2026 05:55:13.194] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 10
+[29дек.2026 05:55:13.242] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -5
+[29дек.2026 05:55:13.242] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -4
+[29дек.2026 05:55:13.242] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -8
+[29дек.2026 05:55:13.244] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -2
+[29дек.2026 05:55:13.244] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -3
+[29дек.2026 05:55:13.244] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -2
+[29дек.2026 05:55:13.244] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -3
+[29дек.2026 05:55:13.244] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -4
+[29дек.2026 05:55:13.281] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -7
+[29дек.2026 05:55:13.281] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 323, -5
+[29дек.2026 05:55:13.330] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -8
+[29дек.2026 05:55:13.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -6
+[29дек.2026 05:55:13.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -7
+[29дек.2026 05:55:13.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 301, -9
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 11
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, 11
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, 11
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 4
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 3
+[29дек.2026 05:55:13.482] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 2
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -7
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 1
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 0
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -8
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, -13
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, -13
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -13
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -13
+[29дек.2026 05:55:13.483] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -13
+[29дек.2026 05:55:13.582] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -5
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, 5
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 305, -13
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, 3
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, 4
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, 2
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 306, -13
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -4
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -13
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, -13
+[29дек.2026 05:55:13.583] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -13
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 318, -13
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, -13
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, -1
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, -2
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, -3
+[29дек.2026 05:55:13.639] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 319, -13
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 11
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 11
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 11
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 6
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, 5
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 317, 11
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 11
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -1
+[29дек.2026 05:55:13.687] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -2
+[29дек.2026 05:55:13.688] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 324, -3
+[29дек.2026 05:55:13.723] [Server thread/INFO] [sandbox/]: SANDBOX /gamerule doMobSpawning false
+[29дек.2026 05:55:13.723] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Gamerule doMobSpawning is now set to: false
+[29дек.2026 05:55:13.723] [Server thread/INFO] [sandbox/]: SANDBOX /difficulty easy
+[29дек.2026 05:55:13.723] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: The difficulty did not change; it is already set to easy
+[29дек.2026 05:55:13.723] [Server thread/INFO] [sandbox/]: SANDBOX /place structure minecraft:village_plains 5000 65 0
+[29дек.2026 05:55:13.728] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: Gamerule doMobSpawning is now set to: false]
+[29дек.2026 05:55:13.885] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Generated structure "minecraft:village_plains" at 5000, 65, 0
+[29дек.2026 05:55:13.886] [Server thread/INFO] [sandbox/]: SANDBOX /kill @e[type=iron_golem]
+[29дек.2026 05:55:13.887] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Killed Iron Golem
+[29дек.2026 05:55:13.887] [Server thread/INFO] [sandbox/]: SANDBOX /kill @e[type=cat]
+[29дек.2026 05:55:13.888] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Killed 2 entities
+[29дек.2026 05:55:13.889] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: Generated structure "minecraft:village_plains" at 5000, 65, 0]
+[29дек.2026 05:55:13.889] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4995.50 65.00 1.50 {UUID:[I;77,15928,24,9],PersistenceRequired:1b,Rotation:[47.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.889] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: Killed Iron Golem]
+[29дек.2026 05:55:13.889] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: Killed 2 entities]
+[29дек.2026 05:55:13.890] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5001.50 65.00 -10.50 {UUID:[I;77,24,-168,9],PersistenceRequired:1b,Rotation:[94.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.890] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5005.50 65.00 4.50 {UUID:[I;77,88,72,9],PersistenceRequired:1b,Rotation:[141.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.891] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4991.50 65.00 -4.50 {UUID:[I;77,15864,-72,9],PersistenceRequired:1b,Rotation:[188.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.891] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5008.50 65.00 -7.50 {UUID:[I;77,136,-120,9],PersistenceRequired:1b,Rotation:[235.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.892] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4997.50 65.00 7.50 {UUID:[I;77,15960,120,9],PersistenceRequired:1b,Rotation:[282.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.892] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4995.50 65.00 -12.50 {UUID:[I;77,15928,-200,9],PersistenceRequired:1b,Rotation:[329.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.893] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5011.50 65.00 1.50 {UUID:[I;77,184,24,9],PersistenceRequired:1b,Rotation:[376.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.893] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4989.50 66.00 1.50 {UUID:[I;77,15832,24,9],PersistenceRequired:1b,Rotation:[423.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.893] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5005.50 65.00 -13.50 {UUID:[I;77,88,-216,9],PersistenceRequired:1b,Rotation:[470.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.894] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5004.50 65.00 9.50 {UUID:[I;77,72,152,9],PersistenceRequired:1b,Rotation:[517.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.894] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4989.50 65.00 -8.50 {UUID:[I;77,15832,-136,9],PersistenceRequired:1b,Rotation:[564.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.895] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5013.50 65.00 -5.50 {UUID:[I;77,216,-88,9],PersistenceRequired:1b,Rotation:[611.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.895] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4992.50 65.00 8.50 {UUID:[I;77,15880,136,9],PersistenceRequired:1b,Rotation:[658.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.895] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 4998.50 65.00 -16.50 {UUID:[I;77,15976,-264,9],PersistenceRequired:1b,Rotation:[705.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.896] [Server thread/INFO] [sandbox/]: SANDBOX /summon villager 5011.50 65.00 6.50 {UUID:[I;77,184,104,9],PersistenceRequired:1b,Rotation:[752.0f,0f],NoAI:1b,Tags:["fright"]}
+[29дек.2026 05:55:13.896] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: SANDBOX fright: 16 villagers
+[29дек.2026 05:55:13.938] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, -7
+[29дек.2026 05:55:13.938] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 300, -8
+[29дек.2026 05:55:14.083] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 316, 12
+[29дек.2026 05:55:14.083] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 315, 12
+[29дек.2026 05:55:14.083] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, 12
+[29дек.2026 05:55:14.083] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, 12
+[29дек.2026 05:55:14.083] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, -14
+[29дек.2026 05:55:14.237] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 307, 12
+[29дек.2026 05:55:14.237] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 308, 12
+[29дек.2026 05:55:14.237] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, -14
+[29дек.2026 05:55:14.237] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 310, -14
+[29дек.2026 05:55:14.288] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 309, 12
+[29дек.2026 05:55:14.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 312, -14
+[29дек.2026 05:55:14.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, -3
+[29дек.2026 05:55:14.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 314, -14
+[29дек.2026 05:55:14.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 313, -14
+[29дек.2026 05:55:14.335] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 311, 12
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, -3
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, -2
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, -2
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, 0
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, -1
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, 1
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, 0
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, -1
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, 4
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, -5
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, 3
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 325, -6
+[29дек.2026 05:55:14.382] [Render thread/WARN] [net.minecraft.client.multiplayer.ClientChunkCache/]: Ignoring chunk since it's not present: 299, 2
+[29дек.2026 05:55:15.637] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Mod work over 30 s: server tick avg 5.5 ms (max 65.1), of which mod lanes avg — impacts 0.0, nuke 1.8, blackout 0.0 ms; the rest (the game, other mods, ours outside the lanes) 3.6 ms; impact early window 96.3% of ticks, early avg 0.0 ms, late avg 0.0 ms; mandatory unload debt 3.3% of ticks; tick starts: intervals over 60 ms 0.7%, late over 10 ms 1.0%, longest interval 588.9 ms; paced chunk loads 193 (1 at the floor) for 616 decodes, decoded 389, decode 0.35 ms (28 samples), budget 1.00 of the gap
+[29дек.2026 05:55:19.032] [Server thread/WARN] [net.minecraft.world.level.entity.PersistentEntitySectionManager/]: UUID of added entity already exists: Villager['Villager'/5467, l='ServerLevel[incoming_sandbox]', x=997.50, y=65.00, z=7.50]
+[29дек.2026 05:55:21.720] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 2.0
+[29дек.2026 05:55:22.677] [Server thread/INFO] [sandbox/]: SANDBOX /execute as @e[tag=fright] run data merge entity @s {NoAI:0b}
+[29дек.2026 05:55:22.677] [Render thread/INFO] [sandbox/]: SANDBOX effect fright village 15 3000 5 at 5000.5 65.0 0.5 tick 3889 (now 3814) audio 79601732
+[29дек.2026 05:55:22.683] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 20.0
+[29дек.2026 05:55:23.732] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Ruin settlement #4 (cleared, to the wave's reach at tick 3490): 16384 of 16384 positions scanned, 2807 saved chunks confirmed, 0 given up, 1802 loads, 0 pending (0 held, admission 173, 0 reads), window 173 (grown 13, cut for memory 0, server tick 0, mod budget 0), 252 ticks; memory room 173 MB, old blocks kept 0 MB of 256 MB (0 chunks here, 0 dropped early), snapshots here 0 MB (0); working memory: preparation 0 MB, #2 5 MB (216 snapshots, 0 windows, 0 tasks), #4 0 MB (0 snapshots, 0 windows, 0 tasks); admission waited for memory 0, heap 0, a strike's preparation 0 times; complete
+[29дек.2026 05:55:23.989] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: SANDBOX fright at -2.5 s:
+  villager 5080 at -9.4 2.5: calm
+  villager 5090 at -9.0 9.0: calm
+  villager 5075 at -10.8 -3.9: calm
+  villager 5084 at -8.9 -11.1: calm
+  villager 5069 at -5.7 1.7: calm
+  villager 5074 at 4.4 6.3: calm
+  villager 5077 at -3.0 7.0: calm
+  villager 5082 at 4.0 9.0: calm
+  villager 5092 at -2.0 -17.0: calm
+  villager 5073 at 1.3 -11.9: calm
+  villager 5078 at -6.2 -14.1: calm
+  villager 5081 at 3.2 -16.0: calm
+  villager 5076 at 6.4 -6.4: calm
+  villager 5079 at 11.0 1.0: calm
+  villager 5095 at 11.0 6.0: calm
+  villager 5087 at 14.8 -8.2: calm
+[29дек.2026 05:55:24.436] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.5
+[29дек.2026 05:55:24.477] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 5.0
+[29дек.2026 05:55:24.496] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.4
+[29дек.2026 05:55:24.517] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:24.842] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:24.850] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.7
+[29дек.2026 05:55:24.996] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.1
+[29дек.2026 05:55:25.004] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.5
+[29дек.2026 05:55:25.037] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 5.0
+[29дек.2026 05:55:25.344] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.4
+[29дек.2026 05:55:25.360] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.9
+[29дек.2026 05:55:25.496] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.4
+[29дек.2026 05:55:25.522] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:25.995] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.2
+[29дек.2026 05:55:26.008] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.6
+[29дек.2026 05:55:27.432] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 5.2
+[29дек.2026 05:55:27.494] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:27.516] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:27.996] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:28.017] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:28.844] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:28.856] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.7
+[29дек.2026 05:55:29.000] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:29.017] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:29.495] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.1
+[29дек.2026 05:55:29.503] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.6
+[29дек.2026 05:55:29.788] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 5.0
+[29дек.2026 05:55:29.837] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:29.854] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:29.993] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:30.019] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.8
+[29дек.2026 05:55:30.363] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:30.366] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 5.0
+[29дек.2026 05:55:30.493] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.3
+[29дек.2026 05:55:30.510] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.7
+[29дек.2026 05:55:30.949] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: SANDBOX fright at -0.5 s:
+  villager 5080 at -14.1 4.1: calm
+  villager 5090 at -13.5 11.6: calm
+  villager 5069 at -9.7 2.7: calm
+  villager 5078 at -10.0 -18.0: calm
+  villager 5075 at -14.8 -3.0: calm
+  villager 5074 at 5.0 10.5: calm
+  villager 5077 at -2.9 7.0: calm
+  villager 5082 at 3.8 9.0: calm
+  villager 5092 at -3.0 -18.6: calm
+  villager 5081 at 3.0 -21.3: calm
+  villager 5073 at 5.1 -15.1: calm
+  villager 5076 at 5.0 -3.8: calm
+  villager 5084 at -5.2 -15.0: calm
+  villager 5079 at 11.0 2.7: calm
+  villager 5095 at 11.0 4.2: calm
+  villager 5087 at 16.0 -12.8: calm
+[29дек.2026 05:55:32.002] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.2
+[29дек.2026 05:55:32.010] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 4.7
+[29дек.2026 05:55:32.645] [Server thread/INFO] [sandbox/]: SANDBOX /execute as @e[tag=fright] run data merge entity @s {NoAI:0b}
+[29дек.2026 05:55:32.649] [Server thread/INFO] [sandbox/]: SANDBOX /incoming nuke now at 5000.5 65.0 -2999.5 15 air
+[29дек.2026 05:55:32.650] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ☢ 15 kt detonation (air burst) at 5000 65 -3000 as soon as the area loads
+[29дек.2026 05:55:32.650] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Order 04b0109f-a639-408b-9aab-d623a5bd98ae: 1 rounds admitted
+[29дек.2026 05:55:32.653] [Render thread/INFO] [net.minecraft.client.gui.components.ChatComponent/]: [System] [CHAT] [Server: ☢ 15 kt detonation (air burst) at 5000 65 -3000 as soon as the area loads]
+[29дек.2026 05:55:32.942] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Blackout #3 (minecraft:overworld): 5001 -2999, radius 7186, power returns by damage: in hours beyond 4457 blocks, in days beyond 1605, never within 1605
+[29дек.2026 05:55:32.942] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Nuclear detonation #6: 15 kt, air burst, 5000 656 -3000, scale 1.0, 1 ms
+[29дек.2026 05:55:32.943] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Nuclear detonation #6: light and radiation — 16 of 17 entities in 1 ticks, 0 ms
+[29дек.2026 05:55:32.947] [Server thread/INFO] [ua.zentix.incoming.Incoming/]: Nuclear detonation #6: flash shadows — 0 faces behind 16 bodies, 4 ms
+[29дек.2026 05:55:33.170] [Render thread/INFO] [sandbox/]: SANDBOX shot village-faces_000.00s.png age 0.001 s (t = 0 at effect start) fps 233 day time 6000; layer: quads 0, 0.000 ms (longest in the second 0.000; without GC 0.000, CPU 0.000; frames with GC 0), GPU 0.000 ms (longest 0.000, 0 frames; heat pass 0.000, longest 0.000, 0 frames — heat lights 0 hot 0 front 0 jets 0, area 1 rects (1 lit) 100.0%; bloom FAST 0.000 ms (longest 0.000, 0 frames; glow pass 0.000, pyramid 0.000, out 0.000; 1920x1080, glow level 2, levels 2-8)), depth: world, see-through off; GPU by pass: no frames yet (the probe runs while this line or F3 is read); half-resolution smoke 0 quads, full 4 (a quad over both kinds of tiles counts in each), lays 0, uploads 0.000 ms a draw (longest 0.000, all views); smoke: fill 0.00 screens (budget 16, kept 0.00, before the budget 0.00), veil gaussians 0, ribbon pieces 0, plan 0.00 ms off-thread, veil set 0; flight: ; air: Air[wind=Wind[direction=-0.7280462567276375, speed=10.222957578521042], stability=2.0, humidity=0.5, sea=-63]; pall: sigma at camera 0.0000 /block (visibility Infinity blocks; mist 0.0000), depth up 0.00 down 0.00, muffle 0.00, ash 0, light: sun 90.00° day 1.000, sky 0.0952 0.1970 0.5000, sun above air 0.9048 0.8030 0.5000, on ground 0.9048 0.8030 0.5000, nuclear light 0.000 ms (longest 0.000, 0 frames): drawn 0, lit false, exposure 1.00000, body 1.00000; firestorm: none; nuclear camera: time 15.401 s, eye 0.00000, exposure 1.00000, body 1.00000, day 1.00, slow 0.000, frame 1.00000, daylight 1.0000, sources 0
+[29дек.2026 05:55:33.170] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 1.0
+[29дек.2026 05:55:33.180] [Render thread/INFO] [ua.zentix.incoming.client.matter.MatterGame/]: [matter] in the lab: tools/matter_lab/run.sh mushroom <out> kt=15.0 hob=591.8908978393129 surface=0 x=5000.5 z=-2999.5 base=65.0 winddir=-0.72804374 windspeed=10.223029 seed=-1334089340352780913 size=1.0 wave=0.6 visibility=20000.0 fires=1 earth=turf sea=0 eyes=5000.50:66.62:-13.50
+[29дек.2026 05:55:33.184] [Render thread/INFO] [ua.zentix.incoming.Incoming/]: Wave falls: burst #5, chunks near 0, at the rim 0, far 0, given ahead 0, 0 far squares held with 0 meshes, 0 MB; null
+[29дек.2026 05:55:33.185] [Render thread/INFO] [ua.zentix.incoming.Incoming/]: SANDBOX flash at 0.10 s
+[29дек.2026 05:55:33.187] [Render thread/INFO] [ua.zentix.incoming.Incoming/]: Wave falls: near 0, far 0, late 0, waiting 0, to cut 0, changed 0 in 0 ms, given ahead 0, 0 far squares held with 0 meshes, 0 MB; null
+[29дек.2026 05:55:33.200] [Render thread/INFO] [ua.zentix.matter.Matter/]: [matter] 448 bricks of 448; free on the card: 4799 MB
+[29дек.2026 05:55:33.303] [Render thread/INFO] [sandbox/]: SANDBOX shot village-faces_000.04s.png age 0.124 s (t = 0 at effect start) fps 233 day time 6000; layer: quads 0, 0.000 ms (longest in the second 0.000; without GC 0.000, CPU 0.000; frames with GC 0), GPU 0.000 ms (longest 0.000, 0 frames; heat pass 0.000, longest 0.000, 0 frames — heat lights 0 hot 1 front 1 jets 0, area 1 rects (1 lit) 100.0% {R 180 L 77.4 dn 8.69e-04..8.69e-04 most 10.9 px} [r 167.5 h 335 dT 7187 px 0.20]; bloom FAST 0.000 ms (longest 0.000, 0 frames; glow pass 0.000, pyramid 0.000, out 0.000; 1920x1080, glow level 2, levels 2-8)), depth: world, see-through off; GPU by pass: no frames yet (the probe runs while this line or F3 is read); half-resolution smoke 0 quads, full 4 (a quad over both kinds of tiles counts in each), lays 0, uploads 0.000 ms a draw (longest 0.000, all views); smoke: fill 0.00 screens (budget 16, kept 0.00, before the budget 0.00), veil gaussians 0, ribbon pieces 0, plan 0.00 ms off-thread, veil set 0; flight: ; air: Air[wind=Wind[direction=-0.7280412393335735, speed=10.223099813387721], stability=2.0, humidity=0.5, sea=-63]; pall: sigma at camera 0.0000 /block (visibility Infinity blocks; mist 0.0000), depth up 0.00 down 0.00, muffle 0.00, ash 0, light: sun 90.00° day 1.000, sky 0.0508 0.1050 0.2665, sun above air 0.4822 0.4279 0.2665, on ground 0.4822 0.4279 0.2665, nuclear light 0.000 ms (longest 0.000, 0 frames): drawn 1, lit true, exposure 0.532932, body 1.00000; firestorm: none; nuclear camera: time 15.474 s, eye 57.1497, exposure 0.288523, body 1.00000, day 1.00, slow 0.018, frame 0.532932, daylight 0.5329, sources 1
+[29дек.2026 05:55:33.411] [Render thread/INFO] [sandbox/]: SANDBOX shot village-faces_000.08s.png age 0.130 s (t = 0 at effect start) fps 233 day time 6000; layer: quads 0, 0.000 ms (longest in the second 0.000; without GC 0.000, CPU 0.000; frames with GC 0), GPU 0.000 ms (longest 0.000, 0 frames; heat pass 0.000, longest 0.000, 0 frames — heat lights 0 hot 1 front 1 jets 0, area 1 rects (1 lit) 100.0% {R 187 L 80.4 dn 8.31e-04..8.31e-04 most 10.6 px} [r 173.3 h 347 dT 7305 px 0.20]; bloom FAST 0.000 ms (longest 0.000, 0 frames; glow pass 0.000, pyramid 0.000, out 0.000; 1920x1080, glow level 2, levels 2-8)), depth: world, see-through off; GPU by pass: no frames yet (the probe runs while this line or F3 is read); half-resolution smoke 0 quads, full 4 (a quad over both kinds of tiles counts in each), lays 0, uploads 0.000 ms a draw (longest 0.000, all views); smoke: fill 0.00 screens (budget 16, kept 0.00, before the budget 0.00), veil gaussians 0, ribbon pieces 0, plan 0.00 ms off-thread, veil set 0; flight: ; air: Air[wind=Wind[direction=-0.7280412393335735, speed=10.223099813387721], stability=2.0, humidity=0.5, sea=-63]; pall: sigma at camera 0.0000 /block (visibility Infinity blocks; mist 0.0000), depth up 0.00 down 0.00, muffle 0.00, ash 0, light: sun 90.00° day 1.000, sky 0.0483 0.0999 0.2536, sun above air 0.4589 0.4073 0.2536, on ground 0.4589 0.4073 0.2536, nuclear light 0.000 ms (longest 0.000, 0 frames): drawn 1, lit true, exposure 0.507196, body 1.00000; firestorm: strike #6 at 0 s: 20771 sources (32-block cells, map 186²), burning 0 of 7646, gate 1.00, whirls 0 of 3 now; nuclear camera: time 15.480 s, eye 64.7566, exposure 0.262049, body 1.00000, day 1.00, slow 0.020, frame 0.507196, daylight 0.5072, sources 1
+[29дек.2026 05:55:33.531] [Render thread/INFO] [sandbox/]: SANDBOX shot village-faces_000.13s.png age 0.136 s (t = 0 at effect start) fps 233 day time 6000; layer: quads 0, 0.000 ms (longest in the second 0.000; without GC 0.000, CPU 0.000; frames with GC 0), GPU 0.000 ms (longest 0.000, 0 frames; heat pass 0.000, longest 0.000, 0 frames — heat lights 0 hot 1 front 1 jets 0, area 1 rects (1 lit) 100.0% {R 193 L 82.8 dn 8.03e-04..8.03e-04 most 10.4 px} [r 177.9 h 356 dT 7381 px 0.20] <storm half 2976 cell 32 spacing 32 top 1 trust 1.00>; bloom FAST 0.000 ms (longest 0.000, 0 frames; glow pass 0.000, pyramid 0.000, out 0.000; 1920x1080, glow level 2, levels 2-8)), depth: world, see-through off; GPU by pass: no frames yet (the probe runs while this line or F3 is read); half-resolution smoke 0 quads, full 4 (a quad over both kinds of tiles counts in each), lays 0, uploads 0.000 ms a draw (longest 0.000, all views); smoke: fill 0.00 screens (budget 16, kept 0.00, before the budget 0.00), veil gaussians 0, ribbon pieces 0, plan 0.00 ms off-thread, veil set 0; flight: ; air: Air[wind=Wind[direction=-0.7280412393335735, speed=10.223099813387721], stability=2.0, humidity=0.5, sea=-63]; pall: sigma at camera 0.0000 /block (visibility Infinity blocks; mist 0.0000), depth up 0.00 down 0.00, muffle 0.00, ash 0, light: sun 90.00° day 1.000, sky 0.0464 0.0960 0.2435, sun above air 0.4406 0.3910 0.2435, on ground 0.4406 0.3910 0.2435, nuclear light 0.000 ms (longest 0.000, 0 frames): drawn 1, lit true, exposure 0.487005, body 1.00000; firestorm: strike #6 at 0 s: 20771 sources (32-block cells, map 186²), burning 0 of 7646, gate 1.00, whirls 0 of 3 now; nuclear camera: time 15.486 s, eye 70.6450, exposure 0.242184, body 1.00000, day 1.00, slow 0.021, frame 0.487005, daylight 0.4870, sources 1
+[29дек.2026 05:55:33.623] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 1.2
+[29дек.2026 05:55:33.636] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 1.3
+[29дек.2026 05:55:33.669] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 1.7
+[29дек.2026 05:55:33.675] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 2.1
+[29дек.2026 05:55:33.680] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 2.4
+[29дек.2026 05:55:33.691] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 3.0
+[29дек.2026 05:55:33.695] [Render thread/INFO] [sandbox/]: SANDBOX tick rate 3.5
