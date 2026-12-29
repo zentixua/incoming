@@ -33,8 +33,10 @@ every frame.
   brick), and nothing passes the side of a level into unmarked cells (`apart`, `adv_m.csh`). Write air through `MatterBlocks.air`, never as a plain byte.
 - A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
-- A cell has one number for all its air: one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. So smoke in a house needs cells no wider than its walls and one
-  block, and no more than about half the room; in cells of 4 m and more (crowded air, far off) it still leaves by the walls.
+- A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. Hence `Rooms`: what is born under a roof
+  (`MatterBlocks.covered`) keeps cells that hold its walls, 1 to 4 m, for as long as it holds matter: an upper bound in the one choice of cells (`MatterEngine.held` in `levelFor`), and a brick there is never "even". It costs
+  some 20 to 30 bricks a small room (few fine ones, their parents and neighbours); all rooms have at most a fifth of the bricks, 12 of them, the nearest to the eye first, one over 200 m off for a minute. A place refused for a room's sake counts as no
+  shortage for the others (`denied`), but the slots it takes do: its smoke waits inside, without its push, until the bricks are there (`MatterEngine.closed`). So it does in a room past that share. A room in a world with a ceiling (its `height` is the floor) leaks as its cells do, and so does smoke that was in a room before it lost its bricks.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
 - The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
   of its parent. Without it an empty room shows the street's smoke on its walls while `held` answers 0: look at frames from inside, not only
