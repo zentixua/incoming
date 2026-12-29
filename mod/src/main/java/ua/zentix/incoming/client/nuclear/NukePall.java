@@ -53,8 +53,11 @@ public final class NukePall {
      * enabled (Sound Physics Remastered does not override it: it has no dust knowledge).
      */
     static boolean muffles() {
-        return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed() && IncomingConfig.CLIENT.soundMuffling.get();
+        return dusty() && IncomingConfig.CLIENT.soundMuffling.get();
     }
+
+    /** Whether the wave's dust is on screen. */
+    private static boolean dusty() { return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed(); }
 
     /** Client tick: pall at camera — sound and ash. */
     static void tick(ClientLevel level, Vec3 cam, @Nullable Sightline.Heights heights) {
@@ -185,7 +188,9 @@ public final class NukePall {
         light(level, eye, partial, f);
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
-        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld);
+        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld, dusty() ? f.ballDust : null);
+        ClientNuclear.Active first = all.getFirst();
+        f.ballGround = (float) (first.d.groundY() + first.ground.at(eye.x, eye.z) - eye.y);
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> near = new ArrayList<>(all);
         near.sort(Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));

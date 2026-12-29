@@ -49,6 +49,8 @@ public final class ClientNuclear {
         public final boolean live;
         /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
+        /** The dust its light comes through to the land. */
+        final UnderDust under;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
         final BurstWater water;
         /**
@@ -108,6 +110,7 @@ public final class ClientNuclear {
                 this.clock = new AgeClock(start, live);
             }
             this.wall = known == null ? new BlastWall(d) : known.wall;
+            this.under = known == null ? new UnderDust(d) : known.under;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
             this.pall.clock(this::clockTicksAt);
