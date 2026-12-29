@@ -131,6 +131,9 @@ public final class Cut {
         final IntArrayList faces = new IntArrayList(), index = new IntArrayList(), flags = new IntArrayList();
         final LongArrayList at = new LongArrayList();
         final List<BlockState> states = new ArrayList<>();
+        /** Of a face of one colour: the side it has it from, the biome's colour in it and its own as it was cut; null: its texture is only multiplied by the biome's. */
+        final List<FarSides.@Nullable Side> sides = new ArrayList<>();
+        final IntArrayList old = new IntArrayList(), was = new IntArrayList();
 
         private void add(int face, int flag, BlockState s, BlockPos pos, int tint) {
             faces.add(face);
@@ -138,6 +141,26 @@ public final class Cut {
             index.add(tint);
             at.add(pos.asLong());
             states.add(s);
+            sides.add(null);
+            old.add(0);
+            was.add(0);
+        }
+
+        private void add(int face, int flag, BlockState s, BlockPos pos, FarSides of, FarSides.Side side, int tint, int colour) {
+            add(face, flag, s, pos, of.tint);
+            int last = sides.size() - 1;
+            sides.set(last, side);
+            old.set(last, tint);
+            was.set(last, colour);
+        }
+
+        /** The colour of an entry now that the biome's is {@code now}: one of one colour changes as the block it shows does. */
+        int colour(int entry, int now) {
+            FarSides.Side s = sides.get(entry);
+            if (s == null) return now & 0xFFFFFF;
+            int before = s.colour(old.getInt(entry)), after = s.colour(now), out = 0;
+            for (int c = 0; c < 24; c += 8) out |= Math.min(255, Math.round((was.getInt(entry) >> c & 255) * (float) (after >> c & 255) / Math.max(1, before >> c & 255))) << c;
+            return out;
         }
     }
 
@@ -184,13 +207,20 @@ public final class Cut {
         return c.size >= grain && glass(c, a);
     }
 
+    /** A large cell of glass stands for a front with its walls: it neither looks nor weighs like a pane. */
+    static float catches(Cells c, int a) {
+        return c.mean != null && glass(c.states[a]) ? WALL : catches(c.states[a]);
+    }
+
+    private static final float WALL = .0006f;
+
     /** Area a kilogram offers the wind, m²: a wall one block thick of the material. */
     private static float catches(BlockState s) {
         if (glass(s)) return .02f;
         if (s.is(BlockTags.LEAVES) || s.is(BlockTags.WOOL)) return .008f;
         SoundType t = sound(s);
         if (t == SoundType.WOOD || t == SoundType.CHERRY_WOOD || t == SoundType.BAMBOO_WOOD) return .0016f;
-        return .0006f;
+        return WALL;
     }
 
     private static double hash(long a, long b, long c, int salt) {
@@ -291,7 +321,7 @@ public final class Cut {
         int[] kinds = new int[slabCount];
         double near = Double.MAX_VALUE, far = 0;
         for (int a : cells) {
-            catches[slab[a]] += catches(c.states[a]);
+            catches[slab[a]] += catches(c, a);
             slabs[slab[a] * SLAB + 15] = tall[a % sy];
             open[slab[a]] += open(c, a, sz, sy, burst);
             if (pane(c, a, g)) kinds[slab[a]] = 1;
@@ -350,11 +380,11 @@ public final class Cut {
         Tints tints = new Tints();
         int[] faces;
         if (!c.flat) faces = faces(c, cells, slab, piece, lit, sz, sy, g, tints);
-        else if (c.far || c.mean != null) faces = sides(c, cells, slab, piece, lit, sz, sy, g);
+        else if (c.far || c.mean != null) faces = sides(c, cells, slab, piece, lit, sz, sy, g, tints);
         else {
             // the flash may give what is tinted another colour, and holes are the game's to draw
             Predicate<BlockState> plain = b -> solid(b) && FarSides.of(b).plain();
-            int[] flat = sides(c, Arrays.stream(cells).filter(a -> plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g);
+            int[] flat = sides(c, Arrays.stream(cells).filter(a -> plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g, tints);
             int[] own = faces(c, Arrays.stream(cells).filter(a -> !plain.test(c.states[a])).toArray(), slab, piece, lit, sz, sy, g, tints);
             faces = Arrays.copyOf(own, own.length + flat.length);
             System.arraycopy(flat, 0, faces, own.length, flat.length);
@@ -670,7 +700,7 @@ public final class Cut {
     }
 
     /** The sides of blocks too small on the screen for a pattern. */
-    private static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, int grain) {
+    private static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int sz, int sy, int grain, Tints changing) {
         TextureAtlasSprite white = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(WHITE);
         int uv = Mth.clamp(Math.round((white.getU0() + white.getU1()) / 2 * 65535), 0, 65535) | Mth.clamp(Math.round((white.getV0() + white.getV1()) / 2 * 65535), 0, 65535) << 16;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -679,11 +709,15 @@ public final class Cut {
             int tint = FarSides.of(c.states[a]).tint;
             tints[a] = tint < 0 ? -1 : tint(c, a, pos.set(c.x + (a % sz - 1) * c.size, c.y + (a / sy - 1) * c.size, c.z + (a % sy / sz - 1) * c.size), tint);
         }
-        return sides(c, cells, slab, piece, lit, grain, tints, FarSides::of, ids(), uv);
+        return sides(c, cells, slab, piece, lit, grain, tints, FarSides::of, ids(), uv, changing);
     }
 
     /** The sides as {@link FarSides} tells them, alike ones beside each other joined up. {@code uv}: a white place of the atlas. */
     static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int grain, int[] tints, Function<BlockState, FarSides> by, ToIntFunction<BlockState> ids, int uv) {
+        return sides(c, cells, slab, piece, lit, grain, tints, by, ids, uv, new Tints());
+    }
+
+    static int[] sides(Cells c, int[] cells, int[] slab, int[] piece, double[] lit, int grain, int[] tints, Function<BlockState, FarSides> by, ToIntFunction<BlockState> ids, int uv, Tints changing) {
         IntArrayList out = new IntArrayList(cells.length * FACE);
         int sz = c.nx + 2, sy = sz * (c.nz + 2);
         int[] steps = {1, sy, sz};
@@ -762,6 +796,9 @@ public final class Cut {
                     n++;
                 }
                 for (int i = 0; i < m; i++) for (int j = 0; j < n; j++) look[a + i * u + j * w] = 0;
+                // what Voxy draws learns its colours with the ruins only
+                if (!c.far && of[a].tint >= 0 && as.side.tinted() > 0) changing.add(out.size() / FACE, as.colour >>> 24, c.states[a],
+                        new BlockPos(c.x + (a % sz - 1) * c.size, c.y + (a / sy - 1) * c.size, c.z + (a % sy / sz - 1) * c.size), of[a], as.side, tints[a], as.colour & 0xFFFFFF);
                 rect(c, out, as, axis, side.getAxisDirection() == Direction.AxisDirection.POSITIVE, new int[] {a % sz - 1, a / sy - 1, a % sy / sz - 1}, m, n, uv);
             }
         }

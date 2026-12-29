@@ -95,6 +95,7 @@ public final class Cells {
     public Cells coarser() {
         Cells c = new Cells(x, y, z, nx + 1 >> 1, ny + 1 >> 1, nz + 1 >> 1, size * 2);
         c.base = base;
+        c.far = far;
         for (int j = -1; j <= c.ny; j++) for (int k = -1; k <= c.nz; k++) for (int i = -1; i <= c.nx; i++) {
             int went = 0, full = 0, block = 0, sky = 0;
             BlockState shown = null;

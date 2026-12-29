@@ -106,7 +106,7 @@ public final class Sweep {
             int[] one = new int[1];
             // by the card's own order of work: what was put there or moved a moment ago is still on its way, and would come over a write past it
             for (int i = 0; i < tints.faces.size(); i++) {
-                one[0] = colours.getColor(tints.states.get(i), world, pos.set(tints.at.getLong(i)), tints.index.getInt(i)) & 0xFFFFFF | tints.flags.getInt(i) << 24;
+                one[0] = tints.colour(i, colours.getColor(tints.states.get(i), world, pos.set(tints.at.getLong(i)), tints.index.getInt(i))) | tints.flags.getInt(i) << 24;
                 GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, ((at[0] + tints.faces.getInt(i)) * (long) Cut.FACE + 10) * 4, one);
             }
         }

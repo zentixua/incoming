@@ -208,6 +208,56 @@ class FarCutTest {
         }
     }
 
+    /** A front of glass in large cells is a wall to the wind too, or it was off long before the walls beside it. */
+    @Test
+    void aGlassFrontInLargeCellsWeighsAsAWall() {
+        Cells c = new Cells(0, 64, 0, 1, 1, 1, 4);
+        c.set(0, 0, 0, window, 0, 15);
+        float pane = Cut.catches(c, c.at(0, 0, 0));
+        c.mean = new int[6][c.states.length];
+        float front = Cut.catches(c, c.at(0, 0, 0));
+        c.set(0, 0, 0, wall, 0, 15);
+        assertEquals(Cut.catches(c, c.at(0, 0, 0)), front);
+        assertTrue(pane > 10 * front);
+    }
+
+    /** What Voxy drew stays so in larger cells, or a thin pane counted as whole there. */
+    @Test
+    void largerCellsKeepWhoDrewThem() {
+        Cells c = new Cells(0, 64, 0, 4, 4, 4, 1);
+        assertTrue(!c.coarser().far);
+        c.far = true;
+        assertTrue(c.coarser().far && c.coarser().coarser().far);
+    }
+
+    /** Trees in large cells turn brown with the flash as those near by do: their faces are known, and their colour follows the biome's by the share it has in them. */
+    @Test
+    void crownsInLargeCellsFollowTheBiome() {
+        List<Quad> grown = new ArrayList<>();
+        for (Quad q : cube(0xFF808080)) grown.add(new Quad(q.corners(), q.uv(), q.texels(), true));
+        FarSides leaves = new FarSides(FarSides.sides(grown, Kind.SOLID), true, false, false, 0, 0);
+        for (boolean far : new boolean[] {false, true}) {
+            Cells c = new Cells(0, 64, 0, 1, 1, 1, 4);
+            c.far = far;
+            for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) c.set(i, j, k, i == 0 && j == 0 && k == 0 ? window : air, 0, 15);
+            c.take(0, 0, 0);
+            c.mean = new int[6][c.states.length];
+            for (int[] side : c.mean) java.util.Arrays.fill(side, 0xFF204010);
+            int[] green = new int[c.states.length];
+            java.util.Arrays.fill(green, 0x40A020);
+            Cut.Tints t = new Cut.Tints();
+            int[] out = Cut.sides(c, c.gone.stream().toArray(), new int[c.states.length], new int[c.states.length], new double[3], 4, green, s -> s == window ? leaves : looks.get(s), s -> 7, 0, t);
+            assertEquals(6, out.length / Cut.FACE);
+            assertEquals(far ? 0 : 6, t.faces.size(), "what Voxy draws learns it with the ruins");
+            if (far) continue;
+            assertEquals(0x204010, t.colour(0, 0x40A020), "the same colour, the same face");
+            int brown = t.colour(0, 0x805010);
+            assertEquals(0x40, brown >> 16 & 255, 2);
+            assertEquals(0x20, brown >> 8 & 255, 2);
+            assertEquals(0x08, brown & 255, 2);
+        }
+    }
+
     /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
     @Test
     void everyOpenSideIsCovered() {
