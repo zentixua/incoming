@@ -13,6 +13,8 @@ public final class ModTags {
     public static final TagKey<Block> PASSABLE = block("passable");
     /** Broken by the shock wave. */
     public static final TagKey<Block> SHATTERS = block("shatters");
+    /** What, besides a hopper, brings missiles into a SAM and is locked by any redstone signal: beside one it does not hear its alarm ({@code defense/SamBlock}). */
+    public static final TagKey<Block> LOADERS = block("loaders");
     /** Nuclear strike: natural ground (untouched by wave, only light on the top layer and the crater). */
     public static final TagKey<Block> NUKE_GROUND = block("nuke_ground");
     /** Nuclear strike: breaks at 0.5–1 psi. */

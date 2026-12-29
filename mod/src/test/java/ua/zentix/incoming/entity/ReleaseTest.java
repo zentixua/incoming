@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,6 +53,8 @@ class ReleaseTest {
     }
 
     private Release release;
+    /** Server tick in which the client gets the B-2; 0: it had it all along. */
+    private int enters;
     /** The release as the server sent it. */
     private Release sent;
     /** The B-2 and the bomb (null: not yet) as drawn after each client tick: what Flashback records. */
@@ -81,7 +84,8 @@ class ReleaseTest {
         for (int n = 1; n < TICKS; n++) {
             line = Math.max(line, start.applyAsDouble(n) + delay.applyAsDouble(n));
             Vec3 p = plane(n - 1);
-            packets.add(new Packet(line, order++, () -> plane.queue.add(sample(p))));
+            if (n == enters) packets.add(new Packet(line, order++, () -> plane.was = plane.is = plane(enters)));
+            if (n > enters) packets.add(new Packet(line, order++, () -> plane.queue.add(sample(p))));
             if (n == DROP) packets.add(new Packet(line, order++, () -> {
                 sent = new Release(1, at, p, step, BAY);
                 release = begin(sent, plane, bomb);
@@ -116,7 +120,11 @@ class ReleaseTest {
     private static Release begin(Release sent, Drawn plane, Drawn bomb) {
         double now = sent.clock(plane.is), before = sent.clock(plane.was);
         Release shown = sent.learned(now);
-        assertTrue(bomb.queue.release(sample(sent.at()), sent.velocity(), plane.queue, Math.min(0, now)));
+        if (!bomb.queue.release(sample(sent.at()), sent.velocity(), plane.queue, now)) {
+            // the client does not know the B-2's clock: the bomb where the server puts it
+            bomb.was = bomb.is = sent.at();
+            return null;
+        }
         bomb.is = shown.beside(now);
         bomb.was = shown.beside(before);
         return shown;
@@ -220,6 +228,27 @@ class ReleaseTest {
         }
     }
 
+    /**
+     * The B-2 came into the client's sight some ticks before the drop, on a server at its pace and on slow ones: its clock has only begun,
+     * or runs at the full rate, not yet counted, up to its limit past the last position and stands there. Never is the bomb ahead of it.
+     */
+    @Test
+    void bombLeavesTheBayOfABomberJustCome() {
+        for (int before : new int[] {1, 2, 3, 4, 6, 10, 15, 20, 24, 30, 40, 60}) for (double tick : new double[] {1, 1.25, 1.65, 2}) for (double phase = 0.05; phase < 1; phase += 0.15) {
+            enters = DROP - before;
+            double p = phase;
+            List<Frame> frames = play(n -> tick * n + p, n -> 1);
+            String name = "came " + before + " ticks before, " + tick + " client ticks each, phase " + p;
+            Frame first = frames.getFirst();
+            assertEquals(0, first.bomb.z - first.plane.z, 0.5, name + ": first frame along the B-2");
+            assertEquals(-1.4, first.bomb.y - first.plane.y, 0.3, name + ": first frame under the belly");
+            for (Frame f : frames) {
+                double y = f.bomb.y - f.plane.y, z = f.bomb.z - f.plane.z;
+                if (y > -12) assertTrue(z < 4.5 && z > -12, name + ": " + z + " along the B-2, " + y + " below, at " + f.t);
+            }
+        }
+    }
+
     /** A server at 10 ticks a second. */
     @Test
     void bombLeavesTheBayOfASlowServer() {
@@ -285,6 +314,25 @@ class ReleaseTest {
             }
             assertTrue(booster.is.z - missile.is.z < -30, "left behind");
         }
+    }
+
+    /** The server sends a new entity's data twice, at its spawn and a tick later: it stays shown as it was released. */
+    @Test
+    void toldAgainItIsShownAsBefore() {
+        Release shown = new Release(1, new Vec3(0, 96, 24), new Vec3(0, 100, 24), new Vec3(0, 0, 12), BAY, 3);
+        assertSame(shown, Release.told(shown, shown.save(), null, new ArrivalQueue()));
+    }
+
+    /** In a replay the B-2 may be gone before its first tick, the bomb's places come all the same: it is shown at them. */
+    @Test
+    void recordedBombWithoutItsBombersClock() {
+        ArrivalQueue bomb = new ArrivalQueue();
+        assertTrue(bomb.release(sample(new Vec3(0, 96, 24)), new Vec3(0, 0, 12), new ArrivalQueue(), 0));
+        bomb.add(sample(new Vec3(0, 98, 0)));
+        bomb.add(sample(new Vec3(0, 98, 12)));
+        ArrivalQueue.Sample s = bomb.next(0, 0, 0, 0, 0);
+        assertEquals(12, s.z(), 1e-9);
+        assertEquals(98, s.y(), 1e-9);
     }
 
     /** Before the first packet of its own: on the carrier's line, back from the release and on past it. */

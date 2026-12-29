@@ -31,6 +31,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `fingerprint.py`: the whole life of an effect on one sheet, then its look and motion in numbers, by itself, against a reference or against the take before the change
   (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
+- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client). Run on changes to
+  `ArrivalQueue`, `FlightTrack`, `FarFlights`; in the cloud with `MESA_GL_VERSION_OVERRIDE=4.1FC`: without smoke eight weapons take half a minute.
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program

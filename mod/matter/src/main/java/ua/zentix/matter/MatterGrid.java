@@ -110,6 +110,8 @@ final class MatterGrid {
 
     /** How many could give way now. */
     int ready() { int n = 0; for (Brick b : spare) if (at[b.slot] == b && loose(b)) n++; return n; }
+    /** Of them, whose matter gives way ({@link Brick#aside}). */
+    int readyAside() { int n = 0; for (Brick b : spare) if (b.aside && at[b.slot] == b && loose(b)) n++; return n; }
 
     /** The brick at the place, made with all its parents if missing; null where blocks fill it or no slot is left. */
     Brick make(int level, int x, int y, int z) {
@@ -212,6 +214,16 @@ final class MatterGrid {
         n += need(level + 1, (x >> 1) + ((x & 1) == 0 ? -1 : 1), py, z >> 1, to, met) + need(level + 1, x >> 1, py, (z >> 1) + ((z & 1) == 0 ? -1 : 1), to, met);
         if (up == 2) return n + need(level + 1, x >> 1, py + ((y & 1) == 0 ? -1 : 1), z >> 1, to, met);
         return n + need(level + 1, x >> 1, py - 1, z >> 1, to, met) + need(level + 1, x >> 1, py + 1, z >> 1, to, met);
+    }
+
+    /**
+     * Those of the bricks that are still there, each once, then the bricks beside them. One named earlier in a step may have gone since and its slot be another's:
+     * listed with those there can be more bricks than slots, and the card refuses the whole list (GL_INVALID_VALUE).
+     */
+    java.util.LinkedHashSet<Brick> round(java.util.Collection<Brick> named) {
+        java.util.LinkedHashSet<Brick> all = new java.util.LinkedHashSet<>(named); all.removeIf(b -> at[b.slot] != b);
+        for (Brick b : List.copyOf(all)) for (Brick n : b.near) if (n != null) all.add(n);
+        return all;
     }
 
     /** Whether nothing finer lies in it or right beside it. */

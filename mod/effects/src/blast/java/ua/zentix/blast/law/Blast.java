@@ -156,6 +156,11 @@ public final class Blast {
         double[] cuts = new double[Cut.values().length];
         for (Cut c : Cut.values()) cuts[c.ordinal()] = c.depth(kg, Cut.INSIDE);
         double cx = x + ax * deep, cy = y + ay * deep, cz = z + az * deep, far = cuts[Cut.EARTH.ordinal()] + 1, least = 1, ex = 0, ey = 0, ez = 0;
+        // the hole itself goes as far as its material lets it
+        for (int i = 0; i < contact.size; i++) if (!contact.crater[i]) {
+            double dx = contact.x[i] + .5 - cx, dy = contact.y[i] + .5 - cy, dz = contact.z[i] + .5 - cz;
+            far = Math.max(far, Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5);
+        }
         for (int i = 0; i < LOOKS; i++) {
             double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)), wx = flat * Math.cos(turn), wz = flat * Math.sin(turn), used = 0;
             for (double d = 0; d < far && used < least; d += STEP) {

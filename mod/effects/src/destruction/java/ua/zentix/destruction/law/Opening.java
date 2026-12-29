@@ -25,6 +25,11 @@ public final class Opening {
     private static final double INTO_GROUND = .75;
     /** Blocks looked over a way out for what covers it. */
     private static final int COVER = 24;
+    /**
+     * Longest hole of a charge that touches, blocks (est.). A block of a wall is some 0.2 m of it, so the material alone ends the hole of
+     * every warhead sooner; only sheets piled solid (boards, plates of metal) would let it go on.
+     */
+    private static final int LONGEST = 16;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
     private static final double DRIVE = 1200;
     /** Radius of the hollow a buried charge leaves in soil, m for the cube root of its kilograms; how much more room broken ground takes (est.). */
@@ -73,8 +78,13 @@ public final class Opening {
         double law = crater(kg, deep), soil = law * scale, built = Math.min(1, scale);
         double reach = Math.max(cut[Cut.EARTH.ordinal()] + 1, soil > 0 ? soil + deep + 1 : 0);
         int[] end = new int[3];
-        double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, reach, 0, end);
-        if (straight >= 0) out.through = 1 - straight * straight * straight;
+        // how far the hole goes is counted in material: where its blocks are thin, the way out lies further than the same charge digs in soil
+        double straight = through(cells, cx, cy, cz, ax, ay, az, 1, cut, Math.max(reach, LONGEST), 0, end);
+        if (straight >= 0) {
+            out.through = 1 - straight * straight * straight;
+            double ex = end[0] + .5 - cx, ey = end[1] + .5 - cy, ez = end[2] + .5 - cz;
+            reach = Math.max(reach, Math.sqrt(ex * ex + ey * ey + ez * ez));
+        }
         double ahead = out.through;
 
         // one that has gone on through a room has left the plate it went in at

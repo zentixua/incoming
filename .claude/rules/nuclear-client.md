@@ -148,7 +148,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   skips the depth sample: a halo over Iris masonry).
 
 ## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
-- Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
+- Every effect of a flash on the player (lids, arm, deafness, roar, haze) reads `NukeMoment`, never a time or a distance of its own. Mobs' answer (`nuclear.md`, "Mob panic") has a
+  wave of its own at each mob: it reads what `NukeMoment` is made of, `Active.ticks` and `Detonation.arrivalTicks` (`FrightTest` holds the two together):
   - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.7 a slit), `glare` (the eyes still overwhelmed: overexposed and golden), `armUp` (it hides the ball), `armHeld` (how far the arm may go), `letGo`, `gone` (s from the flash: it begins to come down, it is out of the picture), `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
     a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
   - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
