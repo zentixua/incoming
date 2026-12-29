@@ -205,6 +205,7 @@ public final class NukePass {
         int part = FxViews.secondary() ? -1 : BallTimes.BALL.begin();
         quad(b, true);
         BallTimes.BALL.end(part);
+        FrameChain.mark("ball");
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         BallShadow.none();
@@ -252,6 +253,7 @@ public final class NukePass {
     public static void hand(Matrix4f modelView, Matrix4f projection) {
         Frame f = forHand; ShaderInstance s = hand; forHand = null;
         if (f == null || s == null || Minecraft.getInstance().level == null) return;
+        FrameChain.mark("game's hand");
         int unit = GlStateManager._getActiveTexture();
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int timed = BallTimes.HAND.begin();
@@ -279,6 +281,7 @@ public final class NukePass {
         PallAir.unbind(); GlStateManager._activeTexture(unit);
         RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.defaultBlendFunc();
         BallTimes.HAND.end(timed);
+        FrameChain.mark("light: hand");
     }
 
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }

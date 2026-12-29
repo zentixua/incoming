@@ -320,8 +320,11 @@ public final class FxLayer {
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
         boolean blocks = HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
+        FrameChain.mark("layer, gathering");
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
+        FrameChain.mark("nuclear, gathering");
         BallShadow.prepare(level, view.camera(), nuke != null && nuke.ballsLit, blocks);
+        FrameChain.mark("light: reading");
         if (!FxViews.secondary()) NukePass.frame();
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
@@ -378,6 +381,7 @@ public final class FxLayer {
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
             if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            FrameChain.mark("smoke");
             // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
             if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
             int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());

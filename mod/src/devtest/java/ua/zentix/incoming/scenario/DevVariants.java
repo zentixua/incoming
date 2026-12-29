@@ -7,9 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.fx.layer.BallTimes;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -34,15 +32,12 @@ final class DevVariants extends DevTake {
     private final Consumer<RenderFrameEvent.Post> post = e -> ends();
     private final StringBuilder table = new StringBuilder();
     private @Nullable ClientNuclear.Active before;
-    private @Nullable Process smi;
+    private final CardClock card = new CardClock();
     private long sent, since, zero;
     private int k = -1;
     private boolean counts;
     private int frames;
     private long drew, waited, began, ended;
-    /** What the driver says of the card: sums of its clock, MHz, and power, W, and how many. */
-    private double clock, power;
-    private int said;
 
     /** {@code <age s> <seconds a way> <command>}: held at that age; {@code live}: not held, from that age on for so many seconds in all. */
     DevVariants(boolean live, double age, double each, String command, Path out, Consumer<String> answer) {
@@ -50,30 +45,6 @@ final class DevVariants extends DevTake {
         this.live = live; this.age = age; this.each = each; this.command = command.startsWith("/") ? command.substring(1) : command;
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, pre);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post.class, post);
-        try {
-            smi = new ProcessBuilder("nvidia-smi", "--query-gpu=clocks.gr,power.draw", "--format=csv,noheader,nounits", "-lms", "200").redirectErrorStream(true).start();
-            Process p = smi;
-            Thread t = new Thread(() -> read(p), "dev-smi");
-            t.setDaemon(true); t.start();
-        } catch (IOException none) {
-            smi = null;
-        }
-    }
-
-    private void read(Process p) {
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-            for (String line; (line = r.readLine()) != null; ) {
-                String[] a = line.split(",");
-                try {
-                    double mhz = Double.parseDouble(a[0].trim()), w = Double.parseDouble(a[1].trim());
-                    synchronized (this) { if (counts) { clock += mhz; power += w; said++; } }
-                } catch (NumberFormatException | ArrayIndexOutOfBoundsException other) {
-                    // a card that does not tell
-                }
-            }
-        } catch (IOException over) {
-            // stopped
-        }
     }
 
     private void begins() {
@@ -116,20 +87,18 @@ final class DevVariants extends DevTake {
         if (!counts) {
             if (t < (live ? SKIP : SETTLE)) return false;
             BallTimes.clear();
-            synchronized (this) { clock = power = 0; said = 0; counts = true; }
+            card.count(); counts = true;
             frames = 0; drew = waited = began = ended = 0; since = now;
             return false;
         }
         if (t < (live ? TURN - SKIP : each)) return false;
-        double[] m = BallTimes.means();
-        if (live) return turn(now, t, m, a);
+        double[] m = BallTimes.means(), c = card.stop();
+        counts = false;
+        if (live) return turn(now, t, m, c, a);
         // the same moment in each way, for the eye
         picture(mc, k + "_" + WAYS[k].name().toLowerCase(Locale.ROOT));
-        synchronized (this) {
-            counts = false;
-            table.append(String.format(Locale.ROOT, " %-12s %6.1f %7.2f %7.2f %7.2f | %5.2f %5.2f %6.2f %9.2f %5.2f | %5.2f %6.2f %6.2f %5.2f | %5.0f %5.1f %5.2f%n", WAYS[k].name().toLowerCase(Locale.ROOT), frames / t, m[0],
-                    drew / 1e6 / Math.max(frames, 1), waited / 1e6 / Math.max(frames, 1), m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], said == 0 ? 0 : clock / said, said == 0 ? 0 : power / said, a == null ? 0 : a.seconds(0)));
-        }
+        table.append(String.format(Locale.ROOT, " %-12s %6.1f %7.2f %7.2f %7.2f | %5.2f %5.2f %6.2f %9.2f %5.2f | %5.2f %6.2f %6.2f %5.2f | %5.0f %5.1f %5.2f%n", WAYS[k].name().toLowerCase(Locale.ROOT), frames / t, m[0],
+                    drew / 1e6 / Math.max(frames, 1), waited / 1e6 / Math.max(frames, 1), m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], c[2] == 0 ? 0 : c[0] / c[2], c[2] == 0 ? 0 : c[1] / c[2], a == null ? 0 : a.seconds(0)));
         if (k + 1 < WAYS.length) { next(now); return false; }
         return end(table + "card: the whole frame on it, first call to last; draws, waits: the processor in the frame's drawing and between two frames; all ms a frame. at_once is the light with all its rays every frame, each way below it leaves one thing out of that; shipped asks one ray a texel in turn");
     }
@@ -143,14 +112,11 @@ final class DevVariants extends DevTake {
     }
 
     /** A turn of a burst that goes on is over. */
-    private boolean turn(long now, double t, double[] m, @Nullable ClientNuclear.Active a) {
+    private boolean turn(long now, double t, double[] m, double[] c, @Nullable ClientNuclear.Active a) {
         double[] s = sums[k % LIVE.length];
-        synchronized (this) {
-            counts = false;
-            s[0] += frames; s[1] += t;
-            for (int i = 0; i < m.length; i++) s[2 + i] += m[i] * frames;
-            s[12] += drew / 1e6; s[13] += waited / 1e6; s[14] += clock; s[15] += said;
-        }
+        s[0] += frames; s[1] += t;
+        for (int i = 0; i < m.length; i++) s[2 + i] += m[i] * frames;
+        s[12] += drew / 1e6; s[13] += waited / 1e6; s[14] += c[0]; s[15] += c[2];
         // whole rounds: each way has the same moments of the burst
         if ((now - zero) / 1e9 < each || (k + 1) % LIVE.length != 0) { next(now); return false; }
         for (int i = 0; i < LIVE.length; i++) {
@@ -168,7 +134,7 @@ final class DevVariants extends DevTake {
     boolean end(String result) {
         BallTimes.way = BallTimes.Way.SHIPPED;
         NeoForge.EVENT_BUS.unregister(pre); NeoForge.EVENT_BUS.unregister(post);
-        if (smi != null) smi.destroy();
+        card.close();
         var player = Minecraft.getInstance().player;
         if (k >= 0 && !live && player != null) player.connection.sendCommand("tick unfreeze");
         return super.end(result);

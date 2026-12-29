@@ -144,6 +144,7 @@ final class BallShadow {
         long from = BallTimes.now();
         counted = bodies(level, eye, partial);
         BallTimes.took(BallTimes.BODIES, from); from = BallTimes.now();
+        FrameChain.mark("light: bodies");
         int timed = FxViews.secondary() ? -1 : BallTimes.RAYS.begin();
         RenderSystem.disableBlend();
 
@@ -180,6 +181,7 @@ final class BallShadow {
         if (way != BallTimes.Way.NO_MEAN) { GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
         Solids.unbind();
         BallTimes.RAYS.end(timed);
+        FrameChain.mark("light: rays");
         timed = FxViews.secondary() ? -1 : BallTimes.SOFT.begin();
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[1]);
@@ -188,6 +190,7 @@ final class BallShadow {
         b.safeGetUniform("BallBodies").set((float) counted, one ? 1f : 0f, 0f, 0f);
         if (way != BallTimes.Way.NO_FILTER) NukePass.quad(b, false);
         BallTimes.SOFT.end(timed);
+        FrameChain.mark("light: filter");
         BallTimes.took(BallTimes.CALLS, from);
         return drawn = !rehearsal;
     }

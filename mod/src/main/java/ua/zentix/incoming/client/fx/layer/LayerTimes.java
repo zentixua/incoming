@@ -132,6 +132,7 @@ public final class LayerTimes {
 
     /** End pass p (on a drain frame — after all its work finishes). */
     static void mark(Pass p) {
+        FrameChain.mark(p == Pass.NUKE ? "composite" : p.label);
         if (slot < 0) return;
         if (DRAINED[slot]) GL11.glFinish();
         GL33.glQueryCounter(MARK[slot][p.ordinal() + 1], GL33.GL_TIMESTAMP);
