@@ -357,7 +357,7 @@ public final class MatterEngine {
      * The rolls of fronts ({@link Waves#widest}) have at most this share of all bricks, however many run: past it their cells grow, and only then. By the need of all others they lost their shape while the cloud's own
      * bricks were few; without a bound they took all there were, and the cloud was left in cells of hundreds of metres. Their parents up to cells of a crest count too.
      */
-    static final double ROLLS = .32;
+    static final double ROLLS = .4;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */

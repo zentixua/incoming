@@ -31,13 +31,13 @@ const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
-const vec2 LID = vec2(.85, 1.35);
+const vec2 LID = vec2(1., 1.55);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
-const float LEAST = .12, CALM = .6;
+const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
 float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction: near a kilogram on a square metre of ten to fifteen depths outweighs the air by .65 (est.), taken threefold; no more than free fall. Without it
-// the whirls carried the layer up for as long as they turned, to twice the crest in ten seconds, and it hid the stem. It counts so many seconds after the front, till the whirls are spent, up to four crests high and
+// the whirls carried the layer up for as long as they turned, to twice the crest in ten seconds, and it hid the stem. It counts once the roll is by, so many seconds after the front, till the whirls are spent, up to four crests high and
 // farther than so many crests from the burst: the cloud and its stem have a law of their own (force.csh)
 const float HEAVY = 2.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
 void main() {
@@ -50,7 +50,7 @@ void main() {
         int n; float y = over(x.y, ground(k, q, n).x);
         if (laden > .001 && open.y > 0. && since > 0. && since < LADEN.y && r > OFF.x * th.z) {
             if (!any_) { u = imageLoad(O, t); any_ = true; }
-            u.y -= DT * laden * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., y / th.z));
+            u.y -= DT * laden * smoothstep(2., 6., since / one) * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., y / th.z));
         }
         if (since > SPENT.y * one || y > 3. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;

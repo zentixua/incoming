@@ -285,7 +285,7 @@ final class Waves {
     /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. By the eye, where its lumps fill the view, up to {@code NEAR}. */
     private static final float CELLS = 5, NEAR = 8;
     /** Nearer than so many crests the mass behind it keeps such cells as many times longer: who stands under the wave sees nothing else. */
-    private static final float ROUND = 6, LONGER = 1.2f;
+    private static final float ROUND = 7, LONGER = 2.4f;
     /** The part of the roll, from its edge back, that has its face and its crest. */
     private static final float FACE = .4f;
     /** Ground so much higher than the burst's still has the roll on it, m. */
@@ -301,7 +301,14 @@ final class Waves {
             swift[rolling - 1] = (float) ((out - reach(when, r, w.ageAt(from))) / Math.max(until - from, 1e-6));
         }
         // worked out before, by where they are, and not by the bricks they have: those last half a second a level after the roll has passed, and by them the cells came too late, and then far too wide
-        for (wider = 1; wider < 16; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(k, angle, eyeX, eyeZ); if (n <= may) break; }
+        wider = wider(roll, swift, rolling, angle, eyeX, eyeZ, may * passed(roll, rolling, eyeX, eyeZ));
+    }
+
+    /** How much wider the cells of these rolls have to be, so that all of them together need no more than {@code may} bricks. */
+    static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may) {
+        float wider = 1;
+        for (; wider < 16; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ); if (n <= may) break; }
+        return wider;
     }
 
     private final float[] swift = new float[MOST];
@@ -315,10 +322,10 @@ final class Waves {
     private static final double SPILLS = 1.7;
 
     /** Bricks a roll needs with cells {@link #wider}: along its ring, face and mass behind it, and what it has just left. */
-    private double needs(int k, float angle, float eyeX, float eyeZ) {
+    static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ) {
         int parts = 64; double n = 0; float out = roll[6 * k + 3], deep = out - roll[6 * k + 2], top = roll[6 * k + 5], arc = (float) (2 * Math.PI * out / parts);
         for (int i = 0; i < parts; i++) {
-            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(top, away, angle * away); boolean near = away < ROUND * top;
+            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, top, away, angle * away); boolean near = away < ROUND * top;
             // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
             float cell = near ? one : 2 * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
             for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
@@ -330,8 +337,15 @@ final class Waves {
 
     private static double bricks(int l, float deep, float arc, float top) { float s = 16 * MatterGrid.ACROSS[l]; return SPILLS * arc / s * (deep / s + 1) * Math.ceil(MatterEngine.TALL * top / (16 * MatterGrid.UP[l])); }
 
-    /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. */
-    private float one(float top, float away, float seen) { return wider * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen))); }
+    /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. By the eye they grow by the root of what others do: there the mass fills the view, and in cells of four metres it was a blur with square shades. */
+    private static float one(float wider, float top, float away, float seen) {
+        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) Math.pow(wider, 1 - .5 * near) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
+    }
+
+    /** What is left of the share of bricks for rolls that have passed the eye long since: its own dust hides them, and the cloud over it needs them more. */
+    static float passed(float[] roll, int rolling, float eyeX, float eyeZ) {
+        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .6f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 12 - 1, 0, 1)); return most;
+    }
 
     double @org.jetbrains.annotations.Nullable [] running(double now) {
         for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law.arrival(), w.law.r(), a); return new double[]{out, (out - reach(w.law.arrival(), w.law.r(), a - .1)) / .1}; }
@@ -350,7 +364,7 @@ final class Waves {
         for (int k = 0; k < 6 * rolling; k += 6) {
             double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
             float top = roll[k + 5], deep = roll[k + 3] - roll[k + 2]; if (y >= roll[k + 4] || near > roll[k + 3] || far < roll[k + 3] - (away < ROUND * top ? LONGER : 1) * deep) continue;
-            float one = one(top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : 2 * one);
+            float one = one(wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : 2 * one);
         }
         return cell;
     }

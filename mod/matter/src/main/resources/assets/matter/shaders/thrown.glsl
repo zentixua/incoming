@@ -29,7 +29,7 @@ const float FACE = .7;
 // presentation: its pace and its speeds are the reference's, by the lumps followed there: before the crest they gain on it at 23 m/s of a throw of 50, behind it they sink at up to 10.
 // SLOW: how fast it goes through its ages, of the table's own pace: at 1 a lump was over the crest twice too soon, and the whole roll turned over too fast. RUNS, CLIMBS: how much of the table's way ahead and up the face there is;
 // HELD: from this height of the roll to that its air is braked ahead; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
-const float SLOW = .72, RUNS = .9, CLIMBS = 1.1, SINKS = .2; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
+const float SLOW = .72, RUNS = .9, CLIMBS = 1.1, SINKS = .12; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
 const float LAST = 3.4;     // throws after which nothing of it is left
 vec2 rolled(float s, float at, float high) {
     if (s <= 0. || s >= LAST) return vec2(0); float since = s; s *= SLOW;

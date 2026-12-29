@@ -16,7 +16,7 @@ uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mi
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 // presentation: a front that throws tears its dust from the ground at its edge and stands it in the round face of its roll at once. This share of it comes after, evenly between these ages in throws, up to FLOOR crests: the roll lifts the air off
 // the ground, what comes in its place is clear, and who stood there saw bare ground round him. Given while the roll still lifts it was carried up with the rest, and the mass was as thin at the ground as at its top
-const float AFTER = .55, FLOOR = .22, WARM = .25; const vec2 GIVES = vec2(.12, 2.2);      // WARM: the ground's heat goes into the lowest quarter
+const float AFTER = .28, FLOOR = .2, WARM = .25; const vec2 GIVES = vec2(.25, 2.4);      // WARM: the ground's heat goes into the lowest quarter
 // presentation: that dust comes in lumps of a tenth to a whole crest with clear hollows between them, from their birth: what is seen to rise and turn over is they, and at some depth of dust a metre a hollow only thinner is no hollow. The foot of the
 // face is whole. Cells that cannot hold a lump give its mean, and the detail draws it
 // The lumps are shreds, twice as long along the wave's way as across it, and lean with their height

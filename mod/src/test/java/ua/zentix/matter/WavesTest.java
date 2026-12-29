@@ -30,6 +30,18 @@ class WavesTest {
         assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
     }
 
+    /** The rolls of all fronts at once keep to their share of the bricks: past it their cells grow, and what else is in the air keeps its own. One as wide as 15 kt has it 1.7 km out is in cells it can turn in. */
+    @Test
+    void rollsKeepToTheirShare() {
+        float[] roll = new float[6 * 5], swift = new float[5]; double may = MatterEngine.ROLLS * MatterSettings.HIGH.bricks(); float angle = MatterSettings.HIGH.angle(), one = 0;
+        for (int k = 0; k < 5; k++) { float[] a = {400 * k, 0, 1590, 1700, 96, 20}; System.arraycopy(a, 0, roll, 6 * k, 6); swift[k] = 206; }
+        for (int many = 1; many <= 5; many++) {
+            float wider = Waves.wider(roll, swift, many, angle, 0, -1900, may); double n = 0; for (int k = 0; k < many; k++) n += Waves.needs(roll, swift, k, wider, angle, 0, -1900);
+            assertTrue(n <= may, many + " rolls need " + n + " of " + may); if (many == 1) one = wider; else assertTrue(wider >= one);
+        }
+        assertTrue(one < 2.5, "cells of one roll " + one + " times wider");
+    }
+
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
     @Test
     void aFrontThrowsAsFastAtAnyScaleAndInRain() {
