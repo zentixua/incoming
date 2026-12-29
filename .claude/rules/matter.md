@@ -64,8 +64,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   same age (`engine.wave(handle, until, dt)`).
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
-- Smoke is as old as the clock says at any frame rate (`PairsTest`): a late step is as long as the time it owes (`Matter.longer`). Time is never made up in sight: where a client only ticks the matter goes on in its ticks (`Matter.Hidden`; whoever draws says `Matter.drawn`). A leap of the
-  clock (`ClientStall`, a counted jump) is crossed at once in `strides`, a few long steps, so every law must hold for a step of any length; past their reach (`Matter.parts`) all begins anew. Checks: `run.sh gap`; sandbox `hide on`.
+- Smoke is as old as the clock says at any frame rate (`PairsTest`): a late step is as long as the time it owes (`Matter.longer`). Time is never made up in sight: where a client only ticks the matter goes on in its ticks (`Matter.Hidden`; who draws says `drawn`). A leap of the
+  clock (`ClientStall`, a counted jump) is crossed at once in `strides`, a few long steps, so every law must hold for a step of any length; past their reach (`Matter.parts`) all begins anew. Check: `run.sh gap`.
 - What is known to come is prepared by the same works that prepare every step, never in a state of its own that asks for an empty sky: a step (with no matter in the air, a tick) goes through what the
   events of `Matter.expect(events, in)` give in their first half second, makes the bricks not there yet and keeps the rest (`MatterEngine.look`, `LOOKS` ms). Another place or
   burst is asked for from the next step on; what is asked for no more goes as any empty brick does. The cells grow for it before the flash. While steps go on a brick costs the card
