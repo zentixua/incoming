@@ -70,6 +70,14 @@ public final class LaunchJet {
         return 1 - ground + ground * column;
     }
 
+    /**
+     * Share of the smoke the ground takes that gets there, the rest is laid on the way in the jet: with {@link #pointMatter} once. {@code laid}: smoke a trail lays in a second
+     * against what the motor gives, for one that burns longer than its flight at the game's speed lays less of it.
+     */
+    public static double lands(double column, double laid) {
+        return 1 - column * Math.clamp(laid, 0, 1);
+    }
+
     /** Variable-density diameter d′ = d·√(ρ_exit/ρ) of all nozzles together, m (Chen, Rodi 1980; Thring, Newby 1953). */
     static double diameter(Motor motor) {
         return 2 * motor.exitRadius() * Math.sqrt(motor.nozzles() * motor.exitDensity() / CloudModel.RHO);
