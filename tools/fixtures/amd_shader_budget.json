@@ -17,7 +17,7 @@
   "fx_bloom": {
    "code_vert": 476,
    "code_frag": 740,
-   "memory_mb": 58,
+   "memory_mb": 59,
    "scratch": 0
   },
   "fx_bloom_down": {
@@ -41,37 +41,55 @@
   "fx_half_composite": {
    "code_vert": 476,
    "code_frag": 1956,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "fx_half_depth": {
    "code_vert": 476,
    "code_frag": 1480,
-   "memory_mb": 64,
+   "memory_mb": 58,
    "scratch": 0
   },
   "fx_heat": {
    "code_vert": 476,
-   "code_frag": 40304,
-   "memory_mb": 89,
+   "code_frag": 42808,
+   "memory_mb": 94,
    "scratch": 0
   },
   "fx_heat_shadow": {
    "code_vert": 476,
-   "code_frag": 44288,
-   "memory_mb": 103,
+   "code_frag": 46748,
+   "memory_mb": 105,
    "scratch": 0
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 23544,
-   "memory_mb": 78,
+   "code_frag": 34080,
+   "memory_mb": 97,
    "scratch": 0
   },
   "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 40564,
-   "memory_mb": 77,
+   "code_frag": 44552,
+   "memory_mb": 81,
+   "scratch": 0
+  },
+  "fx_nuke_hand": {
+   "code_vert": 476,
+   "code_frag": 5208,
+   "memory_mb": 60,
+   "scratch": 0
+  },
+  "fx_nuke_shadow": {
+   "code_vert": 476,
+   "code_frag": 19576,
+   "memory_mb": 76,
+   "scratch": 0
+  },
+  "fx_nuke_soft": {
+   "code_vert": 476,
+   "code_frag": 16828,
+   "memory_mb": 67,
    "scratch": 0
   },
   "fx_probe": {
@@ -88,13 +106,13 @@
   },
   "fx_water": {
    "code_vert": 476,
-   "code_frag": 8696,
-   "memory_mb": 64,
+   "code_frag": 9728,
+   "memory_mb": 66,
    "scratch": 0
   },
   "nuke_flare": {
    "code_vert": 2064,
-   "code_frag": 552,
+   "code_frag": 2136,
    "memory_mb": 59,
    "scratch": 0
   },
@@ -112,8 +130,8 @@
   },
   "scene_depth": {
    "code_vert": 476,
-   "code_frag": 1748,
-   "memory_mb": 65,
+   "code_frag": 3184,
+   "memory_mb": 59,
    "scratch": 0
   },
   "scene_see": {

@@ -122,6 +122,53 @@ class NukeGlslTest {
         assertEquals(PallLight.linear(0.9) + light, NukeBall.relit(0.9, 1, open, light), 1e-9);
     }
 
+    /**
+     * The face's mean cosine to a ball that is a wide disc ({@code nukeBallCosine}): the plain cosine to a ball clear over the face's horizon, and for one half under it the light of the
+     * half that shows (by adding up the disc).
+     */
+    @Test
+    void aLowBallLightsTheGroundByItsUpperHalf() {
+        GlslFunction f = GlslFunction.parse(GLSL, "nukeBallCosine");
+        for (double wide : new double[]{0.05, 0.15, 0.3}) {
+            for (double nv : new double[]{-wide, -wide / 2, 0, wide / 2, wide, 2 * wide, 0.9}) {
+                double sum = 0, n = 0;
+                for (double a = -0.995; a < 1; a += 0.01) for (double b = -0.995; b < 1; b += 0.01) if (a * a + b * b < 1) { sum += Math.max(nv + wide * b, 0); n++; }
+                assertEquals(sum / n, f.call(Map.of("nv", nv, "wide", wide)), 0.05 * wide, "nv " + nv + ", wide " + wide);
+            }
+        }
+    }
+
+    /**
+     * What the task of the ball's shadows asks of the frame by day, 15 kt on the ground, 1 to 2 km, 0.7 to 1.5 s: a wall facing the ball against one turned away and against its own kind in
+     * shadow, and open ground against shaded ground, at the frame's one exposure with the daylight in it: at least 4 to 1, and the shade is not black.
+     */
+    @Test
+    void litAndShadedPartsStandApartByDay() {
+        GlslFunction face = GlslFunction.parse(GLSL, "nukeBallFace"), cosine = GlslFunction.parse(GLSL, "nukeBallCosine"), bounce = GlslFunction.parse(GLSL, "nukeBallBounce"), rough = GlslFunction.parse(GLSL, "nukeBallRough"), near = GlslFunction.parse(GLSL, "nukeBallNear");
+        double kt = 15;
+        double[] rgb = new double[4];
+        for (double range : new double[]{1000, 1500, 2000}) for (double t : new double[]{0.7, 1, 1.5}) {
+            MushroomModel.Shape s = MushroomModel.shape(t, kt, 0, true);
+            ua.zentix.incoming.nuclear.model.FlashLight.world(s, kt, true, rgb);
+            double d = Math.hypot(range, s.capY()), vy = s.capY() / d, flat = range / d, sd = Sight.KOSCHMIEDER * d / ThermalModel.VISIBILITY_CLEAR, e = rgb[3] * s.capR() * s.capR() / (d * d), wide = s.capR() / d;
+            // the frame's exposure as the eye has followed the flash (NukeLight): daylight and the ball's light in one measure
+            double r = Sight.exposure(1, e) / Sight.exposure(1, 0), day = NukeLight.daylightGain(r, 1), ball = Sight.exposure(1, e) * NukeLight.ballGain(r, 1);
+            double[] lit = new double[2], shade = new double[2];
+            for (int k = 0; k < 2; k++) {
+                double nv = k == 0 ? flat : vy, ny = k, c = cosine.call(Map.of("nv", nv, "wide", wide)), direct = Math.exp(-sd);
+                double rest = face(face, nv, vy, ny, sd) - direct * Math.max(nv, 0) + bounce.call(Map.of("sd", sd));
+                shade[k] = day + ball * e * (rest - near.call(Map.of("nv", nv, "sd", sd)));
+                lit[k] = day + ball * e * (rest + direct * (c + rough.call(Map.of("c", c, "ny", ny))));
+            }
+            double away = day + ball * e * (face(face, -flat, vy, 0, sd) + bounce.call(Map.of("sd", sd)));
+            String at = String.format(Locale.ROOT, "%.0f m, %.1f s: wall %.2f, shaded %.3f, turned away %.3f; ground %.2f, shaded %.3f", range, t, lit[0], shade[0], away, lit[1], shade[1]);
+            System.out.println(at);
+            assertTrue(Math.min(lit[0], 1) / away >= 4 && lit[0] / shade[0] >= 4, at);
+            assertTrue(Math.min(lit[1], 1) / shade[1] >= 3.5, at);
+            assertTrue(away > 0.02 && shade[1] > 0.02, at);
+        }
+    }
+
     /** The ball surface pattern map in the shader ({@code nukeOctU}, {@code nukeOctV}) is the same as in Java ({@link NukeBallSurface}). */
     @Test
     void ballSurfaceMapMatchesJava() {
