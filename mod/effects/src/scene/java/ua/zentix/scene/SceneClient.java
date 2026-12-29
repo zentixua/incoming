@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
@@ -41,6 +42,7 @@ public final class SceneClient {
     public SceneClient(IEventBus mod, ModContainer container) {
         SmokeSetting.register(container);
         views();
+        CleanAir.watch(Scene::clean);
         mod.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(Envelopes.INSTANCE));
         mod.addListener(SceneClient::shaders);
         LodDepth.init();

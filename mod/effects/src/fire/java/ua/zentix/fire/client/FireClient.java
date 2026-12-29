@@ -32,5 +32,6 @@ public final class FireClient {
         });
         Scene.lamps(hearths::lamps, hearths::shine);
         Scene.paint(flames::draw);
+        Scene.cleared(Ember::clear);
     }
 }

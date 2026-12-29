@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.DustTop;
 import ua.zentix.base.api.Sea;
 import ua.zentix.matter.Matter;
@@ -55,6 +56,7 @@ final class PlainScene implements Surroundings, Scene.Host {
     @Override public void lights(Lamps to) { Scene.lights(to); }
     @Override public ua.zentix.matter.source.Dust kind(net.minecraft.world.level.block.state.BlockState block) { return Scene.ground(block); }
     @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
+    @Override public double cleared() { return CleanAir.ago(Minecraft.getInstance().level); }
     @Override public int sea(ClientLevel level) { return Sea.of(level); }
     @Override public Sky sky(Matter.Frame f) { return WorldLight.sky(f, fog.colour); }
 
