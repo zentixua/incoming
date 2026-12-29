@@ -57,7 +57,7 @@ import ua.zentix.scene.sound.SoundTrace;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
-    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve. */
+    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve, as do the ground's before it ({@code TremorSounds}: five loops, a push, at most 14 crumbs in a mine). */
     static final int NUKE = 4 + 1 + 1 + 2;
     /** What the mod plays beside the shared mix ({@link Ear}). */
     static final BlastVoices.Others OTHERS = new BlastVoices.Others(VoiceBudget.CAP + NUKE, OwnSources.MAX);

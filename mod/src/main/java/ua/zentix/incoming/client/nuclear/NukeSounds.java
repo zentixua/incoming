@@ -186,7 +186,7 @@ public final class NukeSounds {
         /** Pitch of what the hills send back: native speed (no shift over ±25 %, {@code SHIFT_MAX} in the sound build, {@code NukeTonesTest}). */
         static final float BOOM_TONE = 1;
         /** Volume of the front at full pressure: its files are pressed to their ceiling, two sides of them meet at each ear. */
-        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18;
+        private static final double FRONT = 0.93, THUNDER = 0.8;
         /** Volume left of it for a player who wants the ears spared (hearing damage off: the style SOFT). */
         private static final double GENTLE = 0.67;
         /** The two sides of the front stand so far from the burst's direction, rad: a wave this size has no edge. */
@@ -214,8 +214,6 @@ public final class NukeSounds {
         private final AmbientLoop[] wind = new AmbientLoop[2];
         /** Volume of the front met (scenario line). */
         private float heard;
-        /** The ground has shuddered before this front. */
-        private boolean shook;
         /** Maximum wave-wind body lean, °, and unobstructed ray share toward explosion (scenario line). */
         private double swayPeak, swayOpen = -1;
         /** Immediate post-front lean rate, front jolt, °/s (scenario line). */
@@ -406,7 +404,6 @@ public final class NukeSounds {
                 hit(p, body);
             }
             if (!meeting.heard()) {
-                ground(ear, ear.distanceTo(b));
                 if (echoes != null) echoes.approach(ear);
                 return;
             }
@@ -456,7 +453,6 @@ public final class NukeSounds {
             shots.clear();
             // front has not been here: eye-local dust waits for new meeting
             psi = 0;
-            shook = false;
             thunder = null;
             calm();
             if (echoes != null) {
@@ -526,18 +522,6 @@ public final class NukeSounds {
                 wind(ear, 0);
                 for (AmbientLoop w : wind) mc.getSoundManager().play(w);
             }
-        }
-
-        /** The shock runs faster through the ground: a low shudder just before the air, no sound of the wave itself. */
-        private void ground(Vec3 ear, double dist) {
-            double wait = (d.arrivalTicks(dist) - a.ticks(0)) / 20;
-            if (shook || wait > FrontLaw.SHUDDER || wait < FrontLaw.SHUDDER - 0.4 || d.arrivalTicks(dist) < 20 * FrontLaw.SHUDDER_LEAST) return;
-            shook = true;
-            double v = GROUND * FrontLaw.shudder(d.psi(ear));
-            if (v < AUDIBLE) return;
-            WaveVoice voice = new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6).ground();
-            shots.add(voice);
-            ClientSounds.start(voice);
         }
 
         /** One side of one recording of the front; null: it has no share in this wave. */
