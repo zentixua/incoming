@@ -210,7 +210,7 @@ public class BlastEchoes {
         OwnSources.Anchor start = anchor;
         float[][][] env = blast == null || profiles == null ? null : profiles.getNow(null);
         queued += queue(done, env, volume, blast, (t, gain) -> OwnSources.play(this, start, t.start(), t.azimuth(), gain, t.pcm(), EchoMix.RATE, false,
-                false, blast == null ? led() : blast::factor));
+                false, blast == null ? led() : blast::lifted));
     }
 
     /** Factor of tracks that are in no mix, asked every frame while they play (0..1); null: none. */
