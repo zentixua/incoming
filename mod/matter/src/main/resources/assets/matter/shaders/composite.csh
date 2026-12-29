@@ -64,7 +64,7 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
 // cost more than all the rest of this pass.
 const int BESIDE = 11;                                       // half pixels that eight pixels ask for: four apart and three to each side
 shared vec4 met[BESIDE * BESIDE], rows[8 * BESIDE]; shared float weighed[8 * BESIDE]; shared uint asked;
-vec2 halfPlace(vec2 q) { return (min(q, PIX.xy - 1.) + .5) / PIX.xy * vec2(textureSize(PIC, 0)) - .5; }
+vec2 halfPlace(vec2 q) { return (min(q, PIX.xy - 1.) + .5) / PIX.xy * vec2(HALVED) - .5; }
 void gather(ivec2 first) {                                   // all of a group together
     ivec2 low = ivec2(floor(halfPlace(vec2(first)) + .5)) - 3; int me = int(gl_LocalInvocationIndex), beyond = imageSize(PARTED).x / 3 * 2;
     for (int k = me; k < BESIDE * BESIDE; k += 64) {
@@ -89,7 +89,7 @@ vec4 beforeFace(vec2 uv, ivec2 first, float g, float e, vec4 c) {
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
 // block behind the flame has nothing but what is before it, and beside one that goes on drew the block's edge through the flame.
 vec4 beforeFlame(ivec2 q, vec2 uv, float g, int layer, float e, vec4 c) {
-    vec2 at = (vec2(q) + .5) * .5 - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
+    vec2 at = (vec2(q) + .5) * (vec2(HALVED) / PIX.xy) - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         ivec2 p = m + ivec2(i, j); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
         vec4 v = imageLoad(PARTED, p + ivec2(layer * (imageSize(PARTED).x / 3), 0)); if (!(v.y >= 0.)) continue;
@@ -142,8 +142,8 @@ uniform float LOWER;                                        // the height of a t
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, first = ivec2(gl_WorkGroupID.xy) * 8 + FROM; bool beyond = any(greaterThanEqual(vec2(q), PIX.xy)); q = min(q, ivec2(PIX.xy) - 1);      // a group goes on together: gather
-    ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
+    ivec2 n = HALVED; vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(ivec2(uv * vec2(HALVED))) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) {
         // Another surface behind matters only as far as the matter reaches it (`off`), and not where the matter hides both: then the half pixel counts as the one whose surface is nearest to this pixel's
         vec4 v[4]; vec2 a[4]; float off[4]; int own = 0;
