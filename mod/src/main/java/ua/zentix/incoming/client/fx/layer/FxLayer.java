@@ -259,6 +259,7 @@ public final class FxLayer {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         ShaderInstance s = shader;
+        SheetTrial.again();
         int atlas = FxAtlas.INSTANCE.id();
         if (level == null || s == null || atlas < 0) return;
         long start = System.nanoTime(), cpu = cpuNanos(), pauses = pauses();
