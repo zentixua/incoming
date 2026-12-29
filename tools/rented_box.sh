@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The sandbox on a rented machine with a card (skill rented-gpu): prepares the machine, changes builds, films. Runs on that machine.
-#   gpubox up NAME --apt "openjdk-21-jdk-headless python3-numpy" --setup tools/rented_box.sh     a ready sandbox of `main`
+#   gpubox up NAME --for "WHAT" --apt "openjdk-21-jdk-headless python3-numpy" --setup tools/rented_box.sh     a ready `main`
 #   gpubox log NAME setup --follow                                                               until it is ready
 #   gpubox run NAME 'box go <commit> [sodium|shaders|…]'       another build (words of `tools/sandbox.sh start`)
 #   gpubox run NAME "box film <name> <fps> <from s> <to s> 'cam …' 'time day' … '<effect>'"      /root/out/<name>.mp4 and .log
@@ -59,7 +59,7 @@ go() {
 film() {
   local name=$1 fps=$2 from=$3 to=$4 since=$SECONDS; shift 4
   cd /root/incoming && mkdir -p "$OUT" || exit 1
-  tools/sandbox.sh fx clear "${@:1:$#-1}" "film $name $fps $from $to" "${@: -1}" > /root/film.log 2>&1
+  tools/sandbox.sh fx clear "${@:1:$#-1}" "film $name $fps $from $to" "${@: -1}" > /root/film.log 2>&1 || { tail -n 5 /root/film.log; exit 1; }
   local raw=$R/fx/out/$name/clip.mp4
   [ -s "$raw" ] || { tail -n 5 /root/film.log; exit 1; }
   ffmpeg -y -nostdin -loglevel error -i "$raw" -c:v libx264 -crf 17 -preset fast -pix_fmt yuv420p -movflags +faststart "$OUT/$name.mp4" && rm "$raw" || exit 1
@@ -74,7 +74,7 @@ case "${1:-setup}" in
     git clone -q --filter=blob:none --no-checkout https://github.com/zentixua/incoming /root/incoming || exit 1
     packages-ready || exit 1
     wait $loading
-    go "${COMMIT:-main}" ;;
+    go main ;;
   go) shift; go "$@" ;;
   film) shift; film "$@" ;;
   *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
