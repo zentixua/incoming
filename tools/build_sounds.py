@@ -57,6 +57,7 @@ from scipy.signal import butter, lfilter, resample_poly, sosfiltfilt, welch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import freesound  # noqa: E402
+import nuke_scene  # noqa: E402
 import synth_mod_sounds as syn  # noqa: E402
 
 SR = 44100
@@ -122,7 +123,6 @@ SOURCES = {
     82682: ("juskiddink", "Quarry blasting.wav", BY4, "82/82682_649468"),
     866989: ("tim.kahn", "EXPLReal_Centennial Mills Watertower Demolition", BY4, "866/866989_7037"),
     741174: ("qubodup", "Huge Explosion", CC0, "741/741174_71257"),
-    741175: ("qubodup", "Massive Explosion", CC0, "741/741175_71257"),
     486018: ("craigsmith", "R12-02-Large Explosions.wav", CC0, "486/486018_2524442"),
     438693: ("craigsmith", "G43-14-25 Distant Explosions.wav", CC0, "438/438693_2524442"),
     438538: ("craigsmith", "G33-32-Distant Bomb Explosion.wav", CC0, "438/438538_2524442"),
@@ -146,7 +146,6 @@ SOURCES = {
     # nuclear strike: thunder, wind, glass, rain, Geiger counter
     267551: ("Yoyodaman234", "Thunder2", CC0, "267/267551_2792951"),
     243782: ("bastipictures", "peal of thunder - distant", CC0, "243/243782_997601"),
-    350506: ("Spennnyyy", "Extremely Close THUNDER! (no rain)", BY4, "350/350506_5554674"),
     438880: ("craigsmith", "G56-25-Low Wind.wav", CC0, "438/438880_2524442"),
     438346: ("craigsmith", "G26-27-Huge Storm Sequence.wav", CC0, "438/438346_2524442"),
     758207: ("LukaCafuka", "Glass panel shattering", CC0, "758/758207_16236894"),
@@ -169,6 +168,24 @@ SOURCES = {
     573936: ("TRP", "Fridge hum whirl stops loud clunk bang", CC0, "573/573936_97550"),
     139970: ("jessepash", "Switch.Big.Power.wav", CC0, "139/139970_968325"),
     262509: ("OBXJohn", "Gym Lights Powering Up", CC0, "262/262509_3719168"),
+    # nuclear flash and its wave (tools/nuke_scene.py): the track, then the blow, the push of air and what falls
+    486551: ("musicace17", "Huge Cinematic Explosion.wav", CC0, "486/486551_4291285"),
+    524307: ("Bertsz", "Earthquake in cave", CC0, "524/524307_6714882"),
+    675764: ("craigsmith", "S31-05 Fire burning with rumble without crackle.wav", CC0, "675/675764_2524442"),
+    712918: ("greyfeather", "building collapse / demolition", CC0, "712/712918_15139380"),
+    579871: ("yfjesse", "Rocket / Spaceship", CC0, "579/579871_2391840"),
+    523541: ("Les Blachut", "EarthquakeSFX.aif", CC0, "523/523541_110614"),
+    421826: ("Kinoton", "Dark Cave Drone", CC0, "421/421826_2247456"),
+    155142: ("burning-mir", "terror ambience.mp3", CC0, "155/155142_2098884"),
+    17785: ("Halion", "Earth-01.wav", CC0, "17/17785_34454"),
+    361487: ("FunWithSound", "Wind Whipping By.wav", CC0, "361/361487_6456158"),
+    239135: ("qubodup", "Tank Shots", CC0, "239/239135_71257"),
+    568140: ("Zerono1", "explosion detonation.mp3", CC0, "568/568140_12723680"),
+    417691: ("SuperPhat", "huge explosion in distance.wav", CC0, "417/417691_7542558"),
+    565140: ("SamsterBirdies", "Heavy gusts of wind", CC0, "565/565140_5487341"),
+    810962: ("Logicogonist", "landslide 1", CC0, "810/810962_3797507"),
+    127943: ("WaveAdventurer", "blast Mining.wav", CC0, "127/127943_1143716"),
+    190505: ("gfrog", "Rocks falling over rocks, over a steep hill, like a cliff.flac", CC0, "190/190505_401105"),
 }
 USED = set()
 # Recordings from public archives other than Freesound, downloadable without login: key → (author, title, license, page,
@@ -304,7 +321,7 @@ SHIFT_MAX = 1.25
 # Sachs scaling from the recorded charge to kilotons would shift tens of times; 0.62 and 0.7 were chosen by eye. Nuke scale comes from
 # client laws: pressure jump at the ear with the modeled positive phase (BlastPulse), terrain echo, post-front wind, glass and
 # debris removed by the wave (Clatter), storm roar from its heat.
-NATIVE = {"sirens", "nuke", "wave", "after"}
+NATIVE = {"sirens", "nuke", "scene", "front", "after"}
 SECTION = None  # section currently being built
 
 
@@ -1283,24 +1300,12 @@ def sirens():
 # ================================================================ nuclear strike
 
 def nuke():
-    """Nuclear strike. Near: front hit (louder than thunder, overloaded), hurricane behind it, glass ringing; far: muffled
-    hit of an enormous explosion (terrain rolls are in-game echo, NukeEchoes). ICBM launch: Titan from its pad."""
+    """Nuclear strike: the hurricane behind the front, glass, the muffled hit of an enormous explosion that hills send back (NukeEchoes), the ICBM launch
+    (Titan from its pad). The front itself: section front."""
     t = src(675750)
     ln = align(cut(t, 3.0, 42))
     ln = mix((ln, 1.0), (pad(sub_thump(2.5, 34, 5, 0.8), len(ln)), 0.25))
     write("nuke_launch", norm(fade(ln, 0.01, 6.0), -14.6, 0.8), "nuke.launch", "subtitles.incoming.nuke.launch")
-
-    # front hit: enormous explosion plus point-blank thunder plus synthesized clang, all recordings at native speed (NATIVE); the client
-    # plays the pressure-jump lows with the modeled phase (BlastPulse)
-    big = cut(src(741175), 0, 9)
-    th = cut(src(350506), 0.9, 12)
-    n = int(9.0 * SR)
-    crack = mix((pad(big, n), 1.0), (pad(F(th, lo=30), n), 0.6), (pad(syn.nuke_crack(9.0), n), 0.9))
-    tt = np.arange(n) / SR
-    crack *= 0.35 + 0.65 * np.exp(-tt / 1.2)  # impact, then decaying rumble
-    crack = crack / np.max(np.abs(crack[:int(0.5 * SR)]))
-    slam = np.clip(2.5 * crack, -1, 1) * np.exp(-tt / 0.25) + np.clip(crack, -1, 1) * (1 - np.exp(-tt / 0.25))
-    write("nuke_crack", fade(F(slam, hi=9000) * 0.92, 0.001, 1.5), "nuke.crack", "subtitles.incoming.nuke.blast")
 
     # distant detonation: far explosion at native speed, followed by terrain-rolling thunder
     far = []
@@ -1318,7 +1323,7 @@ def nuke():
     write("nuke_wind", norm(loop(w, 10.0, 1.0), -11.5), "nuke.wind", "subtitles.incoming.nuke.wind")
 
     # the front must sound on its tick: nothing of it is decoded at first use
-    PRELOAD.update(["nuke.crack", "nuke.boom_far", "nuke.wind"])
+    PRELOAD.update(["nuke.boom_far", "nuke.wind"])
 
     # glass: windows shatter along the street, many shards out of sync
     shards = [cut(src(758207), 0, 1.9), cut(src(336425), 0, 3.6), cut(src(453499), 1.0, 4.7),
@@ -1351,38 +1356,15 @@ def nuke():
     variants("geiger.click", "subtitles.incoming.geiger", "geiger_click", clicks)
 
 
-def wave():
-    """A nuclear wave at the listener: the deep push behind the front and the air rushing past, two takes of each (one to either
-    side of the head), and the ringing after it. Lows of real rolling thunder and gusts of a real storm, both already in the nuke section, over synthesis."""
-    thunder, storm = src(243782), src(438346)
-    pushes, rushes = [], []
-    # the far explosion's file holds this thunder from 4 s on: the same rolls again would be heard 6 s apart, so one take has its other half,
-    # the other runs backwards (only its lows are left)
-    for peal, b in [(cut(thunder, 14.5), 20.0), (cut(thunder, 4.0, 20.0)[::-1], 33.0)]:
-        x = syn.nuke_push()
-        t = np.arange(len(x)) / SR
-        roll = pad(F(peal, lo=24, hi=220), int(16 * SR))
-        roll = pad(roll * np.exp(-t[:len(roll)] / 5) * np.clip((16 - t[:len(roll)]) / 5, 0, 1) * np.minimum(1, t[:len(roll)] / 0.5), len(x))
-        pushes.append(x / np.max(np.abs(x)) + 0.35 * roll / np.max(np.abs(roll)))
-        y = syn.nuke_rush()
-        t = np.arange(len(y)) / SR
-        gust = F(cut(storm, b, b + len(y) / SR + 0.1)[:len(y)], lo=80, hi=6000)
-        rushes.append(y + 0.6 * syn.unit(gust) * syn.swell(t, (0.05, 0.7), 1.2, 3.2))
-    variants("nuke.push", "subtitles.incoming.nuke.blast", "nuke_push", [fade(master(x, -13.5), 0, 0.2) for x in pushes])
-    variants("nuke.rush", "subtitles.incoming.nuke.wind", "nuke_rush", [fade(master(x, -13.5), 0.002, 0.2) for x in rushes])
+def ringing():
+    """The ringing of hurt or stopped ears."""
     write("nuke_tinnitus", syn.nuke_tinnitus(), "nuke.tinnitus")
-    PRELOAD.update(["nuke.push", "nuke.rush"])
 
 
 def after():
-    """After a nuclear strike: distant front hit (model synthesis; recording as fallback without own OpenAL sources),
-    burning-city roar from real house-fire recordings at native speed (loops; volume
+    """After a nuclear strike: burning-city roar from real house-fire recordings at native speed (loops; volume
     from fire heat, Sources.NUKE_FIRE), ruin collapses (synthesis). Inflow wind uses hurricane loop nuke_wind
     (nuke section) under its own subtitle."""
-    # 2 kt at 5 km (0.3 psi, 0.73 s phase) and 15 kt at 25 km (0.12 psi, 1.66 s): BlastModel
-    cracks = [syn.nuke_crack_far(4.0, t_plus=tp, pa=pa) for tp, pa in [(0.73, 2060.0), (1.66, 800.0)]]
-    variants("nuke.crack_far", "subtitles.incoming.nuke.blast", "nuke_crack_far", cracks)
-    PRELOAD.add("nuke.crack_far")
     # steadiest 13 s of each recording (momentary loudness varies by less than 1 dB): steady roar, client controls volume
     fires = [norm(loop(F(cut(src(fid), a, a + 13.0), lo=25), 12.0, 1.0), -15.5) for fid, a in [(257371, 33.0), (871765, 0.0)]]
     variants("nuke.fire", "subtitles.incoming.nuke.fire", "nuke_fire", fires)
@@ -1393,9 +1375,6 @@ def after():
 # ================================================================ a flash before its wave
 
 NATIVE |= {"scene"}
-BLOW_DB = -10.0  # loudest half second of the blow at the flash, dBFS; the rest of the scene is set against it
-
-
 def slope(x, db_oct, top=63, low=6.0):
     """x with its long-time spectrum bent to a straight line: db_oct per octave from `top` Hz up, falling by `low` dB per octave
     below it. What the recording does in time stays."""
@@ -1424,91 +1403,25 @@ def steady(x, seconds=1.5, keep=0.08):
     return out
 
 
-def nuke_strike(dur=7.0):
-    """The blow at the flash: a broad first blow, a fifth of a second later the heavy one, whose lows hold for over a second,
-    throb and go down slowly, while everything above them is gone within three seconds, as if the head went under water."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    s = np.maximum(t - 0.19, 0)
-    on = np.clip((t - 0.19) / 0.012, 0, 1)
-    noise = lambda lo, hi: (lambda y: y / rms(y))(F(syn.rng.standard_normal(n), lo=lo, hi=hi))
-    rec = pad(align(cut(src(741174), 0, 9), pre=0.001), n)  # a recorded great explosion: grain for what is above the lows
-    crack = slope(rec, -2.0, top=200, low=9.0)
-    first = np.minimum(1, t / 0.002) * np.exp(-t / 0.13)
-    hold = 1 / (1 + np.exp((s - 1.55) / 0.28))
-    low = 0.62 * np.exp(-s / 2.7) + 0.38 * hold
-    throb = 1 + 0.22 * np.sin(2 * np.pi * (4.6 * s - 0.35 * s * s) + 0.7) * np.minimum(1, s / 0.15)
-    body = noise(24, 92)
-    tones = sum(g * np.sin(2 * np.pi * (f * s + 2.2 * (1 - np.exp(-s / 0.09)))) for f, g in [(38, 0.75), (56, 0.9), (64, 0.7)])
-    heavy = on * low * throb * (0.62 * body + 0.85 * tones)
-    # the first is felt at once, in the lows too
-    knock = np.sin(2 * np.pi * (46 * t + 1.6 * (1 - np.exp(-t / 0.04)))) * np.minimum(1, t / 0.002) * np.exp(-t / 0.11)
-    x = 1.05 * heavy + 2.3 * knock + first * (0.9 * noise(55, 420) + 0.55 * crack)
-    # what stands above the lows dies the sooner the higher it is
-    for lo, hi, g, tau in [(100, 230, 0.36, 1.1), (230, 700, 0.14, 0.62), (700, 2400, 0.105, 0.42), (2400, 9000, 0.07, 0.30)]:
-        band = F(crack, lo=lo, hi=hi)
-        x += on * g * (0.55 * band / rms(band[:int(2 * SR)]) + 0.6 * noise(lo, hi)) * np.exp(-s / tau)
-    x *= np.clip((dur - t) / 3.0, 0, 1) ** 1.5
-    w = int(0.5 * SR)
-    top = np.sqrt(np.max(uniform_filter1d(x ** 2, w)[w // 2:-w // 2]))
-    return limit(x * 10 ** (BLOW_DB / 20) / top, 0.93, attack=0.004, release=0.12)
-
-
-def nuke_hum(seconds=27.0):
-    """What is left to ears under water: a hum of the lows, and now and then a dull blow in it, never in step."""
-    n = int((seconds + 1.5) * SR)
-    t = np.arange(n) / SR
-    hum = F(F(F(syn.rng.standard_normal(n), lo=24, hi=66), hi=84), hi=100)
-    hum = hum / rms(hum) * syn.env_noise(n, 0.5, 0.18)
-    blows = np.zeros(n)
-    at = 0.6
-    while at < seconds - 0.2:
-        s = np.maximum(t - at, 0)
-        e = np.clip(s / 0.05, 0, 1) * np.exp(-s / syn.rng.uniform(0.16, 0.34))
-        blows += syn.rng.uniform(2.0, 4.2) * e * np.sin(2 * np.pi * (syn.rng.uniform(34, 54) * s + 0.9 * (1 - np.exp(-s / 0.07))))
-        at += syn.rng.uniform(0.7, 1.5) * (2 if syn.rng.random() < 0.15 else 1)
-    x = loop(hum + blows, seconds, 1.0)
-    return x / rms(x) * 10 ** ((BLOW_DB - 14.5) / 20)
-
-
-def nuke_roar():
-    """The burning cloud: the roar of a great rocket motor (Titan, Canaveral) bent to a burning cloud's lows. Four loops, two to either side of
-    the listener, none of the length of another: two of the body and two of the fire in it (tearing crackle). What one repeats the others
-    cover, and between the two sides the sky is wide."""
-    # two times of one launch over each other: its echo from the ground glides as it climbs, and alone would jump back at the seam
-    titan = steady(cut(src(675750), 9, 84))
-    far = steady(cut(src(613855), 25, 130))
-    burn = steady(cut(src(483323), 6, 72))
-    at = lambda x, a, n: x[int(a * SR):int(a * SR) + n]
-    bodies, fires = [], []
-    for seconds, a, b, c in [(23.0, 0, 27, 0), (29.3, 13, 42, 45)]:
-        n = int((seconds + 2) * SR)
-        body = slope(mix((at(titan, a, n), 0.7), (at(titan, b, n), 0.7), (at(far, c, n), 0.8)), -4.2)
-        thumps = np.zeros(n)
-        k = 0
-        while (k := k + int(syn.rng.uniform(0.35, 2.4) * SR)) < n - SR:
-            m = np.arange(int(0.9 * SR)) / SR
-            hit = F(syn.rng.standard_normal(len(m)), lo=35, hi=syn.rng.uniform(110, 260))
-            thumps[k:k + len(m)] += syn.rng.uniform(0.4, 1.0) * hit / rms(hit) * np.minimum(1, m / 0.02) * np.exp(-m / 0.2)
-        bodies.append(loop(body * syn.env_noise(n, 0.35, 0.28) + 0.8 * thumps, seconds, 1.8))
-    for seconds, a, b in [(31.0, 19, 32), (36.7, 36, 2)]:
-        n = int((seconds + 2) * SR)
-        fire = mix((slope(at(titan, a, n), -3.6, top=420, low=8.0), 1.0), (slope(at(burn, b, n), -3.6, top=420, low=9.0), 0.8))
-        fires.append(loop(fire * syn.env_noise(n, 0.8, 0.45), seconds, 1.8))
-    # two by power make one
-    return [x / rms(x) * 10 ** ((BLOW_DB - 3.6 - 3) / 20) for x in bodies], [x / rms(x) * 10 ** ((BLOW_DB - 8.5 - 3) / 20) for x in fires]
-
-
 def scene():
-    """What is heard of a nuclear flash before its wave (client/nuclear/FlashSounds), after a film reference: the blow at the flash, the hum in
-    stopped ears, the cloud's roar. Levels are set against the blow: the client only turns them down."""
-    write("nuke_strike", nuke_strike(), "nuke.strike", "subtitles.incoming.nuke.blast")
-    write("nuke_hum", limit(nuke_hum(), 0.93), "nuke.hum")
-    bodies, fires = nuke_roar()
-    variants("nuke.roar", "subtitles.incoming.nuke.roar", "nuke_roar", [limit(x, 0.93) for x in bodies])
-    # a crack that stands out would tell the loop when it comes again
-    variants("nuke.burn", None, "nuke_burn", [limit(x, 4 * rms(x)) for x in fires])
-    PRELOAD.add("nuke.strike")
+    """What is heard of a nuclear flash before its wave (client/nuclear/FlashSounds): the strike at the flash, the stopped ears (loop), the hearing that comes
+    back with the cloud's roar, to its end. Levels between them are in the files: the client only turns them down."""
+    strikes, ears, backs = nuke_scene.track(src)
+    level = nuke_scene.db(3.0)  # over the drawn levels, as the wave's files are
+    variants("nuke.strike", "subtitles.incoming.nuke.blast", "nuke_strike", [limit(x * level, 0.95) for x in strikes])
+    variants("nuke.hum", None, "nuke_hum", [limit(x * level, 0.95) for x in ears])
+    variants("nuke.roar", "subtitles.incoming.nuke.roar", "nuke_roar", [limit(x * level, 0.95) for x in backs])
+    PRELOAD.update(["nuke.strike", "nuke.hum", "nuke.roar"])
+
+
+def front():
+    """The nuclear wave at the listener (client/nuclear/FrontLaw): near, far, and the dull roll it is from very far, two sides each; the ground before it."""
+    for name, x in zip(("near", "far", "dull"), nuke_scene.fronts(src)):
+        variants(f"nuke.front_{name}", "subtitles.incoming.nuke.blast", f"nuke_front_{name}", [x[:, 0], x[:, 1]])
+        PRELOAD.add(f"nuke.front_{name}")
+    x = nuke_scene.shudder(syn.rng)
+    write("nuke_shudder", x * 0.5 / np.max(np.abs(x)), "nuke.shudder")
+    PRELOAD.add("nuke.shudder")
 
 
 def thunder():
@@ -1632,13 +1545,13 @@ ORDER = ["drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.en
          "missile.engine",
          "missile.engine.rear", "missile.dive", "missile.engine.far", "missile.whistle", "bomber.engine",
          "bomber.engine.far", "bomb.fall", "bomb.fall.far", "bomb.drill", "siren", "debris.fall", "debris.land", "debris.land_metal", "blast.fire", "blast.rumble", "bomb.impact", "bomb.quake", "bomb.deep", "bomb.vent", "bomb.cave",
-         "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.crack", "nuke.boom_far",
-         "nuke.push", "nuke.rush", "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.crack_far", "nuke.fire",
+         "designator.lock", "silent", "nuke.alarm", "nuke.launch", "nuke.boom_far",
+         "nuke.wind", "nuke.glass", "nuke.tinnitus", "nuke.rain", "nuke.fire",
          "nuke.fire_wind", "nuke.collapse", "geiger.click", "rocket.launch",
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
          "grid.power_up", "sonic.crack", "sonic.boom",
-         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.burn", "nuke.thunder"]
+         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.front_near", "nuke.front_far", "nuke.front_dull", "nuke.shudder", "nuke.thunder"]
 
 
 # Villagers frightened by a nuclear flash: the game's own files by reference, nothing is built or copied.
@@ -1749,9 +1662,9 @@ def resink():
 
 
 if __name__ == "__main__":
-    PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, wave, after, misc, sam, landing, rocket, loiter, grid,
+    PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, ringing, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
-    PARTS += (scene, thunder)
+    PARTS += (scene, front, thunder)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()

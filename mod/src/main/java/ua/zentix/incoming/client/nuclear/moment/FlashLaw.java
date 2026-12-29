@@ -1,13 +1,11 @@
 package ua.zentix.incoming.client.nuclear.moment;
 
 import java.util.Arrays;
-import ua.zentix.incoming.nuclear.model.CloudModel;
-import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /**
  * How loud the sounds of a flash's scene are (presentation, not physical), without Minecraft. When they come and go is {@link SceneClock}'s; here is what one weight of it does to
- * the world's sound, how the blow makes way for the wave, and the roar by the burning cloud's size in the sky, its rise and heat. The recordings hold the levels against each other
- * ({@code tools/build_sounds.py}, section scene); 1 here is as loud as they are.
+ * the world's sound, when hearing returns, how the track makes way for the wave, and the roar by the cloud's size in the sky. The recordings hold the levels against each other
+ * ({@code tools/nuke_scene.py}).
  */
 public final class FlashLaw {
     private FlashLaw() {}
@@ -16,14 +14,36 @@ public final class FlashLaw {
 
     /** Whole deafness from the flash, dB: of everything, and of the highs besides. A cry near by still comes through, dull and far. */
     static final double DEEP = 18, DEEP_HIGHS = 42;
-    /** Whole hush before the wave, dB: the same two. The world stays, muffled and far: gone altogether it would sound switched off. */
-    static final double HUSHED = 7, HUSHED_HIGHS = 24;
 
-    /** Volume left of the world, exactly 1 without either. As hearing returns the mids come first, the highs after them. */
-    public static float gain(double cutOff, double hush) { return left(DEEP * Math.pow(cutOff, 1.4) + HUSHED * hush); }
+    /** Volume left of the world, exactly 1 without it. As hearing returns the mids come first, the highs after them. */
+    public static float gain(double cutOff) { return left(DEEP * Math.pow(cutOff, 1.4)); }
 
     /** Highs left of it besides. */
-    public static float highs(double cutOff, double hush) { return left(DEEP_HIGHS * Math.pow(cutOff, .8) + HUSHED_HIGHS * hush); }
+    public static float highs(double cutOff) { return left(DEEP_HIGHS * Math.pow(cutOff, .8)); }
+
+    // ---------------------------------------------------------------- the track and the wave
+
+    /** The breath the track draws before a wave that finds it still sounding: from and to these seconds before it; and its depth, dB, before a near wave and a far one. */
+    static final double BREATH_FROM = .6, BREATH_TO = .12, BREATH_NEAR = 20, BREATH_FAR = 13;
+
+    /** Volume of the track {@code until} s before a wave that comes {@code wave} s after its flash. It alone draws back: the world has no part in it. */
+    public static double breath(double until, double wave) {
+        if (!(until < BREATH_FROM)) return 1;
+        return Math.pow(10, -(BREATH_NEAR + (BREATH_FAR - BREATH_NEAR) * smooth(4, 10, wave)) * (1 - smooth(BREATH_TO, BREATH_FROM, until)) / 20);
+    }
+
+    /** The recording of returning hearing begins so long before the ball is first seen, s: at the sight the roar is there. */
+    static final double COMES = 1.15;
+    /** But not before the blow is over and the ears have been stopped for a moment, s; and not for a wave closer than {@link #WORTH} after it. */
+    static final double BLOWN = 2.6, WORTH = 1;
+    /** Up to here, s, the recording of one flash serves the next one too: later its roar already falls. */
+    public static final double ROARS = 12;
+
+    /** When hearing begins to come back, s after the flash whose ball is seen at {@code reveal} and whose wave comes at {@code wave}; infinite: the wave is there first. */
+    public static double returns(double reveal, double wave) {
+        double at = Math.max(BLOWN, reveal - COMES * Math.min(1, reveal / 4));
+        return wave - at < WORTH || Double.isNaN(at) ? Double.POSITIVE_INFINITY : at;
+    }
 
     private static float left(double db) { return db <= 0 ? 1 : (float) Math.pow(10, -db / 20); }
 
@@ -35,11 +55,17 @@ public final class FlashLaw {
     /** The ring {@code t} s after the flash, 0..1: it comes up as the blow dies. */
     public static double ring(double t) { return .3 * smooth(.3, .9, t) + .7 * smooth(.8, 2.4, t); }
 
+    /** What is left of it as hearing returns round the first sight, 0..1; a wave that comes before finds it whole, and it goes on through it. */
+    public static double ringLeft(double t, double reveal, double wave) {
+        if (wave - 1 < reveal + 2.5) return 1;
+        return Math.pow(10, -(8 * smooth(reveal - .4, reveal + .9, t) + 40 * smooth(reveal + .2, reveal + 2.6, t)) / 20) * (1 - smooth(reveal + 2, reveal + 2.6, t));
+    }
+
     /** Playing speed of its recording. */
     public static float ringPitch(double t) { return (float) (1 + (RING_FROM / RECORDED - 1) * Math.exp(-Math.max(0, t - .4) / .65)); }
 
-    /** The hum left to stopped ears {@code t} s after the flash, 0..1: out of the blow's own lows. */
-    public static double hum(double t) { return smooth(.4, 2, t); }
+    /** The loop of stopped ears {@code t} s after the flash, 0..1: it takes over from the blow's recording, which has their first seconds in it (a hitch of the game at the flash leaves no gap); together they are one power. */
+    public static double hum(double t) { return Math.sqrt(smooth(3.6, 4.6, t)); }
 
     // ---------------------------------------------------------------- the blow at the flash
 
@@ -50,11 +76,11 @@ public final class FlashLaw {
 
     /**
      * Share of the blow when the real wave comes {@code wave} s after the flash. Both would be one blow near the burst: under half a second
-     * only the wave strikes, at a second the flash is the lesser blow before it, from five seconds on they are two events.
+     * only the wave strikes, at a second the flash is the lesser blow before it, from two and a half on they are two events.
      */
     public static double before(double wave) {
-        if (!(wave < 5)) return 1;
-        return smooth(.2, .6, wave) * Math.pow(10, -5 * (1 - smooth(1, 5, wave)) / 20);
+        if (!(wave < 2.5)) return 1;
+        return smooth(.2, .6, wave) * Math.pow(10, -5 * (1 - smooth(1, 2.5, wave)) / 20);
     }
 
     /** Whether the blow still sounds when the wave comes, and must make way for it. */
@@ -97,35 +123,12 @@ public final class FlashLaw {
     // ---------------------------------------------------------------- the burning cloud
 
     /** Angle, rad, at which the cloud fills the view and is as loud as it gets, and below which it is a far cloud in silence. */
-    static final double FILLS = 0.45, FAR = 0.06;
+    static final double FILLS = 0.3, FAR = 0.06;
 
     /** By how large the cloud stands in the sky: half width {@code r}, height over the ground {@code top}, {@code dist} away (all blocks). */
     public static double looms(double r, double top, double dist) {
         double angle = 2 * Math.atan(Math.max(r, top / 2) / Math.max(dist, 1));
         return Math.min(1, angle / FILLS) * smooth(FAR, 2.5 * FAR, angle);
-    }
-
-    /** By how fast the cloud still rises and how hot it is {@code t} s after the burst, 0..1. */
-    public static double burns(double t, double hobM, double yieldKt, boolean surface) {
-        if (t <= 0) return 0;
-        double from = 10, rolled = MushroomModel.rollUpSeconds(yieldKt, surface);
-        double rise = CloudModel.riseSpeed(Math.max(from, t), hobM, yieldKt, surface) / CloudModel.riseSpeed(from, hobM, yieldKt, surface);
-        double heat = Math.pow(Math.max(1, t / (2 * rolled)), -0.27);
-        return Math.pow(rise * heat, 0.35);
-    }
-
-    /** Volume of the roar at its weight {@code w} of a flash of {@code power}: out of the deafness it begins low and grows through the ball's first sight. */
-    public static double swell(double w, double power) { return w <= 0 || power <= 0 ? 0 : power * Math.pow(Math.min(1, w / power), 2.6); }
-
-    /** The fire's own unrest {@code t} s after the flash, dB: never still, never in step; the first swell is the clock's alone. */
-    public static double unrest(double t, long seed) {
-        double a = (seed & 0xFF) / 40.0, b = (seed >>> 8 & 0xFF) / 40.0;
-        return smooth(6, 10, t) * (1.3 * Math.sin(2 * Math.PI * t / 9.7 + a) + 1.1 * Math.sin(2 * Math.PI * t / 4.3 + b) - .6);
-    }
-
-    /** All clouds together, 0..1: powers add, the ceiling is one near cloud's. */
-    public static double roar(double power, double unrestDb) {
-        return Math.min(1, 0.76 * Math.sqrt(Math.max(0, power)) * Math.pow(10, unrestDb / 20));
     }
 
     public static double smooth(double from, double to, double x) { return SceneClock.smooth(from, to, x); }

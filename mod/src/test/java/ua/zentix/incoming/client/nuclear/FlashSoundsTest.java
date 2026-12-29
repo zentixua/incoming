@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 class FlashSoundsTest {
     @Test
     void noFlashIsNothing() {
-        SoundInstance s = new SimpleSoundInstance(Incoming.id("nuke.crack"), SoundSource.AMBIENT, 1, 1, RandomSource.create(1), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, false);
+        SoundInstance s = new SimpleSoundInstance(Incoming.id("nuke.front_near"), SoundSource.AMBIENT, 1, 1, RandomSource.create(1), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, false);
         FlashSounds.whole(s);
         assertEquals(1f, FlashSounds.gain(s));
         assertEquals(1f, FlashSounds.highs(s));

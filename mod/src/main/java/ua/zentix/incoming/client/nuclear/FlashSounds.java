@@ -14,6 +14,7 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 import org.jetbrains.annotations.Nullable;
@@ -31,26 +32,27 @@ import ua.zentix.scene.sound.Quarters;
 import ua.zentix.scene.sound.SoundFilters;
 
 /**
- * What is heard of a nuclear flash before its wave (presentation, not physical; the devices of the style CINEMA, each by its own switch): the dull blow with the light, deafness with a
- * ring and a hum in it, the roar of the burning cloud, the hush. When and how much is {@link NukeMoment#weights}, how loud that is {@link FlashLaw}. The wave comes at its own time
- * with its own sounds ({@link NukeSounds}).
+ * What is heard of a nuclear flash before its wave (presentation, not physical; the devices of the style CINEMA, each by its own switch): one track of a blow with the light,
+ * stopped ears with a ring in them, and the hearing that comes back with the roar of the burning cloud, to its end. When is {@link NukeMoment#weights}, how loud that is {@link FlashLaw}; its
+ * own swells are in the recordings ({@code tools/nuke_scene.py}). The wave comes at its own time with its own sounds ({@link NukeSounds}): a track that still sounds then draws back for
+ * a breath, it alone, and the wave takes its place.
  * <p>
  * The deafness is the scene's, no injury: it enters what the world is heard with ({@link SoundFilters.Hearing}, set up by {@code ClientSounds}: the deeper of it and the hurt ear), is
  * never told to the server and never enters the dose of {@link Deafness}. All state is one player's: any number of flashes share the voices. Without a flash nothing runs.
  */
 public final class FlashSounds {
-    /** The ring at its highest, volume of its recording: 34 dB under the blow. */
-    static final float RING = 0.126f;
-    /** The blow and the roar, volume of their recordings: the wave stands above both. */
-    static final float BLOW = 0.93f, ROAR = 1.05f;
-    /** Left in the hush: a breath of air, and the rest of the ring. */
-    private static final double BREATH = 0.016, RING_LEFT = 0.3;
+    /** The ring at its highest, volume of its recording: far under everything, and heard for being the one steady tone. */
+    static final float RING = 0.07f;
+    /** Volume of the track's recordings: between them and against the wave's their levels are in the files. */
+    static final float TRACK = 1;
     /** Ticks between rays that ask how open the ear is, and before a loop the engine refused is tried again. */
     private static final int LOOK = 4, RETRY = 20;
     /** The scene stands still after this many ticks without a step of its age. */
     private static final int STILL = 3;
-    /** The hush lets the world go over this share a tick, or the world would be back a moment before the front. */
+    /** Ears that a near wave finds stopped let the world go over this share a tick after it. */
     private static final double RELEASE = 0.1;
+    /** The ring goes on through the wave and dies by this factor a tick, where the hurt ear has no louder one. */
+    private static final float RING_DIES = 0.98f;
     /** The game's music stays away for this long after the last scene, ticks: until the ears have come back to themselves; no fixed time, for the game starts a track at the end of it. */
     private static final int UNTIL_MUSIC = 20 * 150, UNTIL_MUSIC_MOST = 20 * 300;
     /** Light at the eye from which the music breaks off. */
@@ -60,23 +62,24 @@ public final class FlashSounds {
     /** Flashes whose blow has been. */
     private static final Set<Integer> STRUCK = new HashSet<>();
     private static final List<Shot> SHOTS = new ArrayList<>();
-    private static final Loop HUM = new Loop(() -> new Head(ModSounds.NUKE_HUM.get(), SoundSource.AMBIENT)), TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER)),
-            AIR = new Loop(() -> new Head(ModSounds.NUKE_WIND.get(), SoundSource.AMBIENT));
-    /** The cloud's roar: its body and the fire in it, a take of each to either side of the cloud's middle, so that it fills its part of the sky. */
-    private static final Loop[] CLOUD = {cloud(() -> ModSounds.NUKE_ROAR.get(), 0), cloud(() -> ModSounds.NUKE_ROAR.get(), 1), cloud(() -> ModSounds.NUKE_BURN.get(), 0), cloud(() -> ModSounds.NUKE_BURN.get(), 1)};
-    /** Half the angle between the two sides, rad. */
-    private static final double WIDE = Math.toRadians(50);
+    /** The stopped ears, a take for either ear. */
+    private static final Loop[] HUM = {new Loop(() -> new Head(ModSounds.NUKE_HUM.get(), SoundSource.AMBIENT, 0)), new Loop(() -> new Head(ModSounds.NUKE_HUM.get(), SoundSource.AMBIENT, 1))};
+    private static final Loop TONE = new Loop(() -> new Head(ModSounds.NUKE_TINNITUS.get(), SoundSource.MASTER, 0));
+    /** Flashes whose return of hearing has been, begun or not. */
+    private static final Set<Integer> ROARED = new HashSet<>();
+    /** What comes back and roars now, to either side of the cloud's middle, so that it fills its part of the sky; empty: nothing. */
+    private static final List<Sky> SKY = new ArrayList<>();
+    /** Half the angle between two sides, rad. */
+    private static final double WIDE = Math.toRadians(70);
 
-    private static Loop cloud(Supplier<SoundEvent> event, int take) { return new Loop(() -> new Air(event.get(), Quarters.seed(2, take))); }
-
-    /** Sounds of the real wave: neither deafness nor hush stand before them. Weak keys; read on the sound thread too. */
+    /** Sounds of the real wave: deafness does not stand before them. Weak keys; read on the sound thread too. */
     private static final Map<SoundInstance, Boolean> WAVE = Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile long waveAt = Long.MIN_VALUE;
     /** What the world is heard with now; exactly 1 outside the scene. */
     private static volatile float gain = 1, highs = 1;
     private static boolean running;
     private static float ring;
-    private static double present, clock = Double.NaN, hush, shelter = Double.NaN, wanted = 1, age = Double.NaN;
+    private static double present, clock = Double.NaN, stopped, breath = 1, shelter = Double.NaN, wanted = 1, age = Double.NaN;
     private static int look, still, music;
 
     private FlashSounds() {}
@@ -102,13 +105,22 @@ public final class FlashSounds {
         boolean goes = lead != null && still <= STILL;
         if (goes && lead.felt() >= STARTLED && !lead.met() && IncomingConfig.CLIENT.atmosphere.get() != Atmosphere.SOFT) music = Math.max(music, UNTIL_MUSIC + (int) (Math.floorMod(lead.id() * 0x9E3779B9L, 1000) / 1000.0 * (UNTIL_MUSIC_MOST - UNTIL_MUSIC)));
         if (lead != null) shelter(ear, lead.ball());
-        for (Shot s : SHOTS) for (Moment m : NukeMoment.all()) if (m.met() && s.until == m.id()) s.cut(6);
-        ears(mc, w, goes);
-        roar(ear, goes ? FlashLaw.swell(w.roar(), w.power()) : 0);
+        breath = 1;
+        for (Moment m : NukeMoment.all()) {
+            double wave = m.age() + m.untilWave();
+            if (!m.met()) breath = Math.min(breath, FlashLaw.breath(m.untilWave(), wave));
+            // it has come: the track is over, under the blow
+            else if (m.untilWave() > -0.5) {
+                for (Shot s : SHOTS) if (s.until == m.id()) s.cut(2);
+                for (Sky s : SKY) s.cut(2);
+            }
+        }
+        ears(mc, w, lead, goes);
+        roar(ear, lead, w, goes);
         SHOTS.removeIf(s -> s.done(mc));
         if (ClientNuclear.DIAG && mc.level.getGameTime() % 10 == 0) Incoming.LOG.info("flashSounds,{}", describe());
         // its wave has passed and all has died away: nothing runs until the next
-        if (lead == null && hush == 0 && gain == 1 && highs == 1 && ring == 0 && SHOTS.isEmpty()) reset();
+        if (lead == null && gain == 1 && highs == 1 && ring == 0 && SHOTS.isEmpty() && SKY.isEmpty()) reset();
     }
 
     /** The blow of each flash just seen: with the frame that shows its white, not a tick later ({@link NukeMoment#frame}). */
@@ -122,54 +134,69 @@ public final class FlashSounds {
             double wave = m.age() + m.untilWave(), v = FlashLaw.blow(w.power(), m.felt(), all.stream().noneMatch(o -> o.age() > m.age()));
             v = BLOWS.admit(v * FlashLaw.before(wave));
             // felt through walls too, duller
-            if (v > 0) shot(m, (float) (BLOW * v * (0.6 + 0.4 * shelter)), (float) (0.15 + 0.85 * shelter), FlashLaw.yields(wave));
+            if (v > 0) for (int side = 0; side < 2; side++) shot(m, side, (float) (TRACK * v * (0.6 + 0.4 * shelter)), (float) (0.15 + 0.85 * shelter), FlashLaw.yields(wave));
         }
     }
 
-    /** Deafness, hush, the hum and the ring. */
-    private static void ears(Minecraft mc, Weights w, boolean goes) {
+    /** Stopped ears: what is left of the world, the blood in them and the ring. */
+    private static void ears(Minecraft mc, Weights w, @Nullable Moment lead, boolean goes) {
         // while the show stands still ({@code /tick freeze}) the world is heard again: it would seem broken
         present = Math.clamp(goes ? present + 0.34 : present - 0.1, 0, 1);
         double cut = present * w.cutOff();
-        hush = Math.max(present * w.hush(), hush - RELEASE);
-        float g = FlashLaw.gain(cut, hush), h = FlashLaw.highs(cut, hush);
+        // a wave that finds the ears stopped does not open them a moment before it
+        boolean near = goes && lead != null && !lead.met() && lead.untilWave() < 0.8;
+        stopped = near ? Math.max(cut, stopped) : Math.max(cut, stopped - RELEASE);
+        if (!near && lead != null && !lead.met()) stopped = cut;
+        float g = FlashLaw.gain(stopped), h = FlashLaw.highs(stopped);
         boolean was = gain < 1 || highs < 1;
         gain = g;
         highs = h;
         if (was || g < 1 || h < 1) playing(mc);
         if (was && g == 1 && h == 1) SoundFilters.restoreLoops();
-        double t = Double.isNaN(age) ? 0 : age;
-        AIR.play(Vec3.ZERO, Vec3.ZERO, goes ? BREATH * w.hush() : 0, 0.05f, 1);
-        HUM.play(Vec3.ZERO, Vec3.ZERO, goes ? w.cutOff() * FlashLaw.hum(t) : 0, 1, 1);
-        float own = goes && IncomingConfig.CLIENT.nukeTinnitus.get() ? (float) (RING * Math.max(w.cutOff() * FlashLaw.ring(t), RING_LEFT * w.hush())) : 0;
-        // one ring in the head, the louder: while this one sounds it is the one of an earlier close blast too
-        ring = own > 0 ? Math.max(own, Deafness.ringing()) : 0;
+        double t = Double.isNaN(age) ? 0 : age, hum = goes && lead != null && !lead.met() ? TRACK * Math.sqrt(near ? stopped : cut) * FlashLaw.hum(t) * breath : 0;
+        for (int side = 0; side < 2; side++) HUM[side].play(Vec3.ZERO, new Vec3(side == 0 ? -3 : 3, 0, 0), hum, 1, 1);
+        float own = 0;
+        if (goes && lead != null && !lead.met() && IncomingConfig.CLIENT.nukeTinnitus.get() && IncomingConfig.CLIENT.flashDeafness.get())
+            own = (float) (RING * lead.felt() * FlashLaw.ring(t) * FlashLaw.ringLeft(t, w.reveal(), lead.age() + lead.untilWave()));
+        // one ring in the head, the louder: while this one sounds it is the one of the blast that hurts the ear too
+        float dies = ring * RING_DIES < 0.001f || !IncomingConfig.CLIENT.nukeTinnitus.get() ? 0 : ring * RING_DIES;
+        ring = own > 0 || dies > 0 ? Math.max(Math.max(own, lead != null && !lead.met() ? 0 : dies), Deafness.ringing()) : 0;
+        if (ring < 0.001f) ring = 0;
         TONE.play(Vec3.ZERO, Vec3.ZERO, ring, 1, FlashLaw.ringPitch(t));
     }
 
-    /** The clouds' roar, {@code roar} of its whole volume. */
-    private static void roar(Vec3 ear, double roar) {
-        double power = 0, t = 0;
-        long seed = 0;
+    /** Hearing comes back, and what it finds is the cloud's roar: once for a flash, and one at a time. */
+    private static void roar(Vec3 ear, @Nullable Moment lead, Weights w, boolean goes) {
+        boolean on = IncomingConfig.CLIENT.mushroomRoar.get();
+        if (goes && lead != null && !lead.met() && on && !ROARED.contains(lead.id())) {
+            double from = FlashLaw.returns(w.reveal(), lead.age() + lead.untilWave());
+            if (lead.age() >= from) {
+                ROARED.add(lead.id());
+                // a first cloud that has only begun to roar goes on; joined in the middle of a show there is nothing to begin
+                boolean goesOn = SKY.stream().anyMatch(s -> s.step == 0 && s.heard < FlashLaw.ROARS);
+                if (lead.age() < from + 1 && !goesOn) {
+                    for (Sky s : SKY) s.cut(20);
+                    for (int side = 0; side < 2; side++) sky(new Sky(lead.id(), side, (float) (TRACK * w.power())));
+                }
+            }
+        }
+        if (SKY.isEmpty()) return;
+        for (Sky s : SKY) if (ClientNuclear.detonations().stream().noneMatch(a -> a.d.id() == s.of && !a.discarded)) s.cut(5);
+        double loud = 0;
         Vec3 from = Vec3.ZERO;
-        if (roar > 0) for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             Detonation d = a.d;
             MushroomModel.Shape s = MushroomModel.shape(a.airSeconds(0), d.yieldKt(), d.hobMetres(), d.surface());
             if (s == null || a.discarded) continue;
             Vec3 way = d.burst().subtract(ear);
-            double v = FlashLaw.burns(s.t(), d.hobMetres(), d.yieldKt(), d.surface()) * FlashLaw.looms(d.blocks(s.capR()), d.blocks(s.top()), Math.hypot(way.x, way.z));
-            if (v <= 0) continue;
-            // the oldest leads the unrest: a second cloud joins it without a jump
-            if (a.ticks(0) > t) {
-                t = a.ticks(0);
-                seed = d.seed();
-            }
-            power += v * v;
+            double v = FlashLaw.looms(d.blocks(s.capR()), d.blocks(s.top()), Math.hypot(way.x, way.z));
+            loud = Math.max(loud, v);
             from = from.add(new Vec3(way.x, d.groundY() + d.blocks(s.capY()) - ear.y, way.z).normalize().scale(v * v));
         }
-        double v = power <= 0 ? 0 : ROAR * roar * FlashLaw.roar(power, FlashLaw.unrest(t / 20, seed)) * SoundFilters.blockedGain((float) shelter);
         Vec3 way = from.lengthSqr() < 1e-9 ? new Vec3(0, 1, 0) : from.normalize();
-        for (int i = 0; i < CLOUD.length; i++) CLOUD[i].play(ear, ear.add(way.yRot((float) (i % 2 == 0 ? WIDE : -WIDE)).scale(10)), v, SoundFilters.blockedHighs((float) shelter), 1);
+        for (Sky s : SKY) s.lead(ear, way, goes && on ? loud * present * breath : 0);
+        Minecraft mc = Minecraft.getInstance();
+        SKY.removeIf(s -> s.done(mc));
     }
 
     /** How open the ear is toward the {@code ball}: walls round it, by rays. */
@@ -229,8 +256,8 @@ public final class FlashSounds {
     /** Music and records, as {@link Deafness} leaves them. */
     private static boolean apart(SoundInstance sound) { return sound.getSource() == SoundSource.MUSIC || sound.getSource() == SoundSource.RECORDS; }
 
-    /** The roar's weight has deafness and hush in it already. */
-    private static boolean clear(SoundInstance sound) { return own(sound) || apart(sound) || sound instanceof Air || WAVE.containsKey(sound); }
+    /** The roar comes as the ears open: that is in its recording. */
+    private static boolean clear(SoundInstance sound) { return own(sound) || apart(sound) || sound instanceof Sky || WAVE.containsKey(sound); }
 
     /** The ring sounding here now, a volume: {@link Deafness} leaves its own to it. */
     static float ringing() { return ring; }
@@ -246,7 +273,8 @@ public final class FlashSounds {
         if (was && Minecraft.getInstance().level != null) playing(Minecraft.getInstance());
         running = false;
         ring = 0;
-        hush = 0;
+        stopped = 0;
+        breath = 1;
         shelter = Double.NaN;
         wanted = 1;
         age = clock = Double.NaN;
@@ -254,10 +282,11 @@ public final class FlashSounds {
         still = look = 0;
         BLOWS.clear();
         STRUCK.clear();
-        HUM.stop();
+        ROARED.clear();
+        for (Loop l : HUM) l.stop();
         TONE.stop();
-        AIR.stop();
-        for (Loop l : CLOUD) l.stop();
+        for (Sky s : SKY) s.cut(3);
+        SKY.clear();
         for (Shot s : SHOTS) s.cut(3);
         SHOTS.clear();
     }
@@ -270,8 +299,8 @@ public final class FlashSounds {
     }
 
     static String describe() {
-        return String.format(Locale.ROOT, "gain %.3f highs %.3f hum %.2f ring %.3f roar %.2f hush %.2f shelter %.2f shots %d music %d", gain, highs, HUM.volume(), ring, CLOUD[0].volume(), hush, shelter,
-                SHOTS.size(), music);
+        return String.format(Locale.ROOT, "gain %.3f highs %.3f hum %.2f ring %.3f roar %.2f at %.1f breath %.2f shelter %.2f shots %d music %d", gain, highs, HUM[0].volume(), ring,
+                SKY.isEmpty() ? 0 : SKY.getFirst().getVolume(), SKY.isEmpty() ? 0 : SKY.getFirst().heard, breath, shelter, SHOTS.size(), music);
     }
 
     // ---------------------------------------------------------------- voices
@@ -321,41 +350,103 @@ public final class FlashSounds {
 
     /** A loop in the head: at the listener, whatever the way it looks and moves. */
     private static final class Head extends AmbientLoop implements Inner {
-        Head(SoundEvent event, SoundSource source) {
-            super(event, source, 1, 0);
+        Head(SoundEvent event, SoundSource source, int take) {
+            super(event, source, 1, Quarters.seed(2, take));
             relative = true;
         }
     }
 
-    /** The cloud's roar, from its side of the sky: follows its weight closely. */
-    private static final class Air extends AmbientLoop {
-        Air(SoundEvent event, long take) { super(event, SoundSource.AMBIENT, 1, take, 0.1f); }
+    /** What comes back, from one side of the cloud: plays once, its swells and its end are its own. */
+    private static final class Sky extends AbstractTickableSoundInstance implements SoundFilters.Muffled {
+        /** The detonation it is of. */
+        private final int of;
+        private final int side;
+        private final float power;
+        /** Seconds of it heard. */
+        private double heard;
+        private float left = 1, step;
+
+        Sky(int of, int side, float power) {
+            super(ModSounds.NUKE_ROAR.get(), SoundSource.AMBIENT, RandomSource.create(Quarters.seed(2, side)));
+            this.of = of;
+            this.side = side;
+            this.power = power;
+            attenuation = Attenuation.NONE;
+            volume = 0.001f;
+        }
+
+        void lead(Vec3 ear, Vec3 way, double share) {
+            Vec3 at = ear.add(way.yRot((float) (side == 0 ? WIDE : -WIDE)).scale(3));
+            x = at.x;
+            y = at.y;
+            z = at.z;
+            double to = power * share * left * SoundFilters.blockedGain((float) shelter);
+            volume = (float) (step > 0 || share < 0.9 ? to : volume + Math.clamp(to - volume, -0.1, 0.1));
+        }
+
+        /** Fade over this many ticks. */
+        void cut(int ticks) {
+            if (step == 0) step = 1f / ticks;
+        }
+
+        @Override
+        public void tick() {
+            heard += Minecraft.getInstance().getTickTargetMillis(50) / 1000.0;
+            left = Math.max(0, left - step);
+            if (step > 0) volume = Math.min(volume, power * left);
+            if (left <= 0) stop();
+            else SoundFilters.update(this, lowpassGain(), lowpassHighs());
+        }
+
+        boolean done(Minecraft mc) {
+            if (!isStopped() && mc.getSoundManager().soundEngine.instanceToChannel.containsKey(this)) return false;
+            forget(mc, this);
+            return true;
+        }
+
+        @Override
+        public boolean canStartSilent() { return true; }
+
+        @Override
+        public float lowpassGain() { return 1; }
+
+        @Override
+        public float lowpassHighs() { return SoundFilters.blockedHighs((float) shelter); }
+    }
+
+    private static void sky(Sky s) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.getSoundSourceVolume(SoundSource.AMBIENT) <= 0 || mc.options.getSoundSourceVolume(SoundSource.MASTER) <= 0) return;
+        mc.getSoundManager().play(s);
+        if (mc.getSoundManager().soundEngine.instanceToChannel.containsKey(s)) SKY.add(s);
     }
 
     /** A slider at zero took the sound's channel: the engine goes on ticking it, silent, until it is taken out by hand. */
     private static void forget(Minecraft mc, SoundInstance sound) { mc.getSoundManager().soundEngine.tickingSounds.remove(sound); }
 
-    private static void shot(Moment m, float volume, float highs, boolean yields) {
+    private static void shot(Moment m, int side, float volume, float highs, boolean yields) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.getSoundSourceVolume(SoundSource.AMBIENT) <= 0 || mc.options.getSoundSourceVolume(SoundSource.MASTER) <= 0) return;
-        Shot s = new Shot(m.ball(), volume, highs, yields ? m.id() : -1);
+        Shot s = new Shot(m.ball(), side, volume, highs, yields ? m.id() : -1);
         mc.getSoundManager().play(s);
         // no channel free: the engine has dropped it
         if (mc.getSoundManager().soundEngine.instanceToChannel.containsKey(s)) SHOTS.add(s);
     }
 
-    /** The blow: once, from the ball's side; ends early, never as if cut, when its switch goes off or the wave takes its place. */
+    /** The blow: once, one side of the head; ends early, never as if cut, when its switch goes off or the wave takes its place. */
     private static final class Shot extends AbstractTickableSoundInstance implements SoundFilters.Muffled, Inner {
         private final Vec3 ball;
+        private final int side;
         private final float highs;
         /** The detonation whose wave ends it; -1: none. */
         private final int until;
-        private float step;
+        private float whole, step;
 
-        Shot(Vec3 ball, float volume, float highs, int until) {
-            super(ModSounds.NUKE_STRIKE.get(), SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
+        Shot(Vec3 ball, int side, float volume, float highs, int until) {
+            super(ModSounds.NUKE_STRIKE.get(), SoundSource.AMBIENT, RandomSource.create(Quarters.seed(2, side)));
             this.ball = ball;
-            this.volume = volume;
+            this.side = side;
+            this.volume = whole = volume;
             this.highs = highs;
             this.until = until;
             attenuation = Attenuation.NONE;
@@ -364,8 +455,8 @@ public final class FlashSounds {
 
         private void place() {
             Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), way = ball.subtract(ear).normalize();
-            // felt in the whole head, leaning to its side: from above, or one ear alone would hear it
-            Vec3 at = ear.add(way.scale(0.4).add(0, 1, 0).normalize().scale(3));
+            // felt in the whole head, from the ball's side
+            Vec3 at = ear.add(new Vec3(way.x, 0, way.z).normalize().yRot((float) (side == 0 ? WIDE : -WIDE)).scale(3));
             x = at.x;
             y = at.y;
             z = at.z;
@@ -373,16 +464,16 @@ public final class FlashSounds {
 
         /** Fade over this many ticks. */
         void cut(int ticks) {
-            if (step == 0) step = volume / ticks;
+            if (step == 0) step = whole / ticks;
         }
 
         @Override
         public void tick() {
             place();
             if (!IncomingConfig.CLIENT.flashStrike.get()) cut(3);
-            if (step <= 0) return;
-            volume = Math.max(0, volume - step);
-            if (volume <= 0.001f) stop();
+            whole = Math.max(0, whole - step);
+            volume = (float) (whole * breath);
+            if (whole <= 0) stop();
         }
 
         boolean done(Minecraft mc) {

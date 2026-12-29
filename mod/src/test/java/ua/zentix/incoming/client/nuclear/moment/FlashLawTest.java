@@ -16,8 +16,8 @@ class FlashLawTest {
 
     @Test
     void theWorldIsItselfWithoutAScene() {
-        assertEquals(1f, FlashLaw.gain(0, 0));
-        assertEquals(1f, FlashLaw.highs(0, 0));
+        assertEquals(1f, FlashLaw.gain(0));
+        assertEquals(1f, FlashLaw.highs(0));
     }
 
     /** Over the whole scene, wherever the wave comes: what is left of the world never jumps, and at the wave it is whole. */
@@ -27,20 +27,20 @@ class FlashLawTest {
             double g = 0, h = 0;
             for (double t = 0; t < wave - .15; t += .05) {
                 Weights w = SceneClock.at(List.of(new SceneClock.Flash(t, wave, 12.8, 1)), CINEMA);
-                double ng = db(FlashLaw.gain(w.cutOff(), w.hush())), nh = db(FlashLaw.highs(w.cutOff(), w.hush()));
-                assertTrue(ng <= 0 && ng > -FlashLaw.DEEP - FlashLaw.HUSHED - .1 && nh <= 0);
+                double ng = db(FlashLaw.gain(w.cutOff())), nh = db(FlashLaw.highs(w.cutOff()));
+                assertTrue(ng <= 0 && ng > -FlashLaw.DEEP - .1 && nh <= 0);
                 assertTrue(Math.abs(ng - g) < 7 && Math.abs(nh - h) < 14, "at " + t + " of " + wave);
                 g = ng;
                 h = nh;
             }
             Weights w = SceneClock.at(List.of(new SceneClock.Flash(wave, wave, 12.8, 1)), CINEMA);
-            assertEquals(1f, FlashLaw.gain(w.cutOff(), w.hush()), 1e-6);
+            assertEquals(1f, FlashLaw.gain(w.cutOff()), 1e-6);
         }
     }
 
     @Test
     void midsComeBackBeforeHighs() {
-        for (double c = .1; c < .95; c += .1) assertTrue(-db(FlashLaw.gain(c, 0)) / FlashLaw.DEEP < -db(FlashLaw.highs(c, 0)) / FlashLaw.DEEP_HIGHS);
+        for (double c = .1; c < .95; c += .1) assertTrue(-db(FlashLaw.gain(c)) / FlashLaw.DEEP < -db(FlashLaw.highs(c)) / FlashLaw.DEEP_HIGHS);
     }
 
     @Test
@@ -114,38 +114,57 @@ class FlashLawTest {
     }
 
     @Test
-    void theRoarFollowsTheCloud() {
-        for (double kt : new double[]{1, 15, 100, 1000}) {
-            double last = 2;
-            // the clock lets it sound for some 25 s at most
-            for (double t = 10; t < 30; t += 1) {
-                double b = FlashLaw.burns(t, 300, kt, false);
-                assertTrue(b >= 0 && b <= last + 1e-9 && (t <= 10 || last - b < 0.05), "dies away, " + kt + " kt at " + t);
-                last = b;
-            }
-        }
+    void theRoarIsAsLargeAsTheCloudStands() {
         MushroomModel.Shape s = MushroomModel.shape(30, 15, 300, false);
-        double near = FlashLaw.looms(s.capR(), s.top(), 2_500), far = FlashLaw.looms(s.capR(), s.top(), 20_000);
-        assertEquals(1, near, 0.05);
-        assertTrue(far < 0.5 && far > 0.02);
+        double last = 2;
+        for (double d = 500; d < 100_000; d *= 1.1) {
+            double v = FlashLaw.looms(s.capR(), s.top(), d);
+            assertTrue(v <= last && last - Math.max(v, last - 1.5) < .2 || last == 2, "at " + d);
+            last = v;
+        }
+        assertEquals(1, FlashLaw.looms(s.capR(), s.top(), 2_500), .05);
         assertEquals(0, FlashLaw.looms(s.capR(), s.top(), 90_000));
     }
 
+    /** Only a track that still sounds at the wave draws back, and only just before it. */
     @Test
-    void theRoarGrowsToTheFlashsOwnPower() {
-        assertEquals(1, FlashLaw.swell(1, 1));
-        assertEquals(.4, FlashLaw.swell(.4, .4), 1e-9);
-        assertTrue(FlashLaw.swell(.5, 1) < .2);
-        assertEquals(0, FlashLaw.swell(0, 0));
+    void theTrackDrawsOneBreath() {
+        for (double wave : new double[]{2.8, 7.7, 12.6, 24.4}) {
+            double last = 1;
+            for (double until = wave; until >= 0; until -= .05) {
+                double b = FlashLaw.breath(until, wave);
+                assertTrue(b <= last + 1e-9 && last - b < .25);
+                if (until > FlashLaw.BREATH_FROM) assertEquals(1, b);
+                last = b;
+            }
+            assertTrue(last < .25 && last > .05, "drawn back, not gone");
+        }
+        assertEquals(1, FlashLaw.breath(Double.NaN, 5));
     }
 
+    /** Hearing comes back once, after the blow and the silence; to a wave that is nearer it does not. */
     @Test
-    void manyCloudsUnderOneCeiling() {
-        for (double t = 0; t < 120; t += 0.5) for (long seed : new long[]{0, 77, -1}) {
-            double db = FlashLaw.unrest(t, seed);
-            assertTrue(db > -4 && db < 3);
-            assertTrue(FlashLaw.roar(10, db) <= 1);
+    void hearingReturnsWhereThereIsTime() {
+        assertEquals(Double.POSITIVE_INFINITY, FlashLaw.returns(1.14, 2.84));
+        assertEquals(4.85, FlashLaw.returns(6, 24.4), 1e-9);
+        for (double wave = 4; wave < 60; wave += .5) {
+            double reveal = SceneClock.reveal(wave, 12.8, 1, CINEMA), at = FlashLaw.returns(reveal, wave);
+            assertTrue(at >= FlashLaw.BLOWN && at < wave - FlashLaw.WORTH + 1e-9);
         }
-        assertEquals(0, FlashLaw.roar(0, 3));
+        assertEquals(Double.POSITIVE_INFINITY, FlashLaw.returns(Double.NaN, 9));
+    }
+
+    /** One ring: it is gone soon after the first sight, or goes whole into a near wave. */
+    @Test
+    void theRingIsOne() {
+        for (double t = 0; t < 2.84; t += .1) assertEquals(1, FlashLaw.ringLeft(t, 1.14, 2.84));
+        double last = 1;
+        for (double t = 0; t < 12; t += .05) {
+            double v = FlashLaw.ringLeft(t, 6, 24.4);
+            assertTrue(v <= last + 1e-9 && last - v < .1);
+            last = v;
+        }
+        assertEquals(1, FlashLaw.ringLeft(5, 6, 24.4), .01);
+        assertEquals(0, last);
     }
 }

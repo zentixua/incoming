@@ -91,7 +91,7 @@ public final class Deafness {
      * The wave's own long sounds are heard whole for this long after they start, then the ear closes on them too within {@link #OWN_CLOSE} s
      * (presentation): a roll of ten seconds heard clear over a deaf world told the ear that nothing happened to it.
      */
-    private static final double OWN_CLEAR = 1.2, OWN_CLOSE = 1.8;
+    private static final double OWN_CLEAR = 1.35, OWN_CLOSE = 1.65;
     /** Share of the lost lows the wave's own sounds lose: its push is felt with the body as well, a second wave's through blocked ears too. */
     private static final double OWN_LOWS = 0.15;
     /** Current filter: volume and highs (also read by the sound thread). */
