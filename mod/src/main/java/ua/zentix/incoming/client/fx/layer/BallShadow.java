@@ -124,7 +124,9 @@ final class BallShadow {
         if (BallTimes.way == BallTimes.Way.NO_READING) return;
         long from = BallTimes.now();
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
-        BallTimes.took(BallTimes.LAND, from); from = BallTimes.now();
+        BallTimes.took(BallTimes.LAND, from);
+        FrameChain.mark("light: reading land");
+        from = BallTimes.now();
         if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
         BallTimes.took(BallTimes.SOLIDS, from);
     }
