@@ -82,30 +82,38 @@ final class LabScenes {
     }
 
     /**
-     * Fires that go on and the cloud of a burst, seen on after a gap of {@code gaps=5,30} s in the clock that no step was taken in, against an engine that ran through it: soot and dust left, middle, width, and the steps it took.
-     * {@code only=0} the one that ran, {@code 1} the one that crossed; {@code from}: the clock before the gap, s.
+     * Fires that go on and the cloud of a burst, seen on after a gap of {@code gaps=5,30} s in the clock that no step was taken in, against an engine that ran through it: soot and dust left, middle, width, and the steps it took. Fails where it took more than 60 (30, the first ones in two parts where the air is still fast in fine cells), or matter is off by .02 or the rest by .12 of what it is there.
+     * {@code only=0} the one that ran, {@code 1} the one that crossed; {@code from}: the clock before the gap, s; {@code kt=15}: a small burst instead.
      */
     static void gap(File out, Map<String, String> set) throws Exception {
-        String[] gaps = set.getOrDefault("gaps", "5,30").split(","); float from = f(set, "from", 8), wind = f(set, "wind", 4), dist = f(set, "dist", 90); LabPlay play = null; int hearths = (int) f(set, "hearths", 3);
+        String[] gaps = set.getOrDefault("gaps", "10").split(","); double[][] ran = new double[gaps.length][]; boolean good = true; float from = f(set, "from", 4), wind = f(set, "wind", 4), dist = f(set, "dist", 90); LabPlay play = null; int hearths = (int) f(set, "hearths", 3);
         for (int kind = 0; kind < 2; kind++) {
-            if (set.containsKey("only") && f(set, "only", 0) != kind) continue; MatterLab lab = null; int most = 0;
+            if (set.containsKey("only") && f(set, "only", 0) != kind) continue; MatterLab lab = null;
             for (int i = 0; i < gaps.length; i++) {
                 double until = from + Double.parseDouble(gaps[i]);
                 if (lab == null || kind == 1) {
                     if (lab != null) play.matter.reset();
-                    lab = new MatterLab(world("strike"), (int) f(set, "slots", 320), out); play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = wind; play.air.windZ = wind / 4; Matter m = play.matter;
+                    if (set.containsKey("kt")) { play = LabMushroom.play(set, play, out); lab = play.lab; } else {
+                    lab = new MatterLab(world("strike"), (int) f(set, "slots", 192), out); play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = wind; play.air.windZ = wind / 4; play.air.settings = new MatterSettings(play.air.settings.bricks(), 1, f(set, "angle", .04f), play.air.settings.budget()); Matter m = play.matter;
                     for (int k = 0; k < hearths; k++) m.add(LabExamples.oil(1e4, 7 + k), new Vec3(20 * k - 20, 0, 12 * (k % 2)), 0, 0, 7 + k).steady();
-                    m.add(MatterSource.of(Emitter.steady(new Amounts(900, 900, 200, 0, 0, 15000, 0, 0, 0, 0, 0), 0, .4, Shape.ball(0, 5, 0, 5), Dust.EARTH, .4, 3)), new Vec3(-10, 0, 40), 0, 0, 3); play.begin(0, 0, 0);
-                    while (play.time() < from - 1e-3) play.step();
+                    m.add(MatterSource.of(Emitter.steady(new Amounts(900, 900, 200, 0, 0, 15000, 0, 0, 0, 0, 0), 0, .4, Shape.ball(0, 5, 0, 5), Dust.EARTH, .4, 3)), new Vec3(-10, 0, 40), 0, 0, 3);
+                    }
+                    play.begin(0, 0, 0);
+                    if (Boolean.getBoolean("lab.hidden")) play.hide(from, 0); else while (play.time() < from - 1e-3) play.step();
                 }
-                MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else { play.to(until); while (play.time() < until - .01) play.step(); }
+                MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else if (Boolean.getBoolean("lab.hidden")) { double[] late = play.hide(until, .5); System.out.printf(Locale.ROOT, "the first frame after %s s hidden: the solver %.2f s late, %.0f steps begun in the half second after%n", gaps[i], late[0], late[1]); }
+                else { play.to(until); while (play.time() < until - .01) play.step(); }
                 double took = (System.nanoTime() - t0) / 1e9; double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
                 System.out.printf(Locale.ROOT, "%s after %s s, at %.2f: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; speed %.1f; bricks %d %s; %d steps, %d born, %.0f s%n", kind == 0 ? "ran" : "crossed", gaps[i], play.time(), h[0], h[1], h[2],
                         y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.steps - steps, e.grid.births - born, took);
                 lab.frames = 8; lab.relight = true; lab.shoot(0, 6, -dist, 30, 25, 0, 70);
+                double[] is = {h[0], h[1], y, Math.hypot(x, z), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0))}; if (kind == 0) { ran[i] = is; continue; } if (Boolean.getBoolean("lab.hidden")) continue;
+                boolean few = e.steps - steps <= 60, near = true; double[] off = {.02, .02, .12, .12, .12}; if (ran[i] != null) for (int k = 0; k < off.length; k++) near &= Math.abs(is[k] / ran[i][k] - 1) < off[k];
+                good &= few && near; System.out.printf(Locale.ROOT, "%s: a gap of %s s in %d steps%s%n", few && near ? "gap" : "FAILED gap", gaps[i], e.steps - steps, ran[i] == null ? "" : String.format(Locale.ROOT, "; of the one that ran through: soot %.3f, dust %.3f, height %.2f, way %.2f, width %.2f", is[0] / ran[i][0], is[1] / ran[i][1], is[2] / ran[i][2], is[3] / ran[i][3], is[4] / ran[i][4]));
             }
             lab.save("gap-" + (kind == 0 ? "ran" : "crossed"), gaps.length); play.matter.reset();
         }
+        if (!good) System.exit(1);
     }
 
     /**

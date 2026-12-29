@@ -858,15 +858,15 @@ public final class Matter {
     static boolean gap(double late, double frame) { return late > 1 + 1.5 * Math.min(frame, .25); }
 
     /** Whether the wind takes all there is in the air farther in {@code seconds} s than its widest cells can follow in {@link #strides}, kilometres off: it is out of sight then, and who looks has the last minutes of what still gives ({@link #again}). */
-    public boolean parts(double seconds) { Surroundings.Wind w = around.wind(level(), 0); return Math.hypot(w.x(), w.z()) * MatterEngine.ALOFT * seconds > MatterEngine.follows(engine == null ? MatterGrid.SHALLOW : engine.grid.deep); }
+    public boolean parts(double seconds) { ClientLevel level = level(); if (level == null) return false; Surroundings.Wind w = around.wind(level, 0); return Math.hypot(w.x(), w.z()) * MatterEngine.ALOFT * seconds > MatterEngine.follows(engine == null ? MatterGrid.SHALLOW : engine.grid.deep); }
 
-    /** Steps of one length in a gap, and those after them, each half as long as the one before: what is young at its end, near its source, has fine cells again. */
-    static final int EVEN = Integer.getInteger("matter.strides", 12), ENDS = 5;
+    /** Steps of one length in a gap, at most (of {@link #LONGEST_STEP} in a short one), and those after them, each half as long as the one before: what is young at its end, near its source, has fine cells again. */
+    static final int EVEN = 24, ENDS = 5;
 
-    /** Lengths, s, of the steps that cross a gap of {@code owed} s, over 1 s: an ordinary one, in which the air learns how long the next is, then as many for any gap. */
+    /** Lengths, s, of the steps that cross a gap of {@code owed} s, over 1 s: an ordinary one, in which the air learns how long the next is, then as many for any gap of 10 s and more. */
     static double[] strides(double owed) {
-        double[] all = new double[1 + EVEN + ENDS]; all[0] = 2 * STEP; double sum = EVEN + 1 - Math.pow(.5, ENDS);
-        for (int i = 1; i < all.length; i++) all[i] = (owed - all[0]) / sum * Math.pow(.5, Math.max(i - EVEN, 0));
+        int even = (int) Math.clamp(Math.ceil(owed / LONGEST_STEP), 1, EVEN); double[] all = new double[1 + even + ENDS]; all[0] = 2 * STEP; double sum = even + 1 - Math.pow(.5, ENDS);
+        for (int i = 1; i < all.length; i++) all[i] = (owed - all[0]) / sum * Math.pow(.5, Math.max(i - even, 0));
         return all;
     }
 

@@ -48,7 +48,7 @@ final class LabPlay {
 
     /** Another play of the one {@link Matter} there may be, after its {@link Matter#reset}; null: the first. */
     LabPlay(MatterLab lab, Vec3 eye, @Nullable Matter of, Air air) {
-        if (!Boolean.getBoolean("matter.exact")) throw new IllegalStateException("-Dmatter.exact=true is missing (run.sh gives it): without it a step is shared out by the clock on the wall");
+        if (!Boolean.getBoolean("matter.exact") && !Boolean.getBoolean("lab.hidden")) throw new IllegalStateException("-Dmatter.exact=true is missing (run.sh gives it): without it a step is shared out by the clock on the wall");
         this.lab = lab; this.eye = eye; this.air = air; air.settings = new MatterSettings(lab.engine.grid.slots, air.settings.few(), air.settings.angle(), air.settings.budget()); matter = of == null ? new Matter(air) : of;
     }
 
@@ -71,6 +71,15 @@ final class LabPlay {
 
     /** To the frame at {@code t} s of the clock; what it takes of steps is done after it. */
     void to(double t) { while ((tick + 1) / 20. <= t + 1e-9) tick(); air.now = t; matter.advance(null, eye, 0, true); }
+
+    /** The client ticks until {@code t} s of the clock and draws nothing, as with a hidden window; then a frame each 1/60 s for {@code seconds}. How late the solver was in the first, s, and the steps begun in all of those. */
+    double[] hide(double t, double seconds) {
+        Matter.Hidden hidden = new Matter.Hidden(); long wall = 1; hidden.drawn();
+        while ((tick + 1) / 20. <= t + 1e-9) { tick(); wall += 50_000_000; if (hidden.tick(wall)) { air.now = tick / 20.; matter.advance(null, eye, 0, false); } }
+        air.now = t; double late = air.now - matter.start - lab.engine.end(); double end = lab.engine.end(); int begun = 0;
+        for (int i = 1; i <= seconds * 60; i++) { to(t + i / 60.); if (matter.due()) lab.shine(List.of()); matter.show(); if (lab.engine.end() > end) { begun++; end = lab.engine.end(); } }
+        return new double[]{late, begun};
+    }
 
     /** Frames until one has taken a step; its length, s, 0 when all has thinned away and nothing is to come. */
     float step() {

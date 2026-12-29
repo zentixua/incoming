@@ -294,9 +294,9 @@ class PairsTest {
     /** A gap that no tick was run in, as of a client that stood still, takes as many steps however long it was; they come to its end, the last ones short. */
     @Test
     void aGapTakesAsManyStepsHoweverLong() {
-        int n = Matter.strides(5).length;
+        int n = Matter.strides(10).length; assertTrue(n <= 30);
         for (double gap : new double[]{1.5, 5, 30, 60, 180, 3600}) {
-            assertTrue(Matter.gap(gap, gap) && Matter.gap(gap, 1 / 60.)); double[] s = Matter.strides(gap); assertEquals(n, s.length); assertEquals(gap, java.util.Arrays.stream(s).sum(), 1e-9); assertTrue(s[s.length - 1] < .005 * gap, gap + " s ends with a step of " + s[s.length - 1]);
+            assertTrue(Matter.gap(gap, gap) && Matter.gap(gap, 1 / 60.)); double[] s = Matter.strides(gap); assertTrue(gap < 10 ? s.length < n : s.length == n); assertEquals(gap, java.util.Arrays.stream(s).sum(), 1e-9); assertTrue(s[s.length - 1] < .01 * gap, gap + " s ends with a step of " + s[s.length - 1]);
         }
         assertFalse(Matter.gap(1, 1), "a frame a second takes ordinary steps");
     }

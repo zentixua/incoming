@@ -18,6 +18,7 @@ lab foretold foretold                   # a burst that was foreseen finds its br
 lab joined joined                       # who joins 4 s after a burst has its cloud at once; a wall broken meanwhile does not begin its past again
 lab joined-ball joined ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
+lab gap gap                             # a gap of 10 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)

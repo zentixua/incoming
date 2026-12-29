@@ -229,6 +229,12 @@ final class LabMushroom {
         System.out.printf(Locale.ROOT, "%s: %.2f s after the join %.0f %% of the cloud is shown, the engine is %.2f s old, %s%n", good ? "joined" : "FAILED joined", .075, 100 * matter.shown, lab.engine.time(), matter.engine == lab.engine ? "its past was run once" : "its past began again"); if (!good) System.exit(1);
     }
 
+    /** A burst of {@code kt=15 size=.1} (as {@link #joined}) and its waves, begun at the clock's 0, for the scene {@code gap}; {@code was}: the play before it, null: none. */
+    static LabPlay play(Map<String, String> set, @org.jetbrains.annotations.Nullable LabPlay was, File out) throws Exception {
+        set.putIfAbsent("size", ".1"); set.putIfAbsent("seed", "5"); Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY(); MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 192), out); Vec3 eye = new Vec3(0, base + 30, -400);
+        LabPlay play = was == null ? new LabPlay(lab, eye) : new LabPlay(lab, eye, was.matter, was.air); play.air.wind(new Wind(d.windDir(), d.windSpeed())); of.give((s, at, ground, seed, kept) -> play.matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false); return play;
+    }
+
     /** The mean speed up of the air in an upright column, m/s, over the cells no finer one holds. */
     private static double rises(MatterEngine e, double x, double low, double high, double z, double r) {
         java.nio.FloatBuffer u = volume(e.u); int w = e.ax * MatterEngine.PAD, h = e.ay * MatterEngine.PAD; double sum = 0, all = 0;
