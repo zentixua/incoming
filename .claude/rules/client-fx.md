@@ -48,7 +48,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
   night dust by a yellow ball came out lilac), capped by the fire's own frame brightness (`FxAtlas.fireLightAt`,
   `fireball.json` from `tools/bake_fx/pack.py`; else soot under a night ball rings orange).
-- Minecraft fog dims particles rather than tinting (fog-coloured patches at the draw edge lie as beads on ribbons);
+- Minecraft fog dims particles rather than tinting (fog-coloured patches at the draw edge lie as beads on trails);
   beyond 0.8 of draw distance particles fade by `FxFrame.near` (1 − `FarView.farShare`) while the distant picture takes
   over, also with DH (no vanilla fog there).
 - Under Iris the first-person hand is in world depth at `AFTER_LEVEL` (`HandRenderer.DEPTH` × 0.125: 0.09–0.115 m);
@@ -60,9 +60,9 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   balls, pools, fires, debris collected by `HeatPass` before the quads; projectile torches from the previous frame; the
   previous frame's fire alone over-lit a flash's first frame). `Sight.adapted` only for nukes, `Sight` and the screen
   flash (`ExposureSourceTest`).
-- Sky light on veil and ribbons equals light on blocks in the open (`WorldLight.open`: light map sky 15, block 0, ~0.3 at
+- Sky light on thin smoke equals light on blocks in the open (`WorldLight.open`: light map sky 15, block 0, ~0.3 at
   night), not `FarView.ambient` (0.17: smoke darker than moonlit stone); the tint is Minecraft's cloud colour
-  (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles and ribbons take the map in `fx.vsh`,
+  (`ClientLevel.getCloudColor`), not the light map's (blue at sunset). Particles take the map in `fx.vsh`,
   sky share × `FxSkyFix` (`FarViewSkyTest`). Fire light on particles is a share of white (night lives in eye
   adaptation); the veil at the eye also takes the frame's fire (`FxLights`).
 

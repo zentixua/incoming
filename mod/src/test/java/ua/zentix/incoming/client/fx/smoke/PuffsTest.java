@@ -4,7 +4,6 @@ import ua.zentix.blast.law.Thermal;
 import ua.zentix.base.api.SiteAir;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,28 +13,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Smoke emissions: thermal rise, mass, life in thickness, general calculation of thermals, wave duration and end of the source. */
 class PuffsTest {
-    /** One frame's strip pieces. */
-    private record Blob(double y, double sh, double soot, double dust) {}
+    /** One frame's lines: height, width, m² of extinction. */
+    private record Blob(double y, double sh, double matter) {}
 
     private static List<Blob> frame(Puffs p, double seconds) {
-        List<Blob> out = new ArrayList<>();
-        p.draw(seconds, (ax, ay, az, sa, sootA, dustA, bx, by, bz, sb, sootB, dustB, r, g, b, alongA, alongB, ageA, ageB) -> {
-            double len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
-            out.add(new Blob(0.5 * (ay + by), 0.5 * (sa + sb), 0.5 * (sootA + sootB) * len, 0.5 * (dustA + dustB) * len));
-        });
-        return out;
+        return LaidLines.of(p, seconds).stream().map(l -> new Blob(0.5 * (l.a().y + l.b().y), 0.5 * (l.a().sigma + l.b().sigma), l.matter())).toList();
     }
 
     /** A frame's matter, with the mean height and width of its pieces. */
     private static Blob whole(List<Blob> pieces) {
-        double y = 0, sh = 0, soot = 0, dust = 0;
+        double y = 0, sh = 0, matter = 0;
         for (Blob b : pieces) {
             y += b.y / pieces.size();
             sh += b.sh / pieces.size();
-            soot += b.soot;
-            dust += b.dust;
+            matter += b.matter;
         }
-        return new Blob(y, sh, soot, dust);
+        return new Blob(y, sh, matter);
     }
 
     /**
@@ -49,7 +42,7 @@ class PuffsTest {
         p.add(0, 10, 0, 0, FirePlume.CONVECTIVE * watts, 800, 0.5, FirePlume.SOOT_PER_JOULE * watts, 0, 0, Double.NaN);
         assertEquals(1, p.size());
         Blob a = whole(frame(p, 0.5)), b = whole(frame(p, 3));
-        assertEquals(FirePlume.SOOT_PER_JOULE * watts, a.soot, 0.02 * a.soot, "soot - burnt wood");
+        assertEquals(CloudModel.SOOT_K * FirePlume.SOOT_PER_JOULE * watts, a.matter, 0.02 * a.matter, "soot - burnt wood");
         assertTrue(b.y > a.y, "pops up: " + a.y + " → " + b.y);
         assertTrue(b.sh > a.sh, "growing: " + a.sh + " → " + b.sh);
         // melts when the thickness across the middle is below the threshold: a gram of soot has seconds, not minutes
@@ -64,8 +57,7 @@ class PuffsTest {
         double kg = 0.2, k = 4.4e3;
         p.add(0, 0, 0, 0, 1e6, 600, 3, 0, kg, k, Double.NaN);
         Blob b = whole(frame(p, 1));
-        float w = SmokeOptics.dustAlbedo(0.68f);
-        assertEquals(kg * k, b.dust * SmokeOptics.dustK(SmokeOptics.dustAlbedo(0.71f), w, SmokeOptics.dustAlbedo(0.65f)), 0.02 * kg * k);
+        assertEquals(kg * k, b.matter, 0.02 * kg * k);
     }
 
     /** The wave sweeps away the smoke: after the deadline there is no release. A source without new emissions ends on its own when the released ones have melted. */

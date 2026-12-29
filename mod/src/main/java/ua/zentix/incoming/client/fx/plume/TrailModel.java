@@ -16,7 +16,7 @@ import ua.zentix.base.api.StandardAtmosphere;
  * <li><b>Mass per metre</b>: condensed products ṁ_s = fuel flow × product fraction ({@link Motor#smokeFlow}); the projectile
  * lays the trail at its speed v (entity or track), λ = ṁ_s/v. This is a line-source trail while the projectile
  * outruns wind ({@link #laid}); below wind speed, wind carries products from an almost stationary source — a point-source plume,
- * launcher cloud, rather than a trail (drawn by {@code Exhaust} launch billows): ribbons from such a point plume made
+ * launcher cloud, rather than a trail (drawn by {@code Exhaust} launch billows): trails from such a point plume made
  * hundred-metre planes. Plume formulas fail below wind {@link #CALM} — use that value. Speed is the projectile's
  * world speed: engine burns for its real duration, trail follows its path over that time. At the game flight
  * scale (not physical, {@code FlightScale}) the path is short (Grad ~160 blocks, real 9M22U accelerating to
@@ -24,10 +24,10 @@ import ua.zentix.base.api.StandardAtmosphere;
  * do ({@code Airframe.stretch}); extending the trail without extending burn time would lay smoke where the engine was unlit.
  * Grad exits the tube immediately at full speed (not physical, {@code RocketEntity}): at scale 1 its trail is ~1.4 km.</li>
  * <li><b>Optics</b>: extinction per metre E = σ_m·λ (m); Gaussian cross-section of width σ, centre transverse optical depth
- * τ = E/(√(2π)·σ), transverse opacity o(y) = 1 − e^(−τ·e^(−y²/2σ²)). Ribbon and billows have soft edges, so they
+ * τ = E/(√(2π)·σ), transverse opacity o(y) = 1 − e^(−τ·e^(−y²/2σ²)). Trail and billows have soft edges, so they
  * are drawn at half-centre-opacity width (thin smoke — 2.355σ, dense — where τ(y) = ln 2), with
  * centre opacity; trail lives while centre depth exceeds the Koschmieder threshold ({@link #THRESHOLD}, contrast 2 %).
- * Drawing width out to that threshold (up to 13σ for dense smoke) is invalid: a flat ribbon that wide becomes an opaque lump rather than a soft
+ * Drawing width out to that threshold (up to 13σ for dense smoke) is invalid: a flat strip that wide becomes an opaque lump rather than a soft
  * edge.</li>
  * <li><b>Spreading</b>: σ² = σ_j² + σ_r² + (α·z/2)²: σ_j — the jet, σ₀ at plume end, widening as it slows ({@link #jet}); third term — rising warm-trail
  * billow; σ_r — trail's own turbulent spread. Trail is laid all at once — a puff rather than a continuous-source
@@ -92,7 +92,7 @@ public final class TrailModel {
         }
     }
     /**
-     * Minimum rendered bend spans this many drawn ribbon nodes (a point, or a piece of up to 4σ where pieces span several points):
+     * Minimum rendered bend spans this many drawn trail nodes (a point, or a piece of up to 4σ where pieces span several points):
      * a bend over four nodes draws as a triangle wave of straight pieces, over eight as a curve.
      */
     static final double POINTS_PER_EDDY = 8;
@@ -103,10 +103,10 @@ public final class TrailModel {
     private TrailModel() {}
 
     /**
-     * Trail spec: engine and ribbon-point step.
+     * Trail spec: engine and trail-point step.
      *
      * @param motor  smoke source
-     * @param step   ribbon point every this many ticks (ribbon resolution, not physics)
+     * @param step   trail point every this many ticks (trail resolution, not physics)
      * @param sigma0 smoke σ on leaving the jet (jet half-width at visible plume end — 2σ), m
      * @param reach  trail laid over the real motor burn path, m ({@code Article.burnPath}): until the projectile travels this far
      *               from path start, no farther at any flight speed; 0 — while the phase burns
@@ -187,7 +187,7 @@ public final class TrailModel {
     }
 
     /**
-     * Ribbon point born: out[0] — visibility duration, s; out[1] — ice persistence, s (0 — no contrail).
+     * Trail point born: out[0] — visibility duration, s; out[1] — ice persistence, s (0 — no contrail).
      *
      * @param inverseSpeed {@link #inverseSpeed}
      * @param y            world height
@@ -272,7 +272,7 @@ public final class TrailModel {
     public static final double INTACT = 0.1;
 
     /**
-     * How far a trail of centre depth tau across has broken into clumps, 0…1 ({@code RibbonNoise}): eddies of the trail's own size
+     * How far a trail of centre depth tau across has broken into clumps, 0…1 ({@code tube.glsl}): eddies of the trail's own size
      * move its matter around a mean that is the law's depth; while the trail is well above the visibility threshold the clumps
      * and the gaps between them both stay visible as one body, and as its mean depth falls toward the threshold
      * ({@link #THRESHOLD}) the gaps drop below it first, so what is seen of the trail is its clumps. 0 at {@link #INTACT} and
@@ -345,7 +345,7 @@ public final class TrailModel {
      * v = (ελ)^⅓ and lifetime T = λ/v (Kolmogorov); over time t it shifts the axis by v·t until decay, then as a random
      * walk; variance contribution v²·t·min(t, T). Octave λ = 4·2^k m — smooth noise along path (s/λ) and time (t/T):
      * eddy-length bends; small eddies change quickly, large ones over minutes. Eddies smaller than the trail itself (σ_r) or
-     * {@link #POINTS_PER_EDDY} drawn node steps spacing (m: the ribbon's straight pieces, a point step or a piece over several) are
+     * {@link #POINTS_PER_EDDY} drawn node steps spacing (m: the trail's straight pieces, a point step or a piece over several) are
      * not rendered — their variance goes to larger eddies (same total), the largest one keeping it all past its own length.
      * (est.) Octave decomposition estimates shape; only total variance follows the law.
      */

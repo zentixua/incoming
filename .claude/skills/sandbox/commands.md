@@ -34,8 +34,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
   4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at once at the side-street crossings, none in the marker
-  street: the eye inside a B-2 ×12 salvo's dust; the shot log's `veil set` lists the veil Gaussians, from which the
-  law's transmittance to each marker follows.
+  street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry|mine|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
