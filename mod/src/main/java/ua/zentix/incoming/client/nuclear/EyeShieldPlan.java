@@ -25,16 +25,17 @@ record EyeShieldPlan(float much, double down, float hides, boolean over) {
     @Nullable
     static EyeShieldPlan of(List<SceneClock.Flash> own, List<SceneClock.Flash> all, SceneClock.Devices on) {
         if (own.isEmpty()) return null;
-        double t = own.getFirst().age(), held = 0;
+        // the movement's own time runs from when its first flash stood before the eyes
+        double t = own.getFirst().age(), begun = own.getFirst().since(), held = 0;
         Way way = null;
         int since = 0;
         for (int i = 0; i < own.size(); i++) {
             SceneClock.Flash f = own.get(i);
-            double at = t - f.age();
+            double at = t - f.age() + f.since();
             Weights now = SceneClock.of(f, all, on);
             if (now == null) continue;
             // a stronger one lifts further an arm that is up, no quicker than a hand goes
-            held = Math.max(held, now.armHeld() * (at > 0 ? EyeShield.smooth(f.age() / .4) : 1));
+            held = Math.max(held, now.armHeld() * (i > 0 ? EyeShield.smooth((f.age() - f.since()) / .4) : 1));
             // where this flash found the arm say the flashes before it alone; it may bring a nearer wave, and that counts from now on
             double was = way == null ? 0 : way.down(at);
             if (was > 0) since = i;
@@ -49,11 +50,11 @@ record EyeShieldPlan(float much, double down, float hides, boolean over) {
             way = new Way(letGo, gone, at, was);
         }
         if (way == null) return new EyeShieldPlan(0, 1, 0, true);
-        double down = way.down(t), much = held * EyeShield.captured(t, way.gone);
+        double down = way.down(t), much = held * EyeShield.captured(t - begun, way.gone - begun);
         return new EyeShieldPlan((float) much, down, (float) (much * (1 - EyeShield.smooth((down - .3) / .2))), t >= way.gone);
     }
 
-    /** The way down from {@code letGo} to {@code gone}, after a flash at {@code at} found the arm {@code was} of the way down already; s of the movement. */
+    /** The way down from {@code letGo} to {@code gone}, after a flash met at {@code at} found the arm {@code was} of the way down already; s of the movement. */
     private record Way(double letGo, double gone, double at, double was) {
         double down(double t) {
             double sinks = Math.clamp((t - letGo) / Math.max(gone - letGo, .1), 0, 1);

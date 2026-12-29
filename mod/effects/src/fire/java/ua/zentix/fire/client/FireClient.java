@@ -26,11 +26,15 @@ public final class FireClient {
         Seen.quenched(hearths::quenched);
         Flames flames = new Flames();
         Flow.begin();
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> hearths.tick());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            hearths.tick();
+            flames.tick();
+        });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) flames.clear();
         });
         Scene.lamps(hearths::lamps, hearths::shine);
         Scene.paint(flames::draw);
+        Scene.cleared(Ember::clear);
     }
 }

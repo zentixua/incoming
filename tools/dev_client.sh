@@ -29,6 +29,7 @@
 #                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute,
 #                         and a picture of each: mod/run/client/shots/way_*.png
 #                         --live: the burst goes on, the ways in turns of .3 s for --each s from that age (--age 0 --each 9)
+#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), off, … shipped
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
@@ -377,6 +378,7 @@ case "$c" in
   again) need_running; again ;;
   probe) need_running; [ $# -ge 1 ] || { echo "probe '<command>'" >&2; exit 2; }; probe "$@" ;;
   variants) need_running; [ $# -ge 1 ] || { echo "variants '<command>'" >&2; exit 2; }; variants "$@" ;;
+  way) need_running; hand "way ${1:-shipped}" ;;
   gap) need_running; [ $# -eq 1 ] || { echo "gap '<way> <seconds> <name> <command>' (tools/ball_gap.sh does it whole)" >&2; exit 2; }; hand "gap $1" 900 ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
   ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;

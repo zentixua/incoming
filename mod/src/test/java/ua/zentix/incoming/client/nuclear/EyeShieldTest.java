@@ -179,17 +179,16 @@ class EyeShieldTest {
     /** Light at the eye, noons: 15 kt at 2 km 1050, at 10 km 31, at 25 km 3; 100 kt at 4 km 1050, at 40 km 4. */
     @Test
     void onlyABrightFlashBeforeTheEyesMakesOneFlinch() {
-        assertEquals(1, EyeShield.strength(1050, 1, 0, true), 1e-9);
-        double far = EyeShield.strength(31, 1, 0, true);
+        assertEquals(1, EyeShield.strength(1050, 1, 0), 1e-9);
+        double far = EyeShield.strength(31, 1, 0);
         assertTrue(far > 0.4 && far < 0.9, "15 kt at 10 km: " + far);
-        assertEquals(0, EyeShield.strength(3, 1, 0, true));
-        assertTrue(EyeShield.strength(3, 0, 0, true) > 0.4, "an eye open for the night");
-        assertEquals(0, EyeShield.strength(0.2, 0, 0, true));
-        assertEquals(0, EyeShield.strength(1050, 1, 0, false), "behind a wall");
-        assertEquals(0, EyeShield.strength(1050, 1, 110, true), "behind the back");
-        assertEquals(0, EyeShield.strength(1050, 1, 180, true));
-        assertEquals(0, EyeShield.strength(0, 0, 0, true));
-        double aside = EyeShield.strength(1050, 1, 80, true);
+        assertEquals(0, EyeShield.strength(3, 1, 0));
+        assertTrue(EyeShield.strength(3, 0, 0) > 0.4, "an eye open for the night");
+        assertEquals(0, EyeShield.strength(0.2, 0, 0));
+        assertEquals(0, EyeShield.strength(1050, 1, 110), "behind the back");
+        assertEquals(0, EyeShield.strength(1050, 1, 180));
+        assertEquals(0, EyeShield.strength(0, 0, 0));
+        double aside = EyeShield.strength(1050, 1, 80);
         assertTrue(aside > 0.3 && aside < 0.7, "beside the view: " + aside);
     }
 
@@ -198,7 +197,7 @@ class EyeShieldTest {
         for (double day : new double[]{0, 0.5, 1}) {
             double before = EyeShield.LEAST;
             for (double x = -1; x < 4; x += 0.01) {
-                double s = EyeShield.strength(Math.pow(10, x), day, 0, true);
+                double s = EyeShield.strength(Math.pow(10, x), day, 0);
                 if (s == 0) continue;
                 assertEquals(before, s, 0.03);
                 before = s;
@@ -211,5 +210,28 @@ class EyeShieldTest {
             before = s;
         }
         assertEquals(0, before);
+    }
+
+    /** An arm that begins late goes the same way up, without a jump, and lets go with the clock. */
+    @Test
+    void aLateArmIsTheSameMovement() {
+        double roll = MushroomModel.rollUpSeconds(15, true);
+        var take = EyeShieldTakes.of(false).getFirst();
+        double letGo = SceneClock.of(new SceneClock.Flash(1, 9, roll, 1), List.of(new SceneClock.Flash(1, 9, roll, 1)), new SceneClock.Devices(Length.LONG, Length.LONG, true, true)).letGo();
+        for (double since = .1; since < letGo - SceneClock.RAISES; since += .2) {
+            Vector3f before = null;
+            double hides = 0;
+            for (double t = since; t < 7; t += DT) {
+                var f = new SceneClock.Flash(t, 9, roll, 1, 0, since);
+                EyeShieldPlan p = EyeShieldPlan.of(List.of(f), List.of(f), new SceneClock.Devices(Length.LONG, Length.LONG, true, true)), of = EyeShieldPlan.of(List.of(new SceneClock.Flash(t, 9, roll, 1)), List.of(f), new SceneClock.Devices(Length.LONG, Length.LONG, true, true));
+                Vector3f tip = EyeShield.forearm(take.at(t - since, p.down(), false), p.much(), false, new org.joml.Quaternionf())[1];
+                if (before != null) assertTrue(tip.distance(before) < .05, "from " + since + ": a jump of " + tip.distance(before) + " at " + t);
+                else assertEquals(0, p.much(), 0);
+                before = tip;
+                hides = Math.max(hides, p.hides());
+                assertEquals(of.down(), p.down(), 1e-9);
+            }
+            assertTrue(hides > .7, "from " + since + ": hides " + hides);
+        }
     }
 }

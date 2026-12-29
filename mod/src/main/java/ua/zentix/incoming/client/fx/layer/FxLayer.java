@@ -25,6 +25,7 @@ import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
 import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.light.Sight;
+import ua.zentix.incoming.client.aim.SightPass;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
@@ -76,7 +77,7 @@ public final class FxLayer {
      */
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, PASSES = 7;
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -332,8 +333,10 @@ public final class FxLayer {
         // its noise may still be in the making: this pass waits for it
         if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
+        if (!FxViews.secondary()) MatterPass.drawn();
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
+        boolean aimed = !FxViews.secondary() && SightPass.wanted();
+        if (QUADS.size() == 0 && !aimed && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
                 SeeThrough.drew(false);
                 SceneDepth.quiet();
@@ -364,6 +367,9 @@ public final class FxLayer {
             // water decal — under the pall and the quads: dust, spray and smoke over water lie on it (on the water's own top,
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
+            // the sight's zone lies on the land too
+            if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
+            if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.WATER);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;

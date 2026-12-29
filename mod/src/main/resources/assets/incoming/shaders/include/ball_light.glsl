@@ -21,7 +21,9 @@ float nukeOpen(vec3 p) {
     if (abs(p.y) > 1e-6) t.y = (step(0.0, p.y) * PALL_OPEN_SIZE.y - e.y) / p.y;
     if (abs(p.z) > 1e-6) t.z = (step(0.0, p.z) * PALL_OPEN_SIZE.z - e.z) / p.z;
     vec3 q = clamp(e + p * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
-    return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
+    // the engine's light, or what stands for it while a wall breaks (OpenAir.late)
+    vec2 light = texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).ra;
+    return max(light.x, light.y);
 }
 
 // What a light whose strongest channel is most is taken by to stay under a ceiling: one share for all channels, so the hue stays. Each channel held by itself turns orange light

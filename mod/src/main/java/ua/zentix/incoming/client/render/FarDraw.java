@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
+import ua.zentix.scene.view.TrueEye;
 
 /**
  * Shared rendering after the world ({@code AFTER_LEVEL}) at any distance: nuclear strike, distant projectiles and
@@ -23,7 +24,6 @@ import org.joml.Vector3f;
  * angular size ({@link #fold}). Origin is the eye ({@link #eye}): relocation rays start there.
  */
 public final class FarDraw {
-    private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
     private static final Vector3f OFFSET = new Vector3f();
 
     private FarDraw() {}
@@ -46,8 +46,7 @@ public final class FarDraw {
      * projection has no centre: eye at camera position.
      */
     static Vector3f eyeOffset(Matrix4fc projection, Matrix4fc modelView, Vector3f dest) {
-        VIEW_PROJECTION.set(projection).mul(modelView).perspectiveOrigin(dest);
-        return dest.isFinite() ? dest : dest.zero();
+        return TrueEye.offset(projection, modelView, dest);
     }
 
     /** Begin: custom view matrix with eye {@code eye} ({@link #eye}) at origin, state as left by world rendering. */

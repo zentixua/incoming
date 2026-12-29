@@ -26,6 +26,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -850,10 +851,17 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             holdTargetArea(level);
             surveyAhead(level);
             syncSpeed();
+            trace();
         } catch (RuntimeException e) {
             Incoming.LOG.error("Projectile {} {} at {} failed with an exception and was removed", getType().getDescriptionId(), getUUID(), blockPosition(), e);
             discard();
         }
+    }
+
+    /** Where it is, once a second, for a Java recording. */
+    private void trace() {
+        if (age % 20 == 0 && Trace.on()) Trace.write("strike.at", position(), 20 * speed, position().distanceTo(aimPoint()), "m/s, m to its target: %s %s%s, %s%s", weapon().getSerializedName(), Orders.brief(getUUID()), round == null ? "" : " round " + Orders.brief(round.round()),
+                flightPhase().getSerializedName(), virtual ? ", off-world" : "");
     }
 
     /**
@@ -879,6 +887,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             checkSiren(level);
             holdTargetArea(level);
             surveyAhead(level);
+            trace();
         } catch (RuntimeException e) {
             Incoming.LOG.error("Projectile {} {} off-world at {} failed with an exception and was removed", getType().getDescriptionId(), getUUID(), blockPosition(), e);
             discard();

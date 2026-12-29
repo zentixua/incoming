@@ -240,7 +240,7 @@ public final class NukePass {
         c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight); c.safeGetUniform("BallDust").set(f.ballDust); c.safeGetUniform("BallGround").set(f.ballGround); c.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
-        BallShadow.bind(c, none); PallAir.bind(c, open); SceneDepth.bindSee(c);
+        BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
         quad(c, false);
         BallTimes.FRAME.end(part);
         mc.gameRenderer.lightTexture().turnOffLightLayer();

@@ -4,10 +4,18 @@ package me.cortex.voxy.common.world;
 public final class WorldSection {
     private final WorldEngine engine;
     private final long[] data;
+    public final long key;
 
     WorldSection(WorldEngine engine, long[] data) {
         this.engine = engine;
         this.data = data;
+        this.key = 0;
+    }
+
+    public WorldSection(WorldEngine engine, long key) {
+        this.engine = engine;
+        this.data = null;
+        this.key = key;
     }
 
     public void copyDataTo(long[] out) {

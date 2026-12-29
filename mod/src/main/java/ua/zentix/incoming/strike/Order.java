@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.api.StrikeOrderEvent;
 import ua.zentix.incoming.api.StrikeOrderEvent.Actor;
 import ua.zentix.incoming.api.StrikeOrderEvent.Payment;
@@ -219,6 +220,7 @@ public final class Order {
     public void accept(int rounds) {
         if (answered()) throw new IllegalStateException("Order " + id + " already answered");
         accepted = rounds;
+        if (Trace.on()) Trace.write("strike.ordered", target, rounds, spread, "rounds, spread m: %s by %s, order %s", weapon.getSerializedName(), actorName, Orders.brief(id));
         Orders.publish(new StrikeOrderEvent.Accepted(this, rounds));
     }
 
@@ -226,6 +228,7 @@ public final class Order {
     public void reject(StrikeOrderEvent.Reason reason) {
         if (answered()) throw new IllegalStateException("Order " + id + " already answered");
         rejected = reason;
+        if (Trace.on()) Trace.write("strike.refused", target, count, spread, "rounds, spread m: %s by %s, %s", weapon.getSerializedName(), actorName, reason);
         Orders.publish(new StrikeOrderEvent.Rejected(this, reason));
     }
 }

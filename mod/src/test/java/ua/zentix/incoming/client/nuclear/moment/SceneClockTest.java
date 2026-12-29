@@ -13,7 +13,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 class SceneClockTest {
     private static final SceneClock.Devices CINEMA = new SceneClock.Devices(Length.LONG, Length.LONG, true, true), LIFE = new SceneClock.Devices(Length.SHORT, Length.SHORT, false, false);
     private static final double[] WAVES = {1, 4, 12, 30, 90}, YIELDS = {1, 15, 100, 1000};
-    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::eyesShut, Weights::glare, Weights::armUp, Weights::armHeld, Weights::cutOff, Weights::roar, Weights::hush);
+    private static final List<ToDoubleFunction<Weights>> EACH = List.of(Weights::power, Weights::ears, Weights::eyesShut, Weights::glare, Weights::armUp, Weights::armHeld, Weights::cutOff, Weights::roar, Weights::hush);
 
     private static double roll(double kt) { return MushroomModel.rollUpSeconds(kt, true); }
 
@@ -41,7 +41,7 @@ class SceneClockTest {
             for (int i = 1; i <= (wave + 2) * 1000; i++) {
                 Weights w = at(i / 1000.0, wave, kt, strength, on);
                 assertTrue(w.armHeld() >= w.armUp(), "the arm sinks under the view it freed, " + w);
-                for (var of : EACH.subList(1, EACH.size())) {
+                for (var of : EACH.subList(2, EACH.size())) {
                     double v = of.applyAsDouble(w);
                     assertTrue(v >= 0 && v <= 1, wave + " s " + kt + " kt: " + w);
                     assertTrue(Math.abs(v - of.applyAsDouble(last)) <= .025, "a jump at " + i / 1000.0 + " s, wave " + wave + " s, " + kt + " kt: " + last + " " + w);
@@ -134,15 +134,16 @@ class SceneClockTest {
         assertTrue(SceneClock.at(List.of(), CINEMA) == Weights.QUIET);
     }
 
-    /** A second flash after a minute takes less and is shorter, the lids and the arm as whole as ever, after a quiet time whole again; one that never reached the eye taught it nothing. */
+    /** A second flash of a salvo takes less and is shorter, the lids and the arm as whole as ever; half a minute after the last one it is an event of its own, whole; one that never reached the eye taught it nothing. */
     @Test
     void repeats() {
-        Weights first = at(.5, 15, 15, 1, CINEMA), soon = after(60, 1), later = after(400, 1), unseen = after(60, 0), midway = after(240, 1);
+        Weights first = at(.5, 15, 15, 1, CINEMA), soon = after(10, 1), later = after(30, 1), unseen = after(10, 0), midway = after(25, 1);
         assertTrue(soon.power() < .5 * first.power() && soon.power() > .2);
         assertEquals(first.eyesShut(), soon.eyesShut(), 1e-9);
         assertEquals(first.armUp(), soon.armUp(), 1e-9);
         assertTrue(soon.reveal() < first.reveal());
         assertEquals(first, later);
+        for (double quiet : new double[]{60, 200, 324}) assertEquals(first, after(quiet, 1), quiet + " s after another");
         assertEquals(first, unseen);
         assertTrue(midway.power() > soon.power() && midway.power() < first.power());
     }
@@ -150,13 +151,13 @@ class SceneClockTest {
     /** One seen before a respawn has no wave for this body any more: it makes the next weaker and nothing else, alone nothing at all. */
     @Test
     void rememberedWithoutAWave() {
-        var old = new SceneClock.Flash(60.5, Double.NEGATIVE_INFINITY, roll(15), 1);
-        assertEquals(after(60, 1), SceneClock.at(List.of(old, new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA));
+        var old = new SceneClock.Flash(10.5, Double.NEGATIVE_INFINITY, roll(15), 1);
+        assertEquals(after(10, 1), SceneClock.at(List.of(old, new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA));
         assertTrue(SceneClock.at(List.of(old), CINEMA) == Weights.QUIET);
     }
 
     private static Weights after(double quiet, double strength) {
-        return SceneClock.at(List.of(new SceneClock.Flash(.5 + quiet, 20, roll(15), strength), new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA);
+        return SceneClock.at(List.of(new SceneClock.Flash(.5 + quiet, Math.min(20, quiet - 1), roll(15), strength), new SceneClock.Flash(.5, 15, roll(15), 1)), CINEMA);
     }
 
     /** A salvo is one row: at once it is the row of one, a moment apart the scene does not start again, and the first wave ends it. */
@@ -177,11 +178,65 @@ class SceneClockTest {
 
     @Test
     void theWatchedWeightsGoAsFastAsTheyMay() {
-        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 4, 5, 4);
+        Weights on = new Weights(1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 5, 4);
         assertEquals(.1, on.near(Weights.QUIET, .1).eyesShut(), 1e-12);
         assertEquals(on, on.near(Weights.QUIET, 1));
         assertTrue(Weights.QUIET.near(on, 2).quiet());
         assertEquals(0, on.bodiless().eyesShut() + on.bodiless().glare() + on.bodiless().armUp() + on.bodiless().armHeld(), 0);
         assertEquals(1, on.bodiless().roar(), 0);
+    }
+
+    private static Weights met(double t, double since, double wave, double kt, SceneClock.Devices on) {
+        return SceneClock.at(List.of(new SceneClock.Flash(t, wave, roll(kt), 1, 1, since)), on);
+    }
+
+    /** One who turns or steps out to a ball that still blinds: the lids shut from that moment, and open when everyone's do. */
+    @Test
+    void whoMeetsTheLightLateAnswersThenAndIsDoneWithTheClock() {
+        for (double kt : YIELDS) for (double wave : new double[]{4, 9, 17, 27, 90}) {
+            double r = at(1, wave, kt, 1, CINEMA).reveal();
+            for (double since = .1; since < r - .7; since += .2) {
+                String here = kt + " kt, wave " + wave + " s, met at " + since + " s";
+                assertEquals(0, met(since - .01, since, wave, kt, CINEMA).eyesShut() + met(since - .01, since, wave, kt, CINEMA).armHeld() + met(since - .01, since, wave, kt, CINEMA).glare(), 0, here);
+                double most = 0;
+                for (double t = since; t < since + .2; t += .01) most = Math.max(most, met(t, since, wave, kt, CINEMA).eyesShut());
+                assertTrue(most > .9, here + ": the lids shut to " + most);
+                for (double t = r; t < wave; t += .05) assertTrue(met(t, since, wave, kt, CINEMA).eyesShut() <= at(t, wave, kt, 1, CINEMA).eyesShut() + 1e-9, here + ": the eyes open later than anyone's at " + t);
+                assertEquals(r, met(1, since, wave, kt, CINEMA).reveal(), 0);
+            }
+            assertTrue(met(r + .05, r, wave, kt, CINEMA).eyesShut() < .01, "after the reveal nobody shuts them");
+        }
+    }
+
+    @Test
+    void aLateMeetingNeverJumps() {
+        for (var on : List.of(CINEMA, LIFE)) for (double wave : new double[]{4, 9, 27}) for (double since = 0; since < 5; since += .23) {
+            Weights last = met(0, since, wave, 15, on);
+            for (int i = 1; i <= wave * 1000; i++) {
+                Weights w = met(i / 1000.0, since, wave, 15, on);
+                for (var of : EACH.subList(2, EACH.size())) {
+                    double v = of.applyAsDouble(w);
+                    assertTrue(v >= 0 && v <= 1 && Math.abs(v - of.applyAsDouble(last)) <= .03, "met at " + since + ", wave " + wave + ", at " + i / 1000.0 + ": " + last + " " + w);
+                }
+                last = w;
+            }
+        }
+    }
+
+    /** Turned away the ears are struck and the eyes are not. */
+    @Test
+    void theEyesNeedTheLightBeforeThem() {
+        Weights w = met(.5, Double.NaN, 9, 15, CINEMA);
+        assertEquals(0, w.eyesShut() + w.glare() + w.armUp() + w.armHeld(), 0);
+        assertTrue(w.cutOff() > .9 && w.ears() == 1);
+    }
+
+    /** Light without a blow leaves the ears alone, whatever the eyes have of it. */
+    @Test
+    void noDeafnessWithoutTheBlow() {
+        for (double t = 0; t < 9; t += .1) {
+            Weights w = SceneClock.at(List.of(new SceneClock.Flash(t, 9, roll(15), 1, 0, 1.5)), CINEMA);
+            assertEquals(0, w.ears() + w.cutOff(), 0);
+        }
     }
 }

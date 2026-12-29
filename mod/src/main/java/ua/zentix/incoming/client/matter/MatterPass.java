@@ -60,6 +60,9 @@ public final class MatterPass {
     /** {@link Matter#describe} (the bench reads it once a second). */
     public static String describe() { return MatterGame.MATTER.describe(); }
 
+    /** {@link Matter#drawn}. */
+    public static void drawn() { MatterGame.MATTER.drawn(); }
+
     public static boolean wants() { return MatterGame.MATTER.wants(); }
 
     /**

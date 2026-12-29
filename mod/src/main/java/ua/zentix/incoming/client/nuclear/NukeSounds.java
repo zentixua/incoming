@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.base.api.sound.Outdoor;
@@ -491,6 +492,7 @@ public final class NukeSounds {
             // the voices and the echoes themselves follow the place: who walks out of a mine hears the wave outside
             float in = (float) (v * WaveInside.open(ear));
             heard = in;
+            if (Trace.on()) Trace.write("nuclear.wave.ear", ear, pa / 1000, in, "kPa, volume: #%d, %.2f s after the burst, due %.2f, wind %.0f m/s%s", d.id(), a.ticks(0) / 20, d.arrivalTicks(dist) / 20, windPeak, v < AUDIBLE ? ", too faint to play" : "");
             boolean dense = WaveCrowd.dense();
             WaveCrowd.add(in);
             double km = dist / 1000, back = FrontLaw.back(psi), phase = phaseTicks / 20;
@@ -558,6 +560,7 @@ public final class NukeSounds {
             double open = WaveInside.open(p.clientLevel, body);
             ShockAtBody shock = d.shock(body, open);
             bodyPsi = open * d.psi(body);
+            if (Trace.on()) Trace.write("nuclear.wave.body", body, shock.pressurePa() / 1000, open, "kPa, share of it that comes in: #%d, %.2f s after the burst", d.id(), a.ticks(0) / 20);
             CameraShake.tremor(shock, a.ticks(0), d.seed());
             NukeDust.tear(a, body, shock, open);
             sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)), shock);
