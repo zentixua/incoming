@@ -73,6 +73,15 @@ class MatterGridTest {
         for (Brick b : old) assertEquals(b, g.at[b.slot]); g.settle(); assertFalse(g.going(old).isEmpty(), "from the next step on they may go");
     }
 
+    /** New matter that finds no slot takes that of a brick already seen as its parent, or empty, never of one still seen as itself: two to seven a step went so after a blast, and the cloud leapt. */
+    @Test
+    void aBrickSeenAsItselfIsNotTakenForNewMatter() {
+        MatterGrid g = grid(448, 64); for (int i = 0; i < 12; i++) g.make(3, 3 * i, 1, 40); for (int i = 0; g.freeSlots() > 28; i++) g.make(0, 4 * i, 8, 0); g.settle();
+        List<Brick> even = List.copyOf(g.levels.get(3)).stream().filter(b -> b.z == 40).toList(); for (Brick b : even) { b.idle = 0; b.smooth = 9; b.grain = 4; }
+        g.spare(even); assertNull(g.make(0, 1, 8, 0)); for (Brick b : even) assertEquals(b, g.at[b.slot], "still seen as itself");
+        for (Brick b : even) b.grain = Brick.PARENT; g.spare(even); assertNotNull(g.make(0, 1, 8, 0)); assertTrue(even.stream().anyMatch(b -> g.at[b.slot] != b), "seen as its parent it goes");
+    }
+
     /** Old bricks told to go that finer ones beside hold are no bricks to come: counted so, the old cloud was left as fine as it was for two seconds, and the strike's cells grew for it. */
     @Test
     void whatIsHeldFromBesideIsNotCountedAsGoing() {

@@ -130,7 +130,8 @@ final class MatterGrid {
             boolean gave = false;
             for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
                 Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && (s.smooth <= 0 || s.level == deep - 1)) continue;       // gone, or matter came since
-                if (loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
+                // one with matter is seen as its parent first, short as the slots are: dropped before, a piece of the cloud changed its face at once
+                if ((s.idle > 0 || s.grain == Brick.PARENT) && loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
             }
             b = make_(level, x, y, z);
             if (b != null || refused == before || !gave || tries == deep) return b;
