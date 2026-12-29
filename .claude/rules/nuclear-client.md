@@ -158,14 +158,16 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 ## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
 - Every effect of a flash on the player (lids, arm, deafness, roar, haze) reads `NukeMoment`, never a time or a distance of its own. Mobs' answer (`nuclear.md`, "Mob panic") has a
   wave of its own at each mob: it reads what `NukeMoment` is made of, `Active.ticks` and `Detonation.arrivalTicks` (`FrightTest` holds the two together):
-  - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.7 a slit), `glare` (the eyes still overwhelmed: overexposed and golden), `armUp` (it hides the ball), `armHeld` (how far the arm may go), `letGo`, `gone` (s from the flash: it begins to come down, it is out of the picture), `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
-    a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
-  - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
+  - `weights()`: `Weights` now, 0..1 and without jumps (each weight: its javadoc); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it, the arm
+    and the lids free the view at it. No scene: `Weights.QUIET`.
+  - `lead()`: the `Moment` the eyes are at (null: none), `all()` each.
 - `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
-  which `FrontMeeting` judges. A second flash is weaker for minutes; a salvo is one row.
-- Taken once a frame from the light sampled for the camera (`NukeLight.camera`): no ray of its own; a tick reads the last frame's. Nothing is made while there is no nuke.
-- The style's switches are plain settings: `IncomingConfig.CLIENT.flashDeafness.get()` and the like (`settings.md`). The task that brings an effect turns the last word of its
-  `part(…, false)` in `IncomingConfig` to `true`: the screens show it from then on.
+  which `FrontMeeting` judges. A flash within a salvo is weaker (`REMEMBERED`), from half a minute after the last on it is whole; a salvo is one row.
+- **A flash takes a person once** (`moment/Struck`, one decision for blow, ring, deafness, lids): the ears with the white, and nothing rings louder than that blow; the
+  eyes from when the light stands before them (`since`), done with everybody's at `reveal`. The light is `FlashLight.Person`, not the picture's: under the open sky no hill or house takes any
+  of it (`FlashLight.finds`; any hill hides a young ground ball), a closed room or a mine all.
+- One INFO line `Flash <id>: …` when a scene is over (`FlashLog`): ask it first when a player tells of a strike.
+- Taken once a frame from the light sampled for the camera (`NukeLight.camera`): no ray of its own; a tick reads the last frame's.
 - Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
 
 ## Players shield their eyes (`EyeShield*`)
@@ -177,6 +179,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `EyeShield` is who makes it, `EyeShields` the state per player, which arm and take, and what interrupts it; `EyeShieldHand` the own arm with the held item, turned after the ball's
   place on the screen; `EyeLids` the lids (over the hand) and the glare (under it, `AFTER_LEVEL`);
   `EyeShieldBody` and `EyeShieldPose` the body. Each client decides for every player it draws, no packet. It only looks: no input is held back.
+  An arm may begin late (hands busy, turned round) while there is time before `letGo`.
 - Under a shader pack `EyeShieldHand.draw` only remembers the arm; `late` draws it in `AFTER_LEVEL`, after the pack's picture and our glare, by the game's own light and shaders: the
   same arm under any pack. Inside the pack's hand pass it is lit by the pack's sun, black against the ball. The game's own hand stays the pack's.
 - One take for every flash while you look at it: `fx 'moment take <n>'` (1, 7, 13, 19 the main arm; 0, 6 the other; -1 any).
