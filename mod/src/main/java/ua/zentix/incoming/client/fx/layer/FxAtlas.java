@@ -80,7 +80,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private static final List<Slot> SLOTS = new ArrayList<>();
     private static final Sprite[] FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
-    private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
+    private static final Sprite VEIL, RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
     /**
      * Flame frames ({@code fx/particle/flame_00…31}, {@value #FLAME_SIZE}² — {@code tools/bake_fx} flame-vdb: consecutive frames of a
      * steady fire, JangaFX "Small Campfire", CC0), a loop played at the simulation's own rate ({@code flame.json} "fps"), with their
@@ -120,8 +120,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     static {
-        // row 0 and the first eight cells of row 1 are free
+        // row 0 but its first cell, and the first eight cells of row 1, are free
         int x = 8 * CELL;
+        VEIL = slot("fx/particle/veil", 0, 0, CELL, CELL);
         FLASH = slot("fx/particle/flash", x, CELL, CELL, CELL);
         GLOW = slot("far/glow", x + CELL, CELL, CELL, CELL);
         DISC = slot("far/disc", x + 2 * CELL, CELL, 32, 32);
@@ -202,6 +203,11 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Charred paper scrap. */
     public static Sprite paper() {
         return PAPER;
+    }
+
+    /** Wisp of fine dust. */
+    public static Sprite veil() {
+        return VEIL;
     }
 
     public static Sprite flash() {

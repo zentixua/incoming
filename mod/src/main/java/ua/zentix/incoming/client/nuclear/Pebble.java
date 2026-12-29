@@ -16,7 +16,7 @@ import java.util.function.DoubleSupplier;
  */
 final class Pebble extends TerrainParticle {
     /** Highest hop, blocks (presentation: a grain on ground that reaches its own weight barely leaves it; seen from a man's height it must). */
-    private static final double HIGH = .07;
+    private static final double HIGH = .11;
     /** Gravity, blocks a tick². */
     private static final double G = 9.81 / 400;
     /** It lies so long after the last hop, ticks, and shrinks away for so long. */

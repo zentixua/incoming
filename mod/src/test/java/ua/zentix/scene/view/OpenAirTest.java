@@ -150,4 +150,14 @@ class OpenAirTest {
         byte[] bytes = layer.getData();
         for (int i = 0; i < 4096; i++) assertEquals(layer.get(i & 15, i >> 8, i >> 4 & 15), OpenAir.nibble(bytes, i));
     }
+
+    /** A flash asks for the window first: what lies wholly under the land is no open air while it waits to be read, or the ball lights the rock of a mine. */
+    @Test
+    void whatLiesUnderTheLandWaitsShut() {
+        assertTrue(OpenAir.under(64, 2), "blocks 32 to 47 under a surface at 64");
+        assertTrue(OpenAir.under(64, 3), "48 to 63");
+        assertFalse(OpenAir.under(63, 3), "the surface lies in it");
+        assertFalse(OpenAir.under(64, 4), "the sky begins in it");
+        assertTrue(OpenAir.under(-17, -3), "under a low land");
+    }
 }

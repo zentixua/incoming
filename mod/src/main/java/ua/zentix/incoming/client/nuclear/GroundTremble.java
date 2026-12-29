@@ -5,7 +5,6 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -18,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.CameraShake;
+import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.GroundTremor;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -49,14 +49,14 @@ public final class GroundTremble {
     /** Ceilings are looked for so far round the eye, blocks. */
     private static final double ROOM = 9;
     /** Places looked at each tick for a crumb, a drop. */
-    private static final int LOOKS = 48, CRUMBS = 160;
-    /** Trickles at once in a mine and off roofs, grains a tick each gives at full strength, and how far round the eye roof edges are looked for, blocks. */
-    private static final int LEAKS = 34, EDGES = 80;
+    private static final int LOOKS = 48, CRUMBS = 40;
+    /** Cracks in a mine and edges of roofs that let go, how often a rested one does at full strength (share of ticks), and how far round the eye roof edges are looked for, blocks. */
+    private static final int LEAKS = 34, EDGES = 48;
     private static final int EAVES = 13, ROWS = 3;
-    private static final double TRICKLE = 14, TRICKLE_MINE = 7;
+    private static final double OFTEN = .7, OFTEN_MINE = .5;
     /** Pebbles in all and how far round the feet, blocks. */
-    private static final int PEBBLES = 110;
-    private static final double STONES = 5;
+    private static final int PEBBLES = 240;
+    private static final double STONES = 4.4;
 
     private final ClientNuclear.Active a;
     private final RandomSource random;
@@ -126,7 +126,7 @@ public final class GroundTremble {
         // of several bursts at once the one that shakes most is seen
         for (ClientNuclear.Active o : ClientNuclear.detonations())
             if (o != a && o.tremble.now != null && Math.max(o.tremble.now.first, o.tremble.now.wave) > Math.max(first, wave)) return;
-        trickle(mine, shaking);
+        trickle(level, mine, shaking, last < g.firstAt() || last < g.frontAt() && t >= g.frontAt());
         if (mine) crumbs(level, eye, shaking);
         else drops(level, feet, Math.max(first, wave));
         hop = g.hop(t);
@@ -185,7 +185,22 @@ public final class GroundTremble {
     }
 
     /** Where a thin trickle runs: under a ceiling's crack, off an edge of a roof or a ledge; how much of it. */
-    private record Leak(double x, double y, double z, BlockState of, double share) {}
+    private static final class Leak {
+        final double x, y, z, share;
+        final BlockState of;
+        final BlockPos at;
+        /** Ticks until it may let go again. */
+        int rest;
+
+        Leak(double x, double y, double z, BlockState of, BlockPos at, double share) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.of = of;
+            this.at = at;
+            this.share = share;
+        }
+    }
 
     private final List<Leak> leaks = new ArrayList<>();
     @Nullable private Vec3 leaksAt;
@@ -209,14 +224,58 @@ public final class GroundTremble {
         }
     }
 
-    /** Dust runs from the same places as long as the ground shakes: a trickle, not a shower. */
-    private void trickle(boolean mine, double shaking) {
+    /**
+     * Pinches of grit out of the cracks and off the eaves, now here, now there, each with a wisp of dust behind it; {@code push}: the ground is struck at this
+     * moment, and most of them let go at once.
+     */
+    private void trickle(ClientLevel level, boolean mine, double shaking, boolean push) {
         if (shaking <= 0) return;
         for (Leak l : leaks) {
-            double grains = (mine ? TRICKLE_MINE : TRICKLE) * shaking * l.share;
-            for (int i = (int) grains + (random.nextDouble() < grains - (int) grains ? 1 : 0); i > 0; i--)
-                grain(ParticleTypes.FALLING_DUST, mine ? .3 : .5, l.of, l.x + .05 * random.nextGaussian(), l.y - .3 * random.nextDouble(), l.z + .05 * random.nextGaussian());
+            if (push) l.rest = random.nextDouble() < (mine ? .8 : .5) * l.share ? random.nextInt(5) : Math.max(l.rest, 10);
+            else if (--l.rest > 0 || random.nextDouble() >= (mine ? OFTEN_MINE : OFTEN) * shaking * l.share) continue;
+            if (l.rest > 0) continue;
+            l.rest = 8 + random.nextInt(24);
+            pinch(level, l, mine, shaking);
         }
+    }
+
+    /** What one crack lets go at once. */
+    private void pinch(ClientLevel level, Leak l, boolean mine, double shaking) {
+        double some = Fx.density(new Vec3(l.x, l.y, l.z));
+        int n = (int) Math.round(some * (mine ? 13 + 26 * shaking * l.share + random.nextInt(8) : 6 + random.nextInt(7)));
+        for (int k = 0; k < n; k++) grit(level, l.of, l.at, l.x + .09 * random.nextGaussian(), l.y, l.z + .09 * random.nextGaussian());
+        // what lies on a roof goes with the wind that is; no wind comes down a mine
+        float big = .24f + .14f * random.nextFloat();
+        Fx.veil(dust(l.of, level, l.at)).size(big, 2.6f * big).life(45 + random.nextInt(35)).alpha((mine ? .2f : .17f) * (.6f + .4f * random.nextFloat())).wind(mine ? 0 : .5f)
+                .vel(0, -.07, 0).spawn(level, l.x, l.y - .7 * big, l.z);
+    }
+
+    /** Colour of a block's dust: a third its own on a map, the rest grey. Of its full colour brown dust by a torch looked like embers. */
+    private static int dust(BlockState s, ClientLevel level, BlockPos at) {
+        int c = s.getMapColor(level, at).col, out = 0;
+        for (int shift = 0; shift <= 16; shift += 8) out |= (int) (.35 * (c >> shift & 255) + .65 * 160) << shift;
+        return out;
+    }
+
+    /** A crumb of that block lets go at the place. */
+    private void grit(ClientLevel level, BlockState of, BlockPos at, double x, double y, double z) {
+        // right before the eye a grain is a sheet of squares
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        if (Math.hypot(x - eye.x, z - eye.z) < CLOSE) return;
+        Minecraft.getInstance().particleEngine.add(new Grit(level, x, y, z, Pebble.of(of), at, floor(level, x, y, z)));
+    }
+
+    /** Height of the first thing under a place that a crumb falls on. */
+    private static double floor(ClientLevel level, double x, double y, double z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(Mth.floor(x), Mth.floor(y - .02), Mth.floor(z));
+        for (int i = 0; i < 24; i++, m.move(0, -1, 0)) {
+            BlockState s = block(level, m);
+            if (s == null) break;
+            if (!s.getFluidState().isEmpty()) return m.getY();
+            var shape = s.getCollisionShape(level, m);
+            if (!shape.isEmpty() && m.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) < y) return m.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+        }
+        return y - 24;
     }
 
     @Nullable
@@ -225,7 +284,7 @@ public final class GroundTremble {
         if (c == null) return null;
         BlockState s = level.getBlockState(c);
         if (random.nextDouble() >= looseness(s)) return null;
-        return new Leak(c.getX() + random.nextDouble(), c.getY() - .05, c.getZ() + random.nextDouble(), s, .4 + .6 * random.nextDouble());
+        return new Leak(c.getX() + random.nextDouble(), c.getY() - .05, c.getZ() + random.nextDouble(), s, c, .4 + .6 * random.nextDouble());
     }
 
     /** Edges of roofs, eaves and ledges near the eye in the columns {@code dx} east of it, some of them where there are many. */
@@ -257,7 +316,7 @@ public final class GroundTremble {
         var side = net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(random);
         for (int i = 0; !free(level, m.relative(side)) || !free(level, m.relative(side).below()); side = side.getClockWise()) if (++i == 4) return null;
         double along = random.nextDouble() - .5;
-        return new Leak(m.getX() + .5 + .54 * side.getStepX() + along * side.getStepZ(), m.getY() + (free(level, m.below()) ? 0 : .95), m.getZ() + .5 + .54 * side.getStepZ() + along * side.getStepX(), s,
+        return new Leak(m.getX() + .5 + .54 * side.getStepX() + along * side.getStepZ(), m.getY() + (free(level, m.below()) ? 0 : .95), m.getZ() + .5 + .54 * side.getStepZ() + along * side.getStepX(), s, m.immutable(),
                 .3 + .7 * random.nextDouble());
     }
 
@@ -279,7 +338,7 @@ public final class GroundTremble {
     /** Tiny pebbles of the ground round the feet begin to hop; they were lying there unseen. */
     private void pebbles(ClientLevel level, Vec3 feet, double hz) {
         if (Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL) return;
-        for (int i = 0; i < 12 && pebbles < PEBBLES; i++) {
+        for (int i = 0; i < 24 && pebbles < PEBBLES; i++) {
             double r = STONES * Math.sqrt(random.nextDouble()), turn = random.nextDouble() * Mth.TWO_PI, x = feet.x + r * Math.cos(turn), z = feet.z + r * Math.sin(turn);
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(Mth.floor(x), Mth.floor(feet.y + 1), Mth.floor(z));
             if (!free(level, m)) continue;
@@ -294,31 +353,16 @@ public final class GroundTremble {
         }
     }
 
-    /** One of the game's own grains of that block, at {@code least} of the size it makes them and a little over: a trickle, not flakes. */
-    private void grain(net.minecraft.core.particles.ParticleType<BlockParticleOption> kind, double least, BlockState of, double x, double y, double z) {
-        // the game's own setting, which its engine asks only on another way in
-        var some = Minecraft.getInstance().options.particles().get();
-        if (some == ParticleStatus.MINIMAL || some == ParticleStatus.DECREASED && random.nextInt(3) == 0) return;
-        // right before the eye a grain is a sheet of squares
-        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        if (Math.hypot(x - eye.x, z - eye.z) < CLOSE) return;
-        var p = Minecraft.getInstance().particleEngine.createParticle(new BlockParticleOption(kind, of), x, y, z, 0, 0, 0);
-        if (p == null) return;
-        p.scale((float) (least + .35 * random.nextDouble() * random.nextDouble()));
-        // grit falls at a metre or two a second; the game's dust starts from rest and would hang at the edge
-        p.setParticleSpeed(0, -.04 - .06 * random.nextDouble(), 0);
-    }
-
-    /** Crumbs and dust of the very blocks overhead. */
+    /** A crumb here and there of the very blocks overhead. */
     private void crumbs(ClientLevel level, Vec3 eye, double shaking) {
+        if (Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL) return;
         for (int i = 0; i < CRUMBS; i++) {
             BlockPos c = ceiling(level, eye);
             if (c == null) continue;
             BlockState s = level.getBlockState(c);
             double chance = shaking * looseness(s);
             if (random.nextDouble() >= chance) continue;
-            double x = c.getX() + random.nextDouble(), y = c.getY() - .05, z = c.getZ() + random.nextDouble();
-            grain(random.nextInt(3) == 0 ? ParticleTypes.BLOCK : ParticleTypes.FALLING_DUST, .3, s, x, y, z);
+            grit(level, s, c, c.getX() + random.nextDouble(), c.getY() - .02, c.getZ() + random.nextDouble());
         }
     }
 

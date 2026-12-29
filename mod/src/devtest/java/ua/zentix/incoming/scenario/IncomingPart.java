@@ -851,8 +851,6 @@ final class IncomingPart implements SandboxPart {
         }
         if (dug == 10) box.placeCamera();
         Minecraft mc = Minecraft.getInstance();
-        // the window of open air is read here ahead: first asked for at a flash, it takes some thirty frames, and what is not read yet counts as outdoors: rock lit by the ball (known fault)
-        if (dug > 60) ua.zentix.scene.view.OpenAir.update(mc.level, mc.gameRenderer.getMainCamera().getPosition());
         return dug > 160 && mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())) == 0;
     }
 
@@ -870,12 +868,12 @@ final class IncomingPart implements SandboxPart {
                 "fill %d %d %d %d %d %d minecraft:stone".formatted(x + 9, y + 3, z - 12, x + 10, y + 3, z - 3))) console(server, set);
     }
 
-    /** Patches of gravel and earth in the rock where the gallery's ceiling will be, 16 blocks under the point. */
+    /** Patches of earth, and of gravel at the far end, in the rock where the gallery's ceiling will be, 16 blocks under the point. Under gravel the game's own pale flakes fall all the time. */
     private static void roofMine(MinecraftServer server, BlockPos o) {
         int x = o.getX(), y = o.getY() - 16, z = o.getZ();
-        for (String fill : List.of("fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 2, y, z - 4, x + 1, y, z - 1),
-                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x, y, z + 3, x + 2, y, z + 5),
-                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x - 2, y, z - 10, x, y, z - 8))) console(server, fill);
+        for (String fill : List.of("fill %d %d %d %d %d %d minecraft:coarse_dirt".formatted(x - 2, y, z - 4, x + 1, y, z - 1),
+                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x, y, z + 3, x + 2, y, z + 5),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 2, y, z - 10, x, y, z - 8))) console(server, fill);
     }
 
     /** A gallery under the point, its floor twenty blocks down, with torches and a lantern on a chain. It is dug without telling the gravel over it, as a cave lies under gravel. */
