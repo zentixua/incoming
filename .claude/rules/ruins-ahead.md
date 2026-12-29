@@ -25,7 +25,8 @@ paths:
   - **Late news.** The server goes on with a chunk until its wave is there (flash, lamps of the blackout) and may hold a whole one back, so houses can arrive after the client's blow. `RuinsAhead.late`
     and `backAgain` take them out before anything is compared or drawn; else they stood again among their own rubble. The ruins themselves may be owed for many seconds over a slow line (`ChunkLine`), or never come (a claim): no time tells,
     so the client asks (`C2S.ChunksAsked`) and shows the houses only when the server has nothing more on its way for that chunk (`ChunkDelivery.standing`, `S2C.ChunksStand`). Lab: `falls late` forces the order, `slow` holds the ruins
-    back 12 s on top, `forget` starts the renderer anew in the middle. What is sent ahead follows the player's line too (`ChunkLine.carry`).
+    back 12 s on top, `forget` starts the renderer anew in the middle; `falls claim`, `falls late watch`, `falls walls`: houses on a claim stand again. What the client took out by itself is asked for too (`lost`) and
+    comes whole. What is sent ahead follows each player's own line (`ChunkLine.carry`, `FarAhead.Missed`).
   - The colours a chunk gets with its ruins are the twin's. With those it had before the flash every section with grass or leaves was "repainted", and nothing built ahead was shown there.
   - Charred faces are part of a section's mesh: with the flash's marks what they touch is built again (`marked`). The clean one stays in the store till then: a house that stands on for want of a
     picture is worse than a clean wall. Of two builds the one begun later wins (`Source.order`).

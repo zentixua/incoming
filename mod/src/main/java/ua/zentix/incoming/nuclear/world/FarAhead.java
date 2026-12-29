@@ -22,7 +22,10 @@ import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -46,6 +49,7 @@ final class FarAhead {
     private final int strike;
     private final AheadRest rest;
     private final LongOpenHashSet asked = new LongOpenHashSet();
+    private final Missed missed = new Missed();
     private final LongArrayList todo = new LongArrayList();
     private final AtomicInteger reading = new AtomicInteger();
     private DiskShots.Format format;
@@ -74,11 +78,13 @@ final class FarAhead {
         var dimension = level.dimension().location();
         var of = AheadChunks.of(strike, d, when);
         int copies = 0;
-        // a slow line sets the pace: what waits in it would hold up the game's own packets
-        while (!todo.isEmpty() && reading.get() < READS && eyes.stream().allMatch(FarAhead::free) && (copies == 0 || copies < COPIES && clock.canStart())) {
+        // a line sets the pace of its player: what waits in it would hold up the game's own packets
+        while (!todo.isEmpty() && reading.get() < READS && eyes.stream().anyMatch(FarAhead::free) && (copies == 0 || copies < COPIES && clock.canStart())) {
             long key = todo.popLong();
             RuinPlan plan = plans.get(key);
-            if (plan == null || had(key)) continue;
+            if (plan == null || had(key, eyes)) continue;
+            // the others have it already
+            boolean again = asked.contains(key) && !rest.left.contains(key);
             ChunkPos at = new ChunkPos(key);
             LevelChunk held = standing(level, key);
             asked.add(key);
@@ -97,7 +103,7 @@ final class FarAhead {
                 var packet = new S2C.RuinAhead(of, -1, true, dimension, at.x, at.z, blocks, S2C.RuinAhead.Coming.NONE);
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
-                        if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {
+                        if (missed.gets(p.getUUID(), key, again, AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key), free(p))) {
                             ChunkLine.carry(p, rest.tell(p, packet, AheadRest.high(plan)));
                             VoxyLods.gave(p, key, blocks);
                         }
@@ -118,12 +124,42 @@ final class FarAhead {
     void undo(ServerLevel level) {
         for (long chunk : asked) DhUpdates.mark(level, new ChunkPos(chunk), level.getGameTime());
         asked.clear();
+        missed.clear();
         todo.clear();
     }
 
-    /** It went to everybody who needs it; one that a player held since then and left behind, where only its near ruins came, goes once more. */
-    private boolean had(long chunk) {
-        return asked.contains(chunk) && !rest.left.contains(chunk);
+    /** It went to everybody who needs it, but for those whose line is still full; one that a player held since then and left behind, where only its near ruins came, goes once more. */
+    private boolean had(long chunk, List<ServerPlayer> eyes) {
+        if (!asked.contains(chunk)) return false;
+        if (rest.left.contains(chunk)) return false;
+        for (ServerPlayer p : eyes) if (missed.waits(p.getUUID(), chunk) && free(p)) return false;
+        return true;
+    }
+
+    /** By player: chunks that went to the others while their line was full. */
+    static final class Missed {
+        private final Map<UUID, LongOpenHashSet> of = new HashMap<>();
+
+        boolean waits(UUID player, long chunk) {
+            LongOpenHashSet owed = of.get(player);
+            return owed != null && owed.contains(chunk);
+        }
+
+        /** Whether the player is sent the chunk now: not {@code again} what they have, nor into a full line, that is made up for later. */
+        boolean gets(UUID player, long chunk, boolean again, boolean needs, boolean free) {
+            if (again && !waits(player, chunk)) return false;
+            if (needs && !free) {
+                of.computeIfAbsent(player, k -> new LongOpenHashSet()).add(chunk);
+                return false;
+            }
+            LongOpenHashSet owed = of.get(player);
+            if (owed != null) owed.remove(chunk);
+            return needs;
+        }
+
+        void clear() {
+            of.clear();
+        }
     }
 
     /** Players may already see this chunk ruined from afar. */
@@ -145,7 +181,7 @@ final class FarAhead {
         int planned = askedPlans;
         for (Long2ObjectMap.Entry<RuinPlan> e : plans.long2ObjectEntrySet()) {
             long key = e.getLongKey();
-            if (had(key)) continue;
+            if (had(key, eyes)) continue;
             int lowered = e.getValue().lowered();
             high += lowered + 1;
             planned++;

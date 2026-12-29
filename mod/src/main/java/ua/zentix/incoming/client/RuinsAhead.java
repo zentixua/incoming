@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client;
 
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -159,17 +158,19 @@ public final class RuinsAhead {
         }
     }
 
-    /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since. Whether it holds is asked of the server from the tick {@code from} on, or once {@code owed}: nobody waits for its ruins here any more. */
+    /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since; without the {@code chunk}, the client took the houses out of its own ({@link #lost}) and has it no more. Whether it holds is asked of the server from the tick {@code from} on, or once {@code owed}: nobody waits for its ruins here any more. */
     private static final class Said {
         final ClientLevel level;
-        final ClientboundLevelChunkWithLightPacket chunk;
+        final @Nullable ClientboundLevelChunkWithLightPacket chunk;
         final Map<BlockPos, BlockState> since = new LinkedHashMap<>();
         final long from;
+        final int strike;
         boolean owed;
         /** The tick at which it was asked last. */
         long asked = Long.MIN_VALUE;
 
-        Said(ClientLevel level, ClientboundLevelChunkWithLightPacket chunk, long from) {
+        Said(ClientLevel level, @Nullable ClientboundLevelChunkWithLightPacket chunk, long from, int strike) {
+            this.strike = strike;
             this.level = level;
             this.chunk = chunk;
             this.from = from;
@@ -823,7 +824,7 @@ public final class RuinsAhead {
         anew(chunk.getPos());
         Twin t = twin(chunk.getPos().x, chunk.getPos().z);
         if (t == null || packet == null || t.stage == STANDS || t.arrived || t.kept || world == null || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
-        HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + LONG + 1));
+        HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + LONG + 1, t.strike));
         if (t.stage == BARE) fell(chunk.getSections(), t.chunk.getSections(), t.gone);
         else for (int i = 0; i < t.sections.length; i++) {
             LevelChunkSection then = t.chunk.getSection(i);
@@ -842,23 +843,30 @@ public final class RuinsAhead {
     /** The server told of one block, be it what stands there already. */
     public static void told(BlockPos pos, BlockState state) {
         Said said = HIDDEN.isEmpty() ? null : HIDDEN.get(ChunkPos.asLong(pos));
-        if (said == null) return;
+        if (said == null || said.chunk == null) return;
         said.since.remove(pos);
         said.since.put(pos.immutable(), state);
+    }
+
+    /** The client has just changed its chunk by itself, before the server did; that it ever will is not sure. */
+    private static void lost(Twin t) {
+        long key = t.chunk.getPos().toLong();
+        if (world != null && !t.arrived && !t.kept && !HIDDEN.containsKey(key)) HIDDEN.put(key, new Said(world, null, t.due + LONG + 1, t.strike));
     }
 
     /** No ruins came for these, as on a claim, or not yet, or nobody waits for them any more. */
     private static void ask(ClientLevel level) {
         HIDDEN.values().removeIf(said -> said.level != level);
         long now = level.getGameTime();
-        LongArrayList all = new LongArrayList();
+        List<Long> hidden = new ArrayList<>(), lost = new ArrayList<>();
         for (var e : HIDDEN.long2ObjectEntrySet()) {
             Said said = e.getValue();
-            if (all.size() >= C2S.ChunksAsked.MAX || !asks(now, said.from, said.owed, said.asked)) continue;
+            if (hidden.size() + lost.size() >= C2S.ChunksAsked.MAX) break;
+            if (!asks(now, said.from, said.owed, said.asked)) continue;
             said.asked = now;
-            all.add(e.getLongKey());
+            (said.chunk == null ? lost : hidden).add(e.getLongKey());
         }
-        if (!all.isEmpty() && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new C2S.ChunksAsked(all.toLongArray()));
+        if (hidden.size() + lost.size() > 0 && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new C2S.ChunksAsked(hidden, lost));
     }
 
     static boolean asks(long now, long from, boolean owed, long asked) {
@@ -871,10 +879,12 @@ public final class RuinsAhead {
         var from = Minecraft.getInstance().getConnection();
         for (long key : chunks) {
             // meanwhile it came anew, or left
+            Twin t = twin(ChunkPos.getX(key), ChunkPos.getZ(key));
             Said said = HIDDEN.remove(key);
-            if (said == null || said.level != level || from == null || level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
-            Twin t = twin(said.chunk.getX(), said.chunk.getZ());
-            if (t != null) t.kept = true;
+            if (said == null) continue;
+            // what comes next is not to be hidden either
+            if (t != null && said.strike == t.strike) t.kept = true;
+            if (said.chunk == null || said.level != level || from == null || level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
             from.handleLevelChunkWithLight(said.chunk);
             said.since.forEach((pos, state) -> level.setServerVerifiedBlockState(pos, state, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE));
         }
@@ -929,6 +939,7 @@ public final class RuinsAhead {
         for (boolean s : t.split) two |= s;
         if (!two) return false;
         t.stage = BARE;
+        lost(t);
         // hundreds of chunks go within a second: made ready, unless something changed since; its ruins may be here already
         if (!t.arrived && !t.stale && !t.making && t.own != null) {
             for (int i = 0; i < t.own.length; i++) if (t.own[i] != null) live.getSections()[i] = t.own[i];
@@ -947,6 +958,7 @@ public final class RuinsAhead {
     private static void whole(Twin t) {
         int was = t.stage;
         t.stage = WHOLE;
+        lost(t);
         java.util.Arrays.fill(t.real, true);
         LevelChunk live = world == null ? null : live(world, t);
         if (live == null) return;

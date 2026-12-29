@@ -6,6 +6,7 @@ import ua.zentix.incoming.net.C2S;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.PacketDistributor;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -453,11 +454,22 @@ public final class ChunkDelivery {
         return any;
     }
 
-    /** The client asks of chunks that stand as before the wave: the answer goes after all that was sent to them before. */
+    /** The client asks of chunks no ruins came for. The answer goes after all that was sent to them before; of what it has lost the chunk itself follows, when the line takes it. */
     public static void asked(C2S.ChunksAsked packet, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) return;
-        long[] stand = standing(level, p, packet.chunks());
-        if (stand.length > 0) PacketDistributor.sendToPlayer(p, new S2C.ChunksStand(stand));
+        if (context.player() instanceof ServerPlayer p) asked(p, packet);
+    }
+
+    static void asked(ServerPlayer p, C2S.ChunksAsked packet) {
+        if (!(p.level() instanceof ServerLevel level)) return;
+        long[] hidden = standing(level, p, packet.hidden().stream().mapToLong(Long::longValue).toArray()), lost = standing(level, p, packet.lost().stream().mapToLong(Long::longValue).toArray());
+        if (hidden.length + lost.length == 0) return;
+        PacketDistributor.sendToPlayer(p, new S2C.ChunksStand(java.util.stream.LongStream.concat(java.util.Arrays.stream(hidden), java.util.Arrays.stream(lost)).limit(C2S.ChunksAsked.MAX).toArray()));
+        if (lost.length > 0) get(level).owed.computeIfAbsent(p.getUUID(), k -> new LongLinkedOpenHashSet()).addAll(new LongArrayList(lost));
+    }
+
+    /** GameTest only: the client asks for this chunk anew. */
+    public static void lost(ServerPlayer p, ChunkPos chunk) {
+        asked(p, new C2S.ChunksAsked(List.of(), List.of(chunk.toLong())));
     }
 
     /** Those of which the player has got the last word: no ruins are to be written, nothing waits for its light, for the others' budget or for the player's line. */

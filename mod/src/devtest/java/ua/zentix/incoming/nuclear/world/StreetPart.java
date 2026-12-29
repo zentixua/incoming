@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|glass|late|sheer <n>|city|shake} ({@code blue}: stained windows in the streets built from now on; {@code glass}: four kinds of them, house by house), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|glass|late|claim|walls|sheer <n>|city|shake} ({@code blue}: stained windows in the streets built from now on; {@code glass}: four kinds of them, house by house), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -142,7 +142,8 @@ final class StreetPart implements SandboxPart {
     private record Stood(net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket whole, java.util.Map<BlockPos, BlockState> walls) {}
 
     private static final java.util.Map<ChunkPos, Stood> LATE = new java.util.concurrent.ConcurrentHashMap<>();
-    private static boolean listens, forget;
+    private static boolean listens, forget, claims, claim;
+    private static final java.util.Map<BlockPos, BlockState> STOOD = new java.util.concurrent.ConcurrentHashMap<>();
     /** {@code falls late slow}: ticks since the first of them was given, −1: not wanted; most houses that stood again in one tick. */
     private static int slow = -1, stood;
     private static int look;
@@ -291,6 +292,7 @@ final class StreetPart implements SandboxPart {
                         listens = true;
                         LATE.clear();
                         SAID.clear();
+                        STOOD.clear();
                         // falls late forget: the renderer begins anew in the middle; the ruins are still to come, so the houses must not stand again
                         forget = c.args().contains("forget");
                         slow = c.args().contains("slow") ? 0 : -1;
@@ -308,9 +310,31 @@ final class StreetPart implements SandboxPart {
                                     BlockPos p = new BlockPos(chunk.getPos().getBlockX(i & 15), y, chunk.getPos().getBlockZ(i >> 4));
                                     if (chunk.getBlockState(p).isSolidRender(level, p)) walls.put(p, chunk.getBlockState(p));
                                 }
-                                LATE.put(chunk.getPos(), new Stood(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null), walls));
+                                STOOD.putAll(walls);
+                                if (!c.args().contains("watch")) LATE.put(chunk.getPos(), new Stood(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null), walls));
                             }
                             Incoming.LOG.info("STREET late: {} chunks remembered", LATE.size());
+                        });
+                    }
+                    // all land is somebody's, and no strike may change it: every house must stand again on the client's screen too
+                    case "claim" -> {
+                        if (!claims) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) -> { if (claim) e.getAffectedBlocks().clear(); });
+                        claims = true;
+                        claim ^= true;
+                    }
+                    // of the blocks of walls remembered by "late", how many stand
+                    case "walls" -> {
+                        var mc = Minecraft.getInstance();
+                        int all = 0, up = 0;
+                        for (var one : STOOD.entrySet()) {
+                            all++;
+                            if (mc.level.getBlockState(one.getKey()) == one.getValue()) up++;
+                        }
+                        int shown = up, of = all;
+                        mc.getSingleplayerServer().execute(() -> {
+                            ServerLevel level = mc.getSingleplayerServer().overworld();
+                            long there = STOOD.entrySet().stream().filter(w -> level.getBlockState(w.getKey()) == w.getValue()).count();
+                            Incoming.LOG.info("STREET walls: {} of {} blocks stand, on the server {}", shown, of, there);
                         });
                     }
                     case "blue" -> blue ^= true;

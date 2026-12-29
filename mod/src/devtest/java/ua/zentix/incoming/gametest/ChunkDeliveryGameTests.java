@@ -341,6 +341,7 @@ public final class ChunkDeliveryGameTests {
             StrikeGameTests.afterTest(h, () -> ua.zentix.incoming.compat.DhUpdates.testSink(level, null));
         }
         int[] held = {-1};
+        boolean[] lost = {false};
         h.runAfterDelay(80, () -> {
             for (LevelChunk c : chunks) h.assertTrue(count(fast.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1, "the other player waits for the slow one: " + c.getPos());
             held[0] = chunks.stream().mapToInt(c -> count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class)).sum();
@@ -372,6 +373,11 @@ public final class ChunkDeliveryGameTests {
                 h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
                 return;
             }
+            // what the client has lost comes once more
+            if (lost[0]) {
+                h.assertTrue(count(slow.got(chunks.get(1).getPos()), ClientboundLevelChunkWithLightPacket.class) == 2, "a lost chunk is not sent again");
+                return;
+            }
             for (LevelChunk c : chunks) {
                 List<Object> got = slow.got(c.getPos());
                 h.assertTrue(count(got, ClientboundLevelChunkWithLightPacket.class) == 1, "waiting for " + c.getPos());
@@ -384,6 +390,9 @@ public final class ChunkDeliveryGameTests {
             long[] all = chunks.stream().mapToLong(c -> c.getPos().toLong()).toArray();
             h.assertTrue(ChunkDelivery.standing(level, slow.player, all).length == all.length, "all have come, and nothing is said of some");
             h.assertTrue(ChunkDelivery.standing(level, slow.player, new long[] {ChunkPos.asLong(chunks.get(0).getPos().x + 200, 0)}).length == 0, "of a chunk the player does not hold");
+            lost[0] = true;
+            ChunkDelivery.lost(slow.player, chunks.get(1).getPos());
+            h.fail("the lost chunk is asked for");
         });
     }
 

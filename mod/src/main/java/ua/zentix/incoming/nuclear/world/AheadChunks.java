@@ -200,7 +200,7 @@ public final class AheadChunks {
         todo.put(p.getUUID(), queue);
     }
 
-    /** To all who hold the chunk and lack it; false: nothing to copy. */
+    /** To all who hold the chunk and lack it; whose line is full finds it anew later. False: nothing to copy. */
     private boolean send(ServerLevel level, long key, Detonation d, long when, LongFunction<RuinPlan> plans, long now) {
         ChunkPos pos = new ChunkPos(key);
         long due = burst ? ScarQueue.due(d, pos) : -1;
@@ -210,7 +210,7 @@ public final class AheadChunks {
         List<UUID> to = new ArrayList<>();
         for (ServerPlayer p : level.players()) {
             Sent had = sent.get(p.getUUID());
-            if (had == null || had.has(key, plan) || !p.getChunkTrackingView().contains(pos) || p.connection.chunkSender.isPending(key)) continue;
+            if (had == null || had.has(key, plan) || !ChunkLine.free(p) || !p.getChunkTrackingView().contains(pos) || p.connection.chunkSender.isPending(key)) continue;
             had.chunks.put(key, new WeakReference<>(plan));
             to.add(p.getUUID());
         }
