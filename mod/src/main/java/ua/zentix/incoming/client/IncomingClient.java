@@ -131,6 +131,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
@@ -659,6 +660,11 @@ public final class IncomingClient {
         public Vec3 drawnFlight(java.util.UUID id) {
             double[] at = new double[3];
             return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        }
+
+        @Override
+        public float drawnBank(java.util.UUID id) {
+            return ua.zentix.incoming.client.far.FarFlightView.drawnBank(id, 1);
         }
 
         @Override

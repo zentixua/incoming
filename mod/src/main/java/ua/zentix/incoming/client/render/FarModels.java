@@ -184,6 +184,11 @@ public final class FarModels {
         return count;
     }
 
+    /** The model of this size at range d is wider than a tile's perspective takes (60°): it is drawn in the world instead ({@code FarFlightView#near}). */
+    public static boolean tooNear(double size, double d) {
+        return d < 2 * TILE_RADIUS * size;
+    }
+
     /**
      * Add a model to the frame. Camera at origin, model centre (dx, dy, dz), size is its dimension
      * ({@code FarLook.size}), pixel is screen pixel angle, camUp is screen up. out ({@link #OUT} numbers) receives
@@ -195,7 +200,7 @@ public final class FarModels {
                        Vector3f camUp, float[] out) {
         if (shader == null) return false;
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz), h = TILE_RADIUS * size;
-        if (d < 2 * h) return false;
+        if (tooNear(size, d)) return false;
         double fx = dx / d, fy = dy / d, fz = dz / d;
         // Right crosses ray and screen up; up crosses ray and right: tile rotated like the screen.
         double rx = fy * camUp.z() - fz * camUp.y(), ry = fz * camUp.x() - fx * camUp.z(), rz = fx * camUp.y() - fy * camUp.x();
