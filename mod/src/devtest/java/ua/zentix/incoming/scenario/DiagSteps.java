@@ -26,6 +26,8 @@ final class DiagSteps {
                     }
                 }
             }
+            // condensation rings of nuclear bursts drawn (1) or not (0): a pair for their cost
+            case "rings" -> ua.zentix.incoming.client.nuclear.NukeRings.enabled = v.equals("1");
             // presses one key mapping by its name (e.g. iris.keybind.toggleShaders: the shader pack off/on mid-run), as one click
             case "key" -> {
                 net.minecraft.client.KeyMapping hit = null;

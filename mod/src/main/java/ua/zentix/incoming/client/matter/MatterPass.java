@@ -65,7 +65,7 @@ public final class MatterPass {
     /**
      * @param scene world distance behind each pixel, of the nearest see-through surface in green ({@code SceneDepth})
      * @param glass light and transmittance of that surface, 0 where the frame has none
-     * @param pall  the frame's fireballs and Wilson clouds, light and transmittance, 0: none
+     * @param pall  the frame's fireballs, light and transmittance, 0: none
      * @param exposure the eye's adaptation, for fires ({@link FarView#exposure()}); the sun and the sky come adapted
      * @param far   colour of the world's fog: what distance fades to
      * @param fog   that fog's reach where it is thick ({@code FxFrame.Fog#thick})
@@ -77,16 +77,20 @@ public final class MatterPass {
     }
 
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
-    public static void bindFront(ShaderInstance s) {
+    public static void bindFront(ShaderInstance s) { bindFront(s, Empty3D.texture(), 0); }
+
+    /** With {@code front} and {@code picture} bound where the frame has no matter; returns the share of the matter that is shown ({@code MatterFrontOn}). */
+    public static float bindFront(ShaderInstance s, int front, int picture) {
         Matter.Seen seen = MatterGame.MATTER.seen(view);
-        s.safeGetUniform("MatterFrontOn").set(seen != null ? seen.shown() : 0f);
+        float shown = seen != null ? seen.shown() : 0f;
+        s.safeGetUniform("MatterFrontOn").set(shown);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : Empty3D.texture());
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : front);
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + SEEN_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.picture() : 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.picture() : picture);
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + OTHERS_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.others() : 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.others() : picture);
         GlStateManager._activeTexture(unit);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         ProgramManager.glUseProgram(s.getId());
@@ -94,5 +98,6 @@ public final class MatterPass {
         int at = Uniform.glGetUniformLocation(s.getId(), "MatterSeen"); if (at >= 0) Uniform.uploadInteger(at, SEEN_UNIT);
         at = Uniform.glGetUniformLocation(s.getId(), "MatterOthers"); if (at >= 0) Uniform.uploadInteger(at, OTHERS_UNIT);
         ProgramManager.glUseProgram(program);
+        return shown;
     }
 }
