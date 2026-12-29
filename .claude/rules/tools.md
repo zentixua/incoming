@@ -24,6 +24,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 
 ## Scripts worth knowing
 - `logscan.py`: digest of `logs/latest.log` after play (`--since`); `logtime.py` the shared log-time parser.
+- Turning points of our mods in any Java recording (JFR) of a client or a server: `jfr print --categories Zentix <file>.jfr`. Orders, flights, blasts and their waves at the ear, falls, fires, a nuclear burst as this player had it,
+  every sound of ours with the volume the card got, the smoke engine, ticks over the budget. In code: `if (Trace.on()) Trace.write("area.event", at, a, b, "what the two numbers are: the rest")` (`base/api/Trace`), one line where the code
+  already knows it; the engine of smoke, which knows nothing of `base`, tells through `Surroundings.told`.
 - `check_knowledge.py`: the layout of AGENTS.md, rules and skills, run after changing them; `test_check_knowledge.py` also tests the
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
   "running" is judged by its completedAt; exit 3 is a conflict with the base (GitHub then runs no checks, and `gh pr

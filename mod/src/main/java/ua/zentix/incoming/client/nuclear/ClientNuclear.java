@@ -498,8 +498,10 @@ public final class ClientNuclear {
         if (known != null) known.sounds.stop();
         Active a = new Active(d, live, level.getGameTime());
         DETONATIONS.put(d.id(), a);
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        if (Trace.on()) Trace.write("nuclear.told", d.burst(), d.arrivalTicks(ear.distanceTo(d.burst())) / 20, ear.distanceTo(d.burst()), "s after the burst its wave is due here, m: #%d, %s kt, age %.2f s%s", d.id(), d.yieldKt(), a.ticks(0) / 20, live ? "" : ", of the past");
+        if (Trace.on()) {
+            Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            Trace.write("nuclear.told", d.burst(), d.arrivalTicks(ear.distanceTo(d.burst())) / 20, ear.distanceTo(d.burst()), "s after the burst its wave is due here, m: #%d, %s kt, age %.2f s%s", d.id(), d.yieldKt(), a.ticks(0) / 20, live ? "" : ", of the past");
+        }
         MatterGame.nuclear(a);
         if (live) {
             NukeLight.detonation(level);

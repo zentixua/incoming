@@ -860,7 +860,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Where it is, once a second, for a Java recording. */
     private void trace() {
-        if (age % 20 == 0 && Trace.on()) Trace.write("strike.at", position(), 20 * speed, position().distanceTo(aimPoint()), "m/s, m to its target: %s round %s, %s%s", weapon().getSerializedName(), Orders.brief(round == null ? getUUID() : round.round()),
+        if (age % 20 == 0 && Trace.on()) Trace.write("strike.at", position(), 20 * speed, position().distanceTo(aimPoint()), "m/s, m to its target: %s %s%s, %s%s", weapon().getSerializedName(), Orders.brief(getUUID()), round == null ? "" : " round " + Orders.brief(round.round()),
                 flightPhase().getSerializedName(), virtual ? ", off-world" : "");
     }
 

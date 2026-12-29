@@ -89,7 +89,7 @@ final class VoiceBudget {
             if (plays[i] >= AUDIBLE) heard++;
             if (keep[i]) held++;
         }
-        Trace.write("flight.sound.voices", null, heard, held, "layers to be heard, layers let play, of %d and at most %d", plays.length, CAP);
+        if (heard + held > 0) Trace.write("flight.sound.voices", null, heard, held, "layers to be heard, layers let play, of %d and at most %d", plays.length, CAP);
     }
 
     /** Audibility floor for a layer: a playing one keeps its channel down to {@link #KEEP} times quieter, as in {@link #select}. */
