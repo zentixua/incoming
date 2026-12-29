@@ -238,6 +238,12 @@ public final class NukeLight {
     public static double daylight() {
         return daylightGain(ratio(exposure, bodyExposure), day, slow);
     }
+    /** Some light of a ball comes to the camera, straight or from the sky. In a mine none does, and an eye that gets no light has no veil before it. */
+    static boolean reached() {
+        for (FlashLight.Eye eye : CAMERA.values()) if (eye.light() > 0) return true;
+        return false;
+    }
+
     static FlashLight.Eye camera(ClientNuclear.Active a) { return CAMERA.getOrDefault(a, FlashLight.Eye.DARK); }
 
     /** Same light law for the player's eye at pulse acquisition and the frame camera at render time. */

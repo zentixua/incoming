@@ -232,6 +232,11 @@ public final class MatterGame {
         BROKEN.add(by(a.d, add(Breach.of(OurLand.ground(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode())));
     }
 
+    /** Dust the trembling ground sheds before a detonation's wave ({@link ua.zentix.incoming.client.matter.source.Shed}); its times are s of the detonation's age. */
+    public static void shed(ClientNuclear.Active a, Vec3 at, List<Emitter> dust) {
+        if (!dust.isEmpty()) by(a.d, add(MatterSource.of(dust), at, at.y, a.aged(), a.d.seed()));
+    }
+
     /** A small billow blown out at once: {@code area} m² of white smoke in a ball of radius {@code r}, leaving at {@code v} m/s. */
     public static void puff(Vec3 at, double area, double r, Vec3 v, long seed) {
         ClientLevel level = Minecraft.getInstance().level;

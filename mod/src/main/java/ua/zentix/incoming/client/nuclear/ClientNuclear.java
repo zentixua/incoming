@@ -84,6 +84,8 @@ public final class ClientNuclear {
         /** Counted jumps in this dimension when this client learned of the detonation: its estimate before the server says. */
         private final double jumpsAtEntry = ClientClock.counted();
         final NukeSounds.Schedule sounds;
+        /** The ground under the player before and as its wave comes. */
+        public final GroundTremble tremble;
         /** Its light as this eye has had it ({@link NukeMoment}). */
         final NukeMoment.Felt felt;
 
@@ -119,6 +121,7 @@ public final class ClientNuclear {
             if (known == null) NukeWater.resolve(this, Minecraft.getInstance().level);
             this.ground = known == null ? new PallGround(d, pall, 0, net.minecraft.Util.backgroundExecutor()) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
+            this.tremble = new GroundTremble(this);
             this.felt = known == null ? new NukeMoment.Felt() : known.felt;
         }
 
@@ -883,6 +886,7 @@ public final class ClientNuclear {
             if (!held) a.tick();
             // the schedule plays sounds and the gust's puffs by age: nothing is due while it stands still
             if (!a.discarded && !held) a.sounds.tick();
+            if (!a.discarded && !held) a.tremble.tick();
             // terrain/water under pall: for rays without world behind and for matter (ceiling dimensions use ground
             // under epicenter)
             // water under epicenter before pall map: map fills unknowns from it

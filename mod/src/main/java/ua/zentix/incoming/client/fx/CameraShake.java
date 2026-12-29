@@ -57,6 +57,12 @@ public final class CameraShake {
 
     /** Ground impulse: from {@code from} (fractional ticks), strength 0..1, duration, s, pattern offset. */
     private record Ground(double from, double strength, double seconds, double phase) {}
+    /**
+     * Trembling that lasts ({@link #tremble}): share of an impulse's pitch and yaw at full strength (presentation: small beside an impulse and beside any
+     * front's jolt), and how strong it is last tick, now, and asked for since.
+     */
+    static final double TREMBLE = 0.5;
+    private static double trembledBefore, trembled, trembles;
     private static long ticks;
     /** Waves currently swaying the body. */
     private static final List<Sway> SWAYS = new ArrayList<>();
@@ -156,8 +162,17 @@ public final class CameraShake {
     }
 
     /**
+     * The ground goes on trembling under the player this tick, as strongly as {@code strength}, 0..1; asked anew every tick, several causes add by
+     * power. It comes and goes within a tick, never in a frame.
+     */
+    public static void tremble(double strength) {
+        trembles = Math.min(1, Math.hypot(trembles, Math.max(0, strength)));
+    }
+
+    /**
      * Ground impulse at time {@code t} ticks, ° (yaw, pitch, roll): rises over {@link #GROUND_RISE_S}, fades as
-     * (1 − s)² to the end; pattern — two body sinusoids starting at zero. Sum capped at full amplitude.
+     * (1 − s)² to the end; pattern — two body sinusoids starting at zero. Lasting trembling adds a third, slow one, or its even beat shows
+     * within seconds. Sum capped at full amplitude.
      */
     static double[] groundAt(double t) {
         double yaw = 0, pitch = 0;
@@ -169,9 +184,20 @@ public final class CameraShake {
             pitch += GROUND_PITCH * a * shiver(s, GROUND_HZ, g.phase);
             yaw += GROUND_YAW * a * shiver(s, 1.31 * GROUND_HZ, g.phase + 0.53);
         }
+        double lasting = TREMBLE * Mth.lerp(Mth.clamp(t - ticks, 0, 1), trembledBefore, trembled);
+        if (lasting > 0) {
+            double s = t / 20, uneven = 0.75 + 0.25 * Math.sin(Mth.TWO_PI * 0.83 * s);
+            pitch += GROUND_PITCH * lasting * uneven * shiver(s, GROUND_HZ, 0.31);
+            yaw += GROUND_YAW * lasting * uneven * shiver(s, 1.31 * GROUND_HZ, 0.84);
+        }
         pitch = Mth.clamp(pitch, -GROUND_PITCH, GROUND_PITCH);
         yaw = Mth.clamp(yaw, -GROUND_YAW, GROUND_YAW);
         return new double[]{yaw, pitch, GROUND_ROLL * yaw};
+    }
+
+    /** The ground does not move the player now. */
+    private static boolean still() {
+        return GROUNDS.isEmpty() && trembledBefore == 0 && trembled == 0;
     }
 
     /** Tremor strength 0..1 at front pressure {@code pPa}, Pa: (logarithmic pressure fraction)^{@link #TREMOR_POWER}. */
@@ -351,6 +377,9 @@ public final class CameraShake {
         standing = Mth.clamp(standing + (onFeet ? STANDING_STEP : -STANDING_STEP), 0, 1);
         if (!runs) return;
         ticks++;
+        trembledBefore = trembled;
+        trembled = trembles;
+        trembles = 0;
         SWAYS.removeIf(s -> (ticks - s.from) / 20.0 * BodySway.RATE >= s.tilt.length - 1);
         TREMORS.removeIf(r -> (ticks - r.from) / 20.0 >= r.seconds);
         GROUNDS.removeIf(g -> (ticks - g.from) / 20.0 >= g.seconds);
@@ -360,6 +389,7 @@ public final class CameraShake {
         GROUNDS.clear();
         SWAYS.clear();
         TREMORS.clear();
+        trembledBefore = trembled = trembles = 0;
         standing = standingBefore = 1;
         ticks = 0;
     }
@@ -376,7 +406,7 @@ public final class CameraShake {
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
         Minecraft mc = Minecraft.getInstance();
         double k = strength(IncomingConfig.CLIENT.cameraShake.get(), mc.options.screenEffectScale().get());
-        if (k <= 0 || GROUNDS.isEmpty() && SWAYS.isEmpty() && TREMORS.isEmpty() || mc.isPaused()) return;
+        if (k <= 0 || still() && SWAYS.isEmpty() && TREMORS.isEmpty() || mc.isPaused()) return;
         // lean belongs to the player's body: invisible to the projectile camera or another entity's eyes
         Player p = mc.player;
         double body = p != null && mc.getCameraEntity() == p ? p.getViewYRot((float) e.getPartialTick()) : Double.NaN;
@@ -400,7 +430,7 @@ public final class CameraShake {
         double t = TickTime.at(ticks, partial);
         // amplitudes: yaw/pitch, °
         double yaw = 0, pitch = 0, roll = 0;
-        if (!GROUNDS.isEmpty() && !Double.isNaN(bodyYaw)) {
+        if (!still() && !Double.isNaN(bodyYaw)) {
             // ground impulse is at the player's body, like impact tremor: invisible to the projectile camera
             double[] g = groundAt(t);
             yaw += g[0];

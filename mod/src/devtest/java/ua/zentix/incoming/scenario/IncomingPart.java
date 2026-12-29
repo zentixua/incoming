@@ -240,6 +240,7 @@ final class IncomingPart implements SandboxPart {
             double front = a.d.frontRadius(a.ticks(partial));
             line.accept(String.format(Locale.ROOT, "nuke: front %.0f m past the point, %.0f m past the eye; %.2f psi at the point", front - box.site().distanceTo(a.d.burst()),
                     front - eye.distanceTo(a.d.burst()), a.d.overpressureKpa(box.site()) / 6.895));
+            line.accept(a.tremble.describe());
             line.accept("near: " + ua.zentix.incoming.client.nuclear.NukeDust.describe());
         }
     }
@@ -322,7 +323,10 @@ final class IncomingPart implements SandboxPart {
                 }
                 if (c.flashCamera()) flashCameraSetup(c);
                 else box.placeCamera();
-                box.onSite(() -> prepare(c), c.flashCamera() ? 40 : built(c) ? 20 : 0, () -> !c.flashCamera() || lightCame(c), () -> strike(c));
+                dug = 0;
+                if (c.near() && c.mine()) box.onSite(() -> box.onServer(server -> roofMine(server, BlockPos.containing(box.site()))), 10, this::mineReady, () -> strike(c));
+                else if (c.near() && c.yard()) box.onSite(() -> box.onServer(server -> buildYard(server, BlockPos.containing(box.site()))), 40, () -> true, () -> strike(c));
+                else box.onSite(() -> prepare(c), c.flashCamera() ? 40 : built(c) ? 20 : 0, () -> !c.flashCamera() || lightCame(c), () -> strike(c));
             }
             case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
                 if (box.airReal()) box.sameAir();
@@ -510,7 +514,7 @@ final class IncomingPart implements SandboxPart {
                     BlockPos o = BlockPos.containing(box.site());
                     console(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 48, GROUND, o.getZ() - 48, o.getX() + 48, GROUND, o.getZ() + 48));
                     buildTown(server, o);
-                } else {
+                } else if (!c.mine() && !c.yard()) {
                     buildHouses(server, BlockPos.containing(box.site()));
                     furnish(server, BlockPos.containing(box.site()));
                 }
@@ -834,6 +838,56 @@ final class IncomingPart implements SandboxPart {
      */
     static Vec3 nearSite(int k) {
         return new Vec3(NEAR_X0 + (long) k * NEAR_DX + 0.5, GROUND + 1, NEAR_Z0 + (long) k * NEAR_DZ + 0.5);
+    }
+
+    /** Ticks since the gallery of {@code nuke … near … mine} was dug; 0: not yet. */
+    private int dug;
+
+    /** Digs the gallery once its loose ceiling has settled in the rock, and waits until it is dark. */
+    private boolean mineReady() {
+        if (dug++ == 0) {
+            box.onServer(server -> digMine(server, BlockPos.containing(box.site())));
+            return false;
+        }
+        if (dug == 10) box.placeCamera();
+        Minecraft mc = Minecraft.getInstance();
+        return dug > 160 && mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())) == 0;
+    }
+
+    /** A cottage west of the point, its roof a block wider than its walls; before it a gravel path, beds of earth and sand, a pond; a shelf of rock in the east. */
+    private static void buildYard(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY(), z = o.getZ();
+        for (String set : List.of("fill %d %d %d %d %d %d minecraft:cobblestone hollow".formatted(x - 9, y, z - 4, x - 3, y + 3, z + 3),
+                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x - 10, y + 4, z - 5, x - 2, y + 4, z + 4),
+                "fill %d %d %d %d %d %d minecraft:oak_planks".formatted(x - 8, y + 5, z - 3, x - 4, y + 5, z + 2),
+                "setblock %d %d %d minecraft:glass_pane".formatted(x - 3, y + 1, z), "setblock %d %d %d minecraft:glass_pane".formatted(x - 6, y + 1, z + 3),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 1, y - 1, z - 12, x + 1, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:coarse_dirt".formatted(x + 2, y - 1, z - 3, x + 6, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:sand".formatted(x + 7, y - 1, z, x + 12, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:water".formatted(x + 3, y - 1, z - 9, x + 8, y - 1, z - 4),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x + 11, y, z - 12, x + 15, y + 4, z - 3),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x + 9, y + 4, z - 12, x + 10, y + 4, z - 3),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x + 9, y + 3, z - 12, x + 10, y + 3, z - 3))) console(server, set);
+    }
+
+    /** Patches of gravel and earth in the rock where the gallery's ceiling will be, 16 blocks under the point. */
+    private static void roofMine(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY() - 16, z = o.getZ();
+        for (String fill : List.of("fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 2, y, z - 4, x + 1, y, z - 1),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x, y, z + 3, x + 2, y, z + 5),
+                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x - 2, y, z - 10, x, y, z - 8))) console(server, fill);
+    }
+
+    /** A gallery under the point, its floor twenty blocks down, with torches and a lantern on a chain. It is dug without telling the gravel over it, as a cave lies under gravel. */
+    private static void digMine(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY() - 20, z = o.getZ();
+        var level = server.overworld();
+        for (BlockPos p : BlockPos.betweenClosed(x - 2, y, z - 14, x + 2, y + 3, z + 14))
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+        for (String set : List.of("setblock %d %d %d minecraft:chain".formatted(x + 1, y + 3, z - 6),
+                "setblock %d %d %d minecraft:lantern[hanging=true]".formatted(x + 1, y + 2, z - 6),
+                "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z + 1),
+                "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z - 11))) console(server, set);
     }
 
     /**
