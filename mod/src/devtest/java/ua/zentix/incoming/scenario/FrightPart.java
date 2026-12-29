@@ -195,7 +195,7 @@ public final class FrightPart implements SandboxPart {
                     int x = (int) Math.floor(at.x + r * Math.cos(a)), z = (int) Math.floor(at.z - 3 + r * Math.sin(a));
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     // not on the camera
-                    if (eye.distSqr(new BlockPos(x, eye.getY(), z)) < 7 || y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;
+                    if (eye.distSqr(new BlockPos(x, eye.getY(), z)) < 25 || y > o.getY() + 1 || !level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) continue;
                     n++;
                     summon(s, "villager", x + 0.5, y, z + 0.5, i * 47, false);
                 }
