@@ -1,9 +1,10 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Shadows of the nuclear ball: the shipped ray (ball_shadow.glsl) on Mesa llvmpipe (EGL, GL 3.3 core), no game, display or GPU.
 
     uv run tools/ball_shadow_gl.py
+    WINDOW=1 xvfb-run -a uv run tools/ball_shadow_gl.py     # a machine without libEGL (the cloud)
 
 A town, trees and hills made of blocks go into the height maps and the block window as BallGround and Solids lay them out. Checks: the ray's answer against a plain
 walk through the same blocks; the same world points from another eye (the head turns, the viewer walks) have the same shadow; a closed room is dark and a window lets in
@@ -14,11 +15,17 @@ import re
 import sys
 from pathlib import Path
 
+WINDOW = bool(os.environ.get("WINDOW"))
 for k, v in {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json", "EGL_PLATFORM": "surfaceless", "PYOPENGL_PLATFORM": "egl",
              "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe", "MESA_GL_VERSION_OVERRIDE": "3.3"}.items():
-    os.environ[k] = v
+    if not WINDOW or not k.startswith(("__EGL", "EGL", "PYOPENGL")):
+        os.environ[k] = v
 import numpy as np
-from OpenGL import EGL as e, GL as g
+from OpenGL import GL as g
+if WINDOW:
+    import glfw
+else:
+    from OpenGL import EGL as e
 from OpenGL.GL.shaders import compileProgram, compileShader
 
 INCLUDE = Path(__file__).resolve().parents[1] / "mod/src/main/resources/assets/incoming/shaders/include"
@@ -36,6 +43,13 @@ def check(ok, what):
 
 
 def context():
+    if WINDOW:
+        glfw.init()
+        for hint, value in ((glfw.VISIBLE, 0), (glfw.CONTEXT_VERSION_MAJOR, 3), (glfw.CONTEXT_VERSION_MINOR, 3), (glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)):
+            glfw.window_hint(hint, value)
+        glfw.make_context_current(glfw.create_window(8, 8, "rays", None, None))
+        print(g.glGetString(g.GL_RENDERER).decode())
+        return
     def attrs(*values):
         return (e.EGLint * len(values))(*values)
     d = e.eglGetDisplay(e.EGL_DEFAULT_DISPLAY)

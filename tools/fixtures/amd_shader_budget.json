@@ -64,8 +64,8 @@
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 33760,
-   "memory_mb": 94,
+   "code_frag": 34080,
+   "memory_mb": 97,
    "scratch": 0
   },
   "fx_nuke_ball": {
@@ -82,13 +82,13 @@
   },
   "fx_nuke_shadow": {
    "code_vert": 476,
-   "code_frag": 18056,
-   "memory_mb": 74,
+   "code_frag": 19320,
+   "memory_mb": 77,
    "scratch": 0
   },
   "fx_nuke_soft": {
    "code_vert": 476,
-   "code_frag": 11004,
+   "code_frag": 13240,
    "memory_mb": 63,
    "scratch": 0
   },

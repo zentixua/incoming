@@ -16,6 +16,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
@@ -29,8 +30,8 @@ import java.util.Arrays;
  * screen would cast nothing, and a shadow came and went with the turn of the head): rays go over the heights of the land ({@link BallGround}) and near the eye through the
  * blocks themselves ({@link Solids}, {@link SolidShapes}), both of which stand in the world; mobs and players are boxes.
  * <p>
- * Three passes, all of OpenGL 3.2: {@code fx_nuke_shadow} at half resolution, four rays a texel in all however many balls shine, {@code fx_nuke_soft} lays four by four of
- * them together, and the first again for the eye alone ({@link #eye}: the hand). Without the programs or their pictures the light has no shadows.
+ * Four passes, all of OpenGL 3.2: {@code fx_nuke_shadow} at half resolution, one ray a texel, then the rest of its four (however many balls shine) where its neighbours do not all give one answer:
+ * at the edges of shadows. {@code fx_nuke_soft} lays four by four of them together there, and the first runs again for the eye alone ({@link #eye}: the hand). Without the programs or their pictures the light has no shadows.
  */
 final class BallShadow {
     private BallShadow() {}
@@ -47,6 +48,10 @@ final class BallShadow {
     /** Bodies at most, parts of each, texels a body in the table, and how far from the eye they are looked for, blocks. */
     static final int BODIES = 16, PARTS = 3, ROWS = 2 + 2 * PARTS, REACH = 96;
 
+    private static final int[] PASSES = {2, 3, 0}, AT_ONCE_PASSES = {2, 0};
+    /** Reading the land never takes more of a frame, however long the last one was, ns: 3 % of a second made the next one longer still. */
+    private static final long MOST = 1_500_000;
+
     @Nullable static ShaderInstance rays, soft;
     private static Targets targets = new Targets();
     private static int bodies = -1, counted;
@@ -56,7 +61,8 @@ final class BallShadow {
     private static float strength;
 
     private static final class Targets {
-        final int[] picture = {-1, -1, -1}, buffer = {-1, -1, -1};
+        /** The rays, those laid together, the eye's own, the first ray of each texel. Level 2 of the first and the last says where all is one ({@code shadeSame}). */
+        final int[] picture = {-1, -1, -1, -1}, buffer = {-1, -1, -1, -1};
         int w, h;
         boolean broken;
 
@@ -64,11 +70,11 @@ final class BallShadow {
             if (picture[0] >= 0 && w == this.w && h == this.h) return !broken;
             this.w = w; this.h = h; broken = false;
             int before = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
                 if (picture[i] < 0) { picture[i] = NukePass.texture(GlConst.GL_NEAREST); buffer[i] = GlStateManager.glGenFramebuffers(); }
                 GlStateManager._bindTexture(picture[i]);
                 GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, i == 2 ? 4 : w, i == 2 ? 4 : h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-                if (i == 2) { GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
+                if (i != 1) { GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 2); GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, buffer[i]);
                 GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, picture[i], 0);
                 broken |= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE;
@@ -79,7 +85,7 @@ final class BallShadow {
         }
 
         void close() {
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 4; i++) {
                 if (picture[i] >= 0) GlStateManager._deleteTexture(picture[i]);
                 if (buffer[i] >= 0) GlStateManager._glDeleteFramebuffers(buffer[i]);
                 picture[i] = buffer[i] = -1;
@@ -96,7 +102,7 @@ final class BallShadow {
         void close() { its.close(); }
     }
 
-    static boolean on() { return IncomingConfig.CLIENT.ballShadows.get() && rays != null && soft != null; }
+    static boolean on() { return IncomingConfig.CLIENT.ballShadows.get() && BallTimes.way != BallTimes.Way.OFF && rays != null && soft != null; }
 
     /**
      * Before the layer's passes: the land and the blocks round the eye while a ball lights the world, and already while a warhead is on its way, so that at the flash
@@ -104,11 +110,15 @@ final class BallShadow {
      */
     static void prepare(ClientLevel level, Vec3 eye, boolean lit, boolean blocks) {
         // another view reads the player's maps: they are the world's
-        long now = System.nanoTime(), owed = FxViews.secondary() || lastFrame == 0 ? 0 : (long) (OWED * Math.min(now - lastFrame, 1_000_000_000L));
-        if (!FxViews.secondary()) lastFrame = now;
+        long now = System.nanoTime(), owed = FxViews.secondary() || lastFrame == 0 ? 0 : Math.min((long) (OWED * (now - lastFrame)), MOST);
+        if (!FxViews.secondary()) { lastFrame = now; BallTimes.frame(); }
         boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
+        if (BallTimes.way == BallTimes.Way.NO_READING) return;
+        long from = BallTimes.now();
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
+        BallTimes.took(BallTimes.LAND, from); from = BallTimes.now();
         if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
+        BallTimes.took(BallTimes.SOLIDS, from);
     }
 
     /** The frame's shadows; false: none, the light goes by the open sky alone. The caller puts its framebuffer and viewport back. */
@@ -118,38 +128,51 @@ final class BallShadow {
         strength = (float) Mth.smoothstep(Mth.clamp((BallGround.read(AT_ONCE) * Solids.read(SEES, SEES_UP) - .8) / .2, 0, 1));
         boolean rehearsal = f == NukePass.NONE && !FxViews.secondary();
         if (rehearsal && on()) { BallGround.update(level, eye, 0); Solids.update(level, eye); }
-        if (!on() || strength <= 0 && !rehearsal || !targets.ready((w + 1) / 2, (h + 1) / 2)) return false;
+        if (!on() || strength <= 0 && !rehearsal || !targets.ready((w + 7) / 8 * 4, (h + 7) / 8 * 4)) return false;
         ShaderInstance a = rays, b = soft;
         int balls = 0;
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) if (f.balls.getColumn(i, c).w > 0) balls++;
+        long from = BallTimes.now();
         counted = bodies(level, eye, partial);
+        BallTimes.took(BallTimes.BODIES, from); from = BallTimes.now();
+        int timed = FxViews.secondary() ? -1 : BallTimes.RAYS.begin();
         RenderSystem.disableBlend();
 
         RenderSystem.setShaderTexture(1, scene);
         RenderSystem.setShaderTexture(2, BallGround.texture(0)); RenderSystem.setShaderTexture(5, BallGround.texture(1)); RenderSystem.setShaderTexture(6, BallGround.texture(2));
         RenderSystem.setShaderTexture(7, SolidShapes.texture());
+        BallTimes.Way way = BallTimes.way;
+        boolean once = way != BallTimes.Way.SHIPPED;
         view(a, f, inverse, forward);
+        if (way == BallTimes.Way.NO_RAYS) a.safeGetUniform("PallBalls").set(new Matrix4f().zero());
         a.safeGetUniform("BallUnder").set(f.ballUnder.x, f.ballUnder.y, f.ballUnder.z, f.ballUnder.w);
         Vec3 mid = BallGround.middle();
-        a.safeGetUniform("BallMapAt").set((float) wrapped(eye.x), (float) eye.y, (float) wrapped(eye.z), (float) (BallGround.highest() - eye.y));
+        a.safeGetUniform("BallMapAt").set((float) wrapped(eye.x), (float) eye.y, (float) wrapped(eye.z), way == BallTimes.Way.ONE_STEP ? -1e6f : (float) (BallGround.highest() - eye.y));
         a.safeGetUniform("BallMapMid").set((float) (mid.x - eye.x), 0f, (float) (mid.z - eye.z), 0f);
         Solids.bind(a);
-        for (int i = 2; i >= 0; i -= 2) {
+        for (int i : once ? AT_ONCE_PASSES : PASSES) {
+            // a picture is never read while it is drawn
+            RenderSystem.setShaderTexture(0, targets.picture[i == 0 ? 3 : 1]);
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[i]);
             RenderSystem.viewport(0, 0, i == 2 ? 4 : targets.w, i == 2 ? 4 : targets.h);
-            a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, 0f, 0f);
+            a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, i == 0 ? once ? 2f : 1f : 0f, 0f);
             NukePass.quad(a, false);
+            // of the eye's: the mean of all its rays, for one read a pixel
+            if (once && (i != 2 || way == BallTimes.Way.NO_MEAN)) continue;
+            GlStateManager._bindTexture(targets.picture[i]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         }
-        // the mean of all the eye's rays, for one read a pixel
-        GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         Solids.unbind();
+        BallTimes.RAYS.end(timed);
+        timed = FxViews.secondary() ? -1 : BallTimes.SOFT.begin();
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[1]);
         RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, targets.picture[0]); RenderSystem.setShaderTexture(5, bodies);
         view(b, f, inverse, forward);
-        b.safeGetUniform("BallBodies").set((float) counted, 0f, 0f, 0f);
-        NukePass.quad(b, false);
+        b.safeGetUniform("BallBodies").set((float) counted, once ? 1f : 0f, 0f, 0f);
+        if (way != BallTimes.Way.NO_FILTER) NukePass.quad(b, false);
+        BallTimes.SOFT.end(timed);
+        BallTimes.took(BallTimes.CALLS, from);
         return drawn = !rehearsal;
     }
 
@@ -164,7 +187,7 @@ final class BallShadow {
 
     /** The shadows to the program that lights the world or the hand; {@code none}: a texture to stand in for them. */
     static void bind(ShaderInstance s, int none) {
-        RenderSystem.setShaderTexture(5, drawn ? targets.picture[1] : none); RenderSystem.setShaderTexture(6, drawn ? targets.picture[2] : none);
+        RenderSystem.setShaderTexture(5, drawn ? targets.picture[BallTimes.way == BallTimes.Way.NO_FILTER ? 0 : 1] : none); RenderSystem.setShaderTexture(6, drawn ? targets.picture[2] : none);
         s.safeGetUniform("BallShade").set(drawn ? 1f : 0f, strength, 0f, 0f);
     }
 
@@ -197,7 +220,8 @@ final class BallShadow {
         if (bodies < 0) bodies = NukePass.texture(GlConst.GL_NEAREST);
         GlStateManager._bindTexture(bodies);
         BallGround.packed();
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, BODIES, ROWS, 0, GL11.GL_RGBA, GL11.GL_FLOAT, TABLE);
+        if (BallTimes.way == BallTimes.Way.BODIES_KEPT) GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, BODIES, ROWS, GL11.GL_RGBA, GL11.GL_FLOAT, TABLE);
+        else GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, BODIES, ROWS, 0, GL11.GL_RGBA, GL11.GL_FLOAT, TABLE);
         return n;
     }
 
