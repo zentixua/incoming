@@ -20,5 +20,6 @@ void give() {
 }
 void main() {
     gives[gl_LocalInvocationIndex] = vec2(0); give(); barrier();
-    if (gl_LocalInvocationIndex == 0u) { vec2 g = vec2(0); for (int i = 0; i < 512; i++) g += gives[i]; uvec3 at = uvec3(TICK * 31, gl_WorkGroupID.x, 5); tell(14, g.x, at); tell(16, g.y, at + 1u); }
+    uint id = gl_LocalInvocationIndex; if (id % 16u == 0u) { vec2 g = vec2(0); for (uint i = 0u; i < 16u; i++) g += gives[id + i]; gives[id] = g; } barrier();      // one call that adds all 512 holds its group for as long
+    if (id == 0u) { vec2 g = vec2(0); for (int i = 0; i < 512; i += 16) g += gives[i]; uvec3 at = uvec3(TICK * 31, gl_WorkGroupID.x, 5); tell(14, g.x, at); tell(16, g.y, at + 1u); }
 }
