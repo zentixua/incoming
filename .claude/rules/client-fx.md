@@ -91,8 +91,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 - Module GLSL globals start with a value (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers,
   others do not; an undefined global froze an RX 6600 XT). An absent 3D map binds `Empty3D`, never object 0. Check a
   second compiler without a GPU: Mesa llvmpipe via EGL surfaceless reports "used uninitialized" and link errors.
-- `GpuWatch` (the matter engine's class; per session, not per view): a stalled frame turns the engine off for the session
-  with a chat line (`OurSurroundings.off`); GPU time minus render-thread time between stamps (a driver compile idles the
+- `GpuWatch` (the matter engine's class; per session, not per view): a stalled frame turns the engine off with a chat line
+  (`OurSurroundings.off`), at most twice until the game is calm again (`MatterDraw.Rest`), then for the session; GPU time minus render-thread time between stamps (a driver compile idles the
   GPU); llvmpipe not watched. GPU time uses `GL_TIMESTAMP` pairs, never `GL_TIME_ELAPSED` (one query in GL; Minecraft
   holds it under F3's GPU meter).
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: `tools/amd_shader_check.py`,

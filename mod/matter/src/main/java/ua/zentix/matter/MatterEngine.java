@@ -1124,7 +1124,7 @@ public final class MatterEngine {
     /** The bricks that go give their parents all they hold, the finest first: a parent that goes too gives it on. */
     private void leave() {
         if (grid.gone.isEmpty()) return;
-        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
+        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, phi, MatterGl.RGBA16F);      // not written here, but the program declares it: no other's picture stands there
         for (int l = 0; l < grid.deep - 1; l++) {
             int k = 0; for (Brick b : grid.gone) if (b.level == l) { list[k++] = b.slot; Brick p = b.parent; if (grid.at[p.slot] == p && p.clear != Float.NEGATIVE_INFINITY) changed.add(p); }     // it may know the place as filled
             if (k == 0) continue;

@@ -140,7 +140,11 @@ final class MatterGl {
     private static @org.jetbrains.annotations.Nullable Program used;
 
     /** Runs the program in use over so many groups. */
-    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) { named(used == null ? null : used.name); GL43C.glDispatchCompute(x, y, z); } }
+    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) { named(used == null ? null : used.name); if (runs != null && used != null) runs.accept(used); GL43C.glDispatchCompute(x, y, z); } }
+
+    /** Checks: hears of every program about to run ({@code Bound}, matterLab); null in the game. */
+    static @org.jetbrains.annotations.Nullable java.util.function.Consumer<Program> runs;
+    static boolean ours(int name, boolean buffer) { return (buffer ? BUFFERS : TEXTURES).containsKey(name); }
 
     /** The programs that are there and never ran. */
     static List<String> strangers() { return java.util.stream.Stream.concat(KEPT.keySet().stream(), DRAWERS.keySet().stream()).filter(k -> !FIRSTS.met(k)).sorted().toList(); }
