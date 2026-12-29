@@ -370,9 +370,9 @@ public final class Fx {
         }
 
         /**
-         * Smooth even nearby, without a faint rim: billow belongs to a smooth trail ribbon, rather than a separate cloud. Nearest-texel
+         * Smooth even nearby, without a faint rim: billow belongs to a smooth trail, rather than a separate cloud. Nearest-texel
          * sampling with a 0.1 cutoff would leave only a bright, hard-edged centre of a faint billow — white flakes
-         * on the ribbon.
+         * on the trail.
          */
         public Spec smooth() {
             smooth = true;
@@ -382,8 +382,8 @@ public final class Fx {
         /**
          * Billow from a chain spaced by {@code gap} blocks along path {@code (dx, dy, dz)} (trail volume billows: one per nozzle
          * path per tick). Visible only when overlapping neighbours on screen — looking along the trail; from the side, a screen gap
-         * between billows makes it fade, leaving only the ribbon ({@link FxParticle#chainShare}). Otherwise young billows,
-         * smaller than one tick's path, would form a chain of light dots on a thin ribbon. Step 0 disables the rule.
+         * between billows makes it fade, leaving only the trail ({@link FxParticle#chainShare}). Otherwise young billows,
+         * smaller than one tick's path, would form a chain of light dots on a thin trail. Step 0 disables the rule.
          */
         public Spec chain(double dx, double dy, double dz, double gap) {
             double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -412,7 +412,7 @@ public final class Fx {
 
         /**
          * The particle burns and sheds smoke as its own trail of {@code into} (a {@code Puffs.trail} source one strike's pieces
-         * share, drawn as a ribbon like every smoke trail): soot {@code soot} kg/s and convected heat {@code heat} W until life
+         * share, drawn as a tube like every smoke trail): soot {@code soot} kg/s and convected heat {@code heat} W until life
          * fraction {@code until}.
          */
         public Spec smoke(ua.zentix.incoming.client.fx.smoke.Puffs into, double soot, double heat, float until) {

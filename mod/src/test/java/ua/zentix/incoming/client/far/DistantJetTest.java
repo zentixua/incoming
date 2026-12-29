@@ -75,9 +75,8 @@ class DistantJetTest {
             FxQuads quads = new FxQuads();
             quads.begin(view.left(), view.up());
             FarSprites sprites = new FarSprites();
-            sprites.begin(view, quads, new SourceProbes(), view.sun().w());
+            sprites.begin(view, quads, new SourceProbes());
             FarFlightView.collect(view, sprites, new FxLights());
-            SmokeRibbons.flush();
             // the jet's axis on screen: the flight direction projected
             double ax = -(v.x * left.x + v.y * left.y + v.z * left.z), ay = v.x * up.x + v.y * up.y + v.z * up.z, an = Math.hypot(ax, ay);
             ax /= an;

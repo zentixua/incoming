@@ -6,7 +6,7 @@ import org.joml.Vector4f;
 import java.util.Arrays;
 
 /**
- * Frame fireballs as light sources for particles and trail ribbons: layer shader ({@code fx.vsh}) adds their light
+ * Frame fireballs as light sources for particles and trails: layer shader ({@code fx.vsh}) adds their light
  * to the lightmap. Otherwise nearby dust and smoke at night would have only blue moonlight, and translucent billows over
  * a yellow fireball would appear lilac. A Lambertian sphere of brightness b (relative to daytime white) lights its surface like b suns,
  * farther away as (r/d)²; lit screen matter is no brighter than its screen fire ({@link FxAtlas#fireLightAt}): nighttime light ×1200

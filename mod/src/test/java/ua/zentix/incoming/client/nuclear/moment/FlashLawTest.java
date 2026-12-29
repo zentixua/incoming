@@ -175,17 +175,42 @@ class FlashLawTest {
         assertEquals(1, FlashLaw.ringPitch(2.84), .005);
     }
 
-    /** One ring: it is gone soon after the first sight, or goes whole into a near wave. */
+    /** One ring: it melts into the roar and is gone, or goes as it is into a near wave. */
     @Test
     void theRingIsOne() {
-        for (double t = 0; t < 2.84; t += .1) assertEquals(1, FlashLaw.ringLeft(t, 1.14, 2.84));
-        double last = 1;
-        for (double t = 0; t < 12; t += .05) {
-            double v = FlashLaw.ringLeft(t, 6, 24.4);
-            assertTrue(v <= last + 1e-9 && last - v < .1);
-            last = v;
+        double never = Double.POSITIVE_INFINITY;
+        for (double t = 0; t < 2.84; t += .1) {
+            assertEquals(1, FlashLaw.ringLeft(t, never, 2.84));
+            assertEquals(1, FlashLaw.ringBends(t, never));
+            assertEquals(1, FlashLaw.holds(t, never, 2.84));
         }
-        assertEquals(1, FlashLaw.ringLeft(5, 6, 24.4), .01);
-        assertEquals(0, last);
+        assertEquals(1, FlashLaw.ringLeft(2, 4.85, 24.4), 1e-9);
+        double last = FlashLaw.ringLeft(3.6, 4.85, 24.4), loud = last, bent = 1;
+        assertEquals(FlashLaw.LOUDER, db(last), .01);
+        for (double t = 0; t < 14; t += .05) {
+            double v = FlashLaw.ringLeft(t, 4.85, 24.4), b = FlashLaw.ringBends(t, 4.85);
+            if (t >= 3.6) assertTrue(v <= last + 1e-9 && last - v < .1 * loud);
+            assertTrue(Math.abs(b - bent) < .0015 && Math.abs(b - 1) < .02);
+            if (t >= 3.6) last = v;
+            bent = b;
+        }
+        assertEquals(0, last, "no steady tone is left under the roar");
+    }
+
+    /** The nearer the wave, the less of the melting; no step on the way. */
+    @Test
+    void aNearerWaveLeavesLessTime() {
+        double last = 0, ring = 1, held = 1;
+        for (double wave = 2.7; wave < 40; wave += .05) {
+            double reveal = SceneClock.reveal(wave, 12.8, 1, CINEMA), back = FlashLaw.returns(reveal, wave), l = FlashLaw.leisure(back, wave), r = FlashLaw.ringLeft(3.6, back, wave) * FlashLaw.ring(3.6);
+            assertTrue(l >= last - .02 && l - last < .05, "at " + wave);
+            assertTrue((wave < 3.8 || Math.abs(r - ring) < .12), "at " + wave + ": " + ring + " to " + r);
+            double h = FlashLaw.holds(4, back, wave);
+            assertTrue(Math.abs(h - held) < .1, "at " + wave);
+            last = l;
+            ring = r;
+            held = h;
+        }
+        assertEquals(1, last);
     }
 }

@@ -76,11 +76,41 @@ public final class FlashLaw {
     /** The ring {@code t} s after the flash, 0..1: it comes up as the blow dies. */
     public static double ring(double t) { return .3 * smooth(.3, .9, t) + .7 * smooth(.8, 2.4, t); }
 
-    /** What is left of it as hearing returns round the first sight, 0..1; a wave that comes before finds it whole, and it goes on through it. */
-    public static double ringLeft(double t, double reveal, double wave) {
-        if (wave - 1 < reveal + 2.5) return 1;
-        return Math.pow(10, -(8 * smooth(reveal - .4, reveal + .9, t) + 40 * smooth(reveal + .2, reveal + 2.6, t)) / 20) * (1 - smooth(reveal + 2, reveal + 2.6, t));
+    /** The melting of the ring ({@code nuke_scene.melt}) begins this long before hearing returns, s: a few whispers first. */
+    static final double WHISPERS = .35;
+    /** The ring is as loud as it gets from so many seconds between the return and the wave, and so much louder than one that has no time to melt, dB. */
+    static final double LEISURE = 6, LOUDER = 8.5;
+
+    /** Seconds the ring has been melting {@code t} s after the flash whose hearing returns at {@code returns}; below 0 not yet. */
+    private static double melting(double t, double returns) { return t - returns; }
+
+    /** How much of the melting there is time for, 0..1: none if the wave is there first, more with every second it leaves. */
+    public static double leisure(double returns, double wave) {
+        return Double.isInfinite(returns) ? 0 : smooth(WORTH, LEISURE, wave - returns);
     }
+
+    /** What is left of the ring as hearing returns, 0..1, and over 1 where it has time to melt: it comes forward as all else is still, sinks into the roar and is gone 6.6 s later. A wave that comes before finds it as it is, and it goes on through it. */
+    public static double ringLeft(double t, double returns, double wave) {
+        if (Double.isInfinite(returns)) return 1;
+        double m = melting(t, returns), faded = m < 4.15 ? 1 * smooth(-.45, 4.15, m) : 1 + 4.5 * (m - 4.15) / 2;
+        return Math.pow(10, (LOUDER * leisure(returns, wave) * smooth(2.6, 3.6, t) - faded) / 20) * (1 - smooth(4.15, 6.65, m));
+    }
+
+    /** Pitch of the ring while it melts, of its own: it sinks a little, and rises back as it dies. */
+    public static double ringBends(double t, double returns) {
+        if (Double.isInfinite(returns)) return 1;
+        double m = melting(t, returns);
+        return 1 + .0042 * smooth(-1.25, -.45, m) - .0116 * smooth(-.45, .55, m) - .0099 * smooth(.55, 1.75, m) + .0114 * smooth(1.75, 4.15, m);
+    }
+
+    /** Volume of the stillness under the ring just before it melts: it holds back, so that the roar can open out of it. */
+    public static double holds(double t, double returns, double wave) {
+        if (Double.isInfinite(returns)) return 1;
+        return Math.pow(10, -8 * leisure(returns, wave) * smooth(Math.max(2.4, returns - 1.65), Math.max(2.9, returns - .25), t) / 20);
+    }
+
+    /** When the melting begins, s after the flash; infinite: there is no time for it. */
+    public static double melts(double returns) { return returns - WHISPERS; }
 
     /** Playing speed of its recording. */
     public static float ringPitch(double t) { return (float) (1 + (RING_FROM / RECORDED - 1) * Math.exp(-Math.max(0, t - .4) / .65)); }

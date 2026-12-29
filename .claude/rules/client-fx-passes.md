@@ -56,7 +56,7 @@ layer call the same three stages; only the player's own view captures.
   no depth of the world) or in a camera mod's view: there smoke still covers the drops. Smoke nearer than the drops does not hide them.
 
 ## Half resolution (`HalfPass`, GPU Gems 3 ch. 23)
-- Soft quads at least `HalfPass.WIDE` (24 px) across (smoke ribbons by width, veil cells, eye glare) draw into an
+- Soft quads at least `HalfPass.WIDE` (24 px) across (smoke tubes, eye glare) draw into an
   RGBA16F half target (premultiplied light, alpha transmittance), laid once (`fx_half_composite`) with depth-aware
   upsampling over a checkerboard min/max depth (`fx_half_depth`): bilinear where four samples share the pixel's depth
   (10 %), else the nearest-depth sample. Thinner quads stay full resolution (steps and holes at half). No hardware
