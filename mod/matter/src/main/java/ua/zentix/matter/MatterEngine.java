@@ -320,6 +320,10 @@ public final class MatterEngine {
     public float[] turns = {};
     /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
     public float[] smalls = {};
+    /** The same for how far each has drawn out the gas under it, 0 to 1 ({@link #drawn}). */
+    float[] draws = {};
+    /** The ground each stands over, m. */
+    public float[] grounds = {};
 
     /**
      * {@link #lobes} of a body that is {@code body} at an age: from its first rise on, whole once it has risen by its radius and a fifth, each stretch
@@ -351,6 +355,19 @@ public final class MatterEngine {
     void lobes(MatterGl.Program p) {
         p.f4("PARTS", of(lobes, 0), of(lobes, 1), of(lobes, 2), of(lobes, 3)); p.f4("TURNS", of(turns, 0), of(turns, 1), of(turns, 2), of(turns, 3)); p.f4("SMALLS", of(smalls, 0), of(smalls, 1), of(smalls, 2), of(smalls, 3)); org.lwjgl.opengl.GL20C.glUniform4fv(p.at("ROLL"), roll());
     }
+
+    /**
+     * {@code DRAWN} of drawn.glsl, 32 numbers from {@code at} on: how each of the clouds has drawn out the gas under it by now, for a phase that begins. Only some time after its fire is out ({@link #draws}): before, the stem is one column on film.
+     */
+    void drawn(float[] to, int at) {
+        java.util.Arrays.fill(to, at, at + 8 * MOVED, 0);
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) {
+            float high = rolls[4 * i + 3], over = .35f * high, foot = whole[5 * i + 1] - 1.9f * high - of(grounds, i); if (of(draws, i) <= 0 || high <= 0 || foot <= over) continue;
+            float[] one = {whole[5 * i], whole[5 * i + 2], foot, over, of(grounds, i), whole[5 * i + 3], DRAWN * draws[i], 0}; System.arraycopy(one, 0, to, at + 8 * i, 8);
+        }
+    }
+    /** presentation: this share of the height: its lumps are two and a half times as long as wide; at .75 longer than on film. */
+    private static final float DRAWN = .62f;
 
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
@@ -452,7 +469,9 @@ public final class MatterEngine {
     }
 
     /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 3.2f;
+    static final float HEAPED = 4.8f;
+    /** The highest ridges of it in narrower ones. */
+    static final float TALL = 2.2f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
@@ -474,7 +493,7 @@ public final class MatterEngine {
         int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
         float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .4f) / .6f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? 1 + (HEAPED - 1) * heap : 1), z + side);
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL + (HEAPED - TALL) * heap : 1), z + side);
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
@@ -643,7 +662,7 @@ public final class MatterEngine {
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
         int n = (int) Math.clamp(Math.ceil(hard), 1, most());
-        List<Release> given = share(now, of, n, owed); float d = dt / n;
+        List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
             float next = i < n - 1 ? d : dt;
@@ -887,7 +906,7 @@ public final class MatterEngine {
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
-        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); ends(hurl, total * 2); over(hurl, 8); }
+        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }
         bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
@@ -964,8 +983,8 @@ public final class MatterEngine {
         int n = Math.min(now.size(), MOST);
         ByteBuffer b = BufferUtils.createByteBuffer(16 + n * Release.BYTES);       // read again below, so not in the card's sight yet
         b.putInt(n).putInt(0).putInt(0).putInt(0);
-        for (int i = 0; i < n; i++) now.get(i).write(b, MatterGrid.ACROSS[levelFor(now.get(i))]);
-        b.flip(); touch.sort(grid, now, n, stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
+        float[] born = new float[n]; for (int i = 0; i < n; i++) now.get(i).write(b, born[i] = MatterGrid.ACROSS[levelFor(now.get(i))]);
+        b.flip(); touch.sort(grid, now, born, n, stream); for (int i = 0; i < n; i++) b.putFloat(16 + i * Release.BYTES + Release.CLEAR, touch.clear(i)); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 6, touch.buffer());
         stream.room(b.remaining()).put(0, b, 0, b.remaining()); stream.to(sources, 0, 0, b.remaining());
     }
 

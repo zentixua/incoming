@@ -157,7 +157,7 @@ const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
 // presentation: the hue of what is over white is the drawn ball's on film (NukePass): in neutral white, the smoke that comes out of it early stood beside it as cotton
 const vec3 HOTTEST_HUE = vec3(1., .92, .55);
 vec3 burns(float kelvin) { return vec3(1., .15, .02) * exp(vec3(23587., 26160., 30942.) * SOFT * (1. / FILM - 1. / clamp(kelvin, 300., 5000.))); }
-// EASE: of the youngest cloud and of the next, how far the fire of its cap is out, 0 to 1; the height at which the great lobes begin (EASED in detail.glsl), under the cap, for the stem keeps its knobs; one over the
+// EASE: of the youngest cloud and of the next, how far the fire of its cap is out, 0 to 1; the height at which the great lobes begin (RELIEF in detail.glsl), under the cap, for the stem keeps its knobs; one over the
 // height in which they do (MatterPicture.ease). They go in `great`, over 1, and the slope's strength SLOPE comes ready: a value more in the loop, or a product worked out here, took 96 registers to 112.
 uniform float SLOPE; uniform vec3 EASE[2];
 uniform vec4 SKIN[3], HUE[3];                   // bodies whose skin is young, from the ground to their top: middle across, height up to which it is but a stem (y), radius; how it tints the light it scatters, and how young it is, 2: its fire shows, under 1: its tint goes, 0: no longer
@@ -265,7 +265,11 @@ void main() {
         // through the gaps that dust has, its neighbour did not: a grid of bright dots. Everywhere it would cost a sixth of the frame's rate
         te = min(te, max(1.05 * t, dot(d, HEATED.xyz) > HEATS ? HEATED.w : 1e9) + PIECE);
 #endif
+#ifdef VAST
+        float mid = mix(t, te, .5);                                                             // one place for all rays: by one of chance neighbours took a piece for smoke and for dust, white grains before the dust
+#else
         float mid = mix(t, te, j);
+#endif
 #endif
         // cells of the coarse levels are flat: across, how far a ray goes in one of them
         float cell = CELL[l].x, most = min(cell, acrossOf(d, l)) * clamp(THIN / (heldAt(b * 8 + int(dot(floor(lo / size + .5) - vec3(br[b].org.xyz * 2), vec3(1., 2., 4.)) + .5)) * cell), 1., 5.), st = most * fine, s = t + st * carry, wide = st;
@@ -274,7 +278,7 @@ void main() {
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
         { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= 0.; k++) { y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air
-          dust_ = y.w > 0. ? brown(y) : 1.; lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
+          dust_ = y.w > 0. ? brown(y) : 1.; soft = lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
         Octaves wa = spread(GREATER, size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -361,7 +365,8 @@ void main() {
 #ifdef VAST
                 // presentation: far off a gap between the lumps of dust on a slope is never clear air, or it lay on a dark hill as rags with hard edges.
                 // The lumps stay: without them hills and trees stood printed in thick dust
-                e0 = max(e0, VEIL * e * brown(a) * smoothstep(300., 600., s) * (1. - vast_) * (1. - smoothstep(1., 5., (end - s) / size_)));
+                // Nor by the eye, which stands in it: there the gaps were a clean floor under a ceiling of dust
+                e0 = max(e0, e * brown(a) * (1. - vast_) * max(VEIL * smoothstep(300., 600., s) * (1. - smoothstep(1., 5., (end - s) / size_)), .5 - .5 * smoothstep(20., 80., s)));
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST

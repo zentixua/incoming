@@ -83,6 +83,8 @@ public final class ClientNuclear {
         /** Counted jumps in this dimension when this client learned of the detonation: its estimate before the server says. */
         private final double jumpsAtEntry = ClientClock.counted();
         final NukeSounds.Schedule sounds;
+        /** Its light as this eye has had it ({@link NukeMoment}). */
+        final NukeMoment.Felt felt;
 
         Active(Detonation d, boolean live, long clientNow) {
             this(d, live, clientNow, null);
@@ -115,6 +117,7 @@ public final class ClientNuclear {
             if (known == null) NukeWater.resolve(this, Minecraft.getInstance().level);
             this.ground = known == null ? new PallGround(d, pall, 0, net.minecraft.Util.backgroundExecutor()) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
+            this.felt = known == null ? new NukeMoment.Felt() : known.felt;
         }
 
         /** Water lies under the burst, as far as this client can tell. */
@@ -628,6 +631,8 @@ public final class ClientNuclear {
         CLOCK.reset();
         APPROACHES.reset();
         NukeFlash.reset();
+        NukeMoment.reset();
+        EyeShields.reset();
         Deafness.reset();
         NukeDust.reset();
         NukePall.reset();
@@ -738,6 +743,8 @@ public final class ClientNuclear {
         CLOCK.reset();
         APPROACHES.reset();
         NukeFlash.reset();
+        NukeMoment.reset();
+        EyeShields.reset();
         // retinal burns are server player state: seeking leaves them, exit forgets them (entry sends again)
         NukeFlash.scars(RetinaScars.NONE);
         NukeSounds.reset();
@@ -899,6 +906,7 @@ public final class ClientNuclear {
         NukeSounds.tick();
         NukeLight.tick();
         NukeFlash.tick();
+        EyeShields.tick(mc, level);
         Deafness.tick(level);
         NukePall.tick(level, eye, heights);
         Geiger.tick();

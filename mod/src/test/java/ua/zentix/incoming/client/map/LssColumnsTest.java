@@ -3,13 +3,29 @@ package ua.zentix.incoming.client.map;
 import net.minecraft.server.Bootstrap;
 import net.neoforged.fml.loading.LoadingModList;
 import net.minecraft.SharedConstants;
+import com.mojang.serialization.Lifecycle;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeGenerationSettings;
+import net.minecraft.world.level.biome.BiomeSpecialEffects;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.DustTop;
+import ua.zentix.incoming.compat.LodSections;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -242,5 +258,89 @@ class LssColumnsTest {
         assertEquals(1, back.fullChunks());
         byte[] junk = new byte[16];
         org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> new LssColumns.Store().read(new DataInputStream(new ByteArrayInputStream(junk))));
+    }
+
+    private interface Land {
+        BlockState at(int x, int y, int z);
+    }
+
+    private static LevelChunkSection[] land(Registry<Biome> biomes, Land land) {
+        LevelChunkSection[] out = new LevelChunkSection[8];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = new LevelChunkSection(biomes);
+            write(out, i, land);
+        }
+        return out;
+    }
+
+    private static void write(LevelChunkSection[] sections, int i, Land land) {
+        for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            BlockState b = land.at(x, i * 16 + y, z);
+            if (b != sections[i].getBlockState(x, y, z)) sections[i].setBlockState(x, y, z, b, false);
+        }
+    }
+
+    private static int[] summary(LevelChunkSection[] sections) {
+        return LssColumns.summarize(0, java.util.Arrays.stream(sections).map(LssColumns.Section::of).toArray(LssColumns.Section[]::new));
+    }
+
+    /**
+     * Ground at y 63 with a pond 20 deep, a tower from it to y 100 and a bridge on high at y 90 beside it: the strike takes the tower down to {@code left} and the bridge with it.
+     */
+    private static BlockState town(int x, int y, int z, int left) {
+        boolean pond = x < 4 && z < 4, tower = x >= 8 && z >= 8, bridge = x >= 8 && z < 3;
+        if (y <= 63) return pond && y >= 44 ? Blocks.WATER.defaultBlockState() : y == 63 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState();
+        if (tower && y <= left) return Blocks.BRICKS.defaultBlockState();
+        return bridge && y == 90 && left >= 100 ? Blocks.WHITE_CONCRETE.defaultBlockState() : Blocks.AIR.defaultBlockState();
+    }
+
+    /**
+     * #523: the ruins the server sends for a far chunk ({@code S2C.VoxyChunk}: a copy of the disk's chunk from the lowest section they can have changed) give the map the columns of
+     * the whole ruined chunk, whatever the copy leaves out. LSS's own column, from the disk, had the city whole.
+     */
+    @Test
+    void ruinsOfAFarChunkReachTheColumns() {
+        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
+            for (Block block : BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
+        }
+        MappedRegistry<Biome> r = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
+        r.register(Biomes.PLAINS, new Biome.BiomeBuilder().hasPrecipitation(false).temperature(.8f).downfall(.4f)
+                .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0).waterFogColor(0).skyColor(0).build())
+                .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build(), RegistrationInfo.BUILT_IN);
+        Registry<Biome> biomes = r.freeze();
+        // the tower to the ground, to its middle, to where the lowest changed section is far over the ground
+        for (int left : new int[]{63, 70, 81}) {
+            LevelChunkSection[] sections = land(biomes, (x, y, z) -> town(x, y, z, 100));
+            int[] whole = summary(sections);
+            long[] disk = LodSections.prints(sections);
+            for (int i = 0; i < sections.length; i++) write(sections, i, (x, y, z) -> town(x, y, z, left));
+            var copy = new LodSections.DiskCopy(new ChunkPos(5, -2), sections, disk, LevelHeightAccessor.create(0, 128), biomes, 0);
+            List<LodSections.Section> sent = LodSections.read(LodSections.ofCopy(copy, true), biomes);
+            assertTrue(sent.getFirst().y() > 0, "the copy leaves out what the strike did not reach");
+            int[] now = LssColumns.changed(sent.getFirst().y(), sent.stream().map(s -> LssColumns.Section.of(s.blocks())).toArray(LssColumns.Section[]::new), whole);
+            int[] truth = summary(sections);
+            for (int i = 0; i < truth.length; i++) {
+                String at = "left " + left + ", from section " + sent.getFirst().y() + ", column " + (i & 15) + " " + (i >> 4);
+                assertEquals(LssColumns.height(truth[i]), LssColumns.height(now[i]), at);
+                assertEquals(LssColumns.waterDepth(truth[i]), LssColumns.waterDepth(now[i]), at);
+                assertTrue(LssColumns.present(now[i]), at);
+                // the ground a bridge hid is not in the copy where it starts right over it: its height is known, its colour is not
+                if ((i & 15) < 8 || (i >> 4) >= 3) assertEquals(LssColumns.color(truth[i]), LssColumns.color(now[i]), at);
+            }
+            assertEquals(101, LssColumns.height(whole[12 * 16 + 12]));
+            assertEquals(left + 1, LssColumns.height(now[12 * 16 + 12]));
+        }
+    }
+
+    /** Coarse far columns and a chunk never heard of take the ruins too. */
+    @Test
+    void ruinsOverCoarseOrUnknownColumns() {
+        var low = column(4, 2, 2, 2, 70, Blocks.COBBLESTONE.defaultBlockState());
+        int[] coarse = LssColumns.coarse(chunk(100));
+        int[] now = LssColumns.changed(4, low, coarse);
+        assertEquals(LssColumns.FULL, now.length);
+        assertEquals(71, LssColumns.height(now[2 * 16 + 2]));
+        assertEquals(64, LssColumns.height(now[0]), "what stood here is gone down to the sections sent");
+        assertFalse(LssColumns.present(LssColumns.changed(4, low, null)[0]));
     }
 }

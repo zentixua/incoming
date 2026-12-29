@@ -16,6 +16,7 @@
     "client.BlockChangedMixin",
     "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
+    "client.EyeShieldPoseMixin",
     "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",
     "client.ServerTimeMixin",

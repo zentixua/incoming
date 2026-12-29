@@ -4,6 +4,7 @@
 #include source
 #include waves
 #include rim
+#include drawn
 // What the gas carries for the picture's sake. Where the gas of a point was when its phase of
 // the detail began, less the point itself (m; Max and Becker 1995), two phases renewed in turn, and how far the gas has left its bulk of late, its w: how broken the
 // matter is (0..1), made by shear and where matter is given, spent in calm. The phases' own w: the same, and over 1 how far the flow has drawn this phase's lumps out (0..1 more).
@@ -122,7 +123,8 @@ void main() {
     q0.xyz = AGAIN.y == 1 ? lifeSeed(PIECE.y) + r2.xyz : q0.xyz - v - back;
     q1.xyz = AGAIN.y == 2 ? lifeSeed(PIECE.y) + r2.xyz : q1.xyz - v - back;
     if (AGAIN.x > 0) out_[AGAIN.x - 1] = 0.;
-    q0.w = moment(here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz), h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
+    vec3 lump = here + (mod(LIFEQ.x, 2.) < .5 ? q1.xyz : q0.xyz); lump.y += drawn(lump, 0, mod(LIFEQ.x, 2.) < .5 ? 3 : 2);
+    q0.w = moment(lump, h.x, wide_.y, LIFEQ); q1.w = wide_.x + 16. * wide_.y;
     float still = there ? brokenAt(b, p) : 0.;
     vec3 w = vec3(d[1].z - d[2].y, d[2].x - d[0].z, d[0].y - d[1].x);
     // the wind's own shear breaks nothing; an eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov), so a cloud in

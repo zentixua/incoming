@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.GroundChanges;
+import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.registry.ModItems;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -746,6 +747,11 @@ public final class TerrainTiles {
             Incoming.LOG.warn("Distant Horizons: API differs from the one the mod was built for — far terrain on the map is off", e);
             distantHorizons = false;
         }
+    }
+
+    /** A far chunk as a strike left it, sent by the mod to a player with Voxy: Voxy has it already, LOD Server Support's columns are to have it too. Network thread. */
+    public static void farChanged(ClientLevel level, int chunkX, int chunkZ, List<LodSections.Section> sections) {
+        if (lodServerSupport) LssTerrain.changed(level, chunkX, chunkZ, sections);
     }
 
     private static void subscribeLss() {

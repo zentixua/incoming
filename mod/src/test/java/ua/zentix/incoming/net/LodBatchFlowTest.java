@@ -96,4 +96,37 @@ class LodBatchFlowTest {
         assertTrue(shrunk < 1000, "window " + shrunk);
         assertEquals(1000, run(flow, clock, 80 * MS, 6 * 60), "the new route's delay became the base");
     }
+
+    /**
+     * #526: an idle line lets a first few kilobytes through at once (the token bucket of a router or a provider), and then goes its 2 Mbit/s. The pace of that moment is not the line's: taken
+     * for it, it held the window at its ceiling and a second of far chunks ahead of every game packet for minutes (tools/line.py --diag, 29.12.2026: 26 311 bytes a ms for 2 400).
+     */
+    @Test
+    void aBurstThroughAnIdleLineIsNotItsRate() {
+        LodBatchFlow flow = new LodBatchFlow(14_000, 276_000, 7_000, 100 * MS);
+        java.util.ArrayDeque<double[]> acks = new java.util.ArrayDeque<>();
+        double rate = 250, bucket = 16_000, tokens = bucket, queue = 0, longest = 0, sent = 0;
+        java.util.ArrayDeque<double[]> marks = new java.util.ArrayDeque<>();
+        double in = 0, out = 0;
+        for (int now = 0; now < 40_000; now++) {
+            tokens = Math.min(bucket, tokens + rate);
+            double go = Math.min(queue, tokens);
+            queue -= go;
+            tokens -= go;
+            out += go;
+            while (!marks.isEmpty() && marks.peek()[1] <= out + 1e-6) acks.add(new double[]{marks.poll()[0], now + 2});
+            while (!acks.isEmpty() && acks.peek()[1] <= now) assertTrue(flow.acknowledge((int) acks.poll()[0], now * MS));
+            // a chunk now and then before the burst, then as many as may go
+            while (now < 2000 ? now % 200 == 0 && flow.inFlight() == 0 : flow.hasRoom()) {
+                flow.chunkSent(4000);
+                queue += 4000;
+                in += 4000;
+                if (now >= 5000) sent += 4000;
+                if (flow.markDue(now >= 2000)) marks.add(new double[]{flow.mark(now * MS), in});
+            }
+            if (now >= 5000) longest = Math.max(longest, queue / rate);
+        }
+        assertTrue(longest < 250, "a game packet waits " + longest + " ms behind far chunks");
+        assertTrue(sent / rate / 35_000 > .9, "share of the line " + sent / rate / 35_000);
+    }
 }
