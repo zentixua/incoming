@@ -50,12 +50,12 @@ class TrailPointsTest {
     }
 
     @Test
-    void finishedRibbonEndsUntilThePathResumes() {
+    void finishedTrailEndsUntilThePathResumes() {
         TrailPoints p = new TrailPoints();
         long a = p.add(0, 0, 0, 0, STYLE, 0, 1, TrailPoints.NONE, 0, LONG, 0, 0, 0, 0, 0, 0);
         long b = p.add(1, 0, 0, 4, STYLE, 0, 1, a, 0, LONG, 0, 0, 0, 0, 0, 0);
         p.finish(b);
-        assertTrue(p.last[TrailPoints.index(b)], "ribbon ended: fades out there");
+        assertTrue(p.last[TrailPoints.index(b)], "trail ended: fades out there");
         assertFalse(p.last[TrailPoints.index(a)]);
         // there is a way again - the tape continues, the last end is no longer the end
         long c = p.add(2, 0, 0, 8, STYLE, 0, 1, b, 0, LONG, 0, 0, 0, 0, 0, 0);

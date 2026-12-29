@@ -134,7 +134,14 @@ final class Words {
                 for (int i = 1; i < c.args().size(); i++) c.number(i);
                 if (!c.args().getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
             }
-            case "hud", "overlay", "track", "pause" -> {
+            case "track" -> {
+                c.need(1, 4);
+                if (c.args().getFirst().equals("beside")) {
+                    c.need(4, 4);
+                    for (int i = 1; i <= 3; i++) c.number(i);
+                } else if (c.args().size() != 1 || !List.of("on", "off").contains(c.args().getFirst())) throw new IllegalArgumentException("track on|off|beside <x> <y> <z>");
+            }
+            case "hud", "overlay", "pause" -> {
                 c.need(1, 1);
                 if (!List.of("on", "off").contains(c.args().getFirst())) throw new IllegalArgumentException("on or off");
             }

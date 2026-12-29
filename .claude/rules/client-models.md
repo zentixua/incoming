@@ -33,6 +33,10 @@ paths:
   parts to `FarModelsTest` (the entire model fits in the tile sphere `TILE_RADIUS × FarLook.size`). A nearby body shorter than
   `COARSE_BELOW` pixels takes the same simplified parts (`FarModels.coarse`; a Shahed from about 70 blocks at 1080 lines, 100 at 1600): each of its vertices is written anew every
   frame, under a shader pack twice.
+- Every frame has a flight's body once: its entity draws it while the path's last point is that entity's (`FlightTrack.byEntity`), else the far view. Near the
+  edge of the loaded world the body passes to the far view before the edge fog (a pack's from 0.7 of the render distance) eats the entity
+  (`FarView.bodyShare`). A body without an entity too near for a tile, and entities over sections not built yet, are drawn in the game's own entity pass
+  (`FlightBodiesMixin`): drawn after it, a pack takes them for sky.
 - Under a shader pack the parts go into `WeaponModels.SOLID` whole, through Sodium's `VertexBufferWriter` (`client/sodium/BulkQuads`): single vertices cost
   twice as much there, Iris works out every face from them. Without a pack both cost the same. Only `QuadMesh.drawAlone` may write that render type:
   Iris counts single vertices by fours and loses count when a whole mesh follows them, hence a type of our own. Iris gives single vertices their

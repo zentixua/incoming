@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
+import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.OwnSources;
@@ -81,7 +82,7 @@ public final class SceneClient {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && ShaderPack.on()) FrameBlend.agree();
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> { FxViews.clear(); PackAir.forget(); });
     }
 
     private static void shaders(RegisterShadersEvent e) {

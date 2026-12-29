@@ -183,11 +183,10 @@ The two reviews measured each round. Their findings are why the proposal reads a
   the ball is 5–6 times a side face by 2 s (`NukeGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
   turned away get the same scattered light × r^−½. A new screen-level check holds the toward/away ratio on screen to
   the test's at its geometry (15 kt, 4 km). The old test checks the model, not the screen.
-- **Wilson shell:** dimming its sun and sky light with the sky would keep it as dark against the sky as now; only its
-  ball term can lift it. The exposure factor applies before `mushBallCap`, so the cap still holds the shell's ball
-  light under the ball's on-screen value. The shell lightens against the dimmed sky without merging into the ball
-  (the fix of "the shell merged with the sphere as a white disk at 0.5–1 s"). A check holds that the shell never
-  merges with the ball at 0.3–1.5 s for 1, 15 and 250 kt.
+- **Mist round the ball** (`fx_rings`): before the open sky it takes nothing of the sky away (mist gives back what it scatters), so it is never darker
+  than the sky beside it, by day, under the flash or under a shader pack; the sun's and the ball's light come on top, added as light. The ball's
+  light falls off in full and only then goes under 0.85 of what the picture shows of fire at that temperature (`NukeRings.shown`, fitted to night frames), so mist dims and reddens with it, and mist and ball never become one white disk
+  (`CondensationRingsTest.neverOutshinesTheBall`).
 - **Where:** `fx_nuke` (`relit`, the sky pixels), the engine's light on matter, `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
 
@@ -261,6 +260,9 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   what hangs over air (a crown, an arch) is solid down to the ground.
 - **No seams.** Each of a shadow's rays leaves one map for the next at its own distance, so over 24 to 128 blocks one map gives way to the other
   and nothing jumps as the player walks. The maps wrap; only new land is read, and changed land again (`GroundChanges`).
+- **One ray a frame.** While one ball shines a texel asks one of its four rays in turn and keeps the mean of the last 4 to 16 frames, found again by the texel's place in the world: the land and its
+  shadows stand still, so nothing drags behind a turned head. The mean is short while the ball grows, and never longer than .2 s of a broken house. Fewer places without the past showed as bands
+  (16 of 64: up to a fifth of the beam); asking the rest only where neighbours disagree saved nothing, for in a town by so wide a ball nearly all is half shade.
 - **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
   they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is
   mirrored above it: the light of a ball on the ground already counts whole.
@@ -340,7 +342,7 @@ the air blast, seconds later.
 | 4.2 eye overlay | one GUI post pass, ~0.1 ms (est., the shape of `Concussion`) | while the eyes recover |
 | 4.3 veil, aureole, corona | terms in the composite pass and the glare quad's shape | while the ball shines |
 | 4.4 shafts | new march steps through clear air | while the ball shines |
-| 4.5 shadows | half-resolution rays (four a texel; steps in `tools/ball_shadow_gl.py`), one filter, 12 MB of textures at 2560×1600; time on the card not measured yet | while the ball shines |
+| 4.5 shadows | half-resolution rays (one a texel and frame; steps in `tools/ball_shadow_gl.py`), one filter, about 24 MB of textures at 2560×1600; with four a frame 1.7-2.0 ms on an RTX 4060, now to be measured (`dev_client.sh variants`) | while the ball shines |
 | 4.6 glitter path | a term in the composite pass | while the ball shines over water |
 
 Each item is measured on the GPU during implementation (`tools/dev_client.sh probe`).

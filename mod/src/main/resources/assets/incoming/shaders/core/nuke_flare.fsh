@@ -11,7 +11,7 @@ uniform vec2 ScreenSize;
 // the matter engine's picture (MatterPass.bindFront: its own texture unit), and how far it is shown, 0 none
 uniform sampler2D MatterSeen;
 uniform float MatterFrontOn;
-// fireballs and Wilson clouds of the frame (NukePass.seen): what they let through in alpha
+// fireballs of the frame (NukePass.seen): what they let through in alpha
 uniform sampler2D NukeSeen;
 uniform float NukeSeenOn;
 

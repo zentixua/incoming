@@ -9,6 +9,7 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
+import ua.zentix.incoming.client.far.SmokeTubes;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.FxViews;
@@ -23,9 +24,9 @@ import ua.zentix.scene.view.FxViews;
  * distant-model atlas tiles, {@link #modelTiles}; ½ for analytic glow, {@link
  * #glowShape}; ⅝ for blended fire frames, {@link #fireballMix}; 0 for smooth effects-atlas sampling), and particle
  * opacity before texturing or the fire-frame blend ({@code Normal.z}, {@link #opacity}), plus emission ({@code Emit},
- * {@link #emission}) and a ribbon's look ({@code Look}, {@link #LOOK}).
+ * {@link #emission}) and four bytes of the mode's own ({@code Look}, {@link #LOOK}); a smoke tube ({@link #tube}) has its numbers in a texture ({@link TubePass}).
  */
-public final class FxQuads {
+public final class FxQuads implements SmokeTubes.Out {
     /**
      * Vertex glow ({@link #emission}): an unnormalized byte (in the shader, a number 0…255). Its own format element —
      * under a free number ({@code findNextId}), as Iris adds its own elements.
@@ -33,7 +34,7 @@ public final class FxQuads {
     public static final VertexFormatElement EMIT = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
             VertexFormatElement.Usage.GENERIC, 1);
     /**
-     * Look of a smoke ribbon ({@link #ribbon}): x — break-up, y–z — age in ticks, w — seed. Unnormalized bytes, its own element
+     * Four bytes for a mode of its own ({@link #look}). Unnormalized, their own element
      * under a free number, like {@link #EMIT}; four bytes keep the vertex 4-aligned.
      */
     public static final VertexFormatElement LOOK = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.UBYTE,
@@ -87,11 +88,11 @@ public final class FxQuads {
     private int[] drawn = new int[0];
 
     /**
-     * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): the substance veil near the eye, trails of plumes, fire and flame, glare and halos in the eye, particles, smoke tails
+     * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): thin smoke, fire and flame, glare and halos in the eye, particles, smoke tails
      * of debris, other (distant models, rings, the nuke).
      */
     public enum Part {
-        VEIL, RIBBONS, FIRE, GLARE, PARTICLES, DEBRIS, OTHER;
+        TRAILS, FIRE, GLARE, PARTICLES, DEBRIS, OTHER;
 
         final String label = name().toLowerCase(java.util.Locale.ROOT);
     }
@@ -107,10 +108,9 @@ public final class FxQuads {
     public void begin(Vector3f left, Vector3f up) {
         this.left = left;
         this.up = up;
-        n = 0;
+        n = tubeCount = 0;
         nearest = opacity = emit = 0;
-        ribbonLook = ribbonTau = 0;
-        veiling = false;
+        look = 0;
         probe = 0;
         part = Part.OTHER;
         glows = false;
@@ -138,36 +138,6 @@ public final class FxQuads {
         nearest = SOFT_TEXELS;
         opacity = 0;
     }
-
-    /**
-     * The next vertices are the veil of matter at the eye ({@code SmokeRibbons.Veil}, {@code fx.fsh} {@code veilBefore}:
-     * Beer–Lambert share before the world, the white sprite, open-sky light): {@code near} — the share of the ray's depth
-     * in the matter around the eye ({@code Normal.z}); their light word and softness carry where the matter lies
-     * ({@code SmokeRibbons.Veil.packed}, {@code nearWidth}). {@link #endVeil} returns the previous mode.
-     */
-    public void veil(float near) {
-        if (!veiling) {
-            veilNearest = nearest;
-            veilOpacity = opacity;
-            veiling = true;
-        }
-        nearest = VEIL;
-        opacity = (byte) Math.round(Mth.clamp(near, 0, 1) * 127);
-    }
-
-    /** After the veil's quads: the texture mode before {@link #veil}. */
-    public void endVeil() {
-        if (!veiling) return;
-        nearest = veilNearest;
-        opacity = veilOpacity;
-        veiling = false;
-    }
-
-    private boolean veiling;
-    private byte veilNearest, veilOpacity;
-
-    /** {@code Normal.y} of the veil ({@link #veil}): in the plain-texture band of {@code fx.fsh} (−0.1…0.25). */
-    static final byte VEIL = 25;
 
     /** Texture-mode byte ({@code Normal.y}) of the next quads. */
     public byte textureMode() {
@@ -206,7 +176,7 @@ public final class FxQuads {
     /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot is lit then ({@code fx.fsh}, {@code ballSoot}). */
     public void fireballMix(float mix, double left) {
         nearest = mix < 0 ? 0 : FIREBALL;
-        ribbonLook = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
+        look = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
         opacity = mix < 0 ? 0 : (byte) Math.round(Mth.clamp(mix, 0, 1) * 127);
     }
 
@@ -219,32 +189,79 @@ public final class FxQuads {
     public void glowShape(boolean on) {
         nearest = (byte) (on ? 64 : 0);
         opacity = 0;
-        ribbonLook = ribbonTau = 0;
+        look = 0;
     }
 
-    /** Texture mode byte of a smoke ribbon ({@link #ribbon}; {@code fx.fsh} {@code RIBBON_MODE}). */
-    public static final byte RIBBON = 40;
+    /** Texture mode byte of a smoke tube ({@link #tube}; {@code fx.fsh} {@code TUBE_MODE}). */
+    public static final byte TUBE = 52;
+    private float[] tubes = new float[64 * 4 * TubePass.TEXELS];
+    private int tubeCount;
+    /** Each tube's quad. */
+    private int[] tubeQuad = new int[64];
+
+    /** The frame's tubes. */
+    public int tubes() { return tubeCount; }
+
+    /** The numbers of the frame's tubes ({@link TubePass#TEXELS} × 4 each, as {@code fx.vsh} reads them). */
+    float[] tubeNumbers() { return tubes; }
 
     /**
-     * The next vertices are a smoke ribbon ({@link RibbonNoise}): atlas u is the place across the strip, −1…1 over its whole
-     * half-width ({@link RibbonNoise#edge} σ), v the place along the trail's matter, m; {@code tau} the tube's centre optical depth
-     * across ({@link RibbonNoise#code}, in the {@code Emit} byte: ribbons never glow), {@code coarse} the coarse noise scale's share
-     * ({@link RibbonNoise#scale}), {@code sparse} how far the trail is torn, 0…1, {@code ticks} the matter's age (the noise evolves
-     * on it; up to 65535), {@code seed} the trail's own noise offset, 0…255. Vertex colour is the matter's colour times the share of
-     * the strip that reaches the eye (haze, end-on), alpha that share. Per vertex: an end's values; {@link #glowShape}{@code (false)}
-     * ends it.
+     * A piece of thin smoke ({@code tube.glsl}): the line a–b spread by a Gaussian, within the figure of four corners {@code q} (x, y, z from the eye), sorted at
+     * {@code key}. Its numbers go to the shader by its own number in the vertex; {@code seed}, 0…255, names its trail ({@link #trailKey}).
      */
-    public void ribbon(double tau, float coarse, float sparse, double ticks, int seed) {
-        nearest = RIBBON;
-        opacity = (byte) Math.round(Mth.clamp(coarse, 0, 1) * 127);
-        ribbonTau = (byte) RibbonNoise.code(tau);
-        int t = (int) Math.round(Mth.clamp(ticks, 0, 65535));
-        ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
+    @Override
+    public void tube(float key, int seed, SmokeTubes.Node a, SmokeTubes.Node b, double[] q) {
+        int n = 4 * TubePass.TEXELS, o = tubeCount * n;
+        if (o + n > tubes.length) tubes = Arrays.copyOf(tubes, 2 * tubes.length);
+        float[] t = tubes;
+        t[o] = (float) a.x; t[o + 1] = (float) a.y; t[o + 2] = (float) a.z; t[o + 3] = (float) a.sigma;
+        t[o + 4] = (float) b.x; t[o + 5] = (float) b.y; t[o + 6] = (float) b.z; t[o + 7] = (float) b.sigma;
+        // the noise repeats: a place far from the world's middle keeps its millimetres
+        t[o + 8] = wrapped(a.bornX); t[o + 9] = wrapped(a.bornY); t[o + 10] = wrapped(a.bornZ); t[o + 11] = (float) a.extinction;
+        t[o + 12] = (float) (b.bornX - a.bornX); t[o + 13] = (float) (b.bornY - a.bornY); t[o + 14] = (float) (b.bornZ - a.bornZ); t[o + 15] = (float) b.extinction;
+        t[o + 16] = (float) a.torn; t[o + 17] = 255 + .999f * (float) b.torn; t[o + 18] = (float) (.5 * (a.age + b.age));
+        t[o + 19] = tint(a.r + b.r) | tint(a.g + b.g) << 8 | tint(a.b + b.b) << 16;
+        byte was = nearest, had = opacity;
+        Part own = part(Part.TRAILS);
+        nearest = TUBE;
+        opacity = 0;
+        look = (seed & 255) << 24;
+        if (tubeCount == tubeQuad.length) tubeQuad = Arrays.copyOf(tubeQuad, 2 * tubeCount);
+        tubeQuad[tubeCount] = size();
+        quad(key);
+        for (int i = 0; i < 4; i++) vertex((float) q[3 * i], (float) q[3 * i + 1], (float) q[3 * i + 2], tubeCount, 0, 1, 1, 1, 1, 0, 1, a.light, 0);
+        nearest = was;
+        opacity = had;
+        look = 0;
+        part(own);
+        tubeCount++;
     }
 
-    /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. Of a fireball x: the share melted. */
-    private int ribbonLook;
-    private byte ribbonTau;
+    /** How far tube {@code i} of the frame has clumps and shades of its own, and how much of its smoke is left; with none its square leaves the frame. */
+    @Override
+    public void tubeDetail(int i, float share, float left) {
+        int o = i * 4 * TubePass.TEXELS + 17;
+        tubes[o] = Math.round(share * 255) + tubes[o] - (float) Math.floor(tubes[o]);
+        if (left >= 1) return;
+        tubes[o - 6] *= left;
+        tubes[o - 2] *= left;
+        if (left <= 0) {
+            long q = stage + (long) tubeQuad[i] * QUAD;
+            // at the eye itself, before the near plane: it covers no pixel and no tile
+            for (int k = 0; k < 4; k++) MemoryUtil.memSet(q + (long) k * VERTEX, 0, 12);
+        }
+    }
+
+    /** A place in the noise, whose lengths are powers of two up to {@code WRAP}, m. */
+    private static float wrapped(double at) { return (float) (at - Math.floor(at / WRAP) * WRAP); }
+
+    private static final double WRAP = 4096;
+
+    /** The mean of two shares given as their sum, in a byte. */
+    private static int tint(float sum) { return Math.clamp(Math.round(sum * 127.5f), 0, 255); }
+
+    /** {@link #LOOK} of the next vertices: of a fireball the share melted, of a tube its trail's seed in the high byte. */
+    private int look;
 
     /**
      * Opacity of the next vertices of a particle without a texture (sparks and flashes too, although they only glow):
@@ -341,10 +358,9 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 32, (byte) Math.round(Mth.clamp(fog, 0, 1) * 127));
         MemoryUtil.memPutByte(p + 33, nearest);
         MemoryUtil.memPutByte(p + 34, opacity);
-        boolean ribbon = nearest == RIBBON;
-        MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit);
-        MemoryUtil.memPutInt(p + 36, ribbon || nearest == FIREBALL ? ribbonLook : 0);
-        if (emit != 0 && !ribbon) {
+        MemoryUtil.memPutByte(p + 35, emit);
+        MemoryUtil.memPutInt(p + 36, nearest == TUBE || nearest == FIREBALL ? look : 0);
+        if (emit != 0) {
             glows = true;
             emits[n - 1] = true;
             glowBox[0] = Math.min(glowBox[0], x);
@@ -523,6 +539,7 @@ public final class FxQuads {
         }
         com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
         vb.bind();
+        TubePass.upload(tubes, tubeCount);
         vb.upload(new MeshData(result, new MeshData.DrawState(FORMAT, n * 4, n * 6, VertexFormat.Mode.QUADS, VertexFormat.IndexType.least(n * 4))));
         return true;
     }
@@ -630,10 +647,10 @@ public final class FxQuads {
 
     /**
      * Screen of sorted quads (after {@link #prepare}) in a w×h frame: viewProjection maps their eye-relative vertices
-     * to clip space. Per sorted place k: {@code half[k]} — a veil, glare or ribbon quad at least {@code wide} pixels across
+     * to clip space. Per sorted place k: {@code half[k]} — a glare or tube quad at least {@code wide} pixels across
      * along both edges on screen; {@code tiles[4k..4k+3]} — tiles of {@code tile} pixels it covers (x0, y0, x1, y1
      * inclusive; x0 > x1 off screen). A quad reaching behind the eye covers what its part in front of the near plane does
-     * ({@link #screenRect}); {@code trail[k]} — a ribbon's trail key (its noise seed byte + 1, {@link #ribbon}; trails sharing a byte only keep more of their pieces at full resolution), 0 for
+     * ({@link #screenRect}); {@code trail[k]} — a tube's trail key ({@link #trailKey}; trails sharing a byte only keep more of their pieces at full resolution), 0 for
      * every other quad.
      */
     void screen(org.joml.Matrix4fc viewProjection, int w, int h, int tile, double wide, boolean[] half, int[] tiles, int[] trail) {
@@ -671,33 +688,22 @@ public final class FxQuads {
                 tiles[o + 3] = Math.min(ty, (int) Math.floor(r[3] / tile));
             }
             int part = parts[i];
-            // the eye veil and glare in the eye (pure light with alpha 0, a smooth halo by formula; sorted by
-            // its source's distance, it would otherwise cut every tile it covers — night glare covers most of the
-            // frame)
-            // and ribbons (smoke strips, their end discs and veils): a wide strip runs its noise on four times the fragments at full
-            // resolution
-            boolean soft = part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
-            if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
+            // glare in the eye (pure light with alpha 0, a smooth halo by formula; sorted by its source's distance, it would otherwise cut every tile it
+            // covers: night glare covers most of the frame) and smoke tubes, dear on four times the fragments
+            boolean soft = part == Part.GLARE.ordinal() || part == Part.TRAILS.ordinal();
+            if (soft && !behind) soft = wideOnScreen(px, py, wide);
             half[k] = soft;
-            trail[k] = part == Part.RIBBONS.ordinal() && MemoryUtil.memGetByte(q + 33) == RIBBON ? trailKey(q) : 0;
+            trail[k] = MemoryUtil.memGetByte(q + 33) == TUBE ? trailKey(q) : 0;
         }
     }
 
-    /**
-     * A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a thin one would break into
-     * half-resolution steps); a ribbon piece ({@code ribbon}, corners a −, a +,
-     * b +, b −) by its width alone, its across edges at both ends: its length runs on in the next piece, and a short piece (a
-     * tube's end) left at full resolution beside half-resolution neighbours draws a dotted seam between them.
-     */
-    static boolean wideOnScreen(boolean ribbon, float[] px, float[] py, double wide) {
-        double first = Math.hypot(px[1] - px[0], py[1] - py[0]);
-        double second = ribbon ? Math.hypot(px[3] - px[2], py[3] - py[2]) : Math.hypot(px[2] - px[1], py[2] - py[1]);
-        return Math.min(first, second) >= wide;
+    /** A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a thin one would break into half-resolution steps). */
+    static boolean wideOnScreen(float[] px, float[] py, double wide) {
+        return Math.min(Math.hypot(px[1] - px[0], py[1] - py[0]), Math.hypot(px[2] - px[1], py[2] - py[1])) >= wide;
     }
 
     /**
-     * Trail key of the ribbon quad at q: its seed (the high byte of its look word) + 1. 256 keys: two trails (or a puff source's
-     * strips) sharing one are one trail to {@code HalfPass}, which costs half-resolution coverage, never order.
+     * Trail key of the tube at q: its seed (the high byte of its look word) + 1. 256 keys: two trails sharing one are one trail to {@code HalfPass}, which costs half-resolution coverage, never order.
      */
     static int trailKey(long q) {
         return (MemoryUtil.memGetInt(q + 36) >>> 24) + 1;

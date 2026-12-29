@@ -17,6 +17,7 @@
     "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
     "client.EyeShieldPoseMixin",
+    "client.FlightBodiesMixin",
     "client.FrightPoseMixin",
     "client.ItemInHandMixin",
     "client.LightSourcesMixin",

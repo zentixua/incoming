@@ -66,6 +66,20 @@ class FarModelsTest {
         return Math.sqrt(x * x + y * y + z * z);
     }
 
+    /** A bay door has two faces apart: in one plane, lit from opposite sides, they fought for every pixel and the closed doors flickered in stripes. */
+    @Test
+    void bayDoorsAreSlabs() {
+        for (String door : List.of("bomber_door_l_in", "bomber_door_l_out", "bomber_door_r_in", "bomber_door_r_out")) {
+            List<double[]> v = obj(door).vertices();
+            // four corners of a face each, as the generator writes them: the outer one, then the inner one
+            for (int i = 0; i < 4; i++) {
+                double[] outer = v.get(i);
+                double nearest = v.subList(4, 8).stream().mapToDouble(o -> length(o[0] - outer[0], o[1] - outer[1], o[2] - outer[2])).min().orElseThrow();
+                assertEquals(0.1, nearest, 1e-3, door);
+            }
+        }
+    }
+
     @Test
     void everyPoseFitsTheTileSphere() {
         for (WeaponModels.Mesh m : WeaponModels.Mesh.values()) {

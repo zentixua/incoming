@@ -573,8 +573,21 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param lag airframe response time constant, ticks: commanded acceleration and bank are reached as a
      * first-order lag
      * @param steering how the airframe turns sideways ({@link Steering})
+     * @param rollOnset how fast the roll itself takes up and loses its rate, °/tick² ({@link Handling#rollOnset}); infinite: at once
      */
-    public record Envelope(double accel, double roll, double lag, double jerk, Steering steering, double floor) {
+    public record Envelope(double accel, double roll, double lag, double jerk, Steering steering, double floor, double rollOnset) {
+        /**
+         * Roll of the next tick, °/tick, from the present one {@code rolling} toward a bank {@code left}° away: within the roll rate,
+         * changing by at most {@link #rollOnset} and no faster than it can still be stopped at that rate, so the bank grows from nothing
+         * and settles without passing its mark (r + (r − α) + … = r²/2α + r/2 ≤ what is left).
+         */
+        public double rollToward(double rolling, double left) {
+            double want = Mth.clamp(left, -roll, roll);
+            if (Double.isInfinite(rollOnset)) return want;
+            double stop = rollOnset * (Math.sqrt(0.25 + 2 * Math.abs(left) / rollOnset) - 0.5);
+            return rolling + Mth.clamp(Mth.clamp(want, -stop, stop) - rolling, -rollOnset, rollOnset);
+        }
+
         /**
          * Acceleration after one tick of response from {@code current} toward {@code command}, blocks/tick²: the
          * first-order lag ({@link #follow}), changing by at most {@link #jerk} a tick (the load onset rate,
@@ -653,7 +666,7 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             double response = delay(accel);
             if (steering == Steering.SKID) return speed * response;
             double full = bank(), left = Math.max(0, full - bank);
-            return speed * (left * left / (2 * roll * full) + response * left / full);
+            return speed * (left * left / (2 * roll * full) + (response + roll / (2 * rollOnset)) * left / full);
         }
 
         /** Fastest turn of the path at {@code speed}, °/tick: a / v. */
@@ -699,6 +712,8 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * positive lift and the roll that carries a turn stays within ±90° (est.)
      * @param rollRate roll rate, °/s: the bank (bank-to-turn airframe) builds at most this fast, and the heading turns
      * no faster about a near-vertical path (every airframe)
+     * @param rollOnset how fast the roll takes up its rate, °/s² ({@link Envelope#rollToward}): a large airframe has inertia about its
+     * long axis; NaN: at once (a small one, within a tick or two)
      * @param response airframe and autopilot response time constant τ, s ({@link Envelope#lag}); the guidance loops
      * run a fixed multiple of it slower ({@code guidance.FlightController})
      * @param loadRate load onset rate, g/s (the g-onset rate of aviation): the load builds at most this fast
@@ -710,12 +725,12 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * @param relax fraction of desired-speed difference closed by engine/drag each tick (1/tick): below desired,
      * engine raises speed no faster than {@code accel}; above, drag removes excess
      */
-    public record Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
+    public record Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double rollOnset, double response,
                            double loadRate, double climbAngle, double descentAngle, double accel, double relax, @Nullable Loiter loiter,
                            @Nullable Bombing bombing) {
         public Handling(double load, double diveLoad, Steering steering, double liftFloor, double rollRate, double response,
                         double loadRate, double climbAngle, double descentAngle, double accel, double relax) {
-            this(load, diveLoad, steering, liftFloor, rollRate, response, loadRate, climbAngle, descentAngle, accel, relax, null, null);
+            this(load, diveLoad, steering, liftFloor, rollRate, Double.NaN, response, loadRate, climbAngle, descentAngle, accel, relax, null, null);
         }
 
         /** Route, terrain-following and pop-up limits ({@link #load}; the push within {@link #liftFloor}). */
@@ -741,7 +756,13 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
         private Envelope envelope(double n, Steering steering, double floor) {
             double g = ua.zentix.incoming.guidance.Ballistics.GRAVITY;
             double jerk = Double.isNaN(loadRate) ? Double.POSITIVE_INFINITY : loadRate * g / 20;
-            return new Envelope(n * g, rollRate / 20, response * 20, jerk, steering, floor);
+            double onset = Double.isNaN(rollOnset) ? Double.POSITIVE_INFINITY : rollOnset / 400;
+            return new Envelope(n * g, rollRate / 20, response * 20, jerk, steering, floor, onset);
+        }
+
+        /** A bomber's turn away from its target ({@link Bombing#egressLoad}): the same airframe, not pressed to its limit. */
+        public Envelope departure() {
+            return envelope(bombing.egressLoad(), liftFloor);
         }
 
         /** Sustained turn radius at {@code speed} blocks/tick, blocks: v² / (n·g). */
@@ -808,11 +829,15 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * Bomber release ETA and departure, in blocks, ticks and degrees (gameplay tuning, not real physics); its pitch
      * and heading follow the shared laws ({@link Handling}).
      *
+     * @param egressLoad      load of the departure turn, g: nothing presses the B-2 there, unlike on the way in, where the load sets how
+     *                        near a target it can still turn onto
+     * @param egressPull      load of the pull into the departure climb, g: it comes out of the same load, and a harder one leaves the turn
+     *                        waiting with the wings half over until the climb is reached
      * @param egressTurnTicks the departure turn: for this many ticks after release the heading is commanded
      *                        {@code egressYawLead}° past the present one, to the break side
      * @param turnClearance   on the final leg the heading loop lets go this far before the release point
      */
-    public record Bombing(int fallTicks, int egressTicks, int egressTurnTicks, double egressYawLead, double turnClearance) {}
+    public record Bombing(int fallTicks, int egressTicks, double egressLoad, double egressPull, int egressTurnTicks, double egressYawLead, double turnClearance) {}
 
     /**
      * Unguided rocket timing and off-world trajectory limits. Gameplay tuning, not real motor/flight physics.
@@ -1477,16 +1502,18 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
      * are a cruciform airframe that takes lateral load without rolling ({@link Steering#SKID}); rolls about a
      * near-vertical path at 400°/s, response 0.1 s (est.: the dive corrects at camera rate, a small airframe).
      */
-    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, 0.1, Double.NaN, 15, 12, 0.1, 0.08,
+    static final Handling LOITER_HANDLING = new Handling(3, 22.8, Steering.SKID, Double.NaN, 400, Double.NaN, 0.1, Double.NaN, 15, 12, 0.1, 0.08,
             new Loiter(1.2, 0.25, 0.58, 140, 25, 20, 0.8, 0.4, 30, 15, 40, 30, 15, 40), null);
 
     /**
-     * B-2 (game values, not physical): 8.55 g, the 690-block turn at 240 m/s (a real B-2 turns far wider); rolls at
-     * 160°/s, response 0.25 s; climbs and descends at up to 6° (a heavy bomber's level change and departure climb,
-     * est.); heavy, slow speed change.
+     * B-2. On the way in 8.55 g, the 690-block turn at 240 m/s (game value, not physical: a real B-2 turns far wider; at 1.2 g a target given
+     * late would need a turn of 4900 blocks). Away from the target nothing presses it: 1.2 g sideways, 1.6 g in all, a bank of 50° at most
+     * (est.: no load or bank limit of the B-2 is published). Rolls at up to 40°/s, taken up over a second (est.: no roll rate of the B-2 is
+     * published; NASA TN D-5957, 1970, transports in cruise: pilots call 20°/s satisfactory and about 40°/s best); response 0.25 s; climbs and
+     * descends at up to 6° (a heavy bomber's level change and departure climb, est.); heavy, slow speed change.
      */
-    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 160, 0.25, Double.NaN, 6, 6, 0.02, 0.02, null,
-            new Bombing(20, 400, 60, 20, 40));
+    static final Handling BOMBER_HANDLING = new Handling(8.55, 8.55, Steering.BANK, 0.5, 40, 40, 0.25, Double.NaN, 6, 6, 0.02, 0.02, null,
+            new Bombing(20, 400, 1.2, 0.3, 200, 20, 40));
 
     /**
      * GBU-57 fall ({@link #BOMB_ARTICLE}): game drag, sea-level terminal speed √(g/drag) ≈ 11 blocks/tick;

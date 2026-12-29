@@ -60,7 +60,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   is per cell, a 200 m one does not rise.
 - Its light is a Lambertian sphere at black-body brightness (`MushroomModel.light`, L·R²/d²) on the world (`NukeBall.balls`),
   the engine's matter, particles (`FxLights`), glare (`NukeRenderer.fireballs`), amber sky (`NukeSky.amber`; glare uses the
-  weather at the burst) and the Wilson cloud. It stays in frame measure; capping it to the on-screen ball's brightness kills
+  weather at the burst) and the condensation rings. It stays in frame measure; capping it to the on-screen ball's brightness kills
   the night haze glow and the day orange ground light.
 - The ball gets fireball exposure and a film curve (presentation; `NukeExposure` ↔ `nukeBallGain`, `nukeFilm*`): exposed for
   the visible surface. 15 kt is white till its smoke takes over (`NukeBall.stands`). No handover to the frame's own exposure: the curve ends in it, where the ball is dimmer
@@ -77,8 +77,8 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   great lobes of 128 to 256 m with the fine on them (`RELIEF` in `detail.glsl`: one law with the dust on the ground, each lump as high as it is wide by the same share; what is wider than four cells is the engine's to make). By film the light and shade of small sizes is half to three quarters of that of great ones; as strong as they, the cap is a brain. The stem keeps its knobs.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
-- `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
-  (`NukeExposure.capShown`). Droplet phase near the ball averages its disc (`hgDisc`): a point peak makes the shell outshine
+- `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for glare/veil
+  (`NukeExposure.capShown`). Droplet phase near the ball averages its disc (`hgDisc`): a point peak makes the mist outshine
   the ball.
 - Flash frame: `NukeFlash.overexposed` (DESIGN-nuke §6); eye veil from the pulse maximum.
 

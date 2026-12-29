@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HobBlast;
@@ -392,6 +393,185 @@ class CameraShakeTest {
         assertTrue(peaks[0] > peaks[1] && peaks[1] > peaks[2], java.util.Arrays.toString(peaks));
         assertTrue(peaks[1] >= 1.5 && peaks[2] >= 1.2, "50 m: " + peaks[1] + "°, 100 m: " + peaks[2] + "° (3.4.1 — 1,5°)");
         assertTrue(CameraShake.tremorSeconds(BlastModel.chemicalImpulse(100, 450, true)) > CameraShake.tremorSeconds(BlastModel.chemicalImpulse(100, 30, true)));
+        CameraShake.reset();
+    }
+
+    private static final Vec3 BURST = new Vec3(0, 64, 0);
+
+    /** Burst on the ground of {@code kt}. */
+    private static Detonation burst(double kt) {
+        return new Detonation(1, BURST, 64, kt, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+    }
+
+    /** Most rotation of the view, °, and its greatest speed, °/s, in the first second behind the front of {@code kt} at {@code m} metres, setting {@code k}. */
+    private static double[] first(double kt, double m, double k, boolean lean, boolean jolt) {
+        CameraShake.reset();
+        Detonation d = burst(kt);
+        Vec3 body = new Vec3(0, 65.6, m);
+        double now = d.arrivalTicks(body.distanceTo(BURST)), tp = d.positivePhaseSeconds(body);
+        if (lean) CameraShake.sway(1000 * d.overpressureKpa(body), 1000 * d.dynamicPressureKpa(body), 1, tp * d.scale(), tp, 0, body.subtract(BURST), 180, false);
+        if (jolt) CameraShake.tremor(d.shock(body, 1), now, d.seed());
+        double most = 0, fast = 0, yaw = 0, pitch = 0;
+        for (int tick = 0; tick < 20; tick++) {
+            for (int f = 0; f < 10; f++) {
+                double[] o = offsets(f / 10.0, 180, 0, 0, 180, k);
+                most = Math.max(most, Math.hypot(o[0], o[1]));
+                fast = Math.max(fast, 200 * Math.hypot(o[0] - yaw, o[1] - pitch));
+                yaw = o[0];
+                pitch = o[1];
+            }
+            CameraShake.tick(true, true);
+        }
+        CameraShake.reset();
+        return new double[]{most, fast};
+    }
+
+    /** The front of a nuclear burst throws the view in the very tick it passes the body, from the fraction of the tick at which it did; before it nothing moves. */
+    @Test
+    void nuclearFrontStartsTheShakeInItsTick() {
+        for (double[] c : new double[][]{{100, 5500}, {15, 1000}, {15, 3000}, {1000, 11000}}) {
+            CameraShake.reset();
+            Detonation d = burst(c[0]);
+            Vec3 body = new Vec3(0, 65.6, c[1]);
+            double arrival = d.arrivalTicks(body.distanceTo(BURST)), late = Math.ceil(arrival) - arrival;
+            assertTrue(CameraShake.tremor(d.shock(body, 1), Math.ceil(arrival), d.seed()) > 0.5, c[0] + " kt at " + c[1] + " m");
+            assertEquals(0, Math.hypot(CameraShake.tremorAt(-late)[0], CameraShake.tremorAt(-late)[1]), 1e-9, "starts from rest");
+            assertTrue(Math.abs(CameraShake.tremorAt(1 - late)[0]) > 1, "one tick after the front: " + CameraShake.tremorAt(1 - late)[0] + "°");
+        }
+        CameraShake.reset();
+    }
+
+    /** {@code NukeSounds} gives the front to the shake where it meets the body, whether or not the body stands (no Minecraft here: by the source). */
+    @Test
+    void nuclearFrontAtTheBodyReachesTheShake() throws java.io.IOException {
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeSounds.java"));
+        int hit = src.indexOf("private void hit(LocalPlayer p, Vec3 body) {");
+        assertTrue(hit > 0 && src.substring(hit, src.indexOf("\n        }", hit)).contains("CameraShake.tremor(shock, a.ticks(0), d.seed());"), "jolt");
+        assertTrue(src.substring(hit, src.indexOf("\n        }", hit)).contains("NukeDust.tear(a, body, shock, open);"), "litter");
+        int leaned = src.indexOf(" sway(p, body,", hit), stunned = src.indexOf("Concussion.front(shock, Math.toRadians(swayPeak), a.ticks(0));", hit);
+        assertTrue(leaned > 0 && stunned > leaned && stunned < src.indexOf("\n        }", hit), "concussion, after the lean it counts in");
+        assertTrue(src.indexOf("ShockAtBody shock = d.shock(body, open);", hit) > 0 && src.indexOf("hurtEars(shock.pressurePa(), shock.positiveSeconds(),", hit) > 0, "one pressure for all, the ears too");
+    }
+
+    /** Over pressure and impulse the law has no step; a wave that pushes for seconds throws slower and wider and spends itself sooner, an ordinary bomb's front does not. */
+    @Test
+    void heavyWaveThrowsSlowerAndWider() {
+        for (double kg : new double[]{50, 450, 2423}) for (double m = 21; m < 300; m += 1) assertEquals(0, CameraShake.heavy(BlastModel.chemicalImpulse(m, kg, true)), kg + " kg at " + m + " m");
+        double last = 0;
+        for (double i = 1; i < 1e5; i *= 1.02) {
+            double h = CameraShake.heavy(i);
+            assertTrue(h >= last && h - last < 0.03, "step at " + i);
+            last = h;
+        }
+        assertEquals(1, last);
+        double[] bomb = swings(35_000, 300), wave = swings(35_000, 10_000);
+        assertTrue(wave[0] > 1.2 * bomb[0], "wider: " + wave[0] + " over " + bomb[0]);
+        assertTrue(wave[1] < 0.6 * bomb[1], "slower: turns " + wave[1] + " against " + bomb[1]);
+        assertTrue(wave[2] < 0.25 * wave[0], "died away after .7 s: " + wave[2] + " of " + wave[0]);
+        // over distance: weaker all the way, no step
+        for (double kt : new double[]{15, 100, 1000}) {
+            double before = Double.NaN;
+            for (double m = 1000; m < 30_000; m *= 1.02) {
+                double now = first(kt, m, 1, false, true)[0];
+                assertTrue(Double.isNaN(before) || now < before * 1.02 + 0.02 && now > before - 0.4, kt + " kt at " + m + " m: " + before + " → " + now);
+                before = now;
+            }
+        }
+    }
+
+    /** {Widest yaw, °; changes of its side in the first second; widest after .7 s}. */
+    private static double[] swings(double pa, double impulse) {
+        CameraShake.reset();
+        CameraShake.tremor(pa, impulse, 0, 7);
+        double most = 0, tail = 0, turns = 0, before = 0;
+        for (double t = 0.05; t < 34; t += 0.05) {
+            double yaw = CameraShake.tremorAt(t)[0];
+            most = Math.max(most, Math.abs(yaw));
+            if (t > 14) tail = Math.max(tail, Math.abs(yaw));
+            if (t < 20 && yaw * before < 0) turns++;
+            before = yaw;
+        }
+        CameraShake.reset();
+        return new double[]{most, turns, tail};
+    }
+
+    /** A strong wave jolts, a far weak one shivers; with the shake at nothing nothing moves; in the gentle style the first second is what the lean alone made it. */
+    @Test
+    void joltOfTheNuclearFrontKeepsToItsPlace() {
+        assertTrue(first(100, 5500, 1, false, true)[0] > 4 && first(15, 1000, 1, false, true)[0] > 6);
+        double[] far = first(15, 12_000, 1, true, true);
+        assertTrue(far[0] > 0.3 && far[0] < 1.5, "15 kt at 12 km: " + far[0]);
+        assertEquals(0, first(15, 1000, 0, true, true)[0], 0);
+        for (double[] c : new double[][]{{100, 5500}, {15, 1000}, {15, 3000}, {1000, 11000}, {15, 12_000}, {5, 5000}, {1, 1500}})
+            org.junit.jupiter.api.Assertions.assertArrayEquals(first(c[0], c[1], CameraShake.GENTLE, true, false), first(c[0], c[1], CameraShake.GENTLE, true, true), 1e-9,
+                    "gentle: " + c[0] + " kt at " + c[1] + " m");
+        // a bomb's tremor keeps its share of the setting
+        CameraShake.reset();
+        CameraShake.tremor(35_000, 300, 0, 7);
+        assertEquals(CameraShake.GENTLE * offsets(0.5, 0, 0, 0, 0, 1)[0], offsets(0.5, 0, 0, 0, 0, CameraShake.GENTLE)[0], 1e-9);
+        // and a nuclear front among many bombs does not let them shake more there
+        for (int i = 0; i < 6; i++) CameraShake.tremor(60_000, 300, 0, 7);
+        double bombs = offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0];
+        Vec3 body = new Vec3(0, 65.6, 1000);
+        CameraShake.tremor(burst(15).shock(body, 1), burst(15).arrivalTicks(body.distanceTo(BURST)), 7);
+        assertEquals(bombs, offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0], 1e-9);
+        CameraShake.reset();
+    }
+
+    /** A new front on top of tremors that are at the cap already does not make the view jump. */
+    @Test
+    void frontsOnTopOfEachOtherDoNotJerk() {
+        java.util.Random r = new java.util.Random(3);
+        for (int run = 0; run < 300; run++) {
+            CameraShake.reset();
+            for (int tick = 0; tick < 12; tick++) {
+                double[] before = CameraShake.tremorAt(tick);
+                CameraShake.tremor(60_000, r.nextBoolean() ? 300 : 12_000, 0, r.nextLong());
+                double[] now = CameraShake.tremorAt(tick), soon = CameraShake.tremorAt(tick + 0.02);
+                for (int i = 0; i < 2; i++) {
+                    assertEquals(before[i], now[i], 1e-9, "run " + run + " tick " + tick);
+                    // a millisecond on: no more than the swings of all of them together, the cap's opening among them
+                    assertTrue(Math.abs(soon[i] - now[i]) < 0.6 * (tick + 1), "run " + run + " tick " + tick + ": " + now[i] + " → " + soon[i]);
+                }
+                CameraShake.tick(true, true);
+            }
+        }
+        CameraShake.reset();
+    }
+
+    /** Both hands come in one pose: it is moved once, in each view anew. */
+    @Test
+    void bothHandsAreMovedOnce() {
+        var one = new com.mojang.blaze3d.vertex.PoseStack();
+        var two = new com.mojang.blaze3d.vertex.PoseStack();
+        var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var other = net.minecraft.world.InteractionHand.OFF_HAND;
+        assertTrue(CameraShake.first(one, main) && !CameraShake.first(one, other));
+        assertTrue(CameraShake.first(two, main) && CameraShake.first(one, main), "a view without the other hand");
+        assertTrue(!CameraShake.first(one, other) && CameraShake.first(two, other) && CameraShake.first(two, other), "the other hand alone");
+    }
+
+    /** The hand lags behind the throw of a heavy wave, from rest to rest and without a jerk; a bomb's rattle leaves it alone. */
+    @Test
+    void heldItemLagsBehindTheThrow() {
+        CameraShake.reset();
+        CameraShake.tremor(35_000, 300, 0, 7);
+        for (double t = 0; t < 40; t += 0.1) assertEquals(0, CameraShake.held(t, 1)[0], 0);
+        CameraShake.reset();
+        CameraShake.tremor(35_000, 10_000, 0, 7);
+        // the hand and the view it lags behind may part at 2π·f·A each: over .1 tick
+        double full = CameraShake.HELD_SHARE * CameraShake.TREMOR_YAW * CameraShake.HEAVY_WIDE, steepest = 2 * full * 2 * Math.PI * 1.1 * CameraShake.HEAVY_HZ * (0.7 + 0.3 * 1.73) / 200;
+        double most = 0, before = 0;
+        for (double t = 0; t < 40; t += 0.1) {
+            double yaw = CameraShake.held(t, 1)[0];
+            assertTrue(Math.abs(yaw - before) <= steepest, "jerk at " + t + ": " + before + " → " + yaw);
+            most = Math.max(most, Math.abs(yaw));
+            before = yaw;
+        }
+        assertTrue(most > 1 && most <= full, "most " + most);
+        assertEquals(0, CameraShake.held(0, 1)[0], 0);
+        assertEquals(0, CameraShake.held(40, 1)[0], 0);
+        assertEquals(0, CameraShake.held(2, 0)[0], 0, "no shake, no lag");
         CameraShake.reset();
     }
 

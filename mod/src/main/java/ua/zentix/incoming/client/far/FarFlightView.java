@@ -1,6 +1,10 @@
 package ua.zentix.incoming.client.far;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.PoseStack;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.ShaderPack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -68,13 +72,13 @@ import java.util.Map;
  * glow at night — almost no plume. One plume near and far ({@link Flame} from {@link FlameModel}): entity glare and veil are here
  * too, while this jet from 0.8 render distance replaces the entity's ({@link #flameCore}); otherwise at render edge where entity
  * appears, far plume would vanish entirely while jet there is fogged and lacks glare. Also lights surrounding smoke and
- * ribbons ({@link FxLights}).</li>
- * <li>Trail is a ribbon through nozzle path points ({@link TrailPoints}), shared near and far from launch to
+ * trails ({@link FxLights}).</li>
+ * <li>Trail is a tube of smoke through nozzle path points ({@link TrailPoints}), shared near and far from launch to
  * trail end (tapers there): width, density, buoyancy and lifetime follow trail law ({@link TrailModel}) from
  * projectile speed when laying the point and air (world wind, stability); drifts with world wind and persists
  * after projectile passes or explodes. Occupies no particle slots: hundreds of salvo missiles do not tear trails.
  * Light uses world light map at point (outside loaded world, open sky). While booster jet strikes ground, the matter engine
- * takes the ground's share of the products ({@link LaunchJet}): of it those ticks' ribbon points carry only the
+ * takes the ground's share of the products ({@link LaunchJet}): of it those ticks' trail points carry only the
  * jet column between nozzle and ground ({@link LaunchJet#column}); after jet leaves ground, column remains as trail.</li>
  * <li>Behind terrain beyond render distance (depth handles nearer occlusion), {@link Sightline} ray every
  * {@link #SIGHT_PERIOD} ticks smoothly fades body and plume.</li>
@@ -90,15 +94,13 @@ public final class FarFlightView {
     private static final float FADE = 0.25f;
     /** Maximum trail nozzles per flight entity (B-2 has four). */
     static final int MAX_NOZZLES = 4;
-    /** Nozzle ribbon-end positions in frame cache (after point positions). */
+    /** Nozzle trail-end positions in frame cache (after point positions). */
     private static final int HEAD = TrailPoints.CAPACITY;
     /**
      * Point wind-drift lag, ticks: products leave jet without wind velocity and acquire it over 0.9/(1 − 0.9)
-     * ticks (est.) (smoke-particle acceleration time with 0.9 drag per tick; ribbon and its volume move alike).
+     * ticks (est.) (smoke-particle acceleration time with 0.9 drag per tick; trail and its volume move alike).
      */
     static final double LAG = 0.9 / (1 - 0.9);
-    /** The farthest along the path a point's place is counted from, m: a capsule's pattern turns about that point as the eye moves. */
-    static final double NEAR = 64;
     /** Air for new points and frame (tick takes it from {@link ClientAir}; unit tests supply their own). */
     static Air air = Air.CALM;
     /** Point light outside loaded world is open sky. */
@@ -130,25 +132,20 @@ public final class FarFlightView {
     private static final Quaternionf ROTATION = new Quaternionf();
     private static final ProjectilePose POSE = new ProjectilePose();
     private static final BlockPos.MutableBlockPos PROBE = new BlockPos.MutableBlockPos();
-    /**
-     * Ribbon ends in frame ({@link FarSprites.End}, camera-relative; made on first use); ribbon cross vector (shared at segment
-     * joints); frame numbers in which end and cross vector were computed.
-     */
+    /** Trail ends of the frame, from the eye ({@link SmokeTubes.Node}; made on first use), and the frame each was laid in. */
     private static final int ENDS = HEAD + MAX_NOZZLES;
-    private static FarSprites.End[] END = new FarSprites.End[ENDS];
-    private static float[] NX = new float[ENDS], NY = new float[ENDS], NZ = new float[ENDS];
-    private static int[] DRAWN = new int[ENDS], ACROSS = new int[ENDS];
-    /** Point's projectile: its trail's noise seed ({@code SmokeRibbons.noiseSeed}). */
+    private static SmokeTubes.Node[] NODES = new SmokeTubes.Node[ENDS];
+    private static int[] DRAWN = new int[ENDS];
+    /** Point's projectile: its trail's noise seed ({@link SmokeTubes#noiseSeed}). */
     private static int[] EOWNER = new int[ENDS];
     /**
-     * The end the ribbon's open piece starts from at each point ({@link #anchor}): the point itself where it closes a piece, else the
+     * The end the trail's open piece starts from at each point ({@link #anchor}): the point itself where it closes a piece, else the
      * piece's start before it.
      */
     private static int[] ANCHOR = new int[ENDS];
-    /** Frame look belongs to segments ({@link #segment}). */
+    /** The view the last pass was laid for. */
     @Nullable
     private static FarView seen;
-    private static final float[] JOINT = new float[3];
     private static int frame;
 
     // ---------------------------------------------------------------- last-frame summary (describe)
@@ -185,19 +182,16 @@ public final class FarFlightView {
         final WeaponModels.Look model;
         /** Point owner in {@link TrailPoints}. */
         final int owner;
-        /** The trail point the next ones' places are counted from ({@code TrailPoints.atX}), and the path there. */
-        final double[] near = new double[3];
-        double nearPath = Double.NaN;
         long seen;
         /** Path tick up to which points have been laid. */
         long cursor = -1;
-        /** Current ribbons started (one per nozzle); last points, last-point tick and look. */
+        /** Current trails started (one per nozzle); last points, last-point tick and look. */
         boolean started;
         final long[] chain = new long[MAX_NOZZLES];
         long chainTick;
         @Nullable
         Trail style;
-        /** Current ribbons' nozzles; whether from booster. */
+        /** Current trails' nozzles; whether from booster. */
         List<At> nozzles = List.of();
         boolean booster;
         /** Unoccluded by terrain: 1 — visible; previous tick, current and target. */
@@ -242,9 +236,8 @@ public final class FarFlightView {
         long poured = Long.MIN_VALUE / 2;
         int pours;
 
-        /** Ribbons ended: next point starts new ones. */
+        /** Trails ended: next point starts new ones. */
         void restart() {
-            nearPath = Double.NaN;
             started = false;
             Arrays.fill(chain, TrailPoints.NONE);
         }
@@ -273,7 +266,7 @@ public final class FarFlightView {
         from = eye;
         double was = cell;
         cell = MatterGame.trailCell();
-        // the volume is gone (effects off, the engine stopped): the ribbon carries what it had
+        // the volume is gone (effects off, the engine stopped): the trail carries what it had
         if (cell == Double.POSITIVE_INFINITY && was != cell) Arrays.fill(POINTS.engine, 0);
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
@@ -348,8 +341,8 @@ public final class FarFlightView {
     /**
      * Trail points along path through horizon tick inclusive (this tick's packet may still correct later path),
      * identically for entity and server packets: each nozzle of its phase ({@link ClientAirframe#trailNozzles})
-     * every trail-look step. Look or nozzles changed (booster burnt out): ribbons end with points at change tick,
-     * new ones start there too; path discontinuity (history restarted) breaks ribbons.
+     * every trail-look step. Look or nozzles changed (booster burnt out): trails end with points at change tick,
+     * new ones start there too; path discontinuity (history restarted) breaks trails.
      */
     static void sample(Far f, long horizon, TrailPoints points, Light light, @Nullable Launch launch) {
         FlightTrack track = f.track;
@@ -392,7 +385,7 @@ public final class FarFlightView {
         f.cursor = Math.max(f.cursor, horizon);
     }
 
-    /** Width of a trail in cells of the volume between which it passes from ribbon to volume, and the age at which it is measured, s (est.). */
+    /** Width of a trail in cells of the volume between which it passes from tube to volume, and the age at which it is measured, s (est.). */
     private static final double FEW = 1.2, MANY = 2.5; static final double GROWN = 5;
     private static final double[] WIDE = new double[TrailModel.LOOK];
     /** The eye at this tick, and the volume's largest cell a metre from it, m ({@link MatterGame#trailCell}); infinite: there is no volume. */
@@ -414,6 +407,13 @@ public final class FarFlightView {
         double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
         return body * smooth((cells - FEW) / (MANY - FEW));
     }
+
+    /**
+     * How torn the smoke left to the tube is where the volume has the share {@code engine} of it: the two are one trail, and what is thinned for the other goes in
+     * lumps with gaps between them, not as a smooth body that ends beside a torn one. A trail so dense that its rest, of depth {@code left} across, is as
+     * thick as others' whole (an ICBM's column) stays whole.
+     */
+    static double handed(double engine, double left) { return smooth(engine / .6) * (1 - smooth((left / Math.max(1 - engine, .05) - 7) / 7)); }
 
     static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
 
@@ -463,8 +463,8 @@ public final class FarFlightView {
     }
 
     /**
-     * Path ended (projectile exploded or left view): ribbons reach its last point and taper there, otherwise
-     * trail end would jump back a point step (B-2: 48 blocks). If path resumes, ribbons resume too.
+     * Path ended (projectile exploded or left view): trails reach its last point and taper there, otherwise
+     * trail end would jump back a point step (B-2: 48 blocks). If path resumes, trails resume too.
      */
     private static void close(Far f, long now) {
         FlightTrack track = f.track;
@@ -474,14 +474,14 @@ public final class FarFlightView {
         finish(f, POINTS);
     }
 
-    /** Current ribbons end at their last points. */
+    /** Current trails end at their last points. */
     private static void finish(Far f, TrailPoints points) {
         for (long c : f.chain) points.finish(c);
     }
 
     /**
      * The launch at path tick t (booster burning): while the engine's jet hits the ground before its Morton length, the ground's share of
-     * the tick's products goes to the matter engine ({@link MatterGame#jet}), and that tick's ribbon points carry the rest
+     * the tick's products goes to the matter engine ({@link MatterGame#jet}), and that tick's trail points carry the rest
      * ({@link LaunchJet#pointMatter}). Ground from server chunk in packets ({@link FlightTrack#launchGround}: client
      * lacks distant chunk and not everyone has LOD terrain), otherwise client chunk height map, outside chunks
      * far-view terrain; unknown — none. Nozzle from phase (booster or cruise), jet backward along axis.
@@ -530,8 +530,8 @@ public final class FarFlightView {
     }
 
     /**
-     * Ribbon points at all nozzles at tick t: trail-law values from projectile speed this tick and air. Invisible
-     * point (trail invisible at this speed and height) breaks ribbon: next visible point starts a new one.
+     * Trail points at all nozzles at tick t: trail-law values from projectile speed this tick and air. Invisible
+     * point (trail invisible at this speed and height) breaks trail: next visible point starts a new one.
      */
     private static void put(Far f, TrailPoints points, long t, Trail style, Light light) {
         // projectile speed from the track's velocity (FlightTrack): positions per client tick follow packet arrival,
@@ -558,19 +558,12 @@ public final class FarFlightView {
             f.chain[k] = points.add(POS[0], POS[1], POS[2], t, style, light.at(POS[0], POS[1], POS[2]), f.owner, f.chain[k], (float) inv,
                     (float) (BIRTH[0] * 20), (float) (BIRTH[1] * 20), (float) u, (float) TrailModel.excess(POS[1], air),
                     (float) (kept * TrailModel.riseScale(style, inv, brunt)), (float) brunt, (float) air.stability());
-            // jet strikes ground: the ground's share is the matter engine's, the ribbon carries of it only the nozzle's jet column
+            // jet strikes ground: the ground's share is the matter engine's, the trail carries of it only the nozzle's jet column
             int at = TrailPoints.index(f.chain[k]);
             points.ground[at] = f.impinging ? (float) f.share : 0;
             points.column[at] = f.impinging && f.jetMotor != null ? (float) LaunchJet.column(f.jetMotor, 0, inv) : 0;
             points.engine[at] = (float) share(style, speed, POS);
             points.path[TrailPoints.index(f.chain[k])] = f.path;
-            if (!(f.path - f.nearPath < NEAR)) {
-                f.nearPath = f.path;
-                System.arraycopy(POS, 0, f.near, 0, 3);
-            }
-            points.atX[at] = (float) (POS[0] - f.near[0]);
-            points.atY[at] = (float) (POS[1] - f.near[1]);
-            points.atZ[at] = (float) (POS[2] - f.near[2]);
             ClientLevel lv = level;
             points.clearance[at] = (float) clearance(POS[1], lv == null ? Double.NaN : ground(lv, POS[0], POS[2]),
                     f.impinging ? f.struck : Double.NaN);
@@ -691,12 +684,28 @@ public final class FarFlightView {
         return !(track.isDead() && t >= track.deathTick()) && track.predict(t, out);
     }
 
+    /** The far view draws this projectile's body in this frame, whole and alone: its entity, if there is one, does not. */
+    public static boolean draws(java.util.UUID id, float partial) {
+        FlightTrack track = FlightTracks.get(id);
+        return track != null && !track.byEntity() && drawnAt(id, partial, AT);
+    }
+
+    private static final double[] AT = new double[3];
+
+    /** Bank of projectile {@code id} there, degrees ({@link #drawnAt}); NaN: not drawn. */
+    public static float drawnBank(java.util.UUID id, float partial) {
+        if (!drawnAt(id, partial, new double[3])) return Float.NaN;
+        float[] angles = new float[3];
+        FlightTracks.get(id).angles(frameTime(partial), angles);
+        return angles[2];
+    }
+
     /** Frame time for paths: path tick plus fraction (as in {@link #collect}). */
     private static double frameTime(float partial) {
         return FlightTracks.now() - 1 + (frozen() ? 0 : partial);
     }
 
-    /** Collect trails, bodies and plumes for frame; plumes also light frame smoke and ribbons (lights). */
+    /** Collect trails, bodies and plumes for frame; plumes also light frame smoke and trails (lights). */
     static void collect(FarView view, FarSprites out, FxLights lights) {
         lit = 0;
         litEye = 0;
@@ -717,16 +726,16 @@ public final class FarFlightView {
                 f.framePath += Math.sqrt(sq(POS[0] - NOZZLE[0]) + sq(POS[1] - NOZZLE[1]) + sq(POS[2] - NOZZLE[2]));
             }
         }
-        collectTrails(view, out, t, POINTS, air);
+        collectTrails(view, out.quads(), t, POINTS, air);
         for (int k = 0, n = FARS.size(); k < n; k++) {
             Far f = FARS.get(k);
             FlightTrack track = f.track;
             if (track.isDead() && t >= track.deathTick() || track.drilling() || !track.predict(t, POS)) continue;
             ClientWeaponSpec.Stage stage = f.look.stage(FlightPhase.byId(track.phase(t)), track.phaseAge(t), f.thrust);
-            // trail along real burn path continues after plume phase — ribbon still reaches nozzle
+            // trail along real burn path continues after plume phase — trail still reaches nozzle
             Trail trail = laying(stage.trail(), f.style, f.path);
             if (trail != null && trail == f.style && f.started) {
-                // ribbons reach nozzles: not yet visible there
+                // trails reach nozzles: not yet visible there
                 for (int j = 0, m = Math.min(MAX_NOZZLES, f.nozzles.size()); j < m; j++) {
                     long c = f.chain[j];
                     if (!POINTS.holds(c) || DRAWN[TrailPoints.index(c)] != frame || POINTS.last[TrailPoints.index(c)]) continue;
@@ -736,12 +745,13 @@ public final class FarFlightView {
                     // trail matter at nozzle is still plume (projectile without plume: already smoke)
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
                             POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), TrailModel.emerged(0, f.flame), LOOK);
-                    end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
-                    if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
+                    node(HEAD + j, LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, NOZZLE[0], NOZZLE[1], NOZZLE[2], 0, POINTS.engine[ci]);
+                    EOWNER[HEAD + j] = f.owner;
+                    if (DRAWN[ANCHOR[ci]] == frame) tube(out.quads(), NODES[ANCHOR[ci]], NODES[HEAD + j], ANCHOR[ci]);
                 }
             }
             // entity present: its model draws body, PlumeRenderer plume jet; plume light here
-            boolean entity = !track.fromServer();
+            boolean entity = track.byEntity();
             double dx = POS[0] - cam.x, dy = POS[1] - cam.y, dz = POS[2] - cam.z;
             double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double tr = view.air(d, dy);
@@ -765,7 +775,7 @@ public final class FarFlightView {
                     PlumeRenderer.far(flame, (float) jet.y(), (float) jet.z(), (float) (vis * core),
                             ROTATION.rotationYXZ(-ANGLES[0] * Mth.DEG_TO_RAD, ANGLES[1] * Mth.DEG_TO_RAD, 0), POS[0], POS[1], POS[2], view, out);
                 }
-                // plume lights surrounding smoke and ribbons like a fireball, whether eye sees it or not
+                // plume lights surrounding smoke and trails like a fireball, whether eye sees it or not
                 lights.add(BACK[0], BACK[1], BACK[2], flame.lightRadius(), seen, Math.min(1, seen), channel(fc, 0), channel(fc, 1), channel(fc, 2));
                 // also world and eye (HeatPass): no air attenuation to eye — pass computes it
                 lit(BACK[0], BACK[1], BACK[2], -NOSE[0], -NOSE[1], -NOSE[2], flame, view.camera(), track.phaseAge(t) / 20,
@@ -783,17 +793,32 @@ public final class FarFlightView {
                     flameVeilPx = 2 * LIGHT[4] / (bd * view.pixel());
                 }
             }
-            // entity body drawn by its model while within its own model render range
-            if (entity && d < FarView.entityReach(view.far())) continue;
+            // entity body drawn by its model while within its own model render range, and passes to the far view before the edge fog eats it
+            if (entity && d < FarView.entityReach(view.far())) {
+                // other views and SAM missiles leave the body to the entity
+                double size = f.look.size(), share = track.weapon == null || FxViews.secondary() ? 0 : FarView.bodyShare(dx, dy, dz, size, view.world(), ShaderPack.on());
+                boolean had = track.tiled(), whole = share >= 1, has = false;
+                if (share > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * size)) {
+                    pose(track, t, false);
+                    // while the entity's own body stands there, before it: else its nearer half would hide the tile
+                    has = out.model(f.model, POSE, dx, dy, dz, size, view.pixel(), view.up(), (float) (share * tr), had && whole ? 0 : FarModels.TILE_RADIUS * size);
+                }
+                if (!FxViews.secondary()) track.tiled(whole && has);
+                // the atlas is full in this very frame and the entity has left its body out: the dot, and the entity again from the next frame on
+                if (!had || has || !whole) continue;
+            } else if (!FxViews.secondary()) track.tiled(false);
+            if (inPass && inWorld(f, track, d, view.far())) continue;
             double length = f.look.size() / (d * view.pixel());
             double model = modelShare(length);
             if (model > 0 && vis > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * f.look.size())) {
                 f.coarse = f.coarse ? length < FarModels.FULL_ABOVE : length < FarModels.COARSE_BELOW;
                 pose(track, t, f.coarse);
-                if (!out.model(f.model, POSE, dx, dy, dz, f.look.size(), view.pixel(), view.up(), (float) (model * vis * tr))) model = 0;
+                if (!out.model(f.model, POSE, dx, dy, dz, f.look.size(), view.pixel(), view.up(), (float) (model * vis * tr), 0)) model = 0;
             } else {
                 model = 0;
             }
+            // an entity that comes now finds the tile there and leaves its body out from its first frame
+            if (!entity && !FxViews.secondary()) track.tiled(model >= 1);
             body(f.look.area(), d, view.pixel(), OUT);
             int c = f.look.color();
             float a = (float) (OUT[1] * vis * tr * (1 - model)), lit = view.ambient();
@@ -814,12 +839,42 @@ public final class FarFlightView {
                 nearCoarse = f.coarse;
             }
         }
-        // head pieces wait for no further piece
-        flush(out);
     }
 
+    /** The game's own pass calls {@link #near} ({@code mixin.client.FlightBodiesMixin}); without it such a body stays a dot. */
+    private static boolean inPass;
+
+    /** Body the client has no entity of, too near for a tile: {@link #near} draws it. */
+    private static boolean inWorld(Far f, FlightTrack track, double d, double far) {
+        return !track.byEntity() && FarModels.tooNear(f.look.size(), d) && d < FarView.entityReach(far);
+    }
+
+    /**
+     * In the game's own entity pass, after the last entity: bodies of far flights nearer than a tile takes, by the entities' buffers and render types, so
+     * a shader pack lights and fogs them as entities. A B-2 is that near within 62 blocks, and beside a camera in the air it is there without an entity
+     * until its chunk ticks: a dot of its area stood there.
+     */
+    public static void near(Vec3 cam, float partial, MultiBufferSource buffers) {
+        inPass = true;
+        double t = frameTime(partial), far = FarView.depthFar();
+        for (int k = 0, n = FARS.size(); k < n; k++) {
+            Far f = FARS.get(k);
+            FlightTrack track = f.track;
+            if (track.isDead() && t >= track.deathTick() || track.drilling() || !track.predict(t, POS)) continue;
+            double dx = POS[0] - cam.x, dy = POS[1] - cam.y, dz = POS[2] - cam.z;
+            if (!inWorld(f, track, Math.sqrt(dx * dx + dy * dy + dz * dz), far) || onboard(track)) continue;
+            pose(track, t, false);
+            PoseStack at = new PoseStack();
+            at.translate(dx, dy, dz);
+            at.mulPose(POSE.rotation(ROTATION));
+            f.model.render(POSE, at, NEAR_PARTS.into(buffers, LightTexture.FULL_SKY));
+        }
+    }
+
+    private static final WeaponModels.Buffers NEAR_PARTS = new WeaponModels.Buffers();
+
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
-    static void collectTrails(FarView view, SmokeRibbons.Out out, double t, TrailPoints trail, Air air) {
+    static void collectTrails(FarView view, SmokeTubes.Out out, double t, TrailPoints trail, Air air) {
         if (trail != lawTrail || air != lawAir) {
             Arrays.fill(LAW_T, Double.NaN);
             lawTrail = trail;
@@ -828,8 +883,6 @@ public final class FarFlightView {
         frame++;
         seen = view;
         points = 0;
-        skipped = 0;
-        laid = 0;
         Vec3 cam = view.camera();
         for (long s = trail.first(), end = trail.end(); s < end; s++) {
             int i = TrailPoints.index(s);
@@ -855,37 +908,23 @@ public final class FarFlightView {
                 wy = LAWS[o + 1];
                 wz = LAWS[o + 2];
             }
-            end(LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, i, trail.path[i], age);
-            END[i].atX = trail.atX[i];
-            END[i].atY = trail.atY[i];
-            END[i].atZ = trail.atZ[i];
+            node(i, LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, trail.x[i], trail.y[i], trail.z[i], age, trail.engine[i]);
             EOWNER[i] = trail.owner[i];
             points++;
             long p = trail.prev[i];
             int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
-                if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || wide(END[ANCHOR[pi]], END[i]))) {
-                    if (START[ANCHOR[pi]] == frame) {
-                        END[ANCHOR[pi]].tip = true;
-                        cap(out, ANCHOR[pi], i, true);
-                    }
-                    // the last point of a trail: its piece drawn now, a tube's end beyond it
-                    if (trail.last[i]) END[i].tip = true;
-                    segment(out, ANCHOR[pi], i);
-                    if (trail.last[i]) {
-                        settle(out, i);
-                        cap(out, i, ANCHOR[pi], false);
-                    }
+                if (anchor(trail, pi, i, LOOK[4])) {
+                    extend(ANCHOR[pi], i);
                     ANCHOR[i] = i;
                 } else {
                     ANCHOR[i] = ANCHOR[pi];
                 }
             } else {
                 ANCHOR[i] = i;
-                START[i] = frame;
             }
         }
-        flush(out);
+        finishRuns(out);
     }
 
     /**
@@ -1121,46 +1160,180 @@ public final class FarFlightView {
         out[0] = Math.max(1e-3, Math.sqrt(BACK[0] * BACK[0] + BACK[1] * BACK[1] + BACK[2] * BACK[2]));
     }
 
+
     /**
-     * Ribbon end into frame cache slot ({@link FarSprites.Ribbons#end}): position (camera-relative), the law's tube (σ, extinction per
-     * metre; below the visibility threshold none), its colour per opacity ({@code Smoke.perOpacity} of its albedo and depth), the
-     * air's share to the eye, world light, place along the projectile's path, m, and age, ticks.
+     * Trail end into slot: where it is from the eye, the law's smoke there ({@code look}: width, extinction per metre, below the visibility threshold none, albedo),
+     * the world's light, where in the world its matter was born and how long ago, ticks, and the volume's share of the trail there.
      */
-    private static void end(double[] look, double dx, double dy, double dz, int light, FarView view, int slot, double along, double ticks) {
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), sigma = look[4], e = look[1] > 0 ? look[5] : 0;
-        FarSprites.End end = END[slot];
-        if (end == null) END[slot] = end = new FarSprites.End();
-        // the colour and the air's share only for an end a drawn piece takes ({@link #optics}): most of a raid's points lie off the frame
-        FarSprites.Ribbons.end(end, dx, dy, dz, sigma, e, 0, 0, 0, 0, light, along, ticks, view.pixel());
-        OPT_D[slot] = d;
-        OPT_DY[slot] = dy;
-        OPT_ALBEDO[slot] = look[6];
-        OPT_TAU[slot] = sigma > 0 ? look[5] / (Math.sqrt(2 * Math.PI) * sigma) : 0;
-        OPTICS[slot] = frame;
-        HALF[slot] = end.half();
-        // the smoke's albedo after delta-Eddington (its sun shade, FarSprites.End#albedo)
-        double fw = ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY * ua.zentix.incoming.client.fx.plume.Smoke.ASYMMETRY;
-        end.albedo = (float) ((1 - fw) * look[6] / (1 - fw * look[6]));
+    private static void node(int slot, double[] look, double dx, double dy, double dz, int light, FarView view, double x, double y, double z, double ticks, double engine) {
+        SmokeTubes.Node n = NODES[slot];
+        if (n == null) NODES[slot] = n = new SmokeTubes.Node();
+        n.x = dx;
+        n.y = dy;
+        n.z = dz;
+        n.bornX = x;
+        n.bornY = y;
+        n.bornZ = z;
+        n.age = ticks / 20;
+        n.light = light;
+        SmokeTubes.look(view, n, look[4], look[1] > 0 ? look[5] : 0, 1);
+        n.torn = Math.max(n.torn, handed(engine, n.extinction / (Math.sqrt(2 * Math.PI) * n.sigma)));
+        // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them
+        double soot = Math.clamp((1 - look[6]) / (1 - ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_W), 0, 1);
+        n.r = (float) (.93 + (.17 - .93) * soot);
+        n.g = (float) (.93 + (.16 - .93) * soot);
+        n.b = (float) (.93 + (.155 - .93) * soot);
         DRAWN[slot] = frame;
-        if (!cull) optics(slot);
     }
 
-    /** End slot's colour per opacity and the air's share to the eye ({@link #end}), once a piece that may draw takes it. */
-    private static void optics(int slot) {
-        if (OPTICS[slot] != frame) return;
-        OPTICS[slot] = 0;
-        FarSprites.End end = END[slot];
-        float c = FarSprites.Ribbons.colour(OPT_ALBEDO[slot], OPT_TAU[slot]);
-        end.r = c;
-        end.g = c;
-        end.b = c;
-        end.share = (float) seen.air(OPT_D[slot], OPT_DY[slot]);
+    /** The straight run of trail ({@link #extend}) that ends at a node: where it starts, the node before, in the frame {@code RUN_AT}. */
+    private static final int[] RUN = new int[ENDS], RUN_PREV = new int[ENDS], RUN_AT = new int[ENDS];
+    private static int[] runEnds = new int[64];
+    private static int openRuns;
+    /** The frame's runs, from and to, and at each node where the run into it starts and the one out of it ends (−1: none). */
+    private static int[] laidA = new int[64], laidB = new int[64];
+    private static int laidRuns;
+    private static final int[] INTO = new int[ENDS], OUT_OF = new int[ENDS];
+    /** False: every node starts a piece of its own (the check that runs look the same). */
+    static boolean runs = true;
+
+    /**
+     * The trail goes on from node a to node b. Pieces overlap by the width of their smoke, so the longer they are the less of the screen is drawn twice: a
+     * piece takes in the next one while the nodes between lie on it to a share of the trail's width that no eye tells ({@link #straight}).
+     */
+    private static void extend(int a, int b) {
+        boolean open = RUN_AT[a] == frame;
+        if (open && runs && straight(a, b)) {
+            RUN[b] = RUN[a];
+        } else {
+            if (open) lay(RUN[a], a);
+            RUN[b] = a;
+        }
+        RUN_AT[a] = 0;
+        RUN_PREV[b] = a;
+        RUN_AT[b] = frame;
+        if (openRuns == runEnds.length) runEnds = Arrays.copyOf(runEnds, 2 * runEnds.length);
+        runEnds[openRuns++] = b;
     }
 
-    /** {@link #optics}' inputs by end slot (frame {@link #OPTICS}: not yet taken), and each end's half-width ({@link #unseen}). */
-    private static double[] OPT_D = new double[ENDS], OPT_DY = new double[ENDS], OPT_ALBEDO = new double[ENDS], OPT_TAU = new double[ENDS],
-            HALF = new double[ENDS];
-    private static int[] OPTICS = new int[ENDS];
+    private static void lay(int a, int b) {
+        if (laidRuns == laidA.length) {
+            laidA = Arrays.copyOf(laidA, 2 * laidRuns);
+            laidB = Arrays.copyOf(laidB, 2 * laidRuns);
+        }
+        laidA[laidRuns] = a;
+        laidB[laidRuns++] = b;
+    }
+
+    /** The runs nothing goes on from, then all of them into the frame, each knowing its neighbours. */
+    private static void finishRuns(SmokeTubes.Out out) {
+        for (int k = 0; k < openRuns; k++) {
+            int b = runEnds[k];
+            if (RUN_AT[b] != frame) continue;
+            RUN_AT[b] = 0;
+            lay(RUN[b], b);
+        }
+        openRuns = 0;
+        for (int k = 0; k < laidRuns; k++) INTO[laidA[k]] = OUT_OF[laidB[k]] = -1;
+        for (int k = 0; k < laidRuns; k++) {
+            INTO[laidB[k]] = laidA[k];
+            OUT_OF[laidA[k]] = laidB[k];
+        }
+        for (int k = 0; k < laidRuns; k++) curve(out, laidA[k], laidB[k]);
+        laidRuns = 0;
+    }
+
+    /**
+     * Turn at a node past which its runs are laid along a curve, rad. The smoke rounds a corner by its own width: two runs that meet at this angle draw a bend with
+     * a radius of three widths of the trail, sharper ones a corner. And no piece of a curve is shorter than this many sigmas: it would only lie over its neighbours.
+     */
+    static final double CORNER = Math.toRadians(20);
+    private static final double CURVE_PIECE = 1.5;
+    private static final int CURVE_MOST = 8;
+    private static final double[] WAY_A = new double[3], WAY_B = new double[3];
+    private static final SmokeTubes.Node CURVE_A = new SmokeTubes.Node(), CURVE_B = new SmokeTubes.Node();
+
+    /**
+     * The run a–b into the frame. Where the trail turns at its ends it follows a curve that leaves each node the way the next run arrives there (Hermite, the
+     * tangent through the neighbours): straight runs that meet at an angle showed a far column as a zigzag.
+     */
+    private static void curve(SmokeTubes.Out out, int a, int b) {
+        SmokeTubes.Node p = NODES[a], q = NODES[b];
+        double x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, l = Math.sqrt(x * x + y * y + z * z), turn = 2 * Math.max(way(INTO[a], a, b, l, WAY_A), way(a, b, OUT_OF[b], l, WAY_B));
+        // a turn too small for the screen has no corner
+        int n = turn > CORNER && l > 2 * seen.pixel() * Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
+                ? (int) Math.clamp(Math.min(Math.ceil(2 * turn / CORNER), l / (CURVE_PIECE * Math.max(p.sigma, q.sigma))), 1, CURVE_MOST) : 1;
+        if (n == 1) {
+            tube(out, p, q, a);
+            return;
+        }
+        SmokeTubes.Node from = CURVE_A.copy(p), to = CURVE_B;
+        for (int k = 1; k <= n; k++) {
+            double t = (double) k / n, u = 1 - t, h1 = u * u * (1 + 2 * t), h2 = t * t * (3 - 2 * t), h3 = t * u * u, h4 = -t * t * u;
+            to.between(p, q, t);
+            to.x = h1 * p.x + h2 * q.x + h3 * WAY_A[0] + h4 * WAY_B[0];
+            to.y = h1 * p.y + h2 * q.y + h3 * WAY_A[1] + h4 * WAY_B[1];
+            to.z = h1 * p.z + h2 * q.z + h3 * WAY_A[2] + h4 * WAY_B[2];
+            tube(out, from, to, a);
+            from.copy(to);
+        }
+    }
+
+    /**
+     * The trail's way at the middle one of three nodes in a row, l long, into {@code out}: half between the runs that meet there (−1: no run there, the way of the one
+     * there is). Returns how far it is from the run's own, as it is or as the eye sees it, whichever is more. A hairpin has no way: its runs stay straight.
+     */
+    private static double way(int before, int at, int after, double l, double[] out) {
+        SmokeTubes.Node m = NODES[at], b = before < 0 ? m : NODES[before], c = after < 0 ? m : NODES[after];
+        double ix = m.x - b.x, iy = m.y - b.y, iz = m.z - b.z, ox = c.x - m.x, oy = c.y - m.y, oz = c.z - m.z, i = Math.sqrt(ix * ix + iy * iy + iz * iz), o = Math.sqrt(ox * ox + oy * oy + oz * oz);
+        if (!(i > 0) || !(o > 0) || ix * ox + iy * oy + iz * oz < -.5 * i * o) {
+            // the run's own way
+            boolean in = !(o > 0) || i > 0 && Math.abs(i - l) < Math.abs(o - l);
+            double k = l / Math.max(in ? i : o, 1e-9);
+            out[0] = k * (in ? ix : ox); out[1] = k * (in ? iy : oy); out[2] = k * (in ? iz : oz);
+            return 0;
+        }
+        double x = ix / i + ox / o, y = iy / i + oy / o, z = iz / i + oz / o, w = l / Math.sqrt(x * x + y * y + z * z);
+        out[0] = w * x; out[1] = w * y; out[2] = w * z;
+        double turn = Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (i * o), -1, 1));
+        // the same across the ray to the node
+        double d2 = m.x * m.x + m.y * m.y + m.z * m.z, ir = (ix * m.x + iy * m.y + iz * m.z) / d2, or = (ox * m.x + oy * m.y + oz * m.z) / d2;
+        ix -= ir * m.x; iy -= ir * m.y; iz -= ir * m.z;
+        ox -= or * m.x; oy -= or * m.y; oz -= or * m.z;
+        double si = Math.sqrt(ix * ix + iy * iy + iz * iz), so = Math.sqrt(ox * ox + oy * oy + oz * oz);
+        // runs along the ray itself lie in one round spot
+        if (si > .2 * i && so > .2 * o) turn = Math.max(turn, Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (si * so), -1, 1)));
+        return .5 * turn;
+    }
+
+    /** Whether the nodes from the start of a's run to a lie on the line from there to b: their place, width and matter. */
+    private static boolean straight(int a, int b) {
+        SmokeTubes.Node s = NODES[RUN[a]], e = NODES[b];
+        double dx = e.x - s.x, dy = e.y - s.y, dz = e.z - s.z, l2 = dx * dx + dy * dy + dz * dz;
+        if (!(l2 > 0)) return false;
+        // a piece too thin for the half-resolution target holds the tiles of its whole box on the screen at full resolution (HalfPass): so it stays short
+        double pixels = seen.pixel() * Math.sqrt(sq(e.x) + sq(e.y) + sq(e.z));
+        if (e.sigma < 4 * pixels && l2 > sq(256 * pixels)) return false;
+        for (int m = a, n = 0; m != RUN[a]; m = RUN_PREV[m], n++) {
+            if (n == RUN_MOST) return false;
+            SmokeTubes.Node p = NODES[m];
+            double px = p.x - s.x, py = p.y - s.y, pz = p.z - s.z, t = (px * dx + py * dy + pz * dz) / l2;
+            if (t <= 0 || t >= 1) return false;
+            double off = sq(px - t * dx) + sq(py - t * dy) + sq(pz - t * dz), pixel = seen.pixel() * Math.sqrt(sq(p.x) + sq(p.y) + sq(p.z));
+            if (off > Math.max(sq(RUN_OFF * p.sigma), sq(.3 * pixel))) return false;
+            if (Math.abs(s.sigma + t * (e.sigma - s.sigma) - p.sigma) > RUN_WIDER * p.sigma) return false;
+            if (Math.abs(s.extinction + t * (e.extinction - s.extinction) - p.extinction) > RUN_DENSER * p.extinction) return false;
+        }
+        return true;
+    }
+
+    /** How far off a run's line its nodes may lie, in sigmas of the trail there, and in shares of its width and matter; most nodes in one. */
+    private static final double RUN_OFF = .2, RUN_WIDER = .08, RUN_DENSER = .15;
+    private static final int RUN_MOST = 12;
+
+    private static void tube(SmokeTubes.Out out, SmokeTubes.Node p, SmokeTubes.Node q, int a) {
+        SmokeTubes.piece(seen, out, p, q, SmokeTubes.noiseSeed(EOWNER[a]));
+    }
 
     /**
      * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate bends computed at knots of the point's age
@@ -1205,7 +1378,7 @@ public final class FarFlightView {
     }
 
     /**
-     * Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}, its bends no shorter than the ribbon's drawn nodes allow
+     * Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}, its bends no shorter than the trail's drawn nodes allow
      * ({@link #nodes}).
      */
     private static void wanderAt(TrailPoints trail, int i, Trail style, int age) {
@@ -1215,7 +1388,7 @@ public final class FarFlightView {
     }
 
     /**
-     * Distance between the ribbon's drawn nodes at a point, m: its point spacing, or where pieces span several points the piece
+     * Distance between the trail's drawn nodes at a point, m: its point spacing, or where pieces span several points the piece
      * ({@link #anchor}: the path grid's step, up to {@link #PIECE_WIDTHS} σ). Bends shorter than a few of these draw the straight
      * pieces between nodes as a zigzag (a 50 m bend on 128 m pieces at an old column's base, 10–110° turns per node).
      */
@@ -1223,7 +1396,7 @@ public final class FarFlightView {
         return Math.max(spacing, PIECE_WIDTHS * sigma);
     }
 
-    /** Ribbon point spacing at point i, m: to previous point in same ribbon; absent — from laying speed. */
+    /** Trail point spacing at point i, m: to previous point in same trail; absent — from laying speed. */
     private static double spacing(TrailPoints trail, int i, Trail style) {
         long p = trail.prev[i];
         if (!trail.holds(p)) return style.step() / (20.0 * trail.inverse[i]);
@@ -1232,13 +1405,10 @@ public final class FarFlightView {
     }
 
     /**
-     * Whether trail point i, after point p, closes a ribbon piece: it is the trail's last point, or the path from p to i crosses
+     * Whether trail point i, after point p, closes a trail piece: it is the trail's last point, or the path from p to i crosses
      * a line of a fixed grid along the projectile's path whose step is about the trail's visible width there ({@link #PIECE_WIDTHS} σ
      * of the law, to the power of two below: a grid of whole steps never slides as the trail ages, and halves its pieces only when
-     * the trail has doubled; {@link #wide} may still pass over a grid point for a frame as the drawn ends rise and drift, a shift
-     * of a few pixels against strips tens of pixels wide). A piece shorter than its own width (3–5σ each side) is a sliver across the trail, and at a bend or the
-     * launcher, where points lie metres apart, such slivers fan out from one point; bends smaller than the trail's width do not
-     * show.
+     * the trail has doubled). Pieces shorter than the trail is wide lie over each other many deep and cost a screen each; bends smaller than its width do not show.
      */
     static boolean anchor(TrailPoints trail, int p, int i, double sigma) {
         if (trail.last[i]) return true;
@@ -1247,517 +1417,11 @@ public final class FarFlightView {
     }
 
     /**
-     * Whether the drawn piece from end a to end b is at least half as long as its strip is wide ({@link FarSprites.End#half}, the
-     * larger end): the path grid ({@link #anchor}) measures the flight's path, while the drawn ends lie where rise, drift and bends
-     * carry them, and a trail's first piece runs only to the next grid line; near the eye a thick young trail would otherwise lay
-     * pieces of a few metres under strips 30–70 m wide, slivers whose ends' across lines cross into folds and straight cuts.
-     */
-    static boolean wide(FarSprites.End a, FarSprites.End b) {
-        double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz) >= Math.max(a.half(), b.half());
-    }
-
-    /**
-     * A ribbon piece is at least about this many σ of its tube long ({@link #anchor}: the grid step is the power of two at or below
+     * A trail piece is at least about this many σ of its tube long ({@link #anchor}: the grid step is the power of two at or below
      * it): the tube's visible width, ±2σ. A longer piece draws a booster's curving climb as a straight wedge.
      */
     static final double PIECE_WIDTHS = 4;
 
-    /** Frame in which each point started its trail's drawn part ({@link #cap}). */
-    private static int[] START = new int[ENDS];
-
-    /**
-     * A drawn end of the trail at end s, its piece running to end b, as a tube's end ({@code SmokeRibbons.taper}: its depth falls along
-     * it as across it): {@code start} — the trail's old end, laid before s; otherwise its last point, laid after s. A depth cut
-     * straight across the strip's full width reads as a flat slab at the launcher; the last point's depth set to nothing tapers
-     * over whatever its last piece measures, metres across a 40 m wide trail: a spike.
-     */
-    private static void cap(SmokeRibbons.Out out, int s, int b, boolean start) {
-        FarView view = seen;
-        FarSprites.End a = END[s], to = END[b];
-        double dx = a.x - to.x, dy = a.y - to.y, dz = a.z - to.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (view == null || !(d > 1e-6)) return;
-        double share = FarSprites.RibbonShape.shareAt(view.far(), a, to);
-        // an end off the frame lays nothing: a trail's last end leaves nothing for others, its first one only the across vector its
-        // first piece starts with, worked out if that piece is drawn (capNow)
-        if (cull && unseenPiece(view, s, s)) {
-            skipped++;
-            if (!start) return;
-            CAP[s] = frame;
-            CAP_U[3 * s] = dx / d;
-            CAP_U[3 * s + 1] = dy / d;
-            CAP_U[3 * s + 2] = dz / d;
-            CAP_SHARE[s] = share;
-            CAP_OUT[s] = out;
-            return;
-        }
-        laid++;
-        optics(s);
-        if (!start) {
-            resolve(s);
-            if (ACROSS[s] != frame) return;
-            JOINT[0] = NX[s];
-            JOINT[1] = NY[s];
-            JOINT[2] = NZ[s];
-        }
-        lay(out, s, dx / d, dy / d, dz / d, start, share);
-    }
-
-    /** A trail end's tube end at s along the unit (ux, uy, uz) ({@link #cap}); a first end keeps its across vector for its piece. */
-    private static void lay(SmokeRibbons.Out out, int s, double ux, double uy, double uz, boolean start, double share) {
-        SmokeRibbons.taper(seen, out, END[s], ux, uy, uz, start, share, SmokeRibbons.noiseSeed(EOWNER[s]), JOINT);
-        if (start && !Float.isNaN(JOINT[0])) {
-            NX[s] = JOINT[0];
-            NY[s] = JOINT[1];
-            NZ[s] = JOINT[2];
-            ACROSS[s] = frame;
-        }
-    }
-
-    /** The first end {@link #cap} skipped at s, laid now: its first piece is drawn and takes its across vector. */
-    private static void capNow(int s) {
-        if (CAP[s] != frame) return;
-        CAP[s] = 0;
-        SmokeRibbons.Out out = CAP_OUT[s];
-        CAP_OUT[s] = null;
-        optics(s);
-        lay(out, s, CAP_U[3 * s], CAP_U[3 * s + 1], CAP_U[3 * s + 2], true, CAP_SHARE[s]);
-    }
-
-    /** {@link #cap}'s skipped first ends: frame, direction, strip share and the frame's output. */
-    private static int[] CAP = new int[ENDS];
-    private static double[] CAP_U = new double[3 * ENDS], CAP_SHARE = new double[ENDS];
-    private static SmokeRibbons.Out[] CAP_OUT = new SmokeRibbons.Out[ENDS];
-
-    /**
-     * Ribbon piece between frame-cache ends a and b ({@code SmokeRibbons.ribbon}: into the frame's plan and fill budget), drawn once the
-     * piece out of b is known or the frame's trails are done ({@link #flush}): at a node both pieces take the bisector of their own
-     * across vectors (a mitre, {@link #join}), so a bend skews neither. With the previous piece's own across vector at the joint,
-     * a 44° bend skews the next piece, as long as the strip is wide, into a triangle across the trail whose overlap with its
-     * neighbour draws a bright needle.
-     */
-    private static void segment(SmokeRibbons.Out out, int a, int b) {
-        if (seen == null) return;
-        if (PEND_AT[a] == frame && PEND[a] >= 0) join(out, PEND[a], a, b);
-        PEND[b] = a;
-        PEND_AT[b] = frame;
-        if (pendings == PENDING.length) PENDING = java.util.Arrays.copyOf(PENDING, 2 * PENDING.length);
-        PENDING[pendings++] = b;
-    }
-
-    /**
-     * Node a between the waiting piece p–a and the new piece a–b: a mitre ({@link #mitre}), but at a hairpin each piece ends there
-     * as a tube does.
-     */
-    private static void join(SmokeRibbons.Out out, int p, int a, int b) {
-        FarSprites.End e0 = END[p], e1 = END[a], e2 = END[b];
-        PEND[a] = -1;
-        if (cull && unseen(seen, p, a) && unseen(seen, a, b)) {
-            // neither piece can draw, nor the hairpin's tube ends at a: the node is worked out only if the piece a–b is (rejoin)
-            skipped++;
-            DEFER[a] = frame;
-            DEFER_FROM[a] = p;
-            REJOIN[a] = frame;
-            REJOIN_P[a] = p;
-            REJOIN_B[a] = b;
-            REJOIN_TIP[a] = e2.tip;
-            return;
-        }
-        if (mitre(e0, e1, e2)) {
-            e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1),
-                    FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
-            draw(out, p, a);
-            return;
-        }
-        double l1 = Math.sqrt(sq(e1.x - e0.x) + sq(e1.y - e0.y) + sq(e1.z - e0.z)), l2 = Math.sqrt(sq(e2.x - e1.x) + sq(e2.y - e1.y) + sq(e2.z - e1.z));
-        e1.tip = true;
-        draw(out, p, a);
-        resolve(a);
-        optics(a);
-        if (l1 > 1e-6 && ACROSS[a] == frame) {
-            JOINT[0] = NX[a];
-            JOINT[1] = NY[a];
-            JOINT[2] = NZ[a];
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e0.x) / l1, (e1.y - e0.y) / l1, (e1.z - e0.z) / l1, false,
-                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e0), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
-        }
-        ACROSS[a] = 0;
-        if (l2 > 1e-6) {
-            SmokeRibbons.taper(seen, out, e1, (e1.x - e2.x) / l2, (e1.y - e2.y) / l2, (e1.z - e2.z) / l2, true,
-                    FarSprites.RibbonShape.shareAt(seen.far(), e1, e2), SmokeRibbons.noiseSeed(EOWNER[a]), JOINT);
-            if (!Float.isNaN(JOINT[0])) {
-                NX[a] = JOINT[0];
-                NY[a] = JOINT[1];
-                NZ[a] = JOINT[2];
-                ACROSS[a] = frame;
-            }
-        }
-    }
-
-    /**
-     * Mitres node e1 between pieces e0–e1 and e1–e2 ({@link FarSprites.End#miterX}): both take the bisector of their across vectors
-     * and the trail's mean direction for their shading; the side inside a sharp turn is shortened so neither piece's inner side
-     * folds (each end takes at most {@link #FOLD} of its length), as a bent tube's inner side crowds (pieces ending apart cross at a
-     * booster's turn to cruise and draw two layers shaded apart: thin straight lines across the trail). False — a hairpin
-     * ({@link #HAIRPIN}).
-     */
-    static boolean mitre(FarSprites.End e0, FarSprites.End e1, FarSprites.End e2) {
-        double[] n1 = N1, n2 = N2;
-        double l1 = across(e0, e1, n1), l2 = across(e1, e2, n2), c = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
-        if (!(c > HAIRPIN && l1 > 1e-6 && l2 > 1e-6)) return false;
-        double mx = n1[0] + n2[0], my = n1[1] + n2[1], mz = n1[2] + n2[2], m = Math.sqrt(mx * mx + my * my + mz * mz);
-        mx /= m;
-        my /= m;
-        mz /= m;
-        double half = mx * n1[0] + my * n1[1] + mz * n1[2], sin = Math.sqrt(Math.max(0, 1 - half * half));
-        // as wide across each piece as elsewhere, the outer corner bevelled past a right angle
-        double scale = Math.min(1 / half, MITER_MAX);
-        e1.miterX = (float) (mx * scale);
-        e1.miterY = (float) (my * scale);
-        e1.miterZ = (float) (mz * scale);
-        // the side inside the turn (the trail turns toward it) keeps what leaves each piece's inner side at least half its length
-        double t1x = (e1.x - e0.x) / l1, t1y = (e1.y - e0.y) / l1, t1z = (e1.z - e0.z) / l1;
-        double t2x = (e2.x - e1.x) / l2, t2y = (e2.y - e1.y) / l2, t2z = (e2.z - e1.z) / l2;
-        double toward = (t2x - t1x) * mx + (t2y - t1y) * my + (t2z - t1z) * mz, reach = e1.half() * scale;
-        // each piece's length as the eye sees it, across the ray to the node: a piece seen nearly along itself is a sliver on
-        // screen however long it is, and its ends' edges turning by the bend cross inside the strip unless its inner side is that
-        // short (a quad whose end edges cross is a bow-tie, drawn twice: a needle across the column); never 0, which means no
-        // shortening at all
-        double keep = sin > 1e-9 && reach > 0 ? Math.clamp(FOLD * Math.min(seenLength(e1, t1x, t1y, t1z, l1), seenLength(e1, t2x, t2y, t2z, l2))
-                / (sin * reach), 1e-3, 1) : 1;
-        e1.miterIn = keep < 1 ? (float) (toward >= 0 ? keep : -keep) : 0;
-        double tx = t1x + t2x, ty = t1y + t2y, tz = t1z + t2z, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
-        if (tl > 1e-9) {
-            e1.tanX = (float) (tx / tl);
-            e1.tanY = (float) (ty / tl);
-            e1.tanZ = (float) (tz / tl);
-        }
-        return true;
-    }
-
-    /** Length l of a piece along the unit direction t as seen from the eye at node e: its part across the ray to e. */
-    static double seenLength(FarSprites.End e, double tx, double ty, double tz, double l) {
-        double r = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-        if (!(r > 1e-9)) return l;
-        double along = (tx * e.x + ty * e.y + tz * e.z) / r;
-        return l * Math.sqrt(Math.max(0, 1 - along * along));
-    }
-
-    /** Least cosine between two pieces' across vectors that a mitre joins; a sharper turn (a hairpin) ends both as tubes do. */
-    static final double HAIRPIN = -0.5;
-    /** Most a mitred node widens its edge, ×: past a right angle the outer corner is bevelled. */
-    static final double MITER_MAX = Math.sqrt(2);
-
-    /** {@link #mitre}'s scratch (the render thread). */
-    private static final double[] N1 = new double[3], N2 = new double[3];
-
-    /**
-     * Share of a piece's seen length a mitre's inner side may take at each end ({@link #mitre}): a piece turning the same way at
-     * both ends gives its inner side to both, so the two leave it a fifth: at half each the end edges meet at its far end and
-     * perspective crosses them ({@code RibbonMitreTest.noMitredPieceTwistsAtAnySlant}).
-     */
-    static final double FOLD = 0.4;
-
-    /** The piece a–b's own across vector (its direction × the ray to its middle, unit) into n; its length, m (0 — none). */
-    private static double across(FarSprites.End a, FarSprites.End b, double[] n) {
-        double tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z);
-        double x = ty * mz - tz * my, y = tz * mx - tx * mz, z = tx * my - ty * mx, l = Math.sqrt(x * x + y * y + z * z);
-        if (l < 1e-12) return 0;
-        n[0] = x / l;
-        n[1] = y / l;
-        n[2] = z / l;
-        return Math.sqrt(tx * tx + ty * ty + tz * tz);
-    }
-
-
-    /** The piece waiting into b, if any, drawn now (its across vector at b its own). */
-    private static void settle(SmokeRibbons.Out out, int b) {
-        if (PEND_AT[b] != frame || PEND[b] < 0) return;
-        int a = PEND[b];
-        PEND[b] = -1;
-        draw(out, a, b);
-    }
-
-    /** Every piece still waiting ({@link #segment}). */
-    private static void flush(SmokeRibbons.Out out) {
-        for (int k = 0; k < pendings; k++) settle(out, PENDING[k]);
-        pendings = 0;
-    }
-
-    /**
-     * Ribbon piece a–b now: its across vector at a shared with the piece before it, b's saved for the piece after it. A piece that
-     * cannot reach the frame ({@link #unseen}) is only noted ({@link #DEFER}): it would lay nothing, and what it leaves at b for its
-     * neighbours is worked out only if one of them is drawn ({@link #resolve}).
-     */
-    private static void draw(SmokeRibbons.Out out, int a, int b) {
-        FarView view = seen;
-        if (view == null) return;
-        if (cull && unseen(view, a, b)) {
-            skipped++;
-            DEFER[b] = frame;
-            DEFER_FROM[b] = a;
-            return;
-        }
-        laid++;
-        capNow(a);
-        resolve(a);
-        optics(a);
-        optics(b);
-        JOINT[0] = ACROSS[a] == frame ? NX[a] : Float.NaN;
-        JOINT[1] = NY[a];
-        JOINT[2] = NZ[a];
-        if (!curve(view, out, END[a], END[b], SmokeRibbons.noiseSeed(EOWNER[a]), JOINT)) return;
-        NX[b] = JOINT[0];
-        NY[b] = JOINT[1];
-        NZ[b] = JOINT[2];
-        ACROSS[b] = frame;
-    }
-
-    /**
-     * The piece a–b laid along the trail's axis through its nodes ({@code SmokeRibbons.ribbon}): where the axis turns at its ends
-     * (a mitred node's mean direction, {@link FarSprites.End#tanX}) the piece is a cubic Hermite curve with those directions at its
-     * ends, drawn as mitred sub-pieces each turning on the screen no more than {@link #CURVE_TURN}; else one straight piece. Straight pieces
-     * between nodes put the turn of a meander all at the node, a corner as wide as the strip (a far column drawn by ~20 pieces
-     * turns 40–57° at its sharpest nodes: a zigzag). A piece widening more than {@link #CURVE_WIDEN} is split the same way
-     * along its straight chord. Returns whether the last sub-piece laid a strip; joint as there.
-     */
-    static boolean curve(FarView view, SmokeRibbons.Out out, FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-        double cx = b.x - a.x, cy = b.y - a.y, cz = b.z - a.z, l = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        // sub-pieces take σ linear along: the first of n widens 1 + (ratio − 1)/n
-        double ha = a.half(), hb = b.half(), wide = ha > 0 && hb > 0 ? (Math.max(ha, hb) / Math.min(ha, hb) - 1) / (CURVE_WIDEN - 1) : 0;
-        if (!(l > 1e-6) || (Float.isNaN(a.tanX) && Float.isNaN(b.tanX) && wide <= 1)) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
-        // splitting shapes the strip only: a piece seen along itself is its end-on capsule whole (its nodes still meet their
-        // neighbours' curves along the tangents)
-        if (FarSprites.RibbonShape.stripShare(view.far(), a, b) <= CURVE_STRIP) {
-            tangentJoint(a);
-            tangentJoint(b);
-            return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
-        }
-        cx /= l;
-        cy /= l;
-        cz /= l;
-        double ax = Float.isNaN(a.tanX) ? cx : a.tanX, ay = Float.isNaN(a.tanX) ? cy : a.tanY, az = Float.isNaN(a.tanX) ? cz : a.tanZ;
-        double bx = Float.isNaN(b.tanX) ? cx : b.tanX, by = Float.isNaN(b.tanX) ? cy : b.tanY, bz = Float.isNaN(b.tanX) ? cz : b.tanZ;
-        // the turn the eye sees at each end: the directions across the view ray there (a turn along the ray shows as none; a piece
-        // climbing away from the eye shows its turn as many times larger)
-        double ca = seenTurnCos(a, ax, ay, az, cx, cy, cz), cb = seenTurnCos(b, bx, by, bz, cx, cy, cz);
-        // both under half the step: no sub-piece for the turn (most nodes; no arc cosine)
-        double turn = ca >= HALF_TURN_COS && cb >= HALF_TURN_COS ? 0 : Math.acos(ca) + Math.acos(cb);
-        int n = Math.min(CURVE_PIECES, (int) Math.ceil(Math.max(turn / CURVE_TURN, wide) - 1e-9));
-        if (n <= 1) return SmokeRibbons.ribbon(view, out, a, b, seed, joint);
-        // the curve meets its nodes along their tangents: no chord corner there to widen (a straight neighbour turns at most its own
-        // CURVE_TURN share there, under 1 % of width)
-        tangentJoint(a);
-        tangentJoint(b);
-        // the piece's strip and end-on shares at its ends, as unsplit (End#strip, else its own): its end-on share is one capsule over
-        // the piece, laid as the unsplit piece lays it; the sub-pieces lay the strip alone at these shares, linear along (each one's
-        // own share by its short chord made every sub-piece of a partly end-on piece a capsule of its own: a curved piece laid
-        // up to CURVE_PIECES capsules, each 2 BLOB_RAMP_PIECES + 1 quads, for the one piece's end-on matter)
-        double far = view.far(), chord = FarSprites.RibbonShape.stripShare(far, a, b);
-        double sa = Float.isNaN(a.strip) ? chord : a.strip, sb = Float.isNaN(b.strip) ? chord : b.strip;
-        if (sa < 1 || sb < 1) {
-            CAPSULE_A.copy(a).lays = FarSprites.End.CAPSULE;
-            CAPSULE_B.copy(b).lays = FarSprites.End.BOTH;
-            CAPSULE_JOINT[0] = Float.NaN;
-            SmokeRibbons.ribbon(view, out, CAPSULE_A, CAPSULE_B, seed, CAPSULE_JOINT);
-        }
-        FarSprites.End[] sub = SUB;
-        sub[0] = SUB_ENDS[0].copy(a);
-        sub[0].strip = (float) sa;
-        sub[n] = SUB_ENDS[n].copy(b);
-        sub[n].strip = (float) sb;
-        for (int k = 1; k < n; k++) hermite(SUB_ENDS[k], a, b, (double) k / n, l, ax, ay, az, bx, by, bz);
-        for (int k = 1; k < n; k++) sub[k] = SUB_ENDS[k];
-        // every sub-node carries its share, mitred or not (a hairpin's): with strip shares at both ends and no mitre a piece
-        // reads as a tube's drawn end (RibbonShape#set), which lays no disc; a STRIP sub-piece lays none either way
-        for (int k = 1; k < n; k++) {
-            FarSprites.End e = sub[k];
-            mitre(sub[k - 1], e, sub[k + 1]);
-            e.strip = (float) (sa + (sb - sa) * k / n);
-        }
-        for (int k = 0; k < n; k++) sub[k].lays = FarSprites.End.STRIP;
-        boolean strip = false;
-        for (int k = 0; k < n; k++) strip = SmokeRibbons.ribbon(view, out, sub[k], sub[k + 1], seed, joint);
-        // the share the piece arrives at b with, for the next piece's elbow (SmokeRibbons.Draw#elbow)
-        b.arrive = sub[n].arrive;
-        return strip;
-    }
-
-    /**
-     * A mitred node joined along its tangent: its across vector unit; its inner side stays as short as the mitre made it, shared by
-     * both pieces: a trail turning on screen tighter than its half-width crowds its inner side along the curve too, and a curve's end
-     * sub-piece at full inner width would twist into a bow-tie, a needle across the column.
-     */
-    private static void tangentJoint(FarSprites.End e) {
-        if (Float.isNaN(e.miterX)) return;
-        double m = Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
-        if (m > 1e-9) {
-            e.miterX /= (float) m;
-            e.miterY /= (float) m;
-            e.miterZ /= (float) m;
-        }
-    }
-
-    /** Cosine of the angle on the screen at end e between the directions t and c (unit, in the world): both across the ray to e. */
-    private static double seenTurnCos(FarSprites.End e, double tx, double ty, double tz, double cx, double cy, double cz) {
-        double l = Math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-        if (!(l > 1e-9)) return 1;
-        double rx = e.x / l, ry = e.y / l, rz = e.z / l, t = tx * rx + ty * ry + tz * rz, c = cx * rx + cy * ry + cz * rz;
-        tx -= t * rx;
-        ty -= t * ry;
-        tz -= t * rz;
-        cx -= c * rx;
-        cy -= c * ry;
-        cz -= c * rz;
-        double d = Math.sqrt((tx * tx + ty * ty + tz * tz) * (cx * cx + cy * cy + cz * cz));
-        return d > 1e-12 ? Math.clamp((tx * cx + ty * cy + tz * cz) / d, -1, 1) : 1;
-    }
-
-    /** Point s (0…1) of {@link #curve}'s Hermite curve from a to b (chord l, unit end directions), its look between theirs. */
-    private static void hermite(FarSprites.End into, FarSprites.End a, FarSprites.End b, double s, double l,
-                                double ax, double ay, double az, double bx, double by, double bz) {
-        double s2 = s * s, s3 = s2 * s, h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
-        into.copy(s < 0.5 ? a : b);
-        into.x = h00 * a.x + h01 * b.x + l * (h10 * ax + h11 * bx);
-        into.y = h00 * a.y + h01 * b.y + l * (h10 * ay + h11 * by);
-        into.z = h00 * a.z + h01 * b.z + l * (h10 * az + h11 * bz);
-        double r = 1 - s;
-        into.sigma = r * a.sigma + s * b.sigma;
-        into.tau = r * a.tau + s * b.tau;
-        into.share = (float) (r * a.share + s * b.share);
-        into.r = (float) (r * a.r + s * b.r);
-        into.g = (float) (r * a.g + s * b.g);
-        into.b = (float) (r * a.b + s * b.b);
-        into.albedo = (float) (r * a.albedo + s * b.albedo);
-        into.along = r * a.along + s * b.along;
-        into.ticks = r * a.ticks + s * b.ticks;
-        into.sparse = r * a.sparse + s * b.sparse;
-        into.width = r * a.width + s * b.width;
-        into.miterX = into.tanX = Float.NaN;
-        into.miterIn = 0;
-        into.strip = into.arrive = Float.NaN;
-        into.tip = false;
-    }
-
-    /** Most a {@link #curve} sub-piece turns from the next, radians: below this a corner on the drawn axis does not show. */
-    static final double CURVE_TURN = Math.toRadians(8);
-    /**
-     * Most a {@link #curve} sub-piece's strip widens from end to end. The strip's quad is projective across
-     * ({@code FarSprites.ribbon}: its ends at depths ∝ 1/half-width), so every other value it carries (the distance for the soft
-     * edge at the world, the place along for the noise, the light) is interpolated by width, not by distance: mid-piece it is
-     * off by (r − 1)/(r + 1) of its change along the piece at a ratio r. At 1.15, 7 %; the {@link #CURVE_PIECES} cap holds it to
-     * a 2.2× widening (the root's first sub-piece: 1.23, 10 %; a sub-piece 100 → 300 m away reads 158 m mid-piece for 150).
-     */
-    static final double CURVE_WIDEN = 1.15;
-    private static final double HALF_TURN_COS = Math.cos(CURVE_TURN / 2);
-    /** Strip share at or below which a {@link #curve} piece is not split (its strip is under the 2 % contrast threshold to a depth of 20). */
-    static final double CURVE_STRIP = 0.001;
-    /** Most sub-pieces of one {@link #curve} piece (a sharper turn keeps its rest at the nodes). */
-    static final int CURVE_PIECES = 8;
-    /** {@link #curve}'s nodes (the render thread). */
-    private static final FarSprites.End[] SUB = new FarSprites.End[CURVE_PIECES + 1], SUB_ENDS = new FarSprites.End[CURVE_PIECES + 1];
-    /** {@link #curve}'s capsule ends and joint (the render thread). */
-    private static final FarSprites.End CAPSULE_A = new FarSprites.End(), CAPSULE_B = new FarSprites.End();
-    private static final float[] CAPSULE_JOINT = new float[3];
-
-    static {
-        for (int k = 0; k < SUB_ENDS.length; k++) SUB_ENDS[k] = new FarSprites.End();
-    }
-
-    /**
-     * Off-screen pieces are skipped ({@link #draw}); false draws every piece (the check that the frame stays the same,
-     * {@code TrailCullTest}).
-     */
-    static boolean cull = true;
-    /** Pieces and trail ends skipped and laid in the last trail pass (tests). */
-    static int skipped, laid;
-    /** The piece into each end that {@link #draw} skipped this frame ({@code DEFER[b] == frame}), from {@code DEFER_FROM[b]}. */
-    private static int[] DEFER = new int[ENDS], DEFER_FROM = new int[ENDS];
-    /** {@link #resolve}'s strip outline: the piece's own, apart from the frame's plan. */
-    private static final FarSprites.RibbonShape RESOLVE = new FarSprites.RibbonShape();
-    private static final float[] RESOLVE_JOINT = new float[3];
-
-    /**
-     * What the skipped piece into end b leaves there for its neighbours, as {@code SmokeRibbons.ribbon} leaves it: the strip share it
-     * arrives with ({@link FarSprites.End#arrive}, an elbow's) and, if it lays a strip, its across vector at b. Neither depends on the
-     * across vector it starts with ({@link FarSprites.RibbonShape#set} takes that only for its first edge), so no chain of skipped
-     * pieces is walked back.
-     */
-    private static void resolve(int b) {
-        if (DEFER[b] != frame) return;
-        DEFER[b] = 0;
-        FarView view = seen;
-        rejoin(DEFER_FROM[b]);
-        optics(DEFER_FROM[b]);
-        optics(b);
-        FarSprites.End a = END[DEFER_FROM[b]], e = END[b];
-        org.joml.Vector3f f = view.forward();
-        RESOLVE_JOINT[0] = Float.NaN;
-        boolean strip = RESOLVE.set(view.far(), f.x, f.y, f.z, a, e, RESOLVE_JOINT);
-        e.arrive = RESOLVE.shareB;
-        if (!strip) return;
-        NX[b] = RESOLVE.nx;
-        NY[b] = RESOLVE.ny;
-        NZ[b] = RESOLVE.nz;
-        ACROSS[b] = frame;
-    }
-
-    /**
-     * Whether nothing of the piece a–b can reach the frame or the eye: its strip and end disc ({@link FarSprites.RibbonShape#fill}),
-     * an elbow's tube ends at a ({@code SmokeRibbons.taper}) and its veil around the eye. Each lies within {@link #REACH} of the
-     * piece's ends (corners within √2 of the strip's half-width at a mitre, the disc's square within √2 of {@link FarSprites#GLOW}
-     * half-depth widths, an end's nodes within its half-width), and the move nearer ({@code FarDraw.fold}) scales a place along its
-     * own ray: the sphere around them outside the view's cone ({@link #inFrame}, the frame's diagonal) lays nothing. With the eye
-     * at least that sphere's diameter from its centre every place in it is farther from the eye than any half-width there, so no
-     * veil ({@code RibbonShape.inside}).
-     */
-    private static boolean unseen(FarView view, int i, int j) {
-        // one piece runs into each end a frame: its answer is kept for the node's join and the piece's draw
-        if (UNSEEN_AT[j] == frame && UNSEEN_FROM[j] == i) return UNSEEN[j];
-        boolean unseen = unseenPiece(view, i, j);
-        UNSEEN_AT[j] = frame;
-        UNSEEN_FROM[j] = i;
-        UNSEEN[j] = unseen;
-        return unseen;
-    }
-
-    /** {@link #unseen}'s cache by the piece's end b: frame, start, answer. */
-    private static int[] UNSEEN_AT = new int[ENDS], UNSEEN_FROM = new int[ENDS];
-    private static boolean[] UNSEEN = new boolean[ENDS];
-
-    /**
-     * A node {@link #join} left unworked ({@code REJOIN[a] == frame}: both its pieces off the frame), between the ends
-     * {@code REJOIN_P[a]} and {@code REJOIN_B[a]}, and the far end's tip flag then (a hairpin there sets it later).
-     */
-    private static int[] REJOIN = new int[ENDS], REJOIN_P = new int[ENDS], REJOIN_B = new int[ENDS];
-    private static boolean[] REJOIN_TIP = new boolean[ENDS];
-
-    /**
-     * The node a as {@link #join} would have left it (its mitre and strip share, or a hairpin's tip), once the skipped piece out of
-     * it is resolved for a drawn neighbour ({@link #resolve}): the piece's outline takes both its ends' nodes.
-     */
-    private static void rejoin(int a) {
-        if (REJOIN[a] != frame) return;
-        REJOIN[a] = 0;
-        FarSprites.End e0 = END[REJOIN_P[a]], e1 = END[a], e2 = END[REJOIN_B[a]];
-        boolean tip = e2.tip;
-        e2.tip = REJOIN_TIP[a];
-        if (mitre(e0, e1, e2)) {
-            e1.strip = (float) Math.min(FarSprites.RibbonShape.stripShare(seen.far(), e0, e1), FarSprites.RibbonShape.stripShare(seen.far(), e1, e2));
-        } else {
-            e1.tip = true;
-        }
-        e2.tip = tip;
-    }
-
-    private static boolean unseenPiece(FarView view, int i, int j) {
-        FarSprites.End a = END[i], b = END[j];
-        double ha = HALF[i], hb = HALF[j], m = Math.max(REACH * ha + 5 * a.sigma, REACH * hb + 5 * b.sigma);
-        if (!(m >= 0) || Math.max(ha, hb) > 0.4 * view.far()) return false;
-        double mx = 0.5 * (a.x + b.x), my = 0.5 * (a.y + b.y), mz = 0.5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz);
-        double r = 0.5 * Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y) + sq(b.z - a.z)) + m;
-        return d >= 2 * r && beside(view, mx, my, mz, d, 1.01 * r + 1e-3);
-    }
 
     /**
      * Whether the sphere of radius r at (x, y, z), distance d &gt; r from the eye, lies wholly outside the view's cone ({@link #inFrame}
@@ -1773,13 +1437,6 @@ public final class FarFlightView {
         if (c >= ca) return false;
         return c * ca + s * sa < Math.cos(edge);
     }
-
-    /** {@link #unseen}'s margin around a piece's ends, half-widths (strip corners √2, an elbow's end and its piece's corners 1 + √2). */
-    static final double REACH = 3;
-
-    /** The piece waiting into each end for the piece out of it ({@link #segment}): its start, in frame {@link #PEND_AT}. */
-    private static int[] PEND = new int[ENDS], PEND_AT = new int[ENDS], PENDING = new int[64];
-    private static int pendings;
 
     // ---------------------------------------------------------------- pure visibility geometry (unit tests)
 
@@ -1855,12 +1512,11 @@ public final class FarFlightView {
             if (DRAWN[i] != frame || POINTS.style[i] == null) continue;
             if (POINTS.style[i].motor() == ClientWeaponSpec.SAM_SUSTAIN) {
                 sustain++;
-                FarSprites.End e = END[i];
+                SmokeTubes.Node e = NODES[i];
                 double d = Math.sqrt(sq(e.x) + sq(e.y) + sq(e.z));
                 if (seen != null && d > 0 && inFrame(seen, e.x, e.y, e.z, d, 0)) {
                     sustainInCone++;
-                    optics(i);
-                    sustainAlpha = Math.max(sustainAlpha, e.alpha());
+                    sustainAlpha = Math.max(sustainAlpha, -Math.expm1(-e.extinction / (Math.sqrt(2 * Math.PI) * e.sigma)) * seen.air(d, e.y));
                 }
             }
             if (POINTS.style[i].motor() == ClientWeaponSpec.SAM_BOOST) boost++;
@@ -1912,29 +1568,12 @@ public final class FarFlightView {
                 double p = f.framePath; f.framePath = framePath; framePath = p;
             }
         }
-        private float[] NX = new float[ENDS];
-        private float[] NY = new float[ENDS];
-        private float[] NZ = new float[ENDS];
+        private SmokeTubes.Node[] NODES = new SmokeTubes.Node[ENDS];
         private int[] DRAWN = new int[ENDS];
-        private int[] ACROSS = new int[ENDS];
         private int[] EOWNER = new int[ENDS];
         private int[] ANCHOR = new int[ENDS];
-        private int[] START = new int[ENDS];
-        private int[] PEND = new int[ENDS];
-        private int[] PEND_AT = new int[ENDS];
-        private int[] DEFER = new int[ENDS];
-        private int[] DEFER_FROM = new int[ENDS];
-        private double[] OPT_D = new double[ENDS], OPT_DY = new double[ENDS], OPT_ALBEDO = new double[ENDS], OPT_TAU = new double[ENDS],
-                HALF = new double[ENDS];
-        private int[] OPTICS = new int[ENDS];
-        private int[] UNSEEN_AT = new int[ENDS], UNSEEN_FROM = new int[ENDS], REJOIN = new int[ENDS], REJOIN_P = new int[ENDS], REJOIN_B = new int[ENDS];
-        private boolean[] UNSEEN = new boolean[ENDS], REJOIN_TIP = new boolean[ENDS];
-        private int[] CAP = new int[ENDS];
-        private double[] CAP_U = new double[3 * ENDS], CAP_SHARE = new double[ENDS];
-        private SmokeRibbons.Out[] CAP_OUT = new SmokeRibbons.Out[ENDS];
         private ViewRays viewRays = new ViewRays(FarBlasts.TRACES_PER_TICK, 0);
         private FarView seen;
-        private FarSprites.End[] END = new FarSprites.End[ENDS];
         private int frame;
         private int[] COUNT = new int[SAM + 1];
         private int flights;
@@ -1967,39 +1606,13 @@ public final class FarFlightView {
             ViewRays oldRays = FarFlightView.viewRays; FarFlightView.viewRays = viewRays; viewRays = oldRays;
             optics.keySet().removeIf(f -> f.seen != pass);
             for (Far f : FARS) optics.computeIfAbsent(f, ignored -> new Optics()).swap(f);
-            float[] oldNX = FarFlightView.NX; FarFlightView.NX = NX; NX = oldNX;
-            float[] oldNY = FarFlightView.NY; FarFlightView.NY = NY; NY = oldNY;
-            float[] oldNZ = FarFlightView.NZ; FarFlightView.NZ = NZ; NZ = oldNZ;
+            SmokeTubes.Node[] oldNODES = FarFlightView.NODES; FarFlightView.NODES = NODES; NODES = oldNODES;
             int[] oldDRAWN = FarFlightView.DRAWN; FarFlightView.DRAWN = DRAWN; DRAWN = oldDRAWN;
-            int[] oldACROSS = FarFlightView.ACROSS; FarFlightView.ACROSS = ACROSS; ACROSS = oldACROSS;
             int[] oldEOWNER = FarFlightView.EOWNER; FarFlightView.EOWNER = EOWNER; EOWNER = oldEOWNER;
             FarView oldseen = FarFlightView.seen;
             FarFlightView.seen = seen;
             seen = oldseen;
-            FarSprites.End[] oldEND = FarFlightView.END; FarFlightView.END = END; END = oldEND;
             int[] oldANCHOR = FarFlightView.ANCHOR; FarFlightView.ANCHOR = ANCHOR; ANCHOR = oldANCHOR;
-            int[] oldSTART = FarFlightView.START; FarFlightView.START = START; START = oldSTART;
-            int[] oldPEND = FarFlightView.PEND; FarFlightView.PEND = PEND; PEND = oldPEND;
-            int[] oldPEND_AT = FarFlightView.PEND_AT; FarFlightView.PEND_AT = PEND_AT; PEND_AT = oldPEND_AT;
-            int[] oldDEFER = FarFlightView.DEFER; FarFlightView.DEFER = DEFER; DEFER = oldDEFER;
-            int[] oldDEFER_FROM = FarFlightView.DEFER_FROM; FarFlightView.DEFER_FROM = DEFER_FROM; DEFER_FROM = oldDEFER_FROM;
-            double[] oldOPT_D = FarFlightView.OPT_D; FarFlightView.OPT_D = OPT_D; OPT_D = oldOPT_D;
-            double[] oldOPT_DY = FarFlightView.OPT_DY; FarFlightView.OPT_DY = OPT_DY; OPT_DY = oldOPT_DY;
-            double[] oldOPT_ALBEDO = FarFlightView.OPT_ALBEDO; FarFlightView.OPT_ALBEDO = OPT_ALBEDO; OPT_ALBEDO = oldOPT_ALBEDO;
-            double[] oldOPT_TAU = FarFlightView.OPT_TAU; FarFlightView.OPT_TAU = OPT_TAU; OPT_TAU = oldOPT_TAU;
-            double[] oldHALF = FarFlightView.HALF; FarFlightView.HALF = HALF; HALF = oldHALF;
-            int[] oldOPTICS = FarFlightView.OPTICS; FarFlightView.OPTICS = OPTICS; OPTICS = oldOPTICS;
-            int[] oldUNSEEN_AT = FarFlightView.UNSEEN_AT; FarFlightView.UNSEEN_AT = UNSEEN_AT; UNSEEN_AT = oldUNSEEN_AT;
-            int[] oldUNSEEN_FROM = FarFlightView.UNSEEN_FROM; FarFlightView.UNSEEN_FROM = UNSEEN_FROM; UNSEEN_FROM = oldUNSEEN_FROM;
-            boolean[] oldUNSEEN = FarFlightView.UNSEEN; FarFlightView.UNSEEN = UNSEEN; UNSEEN = oldUNSEEN;
-            int[] oldREJOIN = FarFlightView.REJOIN; FarFlightView.REJOIN = REJOIN; REJOIN = oldREJOIN;
-            int[] oldREJOIN_P = FarFlightView.REJOIN_P; FarFlightView.REJOIN_P = REJOIN_P; REJOIN_P = oldREJOIN_P;
-            int[] oldREJOIN_B = FarFlightView.REJOIN_B; FarFlightView.REJOIN_B = REJOIN_B; REJOIN_B = oldREJOIN_B;
-            boolean[] oldREJOIN_TIP = FarFlightView.REJOIN_TIP; FarFlightView.REJOIN_TIP = REJOIN_TIP; REJOIN_TIP = oldREJOIN_TIP;
-            int[] oldCAP = FarFlightView.CAP; FarFlightView.CAP = CAP; CAP = oldCAP;
-            double[] oldCAP_U = FarFlightView.CAP_U; FarFlightView.CAP_U = CAP_U; CAP_U = oldCAP_U;
-            double[] oldCAP_SHARE = FarFlightView.CAP_SHARE; FarFlightView.CAP_SHARE = CAP_SHARE; CAP_SHARE = oldCAP_SHARE;
-            SmokeRibbons.Out[] oldCAP_OUT = FarFlightView.CAP_OUT; FarFlightView.CAP_OUT = CAP_OUT; CAP_OUT = oldCAP_OUT;
             int oldframe = FarFlightView.frame;
             FarFlightView.frame = frame;
             frame = oldframe;

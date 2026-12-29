@@ -38,8 +38,8 @@ public final class WallProbe {
                 b.append(", no head");
                 continue;
             }
-            b.append(String.format(Locale.ROOT, ", head edge %.1f (edge - shock %.2f), wedge %.1f, top %.1f, scale %.4g, carried %.1f, wilson r %.0f tau %.3g",
-                    s[0], s[0] - d.frontRadius(ticks), s[1], s[2], s[3], s[4], s[16], s[18]));
+            b.append(String.format(Locale.ROOT, ", head edge %.1f (edge - shock %.2f), wedge %.1f, top %.1f, scale %.4g, carried %.1f",
+                    s[0], s[0] - d.frontRadius(ticks), s[1], s[2], s[3], s[4]));
             double ux = range > 1e-3 ? gx / range : 1, uz = range > 1e-3 ? gz / range : 0;
             for (double u : new double[]{0.05, 0.3, 1.0, 1.3}) {
                 double r = s[0] - u * s[1];

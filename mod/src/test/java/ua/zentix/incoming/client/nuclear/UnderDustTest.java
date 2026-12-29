@@ -38,7 +38,7 @@ class UnderDustTest {
         GlslFunction law = law();
         for (double[] c : new double[][]{{1, 0, 400}, {15, 0, 1000}, {15, 0, 3000}, {15, 592, 1000}, {1000, 0, 5000}}) {
             Detonation d = burst(c[0], c[1]);
-            BlastWall wall = new BlastWall(d, false);
+            BlastWall wall = new BlastWall(d);
             UnderDust dust = new UnderDust(d);
             Vector4f column = new Vector4f();
             double comes = d.arrivalTicks(d.slantOf(c[2])) / 20, before = 1;
@@ -61,7 +61,7 @@ class UnderDustTest {
         Detonation d = burst(15, 0);
         Front wave = NuclearHaze.wave(d, false).wave();
         Vector4f column = new Vector4f();
-        BlastWall wall = new BlastWall(d, false);
+        BlastWall wall = new BlastWall(d);
         new UnderDust(d).at(wall, 5, false, 0, column);
         double r = column.x - column.y;
         var a = wave.lifted(Ground.TURF.dust, r, 0, 60);

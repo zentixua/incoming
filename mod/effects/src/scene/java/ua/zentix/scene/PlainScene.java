@@ -17,6 +17,7 @@ import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterSettings;
 import ua.zentix.matter.MatterView;
 import ua.zentix.matter.Surroundings;
+import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.scene.light.WorldLight;
 import ua.zentix.scene.view.FxViews;
@@ -147,9 +148,11 @@ final class PlainScene implements Surroundings, Scene.Host {
         float partial = e.getPartialTick().getGameTimeDeltaPartialTick(false); double world = FxViews.world(mc.gameRenderer.getRenderDistance());
         // the fog that only closes the edge of the drawn world hides nothing nearer
         float[] thick = fog.end > fog.start && fog.start < .5 * world ? new float[]{fog.start, fog.end, fog.drum ? 1 : 0} : new float[3];
+        Matrix4f camera = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
+        if (own) PackAir.look(mc.level, distance, camera, width, height, partial, thick[1] > 0);
         SceneDepth.bindLayer();
         try {
-            matter.draw(view, new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix()),
+            matter.draw(view, new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, camera,
                     width, height, own, Sight.exposure(WorldLight.ambient(mc.level, partial), 0), distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], OwnLight.take(), thick));
         } finally {
             SceneDepth.unbindLayer();

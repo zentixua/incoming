@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 12492,
-   "code_frag": 16356,
-   "memory_mb": 78,
+   "code_vert": 13128,
+   "code_frag": 16936,
+   "memory_mb": 72,
    "scratch": 0
   },
   "fx_bloom": {
@@ -71,31 +71,37 @@
   "fx_nuke_ball": {
    "code_vert": 476,
    "code_frag": 44552,
-   "memory_mb": 82,
+   "memory_mb": 81,
    "scratch": 0
   },
   "fx_nuke_hand": {
    "code_vert": 476,
    "code_frag": 5208,
-   "memory_mb": 59,
+   "memory_mb": 60,
    "scratch": 0
   },
   "fx_nuke_shadow": {
    "code_vert": 476,
-   "code_frag": 19320,
-   "memory_mb": 77,
+   "code_frag": 19576,
+   "memory_mb": 76,
    "scratch": 0
   },
   "fx_nuke_soft": {
    "code_vert": 476,
-   "code_frag": 13240,
-   "memory_mb": 63,
+   "code_frag": 16828,
+   "memory_mb": 67,
    "scratch": 0
   },
   "fx_probe": {
    "code_vert": 984,
    "code_frag": 9124,
    "memory_mb": 62,
+   "scratch": 0
+  },
+  "fx_rings": {
+   "code_vert": 476,
+   "code_frag": 30264,
+   "memory_mb": 75,
    "scratch": 0
   },
   "fx_water": {

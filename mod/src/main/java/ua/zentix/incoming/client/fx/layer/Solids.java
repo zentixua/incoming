@@ -81,6 +81,11 @@ public final class Solids {
     /** Chunk columns of the window whose blocks changed since the last look, by {@code floorMod}; read up to this entry of {@link GroundChanges}. */
     private static boolean[] CHANGED = new boolean[SX * SX];
     private static long changesRead;
+    /** Slots of columns that changed, whose sections are still to be looked at: a whole street at once took 12 ms. */
+    private static java.util.BitSet LOOK = new java.util.BitSet(ALL);
+    /** When each slot was read last: one that goes on changing is read again after {@link #RESTS} ns. */
+    private static long[] READ_AT = new long[ALL];
+    private static final long RESTS = 100_000_000L;
     /** Slots whose section was found changed and is not read yet. */
     private static java.util.BitSet STALE = new java.util.BitSet(ALL);
     private static int x0, y0, z0;
@@ -164,14 +169,24 @@ public final class Solids {
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
         changes(sx0, sz0);
         int pending = 0, nearPending = 0, i = 0;
+        long looks = System.nanoTime();
         for (int sx = sx0; sx < sx0 + SX; sx++) {
             for (int sy = sy0; sy < sy0 + SY; sy++) {
                 for (int sz = sz0; sz < sz0 + SX; sz++) {
                     int slot = slot(sx, sy, sz);
                     long key = SectionPos.asLong(sx, sy, sz);
                     boolean close = isNear(key);
-                    boolean due = Math.floorMod(i++ - refreshAt, ALL) < REFRESH || close || STALE.get(slot) || CHANGED[Math.floorMod(sx, SX) * SX + Math.floorMod(sz, SX)];
-                    if (STORED[slot] == key && (!due || PRINT[slot] == print(level, sx, sy, sz))) continue;
+                    if (CHANGED[Math.floorMod(sx, SX) * SX + Math.floorMod(sz, SX)]) LOOK.set(slot);
+                    boolean due = Math.floorMod(i++ - refreshAt, ALL) < REFRESH || close || STALE.get(slot);
+                    if (STORED[slot] == key) {
+                        long now = LOOK.get(slot) || due ? System.nanoTime() : 0;
+                        // what has no time now is looked at in the next frames
+                        if (!due && LOOK.get(slot) && now - looks < nanos / 2) due = true;
+                        if (!due) continue;
+                        if (!close && now - READ_AT[slot] < RESTS) { LOOK.set(slot); continue; }
+                        LOOK.clear(slot);
+                        if (PRINT[slot] == print(level, sx, sy, sz)) continue;
+                    }
                     if (STORED[slot] != key && ZEROED[slot] != key) {
                         // another section in this slot — zero immediately: its blocks are not our occluders here
                         if (ZEROED[slot] != FRESH) upload(sx, sy, sz, zeros);
@@ -293,6 +308,7 @@ public final class Solids {
         PRINT[PENDING[o]] = print(level, sx, sy, sz);
         upload(sx, sy, sz, blocks(level, sx, sy, sz));
         STORED[PENDING[o]] = key;
+        READ_AT[PENDING[o]] = System.nanoTime();
         STALE.clear(PENDING[o]);
     }
 
@@ -421,7 +437,8 @@ public final class Solids {
         private WeakReference<ClientLevel> world = new WeakReference<>(null);
         private boolean[] CHANGED = new boolean[SX * SX];
         private long changesRead;
-        private java.util.BitSet STALE = new java.util.BitSet(ALL);
+        private java.util.BitSet STALE = new java.util.BitSet(ALL), LOOK = new java.util.BitSet(ALL);
+        private long[] READ_AT = new long[ALL];
         private long[] NEAR = new long[32];
         private int nears;
         private int pbo = -1;
@@ -487,6 +504,12 @@ public final class Solids {
             boolean oldready = Solids.ready;
             Solids.ready = ready;
             ready = oldready;
+            java.util.BitSet oldLOOK = Solids.LOOK;
+            Solids.LOOK = LOOK;
+            LOOK = oldLOOK;
+            long[] oldREAD_AT = Solids.READ_AT;
+            Solids.READ_AT = READ_AT;
+            READ_AT = oldREAD_AT;
             Vec3 oldeye = Solids.eye;
             Solids.eye = eye;
             eye = oldeye;
