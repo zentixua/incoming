@@ -256,6 +256,7 @@
   "incoming.weapon.nuke.desc": "ICBM with a nuclear warhead: flash, fireball, mushroom cloud, blast wave, fallout",
   "incoming.matter.no_gl": "Incoming: %s are not drawn: your graphics driver has no OpenGL 4.3. A newer graphics driver may bring them; everything else works",
   "incoming.matter.gpu_off": "Incoming: %s are not drawn until you restart the game: your graphics card stalled on them. Everything else works",
+  "incoming.matter.gpu_rests": "Incoming: %s are not drawn for now: your graphics card stalled on them. They come back once the game has run smoothly for a while. Everything else works",
   "incoming.matter.failed": "Incoming: %s failed and are not drawn until you restart the game. Everything else works; the reason is in the log",
   "incoming.matter.what": "the smoke and dust of strikes and nuclear clouds",
   "incoming.nuke.disabled": "Nuclear weapons are off in this world (Settings → Nuclear)",

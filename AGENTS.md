@@ -45,8 +45,9 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
 - What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
   a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.
-- **Speed** only for a change that could have touched it: the same scene before and after in one session on one card, rented or the laptop's,
-  without a debugger (`dev_client.sh probe`, spark); where the card's memory matters, 8 GB.
+- **Speed** only for a change that could have touched it: the same scene before and after in one session on one machine, whichever
+  has a card, without a debugger (`dev_client.sh probe`, spark). With the card
+  under about 95 % busy (`nvidia-smi`) FPS does not show the price of graphics: the card's own timers do (`-Dmatter.passes=true`).
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
   (RenderDoc), then change code: it names the draw and the numbers, a guess does not.
@@ -84,7 +85,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Smoke, dust, haze, mushroom: many quick trials without the game; smoke missing or jumping | smoke lab: `tools/matter_lab/run.sh`; hard cases in the game: `tools/matter_scenes/` | `smoke-lab` |
 | Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py` | `look` |
 | Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
-| Which pass is slow on the card and what holds it (laptop) | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
+| Which pass is slow on the card and what holds it | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
 | FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
@@ -97,7 +98,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
 | Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |
 | Scenes, films and FPS on a rented card, several at once | skill `rented-gpu` with `tools/rented_box.sh` | header |
-| A long or heavy job, the card's queue (laptop) | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
+| A long or heavy job on Artem's laptop, its card's queue | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
 | Wait for a PR's checks; check these instructions after a change | `tools/pr_ci.sh`; `tools/check_knowledge.py` | `tools.md` |
 | Publish a version, on Artem's word | the release workflow | `release` |
 | Give a task to another account; game servers | skills `delegate`, `game-servers`, where the session lists them | team.md |
@@ -216,7 +217,7 @@ packs, Voxy (through Roxy) with LOD Server Support, Distant Horizons, Flashback.
 
 ## `.claude/rules/` files
 Each names its files in `paths:`; open the one that covers what you edit.
-- Work and tools: `tools.md`, `rigs.md` (laptop jobs, the card, isolation, a copy of a player's pack), `client-scenario.md` (client pitfalls, page media),
+- Work and tools: `tools.md`, `rigs.md` (Artem's laptop, isolation, a copy of a player's pack), `client-scenario.md` (client pitfalls, page media),
   `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
 - Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
   (tick budget).
