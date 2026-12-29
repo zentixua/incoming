@@ -288,8 +288,8 @@ In the game, one missile and a Grad raid:
 call in: `Matter.add(source, at)`.
 
 Everything that smokes or raises dust goes through it: strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, fires, the
-nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the Wilson shell are light and a
-thin shell, drawn by their law (`nuke-mushroom.md`).
+nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the condensation rings are light and
+thin mist, drawn by their law (`nuke-mushroom.md`, `RingPass`).
 
 ## 11. Known risks
 | Risk | Answer |

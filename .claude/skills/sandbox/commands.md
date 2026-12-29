@@ -41,8 +41,10 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
-  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
-  `moment page|settings|all` opens the settings; `moment take <n>`: one recording of the arm for every flash; `moment world`: the wave at the default world's speed, not the real one.
+  beside the wave met, and each weight a take can be checked against; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
+  angles with the length of the running `audio.wav`.
+  `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment page|settings|all` opens the settings; `moment world`: the wave at the
+  default world's speed, not the real one; `moment take <n>`: one recording of the arm for every flash; `moment music` starts the game's own music.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -64,6 +66,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   of identical oaks (permeable canopies, trunks, central clearing). `scenery house open|door|glass|broken`: a stone
   brick house 10 blocks east, downwind in the `standard` air; `scenery street`: two rows of houses along X. Remove `house 0` before switching, then `wait 80`
   for client block delivery.
+- `hills 0`, `wait 40`, `hills <chunks>` (start with `dh`): hills on both sides of the point and behind it in Distant Horizons alone, in about a minute, for a far cloud beside land as far as it is. The eye in the
+  south, `cam <m> <m> 0`. In `run/sandbox/config/DistantHorizons.toml` set `pauseIfMovingQuickly = false`, or a camera that was put elsewhere stops them.
 - `later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>`: the server fills a box at that effect second, or at once: a wall
   that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
   at most 4096 blocks; `later off` disarms and restores what it replaced.
@@ -91,7 +95,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes

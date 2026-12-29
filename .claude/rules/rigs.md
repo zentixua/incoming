@@ -81,8 +81,9 @@ A long job started by an agent, a waiter in the card's queue too, needs a unit o
   other jobs over 12 h, client JVMs whose wrapper is gone; exit 1 when any): stopping a stray is its owner's call.
 
 ## Measurement server
-- `./gradlew runServer -PserverDir=run/<name>` with `advertiseDedicatedServerToLan=false`, RCON for commands. `forceload add` only queues
-  tickets: wait with `execute if loaded`.
+- `./gradlew runServer -PserverDir=run/<name>` with `advertiseDedicatedServerToLan=false`, RCON for commands. `forceload add` loads
+  each new chunk on the server's thread (`ServerLevel.setChunkForced`: `getChunk`): it answers when they are there, and the server stands meanwhile
+  (12 s seen). While something is measured, load by a background ticket (`rig/SoakProbe`) and wait with `execute if loaded`.
 - Slow-line test without sudo: one user+network namespace (`unshare -U -n --map-user=$(id -u) --map-group=$(id -g)
   --keep-caps`, inside a `laptop_job.sh` unit) holds the `rigLaunch` server and client; `tc` shapes loopback (`prio`
   qdisc, `u32 match ip sport <server port>` to a `netem delay rate` band server→client, delay only otherwise), `sysctl`

@@ -66,6 +66,25 @@ public final class NukeMoment {
     /** What the scene asks now; {@link Weights#QUIET} when there is none. */
     public static Weights weights() { return weights; }
 
+    /** What the flash of detonation {@code id} alone asks now, among the others ({@link SceneClock#of}); null: it has no scene. */
+    @Nullable
+    static Weights alone(int id) {
+        List<SceneClock.Flash> flashes = new ArrayList<>();
+        SceneClock.Flash its = null;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            if (a.felt.strength <= 0) continue;
+            SceneClock.Flash f = new SceneClock.Flash(a.felt.age, a.felt.wave, a.felt.roll, a.felt.strength);
+            flashes.add(f);
+            if (a.d.id() == id) its = f;
+        }
+        return its == null ? null : SceneClock.of(its, flashes, devices());
+    }
+
+    private static SceneClock.Devices devices() {
+        IncomingConfig.Client c = IncomingConfig.CLIENT;
+        return new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get());
+    }
+
     static void reset() {
         all = List.of();
         weights = Weights.QUIET;
@@ -130,13 +149,13 @@ public final class NukeMoment {
         if (now != null) {
             List<SceneClock.Flash> flashes = new ArrayList<>();
             for (ClientNuclear.Active a : known) if (a.felt.strength > 0) flashes.add(new SceneClock.Flash(a.felt.age, a.felt.wave, a.felt.roll, a.felt.strength));
-            IncomingConfig.Client c = IncomingConfig.CLIENT;
-            to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()));
+            to = SceneClock.at(flashes, devices());
             if (!own || asleep || p.isSpectator() || p.isDeadOrDying()) to = to.bodiless();
         }
         if (to == Weights.QUIET && weights == Weights.QUIET) return;
         Weights next = to.near(weights, most);
         weights = to == Weights.QUIET && next.quiet() ? Weights.QUIET : next;
+        FlashSounds.frame();
     }
 
     private static final double[] CENTRE = new double[3];

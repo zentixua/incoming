@@ -27,8 +27,22 @@ public final class ColumnScar {
         /** Whether the detonation ignites fires (fresh — yes, forgotten — scorches only). */
         final boolean ignites;
         int fires;
+        /** Told each new count, to be saved. */
+        private final java.util.function.IntConsumer counted;
+
         public Budget(boolean ignites) {
+            this(ignites, 0, n -> {});
+        }
+
+        Budget(boolean ignites, int fires, java.util.function.IntConsumer counted) {
             this.ignites = ignites;
+            this.fires = fires;
+            this.counted = counted;
+        }
+
+        /** One more fire of the detonation burns. */
+        void lit() {
+            counted.accept(++fires);
         }
 
         /** For checks: counted fires. */

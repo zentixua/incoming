@@ -16,7 +16,7 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 // atlas of distant models (client/render/FarModels), premultiplied by alpha, with downscaled copies
 uniform sampler2D Sampler3;
-// fireballs and Wilson clouds on the frame (NukePass): their light up to the world behind the pixel (rgb) and how much they pass (a)
+// fireballs on the frame (NukePass): their light up to the world behind the pixel (rgb) and how much they pass (a)
 uniform sampler2D Sampler6;
 // 1: there are some
 uniform float NukeOn;

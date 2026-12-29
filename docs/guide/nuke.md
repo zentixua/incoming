@@ -84,11 +84,13 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **Keep away from walls and windows.** The wave hurts mostly by throwing you against something hard and with glass
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
-- **The wave deafens.** At 15 kt it dulls sound out to about 4 km, and closer in everything sounds as if your ears
-  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. Within about 2 km your ears
-  ring faintly right after the wave, for a few seconds, up to about half a minute close in; you hear it only when it is quiet. From 5 psi
-  (about 1.1 km) eardrums can tear, and everything stays dull for 4–8 game weeks. Death restores your hearing; logging
-  out and back in does not.
+- **You hear the wave as it passes.** It comes at its own speed, after the flash: the ground trembles very low for a second, then one heavy blow, the push of
+  air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
+- **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
+  world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
+  a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
+  beyond 1.5 km, two game days at 1 km. From 5 psi (about 1.1 km) eardrums can tear, and the slight dullness lasts 4–8 game weeks.
+  Death restores your hearing; logging out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and
   burns the side of the body that faces it.
 - **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt bare skin
@@ -143,6 +145,21 @@ Each piece you wear stops its share of the burst's radiation, of fallout and of 
 suit stops all of it. It does not lower a dose you already took or remove dust already on you: water washes that off.
 The Geiger Counter still shows the dose rate around you; with the suit your dose grows more slowly. Incoming adds no
 suit of its own.
+
+## What you hear at the flash
+
+In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film, as one sound with a beginning and an
+end: a heavy blow with the light; a few seconds of near deafness with a faint ringing; then hearing returns as the fireball shows, and its cloud roars,
+sinking away over some twenty seconds. If the wave comes while it still sounds, it draws back for half a second, like a breath, and the wave strikes; the
+wind, the rain and the voices around you do not. If the wave is far, there is quiet before it. A second burst within minutes brings less of it. The switches are
+**Blow at the flash** (`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`); the ringing also needs
+**Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it. In both, the game's music breaks off at the
+flash and stays away for some minutes; a jukebox plays on.
+
+The wave itself is the same in every style, and in the open the strongest sound of all: for a second the ground trembles very low, then one hard, heavy blow,
+the push of air with dust and stones in it, and a long fall into the rumble of the mushroom. A larger burst pushes longer. The farther you are, the duller it
+is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style, or with
+**Hearing damage** off, it is softer, closes no ears and leaves no ringing.
 
 ## What happens
 

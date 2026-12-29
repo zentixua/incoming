@@ -39,7 +39,7 @@ import java.util.List;
 
 /**
  * Nuclear strike visuals in the world (DESIGN-nuke §6): amber sky and black rain use their own
- * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall and Wilson cloud ({@link BlastWall}) are
+ * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall ({@link BlastWall}) and rings of mist ({@link NukeRings}) are
  * volumes in the effects layer pall pass; light around the ball uses particle lighting and glare with veiling light there ({@link #fireballs}).
  * <p>
  * The far clipping plane in 1.21.1 is 4 × render distance, while a 15 kt mushroom is 10 km tall. Everything

@@ -71,10 +71,11 @@ public final class TargetPicker {
             return new Pick(new Target.Point(blockWorld), blockWorld, Kind.BLOCK, name, null);
         }
 
-        // Sky/beyond aim range: surface beneath ray end if chunk loaded.
+        // Sky/beyond aim range: surface beneath ray end if chunk loaded. Under a dimension's ceiling (the Nether) the heightmap tells its
+        // roof, not the ground below: nothing is met.
         BlockPos col = BlockPos.containing(end);
         Terrain.Surface ground = Terrain.estimate(level, Heightmap.Types.MOTION_BLOCKING, col.getX(), col.getZ(), Terrain.Allowed.CHUNK);
-        if (!ground.known()) return null;
+        if (!ground.known() || level.dimensionType().hasCeiling() && eye.y < ground.y()) return null;
         Vec3 surface = new Vec3(col.getX() + 0.5, ground.y(), col.getZ() + 0.5);
         return new Pick(new Target.Point(surface), surface, Kind.SURFACE, Component.translatable("incoming.target.surface"), null);
     }

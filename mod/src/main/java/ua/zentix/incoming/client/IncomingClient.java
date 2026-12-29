@@ -154,6 +154,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.FlashSounds::music);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
@@ -651,6 +652,12 @@ public final class IncomingClient {
         @Override
         public void flights(S2C.Flights p) {
             ClientFlights.update(p);
+        }
+
+        @Override
+        public Vec3 drawnFlight(java.util.UUID id) {
+            double[] at = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
         }
 
         @Override

@@ -46,7 +46,7 @@ uniform float FxProbes;
 
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-// fireballs and Wilson clouds of the frame (nuke.glsl), 1: there are some
+// fireballs of the frame (nuke.glsl), 1: there are some
 uniform float NukeOn;
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
