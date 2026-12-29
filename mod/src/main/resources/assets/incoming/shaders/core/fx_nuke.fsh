@@ -15,6 +15,8 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D FxGlass;
 uniform float FxSee;
+// Minecraft's light map
+uniform sampler2D Sampler2;
 // fire maps of two storms (pall.glsl); the frame
 uniform sampler2D Sampler3;
 uniform sampler2D Sampler4;
@@ -49,15 +51,29 @@ uniform vec3 PallAmber;
 
 out vec4 fragColor;
 
-// Share of outdoor air at p from the eye; past the window, where the ray to it leaves it: the ray goes through air, so a long adit stays closed
-float nukeOpen(vec3 p) {
-    if (PallOpenAt.w < 0.5) return 1.0;
+// The air at p from the eye as the light engine has it (scene/view/OpenAir): the sky's light, lamps' light, w what stands for the sky's while a wall breaks and the engine is not of the
+// picture's moment. Past the window, where the ray to it leaves it: the ray goes through air, so a long adit stays closed
+vec4 nukeAir(vec3 p) {
+    if (PallOpenAt.w < 0.5) return vec4(1.0, 0.0, 1.0, 1.0);
     vec3 e = -PallOpenAt.xyz, t = vec3(1e9);
     if (abs(p.x) > 1e-6) t.x = (step(0.0, p.x) * PALL_OPEN_SIZE.x - e.x) / p.x;
     if (abs(p.y) > 1e-6) t.y = (step(0.0, p.y) * PALL_OPEN_SIZE.y - e.y) / p.y;
     if (abs(p.z) > 1e-6) t.z = (step(0.0, p.z) * PALL_OPEN_SIZE.z - e.z) / p.z;
     vec3 q = clamp(e + p * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
-    return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).r;
+    return texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0);
+}
+
+// Share of outdoor air there
+float nukeOpen(vec3 p) {
+    vec4 air = nukeAir(p);
+    return max(air.r, air.w);
+}
+
+// Light the pixel was drawn in, on a white block, on screen: the open sky's, or Minecraft's light map where nothing stands over the place and the engine has not brought its light there yet.
+// By the open sky's light a trunk just bared was black for a frame
+vec3 airLight(vec4 air) {
+    if (air.w < 0.998 || air.r > 0.97) return PallOpenSky;
+    return max(textureLod(Sampler2, (air.gr * 15.0 + 0.5) / 16.0, 0.0).rgb, vec3(0.1));
 }
 
 // Fireball world light at eye-relative p, normal n, linear, on white wall (like PallSunLight): Lambertian sphere
@@ -104,8 +120,8 @@ vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
 // World pixel at full in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
 // above white toward white (PALL_CROSS; far above it washed white, pallOverWhite), no brighter
 // than 1 with the same hue
-vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added) {
-    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
+vec3 ballLitWorld(ivec2 full, vec3 n, float kept, vec3 added, vec3 under) {
+    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = under * faceShade(PallFaceShade, n);
     // a see-through surface in front of the lit world: its own light X stays, the world behind it W = (frame − X) / T is
     // relit and seen through it (see.glsl)
     vec4 glass = vec4(0.0, 0.0, 0.0, 1.0);
@@ -203,7 +219,7 @@ void main() {
         // OpenAir carries raw skylight separately from lamps; torches cannot admit ball light through rock
         vec3 added = ballLight(p, n) * (seen * flashOpening(nukeOpen(air)));
         if (dot(added, PALL_LUMA) > 1e-6) {
-            ballLit = ballLitWorld(full, n, 1.0, added);
+            ballLit = ballLitWorld(full, n, 1.0, added, airLight(nukeAir(air)));
             whole = true;
         }
     }
