@@ -732,7 +732,7 @@ public final class LifecycleGameTests {
                 while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);
                 last[0] = System.nanoTime();
                 for (AreaLoader.Area a : list) if (!regionRadii(level, "incoming_test_released", a.key()).equals(List.of(distance))) return;
-                // an earlier test's strike lets its areas go some seconds after it: they are larger than these, and would go through the queue among them
+                // an earlier test's strike lets its areas go some seconds after it: they would take their turns in the queue among these
                 if (areas.size() != list.size() || areas.releasing() > 0) return;
                 level.getServer().tickRateManager().requestGameToSprint(3000);
                 for (AreaLoader.Area a : list) areas.release(level, a);
@@ -741,7 +741,7 @@ public final class LifecycleGameTests {
             }
             int ticks = tick[0] - releasedAt[0];
             String where = "tick " + ticks + " after vacation: ";
-            int queued = AreaLoader.unloading(map);
+            int queued = unloading(map, list, side / 2);
             maxQueued[0] = Math.max(maxQueued[0], queued);
             maxUnloading[0] = Math.max(maxUnloading[0], map.toDrop.size() + map.pendingUnloads.size());
             if (queued > bound) throw new GameTestAssertException(where + "on unloading " + queued + " holders, limit " + bound);
@@ -763,6 +763,22 @@ public final class LifecycleGameTests {
             h.assertTrue(maxUnloading[0] > 2000, "on unloading there is no more than 2000 - the server parsed it during the time free in tick");
             h.succeed();
         });
+    }
+
+    /**
+     * Holders on unloading ({@link AreaLoader#unloading}) that these areas held. The others are not the queue's doing: chunks earlier tests held by tickets
+     * of their own fall whenever those end (649 at once in one tick, in a run that failed).
+     */
+    private static int unloading(ChunkMap map, List<AreaLoader.Area> areas, int radius) {
+        java.util.function.LongPredicate held = k -> {
+            ChunkPos p = new ChunkPos(k);
+            return areas.stream().anyMatch(a -> a.centre().getChessboardDistance(p) <= radius);
+        };
+        long falling = map.toDrop.longStream().filter(held).filter(k -> {
+            var holder = map.getVisibleChunkIfPresent(k);
+            return holder == null || holder.getGenerationRefCount() == 0;
+        }).count();
+        return (int) (falling + map.pendingUnloads.keySet().longStream().filter(held).count());
     }
 
     /**

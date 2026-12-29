@@ -290,7 +290,7 @@ public final class RedstoneGameTests {
         SamBlockEntity sam = SamGameTests.sam(h, at, null, 0);
         h.setBlock(feeds, funnel("andesite_funnel", Direction.EAST));
         h.setBlock(locked, funnel("brass_funnel", Direction.WEST));
-        h.setBlock(locked.north(), Blocks.REDSTONE_BLOCK);
+        h.setBlock(locked.above(), Blocks.REDSTONE_BLOCK);
         h.startSequence()
                 .thenExecute(() -> {
                     ServerLevel level = h.getLevel();
