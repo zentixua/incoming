@@ -46,19 +46,30 @@ final class MatterDraw {
         if (maker != null) {
             long frame = net.minecraft.client.Minecraft.getInstance().getFrameTimeNs(); if (frame > MatterGl.HELD && frame != stood) Matter.LOG.info("[matter] a frame of {} ms while the programs are made", frame / 1_000_000);
             stood = frame; if (!maker.over()) return;
-            Maker was = maker; maker = null; was.close(); ready = was.done();
-            if (was.refused() != null) off(String.valueOf(was.refused().getMessage()), Surroundings.Failure.BROKEN, was.refused());
+            take();
         } else if (MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
     }
 
     /** The game loads: another thread begins with them. A driver may hold who calls it for seconds, whatever it says of threads of its own: 21 of 29 s on NVIDIA's. */
     void load() {
         if (ready || failed || maker != null || !GL.getCapabilities().OpenGL43) return;
-        maker = Maker.begin(this::hand); if (maker != null) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> { if (maker != null) maker.close(); });
+        maker = Maker.begin(this::hand);
     }
     private @Nullable Maker maker;
     /** The last long frame told of, ns. */
     private long stood;
+
+    /** What the other thread has come to; what it left undone goes on in the client's ticks. */
+    private void take() {
+        Maker was = maker; maker = null; was.close(); ready = was.done();
+        if (was.refused() != null) off(String.valueOf(was.refused().getMessage()), Surroundings.Failure.BROKEN, was.refused());
+    }
+
+    /** Waits for the other thread. */
+    void made() { maker.await(); take(); }
+
+    /** The game closes: no other thread may be in the driver as its window goes. */
+    void quit() { if (maker != null) { maker.close(); maker = null; } }
 
     /** Another thread makes the programs: until it is over they are its alone. */
     boolean making() { return maker != null; }
@@ -202,7 +213,7 @@ final class MatterDraw {
     /** The matter is off: one line in the log and one for the player, and nothing of it stays on the card but, where it may come back, its programs. */
     private void off(String why, Surroundings.Failure kind, @Nullable Throwable x) {
         boolean back = kind == Surroundings.Failure.RESTS; if (!back) rest = null;
-        failed = true; matter.reset(); if (!back) MatterGl.freeAll();
+        failed = true; quit(); matter.reset(); if (!back) MatterGl.freeAll();
         if (x == null) Matter.LOG.warn("[matter] off {}: {}", back ? "until the card is calm" : "for this session", why); else Matter.LOG.error("[matter] off for this session: {}", why, x);
         matter.around.off(kind);
     }
