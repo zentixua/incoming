@@ -17,6 +17,11 @@ import java.util.List;
  */
 public record MatterSource(List<Emitter> emitters, @Nullable Front wave, double end) {
     public static final MatterSource NONE = new MatterSource(List.of(), null);
+    /**
+     * What goes on for long and is told of piece by piece, as a fire's smoke, is told of each piece so long before it begins, s: the flow is solved up to a step before its time ({@code Pairs.lead}), a step takes a tenth, and a user's clock may stand a tick behind. Told of as it
+     * began, a piece was not there yet for the step over the seam: a fire gave nothing for a tenth of a second, then twice as much, once a piece.
+     */
+    public static final double AHEAD = .25;
 
     public MatterSource {
         emitters = List.copyOf(emitters);
