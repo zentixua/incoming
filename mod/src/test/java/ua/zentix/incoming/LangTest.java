@@ -60,6 +60,22 @@ class LangTest {
         }
     }
 
+    /** A tooltip calls a choice by the word on its button; the file's constants belong to the file and the guide. Each choice has its word. */
+    @Test
+    void tooltipsSpeakTheButtonsWords() throws Exception {
+        Map<String, Enum<?>[]> choices = Map.of("atmosphere", Atmosphere.values(), "scale_preset", IncomingConfig.ScalePreset.values(), "aftermath", Aftermath.values(),
+                "effects_quality", IncomingConfig.Client.EffectsQuality.values(), "glow", IncomingConfig.Client.Glow.values(), "gesture", Atmosphere.Length.values());
+        for (String lang : new String[]{"ru_ru", "en_us"}) {
+            JsonObject strings = load(lang);
+            for (var c : choices.entrySet()) for (Enum<?> e : c.getValue()) {
+                assertTrue(strings.has("incoming.settings." + c.getKey() + "." + e.name().toLowerCase(java.util.Locale.ROOT)), lang + " " + c.getKey() + " " + e);
+                Pattern constant = Pattern.compile("\\b" + e.name() + "\\b");
+                for (var s : strings.entrySet()) if (s.getKey().startsWith("incoming.config."))
+                    assertFalse(constant.matcher(s.getValue().getAsString()).find(), lang + " " + s.getKey() + ": " + e);
+            }
+        }
+    }
+
     /**
      * Each damage type of the mod has all three death messages that vanilla
      * ({@code DamageSource.getLocalizedDeathMessage}) can choose from: Basic, ".player" (without entities, but with whoever
