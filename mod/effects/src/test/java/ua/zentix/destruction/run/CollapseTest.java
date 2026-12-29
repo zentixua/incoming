@@ -94,6 +94,47 @@ class CollapseTest {
         c.free();
     }
 
+    /**
+     * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
+     * whole and once more by themselves, a sixth too much.
+     */
+    @Test
+    void aPieceThatBreaksTellsItsEnergyOnce() {
+        double had = 0, told = 0;
+        for (int seed = 1; seed < 12; seed++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, seed);
+            c.open();
+            for (int y = 0; y < 8; y++) c.remove(0, y, 0, 0, 0, 0, true);
+            c.close();
+            c.taken();
+            had += 9 * Stuffs.BRICK.mass() * Collapse.G * 8;
+            for (int k = 0; k < 3000 && c.active(); k++) {
+                c.step();
+                for (Collapse.Blow b : c.blows) {
+                    told += b.joules();
+                    assertTrue(b.broke() <= b.joules() * 1.0001, b.toString());
+                }
+                c.taken();
+            }
+            c.free();
+        }
+        assertTrue(told > .9 * had && told < 1.02 * had, told / had + " of the energy");
+    }
+
+    /** What burnt through or was washed out had no blow: it is heard as it goes and gives no dust. A block ground up by an event gives it. */
+    @Test
+    void whatBurnsThroughGivesNoDust() {
+        for (boolean burnt : new boolean[]{true, false}) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 0 && z == 0 ? Stuffs.LOG : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            if (burnt) c.weakened(0, 0, 0, 0);
+            else c.remove(0, 0, 0, 0, 0, 0, true);
+            assertEquals(1, c.crumbs.size());
+            assertEquals(burnt ? 0 : 80 * Stuffs.LOG.mass(), c.blows.stream().mapToDouble(Collapse.Blow::broke).sum(), 1e-3);
+            assertTrue(c.blows.stream().mapToDouble(Collapse.Blow::joules).sum() > 0, "heard");
+            c.free();
+        }
+    }
+
     @Tag("manual")
     @Test
     void theEndOfABlockComesDown() {

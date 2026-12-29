@@ -40,7 +40,7 @@ public final class Collapse {
     /** What it takes to grind a block to bits, J/kg: as a fall of some eight metres (est.). */
     private static final float CRUSH = 80;
     /** Most of a blow that can break something, J/kg: crushed concrete leaves a gram of PM10 a kilogram (Costa and others 2025), three times what {@link #CRUSH} gives. */
-    private static final float FINEST = 240;
+    public static final float FINEST = 240;
     /** Of the energy a single block is torn out of a wall with, or loses as it bounces and rolls on whole: the share that breaks its edges (est.). */
     private static final float SCUFFED = .1f;
     /** Steps of the frame: every third of ours. */
@@ -335,6 +335,11 @@ public final class Collapse {
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
     public boolean remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
+        return remove(x, y, z, vx, vy, vz, crushed, true);
+    }
+
+    /** {@code struck}: a blow did it, whose energy broke the block; what burnt through or was washed out is heard as it goes and gives no dust. */
+    private boolean remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed, boolean struck) {
         Stuff s = at(x, y, z);
         if (s.form() == Stuff.Form.VOID || s.form() == Stuff.Form.FIRM) return false;
         long k = key(x, y, z);
@@ -356,7 +361,7 @@ public final class Collapse {
             broke = speed * speed / 2 * (1 - slow * slow * (1 - SCUFFED));
         }
         // what tore it out is heard as the event itself; thrown soil is dust of the crater, which whoever dug it gives
-        if (s.natural()) broke = 0;
+        if (s.natural() || !struck) broke = 0;
         if (crushed || broke > 0) blows.add(new Blow(c.x, c.y, c.z, b, crushed ? (float) s.mass() * CRUSH : 0, (float) (s.mass() * Math.min(FINEST, broke))));
         return true;
     }
@@ -376,7 +381,7 @@ public final class Collapse {
         long k = key(x, y, z);
         boolean known = frame != null && frame.at(x, y, z) >= 0;
         if (share <= 0) {
-            if (!remove(x, y, z, 0, 0, 0, true)) return;
+            if (!remove(x, y, z, 0, 0, 0, true, false)) return;
             // rubble was no part of the building: what lay on it slips by itself
             if (known || !pending.containsKey(k)) due |= open == 0;
             else {
@@ -731,7 +736,9 @@ public final class Collapse {
         // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
         boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
         // what goes to bits tells of its energy itself
-        if (blow > 1 && lost > 500 && !thrown) struck(p, lost);
+        boolean tells = blow > 1 && lost > 500 && !thrown;
+        p.told = tells ? lost / p.kg : 0;
+        if (tells) struck(p, lost);
         if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
@@ -793,8 +800,9 @@ public final class Collapse {
                 continue;
             }
             p.centre(k, c);
-            float went = (float) stuff[p.block[k]].mass() * p.speedWas.lengthSquared() / 2;
-            blows.add(new Blow(c.x, c.y, c.z, p.block[k], went, Math.min(went, (float) stuff[p.block[k]].mass() * FINEST)));
+            // the piece has told what it lost in this blow; a crumb adds what it still had, and both share one limit
+            float kg = (float) stuff[p.block[k]].mass(), went = kg * Math.max(0, p.speedWas.lengthSquared() / 2 - p.told);
+            blows.add(new Blow(c.x, c.y, c.z, p.block[k], went, Math.min(went, kg * Math.max(0, FINEST - p.told))));
             crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, p.speed.x * .5f, p.speed.y * .3f, p.speed.z * .5f));
         }
         if (m == 0) return;

@@ -448,6 +448,8 @@ test {
     maxHeapSize = '1g'
     // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
     inputs.files('../tools/fixtures').withPropertyName('fixtures')
+    // BirthsTest reads the sources of every mod and library
+    inputs.files(fileTree('.') { include '*/src/**/*.java' }).withPropertyName('sources')
     inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 
