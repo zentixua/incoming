@@ -74,7 +74,7 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
 - Fire and smoke are one body: the ball, its light and the cloud go with the wind by one way (`ClientNuclear.Active.cap`), and the smoke's skin, the stem's included, is burnt brown beside its fire while the cap is a
   ball, as on film of Fizeau, and slowly pale from the roll-up on (`Mushroom.skin`, presentation; the engine's `SKIN` and `HUE`): once the fire is out it is dark smoke grey (`ASH`), then pale (`SLATE`), its lit side twice as light as the shaded one at 21 s. No wider than the cap, or other smoke beside it is burnt too; over water it is white.
 - Lumps of the cap's smoke have sizes in metres. While the fire shows they are knobs of 32 to 64 m, the dark crust it breaks through; when it goes out (`Mushroom.EASES` to `EASED` of the roll-up) they give way to a few
-  great lobes of 128 to 256 m with the fine on them (`EASED` in `detail.glsl`). By film the light and shade of small sizes is half to three quarters of that of great ones; as strong as they, the cap is a brain. The stem keeps its knobs.
+  great lobes of 128 to 256 m with the fine on them (`RELIEF` in `detail.glsl`: one law with the dust on the ground, each lump as high as it is wide by the same share; what is wider than four cells is the engine's to make). By film the light and shade of small sizes is half to three quarters of that of great ones; as strong as they, the cap is a brain. The stem keeps its knobs.
 - Matter cannot exceed screen white: overbrightness becomes pixel coverage over what is behind; otherwise a ball in distant
   haze is a pale patch in the day sky.
 - `nukeBallCap` (≤ on-screen ball, then L·R²/d²) is only for the Wilson shell (else a white disk at 0.5–1 s) and glare/veil
