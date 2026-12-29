@@ -1,13 +1,16 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "pillow"]
 # ///
 """The law of thin smoke's tubes as shipped (shaders/include/tube.glsl) on Mesa llvmpipe, no game, display or card:
 
-    uv run tools/tube_gl.py
+    uv run tools/tube_gl.py                      the checks
+    uv run tools/tube_gl.py picture <file.png>   a trail 0-6 s old, 45 m off, with the sun above, low beside, behind and before the eye: a look in 3 s
 
 Against the same smoke summed point by point along each ray: its depth from the side, along itself, at a slant, with the eye in it and with a
-wall in it; a trail whole against the same trail cut into pieces; how much matter the clumps hold on the mean. Exit 1 on a failed check."""
+wall in it; a trail whole against the same trail cut into pieces; how much matter the clumps hold on the mean; how wide and
+opaque a trail comes out against the law's Gaussian (TrailModel). Exit 1 on a failed check."""
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -153,4 +156,79 @@ CLUMP = "vec3 n=tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.));o=vec4(tubeClump(T,
 for torn, out2, foot in [(t, r, 0) for t in (0, .1, .3, .6, 1) for r in (0, 1, 2, 5)] + [(t, 2, f) for t in (0, .3, 1) for f in (.4, .8, 1.6, 4)]:
     c = run(FIELD + CLUMP, MORE, W=4, FOOT=foot, T=torn, R=out2)[..., 0]
     check(abs(c.mean() - 1) < .08, f"torn {torn}, {out2} from the axis, a pixel of {foot} m: clumps hold {c.mean():.3f} of the matter, {c.min():.2f} to {c.max():.1f}")
+
+
+class Smoke:
+    """fx.fsh's tubeSmoke as shipped, over a picture of w x h."""
+
+    def __init__(self, w, h):
+        shader = (CORE / "fx.fsh").read_text()
+        body = shader[shader.index("flat in vec4 tubeA;"):shader.index("// Emission of fragment c (screen values)")].replace("flat in", "uniform")
+        main = ("in vec2 uv;out vec4 o;uniform vec2 T;"
+                "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,at);}")
+        self.w, self.h = w, h
+        self.program = compileProgram(compileShader(VERT, g.GL_VERTEX_SHADER), compileShader(HEAD + body + main, g.GL_FRAGMENT_SHADER), validate=False)
+        g.glUseProgram(self.program)
+        target, fbo, vbo = g.glGenTextures(1), g.glGenFramebuffers(1), g.glGenBuffers(1)
+        g.glActiveTexture(g.GL_TEXTURE0 + 5)
+        g.glBindTexture(g.GL_TEXTURE_2D, target)
+        g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RGBA32F, w, h, 0, g.GL_RGBA, g.GL_FLOAT, None)
+        g.glBindFramebuffer(g.GL_FRAMEBUFFER, fbo)
+        g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0, g.GL_TEXTURE_2D, target, 0)
+        g.glViewport(0, 0, w, h)
+        g.glBindVertexArray(g.glGenVertexArrays(1))
+        corners = np.array([-1, -1, 3, -1, -1, 3], np.float32)
+        g.glBindBuffer(g.GL_ARRAY_BUFFER, vbo)
+        g.glBufferData(g.GL_ARRAY_BUFFER, corners.nbytes, corners, g.GL_STATIC_DRAW)
+        at = g.glGetAttribLocation(self.program, "p")
+        g.glEnableVertexAttribArray(at)
+        g.glVertexAttribPointer(at, 2, g.GL_FLOAT, False, 0, None)
+        # a clear noon as TubePass works it out
+        self.set(TubeSunC=(1.2845, 1.2364, 1.1314), TubeSkyC=(.163, .193, .2587), tubeVeil=(0, 0, 0, 1), tubeGlow=(0, 0, 0), tubeSky=1, tubeAlbedo=(.93, .93, .93))
+
+    def set(self, **values):
+        for k, v in values.items():
+            v = np.atleast_1d(np.asarray(v, np.float32))
+            {1: g.glUniform1fv, 2: g.glUniform2fv, 3: g.glUniform3fv, 4: g.glUniform4fv}[len(v)](g.glGetUniformLocation(self.program, k), 1, v)
+
+    def draw(self, points, sigma, depth, age, view, sun=(0, 1, 0), back=(0, 0, 0), shift=(300, 70, 500)):
+        """A trail through points from the eye, which looks along +z over a field of `view` degrees up; sigma, depth across and age at each."""
+        up = math.tan(math.radians(view / 2))
+        self.set(T=(up * self.w / self.h, up), FxPixel=2 * up / self.h, TubeSun=np.array(sun) / np.linalg.norm(sun))
+        g.glDisable(g.GL_BLEND)
+        g.glClearColor(*back, 0)
+        g.glClear(g.GL_COLOR_BUFFER_BIT)
+        g.glEnable(g.GL_BLEND)
+        g.glBlendFunc(g.GL_ONE, g.GL_ONE_MINUS_SRC_ALPHA)
+        torn = [min(max(1 - math.log(max(t, .02) / .02) / math.log(5), 0), 1) for t in depth]
+        for i in sorted(range(len(points) - 1), key=lambda i: -np.linalg.norm(np.add(points[i], points[i + 1]))):
+            a, b, e = np.array(points[i], float), np.array(points[i + 1], float), [math.sqrt(2 * math.pi) * depth[k] * sigma[k] for k in (i, i + 1)]
+            self.set(tubeA=(*a, sigma[i]), tubeB=(*b, sigma[i + 1]), tubeAt=(*(a + shift), e[0]), tubeOn=(*(b - a), e[1]),
+                     tubeLook=(torn[i], torn[i + 1], (age[i] + age[i + 1]) / 2, 1))
+            g.glDrawArrays(g.GL_TRIANGLES, 0, 3)
+        return np.frombuffer(g.glReadPixels(0, 0, self.w, self.h, g.GL_RGBA, g.GL_FLOAT), np.float32).reshape(self.h, self.w, 4)[::-1].copy()
+
+
+if sys.argv[1:2] == ["picture"]:
+    from PIL import Image
+    smoke, x, age = Smoke(960, 400), np.linspace(-45, 60, 8), np.linspace(6, .3, 8)
+    sigma = [1.2 * (1 + .64 * t) ** .9 for t in age]
+    seen = [smoke.draw([(v, .1 * v, 45 + .2 * v) for v in x], sigma, [8.6 / s for s in sigma], age, 45, sun, (.47, .66, 1)) for sun in ((0, 1, 0), (-1, .5, .2), (.3, .35, 1), (-.2, .3, -1))]
+    sheet = np.vstack([np.hstack(seen[:2]), np.hstack(seen[2:])])[..., :3]
+    Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8)).save(sys.argv[2])
+    raise SystemExit
+
+# a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
+smoke = Smoke(1440, 300)
+for depth in (.1, .2, .5, 1, 2, 5, 15):
+    seen = np.zeros(300)
+    for turn in range(24):
+        x = np.linspace(-90, 90, 13)
+        seen += smoke.draw([(v, 0, 80) for v in x], [2] * 13, [depth] * 13, [5] * 13, 2 * math.degrees(math.atan(10 / 80)), shift=(300 + 77.3 * turn, 70 + 31.7 * turn, 500 + 13.1 * turn))[:, 480:-480, 3].mean(1) / 24
+    y = (np.arange(300) + .5) / 15 - 10
+    law = 1 - np.exp(-depth * np.exp(-y * y / 8))
+    width = [np.ptp(y[o > o[145:155].mean() / 2]) for o in (law, seen)]
+    middle = [o[145:155].mean() for o in (law, seen)]
+    check(abs(width[1] / width[0] - 1) < .1 and abs(middle[1] / middle[0] - 1) < .08,
+          f"depth {depth}: opacity of the middle {middle[1]:.3f} for {middle[0]:.3f}, width at half of it {width[1]:.2f} m for {width[0]:.2f}")
 raise SystemExit(1 if FAILED else 0)
