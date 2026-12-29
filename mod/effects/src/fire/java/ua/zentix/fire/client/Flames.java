@@ -269,7 +269,10 @@ final class Flames {
         if (x1 > x0) {
             RenderSystem.enableScissor(x0, y0, x1 - x0, y1 - y0);
             OwnLight.next();
+            // before a flame at the very eye too, whose depth is there by now
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
             Flow.lay();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
         }
         RenderSystem.depthMask(true);
         RenderSystem.disableScissor();

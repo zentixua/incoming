@@ -197,9 +197,11 @@ class Look:
             g.glMemoryBarrier(g.GL_ALL_BARRIER_BITS)
         g.glColorMask(True, True, True, True)
         if self.lay and not count:
-            g.glDisable(g.GL_DEPTH_TEST)
+            g.glDepthMask(False)
+            g.glDepthFunc(g.GL_ALWAYS)
             g.glUseProgram(self.lay)
             g.glDrawArrays(g.GL_TRIANGLES, 0, 3)
+            g.glDepthMask(True)
         rgba = np.frombuffer(g.glReadPixels(0, 0, W, H, g.GL_RGBA, g.GL_FLOAT), np.float32).reshape(H, W, 4)[::-1].copy()
         return rgba if count else (rgba[..., :3], np.frombuffer(g.glReadPixels(0, 0, W, H, g.GL_DEPTH_COMPONENT, g.GL_FLOAT), np.float32).reshape(H, W)[::-1].copy())
 
@@ -228,7 +230,7 @@ g.glClearTexImage(WALL, 0, g.GL_RED, g.GL_FLOAT, np.ones(1, np.float32))
 g.glViewport(0, 0, W, H)
 g.glBindVertexArray(g.glGenVertexArrays(1))
 gas, differs = Gas(), False
-views = {"in it": ((8.3, 4.2, 8.1), (40, 1, 40)), "beside": ((-26, 3, 5), (8, 2, 8)), "over": ((-22, 18, -24), (8, 1, 8)), "far": ((-80, 8, 40), (8, 2, 8))}
+views = {"in it": ((8.3, 4.2, 8.1), (40, 1, 40)), "stands": ((8.3, 2.62, 8.1), (40, 2, 40)), "at foot": ((8.3, 1.4, 8.1), (40, 1, 40)), "beside": ((-26, 3, 5), (8, 2, 8)), "over": ((-22, 18, -24), (8, 1, 8)), "far": ((-80, 8, 40), (8, 2, 8))}
 for n in range(48):
     gas.step()
 was, now = Look(gas, commit), Look(gas)
