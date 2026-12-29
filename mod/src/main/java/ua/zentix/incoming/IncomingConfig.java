@@ -27,6 +27,11 @@ public final class IncomingConfig {
 
     private IncomingConfig() {}
 
+    /** The one name of a choice on every screen, which its tooltip uses too; the file has the constant's. */
+    public static net.minecraft.network.chat.Component shown(String key, Enum<?> value) {
+        return net.minecraft.network.chat.Component.translatable("incoming.settings." + key + "." + value.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
     /**
      * Distant nuclear-wave speed in {@link ScalePreset#GAME}, as a fraction of sound speed: not physical — the server
      * has more time for ruins, and the rolling wall is visible. As fast as it can be and still be watched as it comes: at 0.35 it crawled
@@ -77,7 +82,12 @@ public final class IncomingConfig {
     }
 
     public static final class Server {
+        /** "Speed" on screen; {@link #speed} is its preset. */
         public final ModConfigSpec.EnumValue<ScalePreset> scalePreset;
+        /** What a strike leaves; {@link #leaves} is its preset. The switches under it are always what is in effect. */
+        public final ModConfigSpec.EnumValue<Aftermath> aftermath;
+        public final Preset<ScalePreset> speed;
+        public final Preset<Aftermath> leaves;
         public final ModConfigSpec.DoubleValue flightSpeed;
         public final ModConfigSpec.BooleanValue blockDamage;
         public final ModConfigSpec.BooleanValue shatterGlass;
@@ -155,7 +165,7 @@ public final class IncomingConfig {
 
         Server(ModConfigSpec.Builder b) {
             b.translation("incoming.config.scale").push("scale");
-            scalePreset = b.comment("GAME (default): game flight speeds and heights, full nuclear radii, distant nuclear wave at 0.6 of sound speed.",
+            scalePreset = b.comment("How fast everything flies. GAME (default): game flight speeds and heights, full nuclear radii, distant nuclear wave at 0.6 of sound speed.",
                             "REAL: reference flight speeds and heights, full nuclear radii and physical wave timing. Flight and air defense use a game model.",
                             "CUSTOM uses flight_speed, nuclear.wave_speed and nuclear.effects_scale as set; effects_scale below 1 shrinks nuclear effects.")
                     .translation("incoming.config.scale_preset").defineEnum("scale_preset", ScalePreset.GAME);
@@ -168,6 +178,11 @@ public final class IncomingConfig {
             b.pop();
 
             b.translation("incoming.config.world").push("world");
+            aftermath = b.comment("What strikes leave in this world. FULL (default): everything. NO_RADIATION: no fallout, radiation, radiation sickness of mobs or black rain. NO_DESTRUCTION:",
+                            "neither these nor ruins, craters, broken glass, fires, falls, debris or blackout; players and mobs are still hurt. Each sets block_damage, shatter_glass,",
+                            "fire, debris_stay and collapse here, block_damage, fires, tree_fall, crater, fallout, radiation, mob_radiation and black_rain in [nuclear], enabled and",
+                            "nuke_blackout in [grid]; change one of them, here or in the game, and this becomes CUSTOM by itself.")
+                    .translation("incoming.config.aftermath").defineEnum("aftermath", Aftermath.FULL);
             blockDamage = b.comment("Blasts destroy blocks. Off: they still hurt players and mobs. Nuclear strikes use nuclear.block_damage.")
                     .translation("incoming.config.block_damage").define("block_damage", true);
             shatterGlass = b.comment("The blast wave breaks glass beyond the crater wherever outside air reaches it.")
@@ -208,11 +223,11 @@ public final class IncomingConfig {
                     .translation("incoming.config.sight_rules").define("sight_rules", true);
             sightMemory = b.comment("How many seconds a player and their team remember a spotted player or aircraft.")
                     .translation("incoming.config.sight_memory").defineInRange("sight_memory", 30, 0, 600);
-            launchNearPlayer = b.comment("Shaheds and missiles take off from a mobile launcher near the player who launched them (off: they come in from afar).")
+            launchNearPlayer = b.comment("Shaheds, Lancets, Tomahawks and Grad rockets take off from a mobile launcher near the player who launched them (off: they come in from afar).")
                     .translation("incoming.config.launch_near_player").define("launch_near_player", true);
             droneFlightTime = b.comment("Shahed flight from launch to target, seconds: a detour and an attack run from behind (never shorter than the direct path).")
                     .translation("incoming.config.drone_flight_time").defineInRange("drone_flight_time", 50, 5, 600);
-            missileFlightTime = b.comment("Cruise missile flight from launch to target, seconds (never shorter than the direct path).")
+            missileFlightTime = b.comment("Tomahawk, Kh-101 and Shahed-238 flight from launch to target, seconds (never shorter than the direct path).")
                     .translation("incoming.config.missile_flight_time").defineInRange("missile_flight_time", 30, 5, 600);
             bomberFlightTime = b.comment("B-2 approach until bomb release, seconds.")
                     .translation("incoming.config.bomber_flight_time").defineInRange("bomber_flight_time", 40, 5, 600);
@@ -238,7 +253,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_wave_speed").defineInRange("wave_speed", GAME_WAVE_SPEED, 0.15, 1.0);
             nukeBlockDamage = b.comment("The blast wave destroys buildings and trees. Off: no ruins and no crater.")
                     .translation("incoming.config.nuke_block_damage").define("block_damage", true);
-            nukeFires = b.comment("The thermal pulse starts fires.")
+            nukeFires = b.comment("The thermal pulse starts fires. With this and block_damage off the flash leaves no trace on the ground either: grass, plants, snow and walls stay as they are.")
                     .translation("incoming.config.nuke_fires").define("fires", true);
             nukeTreeFall = b.comment("Tree trunks fall whole, away from ground zero.")
                     .translation("incoming.config.nuke_tree_fall").define("tree_fall", true);
@@ -280,7 +295,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.nuke_second_key_distance").defineInRange("second_key_distance", 16, 2, 128);
             nukeSecondKeyWindow = b.comment("How many seconds to wait for the second key; without it there is no launch and the munitions are returned.")
                     .translation("incoming.config.nuke_second_key_window").defineInRange("second_key_window", 30, 5, 300);
-            carrierNukes = b.comment("A nuclear warhead on the cruise missile and the B-2 bomb as well as the ICBM.")
+            carrierNukes = b.comment("A nuclear warhead on the Tomahawk and the B-2 bomb as well as the ICBM.")
                     .translation("incoming.config.carrier_nukes").define("carrier_nukes", true);
             b.pop();
 
@@ -328,20 +343,32 @@ public final class IncomingConfig {
             samReloadSeconds = b.comment("Seconds to put the next missile from the SAM stock on a free rail.")
                     .translation("incoming.config.sam_reload").defineInRange("reload_seconds", 8, 0, 600);
             b.pop();
+
+            speed = new Preset<>(scalePreset, ScalePreset.CUSTOM, true).over(flightSpeed, p -> p.flight(0)).over(nukeWaveSpeed, p -> p.wave(0)).over(nukeEffectsScale, p -> p.radii(0));
+            leaves = new Preset<>(aftermath, Aftermath.CUSTOM, false);
+            for (var v : List.of(blockDamage, shatterGlass, fire, debrisStay, collapse, nukeBlockDamage, nukeFires, nukeTreeFall, nukeCrater, gridEnabled, gridNuke)) leaves.over(v, a -> a.destruction);
+            for (var v : List.of(nukeFallout, nukeRadiation, nukeMobRadiation, nukeBlackRain)) leaves.over(v, a -> a.radiation);
         }
     }
 
     public static final class Client {
-        public final ModConfigSpec.DoubleValue cameraShake;
-        public final ModConfigSpec.DoubleValue flash;
-        public final ModConfigSpec.DoubleValue screenEffects;
+        /** The style: {@link #style} is its preset; nobody else asks it, the settings under it are always what is in effect. */
+        public final ModConfigSpec.EnumValue<Atmosphere> atmosphere;
+        public final Preset<Atmosphere> style;
+        /** The parts of a nuclear flash's scene ({@code NukeMoment}): the dull double blow, deafness until the reveal, the cloud's roar and the hush before the wave, a wide haze. */
+        public final ModConfigSpec.BooleanValue flashStrike, flashDeafness, mushroomRoar, wideHaze;
+        /** The arm before the eyes, and the eyelids. */
+        public final ModConfigSpec.EnumValue<Atmosphere.Length> flashHand, flashEyes;
+        public final ModConfigSpec.DoubleValue cameraShake, flash, screenEffects;
+        public final ModConfigSpec.BooleanValue nukeTinnitus;
+        /** The scene's parts in the order of their page: whether the effect is in the game, so that the screens show the switch. */
+        private final java.util.Map<ModConfigSpec.ConfigValue<?>, Boolean> scene = new java.util.LinkedHashMap<>();
         public final ModConfigSpec.BooleanValue hud;
         public final ModConfigSpec.BooleanValue autoCamera;
         public final ModConfigSpec.DoubleValue zoom;
         public final ModConfigSpec.EnumValue<EffectsQuality> effectsQuality;
         public final ModConfigSpec.EnumValue<Glow> glow;
         public final ModConfigSpec.BooleanValue ballShadows;
-        public final ModConfigSpec.BooleanValue nukeTinnitus;
         public final ModConfigSpec.BooleanValue soundMuffling;
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
@@ -352,8 +379,11 @@ public final class IncomingConfig {
          * into it): the volumes' detail (every strike's and detonation's smoke and dust) and the glow around fire ({@code FxBloom.Mode}). OFF hides the strikes'
          * smoke and dust, a nuclear wave's dust and its fires' smoke, and the glow, and draws the rest at LOW, the mushroom cloud with it.
          */
-        public enum EffectsQuality {
-            OFF, LOW, MEDIUM, HIGH
+        public enum EffectsQuality implements net.neoforged.neoforge.common.TranslatableEnum {
+            OFF, LOW, MEDIUM, HIGH;
+
+            @Override
+            public net.minecraft.network.chat.Component getTranslatedName() { return shown("effects_quality", this); }
         }
 
         /**
@@ -361,8 +391,11 @@ public final class IncomingConfig {
          * are the player's own choice, which a file of the former separate {@code bloom} setting carries over
          * ({@code ClientConfigMigration}).
          */
-        public enum Glow {
+        public enum Glow implements net.neoforged.neoforge.common.TranslatableEnum {
             AUTO, OFF, FAST, FULL;
+
+            @Override
+            public net.minecraft.network.chat.Component getTranslatedName() { return shown("glow", this); }
 
             /** The glow {@code AUTO} gives at effects quality {@code q}: none at OFF, the finer one at HIGH. */
             public static Glow of(EffectsQuality q) {
@@ -375,13 +408,31 @@ public final class IncomingConfig {
         }
 
         Client(ModConfigSpec.Builder b) {
-            cameraShake = b.comment("Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
-                    .translation("incoming.config.camera_shake").defineInRange("camera_shake", 1.0, 0.0, 2.0);
-            flash = b.comment("Brightness of the on-screen explosion flash and of what a nuclear one leaves in the eyes, blind spots included (0: off).")
-                    .translation("incoming.config.flash").defineInRange("flash", 1.0, 0.0, 1.0);
-            screenEffects = b.comment("Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,",
+            Atmosphere.Row by = Atmosphere.CINEMA.row;
+            atmosphere = b.comment("Style: how strikes are shown and heard to you. CINEMA (default): a nuclear flash with the devices of film. LIFE: as a person standing there would",
+                            "have it. SOFT: no white or blurred screen, no blocked or ringing ears, hardly a shake. Each sets the settings below that say so; change one of them, here",
+                            "or in the game, and this becomes CUSTOM by itself. The strike, its light on the world and its damage are the same in all.")
+                    .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.CINEMA);
+            // the last word of each: its effect is in the game, so the settings show it; the task that brings the effect turns it to true
+            flashStrike = part(b.comment("Set by the style (atmosphere). A dull double blow at a nuclear flash.")
+                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), false);
+            flashDeafness = part(b.comment("Set by the style (atmosphere). Deafness and ringing ears from a nuclear flash until the fireball is revealed.")
+                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), false);
+            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, then a hush before the blast wave.")
+                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), false);
+            wideHaze = part(b.comment("Set by the style (atmosphere). A wide haze round a nuclear blast.")
+                    .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze()), false);
+            flashHand = part(b.comment("Set by the style (atmosphere). An arm before the eyes at a nuclear flash, your own and that of the players you see: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
+                    .translation("incoming.config.flash_hand").defineEnum("flash_hand", by.flashHand()), true);
+            flashEyes = part(b.comment("Set by the style (atmosphere). Your eyes shut at a nuclear flash: OFF, SHORT (a blink), LONG (then a slit until the fireball is revealed).")
+                    .translation("incoming.config.flash_eyes").defineEnum("flash_eyes", by.flashEyes()), true);
+            cameraShake = b.comment("Set by the style (atmosphere). Camera shake strength (0: off). Aim is never disturbed: only the camera shakes.")
+                    .translation("incoming.config.camera_shake").defineInRange("camera_shake", by.cameraShake(), 0.0, 2.0);
+            flash = b.comment("Set by the style (atmosphere). Brightness of the on-screen explosion flash and of what a nuclear one leaves in the eyes, blind spots included (0: off).")
+                    .translation("incoming.config.flash").defineInRange("flash", by.flash(), 0.0, 1.0);
+            screenEffects = b.comment("Set by the style (atmosphere). Strength of the blast concussion on screen (0: off): after a blast wave strong enough to stun, the picture blurs,",
                             "loses colour and darkens at the edges for one to three seconds. Also scaled by the vanilla Distortion Effects option.")
-                    .translation("incoming.config.screen_effects").defineInRange("screen_effects", 1.0, 0.0, 1.0);
+                    .translation("incoming.config.screen_effects").defineInRange("screen_effects", by.screenEffects(), 0.0, 1.0);
             hud = b.comment("Show your projectiles in flight and their time to impact.")
                     .translation("incoming.config.hud").define("hud", true);
             autoCamera = b.comment("The projectile camera turns on by itself at every launch: launch from the side, flight from on board, impact (Shift exits).")
@@ -403,9 +454,9 @@ public final class IncomingConfig {
                     .translation("incoming.config.glow").defineEnum(ClientConfigMigration.GLOW, Glow.AUTO);
             ballShadows = b.comment("The light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players. Costs a little while a nuclear missile is on its way and its fireball shines, nothing at any other time.")
                     .translation("incoming.config.ball_shadows").define("ball_shadows", true);
-            nukeTinnitus = b.comment("Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
+            nukeTinnitus = b.comment("Set by the style (atmosphere). Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")
-                    .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", true);
+                    .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", by.nukeTinnitus());
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")
                     .translation("incoming.config.sound_muffling").define("sound_muffling", true);
@@ -420,6 +471,23 @@ public final class IncomingConfig {
                     .translation("incoming.config.blast_effects").define("blast_effects", true);
             shownHints = b.comment("First-use hints this client has already shown or whose action the player has used; clear the list to see them again.")
                     .translation("incoming.config.shown_hints").defineListAllowEmpty("shown_hints", List.of(), () -> "", o -> o instanceof String);
+            style = new Preset<>(atmosphere, Atmosphere.CUSTOM, false).over(flashStrike, of(Atmosphere.Row::flashStrike)).over(flashDeafness, of(Atmosphere.Row::flashDeafness))
+                    .over(mushroomRoar, of(Atmosphere.Row::mushroomRoar)).over(wideHaze, of(Atmosphere.Row::wideHaze)).over(flashHand, of(Atmosphere.Row::flashHand))
+                    .over(flashEyes, of(Atmosphere.Row::flashEyes)).over(cameraShake, of(Atmosphere.Row::cameraShake)).over(flash, of(Atmosphere.Row::flash))
+                    .over(screenEffects, of(Atmosphere.Row::screenEffects)).over(nukeTinnitus, of(Atmosphere.Row::nukeTinnitus));
         }
+
+        private static <T> java.util.function.Function<Atmosphere, T> of(java.util.function.Function<Atmosphere.Row, T> part) { return a -> part.apply(a.row); }
+
+        private <V extends ModConfigSpec.ConfigValue<?>> V part(V v, boolean shown) {
+            scene.put(v, shown);
+            return v;
+        }
+
+        /** The scene's switches whose effect is in the game. For work on the screens before that, all: {@code -Dincoming.atmosphere.all=true}. */
+        public List<ModConfigSpec.ConfigValue<?>> scene() { return scene.keySet().stream().filter(v -> !hidden(v)).toList(); }
+
+        /** A switch without its effect yet. */
+        public boolean hidden(ModConfigSpec.ConfigValue<?> v) { return Boolean.FALSE.equals(scene.get(v)) && !Boolean.getBoolean("incoming.atmosphere.all"); }
     }
 }

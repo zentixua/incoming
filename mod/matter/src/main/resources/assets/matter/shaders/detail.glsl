@@ -22,17 +22,20 @@ const float HOLDS = .47, HOLD0 = 30., HOLD1 = 100.;
 const float HOLDS = .6, HOLD0 = 15., HOLD1 = 60.;
 // presentation: share of lumps 256, 128, 64 and 32 m wide in those clouds. On film a cap of 900 m is covered by round knobs 60 to 130 m wide, not by larger patches.
 const vec4 KNOBBED = vec4(.9, 1.8, 1.2, .7);
-// EASED: and in a cap whose fire is out (`great` over 1, march.csh): few great lobes with finer relief on them. On film of Fizeau at 13 to 19 s and of Grable at 12 s the light and shade of small sizes (a 32nd to an 8th of the cap)
-// is half to three quarters of that of great ones; with equal knobs of 32 to 64 m it was as strong as theirs, and the cap a brain.
-const vec4 EASED = vec4(1.8, 1.3, .65, .4);
+// One law for all else in and round such clouds, the cap whose fire is out (`great` over 1, march.csh) and the dust on the ground: the engine's motion makes what is wider than LAID cells, drawn is only what is narrower, each lump
+// as high as it is wide, by the same share. A lump moves an edge by its weight times the cell, so by a weight in cells it has the same height in metres whatever the cells. By weights near one another every size stood out alike: a brain
+// on the cap, bristle on the dust.
+const float LAID = 4., RELIEF = 1.75;
 // And in a cap still young, of cells up to YOUNG m: its knobs are a fifth of its radius too. By those of the grown one it stood in a few large patches of light and shade.
 const vec4 KNOBS0 = vec4(0., .5, 1.8, 1.4); const float YOUNG = 35., GROWN = 80.;
-// presentation: how far what the ray meets is the dust that lies round such a cloud, 0 to 1 (march.csh). It is tens of metres thick and has billows as wide; with the lumps below them as plain as in small smoke it was
-// dry grass on a hillside. So of those finer than a cell a share is drawn, the rest softens its edge: with none its billows were smooth as plastic.
-float lies = 0.; const float FAINT = .35;
+// How far what the ray meets is the dust that lies round such a cloud, 0 to 1 (march.csh).
+float lies = 0., soft = 0.;                      // soft: the same in cells of any size, lies only in those over 5 m
+// presentation: that dust has soft edges: so much of its lumps' spread is taken for known, the rest softens them (`spread`). Known whole they ended as sharp as smoke's, and under any light every small one had
+// a bright hem: moss, where the film has a mass of soft clubs. The lumps are the same, nothing is blurred
+const float EDGES = .88;
 float full = 0.;                                // the cells' own size where the lumps are drawn as in smaller ones: up to what is lost in them
 #endif
-// Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter.md).
+// Kept through a ray's way in an eighth as half floats, two in a number: twelve registers less six are more rays at once on the card (matter-picture.md).
 struct Octaves { uvec2 a, b, c; };
 uniform uint NIL;                               // 0. A compiler that knew it would undo the packing and keep all eight halves whole
 uvec2 packed_(vec4 w) { return uvec2(packHalf2x16(w.xy), packHalf2x16(w.zw)) ^ NIL; }
@@ -48,8 +51,8 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
     vec4 l = tile * PART; if (l.x < least || l.w > 6.5 * most || l.x < foot) return vec4(0);
     vec4 w = up_ * grow * smoothstep(vec4(6.5), vec4(3.5), l / most) * smoothstep(vec4(1.), vec4(2.6), l / foot);
 #ifdef VAST
-    w *= mix(vec4(1.), mix(vec4(FAINT), vec4(1.), smoothstep(vec4(.3), vec4(1.6), l / cell)), lies);
-    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)), EASED, max(great - 1., 0.)) : vec4(0.), min(great, 1.));
+    if (tile > 500.) w *= mix(vec4(1.), tile < 2000. ? mix(KNOBS0, KNOBBED, smoothstep(YOUNG, GROWN, cell)) : vec4(0.), tile < 2000. ? min(great, 2. - great) : min(great, 1.));
+    w *= mix(vec4(1.), RELIEF / LAID * l / (cell * up_ * grow), max(lies, clamp(great - 1., 0., 1.)));       // as a share of the weight before: written as a mean of the two it takes 96 registers to 109 by night
 #endif
     float s = dot(w, w); if (s < 4e-4) return vec4(0);
     got += s; return w * mix(1., HOLDS, smoothstep(HOLD0, HOLD1, cell));
@@ -57,8 +60,12 @@ vec4 weights(float tile, float up_, vec4 grow, float great, float cell, float fo
 // cell: the size the lumps are drawn below, by the nodes (light.csh).
 Octaves spread(float great, float cell, float foot, float least, out float got) {
     got = 0.; vec4 grow = vec4(.558644, .417544, .312082, .233257) * .95 * pow(4. * cell, -.42); Octaves o;
-    o.a = packed_(small(cell) ? weights(.25, .558644, grow, great, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, great, cell, foot, least, got)); o.b = packed_(weights(64., 5.735820, grow, great, cell, foot, least, got));
-    o.c = packed_(broads(cell, foot) ? weights(16384., 58.892700, grow, great, cell, foot, least, got) : weights(4., 1.790050, grow, great, cell, foot, least, got)); return o;
+    vec4 a = small(cell) ? weights(.25, .558644, grow, great, cell, foot * 4., least, got) : weights(1024., 18.379174, grow, great, cell, foot, least, got), b = weights(64., 5.735820, grow, great, cell, foot, least, got),
+         c = broads(cell, foot) ? weights(16384., 58.892700, grow, great, cell, foot, least, got) : weights(4., 1.790050, grow, great, cell, foot, least, got);
+#ifdef VAST
+    { float most = mix(max(got, .985), EDGES, soft); if (got > most) { most /= got; got *= most; most = sqrt(most); a *= most; b *= most; c *= most; } }      // here, once a brick: kept for each sample `soft` takes 96 registers to 112
+#endif
+    o.a = packed_(a); o.b = packed_(b); o.c = packed_(c); return o;
 }
 #ifdef VAST
 float knobs = 0.;                               // billow's lumps of the widest tiling alone, 256 to 32 m: the shape that takes the light

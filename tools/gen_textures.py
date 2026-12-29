@@ -11,7 +11,7 @@
   uv run tools/gen_textures.py   → mod/src/main/resources/assets/incoming/textures/…
 
   item/strike_designator, item/geiger_counter — 16×16 pixel art (character grid + palette);
-  item/shahed, lancet, cruise_missile, grad_rockets, bunker_buster, icbm, nuclear_warhead — ammunition, also pixel art;
+  item/shahed, shahed_238, lancet, cruise_missile, kh_101, grad_rockets, bunker_buster, icbm, nuclear_warhead — ammunition, also pixel art;
   mob_effect/radiation_sickness, mob_effect/burns — 18×18 effect icons;
   block/trinitite — 16×16 fused green sand, seamless;
   block/substation_* — 16×16 transformer substation (tank, front with sign, radiator, insulator, slab) and burnt variants;
@@ -76,6 +76,10 @@ PALETTE = {
     "r": (170, 40, 20, 255),    # flame: edge
     "A": (182, 180, 170, 255),  # shahed glider (grey-beige)
     "a": (126, 124, 116, 255),  # glider shadow
+    "J": (70, 72, 78, 255),     # black airframe: lit side
+    "j": (46, 48, 53, 255),     # black airframe: shadow
+    "s": (112, 121, 129, 255),  # blue-grey airframe: lit side
+    "v": (78, 85, 92, 255),     # blue-grey airframe: shadow
 }
 
 # Burn icon 18×18: flames
@@ -139,6 +143,24 @@ SHAHED = [  # delta wing, fins at the ends, pusher propeller at the rear
     "......KnnK......",
     ".......nn.......",
 ]
+SHAHED_238 = [  # black delta wing, pointed nose, dorsal air scoop, jet flame instead of the propeller
+    ".......KK.......",
+    ".......JJ.......",
+    "......KJJK......",
+    "......KJjK......",
+    ".....KJJjjK.....",
+    ".....KJJjjK.....",
+    "....KJJKKjjK....",
+    "....KJJbbjjK....",
+    "...KJJJMMjjjK...",
+    "..KJJJJmmjjjjK..",
+    ".KJJJJJjjjjjjjK.",
+    "KjJJJJJjjjjjjjjK",
+    "KjKKKKJjjjKKKKjK",
+    ".K....KMmK....K.",
+    ".......FF.......",
+    ".......ff.......",
+]
 LANCET = [  # cylinder with two wing crosses, screw at the back
     "................",
     ".......KK.......",
@@ -173,6 +195,24 @@ CRUISE_MISSILE = [  # gray body, folded wings, tail, turbine flare
     ".....KKMmKK.....",
     "....KmKMmKmK....",
     "....KK.FF.KK....",
+    ".......ff.......",
+]
+KH_101 = [  # long faceted body, swung-out wings, engine pod under the tail with its flame
+    ".......KK.......",
+    "......KsvK......",
+    "......KsvK......",
+    "......KsvK......",
+    "......KsvK......",
+    ".....KssvvK.....",
+    ".KKKKKYYYYKKKKK.",
+    "KssssssvvvvvvvvK",
+    ".KKKKKssvvKKKKK.",
+    ".....KssvvK.....",
+    ".....KssvvK.....",
+    "....KKssvvKK....",
+    "...KvKsMMvKvK...",
+    "...KKKKmmKKKK...",
+    ".......FF.......",
     ".......ff.......",
 ]
 GRAD_ROCKETS = [  # package of pipes in front: each contains a projectile head
@@ -247,7 +287,7 @@ NUCLEAR_WARHEAD = [  # head part: cone with yellow and black mark
     ".KKKKKKKKKKKKKK.",
     "................",
 ]
-MUNITIONS = {"shahed": SHAHED, "lancet": LANCET, "cruise_missile": CRUISE_MISSILE, "grad_rockets": GRAD_ROCKETS,
+MUNITIONS = {"shahed": SHAHED, "shahed_238": SHAHED_238, "lancet": LANCET, "cruise_missile": CRUISE_MISSILE, "kh_101": KH_101, "grad_rockets": GRAD_ROCKETS,
              "bunker_buster": BUNKER_BUSTER, "icbm": ICBM, "nuclear_warhead": NUCLEAR_WARHEAD}
 
 

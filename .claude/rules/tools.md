@@ -41,6 +41,10 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`,
   `ball_shadow_gl.py`.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
+- `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
+  tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
+- `line.py`: what the server sends each player around a nuclear burst in a dense city, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a
+  game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
@@ -63,7 +67,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   overlap check, read-only (`docs/sound-audition.md`).
 - Generators (never edit their output by hand): `gen_textures.py` (fixed seed; each group has its own random
   generator, a new group goes at the end so existing files do not change), `gen_particles.py`, `gen_models.py`
-  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway).
+  (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
+  `bake_flash_arm.py` (motion capture of the arm at a nuclear flash: `nuclear-client.md`).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
   `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,

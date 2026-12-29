@@ -85,6 +85,8 @@ public final class IncomingNetwork {
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.
         event.registrar(version()).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
                 .playToServer(C2S.LodBatchReceived.TYPE, C2S.LodBatchReceived.CODEC, ua.zentix.incoming.compat.VoxyLods::batchReceived)
+                .playToServer(C2S.ChunksReceived.TYPE, C2S.ChunksReceived.CODEC, ChunkLine::received)
+                .playToClient(S2C.ChunksSent.TYPE, S2C.ChunksSent.CODEC, (p, ctx) -> ClientHooks.get().chunksSent(p, ctx))
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
                 .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
                 .playToClient(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, (p, ctx) -> ClientHooks.get().ruinAhead(p))

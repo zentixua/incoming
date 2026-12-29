@@ -28,6 +28,7 @@ uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, 
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
 #include lobes
+#include drawn
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
@@ -124,7 +125,7 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .8;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air); by that the wave stood by night as a black slab on the bright ground
-const float BALLLIT = .28;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
+const float BALLLIT = 1.6;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 // presentation: the light of a core within a rolled cap falls to the eye evenly, from NEAR to none at SPENT of its radii, after it is held back. Held back to its fourth root and cut off where the cloud's own smoke ends it lay
 // by night as an even orange cone under the cap with a level edge across the stem, as a lampshade.
@@ -230,7 +231,8 @@ void main() {
     if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
+    vec3 lump = pos(bi, c) + y; lump.y += drawn(lump, 0, mod(LIFE.x, 2.) < .5 ? 1 : 0);
+    imageStore(LIGHT, to, vec4(sun, sky, moment(lump, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

@@ -59,7 +59,7 @@ public final class OrdinaryFire {
         });
     }
 
-    /** One for all fires of one hand: a number for each would be kept as long as the world runs. */
+    /** One for all fires of one hand: each cause has a number and a block writer of its own while it burns. */
     private static Cause cause(@Nullable UUID player) {
         return new Cause(UUID.nameUUIDFromBytes((WorldFires.ORIGIN + "/" + player).getBytes(StandardCharsets.UTF_8)), WorldFires.ORIGIN, player, null, WorldRules.ALL);
     }

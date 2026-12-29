@@ -163,6 +163,7 @@ public final class NukeFlash {
         }
         // Resample even a flash first received in shelter: leaving cover during its pulse can expose the camera.
         if (mc.level != null) lightUpWorld(mc.level, cover(partial));
+        NukeMoment.frame(partial);
     }
 
     /** Field dazzle from pulse {@code q} cal/cm² at the eye; keep existing dazzle that ends later. */
@@ -251,6 +252,12 @@ public final class NukeFlash {
         ClientNuclear.Active a = current;
         if (a == null || strength <= 0) return 0;
         return coverOf(strength, overexposure(a, partialTick));
+    }
+
+    /** How white the light through shut lids is ({@link EyeLids#hot}). */
+    static float hot(float partialTick) {
+        ClientNuclear.Active a = current;
+        return a == null || strength <= 0 ? 0 : strength * EyeLids.hot(overexposure(a, partialTick));
     }
 
     static float coverOf(float strength, double x) {
@@ -406,6 +413,8 @@ public final class NukeFlash {
         float px = Mth.clamp(afterSize * h, 14, 400);
         float life = (afterLeft - partial) / afterTotal;
         float a = Mth.clamp(life * 1.3f, 0, 0.6f) * Math.min(1, afterStrength * 1.5f);
+        // not on the arm before the eyes: what of the ball it hides would be cut out of the spot (nuke_flare.fsh, NukeSeen)
+        a *= 1 - EyeShields.hides();
         if (a <= 0.01f) return;
         ShaderInstance shader = NukeRenderer.flare;
         if (shader == null) return;

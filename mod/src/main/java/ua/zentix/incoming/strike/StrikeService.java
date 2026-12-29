@@ -44,7 +44,7 @@ import java.util.UUID;
  * Shahed and cruise missile start from a mobile launcher near shooter ({@link LaunchSite}): ignition, boosted
  * launch rail exit, booster drop, route entry. Route ({@link Route}) detours and approaches along shooter view
  * heading, “from behind”, over configured flight time (Shahed 50 s, missile 30 s), or uses operator map waypoints
- * ({@link Waypoints}). Most path is outside loaded world ({@link VirtualFlights}). Without nearby shooter
+ * ({@link Waypoints}). A Kh-101 has no launcher: always from afar. Most path is outside loaded world ({@link VirtualFlights}). Without nearby shooter
  * (console, command block, player in another world) or suitable launcher site, approach from afar with same
  * scheme. B-2 always approaches from afar.
  * <p>
@@ -294,6 +294,7 @@ public final class StrikeService {
     private static StrikeProjectile launchGuided(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float yaw, @Nullable UUID owner,
                                                  @Nullable ServerPlayer shooter, Stand stand, Waypoints via, double lane) {
         Vec3 behind = stand.from() != null ? stand.from() : shooter != null ? shooter.position() : null;
+        boolean racked = weapon.spec().rack() != null;
         Course course = via.isEmpty()
                 ? new Loop(point, Local.horizontal(yaw), pathLength(weapon), entryDistance(weapon, point, behind), level.random.nextBoolean() ? 1 : -1,
                         weapon.spec().airframe().turnRadius(weapon.spec().airframe().cruiseSpeed()))
@@ -302,11 +303,12 @@ public final class StrikeService {
             int option = aimFixed(level, stand.fixed(), weapon, point, course);
             return option < 0 ? null : onLauncher(level, weapon, target, point, course, stand.fixed(), option, owner, lane);
         }
-        if (stand.post() != null) {
+        if (racked && stand.post() != null) {
             StrikeProjectile p = fromLauncher(level, weapon, target, point, course, stand.post(), shooter, lane);
             if (p != null) return p;
         }
-        return fromAfar(level, weapon, target, point, course, owner, stand.from(), lane);
+        // air-launched (no rack): an ordered site only gives the side it comes from, as for the B-2 (approachYaw, the entry line)
+        return fromAfar(level, weapon, target, point, course, owner, racked ? stand.from() : null, lane);
     }
 
     /**

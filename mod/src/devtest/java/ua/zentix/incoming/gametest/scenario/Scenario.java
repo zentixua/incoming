@@ -27,7 +27,10 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
         ROCKET_FAR(WeaponType.ROCKET, false),
         ROCKET_TUBE(WeaponType.ROCKET, true),
         BOMBER(WeaponType.BUNKER, false),
-        ICBM(WeaponType.NUKE, true);
+        ICBM(WeaponType.NUKE, true),
+        SHAHED_238_FAR(WeaponType.SHAHED_238, false),
+        SHAHED_238_RAIL(WeaponType.SHAHED_238, true),
+        KH_101_FAR(WeaponType.KH_101, false);
 
         public final WeaponType weapon;
         public final boolean rail;
@@ -39,7 +42,7 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
 
         /** Guided: Holds the target, tracks it, and accepts retargeting. */
         boolean guided() {
-            return weapon == WeaponType.DRONE || weapon == WeaponType.MISSILE || weapon == WeaponType.LOITER;
+            return weapon == WeaponType.DRONE || weapon == WeaponType.SHAHED_238 || weapon == WeaponType.MISSILE || weapon == WeaponType.KH_101 || weapon == WeaponType.LOITER;
         }
     }
 
@@ -127,12 +130,17 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
 
     /**
      * Place of the scenario in full space: its own site in the world ({@link ScenarioSite}) and seed parameters do not depend on the run set. Disturbance is the most significant digit: the new one (to the end of the enumeration) does not shift the previous scenarios, and the reference
-     *  remains true; a new weapon or type of target is shifted - the reference is recorded again.
+     *  remains true. A launch added after the first {@link #FIRST_LAUNCHES} takes cells of its own beyond them ({@link
+     *  #LATER_LAUNCHES}), so it shifts nothing either; a new type of target does - the reference is recorded again.
      */
     int cell() {
-        int combo = (disturbance.ordinal() * Launch.values().length + launch.ordinal()) * TargetKind.values().length + target.ordinal();
-        return combo * MAX_SEEDS + seed;
+        int first = launch.ordinal() < FIRST_LAUNCHES ? disturbance.ordinal() * FIRST_LAUNCHES + launch.ordinal()
+                : LATER_LAUNCHES + (launch.ordinal() - FIRST_LAUNCHES) * MAX_DISTURBANCES + disturbance.ordinal();
+        return (first * TargetKind.values().length + target.ordinal()) * MAX_SEEDS + seed;
     }
+
+    /** Launches the numbering of {@link #cell} began with; later ones are numbered from {@link #LATER_LAUNCHES}, {@link #MAX_DISTURBANCES} apart. */
+    private static final int FIRST_LAUNCHES = 10, MAX_DISTURBANCES = 20, LATER_LAUNCHES = FIRST_LAUNCHES * MAX_DISTURBANCES;
 
     /** There are no more grains per combination: scenario sites are counted from this number. */
     static final int MAX_SEEDS = 16;
@@ -205,10 +213,10 @@ public record Scenario(Launch launch, TargetKind target, Disturbance disturbance
         Vec3 shiftDir = new Vec3(Math.cos(s), 0, Math.sin(s));
         double flightTime = switch (launch.weapon) {
             case DRONE -> 15 + r.nextDouble() * 35;
-            case MISSILE -> 8 + r.nextDouble() * 22;
+            case MISSILE, SHAHED_238, KH_101 -> 8 + r.nextDouble() * 22;
             default -> 10 + r.nextDouble() * 30;
         };
-        double entry = launch.weapon == WeaponType.DRONE ? 300 + r.nextDouble() * 200 : 500 + r.nextDouble() * 200;
+        double entry = (launch.weapon == WeaponType.DRONE ? 300 : launch.weapon == WeaponType.SHAHED_238 ? 1300 : 500) + r.nextDouble() * 200;
         double side = r.nextBoolean() ? 1 : -1;
         double standoff = switch (launch.weapon) {
             case ROCKET -> launch.rail ? 150 + r.nextDouble() * 550 : 400 + r.nextDouble() * 500;

@@ -243,7 +243,7 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
-    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}; {@code wave.csh}, {@code AFTER}). */
+    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
     private static final double LATE = .8;
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;

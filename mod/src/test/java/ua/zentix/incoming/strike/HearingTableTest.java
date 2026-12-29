@@ -32,6 +32,7 @@ class HearingTableTest {
     void printRangeTable() {
         WeaponSpec.Airframe drone = WeaponSpec.DRONE.airframe(), missile = WeaponSpec.MISSILE.airframe(), loiter = WeaponSpec.LOITER.airframe();
         WeaponSpec.Airframe bomber = WeaponSpec.BUNKER.airframe(), bomb = WeaponSpec.BUNKER.payload(), grad = WeaponSpec.ROCKET.airframe(), icbm = WeaponSpec.NUKE.airframe();
+        WeaponSpec.Airframe jet = WeaponSpec.SHAHED_238.airframe(), kh = WeaponSpec.KH_101.airframe();
         System.out.println("| weapon | phase | speed m/s | height m | heard night / noon km | warning night / noon s |");
         System.out.println("|---|---|---|---|---|---|");
         for (double x : new double[] {0, 1}) {
@@ -43,6 +44,10 @@ class HearingTableTest {
             row("Cruise missile" + s, missile, FlightPhase.CRUISE, missile.cruiseSpeed(x), missile.cruiseHeight(0), false);
             row("Cruise missile" + s + " at 50 m", missile, FlightPhase.CRUISE, missile.cruiseSpeed(x), 50, false);
             row("Cruise missile" + s, missile, FlightPhase.TERMINAL, missile.diveSpeed(x), 20, false);
+            row("Shahed-238" + s, jet, FlightPhase.CRUISE, jet.cruiseSpeed(x), jet.cruiseHeight(0), false);
+            row("Shahed-238" + s, jet, FlightPhase.TERMINAL, jet.diveSpeed(x), 20, false);
+            row("Kh-101" + s, kh, FlightPhase.CRUISE, kh.cruiseSpeed(x), kh.cruiseHeight(0), false);
+            row("Kh-101" + s, kh, FlightPhase.TERMINAL, kh.diveSpeed(x), 20, false);
             row("Lancet" + s, loiter, FlightPhase.CRUISE, loiter.cruiseSpeed(x), loiter.cruiseHeight(0), false);
             row("Lancet" + s, loiter, FlightPhase.TERMINAL, loiter.diveSpeed(x), 20, false);
             row("B-2" + s, bomber, FlightPhase.CRUISE, bomber.cruiseSpeed(x), bomber.cruiseHeight(0), false);

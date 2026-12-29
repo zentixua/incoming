@@ -16,6 +16,8 @@ import java.util.Locale;
  * effects quality, and a glow other than the one that quality gives ({@link IncomingConfig.Client.Glow#of}) stays the
  * player's own {@code glow}. NeoForge's spec correction hook runs before load events and before unknown keys are removed
  * ({@link ServerConfigMigration}).
+ * <p>
+ * The style ({@link Preset}) is named after the values it governs: a file from before it keeps its player's own ones, as CUSTOM.
  */
 public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSpec, ConfigMigration {
     static final String QUALITY = "effects_quality", GLOW = "glow";
@@ -29,7 +31,7 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
 
     @Override
     public boolean isCorrect(UnmodifiableCommentedConfig config) {
-        return !config.contains(OLD_QUALITY) && !config.contains(OLD_BLOOM) && delegate.isCorrect(config);
+        return !config.contains(OLD_QUALITY) && !config.contains(OLD_BLOOM) && delegate.isCorrect(config) && IncomingConfig.CLIENT.style.isCorrect(config);
     }
 
     @Override
@@ -52,7 +54,9 @@ public record ClientConfigMigration(ModConfigSpec delegate) implements IConfigSp
             Object was = config.remove(key);
             Incoming.LOG.info("Setting {} = {} of an older version left the file; {} and {} stand in its place", key, was, QUALITY, GLOW);
         }
+        IncomingConfig.CLIENT.style.complete(config);
         correctRest(config);
+        IncomingConfig.CLIENT.style.name(config);
     }
 
     /** The old value as a quality; {@code null} for none or one no build wrote (the spec's correction sets the default). */
