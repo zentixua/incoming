@@ -47,11 +47,16 @@ public final class LodBatchFlow {
     private long lastDelayNanos = -1;
 
     public LodBatchFlow(long min, long max, int batch, long targetNanos) {
+        this(min, min, max, batch, targetNanos);
+    }
+
+    /** @param start the window before the first acknowledgement */
+    LodBatchFlow(long min, long start, long max, int batch, long targetNanos) {
         this.min = min;
         this.max = max;
         this.batch = batch;
         this.targetNanos = targetNanos;
-        this.window = min;
+        this.window = start;
         Arrays.fill(baseByBucket, Long.MAX_VALUE);
     }
 

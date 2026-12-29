@@ -1,6 +1,7 @@
 package ua.zentix.incoming.work;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
@@ -11,12 +12,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.CameraLink;
 
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * How our in-place block changes (nuclear ruins, blackout lamps) reach the players already holding the chunk.
@@ -49,6 +55,8 @@ import java.util.List;
  * a wave readies round a player stands behind their back, and the client took it in while it was busiest. The camera of a
  * third-person view from the front, and of a replay seen from elsewhere, is not known here: there it shows. A waiting chunk stays in its pending delivery, so its light broadcast stays held and a later
  * write still joins it.
+ * <p>
+ * A player whose line is full ({@link ChunkLine}) gets the chunk later, alone and as it is by then ({@link #sendOwed}); the others do not wait for them.
  */
 public final class ChunkDelivery {
     /** Client render-thread cost of one whole chunk from the server, ns (host pack, wave-hitch run 19.11.2026). */
@@ -101,6 +109,11 @@ public final class ChunkDelivery {
     /** Fenced revisions ready to send, in the order their light completed (server thread). */
     private final ArrayDeque<Ready> ready = new ArrayDeque<>();
 
+    /** Chunks that went to the others while a player's line was full ({@link ChunkLine}), by player, in the order they were due. */
+    private final Map<UUID, LongLinkedOpenHashSet> owed = new HashMap<>();
+    /** Lines that carry chunks of this tick. */
+    private final Map<ServerPlayer, ChunkLine> using = new HashMap<>();
+
     /** A fenced revision of a pending delivery. */
     private record Ready(long key, long revision) {}
     /** Unique write revisions for whole deliveries, including across chunk reloads. */
@@ -110,6 +123,8 @@ public final class ChunkDelivery {
     static long wholeChunks, wholePositions, deltaChunks, deltaPositions, lagTicksSum, lagTicksMax, gone, held, expired;
     /** Ticks ready chunks waited for their viewers' budget (sum, max) and those sent beyond it, late. */
     static long paceSum, paceMax, paceForced;
+    /** Chunks that waited for a player's slow line and went to them alone. */
+    static long owedChunks;
     /** Blackout lamp positions among them (whole, deltas). */
     static long lampWhole, lampDeltas;
 
@@ -220,10 +235,51 @@ public final class ChunkDelivery {
      * and what has waited {@link #UNSEEN_LIMIT} ticks goes as those in view do.
      */
     private void sendReady(ServerLevel level) {
-        if (ready.isEmpty()) return;
+        if (ready.isEmpty() && owed.isEmpty()) return;
         Object2IntOpenHashMap<ServerPlayer> spent = new Object2IntOpenHashMap<>();
+        sendOwed(level, spent);
         sendReady(level, spent, false);
         sendReady(level, spent, true);
+        using.forEach((p, line) -> line.end(p));
+        using.clear();
+    }
+
+    /**
+     * What a slow line had no room for, as the chunk is now. A slow player's debt is no one else's: it takes nothing from the others' budget, and they get the chunk in time.
+     */
+    private void sendOwed(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent) {
+        for (Iterator<Map.Entry<UUID, LongLinkedOpenHashSet>> it = owed.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, LongLinkedOpenHashSet> debt = it.next();
+            LongLinkedOpenHashSet chunks = debt.getValue();
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(debt.getKey());
+            ChunkLine line = p == null ? null : ChunkLine.of(p);
+            if (p != null && p.level() == level) {
+                while (!chunks.isEmpty() && spent.getInt(p) < perTick && free(p, line)) {
+                    long key = chunks.removeFirstLong();
+                    int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
+                    LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                    // left behind, or still to go by the game itself: it comes as it is when it comes; changed again: that delivery is his too
+                    if (chunk == null || !p.getChunkTrackingView().contains(x, z) || p.connection.chunkSender.isPending(key) || wholeWaiting.containsKey(key)) continue;
+                    send(p, new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null), line);
+                    spent.addTo(p, 1);
+                    owedChunks++;
+                }
+            } else chunks.clear();
+            if (chunks.isEmpty()) {
+                it.remove();
+                if (line != null) line.owes(false);
+            }
+        }
+    }
+
+    private void send(ServerPlayer p, ClientboundLevelChunkWithLightPacket packet, @Nullable ChunkLine line) {
+        if (line != null && using.putIfAbsent(p, line) == null) line.begin();
+        p.connection.send(packet);
+    }
+
+    /** Whether the line takes this tick's chunks: asked once a tick, before the first of them. */
+    private boolean free(ServerPlayer p, @Nullable ChunkLine line) {
+        return line == null || using.containsKey(p) || line.free();
     }
 
     /** Those in view and, {@code behind}, after them those out of sight. */
@@ -272,7 +328,17 @@ public final class ChunkDelivery {
             if (viewers.isEmpty()) continue;
             var packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
             for (ServerPlayer p : viewers) {
-                p.connection.send(packet);
+                ChunkLine line = ChunkLine.of(p);
+                LongLinkedOpenHashSet debt = owed.get(p.getUUID());
+                if (line != null && (debt != null || !free(p, line))) {
+                    if (debt == null) {
+                        owed.put(p.getUUID(), debt = new LongLinkedOpenHashSet());
+                        line.owes(true);
+                    }
+                    debt.add(r.key());
+                    continue;
+                }
+                send(p, packet, line);
                 int sent = spent.addTo(p, 1) + 1;
                 if (sent == perTick) full++;
                 if (sent == 2 * perTick) lateFull++;
@@ -310,9 +376,9 @@ public final class ChunkDelivery {
         return -Math.sin(a) * dx + Math.cos(a) * dz < ASIDE * away;
     }
 
-    /** Whether every viewer has had fewer than {@code limit} whole chunks this tick. */
-    private static boolean budget(List<ServerPlayer> players, Object2IntOpenHashMap<ServerPlayer> spent, int limit) {
-        for (ServerPlayer p : players) if (spent.getInt(p) >= limit) return false;
+    /** Whether every viewer has had fewer than {@code limit} whole chunks this tick; one who is owed some gets this one later anyway. */
+    private boolean budget(List<ServerPlayer> players, Object2IntOpenHashMap<ServerPlayer> spent, int limit) {
+        for (ServerPlayer p : players) if (spent.getInt(p) >= limit && !owed.containsKey(p.getUUID())) return false;
         return true;
     }
 
@@ -390,14 +456,14 @@ public final class ChunkDelivery {
     public static String describe() {
         String s = String.format(java.util.Locale.ROOT,
                 "whole chunks %d (%d positions, sent %.1f ticks after the write on average, at most %d; waited for the "
-                        + "viewers' %d a tick %.1f ticks on average, at most %d, sent beyond it %d ticks after the write %d; unloaded first %d; "
+                        + "viewers' %d a tick %.1f ticks on average, at most %d, sent beyond it %d ticks after the write %d; unloaded first %d; later over a slow line %d; "
                         + "light broadcasts held for them %d, holds expired %d), section deltas %d positions in %d chunks; "
                         + "of the positions blackout lamps: %d whole, %d as deltas",
                 wholeChunks, wholePositions, wholeChunks == 0 ? 0.0 : (double) lagTicksSum / wholeChunks, lagTicksMax, PER_TICK,
-                wholeChunks == 0 ? 0.0 : (double) paceSum / wholeChunks, paceMax, READY_LIMIT, paceForced, gone, held, expired,
+                wholeChunks == 0 ? 0.0 : (double) paceSum / wholeChunks, paceMax, READY_LIMIT, paceForced, gone, owedChunks, held, expired,
                 deltaPositions, deltaChunks, lampWhole, lampDeltas);
         wholeChunks = wholePositions = deltaChunks = deltaPositions = lagTicksSum = lagTicksMax = gone = held = expired = 0;
-        paceSum = paceMax = paceForced = 0;
+        paceSum = paceMax = paceForced = owedChunks = 0;
         lampWhole = lampDeltas = 0;
         return s;
     }

@@ -581,4 +581,55 @@ class VoxyLodsTest {
             channel.finishAndReleaseAll();
         }
     }
+
+    /**
+     * #526: chunks do not pack alike. Burnt grass goes first and packs forty times, ruined houses five; a window in section bytes takes the grass's pace for the line's, opens to its
+     * ceiling and keeps seconds of houses ahead of every game packet at 2 Mbit/s (tools/line.py, 29.12.2026).
+     *
+     * @param counted the sender knows what went to the wire
+     * @return the longest queue behind houses, ms
+     */
+    private static double queueAfterGrass(boolean counted) {
+        double rate = 250, oneWay = 20, turn = 15_000, to = 40_000;
+        EmbeddedChannel channel = new EmbeddedChannel();
+        try {
+            record Event(double at, int ack) {}
+            java.util.PriorityQueue<Event> events = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
+            double[] now = {0}, lineFree = {0}, longest = {0};
+            long[] wire = {0};
+            BiConsumer<CustomPacketPayload, PacketSendListener> link = (p, done) -> {
+                double bytes = p instanceof S2C.VoxyChunk c ? c.sections().length / (c.z() == 0 ? 40. : 5.) : 8;
+                wire[0] += (long) bytes;
+                lineFree[0] = Math.max(lineFree[0], now[0]) + bytes / rate;
+                if (now[0] > turn + 3000) longest[0] = Math.max(longest[0], lineFree[0] - now[0]);
+                if (p instanceof S2C.LodBatchFinished mark) events.add(new Event(lineFree[0] + 2 * oneWay, mark.id()));
+                if (done != null) done.onSuccess();
+            };
+            VoxyLods.Viewer viewer = new VoxyLods.Viewer(channel, link, () -> (long) (now[0] * 1e6), counted ? () -> wire[0] : null);
+            byte[] data = new byte[24 * 1024];
+            for (double t = 0; t < to; t += 50) events.add(new Event(t, -1));
+            for (int next = 0; !events.isEmpty(); ) {
+                Event e = events.poll();
+                now[0] = e.at;
+                if (e.at > to) break;
+                if (e.ack < 0) {
+                    while (viewer.bytes < 8L << 20) viewer.offer(next, new S2C.VoxyChunk(ResourceLocation.withDefaultNamespace("overworld"), next++, now[0] < turn ? 0 : 1, data));
+                    if (Math.abs(now[0] - turn) < 1) viewer.clear();
+                    viewer.stockUp();
+                    viewer.pump();
+                } else viewer.acknowledged(e.ack);
+                channel.runPendingTasks();
+            }
+            return longest[0];
+        } finally {
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    void theWindowFollowsWhatTheLineCarriesNotWhatTheChunksWeigh() {
+        double raw = queueAfterGrass(false), wire = queueAfterGrass(true);
+        assertTrue(raw > 1000, "the fault is gone from the model: " + raw + " ms");
+        assertTrue(wire < 400, "a game packet waits " + wire + " ms behind far chunks");
+    }
 }

@@ -281,6 +281,81 @@ public final class ChunkDeliveryGameTests {
         });
     }
 
+    /**
+     * #526: a wave's chunks do not pile up in a slow player's line, where the game's own packets, the keep-alive too, would wait behind them. What the line has no room for goes
+     * when the client has acknowledged the rest, each chunk once and as it is by then; the other player gets all in time.
+     */
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line", skyAccess = true, manualOnly = true)
+    public static void aFullLineGetsItsChunksLater(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        List<LevelChunk> chunks = new ArrayList<>();
+        for (int x = 0; x < 64; x += 16) for (int z = 0; z < 64; z += 16) {
+            LevelChunk c = level.getChunkAt(h.absolutePos(new BlockPos(x, 12, z)));
+            if (!chunks.contains(c)) chunks.add(c);
+        }
+        List<Recorder> recs = Recorder.attach(h, chunks.stream().map(LevelChunk::getPos).toList(), 2);
+        Recorder fast = recs.get(0), slow = recs.get(1);
+        EmbeddedChannel channel = new EmbeddedChannel() {
+            @Override
+            protected java.net.SocketAddress remoteAddress0() {
+                return new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 1);
+            }
+        };
+        ObfuscationReflectionHelper.setPrivateValue(Connection.class, slow.getConnection(), channel, "channel");
+        // one tick's chunks at a time, one a tick
+        int was = ChunkDelivery.perTick(1);
+        StrikeGameTests.afterTest(h, () -> ChunkDelivery.perTick(was));
+        List<Integer> marks = new ArrayList<>();
+        slow.line = channel;
+        ua.zentix.incoming.net.ChunkLine.narrow(channel, 1);
+        slow.player.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(chunks.get(0).getPos(), 8));
+        Map<UUID, net.minecraft.server.level.ServerPlayer> byId = ObfuscationReflectionHelper.getPrivateValue(net.minecraft.server.players.PlayerList.class, level.getServer().getPlayerList(), "playersByUUID");
+        byId.put(slow.player.getUUID(), slow.player);
+        StrikeGameTests.afterTest(h, () -> {
+            byId.remove(slow.player.getUUID());
+            channel.finishAndReleaseAll();
+        });
+        int y = h.absolutePos(new BlockPos(0, 12, 0)).getY() + 1;
+        h.runAfterDelay(20, () -> {
+            fast.started = slow.started = true;
+            for (LevelChunk c : chunks) {
+                level.setBlock(c.getPos().getBlockAt(8, y, 8), Blocks.GLOWSTONE.defaultBlockState(), 2);
+                ChunkDelivery.wholeAfterLight(level, c, ChunkDelivery.WHOLE_FROM);
+            }
+            fast.applied = level.getGameTime();
+        });
+        int[] held = {-1};
+        h.runAfterDelay(80, () -> {
+            for (LevelChunk c : chunks) h.assertTrue(count(fast.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1, "the other player waits for the slow one: " + c.getPos());
+            held[0] = chunks.stream().mapToInt(c -> count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class)).sum();
+            h.assertTrue(held[0] == 1, "went into a full line: " + held[0] + " chunks");
+            h.assertTrue(marks.size() == 1 && ua.zentix.incoming.net.ChunkLine.owes(channel), "marks " + marks);
+            // meanwhile the world goes on
+            for (LevelChunk c : chunks) level.setBlock(c.getPos().getBlockAt(8, y, 8), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+        });
+        h.onEachTick(() -> {
+            channel.runPendingTasks(); // the connection's event loop
+            for (Object o; (o = channel.readOutbound()) != null; ) {
+                if (o instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket c && c.payload() instanceof ua.zentix.incoming.net.S2C.ChunksSent mark) marks.add(mark.id());
+                io.netty.util.ReferenceCountUtil.release(o);
+            }
+            if (held[0] > 0 && !marks.isEmpty()) ua.zentix.incoming.net.ChunkLine.received(channel, marks.removeLast());
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(held[0] > 0, "not yet");
+            for (LevelChunk c : chunks) {
+                List<Object> got = slow.got(c.getPos());
+                h.assertTrue(count(got, ClientboundLevelChunkWithLightPacket.class) == 1, "waiting for " + c.getPos());
+                Client client = new Client(level, c);
+                client.blocksFrom(c);
+                client.apply(got.subList(indexOf(got, ClientboundLevelChunkWithLightPacket.class), got.size()));
+                client.matches(h, c);
+            }
+            h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
+        });
+    }
+
     private enum Pace { BUDGET, LIMIT, LATE }
 
     /** 16 chunks written in one tick while the light thread is held, released {@code lag} ticks later. */
@@ -620,6 +695,9 @@ public final class ChunkDeliveryGameTests {
         final Map<ChunkPos, List<Object>> got = new HashMap<>();
         /** Game time of each whole chunk sent, by chunk. */
         final Map<ChunkPos, List<Long>> wholeAt = new HashMap<>();
+        /** Its chunks weigh on this wire, a thousand bytes each. */
+        @Nullable
+        EmbeddedChannel line;
         volatile boolean started;
         long applied;
 
@@ -672,6 +750,7 @@ public final class ChunkDeliveryGameTests {
         @Override
         public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
             if (!started) return;
+            if (line != null && packet instanceof ClientboundLevelChunkWithLightPacket) line.eventLoop().execute(() -> line.write(io.netty.buffer.Unpooled.buffer(1000).writeZero(1000)));
             ChunkPos at = switch (packet) {
                 case ClientboundLevelChunkWithLightPacket c -> new ChunkPos(c.getX(), c.getZ());
                 case ClientboundLightUpdatePacket l -> new ChunkPos(l.getX(), l.getZ());

@@ -4,7 +4,8 @@
   tools/line.py 15/near,far,near:10 15/near:2,far:2,near:10 [--flight] [--seconds 120] [--city 48] [--label main]      takes, one after another
   tools/line.py --table <dir>                      the tables of a run again
 
-A take is the yield in kilotons and the players, as many in each take: near (--near blocks from the burst, in the city) or far (--far blocks), after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
+A take is the yield in kilotons and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks) or jump (near, and six seconds after the
+burst 2 km away; the client's log says what its far picture keeps whole), after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
 The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
 Everything lands in mod/run/line/<label>. `wait` is how long a ping sent now takes there and back: a game packet waits as long behind what is already sent.
@@ -78,7 +79,7 @@ class Line(soak.Soak):
     def take(self, n, kt, who):
         x, z = self.at(n), 0
         for i, (name, (where, _)) in enumerate(zip(self.names, who)):
-            off = self.line.near if where == "near" else self.line.far
+            off = self.line.far if where == "far" else self.line.near
             self.move(name, x - off, z + 24 * i, y=140)
             self.rcon(f"execute as {name} at @s run tp @s ~ ~ ~ -90 10")
         time.sleep(self.line.settle)
@@ -94,6 +95,11 @@ class Line(soak.Soak):
             time.sleep(.2)
         marks = {"launch": int(launched * 1000), "burst": int(time.time() * 1000), "who": who, "names": self.names, "kt": kt, "flight": self.line.flight}
         self.rcon("soak")
+        away = [n for n, (where, _) in zip(self.names, who) if where == "jump"]
+        while time.time() * 1000 < marks["burst"] + 6000:
+            time.sleep(.1)
+        for name in away:
+            self.rcon(f"tp {name} {x} 140 {z + 2000}")
         while time.time() * 1000 < marks["burst"] + self.line.seconds * 1000:
             time.sleep(1)
         marks |= {"end": int(time.time() * 1000), "ticks": self.rcon("soak"), "online": self.rcon("list")}
@@ -136,7 +142,7 @@ def take(text):
     out = []
     for p in players.split(","):
         where, _, mbit = p.partition(":")
-        if where not in ("near", "far"):
+        if where not in ("near", "far", "jump"):
             raise argparse.ArgumentTypeError(p)
         out.append((where, float(mbit) if mbit else 0))
     return int(kt), out
