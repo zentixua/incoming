@@ -621,5 +621,82 @@
         "preload": true
       }
     ]
+  },
+  "villager.gasp": {
+    "subtitle": "subtitles.incoming.villager.gasp",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/hit1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit3",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "villager.cry": {
+    "subtitle": "subtitles.incoming.villager.cry",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/hit1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit2",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit3",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit4",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no2",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no3",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "villager.murmur": {
+    "subtitle": "subtitles.incoming.villager.murmur",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/idle1"
+      },
+      {
+        "name": "minecraft:mob/villager/idle2"
+      },
+      {
+        "name": "minecraft:mob/villager/idle3"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle1"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle2"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle3"
+      }
+    ]
   }
 }
