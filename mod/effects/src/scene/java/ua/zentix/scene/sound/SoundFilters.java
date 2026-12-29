@@ -195,6 +195,19 @@ public final class SoundFilters {
         float lowpassGain();
 
         float lowpassHighs();
+
+        /** What its law asks for now, for a recording ({@link SoundTrace}). */
+        default String law() {
+            return "";
+        }
+    }
+
+    static float hearingOf(SoundInstance sound) {
+        return BOTH.gain(sound);
+    }
+
+    static float highsOf(SoundInstance sound) {
+        return BOTH.highs(sound);
     }
 
     static float hearing(boolean before) {

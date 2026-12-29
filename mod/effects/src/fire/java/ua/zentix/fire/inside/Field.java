@@ -44,6 +44,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
@@ -90,6 +91,7 @@ public final class Field implements Place, Fire.Told {
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     private long last;
+    private final Seats seats = new Seats();
     /** Asked for by {@link #out}. */
     private boolean out;
     /** Burnt through and not yet out of the world: a step goes on when all of it is. */
@@ -617,6 +619,8 @@ public final class Field implements Place, Fire.Told {
         due.addAll(gone.values());
         show();
         long now = level.getGameTime();
+        if (Trace.on()) seats.look(level, fire.burning(), causes, now);
+        else seats.forget();
         if (now - lastFar >= FAR_EVERY || now < lastFar) {
             lastFar = now;
             far(gathered());
