@@ -29,7 +29,7 @@ import java.util.UUID;
 /**
  * Other players to look at, and hands of one's own: {@code folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]} puts a player of this
  * client alone before the camera, facing the point, turned by so many degrees ({@code air}: nothing held; {@code wide} skin by default);
- * {@code folk off}; {@code act <second> attack|use|slot|screen|swing} does it at that second of the effect ({@code swing}: the others);
+ * {@code folk off}; {@code act <second> attack|use|slot|screen|close|swing} does it at that second of the effect ({@code swing}: the others);
  * {@code act off}; {@code view first|back|front}: the player's own view.
  */
 @SandboxPart.Here
@@ -67,7 +67,7 @@ public final class FolkPart implements SandboxPart {
                 else {
                     c.need(2, 2);
                     c.number(0);
-                    c.oneOf(1, "attack", "use", "slot", "screen", "swing");
+                    c.oneOf(1, "attack", "use", "slot", "screen", "close", "swing");
                 }
             }
             default -> {
@@ -185,6 +185,7 @@ public final class FolkPart implements SandboxPart {
                 case "use" -> KeyMapping.click(mc.options.keyUse.getKey());
                 case "slot" -> mc.player.getInventory().selected = (mc.player.getInventory().selected + 1) % 9;
                 case "screen" -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                case "close" -> mc.setScreen(null);
                 default -> folk.forEach(p -> p.swing(InteractionHand.MAIN_HAND));
             }
         }

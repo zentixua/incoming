@@ -236,6 +236,13 @@ public final class EyeShields {
         return r == null ? 0 : r.hides();
     }
 
+    /** Diagnostics: how far the player's own arm is up now, 0..1. */
+    public static float up() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        Raised r = none() || p == null ? null : of(p);
+        return r == null ? 0 : r.up();
+    }
+
     /** Nobody's arm is up: the way out for every frame without a flash. */
     static boolean none() {
         return SHIELDS.isEmpty();
