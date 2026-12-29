@@ -211,6 +211,10 @@ public final class Heavy {
         }
     }
 
+    private static double spent(ServerLevel l, String lane) {
+        return WorkBudget.spent(l.getServer(), Base.id(lane)).nanos() / 1e6;
+    }
+
     private static long collected() {
         return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionTime())).sum();
     }
@@ -220,7 +224,7 @@ public final class Heavy {
         if (tick++ < READY) return;
         ms.add(took);
         long gc = collected(), own = WorkBudget.ownNanos(l.getServer().getTickCount());
-        if (took > 50) System.out.printf("HEAVY tick %d: %.0f ms, before it %.0f ms from the last one's end; the lanes %.1f, memory collected %d ms%n", ms.size(), took, (began - over) / 1e6, own / 1e6, gc - gcBefore);
+        if (took > 50) System.out.printf("HEAVY tick %d: %.0f ms, before it %.0f ms from the last one's end; the lanes %.1f (blasts %.1f, falls %.1f, glass %.1f), memory collected %d ms%n", ms.size(), took, (began - over) / 1e6, own / 1e6, spent(l, "blast"), spent(l, "falls"), spent(l, "glass"), gc - gcBefore);
         gcBefore = gc;
         over = System.nanoTime();
         inSecond++;

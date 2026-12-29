@@ -128,12 +128,12 @@ final class Coarse {
         }
     }
 
-    /** Adds to {@code to} what the parts give for the finer {@code rest}. */
-    void add(double[] rest, double[] to) {
+    /** Adds to {@code to} what the parts give for the finer {@code rest}, both of the {@code live} nodes that stand; {@code who}: their numbers. */
+    void add(double[] rest, double[] to, int[] who, int live) {
         Arrays.fill(r, 0);
-        for (int i = 0; i < of.length; i++) r[of[i]] += rest[i];
+        for (int i = 0; i < live; i++) r[of[who[i]]] += rest[i];
         solve();
-        for (int i = 0; i < of.length; i++) to[i] += u[of[i]];
+        for (int i = 0; i < live; i++) to[i] += u[of[who[i]]];
     }
 
     private void solve() {

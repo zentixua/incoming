@@ -12,7 +12,10 @@ import org.lwjgl.openal.AL10;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Trace;
 
-/** What our sounds really play, for a Java recording ({@link Trace}): each as its channel starts, and once a second while it plays, with the volume the sound card has. */
+/**
+ * What our sounds really play, for a Java recording ({@link Trace}): each as its channel starts, and once a second while it plays, with the volume the sound card has.
+ * Most play a few metres from the ear in the direction of what makes them, whatever its distance.
+ */
 public final class SoundTrace {
     private static final Set<String> OURS = new CopyOnWriteArraySet<>(Set.of(Base.ID));
 
@@ -50,7 +53,7 @@ public final class SoundTrace {
         Vec3 at = new Vec3(s.getX(), s.getY(), s.getZ());
         double away = s.isRelative() ? at.length() : at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         SoundFilters.Muffled way = s instanceof SoundFilters.Muffled m ? m : null;
-        Trace.write(what, at, AL10.alGetSourcef(c.source, AL10.AL_GAIN), away, "volume at the card, m (ours play near the ear): %s, asked %.3f, way %.2f/%.2f, hearing %.2f/%.2f%s", s.getLocation(), s.getVolume(),
+        Trace.write(what, at, AL10.alGetSourcef(c.source, AL10.AL_GAIN), away, "volume at the card, m to where it plays: %s, asked %.3f, way %.2f/%.2f, hearing %.2f/%.2f%s", s.getLocation(), s.getVolume(),
                 way == null ? 1 : way.lowpassGain(), way == null ? 1 : way.lowpassHighs(), SoundFilters.hearingOf(s), SoundFilters.highsOf(s), way == null ? "" : way.law());
     }
 }

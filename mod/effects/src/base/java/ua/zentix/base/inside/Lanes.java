@@ -58,7 +58,7 @@ public final class Lanes {
     private static final long[] OWN = new long[100];
 
     private static final AtomicInteger NUMBER = new AtomicInteger();
-    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 2), r -> {
+    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Cores.laws(Runtime.getRuntime().availableProcessors()), r -> {
         Thread t = new Thread(r, "Zentix effects " + NUMBER.incrementAndGet());
         t.setDaemon(true);
         t.setPriority(Thread.NORM_PRIORITY - 1);
@@ -92,7 +92,7 @@ public final class Lanes {
         @Override
         public String toString() {
             StringBuilder b = new StringBuilder();
-            runs.forEach((id, r) -> { if (r.used() > 0) b.append(String.format(Locale.ROOT, "%s %.1f ", id, r.used() / 1e6)); });
+            runs.forEach((id, r) -> { if (r.used() > 50_000) b.append(String.format(Locale.ROOT, "%s %.1f ", id, r.used() / 1e6)); });
             return b.toString().trim();
         }
 
