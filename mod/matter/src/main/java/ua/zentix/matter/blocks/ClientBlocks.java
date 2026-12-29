@@ -26,9 +26,6 @@ final class ClientBlocks implements BlockSource {
     @Nullable
     private ShapeTable numbered;
 
-    /** Ground where the last event was: the only height known before any chunk came. */
-    static int datum = Integer.MIN_VALUE;
-
     ClientBlocks(ClientLevel level) {
         this.level = level;
         numbers.defaultReturnValue((short) -1);
@@ -122,6 +119,6 @@ final class ClientBlocks implements BlockSource {
                 if (c != null) return ClientGas.land().top(c, (x << 4) + (dx > 0 ? 15 : 0), (z << 4) + (dz > 0 ? 15 : 0)) + 1;
             }
         }
-        return datum != Integer.MIN_VALUE ? datum : ClientGas.land().sea(level);
+        return ClientGas.datum(level);
     }
 }

@@ -199,6 +199,15 @@ With **Quality** set to OFF, the dust wave and the smoke over the burning town a
 All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
+Villagers, wandering traders, witches, illagers and piglins who see the fireball stop and throw their arms before their faces.
+Some stand and stare at it for a few seconds.
+Then the villagers and traders run to the nearest house with a free place, sit low there until the wave has passed and come out one by
+one 20–40 seconds later; those with no house in reach run away from the fireball, as animals and most other mobs do.
+A villager or a trader who cannot get out of a pen, a pit or a market stall crouches there with its arms over its head until the wave.
+If there is time before the wave, one villager runs to the village bell and rings it until the wave comes, for some twenty seconds at most; villagers
+outdoors who do not see the fireball itself, and those who hear the bell, hide as well. Your own mobs (tamed, leashed or named) stay where they are. Cries are few and end soon.
+Server setting `nuclear.villagers_take_cover`, client settings **Mobs shield their eyes** and **Frightened voices**: each switches its part off.
+
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)
 
 Distant Horizons and Voxy can show ruins without you visiting them. ICBM strikes prepare the hardest-hit area during
