@@ -262,7 +262,7 @@ public final class FireStorm {
     /** {@link GroundChanges} read up to here. */
     private long changes;
     private long reads;
-    private boolean putOut;
+    private boolean putOut, told;
     /** Dryness changed since last map fill: refill within {@link #FILL_FAST} ticks. */
     private boolean dirty;
 
@@ -330,6 +330,9 @@ public final class FireStorm {
 
     /** All fires of the server were put out since the burst ({@code /clearfire}): the storm is over, its smoke in the air stays. */
     void putOut(boolean out) {
+        // who comes later never sees it burn
+        if (out && !told) gate = 0;
+        told = true;
         putOut = out;
     }
 

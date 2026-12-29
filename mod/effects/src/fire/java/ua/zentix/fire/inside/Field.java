@@ -385,6 +385,11 @@ public final class Field implements Place, Fire.Told {
         } else {
             Cell c = fire.take(from.getX(), from.getY(), from.getZ());
             if (c != null) {
+                // it leaves the law while that is still to put it out
+                if (!outs.isEmpty() || !answered.isEmpty()) {
+                    if (c.stage() == Cell.Stage.BURNS) for (var asked : List.of(outs, answered)) for (PutOut.Tally t : asked) t.blocks++;
+                    c.out();
+                }
                 aloft.computeIfAbsent(cause.event(), k -> new Long2ObjectLinkedOpenHashMap<>()).put(from.asLong(), c);
                 return;
             }

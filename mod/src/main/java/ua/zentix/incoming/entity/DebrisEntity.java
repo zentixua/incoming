@@ -227,7 +227,7 @@ public class DebrisEntity extends Entity {
         }
 
         if (level().isClientSide) return;
-        if (isHot() && age > burnFor) entityData.set(DATA_HOT, false);
+        if (isHot() && (age > burnFor || Fires.outSince(level(), level().getGameTime() - age))) entityData.set(DATA_HOT, false);
         // below the world (a kept wreck whose floor was dug to the void included): gone, as vanilla's below-world check
         if (getY() < level().getMinBuildHeight() - 16) {
             discard();

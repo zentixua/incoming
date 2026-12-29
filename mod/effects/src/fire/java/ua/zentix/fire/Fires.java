@@ -86,6 +86,11 @@ public final class Fires {
         PutOut.all(server, t -> {});
     }
 
+    /** Whether the game's own fire there is about to be put out: it lights nothing more. */
+    public static boolean goes(ServerLevel level, BlockPos fire) {
+        return PutOut.goes(level, fire);
+    }
+
     /** Whether all fires were put out at that game time or later: an event of before then lights nothing more. Both sides. */
     public static boolean outSince(Level level, long time) {
         return PutOut.FIRES.since(level, time);

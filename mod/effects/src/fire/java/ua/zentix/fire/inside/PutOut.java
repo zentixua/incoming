@@ -32,6 +32,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Moment;
 import ua.zentix.base.api.WorkBudget;
 
@@ -76,13 +77,15 @@ public final class PutOut {
     private static final Supplier<AttachmentType<Long>> WRITTEN = ATTACHMENTS.register("fire_written", () -> AttachmentType.builder(() -> 0L).build());
     /** Of a chunk whose own fire is put out and still stands there, for the chunks round it are not ready. */
     private static final Supplier<AttachmentType<Boolean>> LEFT = ATTACHMENTS.register("fire_left", () -> AttachmentType.builder(() -> true).serialize(Codec.BOOL).build());
-    /** Chunks looked through in one unit of work; ticks between two looks at those that were not ready. */
-    private static final int CHUNKS = 16, EVERY = 10;
+    /** Chunks looked through in one unit of work: most are done by their palettes. */
+    private static final int CHUNKS = 4;
 
     private final ServerLevel level;
     private final List<Tally> asked = new ArrayList<>();
     private final LongArrayFIFOQueue search = new LongArrayFIFOQueue();
+    /** Chunks whose fires go as soon as they can be changed; those of them still to be looked at in this tick. */
     private final LongOpenHashSet waiting = new LongOpenHashSet();
+    private final LongArrayFIFOQueue turn = new LongArrayFIFOQueue();
     private long looked;
 
     private PutOut(ServerLevel level) {
@@ -139,6 +142,17 @@ public final class PutOut {
         return false;
     }
 
+    private boolean everlasting(BlockState under, BlockPos fire) {
+        return under.isFireSource(level, fire.below(), Direction.UP);
+    }
+
+    /** Whether this fire is still to go: it stands in a chunk that waits, or all chunks are being looked through. */
+    public static boolean goes(ServerLevel level, BlockPos at) {
+        if (!level.hasData(WORK)) return false;
+        PutOut w = level.getData(WORK);
+        return (!w.asked.isEmpty() || w.waiting.contains(ChunkPos.asLong(at))) && goes(level.getBlockState(at)) && !w.everlasting(level.getBlockState(at.below()), at);
+    }
+
     private List<BlockPos> fires(LevelChunk c) {
         List<BlockPos> all = new ArrayList<>();
         LevelChunkSection[] sections = c.getSections();
@@ -148,8 +162,8 @@ public final class PutOut {
             BlockPos corner = new BlockPos(c.getPos().getMinBlockX(), c.getSectionYFromSectionIndex(i) << 4, c.getPos().getMinBlockZ());
             for (int k = 0; k < 4096; k++) {
                 if (!goes(s.getBlockState(k & 15, k >> 8, k >> 4 & 15))) continue;
-                BlockPos at = corner.offset(k & 15, k >> 8, k >> 4 & 15), under = at.below();
-                if (!c.getBlockState(under).isFireSource(level, under, Direction.UP)) all.add(at);
+                BlockPos at = corner.offset(k & 15, k >> 8, k >> 4 & 15);
+                if (!everlasting(c.getBlockState(at.below()), at)) all.add(at);
             }
         }
         return all;
@@ -157,6 +171,9 @@ public final class PutOut {
 
     /** Null: the chunk is not in memory. */
     private @Nullable LevelChunk inMemory(long at) {
+        // also a chunk of a craft, whose holder has no more than this answer
+        LevelChunk now = level.getChunkSource().getChunkNow(ChunkPos.getX(at), ChunkPos.getZ(at));
+        if (now != null) return now;
         ChunkMap map = level.getChunkSource().chunkMap;
         ChunkHolder h = map.getVisibleChunkIfPresent(at);
         if (h == null) h = map.pendingUnloads.get(at);
@@ -170,10 +187,16 @@ public final class PutOut {
             waiting.remove(at);
             return 0;
         }
-        List<BlockPos> fires = burns(c) ? fires(c) : List.of();
-        if (!fires.isEmpty() && !ready(c.getPos())) {
+        boolean ready = ready(c.getPos());
+        // looked through before, and it still cannot be changed
+        if (!ready && c.hasData(LEFT)) {
             waiting.add(at);
-            if (!c.hasData(LEFT)) c.setData(LEFT, true);
+            return 0;
+        }
+        List<BlockPos> fires = burns(c) ? fires(c) : List.of();
+        if (!fires.isEmpty() && !ready) {
+            waiting.add(at);
+            c.setData(LEFT, true);
             return 0;
         }
         for (BlockPos p : fires) level.removeBlock(p, false);
@@ -182,8 +205,9 @@ public final class PutOut {
         return fires.size();
     }
 
-    /** Neighbours answer a change: they must be in memory too. */
+    /** Neighbours answer a change: they must be in memory too. Round the blocks of a craft there are none, and Sable answers for them. */
     private boolean ready(ChunkPos p) {
+        if (Craft.inPlotGrid(level, p)) return true;
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (level.getChunkSource().getChunkNow(p.x + x, p.z + z) == null) return false;
         return true;
     }
@@ -225,11 +249,15 @@ public final class PutOut {
             done.forEach(Tally::part);
             return false;
         }
-        long now = level.getGameTime();
-        if (waiting.isEmpty() || now - looked < EVERY && now >= looked) return false;
-        looked = now;
-        for (long at : waiting.toLongArray()) look(at);
-        return false;
+        if (turn.isEmpty()) {
+            long now = level.getGameTime();
+            if (now == looked) return false;
+            looked = now;
+            waiting.forEach(turn::enqueue);
+            if (turn.isEmpty()) return false;
+        }
+        look(turn.dequeueLong());
+        return !turn.isEmpty();
     }
 
     /** What is asked is done before the world is saved for the last time. */

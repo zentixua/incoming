@@ -29,6 +29,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.common.NeoForge;
@@ -37,6 +38,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
+import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Heat;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
@@ -440,6 +442,52 @@ public final class FireGameTests {
             here.hold(false);
             away.hold(false);
         }).thenSucceed();
+    }
+
+    /** A wall that breaks off while the word is still on its way takes no flame along. */
+    @GameTest(template = "pad", batch = "fires_put_out_falling", timeoutTicks = 400)
+    public static void whatFallsMeanwhileIsPutOutToo(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos from = t.absolutePos(new BlockPos(1, 4, 1)), to = t.absolutePos(new BlockPos(3, 2, 3));
+        Cause cause = cause(true);
+        level.setBlockAndUpdate(from, Blocks.OAK_LOG.defaultBlockState());
+        t.startSequence().thenIdle(2).thenExecute(() -> {
+            Fires.light(level, from, cause);
+            Fires.out(level.getServer());
+            t.assertTrue(Fires.burns(level, from), "it is out before a step was made: the test sees nothing");
+            Fires.moved(level, from, null, 1, cause);
+            level.setBlockAndUpdate(from, Blocks.AIR.defaultBlockState());
+        }).thenIdle(20).thenExecute(() -> {
+            level.setBlockAndUpdate(to, Blocks.OAK_LOG.defaultBlockState());
+            Fires.moved(level, from, to, 1, cause);
+            t.assertTrue(!Fires.burns(level, to), "it lands burning");
+        }).thenIdle(100).thenExecute(() -> t.assertTrue(!Fires.burns(level, to), "it lights again")).thenSucceed();
+    }
+
+    /** The game's fire on a craft burns by the game, and goes with the others. Without Sable there is nothing to see. */
+    @GameTest(template = "pad", batch = "fires_put_out_craft", timeoutTicks = 2400)
+    public static void fireOnACraftIsPutOut(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        if (!ModList.get().isLoaded("sable")) {
+            t.succeed();
+            return;
+        }
+        BlockPos c = t.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos[] fire = {null};
+        t.startSequence().thenWaitUntil(() -> t.assertTrue(level.isPositionEntityTicking(c), "the place is loading")).thenExecute(() -> {
+            for (BlockPos p : BlockPos.betweenClosed(c, c.offset(2, 0, 2))) level.setBlockAndUpdate(p, Blocks.OAK_PLANKS.defaultBlockState());
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level),
+                    "sable assemble area %d %d %d %d %d %d".formatted(c.getX(), c.getY(), c.getZ(), c.getX() + 2, c.getY(), c.getZ() + 2));
+        }).thenWaitUntil(() -> {
+            var plot = Craft.plotBlocksAt(level, Vec3.atCenterOf(c.offset(1, 0, 1)));
+            t.assertTrue(!plot.isEmpty() && level.getBlockState(plot.getFirst()).is(Blocks.OAK_PLANKS), "no craft yet");
+            fire[0] = plot.getFirst().above();
+        }).thenExecute(() -> {
+            level.setBlock(fire[0], Blocks.FIRE.defaultBlockState(), 2);
+            t.assertTrue(level.getBlockState(fire[0]).is(Blocks.FIRE), "no fire on the craft");
+            Fires.out(level.getServer());
+        }).thenIdle(5).thenExecute(() -> t.assertTrue(level.getBlockState(fire[0]).isAir() && level.getBlockState(fire[0].below()).is(Blocks.OAK_PLANKS), "the craft burns on")).thenSucceed();
     }
 
     @GameTest(template = "pad", batch = "fires_hurried")
