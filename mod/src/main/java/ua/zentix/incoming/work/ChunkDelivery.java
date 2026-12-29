@@ -16,11 +16,13 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.compat.DhUpdates;
+import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.CameraLink;
@@ -112,15 +114,23 @@ public final class ChunkDelivery {
     /** Whole chunks per viewer and tick in force ({@link #PER_TICK}, late ones twice that; GameTests set less). */
     private static int perTick = PER_TICK;
 
+    /** Ticks after a login by which a client with a far picture has said so, on a slow line too (est.). */
+    private static final int SAYS_WITHIN = 1200;
+
     /** Chunks waiting to go to their viewers whole (world attachment, never saved). */
     private final Long2ObjectOpenHashMap<PendingWhole> wholeWaiting = new Long2ObjectOpenHashMap<>();
     /** Fenced revisions ready to send, in the order their light completed (server thread). */
     private final ArrayDeque<Ready> ready = new ArrayDeque<>();
 
     /** Chunks that went to the others while a player's line was full ({@link ChunkLine}), by player. */
-    private final Map<UUID, LongLinkedOpenHashSet> owed = new HashMap<>();
+    private final Map<UUID, Debt> owed = new HashMap<>();
+    /** What was owed to players who left the server: their far pictures still show it as it was ({@link #settleAway}). */
+    private final Map<UUID, LongLinkedOpenHashSet> away = new HashMap<>();
     /** Lines that carry chunks of this tick. */
     private final Map<ServerPlayer, ChunkLine> using = new HashMap<>();
+
+    /** The chunks a player is owed, over the connection that was too slow for them (it stays the same through a respawn, not through a new login). */
+    private record Debt(ServerGamePacketListenerImpl connection, LongLinkedOpenHashSet chunks) {}
 
     /** A fenced revision of a pending delivery. */
     private record Ready(long key, long revision) {}
@@ -243,6 +253,7 @@ public final class ChunkDelivery {
      * and what has waited {@link #UNSEEN_LIMIT} ticks goes as those in view do.
      */
     private void sendReady(ServerLevel level) {
+        if (!away.isEmpty()) settleAway(level);
         if (ready.isEmpty() && owed.isEmpty()) return;
         Object2IntOpenHashMap<ServerPlayer> spent = new Object2IntOpenHashMap<>();
         sendOwed(level, spent);
@@ -254,15 +265,16 @@ public final class ChunkDelivery {
 
     /**
      * What a slow line had no room for, as the chunk is now, the nearest first. A slow player's debt is no one else's: it takes nothing from the others' budget, and they get the
-     * chunk in time. Who has left the chunk behind gets it into their far picture: {@code VoxyLods} passed them over while they held it.
+     * chunk in time. Who has left the chunk behind gets it into their far picture: {@link VoxyLods} passed them over while they held it.
      */
     private void sendOwed(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent) {
         Long2ObjectOpenHashMap<ClientboundLevelChunkWithLightPacket> made = new Long2ObjectOpenHashMap<>();
-        for (Iterator<Map.Entry<UUID, LongLinkedOpenHashSet>> it = owed.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<UUID, LongLinkedOpenHashSet> debt = it.next();
-            LongLinkedOpenHashSet chunks = debt.getValue();
+        for (Iterator<Map.Entry<UUID, Debt>> it = owed.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Debt> debt = it.next();
+            LongLinkedOpenHashSet chunks = debt.getValue().chunks();
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(debt.getKey());
-            if (p == null) {
+            if (p == null || p.connection != debt.getValue().connection()) {
+                away.computeIfAbsent(debt.getKey(), id -> new LongLinkedOpenHashSet()).addAll(chunks);
                 it.remove();
                 continue;
             }
@@ -289,8 +301,29 @@ public final class ChunkDelivery {
                     owedChunks++;
                 }
             }
-            if (line != null) line.owes(here && !chunks.isEmpty());
             if (chunks.isEmpty()) it.remove();
+            // by the world they are in: another one's debt must not say for it that nothing waits
+            if (line != null) line.owes(get(p.serverLevel()).owed.containsKey(p.getUUID()));
+        }
+    }
+
+    /**
+     * Who logs in again gets from the game what stands round them, as it is; what they left with and do not see now goes into their far picture, once the client has said
+     * that it has one ({@link VoxyLods#shows}: some ticks after the login). As any change, not to who is farther than a far picture reaches.
+     */
+    private void settleAway(ServerLevel level) {
+        for (Iterator<Map.Entry<UUID, LongLinkedOpenHashSet>> it = away.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, LongLinkedOpenHashSet> left = it.next();
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(left.getKey());
+            if (p == null || p.level() != level) continue;
+            boolean shows = VoxyLods.shows(p);
+            if (!shows && p.tickCount < SAYS_WITHIN) continue;
+            it.remove();
+            if (!shows) continue;
+            for (LongIterator c = left.getValue().iterator(); c.hasNext(); ) {
+                long key = c.nextLong();
+                if (!p.getChunkTrackingView().contains(ChunkPos.getX(key), ChunkPos.getZ(key))) DhUpdates.mark(level, new ChunkPos(key), level.getGameTime());
+            }
         }
     }
 
@@ -364,13 +397,13 @@ public final class ChunkDelivery {
             ClientboundLevelChunkWithLightPacket packet = null;
             for (ServerPlayer p : viewers) {
                 ChunkLine line = ChunkLine.of(p);
-                LongLinkedOpenHashSet debt = owed.get(p.getUUID());
+                Debt debt = owed.get(p.getUUID());
                 if (line != null && (debt != null || !free(p, line))) {
                     if (debt == null) {
-                        owed.put(p.getUUID(), debt = new LongLinkedOpenHashSet());
+                        owed.put(p.getUUID(), debt = new Debt(p.connection, new LongLinkedOpenHashSet()));
                         line.owes(true);
                     }
-                    debt.add(r.key());
+                    debt.chunks().add(r.key());
                     continue;
                 }
                 if (packet == null) packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
@@ -464,7 +497,7 @@ public final class ChunkDelivery {
         long[] hidden = standing(level, p, packet.hidden().stream().mapToLong(Long::longValue).toArray()), lost = standing(level, p, packet.lost().stream().mapToLong(Long::longValue).toArray());
         if (hidden.length + lost.length == 0) return;
         PacketDistributor.sendToPlayer(p, new S2C.ChunksStand(java.util.stream.LongStream.concat(java.util.Arrays.stream(hidden), java.util.Arrays.stream(lost)).limit(C2S.ChunksAsked.MAX).toArray()));
-        if (lost.length > 0) get(level).owed.computeIfAbsent(p.getUUID(), k -> new LongLinkedOpenHashSet()).addAll(new LongArrayList(lost));
+        if (lost.length > 0) get(level).owed.computeIfAbsent(p.getUUID(), k -> new Debt(p.connection, new LongLinkedOpenHashSet())).chunks().addAll(new LongArrayList(lost));
     }
 
     /** GameTest only: the client asks for this chunk anew. */
@@ -475,9 +508,9 @@ public final class ChunkDelivery {
     /** Those of which the player has got the last word: no ruins are to be written, nothing waits for its light, for the others' budget or for the player's line. */
     public static long[] standing(ServerLevel level, ServerPlayer p, long[] chunks) {
         ChunkDelivery world = get(level);
-        LongLinkedOpenHashSet debt = world.owed.get(p.getUUID());
+        Debt debt = world.owed.get(p.getUUID());
         NuclearWorld nuclear = NuclearWorld.get(level);
-        return java.util.Arrays.stream(chunks).filter(c -> p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)) && !world.wholeWaiting.containsKey(c) && (debt == null || !debt.contains(c))
+        return java.util.Arrays.stream(chunks).filter(c -> p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)) && !world.wholeWaiting.containsKey(c) && (debt == null || !debt.chunks().contains(c))
                 && !p.connection.chunkSender.isPending(c) && !nuclear.ruinsComing(c)).toArray();
     }
 

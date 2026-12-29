@@ -7,10 +7,10 @@ import org.jetbrains.annotations.Nullable;
  * What a person standing there would have is in every style: CINEMA adds the devices of film, SOFT spares the eyes and the ears. The strike itself is the same in all.
  */
 public enum Atmosphere {
-    CINEMA(new Row(true, true, true, true, Length.LONG, Length.LONG, 1.0, 1.0, 1.0, true)),
-    LIFE(new Row(false, false, false, false, Length.SHORT, Length.SHORT, 1.0, 1.0, 1.0, true)),
-    /** No white screen, no blurred one, no blocked or ringing ears, hardly a shake, no hand and no lids. */
-    SOFT(new Row(false, false, false, false, Length.OFF, Length.OFF, 0.0, 0.15, 0.0, false)),
+    CINEMA(new Row(true, true, true, true, Length.LONG, Length.LONG, 1.0, 1.0, 1.0, true, true)),
+    LIFE(new Row(false, false, false, false, Length.SHORT, Length.SHORT, 1.0, 1.0, 1.0, true, true)),
+    /** No white screen, no blurred one, no blocked or ringing ears, hardly a shake, no hand and no lids, no frightened voices. */
+    SOFT(new Row(false, false, false, false, Length.OFF, Length.OFF, 0.0, 0.15, 0.0, false, false)),
     CUSTOM(null);
 
     /** How long a gesture of the body lasts: a reflex, or until the ball is revealed ({@code client/nuclear/moment/SceneClock}). */
@@ -22,7 +22,7 @@ public enum Atmosphere {
     }
 
     record Row(boolean flashStrike, boolean flashDeafness, boolean mushroomRoar, boolean wideHaze, Length flashHand, Length flashEyes, double flash, double cameraShake,
-               double screenEffects, boolean nukeTinnitus) {}
+               double screenEffects, boolean nukeTinnitus, boolean mobFlashVoices) {}
 
     @Nullable
     final Row row;

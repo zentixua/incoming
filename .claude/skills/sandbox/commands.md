@@ -91,7 +91,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `flown=1|0`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes
@@ -104,6 +104,11 @@ deferred). Same blocks break in the same wind each run: threshold scatter (`Bloc
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
+
+## Mobs under a flash: `fright <village|one|kinds|poses> <kt> [m] [site]`
+A real burst `m` north (default 2500) of a plains village with villagers in its streets, one villager before a house, one of each kind, or four
+that stand still (front, side, back) for the pose. The second 0 is the flash. A new site number each time: the ruins stay. Without one a village stands
+at 6, where a street runs to the ball; the whole take from it, 6 s past the wave: `cam 4.24 1.7 45 2.0 -42`, `film street 24 -3 19`, `fright village 15 3000`.
 
 ## Flash fixture: `nuke <kt> camera open|sealed|window|torch`
 An isolated client flash fixture with a detonation-relative clock and visible HUD. 1000 kt: 4550 m, HOB 2400 m; other

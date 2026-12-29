@@ -17,6 +17,29 @@ class InterceptorTrackTest {
                 new Vec3(0, 0, -14), 180, 0, 0, FlightPhase.CRUISE.ordinal(), age, new Vec3(0, 150, -10000), Float.NaN, ended);
     }
 
+    /** It bursts soon after the client lost its entity, while drawn behind its packets, or with the entity still there: the smoke ends at the burst. */
+    @Test
+    void itEndsAtTheBurstThoughDrawnBehind() {
+        for (int after : new int[]{0, 1, 4, 12, 20, 40}) {
+            FlightTrack t = FlightTrack.interceptor(UUID.randomUUID());
+            Vec3 v = new Vec3(0, 0, -14);
+            // the entity three ticks behind the server
+            for (int n = 30; n < 100; n++) t.drawn(n, new Vec3(0, 150, -(n - 2) * 14), v, 180, 0, 0, FlightPhase.CRUISE.ordinal(), n, new Vec3(0, 150, -10000));
+            for (int n = 100; n < 100 + after; n += 4) t.record(n - 1, sample(t.id, n, false));
+            int end = 100 + after;
+            FlightTracks.interceptorForTest(t);
+            try {
+                FlightTracks.receive(sample(t.id, end, true), end - 1);
+            } finally {
+                FlightTracks.reset();
+            }
+            assertTrue(t.isDead());
+            double[] p = new double[3];
+            t.at(t.deathTick(), p);
+            assertEquals(-end * 14, p[2], 1e-6, "burst " + after + " ticks after");
+        }
+    }
+
     @Test
     void farSamKeepsItsIdentityAcrossPacketGapsAndEndsAtTheBurst() {
         UUID id = UUID.randomUUID();

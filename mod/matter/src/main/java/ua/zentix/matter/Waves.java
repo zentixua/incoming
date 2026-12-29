@@ -134,6 +134,19 @@ final class Waves {
     /** The next step asks for its own from the first. */
     void anew() { roomed = celled = 0; }
 
+    /** Tells {@code of} how far each has lifted dust by engine time {@code until}. */
+    void tell(Givers of, double until, MatterBlocks ground) {
+        for (Wave w : waves) {
+            double age = w.ageAt(until), reach = 0, top = 0; double[] r = w.law.r(), when = w.law.arrival();
+            for (int i = 0; i < r.length; i++) {
+                if (when[i] <= age) { reach = r[i]; top = Math.max(top, w.law.top()[i]); continue; }
+                if (i > 0) { reach = r[i - 1] + (r[i] - r[i - 1]) * Math.clamp((age - when[i - 1]) / (when[i] - when[i - 1]), 0, 1); top = Math.max(top, w.law.top()[i]); }
+                break;
+            }
+            of.front(w, w.x, ground.height(w.x, w.z), w.z, (float) reach, (float) top);
+        }
+    }
+
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
 

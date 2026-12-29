@@ -154,6 +154,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
@@ -296,6 +297,7 @@ public final class IncomingClient {
         RadarScope.tick();
         StrikesHud.tick();
         ClientNuclear.tick();
+        ua.zentix.incoming.client.nuclear.FrightPose.tick();
         BossBars.tick();
         ua.zentix.incoming.client.hud.StyleHint.tick(mc);
     }
@@ -319,6 +321,7 @@ public final class IncomingClient {
         Concussion.reset();
         Alerts.reset();
         ClientNuclear.rewound();
+        ua.zentix.incoming.client.nuclear.FrightPose.rewound();
         // conventional clouds and crater smoke at the new position's ages, from the last list read
         ClientStrikeClouds.rewound();
         ClientStall.reset();
@@ -405,6 +408,7 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
         MapPlayers.reset();
@@ -604,6 +608,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public void mobFright(S2C.MobFright p) {
+            ua.zentix.incoming.client.nuclear.FrightPose.told(p);
+        }
+
+        @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
             // the whole state anew (join, respawn, an operator's clear): chunks may have come and gone unseen, the server sends their ruins again
@@ -642,6 +651,12 @@ public final class IncomingClient {
         @Override
         public void flights(S2C.Flights p) {
             ClientFlights.update(p);
+        }
+
+        @Override
+        public Vec3 drawnFlight(java.util.UUID id) {
+            double[] at = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
         }
 
         @Override

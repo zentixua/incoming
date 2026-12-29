@@ -42,6 +42,7 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeDetonation.TYPE, S2C.NukeDetonation.CODEC, (p, ctx) -> ClientHooks.get().nukeDetonation(p));
         r.playToClient(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, (p, ctx) -> ClientHooks.get().nukeDebris(p));
         r.playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ClientHooks.get().nukeFlashMarks(p));
+        r.playToClient(S2C.MobFright.TYPE, S2C.MobFright.CODEC, (p, ctx) -> ClientHooks.get().mobFright(p));
         // Flashback recordings made with 3.14.0 to 3.15.x hold these two: registered and decoded, then dropped, so that
         // those recordings still play (replay.md). Nothing sends them.
         r.playToClient(S2C.NukeMaterialSources.TYPE, S2C.NukeMaterialSources.CODEC, (p, ctx) -> {});

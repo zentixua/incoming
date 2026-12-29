@@ -8,6 +8,7 @@ import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
+import ua.zentix.matter.source.Shape;
 import ua.zentix.matter.source.Unevenness;
 import ua.zentix.scene.Scene;
 import org.junit.jupiter.api.Tag;
@@ -67,6 +68,21 @@ class MatterSourceTest {
             path.add(new Jets.Nozzle(t, 90 * t * t, 1 + 90 * t * t, 0, -Math.sqrt(0.5), -Math.sqrt(0.5), 0, i < 18 ? 1 : 0.5));
         }
         return Jets.of(motor, path, g, 0, 0.4, seed);
+    }
+
+    /** What a standing motor blows lies along the run of its jet, never past the ground, and is as much as laid at the nozzle. */
+    @Test
+    void aStandingMotorsSmokeLiesAlongItsJet() {
+        Motor motor = new Motor("test", 1, 20, 20, 2300, 2800, 1.22, 0.024, 0.055, Smoke.SALTS, 0.02, 0.3, 0.02, 0.1, 4e6, 0.2);
+        List<Jets.Nozzle> path = List.of(new Jets.Nozzle(0, 0, 0, 0, 0, -1, 0, 1), new Jets.Nozzle(0.05, 0, 0, 0, 0, -1, 0, 1));
+        double[] soot = new double[3], low = new double[3], most = {0, 4, Double.MAX_VALUE};
+        for (int i = 0; i < 3; i++) {
+            var air = Jets.of(motor, path, Ground.STONE, -1e6, 0.4, 1, most[i]).emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC).toList();
+            for (var e : air) { soot[i] += e.total().soot(); low[i] = Math.min(low[i], e.shape(0).y() + Math.min(e.shape(0).ay(), 0)); }
+        }
+        assertEquals(soot[0], soot[1], 1e-9); assertEquals(soot[0], soot[2], 1e-9);
+        assertEquals(-4, low[1], 0.01, "down to the ground and not past it");
+        assertTrue(low[2] < -4, "free, it runs further: " + low[2]);
     }
 
     /** Walls a nuclear wave breaks give dust of the wave's own colour: pale as a crater's it stood over the houses as white cotton. */

@@ -55,13 +55,13 @@ middle's, metres (block = metre). In brackets, opacity of the middle. "0 s" is t
 
 | Trail, flight speed | Smoke, g/m | 0 s | 5 s | 15 s | 30 s | Life by day | Life on a calm night |
 |---|---|---|---|---|---|---|---|
-| Interceptor, boost, 150 m/s | 30 | 3.0 (1.00) | 8.6 (0.93) | 15 (0.72) | 23 (0.53) | 640 s | 1200 s |
-| Interceptor, sustain, 280 m/s | 3.2 | 1.2 (0.84) | 3.2 (0.44) | 6.7 (0.23) | 12 (0.13) | 141 s | 1135 s |
-| Tomahawk booster, 70 m/s | 49 | 2.8 (1.00) | 11 (0.97) | 19 (0.83) | 28 (0.66) | 1091 s | 1200 s |
-| Grad, any speed | 0.6 | 1.3 (0.65) | 3.8 (0.27) | 7.9 (0.14) | 14 (0.08) | 106 s | 1047 s |
-| ICBM, 165 m/s, ~0.8 km up | 624 | 16 (1.00) | 38 (1.00) | 66 (1.00) | 94 (1.00) | 1200 s | 1200 s |
-| ICBM, 500 m/s, 5 km up and higher | 206 | 14 (1.00) | 24 (1.00) | 39 (0.99) | 55 (0.94) | 1200 s | 1200 s |
-| Shahed booster, 30 m/s | 13 | 1.2 (1.00) | 6.1 (0.73) | 12 (0.46) | 19 (0.31) | 354 s | 1200 s |
+| Interceptor, boost, 150 m/s | 30 | 3.0 (1.00) | 11 (0.84) | 18 (0.64) | 26 (0.49) | 640 s | 1200 s |
+| Interceptor, sustain, 280 m/s | 3.2 | 1.2 (0.84) | 4.3 (0.34) | 7.8 (0.20) | 13 (0.12) | 140 s | 1200 s |
+| Tomahawk booster, 70 m/s | 49 | 2.8 (1.00) | 14 (0.92) | 22 (0.76) | 32 (0.61) | 1066 s | 1200 s |
+| Grad, any speed | 0.6 | 1.3 (0.65) | 5.3 (0.20) | 9.6 (0.12) | 16 (0.07) | 104 s | 1184 s |
+| ICBM, 165 m/s, ~0.8 km up | 624 | 16 (1.00) | 49 (1.00) | 78 (1.00) | 106 (0.99) | 1200 s | 1200 s |
+| ICBM, 500 m/s, 5 km up and higher | 206 | 14 (1.00) | 29 (1.00) | 45 (0.98) | 61 (0.92) | 1200 s | 1200 s |
+| Shahed booster, 30 m/s | 13 | 1.2 (1.00) | 8.3 (0.60) | 14 (0.40) | 21 (0.28) | 354 s | 1200 s |
 | B-2 at 12 km, 250 m/s, one engine, humidity 0.5 | ice | 1.6 (0.77) | 2.8 (0.54) | 5.5 (0.30) | 11 (0.17) | 53 s | 408 s |
 
 Life is the law's 2 % threshold: a trail is hard to notice long before it. 1200 s is the cap, not a physical end.
@@ -76,8 +76,8 @@ Life is the law's 2 % threshold: a trail is hard to notice long before it. 1200 
 | Burn | boost 1.5 s, then sustain to the end of a flight of up to 15 s (300 ticks), at a fifth of the flow; the sustain mode is marked not physical (`InterceptorSpec.java:183`) | 10–12 s for the 9M96E2, 5–8 s for the 9M96E [P1], a weak source: no maker's figure found |
 | Speed | from 16 m/s at ignition to 280 m/s | up to 1000 m/s (`InterceptorSpec.java:173`, citing Wikipedia) |
 | Width at the nozzle | 3.0 m boost, 1.2 m sustain | Patriot, the same class: ~1.9 m wide 2.7 m behind the nozzle, measured [F1, 10 s] |
-| Width at 5 / 15 / 30 s | 8.6 / 15 / 23 m boost; 3.2 / 6.7 / 12 m sustain | ~6 / 11 / 19 m (est.) |
-| Colour and density | white; opaque in boost; after 1.5 s it thins at once to 0.84 and is 0.44 after 5 s | white and opaque, sharp-edged, smooth right behind the missile and lumpy farther back [F1, 8 and 12 s] |
+| Width at 5 / 15 / 30 s | 11 / 18 / 26 m boost; 4.3 / 7.8 / 13 m sustain | ~6 / 11 / 19 m (est.) |
+| Colour and density | white; opaque in boost; after 1.5 s it thins at once to 0.84 and is 0.34 after 5 s | white and opaque, sharp-edged, smooth right behind the missile and lumpy farther back [F1, 8 and 12 s] |
 | Hangs | 141 s sustain, 640 s boost by day | at least ~19 s, still white and distinct when the shot ends [F2, 30–49 s; the film's speed is unknown]; minutes (est., same smoke as larger motors) |
 
 Not every real missile burns evenly. In [F2] a ship-launched missile (type not named) lays a thick trail that breaks off, then,
@@ -93,8 +93,8 @@ single-stage.
 | Burn | 6 ticks on the launcher, then 40 ticks (2 s) | 12 s at 26.7 kN [P2] |
 | Speed and length | 0 to 69 m/s over 68 blocks | to ~130 m/s over ~0.8 km (est.: that thrust on 1.58 t falling to 1.44 t, 0.7 g of weight along the path, no drag) |
 | Width at the nozzle | 2.8–3.1 m | ~2–3 m (est., between Patriot and Minuteman by motor size) |
-| Width at 5 / 15 / 30 s | 11 / 19 / 28 m | ~8 / 17 / 31 m (est.) |
-| Colour and density | white, opaque; 0.66 after 30 s | white and dense (est., as other solid boosters in [F1], [F3]); no trail footage of this booster could be opened |
+| Width at 5 / 15 / 30 s | 14 / 22 / 32 m | ~8 / 17 / 31 m (est.) |
+| Colour and density | white, opaque; 0.61 after 30 s | white and dense (est., as other solid boosters in [F1], [F3]); no trail footage of this booster could be opened |
 | Hangs | 1091 s by day | minutes (est.) |
 
 After separation neither leaves smoke.
@@ -107,8 +107,8 @@ After separation neither leaves smoke.
 | Burn | flame 2 s (40 ticks); smoke laid over 680 blocks (`strike/Article.java:152`), after the flame is out at game speed | sources differ: 2.0 s [P3], 1.88 s for the 9M22S [P4], 2.3–2.5 s for Serbian versions [P5] |
 | Speed | 80 m/s from 600 blocks (`docs/design/speeds-and-hearing.md`) | up to ~690 m/s [P3] |
 | Width at the nozzle | 1.3 m | 1.1–1.5 m, measured on a heat camera, so of the hot exhaust [F4, 50–52 s] |
-| Width at 5 / 15 / 30 s | 3.8 / 7.9 / 14 m | ~4 / 9 / 17 m (est.) |
-| Colour and density | near white when thin; **0.65 at birth, 0.27 after 5 s**, 0.14 after 15 s | "trailing white smoke", then a cloud "so dense it becomes hard to breathe" at the launcher [P6]; at night the trail near the launcher is a solid, lumpy, lit body [F4, 33–39 s] |
+| Width at 5 / 15 / 30 s | 5.3 / 9.6 / 15.6 m | ~4 / 9 / 17 m (est.) |
+| Colour and density | near white when thin; **0.65 at birth, 0.20 after 5 s**, 0.12 after 15 s | "trailing white smoke", then a cloud "so dense it becomes hard to breathe" at the launcher [P6]; at night the trail near the launcher is a solid, lumpy, lit body [F4, 33–39 s] |
 | Hangs | 106 s by day | tens of seconds (est.); a heat camera shows separate torn wisps [F4, 31 s], their age unknown |
 
 Of all our trails this one has the least smoke, and its amount is our own estimate (2 % of the propellant,
@@ -124,8 +124,8 @@ impulse and burn are [P3]'s.
 | Burn | 61 s, all of it drawn | 61 s (Fetter, cited at `WeaponSpec.java:1460`) |
 | Speed | real acceleration up to a cap of 500 m/s, ~23 km of path | ~1680 m/s at burnout (est., `WeaponSpec.java:1197`) |
 | Width at the nozzle | 14–16 m | ~4 m close behind the nozzle and ~7 m some 25 m behind it (est. ±30 %, measured by the stage's 1.68 m [P7]) [F3, 376 and 384 s] |
-| Width at 5 / 15 / 30 s | 38 / 66 / 94 m low, 24 / 39 / 55 m high | ~21 / 42 / 75 m low, ~17 / 32 / 55 m high (est.) |
-| Colour and density | white; low down opaque for over a minute, above 5 km 0.94 at 30 s and 0.82 at 60 s | white, opaque, sharp-edged; smooth-sided near the missile, lumpy farther back [F3, 392–430 s] |
+| Width at 5 / 15 / 30 s | 49 / 78 / 106 m low, 29 / 45 / 61 m high | ~21 / 42 / 75 m low, ~17 / 32 / 55 m high (est.) |
+| Colour and density | white; low down opaque for over a minute, above 5 km 0.92 at 30 s and 0.82 at 60 s | white, opaque, sharp-edged; smooth-sided near the missile, lumpy farther back [F3, 392–430 s] |
 | Hangs | 1200 s (cap), straight but for slow bends | up to half an hour in twilight [P8]; Shuttle and Titan IV trails were followed for up to 50 minutes [P9]; "twisting and drifting" [P10], a corkscrew in upper winds [P8] |
 
 ### Shahed-136 booster
@@ -136,8 +136,8 @@ impulse and burn are [P3]'s.
 | Burn | 8 ticks on the launcher, then 38 ticks (1.9 s) | 2–3 s [P11] |
 | Speed and length | 0 to 55 m/s over 51 blocks | ~35 m/s at the end, ~45 m (est., from `WeaponSpec.java:1053`) |
 | Width at the nozzle | 1.2 m | ~1 m (est., by motor size) |
-| Width at 5 / 15 / 30 s | 6.1 / 12 / 19 m | ~5 / 13 / 25 m (est.) |
-| Colour and density | white, opaque; 0.73 after 5 s, 0.31 after 30 s | not established: no source describes it, no footage could be measured |
+| Width at 5 / 15 / 30 s | 8.3 / 14 / 21 m | ~5 / 13 / 25 m (est.) |
+| Colour and density | white, opaque; 0.60 after 5 s, 0.28 after 30 s | not established: no source describes it, no footage could be measured |
 | Hangs | 354 s by day | under a minute or a few (est.: a small amount of smoke) |
 
 ### B-2
