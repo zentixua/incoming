@@ -136,6 +136,15 @@ class NearLitterTest {
         assertTrue(drawn > 4 * NearLitter.terminal(Fragments.Kind.CHUNK), "the drawn lump would fall many times faster: " + drawn);
     }
 
+    /** In the wind of a nuclear front a tuft is held up by the lift of crown pieces, not by the ground's own eddies: with those it would lie down in front of the player. */
+    @Test
+    void nuclearWindCarriesATuftPastThePlayer() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 100, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        double wind = d.blastWind(new net.minecraft.world.phys.Vec3(0, 65.6, 5500)), falls = NearLitter.terminal(Fragments.Kind.LEAF);
+        assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_MAX) / 2 < falls, "the ground's eddies: " + wind + " m/s against " + falls);
+        assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_EDGE) / 2 > 2 * falls, "crown pieces' lift");
+    }
+
     /** A nuclear front tears grass off round the player by the same law: nothing far away, from about 1 psi more and more, without a step. */
     @Test
     void nuclearFrontTearsByTheSameLaw() {

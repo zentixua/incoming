@@ -264,8 +264,10 @@ public final class NearLitter {
                         float size = c.kind == Fragments.Kind.LEAF ? CLUMP_MIN + (CLUMP_MAX - CLUMP_MIN) * rnd.nextFloat()
                                 : GRAIN_MIN + (GRAIN_MAX - GRAIN_MIN) * rnd.nextFloat();
                         // drawn larger, flies and settles as the law's real body
+                        // in a lasting wind the ground's own eddies would let it touch the turf within a tick and stay there: it is lofted as what is torn off
+                        // crowns is, and goes past the player (presentation)
                         if (Fragments.torn(level, c.torn, from0, c.kind, x + (rnd.nextDouble() - 0.5) * STEP, y, z + (rnd.nextDouble() - 0.5) * STEP,
-                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, crown)) born++;
+                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, crown || gust != null)) born++;
                     }
                 }
             }
