@@ -46,6 +46,7 @@ public final class StrikeLab {
             case "sunny" -> LabScenes.sunny(out, set);
             case "brink" -> LabScenes.brink(out, set);
             case "mirror" -> LabScenes.mirror(set);
+            case "unheard" -> LabScenes.unheard(set);
             case "hills" -> LabScenes.hills();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
