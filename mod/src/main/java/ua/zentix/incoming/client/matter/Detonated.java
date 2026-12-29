@@ -9,6 +9,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CloudModel;
+import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.source.MatterSource;
@@ -52,7 +53,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
     public Given give(Maker to, DoubleSupplier shown, DoubleUnaryOperator burns, BooleanSupplier wet) {
         double kt = d.yieldKt(), hob = d.hobMetres(), scale = d.scale(); boolean surface = d.surface();
         Matter.Event wave = to.make(NuclearHaze.wave(d, sea), at(), d.groundY(), d.seed(), false).wide().left(age -> NuclearHaze.left(d, wet.getAsBoolean(), age));
-        Matter.Event cloud = bodies(to.make(source(), at(), d.groundY(), d.seed(), true)).wide().glow(new Ball(d, cap, shown))
+        Matter.Event cloud = bodies(to.make(source(), at(), d.groundY(), d.seed(), true)).wide().glow(new Ball(d, cap, shown, false), new Ball(d, cap, shown, true))
                 .hot(age -> Mushroom.hot(age, kt, surface, scale, 1 / scale, cap))
                 .skin(age -> Mushroom.skin(MushroomModel.shape(Math.max(age / scale, .05), kt, hob, surface), kt, surface, cap.apply(age), earth == Ground.WATER));
         return new Given(wave, cloud, d.fires() ? to.make(NuclearHaze.fires(PallField.parcels(d), scale), at(), d.groundY(), d.seed(), false).wide().emitting(burns) : null);
@@ -81,8 +82,23 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
     /** How high above the ground it has mixed the air at an age, blocks. */
     public static double stirred(Detonation d, double age) { return Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age); }
 
-    /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
-    private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown) implements Matter.Glow {
+    /**
+     * What far smoke and dust lack of the ball's light beside the land there ({@link FlashLight#world}), as a light of its own over {@link Mushroom#shine}'s, whose numbers {@code out} is: the frame's exposure
+     * follows the land's light, and by the light of the skin alone, an eightieth of it at 4.5 s of 15 kt, dust stood dark blue by night over orange land. A light of its own because the cloud's own smoke must
+     * not have it: one light for both made the cap white. {@code light.csh} gives nothing near it to a core that has gone out (2), and a light half kept in is no wall's there; from 3 radii on it is whole.
+     */
+    static void beyond(MushroomModel.Shape s, double kt, boolean surface, double scale, double[] out) {
+        FlashLight.world(s, kt, surface, WORLD);
+        double wide = s.capR() * scale / out[3], leaves = 1 - out[7];
+        for (int c = 0; c < 3; c++) out[4 + c] = Math.max(WORLD[c] * wide * wide - out[4 + c] * leaves, 0) / (1 - KEPT);
+        out[7] = KEPT; out[8] = 2;
+    }
+
+    private static final double KEPT = .5;
+    private static final double[] WORLD = new double[4];
+
+    /** The light of a detonation's fire on its smoke, and what far smoke lacks of it ({@link #beyond}). */
+    private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown, boolean far) implements Matter.Glow {
         private static final double[] LIGHT = new double[9];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
         private static final double DARK = 1e-4;
@@ -93,7 +109,9 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
         public void at(double age, double[] out) {
             out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
             Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
-            if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            if (LIGHT[3] <= 0) return;
+            if (far) beyond(s, d.yieldKt(), d.surface(), d.scale(), LIGHT);
+            if (Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
             double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }
