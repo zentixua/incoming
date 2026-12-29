@@ -272,7 +272,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Client: server positions, one per tick ({@link ArrivalQueue}); server-tick packets arrive unevenly. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
-    /** Client: farther than this, blocks, from its path the far view did not draw this flight, or the server has moved it: it is shown where it came. */
+    /** Client: what the far view drew farther than this, blocks, from the nearest place the clock may start at is not made up, but jumped over: the server has moved it. */
     private static final double SEEN_OFF = 8;
     /** Client: from its path to where the far view drew it as it came, and its clock then ({@link #comeInFlight}). */
     private Vec3 cameOff = Vec3.ZERO;

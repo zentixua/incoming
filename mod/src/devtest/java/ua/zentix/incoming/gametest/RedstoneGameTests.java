@@ -298,6 +298,8 @@ public final class RedstoneGameTests {
                     level.setBlockAndUpdate(sat, level.getBlockState(sat).setValue(SamBlock.ALARM, true));
                     h.setBlock(at.south(), funnel("brass_funnel", Direction.SOUTH));
                     h.setBlock(at.north(), funnel("andesite_belt_funnel", null));
+                    // each is made to read the signal again
+                    level.updateNeighborsAt(sat, level.getBlockState(sat).getBlock());
                 })
                 // the funnel answers a signal a tick or two later
                 .thenExecuteFor(6, () -> h.assertBlockProperty(at, SamBlock.ALARM, true))

@@ -23,6 +23,7 @@ import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -186,7 +187,8 @@ public class SamBlock extends BaseEntityBlock {
 
     /** The block that asks this one for its signal in {@code direction} brings it missiles. */
     private static boolean feeds(BlockGetter level, BlockPos pos, Direction direction) {
-        return level.getBlockState(pos.relative(direction.getOpposite())).is(ModTags.LOADERS);
+        BlockState from = level.getBlockState(pos.relative(direction.getOpposite()));
+        return from.getBlock() instanceof HopperBlock || from.is(ModTags.LOADERS);
     }
 
     /**
