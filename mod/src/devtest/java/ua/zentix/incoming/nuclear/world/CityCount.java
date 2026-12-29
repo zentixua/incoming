@@ -117,7 +117,7 @@ final class CityCount {
 
     private static Cut cut(One o, Share.Grade g, Vec3 burst) {
         Cells c = cells(Math.floorMod(o.x, TILE_X), Math.floorMod(o.z, TILE_Z), Mth.floor(burst.x) + o.x * 16, Mth.floor(burst.y), Mth.floor(burst.z) + o.z * 16);
-        for (int i = 0; i < g.look(); i++) c = c.coarser();
+        c = c.at(g.look());
         c.far = o.far;
         c.flat = g.flat();
         return Cut.of(c, burst, 1 << g.grain());
@@ -181,7 +181,6 @@ final class CityCount {
                     now[0] = -STEP;
                 }
                 now[0] += STEP;
-                for (Sweep.Batch p : s.batches()) p.shown = now[0] > p.from() - .3;
                 return now[0];
             };
         }).join();

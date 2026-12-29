@@ -979,8 +979,7 @@ public final class WaveFalls {
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
                     Cut cut = shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
                         if (c == null) return null;
-                        Cells cells = c;
-                        for (int i = 0; i < g.look(); i++) cells = cells.coarser();
+                        Cells cells = c.at(g.look());
                         cells.far = lod;
                         cells.flat = g.flat();
                         return Cut.of(cells, burst, 1 << g.grain());
@@ -1129,7 +1128,9 @@ public final class WaveFalls {
 
     /** What a chunk nobody holds loses, from the far picture as it stands: read and cut as {@code grade} says. */
     private static @Nullable Cut far(ClientLevel level, Object voxy, S2C.RuinAhead p, Share.Grade grade, double away, Vec3 burst) {
-        int coarse = grade.look();
+        // one finer than it is to look, for the colours of what its cells stand for
+        boolean wide = grade.look() > 1;
+        int coarse = wide ? grade.look() - 1 : grade.look();
         Map<Integer, LevelChunkSection> then = new HashMap<>();
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (LodSections.Section s : LodSections.read(inflate(p.sections()), level.registryAccess().registryOrThrow(Registries.BIOME))) {
@@ -1184,6 +1185,11 @@ public final class WaveFalls {
         }
         if (coarse == 0) walls(c, ruins, null);
         ground(c, ruins);
+        if (wide) {
+            c = c.coarserAlike();
+            c.far = true;
+            c.flat = grade.flat();
+        }
         return Cut.of(c, burst, 1 << grade.grain());
     }
 
@@ -1219,7 +1225,9 @@ public final class WaveFalls {
         if (EVENTS.isEmpty() && lab == null) return;
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
         if (lab != null && labClock != null) {
-            lab.draw(labClock.getAsDouble(), e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
+            double now = labClock.getAsDouble();
+            for (Sweep.Batch b : lab.batches()) b.shown = now > b.from() - AHEAD;
+            lab.draw(now, e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
             drawn = lab.active > 0;
         }
         for (Event v : EVENTS.values()) {

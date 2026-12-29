@@ -18,6 +18,7 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.compat.VoxyLods;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -110,7 +111,7 @@ final class FarAhead {
 
     /** The chunk where the world has it, also one a player has just left: some rings round a view stay in memory, whole, for as long as the view does, and the disk may not know them yet. */
     static @Nullable LevelChunk standing(ServerLevel level, long chunk) {
-        return FarLods.inMemory(level, chunk);
+        return Terrain.inMemory(level, chunk);
     }
 
     /** The strike will not come as planned: the far picture gets the land as it stands. */

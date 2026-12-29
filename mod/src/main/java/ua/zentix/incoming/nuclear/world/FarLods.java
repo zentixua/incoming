@@ -701,13 +701,8 @@ public final class FarLods {
      * nobody processes it until loaded.
      */
     static boolean inWorld(ServerLevel level, long chunk) {
-        return inMemory(level, chunk) != null;
-    }
-
-    /** That chunk; null: it is not in the world. Loads nothing. */
-    static @Nullable LevelChunk inMemory(ServerLevel level, long chunk) {
         ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(chunk);
-        return holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk c ? c : null;
+        return holder != null && holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk;
     }
 
     /**

@@ -136,6 +136,41 @@ class FarCutTest {
         assertEquals(1, fronts);
     }
 
+    /** A box with an odd number of layers in larger cells: the air over its roof was dark, and the roof black. */
+    @Test
+    void aRoofIsLitInLargerCells() {
+        for (int high = 1; high < 12; high++) {
+            Cells c = new Cells(0, 64, 0, 16, high, 16, 1);
+            for (int j = -1; j <= high; j++) for (int k = -1; k <= 16; k++) for (int i = -1; i <= 16; i++) {
+                c.set(i, j, k, j >= 0 && j < high ? wall : air, 0, j == high ? 15 : 0);
+                if (j >= 0 && j < high && i >= 0 && k >= 0 && i < 16 && k < 16) c.take(i, j, k);
+            }
+            for (int size = 2; size <= 16; size *= 2) {
+                c = c.coarser();
+                assertEquals(15, c.light[c.at(0, c.ny, 0)] >> 4 & 15, high + " layers in cells of " + size);
+            }
+        }
+    }
+
+    /** A brick wall with white floors has the colour of both from afar, in light, not that of the block on top. */
+    @Test
+    void largerCellsHaveTheMeanColour() {
+        BlockState white = Blocks.WHITE_CONCRETE.defaultBlockState();
+        FarSides[] of = new FarSides[4 * 4 * 4];
+        FarSides pale = new FarSides(FarSides.sides(cube(0xFFD0D0D0), Kind.SOLID), true, false, false, 0, -1);
+        Cells c = new Cells(0, 64, 0, 2, 2, 2, 1);
+        for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) for (int i = 0; i < 2; i++) {
+            c.set(i, j, k, j == 1 ? white : wall, 0, 15);
+            c.take(i, j, k);
+            of[c.at(i, j, k)] = j == 1 ? pale : looks.get(wall);
+        }
+        Cells wide = c.coarser();
+        int[][] mean = Cut.means(c, wide, of, white(c));
+        int south = mean[3][wide.at(0, 0, 0)] >> 16 & 255, up = mean[1][wide.at(0, 0, 0)] >> 16 & 255;
+        assertEquals(FarSides.number((FarSides.light(0x99) + FarSides.light(0xD0)) / 2), south, 1);
+        assertEquals(0xD0, up, 1);
+    }
+
     /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
     @Test
     void everyOpenSideIsCovered() {

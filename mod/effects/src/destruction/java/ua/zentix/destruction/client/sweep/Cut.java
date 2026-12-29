@@ -576,19 +576,76 @@ public final class Cut {
         return mc.getBlockColors().getColor(s, biome == null ? mc.level : new OneBiome(biome, s, mc.level.getLightEngine()), pos, index);
     }
 
+    /** What of a room is seen through its window, of the light on the wall outside. */
+    private static final double ROOM = .25;
+
+    static int[][] means(Cells fine, Cells coarse) {
+        FarSides[] of = new FarSides[fine.states.length];
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int[] tints = new int[of.length];
+        for (int a = 0; a < of.length; a++) {
+            if (fine.states[a].isAir()) continue;
+            of[a] = FarSides.of(fine.states[a]);
+            int sz = fine.nx + 2, sy = sz * (fine.nz + 2);
+            if (of[a].tint >= 0 && fine.gone.get(a)) tints[a] = tint(fine, a, pos.set(fine.x + (a % sz - 1) * fine.size, fine.y + (a / sy - 1) * fine.size, fine.z + (a % sy / sz - 1) * fine.size), of[a].tint);
+        }
+        return means(fine, coarse, of, tints);
+    }
+
+    /** By side and cell of {@code coarse} the mean, in light, of what is seen of the eight finer ones in it from there: of each two one behind the other the first that is there. */
+    static int[][] means(Cells fine, Cells coarse, FarSides[] of, int[] tints) {
+        int[][] out = new int[6][coarse.states.length];
+        for (int d = 0; d < 6; d++) {
+            Direction side = Direction.from3DDataValue(d);
+            int axis = side.getAxis().ordinal(), first = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
+            int[] at = new int[3];
+            for (int j = 0; j < coarse.ny; j++) for (int k = 0; k < coarse.nz; k++) for (int i = 0; i < coarse.nx; i++) {
+                double[] sum = new double[3];
+                double seen = 0, open = 0;
+                for (int m = 0; m < 4; m++) for (int deep = 0; deep < 2; deep++) {
+                    at[axis] = deep == 0 ? first : 1 - first;
+                    at[axis == 0 ? 1 : 0] = m & 1;
+                    at[axis == 2 ? 1 : 2] = m >> 1;
+                    int x = i * 2 + at[0], y = j * 2 + at[1], z = k * 2 + at[2];
+                    if (x >= fine.nx || y >= fine.ny || z >= fine.nz) continue;
+                    int a = fine.at(x, y, z);
+                    FarSides.Side s = of[a] == null || !fine.gone.get(a) ? null : of[a].sides[d];
+                    if (s == null || s.alpha() <= 0) continue;
+                    int colour = fine.mean != null && fine.mean[d][a] != 0 ? fine.mean[d][a] : s.colour(tints[a]);
+                    double alpha = fine.mean != null ? 1 : Math.min(1, s.alpha());
+                    for (int c = 0; c < 3; c++) sum[c] += alpha * FarSides.light(colour >> 8 * c & 255);
+                    seen += alpha;
+                    open += 1 - alpha;
+                    break;
+                }
+                if (seen == 0) continue;
+                int colour = 0xFF000000;
+                for (int c = 0; c < 3; c++) colour |= (int) Math.round(FarSides.number(sum[c] / seen * (seen + ROOM * open) / (seen + open))) << 8 * c;
+                out[d][coarse.at(i, j, k)] = colour;
+            }
+        }
+        return out;
+    }
+
     /** All that two sides must have alike to be one. */
     private record Look(int colour, int id, int light, int dark, int piece, FarSides.Side side) {}
 
     /** In a {@link Look}: found only when all sides of it are known. */
     private static final int DIM = -2;
+    private static final int MEAN = 0x010203;
 
-    /** Light and dark corners of sides out of the open sky, as in a room: from cell to cell another number, and no two sides could be one. Where a block is a few pixels, those of a piece that look one way have their mean. */
+    /** Mean colours of larger cells ({@link Cells#mean}), of a piece's one side alike; and light and dark corners of sides out of the open sky, as in a room: from cell to cell another number, and no two sides could be one. Where a block is a few pixels, those of a piece that look one way have their mean. */
     private static final class Dim {
         private int n, block, sky;
         private double dark;
 
-        void add(int light, int corners) {
+        private final double[] colour = new double[3];
+        private int coloured;
+
+        void add(int light, int corners, int mean) {
             n++;
+            if (mean != 0) coloured++;
+            for (int c = 0; c < 3 && mean != 0; c++) colour[c] += FarSides.light(mean >> 8 * c & 255);
             block += light & 255;
             sky += light >> 8 & 255;
             for (int i = 0; i < 4; i++) dark += (corners >>> 8 * i & 255) / 4.;
@@ -596,7 +653,12 @@ public final class Cut {
 
         Look mean(Look of) {
             int d = (int) Math.round(dark / n);
-            return new Look(of.colour, of.id, Math.round((float) block / n) | Math.round((float) sky / n) << 8, d * 0x1010101, of.piece, of.side);
+            int rgb = of.colour & 0xFFFFFF;
+            if (coloured > 0) {
+                rgb = 0;
+                for (int c = 0; c < 3; c++) rgb |= (int) Math.round(FarSides.number(colour[c] / coloured)) << 8 * c;
+            }
+            return new Look(rgb | of.colour & 0xFF000000, of.id, Math.round((float) block / n) | Math.round((float) sky / n) << 8, d * 0x1010101, of.piece, of.side);
         }
     }
 
@@ -650,13 +712,14 @@ public final class Cut {
                         // the game darkens corners at any distance
                         if (!c.far) dark = corners(c, b, u, w);
                         if (f.sides[d ^ 1] != null && !seen(c, f, d ^ 1, a, back, p)) flags |= BOTH;
-                        else if (f.sides[d ^ 1] != null && !s.own()) {
+                        else if (f.sides[d ^ 1] != null && !s.own() && !f.sides[d ^ 1].own()) {
                             // a wall seen from both sides: of the two the one in the light is left, and stands for the other too
                             int here = c.light[b] >> 4 & 15, there = c.light[back] >> 4 & 15;
                             flags |= here > there || here == there && (d & 1) != 0 ? BACK : STANDS;
                         }
                         // glass is gone by then, and what was seen round it is a pixel wide
-                        if ((glass(c.states[a]) || glass(c.states[b]))) flags = flags & ~BACK | STANDS;
+                        if (glass(c.states[a])) flags = flags & ~BACK | STANDS;
+                        else if (glass(c.states[b]) && (flags & BACK) == 0) flags |= STANDS;
                     } else dark = corners(c, b, u, w);
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
@@ -664,15 +727,17 @@ public final class Cut {
                     // of glass this small the side towards the darker, a room, is seen by nobody: from outside its other side hides it, and through the house it is a sixteenth of what one sees
                     if (grain > 1 && (f.sheer || s.alpha() < WHOLE) && (c.light[b] >> 4 & 15) < (c.light[a - step] >> 4 & 15)) continue;
                 }
-                boolean sheer = f.sheer || s.alpha() < WHOLE;
-                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);
+                int mean = c.mean == null ? 0 : c.mean[d][a];
+                boolean sheer = mean == 0 && (f.sheer || s.alpha() < WHOLE);
+                if (mean != 0) dim = true;
+                Look as = new Look((mean != 0 ? MEAN : s.colour(tints[a])) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);
                 int id = known.getInt(as);
                 if (id == 0) {
                     looks.add(as);
                     dims.add(dim ? new Dim() : null);
                     known.put(as, id = looks.size());
                 }
-                if (dim) dims.get(id - 1).add(light + (c.far ? 0x808 : 0), dark);
+                if (dim) dims.get(id - 1).add(light + (c.far ? 0x808 : 0), dark, mean);
                 look[a] = id;
             }
             for (int i = 0; i < looks.size(); i++) if (dims.get(i) != null) looks.set(i, dims.get(i).mean(looks.get(i)));
