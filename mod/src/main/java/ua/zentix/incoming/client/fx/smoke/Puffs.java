@@ -71,6 +71,10 @@ public final class Puffs implements ThinSmoke.Source {
     private final int counted = generation;
 
     private final SiteAir air;
+    /** Where the thing that sheds this trail is drawn now, null: it sheds no more ({@link #from}). */
+    private java.util.function.Supplier<double[]> thing = () -> null;
+    /** A puff's matter comes in over this many seconds from its birth ({@link #rising}); 0: at once. */
+    private double rise;
     private final float dustR, dustG, dustB;
     private final long seed;
     private final List<Puff> puffs = new ArrayList<>();
@@ -115,6 +119,24 @@ public final class Puffs implements ThinSmoke.Source {
         this.seed = seed;
     }
 
+    /**
+     * The smoke of each puff comes in over {@code seconds}: a trail then grows out of the thing that sheds it, thinning toward it. A puff
+     * whole from its birth stands as a dense ball until the next one, and the trail behind it lengthens by whole bars.
+     */
+    public Puffs rising(double seconds) {
+        rise = seconds;
+        return this;
+    }
+
+    /**
+     * Trail 0 reaches the thing that sheds it, wherever the frame draws it ({@code x, y, z}, or null: it sheds no more), thinning to nothing there. Without it the trail's
+     * end stood still between two puffs and jumped with each. Its puffs come in ({@link #rising}).
+     */
+    public Puffs from(java.util.function.Supplier<double[]> thing) {
+        this.thing = thing;
+        return this;
+    }
+
     /** Thermal from buoyancy of {@code heat}, J, with initial {@code kelvin} temperature and radius at least {@code r0}. */
     static Thermal thermal(SiteAir air, double heat, double kelvin, double r0) {
         long kb = Math.round(Math.log(Math.max(heat, 1)) / Math.log(BIN)), kr = Math.round(Math.log(Math.max(r0, 0.05)) / Math.log(BIN));
@@ -146,9 +168,7 @@ public final class Puffs implements ThinSmoke.Source {
         double life = life(th, soot, dust);
         if (life <= 0) return;
         double[] last = chains.get(chain);
-        double along = last == null ? 0
-                : last[0] + Math.sqrt((x - last[1]) * (x - last[1]) + (y - last[2]) * (y - last[2]) + (z - last[3]) * (z - last[3]))
-                + CHAIN_FLOW * Math.max(0, seconds - last[4]);
+        double along = last == null ? 0 : along(last, x, y, z, seconds);
         chains.put(chain, new double[]{along, x, y, z, seconds});
         puffs.add(new Puff(x, y, z, seconds, until, th, soot, dust, life, along, chain));
         counted(1);
@@ -203,8 +223,24 @@ public final class Puffs implements ThinSmoke.Source {
         int was = puffs.size();
         puffs.removeIf(p -> now - p.born >= p.life || !Double.isNaN(p.until) && now >= p.until);
         counted(puffs.size() - was);
+        Puff head = head(now);
+        if (head != null) puffs.add(head);
         strips(now, out);
+        if (head != null) puffs.removeLast();
         return !puffs.isEmpty() || !closed;
+    }
+
+    /** The node of trail 0 at the thing itself, holding nothing yet ({@link #from}); null: none. */
+    private Puff head(double now) {
+        double[] at = closed ? null : thing.get(), last = chains.get(0);
+        if (at == null || last == null || puffs.isEmpty()) return null;
+        return new Puff(at[0], at[1], at[2], now, Double.NaN, puffs.getLast().thermal, 0, 0, 1, along(last, at[0], at[1], at[2], now), 0);
+    }
+
+    /** Place along its trail of a node at (x, y, z), born at {@code seconds}, after the newest one. */
+    private static double along(double[] last, double x, double y, double z, double seconds) {
+        return last[0] + Math.sqrt((x - last[1]) * (x - last[1]) + (y - last[2]) * (y - last[2]) + (z - last[3]) * (z - last[3]))
+                + CHAIN_FLOW * Math.max(0, seconds - last[4]);
     }
 
     /** A puff still dense at the lifetime limit fades over the final tenth of its life (like a blast cloud). */
@@ -212,10 +248,11 @@ public final class Puffs implements ThinSmoke.Source {
         return p.life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (p.life - t) / (0.1 * p.life));
     }
 
-    /** A trail puff's matter share at age t: {@link #fade}, and its last {@link #END_FADE} of life fading to nothing. */
-    private static double trailFade(Puff p, double t) {
+    /** A trail puff's matter share at age t: {@link #fade}, its last {@link #END_FADE} of life fading to nothing, and its coming in ({@link #rising}). */
+    private double trailFade(Puff p, double t) {
         double x = Math.clamp((p.life - t) / (END_FADE * p.life), 0, 1);
-        return fade(p, t) * x * x * (3 - 2 * x);
+        double in = rise > 0 ? Math.min(t / rise, 1) : 1;
+        return fade(p, t) * x * x * (3 - 2 * x) * in * in * (3 - 2 * in);
     }
 
     /**
@@ -288,6 +325,8 @@ public final class Puffs implements ThinSmoke.Source {
             double sg = sigma(i);
             double share = axis[i];
             if (behind[i] < 0 && j < 0) {
+                // the first of a trail still coming in: its matter is the beginning of a piece, not a ball
+                if (now - p.born < rise) continue;
                 // a lone puff: two upright ends through its centre
                 double l = at[7 * i + 5] / share, d = at[7 * i + 6] / share;
                 cap(out, p, i, 0, 1, 0, sg, l, d, now, true);

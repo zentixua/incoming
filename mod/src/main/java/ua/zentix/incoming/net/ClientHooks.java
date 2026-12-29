@@ -53,6 +53,8 @@ public interface ClientHooks {
 
     default void nukeFlashMarks(S2C.NukeFlashMarks p) {}
 
+    default void mobFright(S2C.MobFright p) {}
+
     default void nukeSync(S2C.NukeSync p) {}
 
     default void nukeClock(S2C.NukeClock p) {}
@@ -85,6 +87,7 @@ public interface ClientHooks {
     /** Chunk into Voxy LOD; network thread. */
     default void voxyChunk(S2C.VoxyChunk p) {}
 
+    default void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
     default void lodBatchFinished(S2C.LodBatchFinished p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
 
     ClientHooks NONE = new ClientHooks() {};

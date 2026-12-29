@@ -6,6 +6,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -102,6 +103,20 @@ final class LssColumns {
         boolean empty();
 
         BlockState block(int x, int y, int z);
+
+        static Section of(LevelChunkSection section) {
+            return new Section() {
+                @Override
+                public boolean empty() {
+                    return section.hasOnlyAir();
+                }
+
+                @Override
+                public BlockState block(int x, int y, int z) {
+                    return section.getBlockState(x, y, z);
+                }
+            };
+        }
     }
 
     /**
@@ -118,6 +133,25 @@ final class LssColumns {
             for (int x = 0; x < 16; x++) out[z * 16 + x] = column(sections, top, minY, x, z);
         }
         return out;
+    }
+
+    /**
+     * The chunk's columns after the strike changed it: {@code sections} from {@code minSection} up are its blocks now, {@code was} what was known of it. A copy leaves out
+     * the sections under the lowest one changed ({@code LodSections.from}), so a column with nothing in those sent has its top below them: it is the one known before, or,
+     * where a taller one stood, the ground just under the lowest section sent, for the sky's light, which decides what is sent, ends there.
+     */
+    static int[] changed(int minSection, @Nullable Section[] sections, @Nullable int[] was) {
+        int[] now = summarize(minSection, sections);
+        if (was == null) return now;
+        int cut = minSection * 16;
+        for (int i = 0; i < FULL; i++) {
+            int old = at(was, i & 15, i >> 4);
+            if (!present(old)) continue;
+            if (!present(now[i])) now[i] = height(old) <= cut ? old : pack(cut, color(old), 0);
+            // the same top: how deep the water or the crown over it is, the copy may not show
+            else if (was.length == FULL && height(old) == height(now[i]) && color(old) == color(now[i])) now[i] = old;
+        }
+        return now;
     }
 
     /** Column (x, z) top-down from {@code top} (block index from the first section's bottom). */

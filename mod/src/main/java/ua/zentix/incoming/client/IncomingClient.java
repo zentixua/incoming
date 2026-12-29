@@ -155,6 +155,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.FlashSounds::music);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
@@ -162,6 +163,8 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::click);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShieldHand::draw);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeLids::glare);
+        // after the glare, which lies behind the arm
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeShieldHand::late);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeShieldPose::before);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.EyeShieldPose::after);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShields::pressed);
@@ -295,6 +298,7 @@ public final class IncomingClient {
         RadarScope.tick();
         StrikesHud.tick();
         ClientNuclear.tick();
+        ua.zentix.incoming.client.nuclear.FrightPose.tick();
         BossBars.tick();
         ua.zentix.incoming.client.hud.StyleHint.tick(mc);
     }
@@ -318,6 +322,7 @@ public final class IncomingClient {
         Concussion.reset();
         Alerts.reset();
         ClientNuclear.rewound();
+        ua.zentix.incoming.client.nuclear.FrightPose.rewound();
         // conventional clouds and crater smoke at the new position's ages, from the last list read
         ClientStrikeClouds.rewound();
         ClientStall.reset();
@@ -404,6 +409,7 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
         MapPlayers.reset();
@@ -603,6 +609,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public void mobFright(S2C.MobFright p) {
+            ua.zentix.incoming.client.nuclear.FrightPose.told(p);
+        }
+
+        @Override
         public void nukeSync(S2C.NukeSync p) {
             ClientNuclear.sync(p);
             // the whole state anew (join, respawn, an operator's clear): chunks may have come and gone unseen, the server sends their ruins again
@@ -697,6 +708,11 @@ public final class IncomingClient {
         @Override
         public void voxyChunk(S2C.VoxyChunk p) {
             VoxyIngest.accept(p);
+        }
+
+        @Override
+        public void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {
+            if (!Replay.active()) context.reply(new C2S.ChunksReceived(p.id()));
         }
 
         @Override

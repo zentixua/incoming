@@ -43,6 +43,8 @@ final class MomentTrace {
             }
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
+            // one recording for every flash: 1, 7, 13, 19 the main arm, 0, 6 the other, -1 any (EyeShields.answer)
+            case "take" -> ua.zentix.incoming.client.nuclear.EyeShields.pinned = Integer.parseInt(args.get(1));
             case "law" -> write(LAW, law(Double.parseDouble(args.get(1)), Double.parseDouble(args.get(2))), false);
             default -> {
                 IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);

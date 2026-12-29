@@ -43,7 +43,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
   beside the wave met, and each weight a take can be checked against; beside it `moment-sounds.txt`, every sound that holds a channel in that frame.
   `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment page|settings|all` opens the settings; `moment world`: the wave at the
-  default world's speed, not the real one; `moment music` starts the game's own music.
+  default world's speed, not the real one; `moment take <n>`: one recording of the arm for every flash; `moment music` starts the game's own music.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -105,6 +105,11 @@ deferred). Same blocks break in the same wind each run: threshold scatter (`Bloc
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
+
+## Mobs under a flash: `fright <village|one|kinds|poses> <kt> [m] [site]`
+A real burst `m` north (default 2500) of a plains village with villagers in its streets, one villager before a house, one of each kind, or four
+that stand still (front, side, back) for the pose. The second 0 is the flash. A new site number each time: the ruins stay. Without one a village stands
+at 6, where a street runs to the ball; the whole take from it, 6 s past the wave: `cam 4.24 1.7 45 2.0 -42`, `film street 24 -3 19`, `fright village 15 3000`.
 
 ## Flash fixture: `nuke <kt> camera open|sealed|window|torch`
 An isolated client flash fixture with a detonation-relative clock and visible HUD. 1000 kt: 4550 m, HOB 2400 m; other

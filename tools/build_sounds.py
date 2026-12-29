@@ -17,6 +17,8 @@
                                             retain other sounds.json events and credits
   uv run tools/build_sounds.py --relevel  → bring built motor and launch files (MOTOR) to MOTOR_LUFS
                                             (loudness changed, Freesound recordings unavailable)
+  uv run tools/build_sounds.py --resink  → let the built explosion files of MANY recordings sink after the hit
+                                            (sink() changed, Freesound recordings unavailable)
   uv run tools/build_sounds.py --measure  → write only source-sound spectra and loudness (SOURCES_AT) from built
                                             files to Spectra.java
   uv run tools/build_sounds.py --previews drone → no Freesound login (cloud): previews instead of originals
@@ -1002,6 +1004,44 @@ NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = -13.5, -13.5, -15.0, -10.0
 # (475780 left channel overloads on impact).
 BLASTS = [(251401, 0.0, 9.5, None), (165808, 2.1, 4.6, None), (811474, 5.1, 15.0, None), (125937, 10.0, 18.0, None),
           (866989, 181.0, 189.0, None), (475780, 0.1, 14.0, 1)]
+# The low hit's: (id, start, end, channel, speed)
+LOWS = [(475780, 0.1, 6.0, 1, 1.0), (82682, 6.9, 10.4, None, 0.6)]
+
+
+# Recordings of more than one charge: 475780 is 70 t of a mine going off row after row. Its lows are loudest 2 to 4 s after the hit
+# and hold level for four seconds, where one charge has a single wave tens of milliseconds long (Kinney-Graham: 250 kg at 260 m,
+# BlastMix.phase) and after it only what the land gives back, which sinks. The other five sink at the slowest 2.6-7 dB a second.
+MANY = {475780}
+SINK_DB_S = 4.0
+
+
+def sink(x):
+    """What comes after the hit sinks as it does behind a single charge: each octave along a line of SINK_DB_S from its level
+    in the hit, or lower. Only what stands above that line is taken down, and by its level over a second: the hit is untouched, the roll
+    stays uneven, so in its first seconds it may sink a little slower than the line."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    X, octave = np.fft.rfft(x), np.log2(np.maximum(f, 1e-3) / 31.5)
+    hop, top = int(0.05 * SR), int(np.log2(SR / 2 / 31.5))
+    second = np.ones(20) / 20
+
+    def smooth(v):
+        return np.convolve(np.pad(v, 10, mode="edge"), second, "same")[10:-10]
+
+    out = np.zeros(len(x))
+    for k in range(top + 1):
+        # neighbouring octaves cross over and add up to one; the lowest and the highest take what is beyond them
+        near = np.clip(octave - k, 0 if k == 0 else -1, 0 if k == top else 1)
+        band = np.fft.irfft(X * np.cos(near * np.pi / 2) ** 2, len(x))
+        n = len(x) // hop
+        e = 10 * np.log10(smooth(np.mean(band[:n * hop].reshape(n, hop) ** 2, axis=1)) + 1e-15)
+        t = np.arange(n) * hop / SR
+        first = e[t < 1]
+        line = first.max() - SINK_DB_S * np.maximum(0, t - t[np.argmax(first)])
+        down = smooth(np.minimum(0, line - e))
+        # the first quarter of a second is the hit
+        down *= np.clip((t - 0.25) / 0.25, 0, 1)
+        out += band * 10 ** (np.interp(np.arange(len(x)) / SR, t, down) / 20)
+    return out
 
 
 def level(sigs, lufs, meter=None):
@@ -1030,6 +1070,8 @@ def blasts():
         n[:len(shock)] += shock * 0.4 * np.max(np.abs(n)) / np.max(np.abs(shock))
         # blast.sub supplies near lows below 60 Hz; without them the near perspective has peak headroom for the impact
         near.append(master(fade(F(n, lo=60), 0, 0.5), NEAR_LUFS))
+        if fid in MANY:
+            x = sink(x)
         # mid distance (hundreds of meters): unchanged recording, impact and slope/house/forest echo
         mid.append(master(trim_tail(gate_hiss(x), -50, 0.6), MID_LUFS))
         # far (about a kilometer): same explosion through air, highs attenuated by ISO 9613-1
@@ -1041,9 +1083,11 @@ def blasts():
     # "underfoot": ground/air hit below 200 Hz from real large blasts (70 t in a quarry, rock blast in a quarry one
     # octave lower) plus synthesis: decaying 50 → 35 Hz tone and low rumble
     subs = []
-    for fid, a, b, ch, r in [(475780, 0.1, 6.0, 1, 1.0), (82682, 6.9, 10.4, None, 0.6)]:
+    for fid, a, b, ch, r in LOWS:
         x = src(fid, orig=True) if ch is None else src(fid, orig=True, stereo=True)[:, ch]
         s = F(speed(onset(cut(x, a, b), -30), r, "Sachs: low end of a larger-charge detonation (⚠ multiplier chosen by eye)"), lo=20, hi=200)
+        if fid in MANY:
+            s = sink(s)
         n = len(s)
         t = np.arange(n) / SR
         thump = np.sin(2 * np.pi * (50 * t - 3.75 * t * t)) * np.exp(-t / 0.4) * np.minimum(1, t / 0.002)
@@ -1182,9 +1226,7 @@ def rumble():
     tails = []
     for i in range(1, len(BLASTS) + 1):
         name = f"blast_far_{i}"
-        x, sr = sf.read(ogg(name), dtype="float64")
-        if sr != SR or x.ndim != 1:
-            sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
+        x = built(name)
         # tail after the attack: from the end of the 400 ms window starting at the loudest point (attack and its momentary-loudness window)
         a = int((np.argmax(env_db(x)) * 0.01 + 0.4) * SR)
         tails.append(x[a:])
@@ -1599,12 +1641,20 @@ ORDER = ["drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.en
          "nuke.strike", "nuke.hum", "nuke.roar", "nuke.burn", "nuke.thunder"]
 
 
+# Villagers frightened by a nuclear flash: the game's own files by reference, nothing is built or copied.
+VANILLA = {
+    "villager.gasp": [{"name": f"minecraft:mob/villager/{n}", "attenuation_distance": 24} for n in ("hit1", "hit2", "hit3", "hit4")],
+    "villager.cry": [{"name": f"minecraft:mob/villager/{n}", "attenuation_distance": 28}
+                     for n in ("hit1", "hit2", "hit3", "hit4", "no1", "no2", "no3")],
+    "villager.murmur": [{"name": f"minecraft:mob/villager/{n}"} for n in ("idle1", "idle2", "idle3", "haggle1", "haggle2", "haggle3")]}
+
+
 def write_json(old=None):
     """sounds.json from EVENTS; old is the previous sounds.json (--alone), supplying events from sections not built."""
     if old is None:
         assert set(ORDER) == set(EVENTS) - LIBRARY, set(ORDER) ^ (set(EVENTS) - LIBRARY)
     else:
-        assert set(ORDER) == (set(EVENTS) | set(old)) - LIBRARY, set(ORDER) ^ ((set(EVENTS) | set(old)) - LIBRARY)
+        assert set(ORDER) == (set(EVENTS) | set(old)) - LIBRARY - set(VANILLA), set(ORDER) ^ ((set(EVENTS) | set(old)) - LIBRARY - set(VANILLA))
     data = {}
     for ev in ORDER:
         if ev not in EVENTS:
@@ -1615,6 +1665,7 @@ def write_json(old=None):
         entry["sounds"] = [{"name": f"incoming:{f}", "preload": True} if ev in PRELOAD else {"name": f"incoming:{f}"}
                            for f in files]
         data[ev] = entry
+    data |= {ev: {"subtitle": f"subtitles.incoming.{ev}", "sounds": sounds} for ev, sounds in VANILLA.items()}
     with open(os.path.join(ASSETS, "sounds.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
@@ -1662,6 +1713,14 @@ def measure():
     write_spectra()
 
 
+def built(name):
+    """A built mono file."""
+    x, sr = sf.read(ogg(name), dtype="float64")
+    if sr != SR or x.ndim != 1:
+        sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
+    return x
+
+
 def relevel():
     """Bring MOTOR event files to MOTOR_LUFS using built files (without Freesound recordings): the same master() as
     during building, gain plus transparent peak limiter; loops use circular measurement (engine), one-shots linear
@@ -1671,13 +1730,22 @@ def relevel():
     for ev in sorted(MOTOR):
         for f in data[ev]["sounds"]:
             name = f["name"].split(":")[1]
-            x, sr = sf.read(ogg(name), dtype="float64")
-            if sr != SR or x.ndim != 1:
-                sys.exit(f"{name}: {sr} Hz, {x.ndim} ch., build requires {SR} Hz mono")
+            x = built(name)
             loop = ev not in {"launch.booster", "rocket.launch"}
             lufs = ROCKET_LAUNCH_LUFS if ev == "rocket.launch" else MOTOR_LUFS
             y = engine(x, lufs, name, steady=False) if loop else level([master(x, lufs)], lufs)[0]
             write(name, y)
+
+
+def resink():
+    """Let the built explosion files of MANY recordings sink (without Freesound recordings): the same sink() as during building.
+    The near perspective is not sunk in either: its own 10 dB a second (blasts) is enough."""
+    for i in (i for i, b in enumerate(BLASTS, 1) if b[0] in MANY):
+        for name, lufs in ((f"blast_mid_{i}", MID_LUFS), (f"blast_far_{i}", FAR_LUFS)):
+            write(name, level([master(trim_tail(sink(built(name)), -50, 0.8), lufs)], lufs)[0], level=0.2)
+    for i in (i for i, b in enumerate(LOWS, 1) if b[0] in MANY):
+        name = f"blast_sub_{i}"
+        write(name, level([master(sink(built(name)), SUB_DB, meter=low_level)], SUB_DB, low_level)[0], level=0.2)
 
 
 if __name__ == "__main__":
@@ -1690,6 +1758,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if args == ["--relevel"]:
         relevel()
+        sys.exit(0)
+    if args == ["--resink"]:
+        resink()
         sys.exit(0)
     PREVIEWS = "--previews" in args
     args = [a for a in args if a != "--previews"]

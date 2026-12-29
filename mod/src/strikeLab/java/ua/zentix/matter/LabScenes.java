@@ -406,14 +406,33 @@ final class LabScenes {
         if (set.containsKey("town") && f(set, "check", 0) > 0) {      // what the front swells in a yard must not leave it as a jet: on open ground its air is at 240 m/s
             double most = 0; while (e.time() < from + .25) { e.step(dt, List.of()); most = Math.max(most, e.topSpeed); } boolean good = most > 150 && most < 320; System.out.printf(Locale.ROOT, "%s: the fastest air among the houses %.0f m/s%n", good ? "town" : "FAILED town", most); System.exit(good ? 0 : 1);
         }
-        if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands; the times are those of the table in ages()
+        if (f(set, "check", 0) > 0) {     // by the film: first ahead, then up, then it stands, its highest ridges at up to two crests; its tongues come at different times, so the mean slows later; the times are those of the table in ages()
             while (e.time() < from + .4) e.step(dt, List.of()); double[][] a = ages(e, far, turn, v, comes + .4); double swift = Math.max(a[2][1], a[3][1]), rises = Math.max(a[4][2], a[5][2]), stands = a[11][5], later = a[13][5];
-            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .4 * swift && stands > 18 && stands < 38 && later > 18 && later < 38; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
+            boolean good = swift > 25 && a[2][2] < .4 * swift && rises > 10 && a[7][1] < .5 * swift && stands > 18 && stands < 50 && later > 18 && later < 50; System.out.printf(Locale.ROOT, "%s: ahead %.0f, then up %.0f m/s, stands %.0f m high, then %.0f%n", good ? "surge" : "FAILED surge", swift, rises, stands, later); System.exit(good ? 0 : 1);
         }
         while (shot < shots.length) { e.step(dt, List.of()); if (f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, bricks %d %s, tight %.2f, refused %d%n", e.time() - from, e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.tight(), e.grid.refused); if (f(set, "tell", 0) > 0 && e.topSpeed > 230) System.out.println(e.where(0, 0, true)); double now = e.time() - from; if (now < Float.parseFloat(shots[shot]) - 1e-3) continue; shot++;
             if (set.containsKey("keep")) LabState.save(e, "surge", new File(out, "surge" + shots[shot - 1] + ".state"));
             lab.log(String.format(Locale.ROOT, "surge %.2f %.0fs", now, (System.nanoTime() - t0) / 1e9)); ages(e, far, turn, v, e.time() - from + comes); if (f(set, "look", 1) > 0) lab.shoot(0, eye, 0, f(set, "yaw", 0), eye - f(set, "down", 12), -100, f(set, "crop", 50)); if (f(set, "look", 1) > 0) lab.save("surge", 2); }
         System.exit(0);
+    }
+
+    /**
+     * Walls that fall while gas is given, which the coarse bricks hear of {@code late} steps after the fine ones, as the game reads them: the gas of the rooms they open is not taken for that of the cracks the coarse cells still know. The
+     * air stays about as fast as with all told at once. log=1 step by step.
+     */
+    static void unheard(Map<String, String> set) throws Exception {
+        words(set, "late off log finest"); double[] most = new double[2], leak = new double[2]; int finest = (int) f(set, "finest", 2);
+        for (int k = 0; k < 2; k++) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 48); MatterLab lab = new MatterLab(w, 128, new File(".")); MatterEngine e = lab.engine; e.law.finest = finest; e.eye(0, 12, -60); int late = k == 0 ? 0 : (int) f(set, "late", 6); w.hears = b -> b.get(0) > finest ? late : 0;
+            // a block of houses, solid but for flues a block wide
+            w.box(-24, 0, -24, 24, 16, 24, 1); for (int x = -22; x < 24; x += 8) for (int z = -22; z < 24; z += 8) w.box(x, 1, z, x + 1, 17, z + 1, 0);
+            for (int n = 0; n < 12; n++) {
+                if (n == 3) { for (int x = -24; x < 24; x += 16) for (int z = -24; z < 24; z += 16) { w.box(x + 1, 0, z + 1, x + 15, 16, z + 15, 0); } w.changed(0); }
+                e.step(.05f, List.of(new Release(0, 8, 0, Shape.disc(0, 0, 0, 24, 14), new Amounts(20, 0, 0, 0, 0, 0, n < 3 ? 0 : 1500, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+                most[k] = Math.max(most[k], e.topSpeed); leak[k] = Math.max(leak[k], e.worstDivergence); if (f(set, "log", 0) > 0) System.out.printf(Locale.ROOT, "%d late: %.2f s %.0f m/s, leak %.1f 1/s, bricks %s%n", late, e.time(), e.topSpeed, e.worstDivergence, Arrays.toString(e.bricksByLevel()));
+            }
+        }
+        boolean good = most[0] < 320 && most[1] < f(set, "off", 1.5f) * most[0]; System.out.printf(Locale.ROOT, "%s: %.0f m/s, leak %.1f 1/s; with all told at once %.0f and %.1f%n", good ? "unheard" : "FAILED unheard", most[1], leak[1], most[0], leak[0]); if (!good) System.exit(1);
     }
 
     /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */

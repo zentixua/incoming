@@ -42,6 +42,7 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeDetonation.TYPE, S2C.NukeDetonation.CODEC, (p, ctx) -> ClientHooks.get().nukeDetonation(p));
         r.playToClient(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, (p, ctx) -> ClientHooks.get().nukeDebris(p));
         r.playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ClientHooks.get().nukeFlashMarks(p));
+        r.playToClient(S2C.MobFright.TYPE, S2C.MobFright.CODEC, (p, ctx) -> ClientHooks.get().mobFright(p));
         // Flashback recordings made with 3.14.0 to 3.15.x hold these two: registered and decoded, then dropped, so that
         // those recordings still play (replay.md). Nothing sends them.
         r.playToClient(S2C.NukeMaterialSources.TYPE, S2C.NukeMaterialSources.CODEC, (p, ctx) -> {});
@@ -85,6 +86,8 @@ public final class IncomingNetwork {
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.
         event.registrar(version()).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
                 .playToServer(C2S.LodBatchReceived.TYPE, C2S.LodBatchReceived.CODEC, ua.zentix.incoming.compat.VoxyLods::batchReceived)
+                .playToServer(C2S.ChunksReceived.TYPE, C2S.ChunksReceived.CODEC, ChunkLine::received)
+                .playToClient(S2C.ChunksSent.TYPE, S2C.ChunksSent.CODEC, (p, ctx) -> ClientHooks.get().chunksSent(p, ctx))
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
                 .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
                 .playToClient(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, (p, ctx) -> ClientHooks.get().ruinAhead(p))

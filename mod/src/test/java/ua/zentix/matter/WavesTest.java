@@ -22,6 +22,14 @@ class WavesTest {
         assertTrue(Matter.early(5, true, law.passes(4600))); assertFalse(Matter.early(5, true, law.passes(600))); assertTrue(Matter.early(3, true, law.passes(600))); assertFalse(Matter.early(3, false, 0));
     }
 
+    /** The bricks a throwing front asks for reach as high as the dust it is given in the shaders, or the ridges' tops are cut off. */
+    @Test
+    void roomReachesAsHighAsTheDust() throws Exception {
+        String text;
+        try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        assertTrue(text.contains("const float HEAPED = " + MatterEngine.HEAPED + ";")); assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
+    }
+
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
     @Test
     void aFrontThrowsAsFastAtAnyScaleAndInRain() {

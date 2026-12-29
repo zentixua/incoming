@@ -39,7 +39,7 @@ public final class EyeLids {
         float shut = (float) (NukeMoment.weights().eyesShut() * before(lead) * Math.min(1, 4 * IncomingConfig.CLIENT.flash.get()));
         if (shut <= .002f || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
         float x = lead == null || Double.isNaN(lead.x()) ? .5f : (float) Math.clamp(lead.x(), -.3, 1.3), y = lead == null || Double.isNaN(lead.y()) ? .4f : (float) Math.clamp(lead.y(), -.3, 1.3);
-        float glare = Math.max(.34f, EyeShieldHand.glare()), hot = hot(delta.getGameTimeDeltaPartialTick(false)), bright = Flash.calm() ? .4f : .4f + .6f * IncomingConfig.CLIENT.flash.get().floatValue();
+        float glare = Math.max(.34f, EyeShieldHand.glare()), hot = NukeFlash.hot(delta.getGameTimeDeltaPartialTick(false)), bright = Flash.calm() ? .4f : .4f + .6f * IncomingConfig.CLIENT.flash.get().floatValue();
         int w = g.guiWidth(), h = g.guiHeight();
         float wide = w / (float) Math.max(1, h);
         g.flush();
@@ -58,10 +58,15 @@ public final class EyeLids {
         RenderSystem.disableBlend();
     }
 
-    /** The flash's own white, and the glow it leaves: white, amber, then red (presentation: a film holds the white for seconds). */
-    private static float hot(float partial) {
-        float white = NukeFlash.whiteness(partial);
-        return Math.max(NukeFlash.cover(partial), .62f * white * white);
+    /**
+     * How white the light through the lids still is, 0..1: white, amber, then red (presentation: a film holds the white for seconds).
+     *
+     * @param x how many times brighter than the picture is set for the flash still is ({@code NukeFlash.overexposure}); its logarithm falls evenly, the light itself a hundredfold in
+     *          a few frames
+     */
+    static float hot(double x) {
+        double white = 1 - 1 / x;
+        return (float) (.62 * white * white + .38 * EyeShield.smooth(Math.log(x) / Math.log(100) / 1.25));
     }
 
     private static void put(BufferBuilder b, Matrix4f m, int i, int j, int w, int h, float shut, float ballX, float ballY, float wide, float glare, float hot, float bright) {

@@ -1,0 +1,6 @@
+flash_arm.bin: the motion of an arm raised against a nuclear flash, from motion capture.
+
+"100STYLE" - Ian Mason, Sebastian Starke, Taku Komura - CC BY 4.0
+https://doi.org/10.5281/zenodo.8127870 - https://creativecommons.org/licenses/by/4.0/
+Styles ShieldedRight and ShieldedLeft. Changed: cut to the raising and holding of the arm, smoothed, 30 frames a second, given as the eyes see it and
+turned before the middle of the view, scaled; of the body only its angles (tools/bake_flash_arm.py).

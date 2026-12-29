@@ -33,4 +33,19 @@ class EyeLidsTest {
         }
         assertTrue(EyeLids.colour(1, 1, 1)[1] > .85);
     }
+
+    /** White, amber, red without a step, however bright the flash was; white while the eye is far from used to it. */
+    @Test
+    void theLightThroughTheLidsCoolsEvenly() {
+        assertEquals(1, EyeLids.hot(1000), .01);
+        assertEquals(0, EyeLids.hot(1), 1e-6);
+        for (double peak : new double[]{10, 100, 300, 1000, 5000}) for (float near : new float[]{0, .5f, 1}) {
+            float[] before = EyeLids.colour(near, 1, EyeLids.hot(peak));
+            for (double t = 0; t < 2; t += 1 / 48.) {
+                float[] c = EyeLids.colour(near, 1, EyeLids.hot(NukeExposure.overexposure(peak, t)));
+                for (int i = 0; i < 3; i++) assertTrue(before[i] - c[i] < .09 && c[i] - before[i] < 1e-4, "from " + peak + " at " + t + ", colour " + i + ": " + before[i] + " to " + c[i]);
+                before = c;
+            }
+        }
+    }
 }

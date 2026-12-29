@@ -89,6 +89,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> GRID_HUM = register("grid.hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> GRID_SPARK = register("grid.spark");
 
+    // A villager frightened by a nuclear flash (client.nuclear.FrightVoices): the game's own villager files, named in sounds.json.
+    public static final DeferredHolder<SoundEvent, SoundEvent> VILLAGER_GASP = register("villager.gasp");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VILLAGER_CRY = register("villager.cry");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VILLAGER_MURMUR = register("villager.murmur");
+
     private ModSounds() {}
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {

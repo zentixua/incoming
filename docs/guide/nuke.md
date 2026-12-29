@@ -117,8 +117,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   Torches do not let the flash through rock. A fireball partly hidden by hills or trees lights you only by its visible
   part. Entering cover does not erase an acquired afterimage.
 - **Your arm comes up by itself.** When a bright flash is in front of you, your character shuts the eyes and shields them with an arm: for about a
-  second in the realistic style, until the fireball is revealed in the cinematic one; the players around you raise an arm too. It is the empty hand, the
-  off hand first or when both are full, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once.
+  second in the realistic style, until the fireball is revealed in the cinematic one. Then the arm sinks slowly and you look out from under it; the players around you raise an arm too. It is your main arm with
+  whatever it holds, now and then, or while you draw a bow, eat or block, the other one if its hand is empty, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once.
   The style or its own switches turn it off ([settings](settings.md)).
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
@@ -212,6 +212,15 @@ downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
 All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
+
+Villagers, wandering traders, witches, illagers and piglins who see the fireball stop and throw their arms before their faces.
+Some stand and stare at it for a few seconds.
+Then the villagers and traders run to the nearest house with a free place, sit low there until the wave has passed and come out one by
+one 20–40 seconds later; those with no house in reach run away from the fireball, as animals and most other mobs do.
+A villager or a trader who cannot get out of a pen, a pit or a market stall crouches there with its arms over its head until the wave.
+If there is time before the wave, one villager runs to the village bell and rings it until the wave comes, for some twenty seconds at most; villagers
+outdoors who do not see the fireball itself, and those who hear the bell, hide as well. Your own mobs (tamed, leashed or named) stay where they are. Cries are few and end soon.
+Server setting `nuclear.villagers_take_cover`, client settings **Mobs shield their eyes** and **Frightened voices**: each switches its part off.
 
 ![A dust wave approaches beneath the mushroom cloud at dusk](../media/blast-wave-dusk-hq.jpg)
 

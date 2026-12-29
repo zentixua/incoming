@@ -206,6 +206,7 @@ class S2CGoldenTest {
                                 new S2C.NukeClock.Anchor(7, 13_000, -1, Double.NaN, Double.NaN, Double.NaN))))),
                 golden(S2C.NukeTick.TYPE, S2C.NukeTick.CODEC, new S2C.NukeTick(2_000_000_123L)),
                 golden(S2C.SeaLevel.TYPE, S2C.SeaLevel.CODEC, new S2C.SeaLevel(-63)),
+                golden(S2C.MobFright.TYPE, S2C.MobFright.CODEC, new S2C.MobFright(A, 4, List.of(new S2C.MobFright.One(7, 3), new S2C.MobFright.One(300_000, 11)))),
                 golden(S2C.NukeCancelled.TYPE, S2C.NukeCancelled.CODEC, new S2C.NukeCancelled(List.of(7, 300_000))),
                 golden(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, new S2C.NukeDebris(4, List.of(
                         new S2C.NukeDebris.Piece(new BlockPos(-100, 70, 2000), Blocks.STONE.defaultBlockState()),
@@ -257,6 +258,7 @@ class S2CGoldenTest {
                 golden(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, new S2C.RuinAhead(new S2C.RuinAhead.Of(300, new Vec3(0.5, 80, -7.25), 64, 123456L), -1, true, net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), -3, 70000,
                         new byte[]{0, 2, 1, (byte) 0x80, 0x7f})),
                 golden(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, new S2C.LodBatchFinished(300, 32)),
+                golden(S2C.ChunksSent.TYPE, S2C.ChunksSent.CODEC, new S2C.ChunksSent(300)),
                 golden(S2C.RetinaScars.TYPE, S2C.RetinaScars.CODEC, new S2C.RetinaScars(new RetinaScars(List.of(
                         new RetinaScars.Scar(0.125f, -0.25f, 0.0078125f), new RetinaScars.Scar(-0.5f, 0.375f, 0.015625f)))))
         );
