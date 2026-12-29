@@ -77,6 +77,11 @@ public final class FlashScorch {
      * under load (est.).
      */
     static final int URGENT_TICKS = 20;
+    /**
+     * So long the land in sight goes before the ruins, ticks: the white hides it for some ten (15 kt at 740 m by day: .45 s), and a server that has not finished by then
+     * must not leave half of the view green behind the ruins' own work.
+     */
+    static final int WHITE_TICKS = 20;
     /** Unit kind in the nuclear lane clock ({@link WorkClock#canStart(int)}): one chunk's snapshot or write, 0.1–0.5 ms. */
     static final int KIND = 1;
     /**
@@ -114,6 +119,8 @@ public final class FlashScorch {
     private long[] written;
     /** Chunks that went whole, or go so: none of their blocks waits for the world's next tick. */
     private final java.util.BitSet whole = new java.util.BitSet();
+    /** {@link #workWhite} is at work. */
+    private boolean white;
     /** By player: how many chunks had gone out at the last word to them, {@link #ALL} after the last one. */
     private final java.util.Map<java.util.UUID, Integer> told = new java.util.HashMap<>();
     private static final int ALL = -1;
@@ -237,6 +244,32 @@ public final class FlashScorch {
         tell(level, now);
     }
 
+    /**
+     * The land in sight while the picture is white, before the ruins of the same burst: nobody sees them through it, and their look-ahead took the ticks it lasts.
+     * After {@link #WHITE_TICKS} {@link #workUrgent} goes on in its place.
+     */
+    public void workWhite(ServerLevel level, long now, WorkClock clock) {
+        if (now - d.gameTime() > WHITE_TICKS || order == null && !collect(level, clock)) return;
+        NuclearWorld world = NuclearWorld.get(level);
+        white = true;
+        try {
+            urgent(level, world.ruins(level, d, now), world.scars(), fixedBudget != null ? fixedBudget : world.scars().budget(level, d), now, clock, sightCount);
+        } finally {
+            white = false;
+        }
+    }
+
+    /** What {@link #list} and {@link #reach} compute, for nothing ({@link FlashRehearsal}). */
+    static void rehearse(ServerLevel level, Detonation d) {
+        FlashScorch flash = new FlashScorch(d);
+        flash.list(level);
+        // its queue of plans: classes of the library of collections
+        flash.building.put(0, new Build(java.util.concurrent.CompletableFuture.completedFuture(RuinPlan.EMPTY)));
+        for (var e : flash.building.int2ObjectEntrySet()) if (!e.getValue().task.isDone()) throw new IllegalStateException();
+        flash.building.int2ObjectEntrySet().iterator().next();
+        flash.building.remove(0);
+    }
+
     /** The first {@code count} chunks of {@link #order}. false — no room this tick. */
     private boolean urgent(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, int count) {
         if (!write(level, ctx, scars, budget, now, clock, now + URGENT_TICKS, count)) return false;
@@ -322,6 +355,8 @@ public final class FlashScorch {
 
     /** Lane admission for a unit of chunk {@code k}: visible chunks get the visible extension ({@link ScarQueue#SEEN_BUSY_NANOS}). */
     private boolean admits(WorkClock clock, int k) {
+        // the first unit of a session may take fifty times its like: by its estimate the lane then stood for ticks, and the white lasts ten. Without it a tick is over by a unit at most
+        if (white && k < sightCount) return !clock.workedThisTick() || !clock.overdueVisible(ScarQueue.SEEN_BUSY_NANOS);
         return seen[k] ? clock.canStartVisible(KIND, ScarQueue.SEEN_BUSY_NANOS) : clock.canStart(KIND);
     }
 

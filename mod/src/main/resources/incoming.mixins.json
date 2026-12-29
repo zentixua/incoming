@@ -28,6 +28,7 @@
     "sodium.ClonedChunkSectionMixin",
     "sodium.BuiltSectionInfoAccess",
     "sodium.FlashSectionsMixin",
+    "sodium.FlashUploadMixin",
     "sodium.RenderSectionManagerMixin",
     "voxy.AsyncNodeManagerMixin",
     "xaero.BlockTextureColorLockMixin"

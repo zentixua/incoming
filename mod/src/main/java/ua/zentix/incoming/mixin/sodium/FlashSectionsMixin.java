@@ -1,11 +1,16 @@
 package ua.zentix.incoming.mixin.sodium;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import net.caffeinemc.mods.sodium.client.render.chunk.TaskQueueType;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.BuilderTaskOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.estimation.UploadResourceBudget;
+import net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkJobCollector;
+import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegionManager;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ua.zentix.incoming.client.FlashSections;
+import ua.zentix.incoming.client.sodium.FlashUploads;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -25,7 +31,8 @@ import java.util.Set;
 
 /**
  * Sodium's rebuilt sections of the land a nuclear flash burns are kept until all in sight are there ({@link FlashSections}): their results wait before
- * the upload, and go to the card in one frame. Reason for the hook: Sodium has no way to show a set of sections together.
+ * Sodium takes them, and are taken up in one frame, their vertices on the card since they were built ({@link FlashUploads}). Reason for the hook: Sodium has no way to show a set of
+ * sections together.
  */
 @Mixin(value = RenderSectionManager.class, remap = false)
 public abstract class FlashSectionsMixin {
@@ -38,11 +45,43 @@ public abstract class FlashSectionsMixin {
     @Unique
     private final Set<RenderSection> incoming$building = new HashSet<>();
     @Unique
+    private final FlashUploads incoming$uploads = new FlashUploads();
+    /** Results given to Sodium in this frame. */
+    @Unique
+    private final List<BuilderTaskOutput> incoming$given = new ArrayList<>();
+    @Unique
     private boolean incoming$over;
+    /** Until then in this frame the builders are given more than Sodium's own share; 0: not now. */
+    @Unique
+    private long incoming$until;
+    @Shadow
+    @Final
+    private RenderRegionManager regions;
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void incoming$begin(CallbackInfo ci) {
         FlashSections.sodium = true;
+    }
+
+    @Inject(method = "updateChunks", at = @At("HEAD"))
+    private void incoming$frame(boolean immediately, CallbackInfo ci) {
+        incoming$until = FlashSections.idle() ? 0 : System.nanoTime() + FlashSections.share();
+    }
+
+    /**
+     * Sodium gives its builders a frame's work at a time, some twenty sections: a burnt view took a dozen frames. Their results wait here anyway, so while the land burns
+     * they get as many as a small part of the frame can prepare.
+     */
+    @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
+            at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;hasBudgetRemaining()Z"))
+    private boolean incoming$more(ChunkJobCollector collector, Operation<Boolean> has) {
+        return has.call(collector) || incoming$until != 0 && System.nanoTime() < incoming$until;
+    }
+
+    @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
+            at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;isAvailable()Z"))
+    private boolean incoming$moreUploads(UploadResourceBudget budget, Operation<Boolean> has) {
+        return has.call(budget) || incoming$until != 0 && System.nanoTime() < incoming$until;
     }
 
     @Inject(method = "submitSectionTask", at = @At("RETURN"))
@@ -55,15 +94,24 @@ public abstract class FlashSectionsMixin {
         if (incoming$over || FlashSections.idle() && incoming$kept.isEmpty()) return;
         FlashSections.shows();
         ArrayList<BuilderTaskOutput> results = ci.getReturnValue();
+        List<ChunkBuildOutput> built = new ArrayList<>();
         for (var it = results.iterator(); it.hasNext(); ) {
-            if (!(it.next() instanceof ChunkBuildOutput built)) continue;
-            incoming$building.remove(built.render);
-            if (!incoming$holds(built.render)) continue;
+            if (!(it.next() instanceof ChunkBuildOutput now)) continue;
+            incoming$building.remove(now.render);
+            if (!incoming$holds(now.render)) continue;
             it.remove();
-            incoming$kept.add(built);
+            incoming$kept.removeIf(was -> {
+                if (was.render != now.render || was.submitTime > now.submitTime) return false;
+                incoming$uploads.forget(was);
+                was.destroy();
+                return true;
+            });
+            incoming$kept.add(now);
+            built.add(now);
             // free for the next build, if something in it changes meanwhile
-            if (built.submitTime >= built.render.getLastSubmittedFrame()) built.render.setRunningJob(null);
+            if (now.submitTime >= now.render.getLastSubmittedFrame()) now.render.setRunningJob(null);
         }
+        if (regions instanceof FlashUploads.Takes) incoming$uploads.ahead(built);
         boolean show = FlashSections.frame(incoming$allBuilt(), 2);
         for (var it = incoming$kept.iterator(); it.hasNext(); ) {
             BuilderTaskOutput kept = it.next();
@@ -71,7 +119,15 @@ public abstract class FlashSectionsMixin {
             it.remove();
             // the oldest first: of two results for a section Sodium takes the later one
             results.add(kept);
+            incoming$given.add(kept);
         }
+    }
+
+    /** What Sodium did not take after all: a newer result was there, or the section is gone. */
+    @Inject(method = "uploadChunks", at = @At("RETURN"))
+    private void incoming$taken(CallbackInfo ci) {
+        incoming$given.forEach(incoming$uploads::forget);
+        incoming$given.clear();
     }
 
     @Unique
@@ -94,5 +150,6 @@ public abstract class FlashSectionsMixin {
         incoming$kept.forEach(BuilderTaskOutput::destroy);
         incoming$kept.clear();
         incoming$building.clear();
+        incoming$uploads.end();
     }
 }

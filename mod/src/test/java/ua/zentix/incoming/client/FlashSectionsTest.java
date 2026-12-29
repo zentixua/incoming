@@ -29,11 +29,13 @@ class FlashSectionsTest {
     @Test
     void whatHasComeIsShownAtTheEndOfTheWhite() {
         long second = 1_000_000_000L;
-        assertFalse(FlashSections.late(FlashSections.WHITE - 1, false, 9 * second));
-        assertFalse(FlashSections.late(FlashSections.WHITE + 5, true, 9 * second), "the picture is still white");
-        assertTrue(FlashSections.late(FlashSections.WHITE, false, 9 * second));
-        assertFalse(FlashSections.late(FlashSections.WHITE + 5, false, second / 4));
-        assertTrue(FlashSections.late(FlashSections.WHITE + 25, false, second));
+        assertFalse(FlashSections.late(FlashSections.WHITE - 1, false, 9 * second, 9 * second));
+        assertFalse(FlashSections.late(FlashSections.WHITE + 5, true, 9 * second, 9 * second), "the picture is still white");
+        assertTrue(FlashSections.late(FlashSections.WHITE, false, 9 * second, 9 * second));
+        assertFalse(FlashSections.late(FlashSections.WHITE + 5, false, second / 20, 9 * second), "the rest is on its way");
+        assertTrue(FlashSections.late(FlashSections.ENOUGH, false, second / 20, 9 * second), "a server that takes seconds");
+        assertFalse(FlashSections.late(FlashSections.WHITE + 5, false, second, second / 4));
+        assertTrue(FlashSections.late(FlashSections.WHITE + 25, false, second, second));
     }
 
     /** What the wave has reached comes with it, and what no light reaches is not touched. */

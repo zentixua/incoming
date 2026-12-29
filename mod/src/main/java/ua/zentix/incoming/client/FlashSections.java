@@ -28,17 +28,19 @@ public final class FlashSections {
     /** So long after the burst nothing more is kept, ticks. */
     static final double MOST = 200;
     /**
-     * Nothing waits without end for a word that is late or lost: from the end of the white on, and this long after the burst at least, ticks, what has come is shown,
-     * and what comes after it once in {@link #EVERY_NANOS}.
+     * Nothing waits without end for a word that is late or lost: from the end of the white on, and this long after the burst at least, ticks, what has come is shown
+     * once nothing more comes ({@link #RESTS_NANOS}: half a view with the rest some ticks away would be the squares again), or at {@link #ENOUGH} whatever comes; and
+     * what comes after it once in {@link #EVERY_NANOS}.
      */
-    static final double WHITE = 20;
+    static final double WHITE = 20, ENOUGH = 60;
+    private static final long RESTS_NANOS = 300_000_000L;
     private static final long EVERY_NANOS = 1_000_000_000L;
     /** The picture is this white while the flash still outshines the land ({@code NukeFlash.whiteness}: overexposed half as much again). */
     private static final float STILL_WHITE = 1 / 3f;
     /** At most so many ns after the word: something in view may change all the time. */
     private static final long BUILD_NANOS = 1_000_000_000L;
-    /** Of a frame for the light of burnt chunks ({@link #light}): ns at least, and one part in this many of the last frame. */
-    private static final long LIGHT_NANOS = 4_000_000L, LIGHT_SHARE = 8;
+    /** Of a frame for the light of burnt chunks and as much for giving them to the builders ({@link #share}): ns at least, and one part in this many of the last frame. */
+    private static final long A_FRAME = 4_000_000L, SHARE = 8;
     /** Ruins are written this many ticks before their wave: with it they are shown. */
     private static final double WAVE_LEAD = 1;
 
@@ -63,7 +65,7 @@ public final class FlashSections {
     private static ClientLevel world;
     /** Frames in a row with nothing to build. */
     private static int still;
-    private static long word, last, showed;
+    private static long word, last, frame, showed, came;
 
     private FlashSections() {}
 
@@ -94,6 +96,11 @@ public final class FlashSections {
         if (!shown) return false;
         for (Burst b : bursts) if (b.holds((x << 4) + 8, (z << 4) + 8)) return true;
         return false;
+    }
+
+    /** What of this frame may go into the burnt land, ns: once for its light, once for its sections. */
+    public static long share() {
+        return Math.max(A_FRAME, Math.min(frame, 1_000_000_000L) / SHARE);
     }
 
     /** The renderer's hook that shows what is kept is there. */
@@ -132,7 +139,7 @@ public final class FlashSections {
         still = built && level.isLightUpdateQueueEmpty() ? still + 1 : 0;
         boolean white = NukeFlash.whiteness(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) > STILL_WHITE;
         long time = System.nanoTime();
-        boolean show = shows(now, still >= quiet || time - word > BUILD_NANOS) || late(youngest, white, time - showed);
+        boolean show = shows(now, still >= quiet || time - word > BUILD_NANOS) || late(youngest, white, time - came, time - showed);
         if (show) {
             showed = time;
             now.removeIf(Burst::all);
@@ -150,10 +157,13 @@ public final class FlashSections {
      */
     public static void light() {
         ClientLevel level = Minecraft.getInstance().level;
-        long now = System.nanoTime(), frame = now - last;
+        long now = System.nanoTime();
+        frame = now - last;
         last = now;
         if (idle() || level == null) return;
-        long until = now + Math.max(LIGHT_NANOS, Math.min(frame, 1_000_000_000L) / LIGHT_SHARE);
+        // the light of a chunk comes with it
+        if (!level.isLightUpdateQueueEmpty()) came = now;
+        long until = now + share();
         while (!level.isLightUpdateQueueEmpty() && System.nanoTime() < until) level.pollLightUpdates();
     }
 
@@ -181,9 +191,12 @@ public final class FlashSections {
         return front <= height ? 0 : Math.sqrt(front * front - height * height);
     }
 
-    /** Without a word: the youngest burst is so many ticks old, the picture still {@code white} or not, and something was shown {@code since} ns ago. */
-    static boolean late(double youngest, boolean white, long since) {
-        return youngest >= WHITE && !white && since >= EVERY_NANOS;
+    /**
+     * Without a word: the youngest burst is so many ticks old, the picture still {@code white} or not, the last burnt chunk came {@code quiet} ns ago, and something was
+     * shown {@code since} ns ago.
+     */
+    static boolean late(double youngest, boolean white, long quiet, long since) {
+        return youngest >= WHITE && !white && since >= EVERY_NANOS && (quiet >= RESTS_NANOS || youngest >= ENOUGH);
     }
 
     /** The land in sight of every burst has come and is built. */
