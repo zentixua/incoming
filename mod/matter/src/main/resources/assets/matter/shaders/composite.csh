@@ -115,7 +115,7 @@ float shaded(vec3 at) {
 const float HAZY = 100., DUSTY = .8;
 uniform vec3 SUNC, SKYC;                                     // march.csh
 // Share of the open sky the matter over a place hides, five looks some way apart: near by it hides all of it, from high above little. By the shadow's widest square but one, and towards its edge over into the widest. The
-// widest alone has 11 to 51 m of land in a texel and reads the matter in cells of 32 to 128 m, twice as wide as it grows past some sizes: clear land had the haze of dust a hundred metres off, and by one such step it leapt
+// widest alone has 11 to 51 m of land in a texel and reads the matter in cells of 16 to 128 m, twice as wide each time it grows past some size: clear land had the haze of dust a hundred metres off, and by one such step it leapt
 // between dark and light within a few frames. The crossing is wide, for on land seen along the ground a narrow one is a line. The squares are
 // seen along the sun, so by a low one they tell of what stands beside, not above, and are not asked. By the sun's shadow alone ruins in brown dust kept all the sky's light, and stood grey as if cut from paper.
 // With it the matter's colour there, and how near the place is to it.
@@ -126,7 +126,7 @@ float roofed(vec3 at, out float amid, out vec3 hue) {
         for (int k = 4 * o + 2; k < 4 * o + 4 && left > 1e-4; k++) {
             if (AT[k].w <= 0.) continue;
             vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
-            h /= AT[k].w; float out_ = max(abs(h.x), abs(h.y)), on = left * (k == 4 * o + 3 ? step(out_, .99) : ON[k] * smoothstep(.95, .6, out_)); if (on <= 0.) continue;
+            h /= AT[k].w; float out_ = max(abs(h.x), abs(h.y)), on = left * (k == 4 * o + 3 ? step(out_, .99) : ON[k] * (1. - smoothstep(.6, .95, out_))); if (on <= 0.) continue;
             left -= on; vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
             vec4 m = textureLod(SHADOW, uv, 0.), h4 = textureLod(SHADOW, uv + vec2(.5, 0), 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.; all += on * h4.xyw;
             if (h4.w > .001) amid += on * h4.w * exp(-max(max(h4.z - w * h4.w, w * h4.w - m.w), 0.) / (h4.w * HAZY * mix(.3, 1., smoothstep(.15, .5, SUN.y))));
