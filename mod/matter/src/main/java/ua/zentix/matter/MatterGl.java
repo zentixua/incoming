@@ -99,6 +99,15 @@ final class MatterGl {
         if (e != 0) throw new IllegalStateException(what + ": " + (e == GL11C.GL_OUT_OF_MEMORY ? "the graphics card is out of memory" : "GL error 0x" + Integer.toHexString(e)) + ", " + (held() >> 20) + " MB held");
     }
 
+    /** A call that made a program and held its thread for longer than this, ns, is told in the log. */
+    static final long HELD = 50_000_000;
+
+    /** What {@code call} for {@code program} took since {@code from}; now, ns. */
+    private static long told(String program, String call, long from) {
+        long now = System.nanoTime(); if (now - from > HELD) Matter.LOG.info("[matter] {} of {} held {} for {} ms", call, program, Thread.currentThread().getName(), (now - from) / 1_000_000);
+        return now;
+    }
+
     static final class Program {
         final int id; final String name, key;
         private final Map<String, Integer> places = new HashMap<>();
@@ -111,9 +120,9 @@ final class MatterGl {
             int line = text.indexOf('\n', text.indexOf("#version")) + 1;
             text = text.substring(0, line) + head + text.substring(line);
             given = System.nanoTime(); shader = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER);
-            GL20C.glShaderSource(shader, text); GL20C.glCompileShader(shader);
+            GL20C.glShaderSource(shader, text); long t = told(key, "source", given); GL20C.glCompileShader(shader); t = told(key, "compile", t);
             id = GL20C.glCreateProgram(); PROGRAMS.add(id);
-            GL20C.glAttachShader(id, shader); GL20C.glLinkProgram(id); GL20C.glDeleteShader(shader);       // it goes with the program
+            GL20C.glAttachShader(id, shader); GL20C.glLinkProgram(id); t = told(key, "link", t); GL20C.glDeleteShader(shader); told(key, "delete of the shader", t);       // it goes with the program
             if (!apart()) whole();
         }
 
@@ -124,9 +133,9 @@ final class MatterGl {
         /** Hears whether it was made, and waits for the driver where that is still at it. */
         private void whole() {
             if (shader == 0) return;
-            int s = shader; shader = 0;
-            if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetShaderInfoLog(s));
-            if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetProgramInfoLog(id));
+            int s = shader; shader = 0; long t = System.nanoTime(); int compiled = GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS); t = told(key, "compile status", t); int linked = GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS); told(key, "link status", t);
+            if (compiled == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetShaderInfoLog(s));
+            if (linked == 0) throw new IllegalStateException("matter/" + name + ": " + GL20C.glGetProgramInfoLog(id));
             long now = System.nanoTime() - given; if (now > took) { took = now; slowest = key; }
         }
 
@@ -135,7 +144,9 @@ final class MatterGl {
 
         /** Whether the driver has done with it; asks without waiting. */
         private boolean there() {
-            if (shader != 0 && apart() && System.nanoTime() - given < ENOUGH && GL20C.glGetProgrami(id, KHRParallelShaderCompile.GL_COMPLETION_STATUS_KHR) == 0) return false;
+            if (shader != 0 && apart() && System.nanoTime() - given < ENOUGH) {
+                long t = System.nanoTime(); int has = GL20C.glGetProgrami(id, KHRParallelShaderCompile.GL_COMPLETION_STATUS_KHR); told(key, "completion status", t); if (has == 0) return false;
+            }
             whole(); return true;
         }
 
@@ -185,7 +196,12 @@ final class MatterGl {
     private static @org.jetbrains.annotations.Nullable Program used;
 
     /** Runs the program in use over so many groups. */
-    static void run(int x, int y, int z) { if (x > 0 && y > 0 && z > 0 && (used == null || FIRSTS.may(used.key))) { named(used == null ? null : used.name); if (runs != null && used != null) runs.accept(used); GL43C.glDispatchCompute(x, y, z); } }
+    static void run(int x, int y, int z) {
+        if (x <= 0 || y <= 0 || z <= 0) return;
+        boolean fresh = used != null && !FIRSTS.met(used.key); if (used != null && !FIRSTS.may(used.key)) return;
+        named(used == null ? null : used.name); if (runs != null && used != null) runs.accept(used);
+        long t = fresh ? System.nanoTime() : 0; GL43C.glDispatchCompute(x, y, z); if (fresh) told(used.key, "first run", t);
+    }
 
     /** Checks: hears of every program about to run ({@code Bound}, matterLab); null in the game. */
     static @org.jetbrains.annotations.Nullable java.util.function.Consumer<Program> runs;
@@ -212,7 +228,7 @@ final class MatterGl {
     static int drawer(String name) { return DRAWERS.getOrDefault(name, 0); }
 
     static int picture(String name, String vertex, String fragment) {
-        int id = GL20C.glCreateProgram(); PROGRAMS.add(id); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
+        long from = System.nanoTime(); int id = GL20C.glCreateProgram(); PROGRAMS.add(id); String[] files = {vertex, fragment}; int[] kinds = {GL20C.GL_VERTEX_SHADER, GL20C.GL_FRAGMENT_SHADER};
         for (int i = 0; i < 2; i++) {
             int s = GL20C.glCreateShader(kinds[i]); GL20C.glShaderSource(s, source(files[i])); GL20C.glCompileShader(s);
             if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException("matter/" + files[i] + ": " + GL20C.glGetShaderInfoLog(s));
@@ -220,7 +236,7 @@ final class MatterGl {
         }
         GL20C.glLinkProgram(id);
         if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("matter/" + vertex + ": " + GL20C.glGetProgramInfoLog(id));
-        DRAWERS.put(name, id); return id;
+        told(name, "all", from); DRAWERS.put(name, id); return id;
     }
 
     static int volume(int format, int x, int y, int z, boolean linear) {

@@ -39,34 +39,40 @@ final class MatterDraw {
 
     private final Handing handing = new Handing();
 
-    /** Client tick, and a frame of an event that is there before them: {@link #hand}. */
+    /** Client tick, and a frame of an event that is there before them: hears whether they are made, or makes them here where no other thread can. */
     void prepare() {
         if (failed || !GL.getCapabilities().OpenGL43) return;
-        if (refused != null) { off(String.valueOf(refused.getMessage()), Surroundings.Failure.BROKEN, refused); return; }
-        MatterWarm.begin(); if (!ready && MatterWarm.anew()) try { hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
+        MatterWarm.begin(); if (ready) return;
+        if (maker != null) {
+            long frame = net.minecraft.client.Minecraft.getInstance().getFrameTimeNs(); if (frame > MatterGl.HELD && frame != stood) Matter.LOG.info("[matter] a frame of {} ms while the programs are made", frame / 1_000_000);
+            stood = frame; if (!maker.over()) return;
+            Maker was = maker; maker = null; was.close(); ready = was.done();
+            if (was.refused() != null) off(String.valueOf(was.refused().getMessage()), Surroundings.Failure.BROKEN, was.refused());
+        } else if (MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
     }
 
-    /** Goes on with them while the game loads: no client tick comes until that is over, and the driver has the time. */
+    /** The game loads: another thread begins with them. A driver may hold who calls it for seconds, whatever it says of threads of its own: 21 of 29 s on NVIDIA's. */
     void load() {
-        if (ready || failed || refused != null || held > LOADING || !GL.getCapabilities().OpenGL43 || !MatterGl.apart()) return;
-        try { hand(); } catch (RuntimeException | OutOfMemoryError x) { refused = x; return; }
-        java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::load);
+        if (ready || failed || maker != null || !GL.getCapabilities().OpenGL43) return;
+        maker = Maker.begin(this::hand); if (maker != null) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> { if (maker != null) maker.close(); });
     }
-    /** What went wrong meanwhile: the player is told in the first tick, for no language is loaded yet. */
-    private @Nullable Throwable refused;
-    private static final long PAUSE = 20;
-    /** What the loading may cost of its thread, ns: a driver that reads the text of a program at once, as Mesa's, holds it for that. The rest comes in the client's ticks. */
-    private static final long LOADING = 1_500_000_000;
+    private @Nullable Maker maker;
+    /** The last long frame told of, ns. */
+    private long stood;
 
-    /** Gives the driver more of the programs, as many at once as {@link Handing} lets, until all are there: no event is to wait for them, and no frame. */
-    private void hand() {
+    /** Another thread makes the programs: until it is over they are its alone. */
+    boolean making() { return maker != null; }
+
+    /** Gives the driver more of the programs, as many at once as {@link Handing} lets; true: all are there. */
+    private boolean hand() {
         long from = System.nanoTime(); if (first == 0) first = from;
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
             // it is waited for: nothing may stand before it at the driver's
-            if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return; }
-            ready = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
-            if (ready) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of the game's thread", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6));
+            if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return false; }
+            boolean all = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
+            if (all) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of {}", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6), Thread.currentThread().getName());
+            return all;
         } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
     }
     /** When the first was given, and what that took of the thread, ns. */

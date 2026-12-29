@@ -81,6 +81,14 @@ class MatterTest {
         assertFalse(Matter.past(.9, false)); assertTrue(Matter.past(1.1, false)); assertFalse(Matter.past(1.9, true)); assertTrue(Matter.past(2.1, true));
     }
 
+    /** With a nuclear flash hundreds of fires begin. The first of a session took all the time there is to begin any, and the burst's own dust came after theirs, seconds late. */
+    @Test
+    void aGreatBurstWaitsForNoFire() {
+        assertFalse(Matter.waits(true, 290, 60_000_000)); assertTrue(Matter.waits(false, 1, 60_000_000)); assertFalse(Matter.waits(false, 1, 1_000_000)); assertFalse(Matter.waits(false, 0, 60_000_000));
+        double burst = Matter.turn(true, Double.NaN, 0, .25), waited = Matter.turn(false, Double.NaN, -.1, 3), burning = Matter.turn(false, .1, Double.NaN, 5);
+        assertTrue(burst < waited && burst < burning && waited < Matter.turn(false, Double.NaN, Double.NaN, 3));
+    }
+
     /** The first dust of a great burst comes after so many seconds, not frames: a longer frame gives it more, within a limit, and only until it is there. */
     @Test
     void theFirstDustDoesNotWaitForTheFrames() {
