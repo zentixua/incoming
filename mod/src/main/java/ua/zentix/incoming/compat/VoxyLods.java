@@ -700,13 +700,7 @@ public final class VoxyLods {
                 continue;
             }
             Viewer viewer = entry.getValue();
-            ResourceKey<Level> dim = p.level().dimension();
-            if (dim != viewer.dimension) {
-                // different world: the client no longer needs the previous world's chunks
-                viewer.dimension = dim;
-                viewer.clear();
-            }
-            levels.add(dim);
+            follow(viewer, p);
             if (LodDiag.ON && server.getTickCount() % 20 == 0) viewer.diagSecond(p.getGameProfile().getName(), p.connection.latency());
             viewer.atX = p.chunkPosition().x;
             viewer.atZ = p.chunkPosition().z;
@@ -727,6 +721,27 @@ public final class VoxyLods {
                 v.repeats = 0;
             }
         }
+    }
+
+    private void follow(Viewer viewer, ServerPlayer p) {
+        ResourceKey<Level> dim = p.level().dimension();
+        if (dim != viewer.dimension) {
+            // different world: the client no longer needs the previous world's chunks
+            viewer.dimension = dim;
+            viewer.clear();
+        }
+        levels.add(dim);
+    }
+
+    /**
+     * A player with Voxy came into another world, by a portal or by a respawn: from now on its changes are for them. A respawn is asked for between two ticks, and what
+     * that world had to tell in the next one, before the end of the tick, found nobody to tell it to.
+     */
+    public static void onChangedWorld(PlayerEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || !p.server.overworld().hasData(ModAttachments.VOXY_LODS)) return;
+        VoxyLods v = get(p.server);
+        Viewer viewer = v.viewers.get(p.getUUID());
+        if (viewer != null) v.follow(viewer, p);
     }
 
     /** Network thread: the client has Voxy room for every batch up to the acknowledged mark. */
@@ -800,6 +815,12 @@ public final class VoxyLods {
     public static void testViewer(MinecraftServer server, UUID id, @Nullable Viewer viewer) {
         if (viewer == null) get(server).viewers.remove(id);
         else get(server).viewers.put(id, viewer);
+    }
+
+    /** Checks: whether {@code chunk} was queued for player {@code id}. */
+    static boolean testHolds(MinecraftServer server, UUID id, long chunk) {
+        Viewer viewer = get(server).viewers.get(id);
+        return viewer != null && viewer.last.containsKey(chunk);
     }
 
     /**
