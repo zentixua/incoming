@@ -120,6 +120,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, CameraShake::hands);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
         NeoForge.EVENT_BUS.addListener(Designator::turn);
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);

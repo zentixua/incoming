@@ -43,8 +43,10 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   pitch, roll (`rotationYXZ(π − heading, −pitch, −roll)`); adding angles works only at horizon gaze. Float JOML errs up
   to 0.03° near heading zero: check in double. Near vertical gaze heading/roll may flip 180° (rotation stays
   continuous); readers without roll (`DisplayRenderer` billboards, F3 axes) flip briefly.
-- Conventional camera: tremor (`CameraShake.tremor`, presentation, 8.5–12.5 Hz, starts and ends at zero), lean
-  (`BodySway`), head on neck (`BodySway.motion`). The nuke has no neck (`sway(…, false)`).
+- Camera at any blast's front, the nuke's too: tremor (`CameraShake.tremor`, presentation, 8.5–12.5 Hz, starts and ends at zero; from an impulse no
+  survivable bomb has, `HEAVY_LOW`, slower, wider and spent in its first swing, and the held item lags behind it, `held`), then lean (`BodySway`). Head on
+  neck (`BodySway.motion`) for conventional ones only (`sway(…, false)`): at a nuclear wave's push it would rock the view by tens of degrees.
+  A flying or spectating player has the tremor but no lean: film a wave with `stance stand`.
 - After the world, render from the frame eye (`FarDraw.eye`, from stage matrices), not camera position: view bob moves
   the eye up to 0.1 block (vanilla in projection, Iris in view matrix, `MixinModelViewBobbing`); a quad pulled toward
   the camera (glare at 0.25 block) swings a third of the screen. Own view `FarDraw.begin(e, eye)`, frustum
@@ -65,7 +67,9 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   far-flight packet can precede the explosion by ticks.
 - Zoom mods (Ok Zoomer) change FOV at the `GameRenderer.getFov` return: the target frame takes angular size from the
   frame matrix (`ScreenProjection.rect`); `ComputeFov`/`options.fov` miss zoom.
-- Concussion and camera litter run only with `blast_effects`; `BlastHit.feel`: an air-defense burst reaches the body
+- A flying piece (`Fragments`) shrinks from 6 of its lengths before the eye to nothing (`before`): one tuft at the lens was a black flash. The concussion's wide blur
+  runs at half size (`Concussion.Wide`): a full-size Gaussian there reads 50 texels a pixel (`reads`, `ConcussionTest`).
+- Concussion and camera litter of a conventional front run only with `blast_effects` (a nuclear one has both always, `NukeSounds…hit`); `BlastHit.feel`: an air-defense burst reaches the body
   even with it off. Litter fragments are drawn
   larger but fly as the law's body (fall speed passed apart from size).
 - The projectile camera's viewpoint outside the projectile is a client `Marker`, never added to the world. Binocular
