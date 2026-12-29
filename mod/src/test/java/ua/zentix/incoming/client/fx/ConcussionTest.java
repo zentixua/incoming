@@ -82,6 +82,9 @@ class ConcussionTest {
         for (double l = 0; l <= 1; l += 0.01) assertTrue(Concussion.reads(Concussion.look(l, 1600)[0]) <= 14, "level " + l);
         assertEquals(2, Concussion.reads(Concussion.look(0.29, 1600)[0]), "grey and edges alone");
         for (double s = Concussion.WIDE_PX; s < 12; s += 0.5) assertEquals(s * s, 4 * Concussion.halved(s) * Concussion.halved(s) + Concussion.HALVING, 1e-9);
+        // the frame is halved by a read that takes in every pixel, and no pass steps over any: or thin lines come out as combs
+        assertEquals(0, Concussion.WIDE_PASSES[0][0] + Concussion.WIDE_PASSES[0][1]);
+        for (float[] p : Concussion.WIDE_PASSES) assertTrue(p[0] <= 1 && p[1] <= 1 && p[0] * p[1] == 0);
         double[] least = Concussion.look(Concussion.FLOOR, 1600);
         assertTrue(least[0] < 0.2 && least[1] < 1 / 255.0 && least[2] < 1 / 255.0, java.util.Arrays.toString(least));
     }

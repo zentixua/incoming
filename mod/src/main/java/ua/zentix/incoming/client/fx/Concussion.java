@@ -153,7 +153,7 @@ public final class Concussion {
 
     /** Texture reads a pixel of the frame costs at blur {@code sigma}, all passes together (the loop of {@code concussion.fsh}). */
     static double reads(double sigma) {
-        return sigma >= WIDE_PX ? 2 * along(halved(sigma)) / 4.0 + 1 : 2 * along(sigma);
+        return sigma >= WIDE_PX ? (1 + 2 * along(halved(sigma))) / 4.0 + 1 : 2 * along(sigma);
     }
 
     private static int along(double sigma) {
@@ -210,7 +210,8 @@ public final class Concussion {
             post.process(delta.getGameTimeDeltaTicks());
             if (!ready && wide != null) wide.warm(main);
         }
-        main.bindWrite(false);
+        // the view too: the half-sized passes left theirs
+        main.bindWrite(true);
     }
 
     /** Post-processing pass for frame {@code main} (created on entering the world, sized with the frame); null — creation failed. */
@@ -240,34 +241,42 @@ public final class Concussion {
         return chain;
     }
 
-    /** A wide blur by the same program: across and up at half the size, then once over the frame with the colour loss and the edges. */
+    /**
+     * The passes of a wide blur: step across and up, in pixels of what the pass reads, and whether it is the last. First the frame halved, two pixels to one by one read: a blur that
+     * read the frame itself in steps of two would pass over every other pair of pixels, and thin lines came out as combs.
+     */
+    static final float[][] WIDE_PASSES = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+
+    /** A wide blur by the same program: the frame halved, across and up at that size, then once over the frame with the colour loss and the edges. */
     private static final class Wide implements AutoCloseable {
-        private final RenderTarget across, up;
-        private final PostPass first, second, lay;
+        private final RenderTarget one, two;
+        private final List<PostPass> passes = new ArrayList<>();
 
         Wide(ResourceManager manager, RenderTarget main) throws IOException {
             int w = (main.width + 1) / 2, h = (main.height + 1) / 2;
-            across = new TextureTarget(w, h, false, Minecraft.ON_OSX);
-            up = new TextureTarget(w, h, false, Minecraft.ON_OSX);
-            across.setFilterMode(GL11C.GL_LINEAR);
-            up.setFilterMode(GL11C.GL_LINEAR);
-            // a step of the first pass is a pixel of its own size: two of the frame it reads
-            first = pass(manager, main, across, 2, 0, 0);
-            second = pass(manager, across, up, 0, 1, 0);
-            lay = pass(manager, up, main, 0, 0, 1);
-        }
-
-        private static PostPass pass(ResourceManager manager, RenderTarget from, RenderTarget to, float x, float y, float last) throws IOException {
-            PostPass p = new PostPass(manager, "incoming:concussion", from, to, true);
-            p.setOrthoMatrix(new Matrix4f().setOrtho(0, to.width, 0, to.height, 0.1f, 1000));
-            p.getEffect().safeGetUniform("BlurDir").set(x, y);
-            p.getEffect().safeGetUniform("Final").set(last);
-            p.getEffect().safeGetUniform("Radius").set(0f);
-            return p;
+            one = new TextureTarget(w, h, false, Minecraft.ON_OSX);
+            two = new TextureTarget(w, h, false, Minecraft.ON_OSX);
+            one.setFilterMode(GL11C.GL_LINEAR);
+            two.setFilterMode(GL11C.GL_LINEAR);
+            RenderTarget[] way = {main, one, two, one, main};
+            try {
+                for (int i = 0; i < WIDE_PASSES.length; i++) {
+                    PostPass p = new PostPass(manager, "incoming:concussion", way[i], way[i + 1], true);
+                    passes.add(p);
+                    p.setOrthoMatrix(new Matrix4f().setOrtho(0, way[i + 1].width, 0, way[i + 1].height, 0.1f, 1000));
+                    p.getEffect().safeGetUniform("BlurDir").set(WIDE_PASSES[i][0], WIDE_PASSES[i][1]);
+                    p.getEffect().safeGetUniform("Final").set(WIDE_PASSES[i][2]);
+                    p.getEffect().safeGetUniform("Radius").set(0f);
+                }
+            } catch (IOException | RuntimeException e) {
+                close();
+                throw e;
+            }
         }
 
         void draw(RenderTarget main, double[] look) {
-            for (PostPass p : new PostPass[]{first, second}) p.getEffect().safeGetUniform("Radius").set((float) halved(look[0]));
+            for (int i = 1; i <= 2; i++) passes.get(i).getEffect().safeGetUniform("Radius").set((float) halved(look[0]));
+            PostPass lay = passes.getLast();
             lay.getEffect().safeGetUniform("Grey").set((float) look[1]);
             lay.getEffect().safeGetUniform("Edge").set((float) look[2]);
             warm(main);
@@ -277,18 +286,17 @@ public final class Concussion {
         /** The passes that do not touch the frame. */
         void warm(RenderTarget main) {
             main.setFilterMode(GL11C.GL_LINEAR);
-            first.process(0);
+            passes.get(0).process(0);
             main.setFilterMode(GL11C.GL_NEAREST);
-            second.process(0);
+            passes.get(1).process(0);
+            passes.get(2).process(0);
         }
 
         @Override
         public void close() {
-            first.close();
-            second.close();
-            lay.close();
-            across.destroyBuffers();
-            up.destroyBuffers();
+            passes.forEach(PostPass::close);
+            one.destroyBuffers();
+            two.destroyBuffers();
         }
     }
 

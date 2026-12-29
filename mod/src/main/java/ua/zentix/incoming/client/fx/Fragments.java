@@ -58,8 +58,11 @@ public final class Fragments {
      * than {@link #LARGEST} of the picture's height (at 70° of view).
      */
     static final double NEAR_FROM = 6, NEAR_GONE = 1.5, LARGEST = 0.14;
-    /** A piece that lies on the ground is no such danger: it takes its size back within this many ticks. */
+    /** What lies still is no such danger: rubble at the feet is seen whole. It takes its size back within this many ticks, up to this share of the height. */
     private static final int LIES = 10;
+    static final double LARGEST_LYING = 0.5;
+    /** Height of the picture a block before the eye, blocks, at 70° of view. */
+    private static final double HIGH = 2 * Math.tan(Math.toRadians(35));
     /** Gravitational acceleration, blocks per tick² (9.81 m/s²; block — metre, tick — 1/20 s). */
     public static final double G = 9.81 / 400;
     /** Ground-level air density, kg/m³. */
@@ -280,6 +283,11 @@ public final class Fragments {
     static double before(double away, double across) {
         double x = Mth.clamp((away / Math.max(across, 1e-6) - NEAR_GONE) / (NEAR_FROM - NEAR_GONE), 0, 1);
         return x * x * (3 - 2 * x);
+    }
+
+    /** The same share of a piece that came to rest. */
+    static double lying(double away, double across) {
+        return Math.min(1, LARGEST_LYING * HIGH * away / Math.max(across, 1e-6));
     }
 
     /**
@@ -547,9 +555,10 @@ public final class Fragments {
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),
                     pz = (float) (Mth.lerp(partial, zo, z) - cam.z);
-            float clear = (float) before(Math.sqrt(px * px + py * py + pz * pz), across());
-            shrink *= rest == 0 ? clear : Mth.lerp(Math.min(1, (rest + partial) / LIES), clear, 1);
-            if (shrink <= 0) return;
+            double away = Math.sqrt(px * px + py * py + pz * pz), across = across();
+            float clear = (float) before(away, across);
+            shrink *= rest == 0 ? clear : Mth.lerp(Math.min(1, (rest - 1 + partial) / LIES), clear, (float) lying(away, across));
+            if (shrink <= 0 && !unseen) return;
             TURN.identity().rotateAxis(Mth.lerp(partial, angleO, angle), ax, ay, az);
             for (int i = 0; i < 3; i++) TURN.transform(AXES[i].set(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0));
             int light = getLightColor(partial);
