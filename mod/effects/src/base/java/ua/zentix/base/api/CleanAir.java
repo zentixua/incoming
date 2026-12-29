@@ -15,21 +15,21 @@ public final class CleanAir {
      * Gives the server the command {@code /clearsmoke}. The library has no command until a mod asks for it here, in its constructor; however many ask, there is one.
      */
     public static void command() {
-        Cleared.command();
+        Cleared.AIR.command();
     }
 
     /** Takes it all away in every world of the server. Server thread. */
     public static void clear(MinecraftServer server) {
-        Cleared.clear(server);
+        Cleared.AIR.done(server);
     }
 
     /** Client: seconds since it was last done, by what the server told; infinite: never, or later than the moment a replay shows. */
     public static double ago(Level level) {
-        return Cleared.ago(level);
+        return Cleared.AIR.ago(level);
     }
 
     /** Client: called on the main thread when it is done, at setup. */
     public static void watch(Runnable cleared) {
-        Cleared.watch(cleared);
+        Cleared.AIR.watch(cleared);
     }
 }

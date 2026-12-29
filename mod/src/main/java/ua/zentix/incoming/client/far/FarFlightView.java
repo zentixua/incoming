@@ -507,7 +507,11 @@ public final class FarFlightView {
         if (!(share > 0)) return;
         BlockPos under = BlockPos.containing(NOZZLE[0], ground - 0.5, NOZZLE[2]);
         GroundMaterial struck = GroundMaterial.of(lv.getBlockState(under));
-        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, Math.max(0, FlightTracks.now() - t));
+        // the part of it the trail has in the air under the nozzle (pour) is not at the ground as well
+        Trail trail = stage.trail();
+        double speed = f.track.velocity(t).length() * 20, inverse = trail == null ? 0 : trail.inverseSpeed(speed, air.speed(NOZZLE[1]));
+        double lands = trail == null ? 1 : LaunchJet.lands(LaunchJet.column(motor, NOZZLE[1] - ground, inverse), inverse * speed);
+        MatterGame.jet(motor, NOZZLE[0], NOZZLE[1], NOZZLE[2], f.track.velocity(t), fwd.scale(-1), ground, struck != null ? struck : GroundMaterial.STONE, lands, Math.max(0, FlightTracks.now() - t));
         f.impinging = true;
         f.share = share;
         f.struck = ground;

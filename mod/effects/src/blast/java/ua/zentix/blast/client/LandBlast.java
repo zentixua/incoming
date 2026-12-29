@@ -228,6 +228,8 @@ public final class LandBlast {
      * 2011. presentation: twice the later one, so that a wave is seen to run along a street. The same wind takes it, but no more than there is.
      */
     private static final double SETTLED = .0012;
+    /** The same as the engine counts it, m² on a square metre; {@link Swept} knows where it has gone. */
+    static final double LIES = SETTLED * FINE;
 
     /** The wave of {@code kg} TNT {@code high} m over the ground, past its crater of radius {@code hole}. */
     public static Front wave(Map<Dust, Scene.Lies> round, double kg, double high, double hole) {
@@ -253,7 +255,7 @@ public final class LandBlast {
                     case LOOSE, SNOW -> loose;
                     case SAND -> 1.06 * loose;
                     case TURF -> TORN[k];
-                    case SETTLED -> Math.min(SETTLED * FINE, loose);
+                    case SETTLED -> Math.min(LIES, loose);
                 };
                 if (lies == Scene.Lies.SNOW) mist[d][i] = m * (1 + COARSE / FINE);
                 else {

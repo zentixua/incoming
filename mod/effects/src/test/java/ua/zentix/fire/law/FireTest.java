@@ -92,6 +92,25 @@ class FireTest {
         assertEquals(1, y.burning());
     }
 
+    /** A house in full flame, its rooms full of hot gas, its walls smouldering: once all of it is put out nothing of it lights again, and what is left stands. */
+    @Test
+    void allOfItGoesOutForGood() {
+        Yard y = new Yard().house(0, 0);
+        y.start(7);
+        y.spark();
+        for (double t = 0; t < 90; t += Yard.STEP) y.fire.step(Yard.STEP);
+        assertTrue(y.burning() > 50, y.burning() + " blocks burn");
+        y.fire.out();
+        y.fire.step(Yard.STEP);
+        assertEquals(0, y.burning());
+        int left = y.fuel();
+        for (double t = 0; t < 300; t += Yard.STEP) {
+            y.fire.step(Yard.STEP);
+            assertEquals(0, y.burning(), "it lights again after " + t + " s");
+        }
+        assertEquals(left, y.fuel());
+    }
+
     /** A puff ends what has just caught, and only that. */
     @Test
     void aPuffEndsASmallFlameOnly() {
