@@ -131,4 +131,5 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
 - Voices are `WaveVoice` (place, volume, walls and ear led every tick). Nothing of the wave stands at one point beside the listener: OpenAL leaves the other ear
   30–60 dB lower, which is no wave of this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
   The thunder comes back only for a wave under 0.8 psi (`FrontLaw.back`): a nearer one has its own roll.
+- The wave in the air comes to a place by `WaveInside`: front, its wind, thunder, echoes, the fire's wind. Walls (`openToward`) take 4 dB at most, so alone they leave a mine as loud as the open.
 - Deafness, its clock and ringing: `client-hearing.md`.

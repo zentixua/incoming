@@ -23,6 +23,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.DoubleSupplier;
 
 /**
  * Terrain echoes of a blast at this listener — any blast: while the front travels, rays from the ear across the height map
@@ -209,7 +210,13 @@ public class BlastEchoes {
         OwnSources.Anchor start = anchor;
         float[][][] env = blast == null || profiles == null ? null : profiles.getNow(null);
         queued += queue(done, env, volume, blast, (t, gain) -> OwnSources.play(this, start, t.start(), t.azimuth(), gain, t.pcm(), EchoMix.RATE, false,
-                false, blast == null ? null : blast::factor));
+                false, blast == null ? led() : blast::factor));
+    }
+
+    /** Factor of tracks that are in no mix, asked every frame while they play (0..1); null: none. */
+    @Nullable
+    protected DoubleSupplier led() {
+        return null;
     }
 
     /** Echo track to our own source: false — no slot. */

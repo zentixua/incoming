@@ -44,7 +44,15 @@ final class MultiplayerScenario {
     /** Blocks the house had at its fullest. */
     private int most;
 
-    MultiplayerScenario(boolean attacker, boolean house) {
+    /** {@code burst}: the client comes back so many s after a burst; 0: no burst. */
+    private final int burst;
+    /** When the burst was ordered, ms. */
+    private long flash;
+    private String sky = "";
+
+    MultiplayerScenario(boolean attacker, boolean house, int burst) {
+        this.burst = burst;
+        if (burst > 0) NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> sky());
         this.attacker = attacker;
         this.house = house;
         NeoForge.EVENT_BUS.addListener(this::onTick);
@@ -56,9 +64,11 @@ final class MultiplayerScenario {
         boolean inGame = mc.player != null && mc.level != null;
         if (!inGame) {
             joinedAt = -1;
+            // a player is in the menu for a while: the engine meets its programs there
+            if (burst > 0 && leftAt < 0 && tick < 1000) return;
             // the server might not be up yet, and after logging out, wait for a pause and log in again
-            boolean away = leftAt >= 0 && tick - leftAt < (house ? 10 : 200);
-            if (!away && mc.screen != null && !(mc.screen instanceof ConnectScreen) && (house && leftAt >= 0 || tick - lastConnect > 200)) connect(mc);
+            boolean away = leftAt >= 0 && (burst > 0 ? System.currentTimeMillis() - flash < burst * 1000L : tick - leftAt < (house ? 10 : 200));
+            if (!away && mc.screen != null && !(mc.screen instanceof ConnectScreen) && ((house || burst > 0) && leftAt >= 0 || tick - lastConnect > 200)) connect(mc);
             if (tick > 12_000) finish(mc, "didn't login to the server");
             return;
         }
@@ -71,7 +81,8 @@ final class MultiplayerScenario {
         if (t % 20 == 0 && !ClientFlights.all().isEmpty()) logFlights();
         // a returning player is a late joiner: the server resends the clouds of strikes that burst while it was away (time rule 10)
         if (rejoins > 0 && t % 200 == 0 && t <= 800) Incoming.LOG.info("SCENARIO mp late clouds at {} t: {}", t, ua.zentix.incoming.client.far.FarBlasts.describe());
-        if (house) houseStep(mc, t);
+        if (burst > 0) burstStep(mc, t);
+        else if (house) houseStep(mc, t);
         else if (attacker) attackerStep(mc, t);
         else targetStep(mc, t);
     }
@@ -95,6 +106,26 @@ final class MultiplayerScenario {
         if (alphaSeen < 0 && mc.getConnection().getPlayerInfo("Alpha") != null) alphaSeen = t;
         if (rejoins == 0 && alphaSeen >= 0 && t == alphaSeen + 240) leave(mc);
         if (rejoins == 1 && t == 1000) finish(mc, "done");
+    }
+
+    private void burstStep(Minecraft mc, int t) {
+        if (rejoins == 0 && t == 60) for (String c : new String[]{"gamemode spectator @a", "time set noon", "gamerule doDaylightCycle false", "tp @a 0 -58 2500 180 -12"}) cmd(mc, c);
+        if (rejoins == 0 && t == 120) {
+            cmd(mc, "incoming nuke now at 0 -60 0 15 air");
+            flash = System.currentTimeMillis();
+        }
+        if (rejoins == 0 && t == 130) leave(mc);
+        if (rejoins > 0 && System.currentTimeMillis() - flash > (burst + 60) * 1000L) finish(mc, "done");
+    }
+
+    /** What is in the sky where the burst is, each time it changes: the screen before the world, the ball and the cloud, tenths. */
+    private void sky() {
+        Minecraft mc = Minecraft.getInstance();
+        if (rejoins == 0 || mc.level == null) return;
+        String now = ua.zentix.incoming.client.nuclear.BurstProbe.sky() + ", screen " + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+        if (now.equals(sky)) return;
+        sky = now;
+        Incoming.LOG.info("SCENARIO mp burst {} s after the flash: {}", String.format(java.util.Locale.ROOT, "%.2f", (System.currentTimeMillis() - flash) / 1000.), now);
     }
 
     /** First air over the flat world's ground, and the house from there. */
