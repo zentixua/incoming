@@ -9,6 +9,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -33,7 +34,8 @@ public final class Ear {
     private static Supplier<SoundEvent> low = Suppliers.memoize(() -> SoundEvent.createVariableRangeEvent(Base.id("rumble")));
     /**
      * Rumble-loop loudness, LUFS (maximum momentary) — {@code RUMBLE_LUFS} in {@code build_sounds.py}: at the ceiling
-     * so loop volume does not reach 1 before the rumble reaches the sum's ceiling.
+     * of the world's own sounds, {@link Loudness#BLAST_LUFS} − 2.5: a rumble alone under the mix's ceiling keeps to 2.5 dB below it, where voices
+     * have it to themselves ({@link BlastVoices}: the loudest never yields).
      */
     public static final double RUMBLE_LUFS = Loudness.CEILING_LUFS;
 
@@ -41,6 +43,10 @@ public final class Ear {
     private static DoubleConsumer loud = lufs -> {};
     private static final Mix MIX = new Mix();
     private static final Rumble RUMBLE = new Rumble();
+    /** Everything else the game plays makes room for a loud blast ({@link Ducking}). */
+    private static final Ducking WORLD = new Ducking(Ducking.WORLD);
+    /** {@link #WORLD}'s factor, also read on the sound thread. */
+    private static volatile float under = 1;
     private static final BlastVoices VOICES = new BlastVoices(RUMBLE);
     private static BlastVoices.Others others = BlastVoices.Others.NONE;
     /** Rumble loops by quarter; null — silent. */
@@ -162,11 +168,27 @@ public final class Ear {
 
     /** A blast of {@code lufs} comes to the ear now. */
     public static void comes(double lufs) {
+        WORLD.blast(lufs);
+        under = WORLD.factor();
         loud.accept(lufs);
+    }
+
+    /**
+     * What a loud blast leaves of a sound's volume, 1: all. Ordinary sounds of the game and of other mods: ours take their share in the mix, or are left
+     * alone; music, records and voices are in no world.
+     */
+    static float under(SoundInstance sound) {
+        if (under == 1 || sound instanceof SoundFilters.Muffled || SoundPhysicsRates.ours(sound.getLocation())) return 1;
+        return switch (sound.getSource()) {
+            case MASTER, MUSIC, RECORDS, VOICE -> 1;
+            default -> under;
+        };
     }
 
     /** Client tick while the game is not paused. */
     public static void tick() {
+        WORLD.tick();
+        under = WORLD.factor();
         MIX.at(++ticks);
         LATE.removeIf(l -> {
             double s = l.seconds.getAsDouble();
@@ -183,6 +205,8 @@ public final class Ear {
     /** Another world, a rewound replay: silence. */
     public static void reset() {
         MIX.reset();
+        WORLD.reset();
+        under = 1;
         LATE.clear();
         VOICES.reset();
         RUMBLE.clear();
@@ -275,7 +299,7 @@ public final class Ear {
      * voices fade (voice — {@code MixedShot.tick}, rumble — here, same clock). If computed in the client tick after
      * it, it would lag by a tick and the voice → rumble transition would lose up to 3.5 dB.
      */
-    private static final class RumbleLoop extends AmbientLoop {
+    private static final class RumbleLoop extends AmbientLoop implements Loud {
         private final int q;
         /** Owner released it: fade and go away, no longer taking rumble volume. */
         private boolean released;
@@ -283,6 +307,23 @@ public final class Ear {
         RumbleLoop(int q) {
             super(low.get(), SoundSource.AMBIENT, RUMBLE.pitch(q), variant(low.get(), q), 1);
             this.q = q;
+        }
+
+        // with the mix's lift, as the voices it takes over from
+        @Override
+        public float getVolume() {
+            return super.getVolume() * Loudness.LIFT;
+        }
+
+        @Override
+        public float most() {
+            return Loudness.LIFT;
+        }
+
+        /** Four of them stand round the ear as it is. */
+        @Override
+        public float wide() {
+            return 0;
         }
 
         /** Volume, pitch and highs from the rumble now. */
@@ -316,7 +357,7 @@ public final class Ear {
             prime();
             var h = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(this);
             if (h == null || getSound() == null) return;
-            float v = Math.max(0, Math.min(1, getVolume() * Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.AMBIENT)));
+            float v = Math.max(0, Math.min(Loudness.LIFT, getVolume() * Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.AMBIENT)));
             h.execute(ch -> ch.setVolume(v));
         }
     }

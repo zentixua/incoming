@@ -2,6 +2,7 @@ package ua.zentix.incoming.strike;
 
 import net.minecraft.core.BlockPos;
 import org.slf4j.event.Level;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 
 import java.util.ArrayList;
@@ -100,6 +101,7 @@ public final class FlightLog {
     public void note(String weapon, Event event, BlockPos point, boolean targetLost, int seconds, String detail) {
         groups.computeIfAbsent(new Key(weapon, event, targetLost, detail), k -> new Group()).add(point, seconds);
         totals[event.ordinal()]++;
+        if (Trace.on()) Trace.write("strike.flight", point.getCenter(), seconds, targetLost ? 1 : 0, "s left, target lost: %s %s %s", weapon, event, detail);
     }
 
     /** Projectiles recorded for {@code event} during this world's lifetime in memory. */

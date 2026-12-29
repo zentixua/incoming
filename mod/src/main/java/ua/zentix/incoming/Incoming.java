@@ -108,6 +108,7 @@ public final class Incoming {
 
         ua.zentix.incoming.warhead.StrikeWiring.register();
         NeoForge.EVENT_BUS.addListener(IncomingCommand::register);
+        ua.zentix.base.api.CleanAir.command();
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.SignalEdge::onLevelTick);
         NeoForge.EVENT_BUS.addListener(Progress::onReleased);
         NeoForge.EVENT_BUS.addListener(Progress::onEnded);
@@ -162,6 +163,8 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerStarted);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStopped);
         NeoForge.EVENT_BUS.addListener(DhUpdates::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onServerTick);

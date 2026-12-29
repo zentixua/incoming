@@ -205,7 +205,7 @@ class SoundAssetsTest {
         double slowest = 2;
         int[][] bands = {{20, 80}, {80, 160}, {160, 1000}};
         JsonObject json = JsonParser.parseReader(new InputStreamReader(open("/assets/zentix_effects/sounds.json"), StandardCharsets.UTF_8)).getAsJsonObject();
-        for (String p : List.of("explosion.mid", "explosion.far", "explosion.low")) {
+        for (String p : List.of("explosion.near", "explosion.mid", "explosion.far", "explosion.low")) {
             for (JsonElement s : json.getAsJsonObject(p).getAsJsonArray("sounds")) {
                 String name = s.getAsJsonObject().get("name").getAsString();
                 float[][] pcm = new float[1][];

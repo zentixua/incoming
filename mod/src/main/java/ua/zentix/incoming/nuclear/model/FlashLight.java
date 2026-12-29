@@ -35,11 +35,41 @@ public final class FlashLight {
         return share * total + (1 - share) * Math.max(0, total - beam) * opening(skyLevel);
     }
 
-    /** Source-to-eye input shared by flash, afterimage, sky flash and dazzle; fluence remains cal/cm². */
-    public record Eye(double light, double peakLight, double fluence, double transmitted, boolean seen) {
-        public static final Eye DARK = new Eye(0, 0, 0, 0, false);
+    /** Openings through which a person indoors sees no white sky, and from which on it is the sky itself (est.): mid-room, and by a window. */
+    private static final double DIM = 0.2, BRIGHT = 0.5;
 
-        public double strength() { return Math.min(1, fluence / 2 + SKY_GLARE * transmitted); }
+    /**
+     * How much of the flash finds a person, 0..1 of what it is in the open (presentation): the seen share of the ball, and for the rest the sky and the land it whitens, which no hill
+     * and no house takes away from one under the open sky.
+     */
+    public static double finds(double seenShare, double skyLevel) {
+        double share = Math.clamp(seenShare, 0, 1), open = opening(skyLevel), x = Math.clamp((open - DIM) / (BRIGHT - DIM), 0, 1);
+        return share + (1 - share) * open * x * x * (3 - 2 * x);
+    }
+
+    /** Strength of a pulse on an eye, 0..1: of its energy, cal/cm², and of the sky it lights. */
+    private static double strength(double fluence, double transmitted) { return Math.min(1, fluence / 2 + SKY_GLARE * transmitted); }
+
+    /**
+     * What of the flash takes a person rather than the picture ({@link #finds}).
+     *
+     * @param strength  0..1, as {@link Eye#strength}
+     * @param peakLight at its peak, noon white = 1
+     */
+    public record Person(double strength, double peakLight) {
+        public static final Person DARK = new Person(0, 0);
+
+        /** {@code fluence}, {@code transmitted} and {@code peakLight}: with the ball in free sight. */
+        public static Person of(double finds, double fluence, double transmitted, double peakLight) {
+            return new Person(FlashLight.strength(fluence * finds, transmitted * finds), peakLight * finds);
+        }
+    }
+
+    /** Source-to-eye input shared by flash, afterimage, sky flash and dazzle; fluence remains cal/cm². */
+    public record Eye(double light, double peakLight, double fluence, double transmitted, boolean seen, Person person) {
+        public static final Eye DARK = new Eye(0, 0, 0, 0, false, Person.DARK);
+
+        public double strength() { return FlashLight.strength(fluence, transmitted); }
         public double peak(double beforeExposure) { return 1 + peakLight * beforeExposure; }
     }
 

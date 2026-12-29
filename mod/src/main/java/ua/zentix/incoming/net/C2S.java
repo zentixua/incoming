@@ -280,6 +280,22 @@ public final class C2S {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /**
+     * Chunks that are seen as a wave leaves them though no ruins came: is more of them on its way? Answered by {@link S2C.ChunksStand}. {@code ChunkPos.toLong}, at most {@link #MAX} in all.
+     *
+     * @param hidden the client has the server's last word of them and keeps it from the eye
+     * @param lost   it does not: its own chunk has been changed, and it needs the server's whole
+     */
+    public record ChunksAsked(java.util.List<Long> hidden, java.util.List<Long> lost) implements CustomPacketPayload {
+        public static final int MAX = 1024;
+        public static final Type<ChunksAsked> TYPE = new Type<>(Incoming.id("chunks_asked"));
+        private static final StreamCodec<ByteBuf, java.util.List<Long>> CHUNKS = ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list(MAX));
+        public static final StreamCodec<ByteBuf, ChunksAsked> CODEC = StreamCodec.composite(CHUNKS, ChunksAsked::hidden, CHUNKS, ChunksAsked::lost, ChunksAsked::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** The chunks before this mark ({@link S2C.ChunksSent}) have come through the line. */
     public record ChunksReceived(int id) implements CustomPacketPayload {
         public static final Type<ChunksReceived> TYPE = new Type<>(Incoming.id("chunks_received"));
