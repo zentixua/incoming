@@ -37,4 +37,14 @@ class ShiftsTest {
             if (shifts.of(1) > 0) { assertTrue(time - last < 1.5 * Shifts.EVERY, "at " + time + " after " + (time - last)); last = time; }
         }
     }
+
+    /** A gap of the clock is crossed in strides, over as many frames as the card needs: a turn put off before it has all its time by its end. */
+    @Test
+    void aGapIsMadeUp() {
+        Shifts shifts = new Shifts(); double time = 0; double[] had = new double[Shifts.MANY];
+        for (int k = 0; k < 8; k++) { shifts.pass(.05); time += .05; for (int i = 0; i < Shifts.MANY; i++) had[i] += shifts.of(i); }
+        had[Shifts.RAYS] -= shifts.of(Shifts.RAYS); shifts.later(Shifts.RAYS);
+        for (double dt : Matter.strides(30)) { shifts.pass(dt); time += dt; for (int i = 0; i < Shifts.MANY; i++) had[i] += shifts.of(i); }
+        assertTrue(time > 30); for (int i = 0; i < Shifts.MANY; i++) assertTrue(time - had[i] < 2 * Shifts.EVERY && had[i] <= time + 1e-3, "law " + i + ": " + had[i] + " of " + time);
+    }
 }
