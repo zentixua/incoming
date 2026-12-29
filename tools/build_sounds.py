@@ -1411,7 +1411,10 @@ def scene():
     variants("nuke.strike", "subtitles.incoming.nuke.blast", "nuke_strike", [limit(x * level, 0.95) for x in strikes])
     variants("nuke.hum", None, "nuke_hum", [limit(x * level, 0.95) for x in ears])
     variants("nuke.roar", "subtitles.incoming.nuke.roar", "nuke_roar", [limit(x * level, 0.95) for x in backs])
-    PRELOAD.update(["nuke.strike", "nuke.hum", "nuke.roar"])
+    x = nuke_scene.melt()
+    # 20 dB over what is heard, so that the coding does not eat it
+    variants("nuke.melt", None, "nuke_melt", [x[:, 0] * 10, x[:, 1] * 10])
+    PRELOAD.update(["nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt"])
 
 
 def front():
@@ -1551,7 +1554,7 @@ ORDER = ["drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.en
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
          "grid.power_up", "sonic.crack", "sonic.boom",
-         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.front_near", "nuke.front_far", "nuke.front_dull", "nuke.shudder", "nuke.thunder"]
+         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt", "nuke.front_near", "nuke.front_far", "nuke.front_dull", "nuke.shudder", "nuke.thunder"]
 
 
 # Villagers frightened by a nuclear flash: the game's own files by reference, nothing is built or copied.
