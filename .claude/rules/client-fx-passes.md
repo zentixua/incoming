@@ -26,8 +26,7 @@ layer call the same three stages; only the player's own view captures.
 - By `AFTER_LEVEL` translucent terrain (stained glass, ice, slime, honey, water, portal) has written depth: tested
   against it the layer loses everything behind a window. Cutout blocks (glass, panes, leaves, bars) write no depth in
   their holes.
-- Fast/Fancy and Sodium: at `AFTER_BLOCK_ENTITIES` copy opaque depth and colour and draw frame alpha to 0 (never a clear of one channel: NVIDIA 595.84 then shows the frame's colour in the empty
-  parts of every texture; `MaskedClearTest`; outside the queries, which it would answer); at
+- Fast/Fancy and Sodium: at `AFTER_BLOCK_ENTITIES` copy opaque depth and colour and clear frame alpha; at
   `AFTER_TRANSLUCENT_BLOCKS` `scene_see` writes X = after − T·before and T into `SeeThrough.glass` (RGBA8) only where
   coverage is partial; fully covered and uncovered pixels stay (0,0,0,0) and hide the layer as on main. Fabulous copies
   main depth at `AFTER_TRANSLUCENT_BLOCKS` and runs `scene_see` on vanilla's translucent target: by `AFTER_LEVEL` the

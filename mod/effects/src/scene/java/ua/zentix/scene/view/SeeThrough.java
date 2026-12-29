@@ -108,17 +108,11 @@ public final class SeeThrough {
         // into view is looked through within PROBE frames
         if (first) {
             boolean drawn = DRAWN.seen(), surfaces = SURFACES.seen();
-            if (drawn && (surfaces || ++probe % PROBE == 0)) take(true);
-            // after what is drawn here: the pass over alpha would answer for the terrain
             DRAWN.begin();
+            if (!drawn || !surfaces && ++probe % PROBE != 0) return;
         } else {
             DRAWN.end();
-            take(false);
         }
-    }
-
-    /** The copies of one of the two stages. */
-    private static void take(boolean first) {
         boolean fabulous = Minecraft.useShaderTransparency();
         // BLEND copies at both stages, Fabulous only after translucent terrain (it lies in its own target)
         if (!fabulous && !first && !started) return;
@@ -139,7 +133,7 @@ public final class SeeThrough {
                 if (!copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
                 // alpha 0 under translucent terrain: its blending leaves the coverage there (vanilla and Sodium keep alpha
                 // writes on; the alpha of the world frame is not read by anyone before the layer)
-                if (!uncovered(main.frameBufferId, w, h)) return;
+                uncovered(main.frameBufferId);
                 started = check("copy before translucent terrain");
             } else {
                 if (!surfaces(colour, BEFORE.texture, w, h, 1f, SURFACES, false)) return;
@@ -162,17 +156,8 @@ public final class SeeThrough {
     public static void clouds(boolean before) {
         if (before) clouding = false;
         if (!wanted || broken || ShaderPack.on() || FxViews.secondary() || Minecraft.useShaderTransparency()) { CLOUDS.end(); return; }
-        if (before) {
-            if (CLOUDS.seen()) cloud(true);
-            // after what is drawn here: the pass over alpha would answer for the clouds, and with none on screen all this would never stop
-            CLOUDS.begin();
-        } else {
-            CLOUDS.end();
-            if (clouding) cloud(false);
-        }
-    }
-
-    private static void cloud(boolean before) {
+        if (!before) CLOUDS.end();
+        if (!before && !clouding) return;
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         int world = main.getDepthTextureId(), colour = main.getColorTextureId(), w = main.width, h = main.height;
         if (world <= 0 || colour <= 0 || w <= 0 || h <= 0) return;
@@ -180,9 +165,11 @@ public final class SeeThrough {
         fresh = false;
         try {
             if (before) {
+                boolean drawn = CLOUDS.seen(); CLOUDS.begin();
+                if (!drawn) return;
                 // with panes on screen the opaque world is known already, and so is what they hide
                 if (!captured && !copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
-                if (!uncovered(main.frameBufferId, w, h)) return;
+                uncovered(main.frameBufferId);
                 clouding = check("copy before the clouds");
             } else {
                 clouding = false;
@@ -196,21 +183,16 @@ public final class SeeThrough {
         }
     }
 
-    /**
-     * Alpha 0 in the frame: what is blended over it leaves its coverage there. Drawn, not cleared: NVIDIA's 595.84 keeps blocks of zeros of every texture as a number in its table of clear colours, and a clear
-     * of the alpha alone to 0 wrote the frame's sky colour into the entry of zero: from then on the empty parts of every texture had that colour, and each fireball stood in a white rectangle
-     * ({@code tools/gl_rubbish/run.sh game "" zeros} shows it on any card).
-     */
-    private static boolean uncovered(int frame, int w, int h) {
-        net.minecraft.client.renderer.ShaderInstance s = shader;
-        if (s == null) return false;
-        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
+    /** Alpha 0 in the frame: what is blended over it leaves its coverage there. */
+    private static void uncovered(int frame) {
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
+        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
+        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
         GlStateManager._colorMask(false, false, false, true);
-        // reads neither: the frame itself must not be bound to what draws on it
-        screen(s, BEFORE.texture, BEFORE.texture, w, h, 3f, null, false);
+        GL11.glClearColor(0, 0, 0, 0);
+        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
+        GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
         GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
-        return true;
     }
 
     /**
@@ -255,26 +237,19 @@ public final class SeeThrough {
         net.minecraft.client.renderer.ShaderInstance s = shader;
         if (s == null) return false;
         if (!GLASS.ensure(GL11.GL_RGBA8, w, h)) return fail("see-through surface framebuffer incomplete");
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND), depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        int t0 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(0), t1 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(1);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, GLASS.fbo);
+        com.mojang.blaze3d.systems.RenderSystem.viewport(0, 0, w, h);
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, GLASS.fbo);
         GlStateManager._colorMask(true, true, true, true);
         if (!over) {
             GL11.glClearColor(0, 0, 0, 0);
             GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
             GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
         }
-        screen(s, after, before > 0 ? before : after, w, h, kind, counts, over);
-        GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
-        return true;
-    }
-
-    /** {@code scene_see} over the whole of the bound frame; {@code over}: blended, else as it is. All but the frame and the colour mask is left as it was. */
-    private static void screen(net.minecraft.client.renderer.ShaderInstance s, int first, int second, int w, int h, float kind, @Nullable Drawn counts, boolean over) {
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
-        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND), depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        int t0 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(0), t1 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(1);
-        com.mojang.blaze3d.systems.RenderSystem.viewport(0, 0, w, h);
         int rgbFrom = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB), rgbTo = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB), aFrom = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA), aTo = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         if (over) {
             com.mojang.blaze3d.systems.RenderSystem.enableBlend();
@@ -282,8 +257,8 @@ public final class SeeThrough {
         } else com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
         com.mojang.blaze3d.systems.RenderSystem.setShader(() -> s);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, first);
-        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, second);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, after);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, before > 0 ? before : after);
         s.safeGetUniform("See").set(kind, 0f, 0f, 0f);
         com.mojang.blaze3d.vertex.BufferBuilder b = com.mojang.blaze3d.vertex.Tesselator.getInstance()
                 .begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION);
@@ -296,11 +271,13 @@ public final class SeeThrough {
         if (mesh != null) com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(mesh);
         if (counts != null) counts.end();
         if (over) com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(rgbFrom, rgbTo, aFrom, aTo);
+        GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, t0);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, t1);
         if (blend) com.mojang.blaze3d.systems.RenderSystem.enableBlend(); else com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         if (depthTest) com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         com.mojang.blaze3d.systems.RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        return true;
     }
 
     /** The frame's colour into {@code to}. */

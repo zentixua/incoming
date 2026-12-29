@@ -8,7 +8,7 @@
 # INCOMING_MATTER=exact before `box go`: the film waits for the smoke, as in a comparison of looks. `film`, never `clip`: a clip's smoke
 # runs ahead of its frames here. Compare builds, their FPS too (`tools/dev_client.sh probe`), on one machine.
 # Photon turned the whole picture green on a node with driver 595.84 (RTX 4060 Ti), 580.178 and 615.71 (RTX 5070) draw it right: look at
-# the first frame. The sandbox runs the nuclear wave at real speed; players' 0.6 is `fx 'moment world'`, once after each `box go`.
+# the first frame. That driver spoils blocks of zeros in textures (`NoZeros`); 595.112.07 does not. The sandbox runs the nuclear wave at real speed; players' 0.6 is `fx 'moment world'`, once after each `box go`.
 set -u
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 # the card draws through on-gpu, which takes the place of xvfb-run: the sandbox's way for a machine without a screen
