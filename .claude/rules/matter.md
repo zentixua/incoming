@@ -12,7 +12,7 @@ paths:
 
 Smoke, dust and haze as matter carried by a solved flow of air on the GPU. Design and laws: `docs/design/matter-engine.md`;
 picture: `docs/design/matter/picture.md`; amounts and sources: `docs/design/matter/sources.md`; what it reads of blocks:
-`matter-blocks.md`; what is drawn: `matter-picture.md`. Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
+`matter-blocks.md`; what is drawn: `matter-picture.md`; bricks, cells and whose give way: `matter-bricks.md`. Trials without the game, checks after a change, the `[matter]` lines of a log: skill `smoke-lab`.
 Not the engine's: flash and fireball, sprites of solids, ordinary block fire, condensation rings.
 
 ## Boundary (Artem, 22.12)
@@ -81,22 +81,6 @@ The engine is a product of its own inside this repository; Incoming is its first
   and dust is born there unseen (`ClientHeightmapTest`).
 - Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
   A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.
-
-## Bricks and cost
-- The Effects setting gives bricks, cell angle and time (`OurSurroundings.settings`); a slow card gets larger cells, never less matter. Only the steps' part of a frame sizes them, for the picture gains little by it (`MatterCost.next`); `-Dmatter.cells=1` holds them. When
-  bricks run short all cells grow (`tight`), and bricks that would go soon (empty, finer than asked for, even) give their slot to new matter at once (`MatterGrid.spare`) but never those a neighbour's matter is about to enter, unless finer than asked for (`Brick.claimed`, `leaves`): dropped, the neighbour makes them again a step later, blocky, and those begun together did so in one beat, a flash of the whole cloud every six steps. A step costs by the brick, so a brick that holds nothing is the first thing to look for
-  (`run.sh bench … facts=1`). Fine bricks whose blocks were read and are full are dropped and remembered (`MatterGrid.full`) until `reread` names them, never by an estimate (`run.sh tunnel`); a brick
-  of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
-- Matter that gives way (`Event.aside`, an engine's trail) has the bricks the others leave (`MatterEngine.may`) and cells of its own coarseness: the others' cells are kept as if it
-  were not there, whatever hangs in the air (`MatterBudgetTest`), and it pays for the card's time first, unless the others' part is over the budget by itself (`MatterCost.next`, `MatterCostTest`). A source that does not know its ground says NaN: a made-up height buries what stands where no chunk is loaded. Whose a brick is, `Givers` tells by the nearest source's cloud, which rises, and by how far a front has run, never the bricks by each other: a launch's few passed their right on along the whole trail.
-- A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
-  out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
-- Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.
-- With the engine closed or idle nothing runs per frame.
-- Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
-  wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in
-  each part: `-Dmatter.calls=true` (lines `[matter] CALLS`, a frame over 8 ms at once), and what each pass costs the card in the game: `-Dmatter.passes=true` (lines `[matter] PASSES`, no waiting), what holds a pass back: `tools/nsight.sh`, in the lab the line `CALLS` of `bench … busy=N`.
-- Whether matter is lost or made: `StrikeLab sums` (a raid's soot given, summed by the card and read back whole; `hills=`, `sway=`).
 
 ## Programs and the card
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left

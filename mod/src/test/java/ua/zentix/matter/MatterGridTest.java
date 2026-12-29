@@ -46,6 +46,14 @@ class MatterGridTest {
         assertEquals(List.of(stays, beside), List.copyOf(g.round(named)));
     }
 
+    /** Of a great cloud's widest bricks those deep in the rock are left out, never one with ground in it: on a flat world at the bottom, on a mountain, over a valley under it. */
+    @Test
+    void theWidestBricksAreNotMadeInRock() {
+        assertTrue(GameBlocks.buried(0, -64, 65, 63)); assertTrue(GameBlocks.buried(0, -64, 300, 63)); assertTrue(GameBlocks.buried(-64, -64, -60, 63));
+        assertFalse(GameBlocks.buried(0, -64, -60, Integer.MAX_VALUE), "a flat world's ground"); assertFalse(GameBlocks.buried(256, -64, 300, 63), "the valley under a mountain");
+        for (int high = -256; high <= 512; high += 8) for (int floor : new int[]{-60, 20, 30, 65, 300}) assertEquals(GameBlocks.buried(Math.ceilDiv(high, 512) * 512, -64, floor, 63) || high <= -64, GameBlocks.buried(high, -64, floor, 63), "one in it goes with the wide one: " + high + " over " + floor);
+    }
+
     /** Ground just under the surface gets no fine bricks once it was seen, and gets them again when it is dug. */
     /** Dropped, the neighbour would make it again at the next step: the cloud flashed every six steps. */
     @Test
