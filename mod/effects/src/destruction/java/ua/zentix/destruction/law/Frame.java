@@ -32,14 +32,14 @@ public final class Frame {
      * A post or a wall hardly shortens under a load that bends the floors on it: stiffness up and down over that sideways. With both alike the lowest floor over a hole takes
      * nearly all that stood there, breaks, and the next one after it; so the storeys over the hole share it. Not physical in number: real ones differ by hundreds.
      */
-    private static final double UPRIGHT = 10;
+    private static final double UPRIGHT = 20;
     /** Blocks pressed together by what they carry hold each other sideways by friction, share of that load. */
     private static final double RUBS = .15;
     /**
      * An overloaded bond does not snap: it gives, bears what it can and leaves the rest to its neighbours, so the wall over a door-wide hole
-     * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing. {@link #EASE}: overload that is let be.
+     * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing; the last two in the small way a post gives ({@link #UPRIGHT}). {@link #EASE}: overload that is let be.
      */
-    private static final double SHEARS = 5, TEARS = 6, CRUSHES = 6, EASE = 1.02;
+    private static final double SHEARS = 2, TEARS = 10, CRUSHES = 10, EASE = 1.02;
     /** What stands on a foot narrower than its height over this falls over. */
     private static final double SLENDER = 6.5;
     /** What stood askew or slender before the event topples only once it stands this many times worse. */
@@ -56,8 +56,9 @@ public final class Frame {
     private static final double FARTHER = .5;
     /**
      * A line of posts or wall that has lost its foot hangs on every storey it is tied to: they bear together as the courses of a wall do, each for this share of
-     * one. Not physical; real frames that lost columns of the ground floor moved by millimetres and stood: six storeys without two columns side by side
-     * (Sasani and Sagiroglu 2008, Hotel San Diego), twenty without an inner one (the same, 2010), both held by the storeys over the hole.
+     * one. Not physical; tests on real buildings: six storeys of concrete without two outer columns side by side, a corner one of them, sank by 6 mm (Sasani and
+     * Sagiroglu 2008, Hotel San Diego), twenty without an inner one by 10 mm (the same, Baptist Memorial Hospital), five of brick without a length of a bearing wall stood
+     * (Sinha and Hendry 1971).
      */
     private static final double TIED = .5;
     /** Two parts of one span meet where both have come this share of their reach. */
