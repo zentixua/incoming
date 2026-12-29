@@ -845,11 +845,13 @@ public final class Matter {
     private static final long BLIND = 7_000_000;
 
     /**
-     * Until the first matter of a great burst is seen a longer frame gives a third of itself, up to 20 ms: the work is the same, only sooner. By the frame alone it came after so many frames, not seconds, and those
+     * Until the first matter of a great burst is seen, and while its flash is white, a longer frame gives a third of itself, up to 20 ms: the work is the same, only sooner. By the frame alone it came after so many frames, not seconds, and those
      * of a session's first burst are the longest, for all the game's code for it runs for the first time.
      */
     static long blind(boolean awaited, double frame) { return awaited ? Math.clamp((long) (frame / 3 * 1e9), BLIND, 20_000_000) : BLIND; }
     private long blind = BLIND;
+    /** So long, s: the flash hides the ground for .44 s (15 kt from 740 m) to .57 s (100 kt from 1.8 km). Past it the frames of a town are the slowest, and nothing more may be laid on them. */
+    private static final double WHITE = .6;
 
     /** Volumes made in a frame, the last of which took {@code ns}: as many a second as at 60 frames in it. */
     static int volumes(long ns) { return Math.clamp(VOLUMES * ns * 60 / 1_000_000_000, VOLUMES, 100); }
@@ -1051,7 +1053,7 @@ public final class Matter {
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         if (seen && !away) pace += (Math.min(frame, .25) - pace) * .1; away = !seen; boolean single = seen && !EXACT && !past && pace < STEP; double lead = seen ? Pairs.lead(single, pace, taken) : AWAY, late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
-        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
+        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
         int stepped = engine.steps; if (crosses) { engine.work(1); stepped = engine.steps; engine.wait = true; made = false; behind = 0; }
         if (crosses || (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = 0; !crosses || k < over.length; k++) {
