@@ -221,7 +221,7 @@ public final class MatterEngine {
     private static final long HANDS = 4_000_000;
 
     private void deepen() {
-        int was = grid.deep; boolean all = vast || wide >= grid.slots * WIDE; grid.deepen(all, vast);
+        int was = grid.deep; boolean all = vast || wide >= grid.coarse(); grid.deepen(all, vast);
         // too full for that: the farthest smoke goes to the wider cells within this step
         long until = System.nanoTime() + HANDS; java.util.function.BooleanSupplier late = () -> !wait && System.nanoTime() > until;
         if (all && grid.deep == was && was == MatterGrid.SHALLOW && grid.known(at -> blocks.ready(at[0], at[1], at[2], at[3], late)))
@@ -231,11 +231,10 @@ public final class MatterEngine {
 
     /**
      * Bricks that hold smoke in the coarsest cells there are. It drifts for hours; with the usual levels it had nowhere to go from cells of 64 m: after an hour of play it held the whole store, every blast was born in such cells or
-     * refused, and a great burst found no room for its levels and had no cap.
+     * refused, and a great burst found no room for its levels and had no cap. So the wider levels come once it fills the slots that are the coarse levels' own ({@link MatterGrid#coarse}): from there on it takes those of all else.
      */
     private int wide;
-    /** From this share of the slots on the coarser levels come. Their bricks must find room among the last slots, which are the coarse levels' alone ({@link MatterGrid}): asked for when the store was full of such smoke they could not be made. */
-    private static final double WIDE = 1 / 16.;
+
 
     /** Levels the picture knows of: it looks for matter from the coarsest down, so it hears of new ones only as their pages come ({@link #settle}). */
     private int drawn = MatterGrid.SHALLOW;

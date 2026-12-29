@@ -103,6 +103,7 @@ final class MatterGrid {
 
     /** One slot of so many is for the coarse levels alone. */
     private static final int KEPT = 16;
+    int coarse() { return slots / KEPT; }
 
     /** Soot and fine dust, m², too thin to be seen that went with the coarsest bricks since the air was clean: they have no parent to take it. */
     double leftSoot, leftDust;
@@ -125,7 +126,7 @@ final class MatterGrid {
         if (solid(level, x, y, z)) return null;
         // room for the brick, its parent and three beside that, before any is made: what is being made hangs on nothing yet. A place far from all
         // others needs such four on every level, each try leaves the coarser ones standing
-        int least = (level < 4 ? slots / KEPT : 0) + 4, before = refused;
+        int least = (level < 4 ? coarse() : 0) + 4, before = refused;
         for (int tries = 0; ; tries++) {
             boolean gave = false;
             for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
@@ -170,7 +171,7 @@ final class MatterGrid {
         }
         if (parent != null && !beside(level, x, y, z, parent)) return null;
         // the last slots are the coarse levels': matter that finds no brick at all would be lost. Of those the very last are the wider levels' that are not there yet: with none a full store cannot begin to hand over to them
-        if (freeCount <= (level < 4 ? slots / KEPT : deep == SHALLOW ? LEVELS - SHALLOW + 1 : 0)) { refused++; return null; }
+        if (freeCount <= (level < 4 ? coarse() : deep == SHALLOW ? LEVELS - SHALLOW + 1 : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b;
         if (parent != null) under(b, parent);
