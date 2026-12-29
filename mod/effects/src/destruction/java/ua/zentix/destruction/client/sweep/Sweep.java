@@ -560,9 +560,7 @@ public final class Sweep {
     public static void warm() {
         if (!able()) return;
         long began = System.nanoTime();
-        if (SWEEPS.isEmpty()) fit(false);
-        // a wave that is there already and a pack that came after it: its next draw sees to that
-        else if (pack != ShaderPack.on()) return;
+        fit(false);
         if (!make()) {
             if (broken || Own.spare == null && !SWEEPS.isEmpty() || Own.spare != null && !Own.used) return;
             if (Own.spare == null) Own.spare = Own.make();
@@ -684,7 +682,7 @@ public final class Sweep {
             GL20C.glUniform1f(at(p, "wasPixels"), hides.pixels * hides.height);
             GL20C.glUniform1f(at(p, "smokes"), hides.smokes);
         }
-        run(p, seen, false, now);
+        run(p, seen, false, now, nothing);
         if (knows) hides.unbind();
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 
@@ -706,7 +704,7 @@ public final class Sweep {
         Matrix4f beyond = sun ? null : LodTarget.projection();
         GL20C.glUniform4f(at(p, "ahead"), whole.m03(), whole.m13(), whole.m23(), whole.m33());
         GL20C.glUniform1f(at(p, "beyond"), beyond == null ? 1e9f : .95f * projection.m32() / (projection.m22() + 1));
-        run(p, seen, true, now);
+        run(p, seen, true, now, nothing);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
@@ -724,7 +722,7 @@ public final class Sweep {
     }
 
     /** One call for all that is seen: a call a box cost the frame thread 5 ms over a city. */
-    private void run(int program, List<Batch> seen, boolean ofFaces, double now) {
+    private void run(int program, List<Batch> seen, boolean ofFaces, double now, boolean nothing) {
         int n = 0, all = 0;
         int[] of = new int[seen.size()];
         for (int i = 0; i < of.length; i++) {
@@ -735,11 +733,11 @@ public final class Sweep {
         }
         if (ofFaces) looked = all;
         else moved = all;
-        // none seen: the first group of the empty box
+        // of nothing the first group, of the empty box
         IntBuffer groups = MemoryUtil.memCallocInt(Math.max(1, n) * 2);
         for (int i = 0; i < of.length; i++) for (int g = 0; g < of[i]; g++) groups.put(seen.get(i).index).put(g);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, groupStore);
-        n = Math.max(1, n);
+        if (nothing) n = 1;
         GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, groups.rewind(), GL15C.GL_STREAM_DRAW);
         MemoryUtil.memFree(groups);
         bind(14, groupStore);

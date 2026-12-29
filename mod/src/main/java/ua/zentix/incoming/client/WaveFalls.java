@@ -563,9 +563,9 @@ public final class WaveFalls {
         }
     }
 
-    /** All that depends on no strike is made before the first one, a little a frame. Without Sodium no ruins come ahead, and there are never any pieces. */
+    /** All that depends on no strike is made before the first one, a little a frame. */
     private static void warm() {
-        if (!ON || !SODIUM) return;
+        if (!wanted()) return;
         Sweep.warm();
         if (rehearsed) return;
         rehearsed = true;
@@ -582,7 +582,11 @@ public final class WaveFalls {
 
     private static boolean rehearsed;
 
-    private static final boolean SODIUM = ModList.get().isLoaded("sodium");
+    /** Whether there will ever be pieces here: a replay has none, nor a game without Sodium. */
+    private static boolean wanted() {
+        return ON && !Replay.active() && ModList.get().isLoaded("sodium");
+    }
+
 
     /** Room on the card is won back, twice a second: from what fell, what others took the place of, and what the player left behind; only the far picture shows that, and its pieces come anew. */
     private static void reclaim(Event e, float partial) {
@@ -1253,7 +1257,7 @@ public final class WaveFalls {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
         drawn = false;
         if (EVENTS.isEmpty() && lab == null) {
-            if (ON && SODIUM) Sweep.rehearse(e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix(), false);
+            if (wanted()) Sweep.rehearse(e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix(), false);
             return;
         }
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
@@ -1278,7 +1282,7 @@ public final class WaveFalls {
 
     /** For the shadow map of a shader pack. */
     public static void shadows(Matrix4f pose, Vec3 eye) {
-        if (EVENTS.isEmpty() && ON && SODIUM) Sweep.rehearse(eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()), true);
+        if (EVENTS.isEmpty() && wanted()) Sweep.rehearse(eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()), true);
         for (Event v : EVENTS.values()) {
             double now = now(v);
             if (!Double.isNaN(now) && v.sweep != null) v.sweep.shadows(now, eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()));
