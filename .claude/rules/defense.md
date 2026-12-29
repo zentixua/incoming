@@ -36,7 +36,7 @@ paths:
   `util/Magazine` stock; `onRemove` drops stock and rail missiles.
 - Redstone alarm `SamBlock.ALARM` is set without neighbour updates and notified via `util/SignalEdge`
   (`server-chunks.md`), rechecked on removal while on (ruin writes suppress updates); frozen with its chunk
-  (`RedstoneGameTests`, `RedstoneReviewGameTests`). A hopper touching the SAM gets neither it nor its echo from the dust it lit
+  (`RedstoneGameTests`, `RedstoneReviewGameTests`). A hopper or Create funnel (tag `loaders`) touching the SAM gets neither it nor its echo from the dust it lit
   (`SamBlock.through`), else the alarm locks what feeds the SAM (`redstone_sam_hopper`).
 - Unsaved copy-on-write `Watcher`s run on every sweep with a hostile track
   (`AutomationGameTests.alertOnlyWhileItsSamTracks`); `SamPeripheral` queues `incoming_alert` to attached computers

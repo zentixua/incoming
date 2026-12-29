@@ -23,7 +23,6 @@ import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
@@ -39,6 +38,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.registry.ModBlockEntities;
 import ua.zentix.incoming.registry.ModItems;
+import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.util.SignalEdge;
 
 import java.util.List;
@@ -49,8 +49,8 @@ import java.util.List;
  * only; there is one block. Remembers who placed it: their side is friendly. Load interceptor missiles by hand
  * (right-click with missiles), hopper, or Create funnel; an empty hand shows a status line. Broken or exploded,
  * it drops itself (loot table), stored missiles, and missiles on the rails. Redstone: weak power 15 from every face
- * while its radar tracks a hostile projectile ({@link #ALARM}), but none to a hopper, which would stop feeding it; a
- * comparator reads the magazine.
+ * while its radar tracks a hostile projectile ({@link #ALARM}), but none to a hopper or a funnel ({@link ModTags#LOADERS}),
+ * which would stop feeding it; a comparator reads the magazine.
  */
 public class SamBlock extends BaseEntityBlock {
     public static final MapCodec<SamBlock> CODEC = simpleCodec(SamBlock::new);
@@ -166,8 +166,9 @@ public class SamBlock extends BaseEntityBlock {
 
     /**
      * Weak power 15 from every face while the radar's latest sweep saw a hostile projectile, like a daylight detector:
-     * it powers what touches it, not through that block. A hopper that touches it does not get it: any signal locks a hopper
-     * ({@code HopperBlock.checkPoweredState}), and it would stop bringing missiles just when they are spent.
+     * it powers what touches it, not through that block. A hopper or a Create funnel that touches it does not get it: any signal
+     * locks them ({@code HopperBlock.checkPoweredState}, Create's {@code AbstractFunnelBlock.tick}), and they would stop bringing
+     * missiles just when they are spent.
      *
      * @param direction from the block that asks to this one
      */
@@ -177,20 +178,20 @@ public class SamBlock extends BaseEntityBlock {
         return feeds(level, pos, direction) ? through(level, pos) : 15;
     }
 
-    /** What the player sends through this block to a hopper is counted in {@link #getSignal} while the alarm is on. */
+    /** What the player sends through this block to what feeds it is counted in {@link #getSignal} while the alarm is on. */
     @Override
     public boolean shouldCheckWeakPower(BlockState state, SignalGetter level, BlockPos pos, Direction side) {
         return !(state.getValue(ALARM) && feeds(level, pos, side)) && super.shouldCheckWeakPower(state, level, pos, side);
     }
 
-    /** The block that asks this one for its signal in {@code direction} is a hopper. */
+    /** The block that asks this one for its signal in {@code direction} brings it missiles. */
     private static boolean feeds(BlockGetter level, BlockPos pos, Direction direction) {
-        return level.getBlockState(pos.relative(direction.getOpposite())).getBlock() instanceof HopperBlock;
+        return level.getBlockState(pos.relative(direction.getOpposite())).is(ModTags.LOADERS);
     }
 
     /**
      * Strong power this block passes on, as any full block does ({@code SignalGetter.getDirectSignalTo}: a lever on it, a repeater
-     * into it), but not from dust: beside a SAM whose alarm is on it is lit by that alarm, and would send it back to the hopper.
+     * into it), but not from dust: beside a SAM whose alarm is on it is lit by that alarm, and would send it back to what feeds it.
      */
     private static int through(BlockGetter level, BlockPos pos) {
         int power = 0;

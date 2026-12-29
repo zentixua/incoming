@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
@@ -273,6 +274,57 @@ public final class RedstoneGameTests {
                     h.assertBlockProperty(feeds, HopperBlock.ENABLED, false);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The same with Create's funnels beside a SAM on its alarm: a missile thrown into one goes in, into one the player locks it does not.
+     * Every kind of funnel is asked for its lock, the belt's too, and one put there during the alarm.
+     */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "redstone_sam_funnel", skyAccess = true, manualOnly = true)
+    public static void funnelFeedsTheSamDuringTheAlarm(GameTestHelper h) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
+            h.succeed();
+            return;
+        }
+        BlockPos at = new BlockPos(32, 5, 32), feeds = at.east(), locked = at.west();
+        SamBlockEntity sam = SamGameTests.sam(h, at, null, 0);
+        h.setBlock(feeds, funnel("andesite_funnel", Direction.EAST));
+        h.setBlock(locked, funnel("brass_funnel", Direction.WEST));
+        h.setBlock(locked.north(), Blocks.REDSTONE_BLOCK);
+        h.startSequence()
+                .thenExecute(() -> {
+                    ServerLevel level = h.getLevel();
+                    BlockPos sat = h.absolutePos(at);
+                    level.setBlockAndUpdate(sat, level.getBlockState(sat).setValue(SamBlock.ALARM, true));
+                    h.setBlock(at.south(), funnel("brass_funnel", Direction.SOUTH));
+                    h.setBlock(at.north(), funnel("andesite_belt_funnel", null));
+                })
+                // the funnel answers a signal a tick or two later
+                .thenExecuteFor(6, () -> h.assertBlockProperty(at, SamBlock.ALARM, true))
+                .thenExecute(() -> {
+                    for (BlockPos p : new BlockPos[]{feeds, at.south(), at.north()}) h.assertBlockProperty(p, BlockStateProperties.POWERED, false);
+                    h.assertBlockProperty(locked, BlockStateProperties.POWERED, true);
+                    int before = sam.comparator();
+                    h.assertTrue(into(h, locked) == 1, "a funnel the player locked took the missile");
+                    h.assertTrue(into(h, feeds) == 0, "the funnel beside a SAM on its alarm did not take the missile");
+                    h.assertTrue(sam.comparator() > before, "the missile did not come into the magazine");
+                })
+                .thenSucceed();
+    }
+
+    private static BlockState funnel(String name, @org.jetbrains.annotations.Nullable Direction facing) {
+        BlockState s = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("create", name)).defaultBlockState();
+        return facing == null ? s : s.setValue(BlockStateProperties.FACING, facing);
+    }
+
+    /** Throws one missile into the funnel at {@code p}; how many are left of it. */
+    private static int into(GameTestHelper h, BlockPos p) {
+        ServerLevel level = h.getLevel();
+        BlockPos at = h.absolutePos(p);
+        net.minecraft.world.entity.item.ItemEntity thrown = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + .5, at.getY() + .5, at.getZ() + .5,
+                new ItemStack(ModItems.INTERCEPTOR.get()));
+        level.getBlockState(at).entityInside(level, at, thrown);
+        return thrown.isRemoved() ? 0 : thrown.getItem().getCount();
     }
 
     /** Whichever face a hopper touches, the alarm does not lock it, and a lamp there gets it. */
