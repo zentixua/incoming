@@ -417,9 +417,10 @@ public final class FarFlightView {
 
     /**
      * How torn the smoke left to the tube is where the volume has the share {@code engine} of it: the two are one trail, and what is thinned for the other goes in
-     * lumps with gaps between them, not as a smooth body that ends beside a torn one.
+     * lumps with gaps between them, not as a smooth body that ends beside a torn one. Where the rest, of depth {@code left} across, is dense all the same (an ICBM's
+     * column), it stays whole.
      */
-    static double handed(double engine) { return smooth(engine / .6); }
+    static double handed(double engine, double left) { return smooth(engine / .6) * (1 - smooth((left - 1) / 2)); }
 
     static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
 
@@ -1178,7 +1179,7 @@ public final class FarFlightView {
         n.bornZ = z;
         n.sigma = e.sigma;
         n.extinction = e.tau * Math.sqrt(2 * Math.PI) * e.sigma;
-        n.torn = Math.max(e.sparse, handed(engine));
+        n.torn = Math.max(e.sparse, handed(engine, n.extinction / (Math.sqrt(2 * Math.PI) * n.sigma)));
         n.age = ticks / 20;
         n.light = e.light;
         // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them

@@ -475,7 +475,7 @@ const float TUBE_MODE = 52.0 / 127.0;
 const int TUBE_NODES = 4;
 
 // The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
-// matter is taken at a few places that hold an equal share each, near to far, each with its own clump, shade and light: the law of the
+// smoke is taken at a few places that stand for an equal share of what is seen each, near to far, each with its own clump, shade and light: the law of the
 // matter engine's picture (matter/march.csh), with what the engine reads from its cells worked out from the line
 vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     vec4 ray = tubeRay(tubeA, tubeB, way, world);
@@ -513,10 +513,15 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     // a low sun leaves the half of the sky behind it bright and the other dim, and smoke in its own shade looks at the dim one
     float dim = 0.6 * clamp(1.2 - 2.0 * TubeSun.y, 0.0, 1.0) * smoothstep(0.0, 0.05, TubeSun.y) * TubeSunC.g / (TubeSunC.g + TubeSkyC.g + 1e-4);
     vec4 sum = vec4(0.0);
-    float through = 1.0;
+    // each place stands for an equal share of what is seen, not of the smoke: by shares of the smoke the first one lay deep in a dense column, in its own shade
+    float through = 1.0, full = 1.0 - exp(-depth), begin = 0.0;
     for (int i = 0; i < TUBE_NODES; i++) {
         if (i >= nodes) break;
-        float s = ray.z + ray.w * tubeBack(clamp(from + (to - from) * (float(i) + 0.5) / float(nodes), 1e-4, 0.9999));
+        float reached = -log(1.0 - full * (float(i) + 0.5) / float(nodes)), end = depth;
+        if (i < nodes - 1) end = -log(1.0 - full * (float(i) + 1.0) / float(nodes));
+        float layer = max(end - begin, 0.0);
+        begin = end;
+        float s = ray.z + ray.w * tubeBack(clamp(from + (to - from) * min(reached / depth, 1.0), 1e-4, 0.9999));
         vec3 x = way * s - tubeA.xyz;
         float run = dot(x, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
         vec3 c = (x - axis * run) / sigma;
@@ -524,7 +529,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         vec3 noise = vec3(0.0);
         if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn) + 0.15 * (1.0 - body) * (1.0 - torn) * width, tubeLook.z, TubeSun);
         float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + 1.0 * slant)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * slant) * lumps * detail;
-        float part = tubeEvened(depth / float(nodes), tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
+        float part = tubeEvened(layer, tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
         float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = 1.3 * rough * noise.y * 0.25 * width * held, pit = 0.8 * max(-noise.x, 0.0) * detail * held;
         more *= 1.2 / (1.2 + abs(more));
