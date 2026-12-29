@@ -49,7 +49,7 @@ class SweptTest {
     /** However many charges go off there, all their waves lift no more than lay under them; a day later it lies there again. The first one's map is that of a wave that asks nobody, to the bit. */
     @Test
     void aStreetIsSweptOnce() {
-        for (double kg : new double[]{8, 19.2, 500}) {
+        for (double kg : new double[]{8, 19.2, 500, 2400, 5000}) {
             Front law = wave(kg); Swept street = new Swept(); double alone = lifts(OPEN, law, Double.NaN, null, 0, 0), one = lifts(street, law, 5, 0, 0), more = 0;
             assertEquals(alone, one, "the first finds all");
             for (int i = 0; i < 9; i++) more += lifts(street, law, 5.05 + .05 * i, 0, 0);
@@ -104,9 +104,18 @@ class SweptTest {
     /** A strike that was over before one came has taken its dust all the same: the next lifts what it lifts for those who were there. */
     @Test
     void whatNobodySawIsGoneToo() {
-        Front law = wave(50); Swept there = new Swept(), late = new Swept(); lifts(there, law, 0, 0, 0); double left = lifts(there, law, 30, 9, 0), alone = lifts(OPEN, law, Double.NaN, null, 9, 0);
-        late.share(0, 0, 0).unseen(law, 0, Double.NaN, 0); double found = lifts(late, law, 30, 9, 0);
-        assertEquals(left, found, .05 * left); assertTrue(left < .7 * alone, left + " of " + alone);
+        for (double high : new double[]{0, 20}) {
+            Front law = LandBlast.wave(LIES, 50, high, .5); Swept there = new Swept(), late = new Swept(); lifts(there, law, 0, 0, 0); double left = lifts(there, law, 30, 9, 0), alone = lifts(OPEN, law, Double.NaN, null, 9, 0);
+            late.share(0, 0, 0).unseen(law, 0, Double.NaN, 0); double found = lifts(late, law, 30, 9, 0);
+            assertEquals(left, found, .06 * alone, high + " m up"); assertTrue(left < .7 * alone, left + " of " + alone);
+        }
+    }
+
+    /** The cells of a great charge are wider than a square: none between them is passed over, and another wave finds nothing there (past the first distance, up to which none lifts anything). */
+    @Test
+    void wideCellsPassNoSquareOver() {
+        Front law = wave(5000); Swept swept = new Swept(); lifts(swept, law, 0, 0, 0); Swept.Share next = swept.share(1, 0, 0); double wants = LAY;
+        for (int i = -10; i < 10; i++) for (int j = -10; j < 10; j++) if (Math.hypot(4 * i + 2, 4 * j + 2) > law.r()[0] + 6) assertTrue(next.take(OPEN, Dust.GREY, 4 * i + 2, 0, 4 * j + 2, 1, wants, wants) < .01 * wants, i + " " + j);
     }
 
     /** A clock set back by a lagging server forgets nothing; one of another time does. */

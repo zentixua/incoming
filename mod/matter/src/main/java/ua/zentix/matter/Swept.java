@@ -53,7 +53,7 @@ final class Swept {
          * wave do not take from each other: a square has given as much as the cell that took most of it.
          */
         double take(MatterBlocks ground, Dust kind, float x, float height, float z, float wide, double wants, double most) {
-            double wx = (double) x + originX, wz = (double) z + originZ, sum = 0; int n = Math.max(1, Math.round(wide / SIDE));
+            double wx = (double) x + originX, wz = (double) z + originZ, sum = 0; int n = Math.max(1, (int) Math.ceil(wide / SIDE));
             for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) sum += square(ground, kind, wx + ((i + .5) / n - .5) * wide, height, wz + ((j + .5) / n - .5) * wide, wants, most);
             return sum / n / n;
         }
@@ -63,9 +63,11 @@ final class Swept {
             if (key != here || last != this) {
                 if (law == null) for (Share u : unseen) if (u.born <= born && !u.mine.containsKey(key)) {
                     double mx = (i + .5) * SIDE, mz = (j + .5) * SIDE, r = Math.hypot(Math.max(Math.abs(mx - u.x) - SIDE / 2., 0), Math.max(Math.abs(mz - u.z) - SIDE / 2., 0)); if (r >= u.law.outer()) continue;      // to its nearest place, which gives most
+                    // under a charge in the air it lifts nothing up to the first distance
+                    if (Math.hypot(Math.abs(mx - u.x) + SIDE / 2., Math.abs(mz - u.z) + SIDE / 2.) > u.law.r()[0]) r = Math.max(r, u.law.r()[0]);
                     double took = u.law.lifted(kind, r, 0, 1e9).fine();
                     if (took > 0 && !Double.isNaN(u.from) && !ground.blown(u.x - originX, u.from, u.z - originZ, mx - originX, height, mz - originZ)) took = 0;
-                    if (took > 0) u.square(ground, kind, wx, height, wz, took, u.law.once(kind)); else u.mine.put(key, 0);
+                    if (took > 0) u.square(ground, kind, wx, height, wz, took, u.law.once(kind)); u.mine.putIfAbsent(key, 0);      // asked once
                 }
                 long was = taken.get(key); own = mine.get(key); before = Math.max((was == -1 || born - when(was) > AGAIN ? 0 : much(was)) - own, 0); since = was == -1 ? born : Math.max(born, when(was)); here = key; last = this;
             }
