@@ -54,6 +54,19 @@ final class Rooms {
 
     void clear() { all.clear(); }
 
+    /** A cave looked at for nobody: Java compiles the way of it before the first burst in one, whose frame it would take 20 ms ({@link MatterWarm#run}). */
+    static double rehearse(int seed) {
+        int wide = 6 + seed % 7; MatterBlocks cave = new MatterBlocks() {
+            @Override public float height(float x, float z) { return x == .5f && z == .5f ? -12 : 0; }
+            @Override public ua.zentix.matter.source.Dust kind(float x, float z) { return ua.zentix.matter.source.Dust.EARTH; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
+            @Override public boolean full(int x, int y, int z) { return y < -12 || y < 0 && !(x == 0 && z == 0) && (y >= -3 || Math.abs(x) > wide || Math.abs(z) > wide); }
+        };
+        double[] at = cave.covered(.5, -11.5, .5, cave.walls(.5, -11.5, .5)); Room r = at == null ? null : of(cave, at[0], at[1], at[2]); double sum = r == null ? 0 : r.cell;
+        for (int i = 0; i < 64; i++) sum += cave.blown(.5, -11.5, .5, i - 32, 0, seed % 9) ? 1 : 0; return sum;
+    }
+
     /**
      * The room round a place by its blocks: the air under roofs that is joined to it. Its cells are the widest of which hardly any holds that air and the sky's or another room's; null: the place is in
      * the open.
