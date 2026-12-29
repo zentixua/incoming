@@ -44,6 +44,9 @@ public final class NukePall {
     private static volatile float sigma, mist, muffle;
     /** Vertical dust optical depth at camera, above and below down to ground (pall and wall head; {@link #describe}). */
     private static volatile float tauUp, tauDown;
+    /** Height of the ground under the camera, this tick's and the last's: it follows the land evenly, or the light under the dust would jump at a cliff. NaN: not asked yet. */
+    private static double ground = Double.NaN, groundWas;
+    private static final double GROUND_FOLLOWS = .1;
     private static volatile double earX, earY, earZ;
 
     private NukePall() {}
@@ -66,6 +69,7 @@ public final class NukePall {
         if (all.isEmpty()) {
             unmuffle();
             sigma = mist = tauUp = tauDown = 0;
+            ground = Double.NaN;
             NukeAsh.tick(level, cam, 0, 0, null);
             return;
         }
@@ -73,6 +77,11 @@ public final class NukePall {
         // ash and wind from the detonation with densest camera pall
         ClientNuclear.Active nearest = null;
         double under = heights == null ? Double.NaN : heights.at(Mth.floor(cam.x), Mth.floor(cam.z));
+        ClientNuclear.Active by = all.getFirst();
+        for (ClientNuclear.Active a : all) if (a.d.burst().distanceToSqr(cam) < by.d.burst().distanceToSqr(cam)) by = a;
+        double stands = Double.isNaN(under) ? by.d.groundY() + by.ground.at(cam.x, cam.z) : under;
+        groundWas = Double.isNaN(ground) ? stands : ground;
+        ground = groundWas + (stands - groundWas) * GROUND_FOLLOWS;
         for (ClientNuclear.Active a : all) {
             double ticks = a.ticks(0);
             Detonation d = a.d;
@@ -148,6 +157,7 @@ public final class NukePall {
     static void reset() {
         unmuffle();
         sigma = mist = tauUp = tauDown = 0;
+        ground = Double.NaN;
         FRAME.clear();
         NukeAsh.reset();
     }
@@ -189,8 +199,7 @@ public final class NukePall {
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
         f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld, dusty() ? f.ballDust : null);
-        ClientNuclear.Active first = all.getFirst();
-        f.ballGround = (float) (first.d.groundY() + first.ground.at(eye.x, eye.z) - eye.y);
+        f.ballGround = (float) (Double.isNaN(ground) ? eye.y : Mth.lerp(partial, groundWas, ground) - eye.y);
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> near = new ArrayList<>(all);
         near.sort(Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));

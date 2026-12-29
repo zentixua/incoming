@@ -67,7 +67,8 @@ class DustLightTest {
                 double off = MushroomModel.smooth(1.5, 3, r), near = 1 - MushroomModel.smooth(0, .5, own[7]), u = 1 / r;
                 for (int c = 4; c < 7; c++) {
                     double falls = by * u * u * (own[c] * (1 - own[7]) * Math.max(off, near) + far[c] * (1 - far[7]) * off);
-                    assertTrue(falls < .65, kt + " kt at " + t + " s, " + r + " radii: " + falls);
+                    // with what comes from the lit ground and air round it (ROUND_), of dust that gives back .7
+                    assertTrue(falls * 1.8 * .7 < .85, kt + " kt at " + t + " s, " + r + " radii: " + falls);
                 }
             }
         }
