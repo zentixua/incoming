@@ -158,6 +158,7 @@ public final class Incoming {
         // Last: order and round events queued by this tick's impacts and nuclear work go out in it.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ua.zentix.incoming.strike.Orders::onServerTick);
         NeoForge.EVENT_BUS.addListener(FarFlights::onServerTick);
+        NeoForge.EVENT_BUS.addListener(FarFlights::onStopTracking);
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
@@ -166,6 +167,8 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onServerTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onLogout);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onChunkSent);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) -> ua.zentix.incoming.compat.VoxyLods.onChangedWorld(e));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> ua.zentix.incoming.compat.VoxyLods.onChangedWorld(e));
         NeoForge.EVENT_BUS.addListener(FarLods::onLevelTick);
         NeoForge.EVENT_BUS.addListener(PickHints::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(ArrivalTickets::onLogin);

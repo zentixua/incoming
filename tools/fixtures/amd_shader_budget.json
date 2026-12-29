@@ -11,7 +11,7 @@
   "fx": {
    "code_vert": 12492,
    "code_frag": 16356,
-   "memory_mb": 77,
+   "memory_mb": 78,
    "scratch": 0
   },
   "fx_bloom": {

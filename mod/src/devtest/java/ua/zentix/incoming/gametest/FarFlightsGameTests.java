@@ -122,6 +122,43 @@ public final class FarFlightsGameTests {
         });
     }
 
+    /** A client that loses the entity of a flight is told of it in that very tick, whatever the period, and once; of a flight that ended it is told nothing. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_lost", skyAccess = true, manualOnly = true)
+    public static void whoLosesTheEntityIsToldAtOnce(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Vec3 eye = h.absoluteVec(new Vec3(32, 20, 32));
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "far-flight-lost"));
+        player.setPos(eye);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        EmbeddedChannel channel = new EmbeddedChannel(connection);
+        Watcher watcher = new Watcher(player, connection);
+        StrikeGameTests.afterTest(h, channel::finishAndReleaseAll);
+        var map = level.getChunkSource().chunkMap;
+        h.onEachTick(() -> {
+            // the worst tick: the next packet of a flight that is only seen is three ticks away
+            if (level.getServer().getTickCount() % 4 != 1) return;
+            Missile flies = new Missile(level, eye.add(6000, 0, 0)), ended = new Missile(level, eye.add(6001, 0, 0));
+            for (Missile m : List.of(flies, ended)) {
+                var entry = map.new TrackedEntity(m, 64, 1, true);
+                entry.seenBy.add(player.connection);
+                entry.broadcastRemoved();
+            }
+            watcher.got.clear();
+            level.players().add(player);
+            VirtualFlights.get(level).flights().add(flies);
+            try {
+                FarFlights.onServerTick(new ServerTickEvent.Post(() -> true, level.getServer()));
+                h.assertTrue(watcher.got.size() == 1 && watcher.got.getFirst().id().equals(flies.getUUID()), "told of " + watcher.got);
+                FarFlights.onServerTick(new ServerTickEvent.Post(() -> true, level.getServer()));
+                h.assertTrue(watcher.got.size() == 1, "told twice");
+            } finally {
+                level.players().remove(player);
+                VirtualFlights.get(level).flights().remove(flies);
+            }
+            h.succeed();
+        });
+    }
+
     @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_sample", skyAccess = true, manualOnly = true)
     public static void trackingIsExcludedBeforeHearingWithSameNearest64(GameTestHelper h) {
         ServerLevel level = h.getLevel();

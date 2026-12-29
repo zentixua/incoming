@@ -60,6 +60,8 @@ final class DiagSteps {
                     });
                 }
             }
+            // every projectile as drawn, a line for each tick (1), until 0
+            case "flown" -> FlownTrace.set(v.equals("1"));
             // the F3 debug screen on (1) or off (0), as the player's view with F3 open
             case "f3" -> {
                 var overlay = Minecraft.getInstance().getDebugOverlay();
