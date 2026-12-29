@@ -230,6 +230,27 @@ class StandsTest {
         c.free();
     }
 
+    /** Chains go with what they hang on: in the hall that falls, down to its ground, beside a wall, and under the far end of a deck that only the question at the end finds; one that hung on nothing hangs on. */
+    @Test
+    void chainsGoWithWhatTheyHangOn() {
+        Town t = tower().box(6, 28, 6, 6, 34, 6, Stuffs.FENCE).box(3, 0, 6, 3, 2, 6, Stuffs.FENCE).box(15, 0, 4, 15, 9, 4, Stuffs.MASONRY).box(14, 5, 4, 14, 35, 4, Stuffs.FENCE);
+        t.box(14, 35, 9, 80, 35, 11, Stuffs.CONCRETE).box(79, 0, 9, 80, 34, 11, Stuffs.CONCRETE).box(75, 20, 10, 75, 34, 10, Stuffs.FENCE);
+        for (int x = 20; x < 79; x += 5) t.box(x, 0, 9, x, 34, 11, Stuffs.CONCRETE);
+        t.box(-2, 20, 6, -2, 27, 6, Stuffs.FENCE);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        foot(c);
+        for (int k = 0; k < 30; k++) {
+            c.step();
+            c.taken();
+        }
+        t.box(20, 0, 9, 74, 34, 11, Stuff.AIR).box(76, 0, 9, 80, 34, 11, Stuff.AIR);
+        run(c);
+        int left = 0;
+        for (int x = -10; x <= 90; x++) for (int y = 4; y < 60; y++) for (int z = -10; z <= 20; z++) if (c.at(x, y, z) == Stuffs.FENCE) left++;
+        assertEquals(8, left, "links in the air, of them 8 that hung on nothing before");
+        c.free();
+    }
+
     /** A stop in the middle of a fall leaves nothing in the air: rubble that lay on what falls from under it comes down too, and is told from where it lay. */
     @Test
     void aStopLeavesNothingInTheAir() {

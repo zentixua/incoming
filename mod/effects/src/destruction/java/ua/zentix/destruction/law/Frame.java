@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -464,7 +465,7 @@ public final class Frame {
      * The way to the land is looked for in the world as it is now, and for what has none in the world as it was before the event ({@code was}): what had none then either
      * hung there, and holds itself and what lies on it. Empty: everything stands.
      */
-    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept) {
+    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, @Nullable Consumer<String> tells) {
         LongOpenHashSet all = new LongOpenHashSet();
         Ground land = new Ground(now, NOTHING, BOTTOM, WIDE), old = new Ground(was, NOTHING, BOTTOM, WIDE);
         Looked no = (px, py, pz) -> false;
@@ -473,7 +474,9 @@ public final class Frame {
         for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) for (int k = 0; k < 18; k++) {
             int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
             LongOpenHashSet more = hold.lost(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
-            if (more != null && !hung(more, old, held, kept)) all.addAll(more);
+            if (more == null) continue;
+            if (!hung(more, old, held, kept)) all.addAll(more);
+            else if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + x[i] + " " + y[i] + " " + z[i] + ": left");
         }
         return all;
     }

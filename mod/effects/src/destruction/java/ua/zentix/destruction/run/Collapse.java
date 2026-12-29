@@ -389,7 +389,7 @@ public final class Collapse {
 
     private LongOpenHashSet hangs() {
         // what others built since stands or falls with what it is joined to
-        return frame.hangs(this::at, first, (x, y, z) -> now.get(x, y, z) == Changed.NONE && first.at(x, y, z).equals(before.at(x, y, z)));
+        return frame.hangs(this::at, first, (x, y, z) -> now.get(x, y, z) == Changed.NONE && first.at(x, y, z).equals(before.at(x, y, z)), why);
     }
 
     private boolean hangsFresh() {
