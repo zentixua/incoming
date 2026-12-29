@@ -642,6 +642,18 @@
       }
     ]
   },
+  "nuke.melt": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_melt_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_melt_2",
+        "preload": true
+      }
+    ]
+  },
   "nuke.front_near": {
     "subtitle": "subtitles.incoming.nuke.blast",
     "sounds": [
