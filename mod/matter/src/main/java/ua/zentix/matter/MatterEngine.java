@@ -334,12 +334,18 @@ public final class MatterEngine {
 
     /**
      * Something fresh begins near the eye while old smoke hangs far off: that keeps the cells it has, and all else gets the finest at once. A burst's fires kilometres off had made the cells of the
-     * whole view coarser, they come back only slowly, and a Grad beside the eye was a lump on the ground.
+     * whole view coarser, they come back only slowly, and a Grad beside the eye was a lump on the ground. Where the old holds few bricks it has nothing to give: in a long raid the fresh is the load itself,
+     * and its cells stay as they are.
      */
     private void gaze() {
         boolean was = givers.yields(); givers.look(eyeX, eyeY, eyeZ); if (was || !givers.yields()) return;
+        if (time < looked + 1) { givers.yielded(); return; }
+        int old = 0, all = 0; for (Brick b : grid.at) if (b != null) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; all++; if (givers.far(b.x * s, b.y * t, b.z * s, s, t)) old++; }
+        if (old < MUCH * all) { givers.yielded(); looked = time; return; }
         stood = far = Math.min(Math.max(tight, 1) * cells, WIDEST); tight = Math.min(tight, 1); law.angle /= cells; cells = 1; handed = true;
     }
+    /** The least share of the bricks worth it, and when it was too little, s: a second later it is counted again. */
+    private static final double MUCH = .25; private double looked = -1e9;
     /** Bricks of such matter that are finer than is asked of them now: they go some steps later. */
     private int yielding;
     String giving() { return asides + "/" + Math.round(aside * 100) / 100f + "/" + fars + "/" + Math.round(far * 100) / 100f + "/" + Math.round(dear * 100) / 100f + " (" + givers + ")"; }
@@ -614,9 +620,9 @@ public final class MatterEngine {
         }
     }
 
-    /** The bricks made since {@code before} births learn whose they are. */
     /** The way of the place beside {@code b}: a strike's bricks do not hand their right on to the old haze round them. */
     private int way(Brick b, int l, int x, int y, int z) { if (!givers.yields()) return b.way(); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; return givers.far(x * s, y * t, z * s, s, t) ? 2 : b.way() == 2 ? 0 : b.way(); }
+    /** The bricks made since {@code before} births learn whose they are. */
     private void aside(int before) { for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) { Brick b = grid.fresh.get(i); whose(b); } }
 
     private static int floor(float v) { return (int) Math.floor(v); }
@@ -744,7 +750,7 @@ public final class MatterEngine {
     private int seen;
 
     /** What was made for events to come is not wanted, and no step goes that would let it go. */
-    void clear() { if (!empty) return; empty = false; tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
+    void clear() { if (!empty) return; empty = false; tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
 
     /** No matter was given to the bricks there are. */
     private boolean empty;

@@ -43,7 +43,7 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
 
     private final Surroundings around;
     /** What gives way has taken the larger cells on itself. */
-    void hand() { coarser = 1; }
+    void hand() { if (CELLS <= 0) coarser = 1; }
 
     MatterCost(Surroundings around) { this.around = around; GL15.glGenQueries(queries); }
 

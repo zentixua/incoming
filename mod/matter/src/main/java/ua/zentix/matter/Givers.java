@@ -8,7 +8,7 @@ import java.util.List;
  * a brick beside another's took its right, and a launch's few passed theirs on along the whole trail.
  */
 final class Givers {
-    /** Sources nearer than this to one of their kind are one, m; and how many of each kind are remembered at most, the oldest go first: trails never crowd a strike out. */
+    /** Sources nearer than this to one of their kind are one, m; and how many of each kind are remembered at most ({@link #crowd}): trails never crowd a strike out. */
     private static final float ONE = 8; private static final int MOST = 256;
     /** A cloud grows to about so many radii of its source (est.). */
     private static final float GROWS = 4;
@@ -40,21 +40,35 @@ final class Givers {
         for (Giver g : of) if (square(g.x - x, g.y - y, g.z - z) < ONE * ONE) {
             g.r = Math.max(g.r, r); g.given = time; if (!s.old() && !fresh(g)) { g.old = false; g.begun = time; } return;
         }
-        Giver g = new Giver(); g.x = x; g.y = y; g.z = z; g.r = r; g.old = s.old(); g.begun = g.given = time; crowd(of, g);
+        Giver g = new Giver(); g.x = x; g.y = y; g.z = z; g.r = r; g.old = s.old(); g.begun = g.given = time; of.add(g); crowd(of);
     }
 
     private static float mid(double along, Release s) { return s.shape().kind() == ua.zentix.matter.source.Shape.Kind.COLUMN ? (float) along / 2 : 0; }
 
-    /** The oldest makes room, but never a front: a burst's fires are hundreds, and it told of itself anew each step, as young as they. */
-    private static void crowd(List<Giver> of, Giver g) { of.add(g); for (int i = 0; of.size() > MOST && i < of.size(); i++) if (of.get(i).front == null) of.remove(i--); }
+    /**
+     * Of too many trails the oldest makes room; of all else what is no longer fresh and farthest from the eye, for matter no known cloud is near gives way anyway. By age alone a burning city, whose
+     * fires are new clouds every few metres of wind, crowded a strike beside the eye out within seconds. A front that still runs stays: it tells of itself anew each step, and would be fresh again.
+     */
+    private void crowd(List<Giver> of) {
+        if (of.size() <= MOST) return; if (of == asides) { of.removeFirst(); return; }
+        Giver out = null; float most = 0; boolean stale = false;
+        for (Giver g : of) {
+            if (g.front != null && time - g.given < RUNS) continue;
+            boolean old = !fresh(g); if (stale && !old) continue;
+            float d = far(g); if (out == null || old && !stale || d > most) { out = g; most = d; stale = old; }
+        }
+        of.remove(out);
+    }
+    /** A front that has not told of itself for so long is over, s. */
+    private static final float RUNS = 1;
 
     /** The dust a front has lifted so far: a disc round ({@code x}, {@code z}) as wide as its {@code reach}, {@code top} high over the ground at {@code y}. */
     void front(Object front, float x, float y, float z, float reach, float top) {
         if (!(reach > 0)) return;
         Giver g = null; for (Giver o : others) if (o.front == front) g = o;
-        if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = time; crowd(others, g); }
+        if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = g.given = time; others.add(g); crowd(others); }
         float hills = Math.min(SLOPE * reach, HILLS); g.y = y - hills; g.tall = top + 2 * hills; g.given = time;
-        g.r = reach + (float) Math.hypot(g.x - x, g.z - z);       // what it lifted first has gone with the wind since
+        g.r = reach + flat(g.x - x, g.z - z);       // what it lifted first has gone with the wind since
     }
 
     /** The wind carries what they gave. */
@@ -68,7 +82,7 @@ final class Givers {
 
     @Override public String toString() { return asides.size() + " of " + (asides.size() + others.size()); }
 
-    void clear() { asides.clear(); others.clear(); time = 0; reach = 0; near = false; }
+    void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); time = 0; reach = 0; near = false; }
 
     /** From here on old matter of any source gives way, m from the eye; 0: none does. */
     private float reach, eyeX, eyeY, eyeZ; private boolean near;
@@ -81,20 +95,35 @@ final class Givers {
     void look(float x, float y, float z) {
         eyeX = x; eyeY = y; eyeZ = z; float d = NEAR; near = false;
         for (Giver g : others) if (fresh(g) && g.front == null) { float o = (float) Math.sqrt(square(g.x - x, g.y - y, g.z - z)); if (o < d) { d = o; near = true; } }
-        if (!near) return;
+        if (near) begin(d); if (!yields()) return;
+        fresh.clear(); beside.clear(); rest.clear();
+        for (Giver g : others) (fresh(g) ? fresh : g.front == null && far(g) < reach + AROUND ? beside : rest).add(g);
+    }
+
+    /** The nearest fresh cloud is {@code d} m from the eye. */
+    private void begin(float d) {
         float to = Math.max(AFAR * d, LEAST); boolean any = false;
-        for (Giver g : others) any |= !fresh(g) && (g.front != null || Math.sqrt(square(g.x - x, g.y - y, g.z - z)) + g.r > to);
+        for (Giver g : others) any |= !fresh(g) && (g.front != null || far(g) + 2 * g.r > to);
         if (any) reach = to;
     }
+
+    /** Those {@link #far} asks, sorted at each look: hundreds of a city's fires for hundreds of bricks took milliseconds of a step. */
+    private final List<Giver> fresh = new ArrayList<>(), beside = new ArrayList<>(), rest = new ArrayList<>();
+    /** From the eye to the edge of a cloud, m. */
+    private float far(Giver g) { return (float) Math.sqrt(square(g.x - eyeX, g.y - eyeY, g.z - eyeZ)) - g.r; }
 
     private boolean fresh(Giver g) { return !g.old && time - g.begun < FRESH; }
 
     /** Whether matter in the box gives way for being old and far off, or a front's, while something fresh stands near. */
     boolean far(float x, float y, float z, float s, float t) {
         if (reach <= 0) return false;
-        boolean close = square(out(x, eyeX, s), Math.max(Math.max(eyeY - y - t, y - eyeY), 0), out(z, eyeZ, s)) < reach * reach; float keeps = Float.MAX_VALUE, gives = Float.MAX_VALUE;
-        for (Giver g : others) { float o = off(g, x, y, z, s, t); if (fresh(g) || close && g.front == null) keeps = Math.min(keeps, o); else gives = Math.min(gives, o); }
-        return keeps > AROUND || gives < keeps;
+        boolean close = square(out(x, eyeX, s), Math.max(Math.max(eyeY - y - t, y - eyeY), 0), out(z, eyeZ, s)) < reach * reach; float keeps = nearest(fresh, x, y, z, s, t, 0); if (close) keeps = Math.min(keeps, nearest(beside, x, y, z, s, t, 0));
+        return keeps > AROUND || keeps > 0 && (nearest(rest, x, y, z, s, t, keeps) < keeps || !close && nearest(beside, x, y, z, s, t, keeps) < keeps);
+    }
+
+    /** How far the box is off the nearest of them, or off the first nearer than {@code enough}. */
+    private float nearest(List<Giver> of, float x, float y, float z, float s, float t, float enough) {
+        float least = Float.MAX_VALUE; for (Giver g : of) { least = Math.min(least, off(g, x, y, z, s, t)); if (least <= 0 || least < enough) break; } return least;
     }
 
     /** Whether matter in the box gives way. */
@@ -120,9 +149,10 @@ final class Givers {
 
     /** The same for a front's disc. */
     private static float flat(Giver g, float x, float y, float z, float s, float t) {
-        float wide = Math.max((float) Math.hypot(out(x, g.x, s), out(z, g.z, s)) - g.r, 0); return (float) Math.hypot(wide, Math.max(Math.max(g.y - y - t, y - g.y - g.tall), 0));
+        float wide = Math.max(flat(out(x, g.x, s), out(z, g.z, s)) - g.r, 0); return flat(wide, Math.max(Math.max(g.y - y - t, y - g.y - g.tall), 0));
     }
 
     private static float out(float from, float at, float wide) { return Math.max(Math.max(at - from - wide, from - at), 0); }
+    private static float flat(float x, float y) { return (float) Math.sqrt(x * x + y * y); }
     private static float square(float x, float y, float z) { return x * x + y * y + z * z; }
 }

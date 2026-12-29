@@ -87,4 +87,32 @@ class GiversTest {
         of.front(wave, 5000, 0, 0, 4500, 80); of.add(ball(60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
         assertTrue(of.far(5000, 2, 0, 64, 64), "the fires"); assertTrue(of.far(600, 2, 0, 16, 16), "the wave's dust"); assertFalse(of.far(58, 2, 0, 8, 8), "the strike");
     }
+
+    /** The wind makes a new cloud of each fire every few metres: a strike beside the eye was crowded out in seconds, and its smoke went the way of the city's. */
+    @Test
+    void aBurningCityDoesNotCrowdAStrikeOut() {
+        Givers of = new Givers(); Object wave = new Object(); of.look(0, 2, 0); of.front(wave, 2000, 0, 0, 3000, 80); of.pass(120, 0, 0); of.add(ball(60, 2, 3, false));
+        for (int s = 0; s < 50; s++) {
+            of.pass(1, 10, 0); for (int i = 0; i < 64; i++) of.add(ball(1000 + 40 * i, 2, 3, false).aged());
+            of.front(wave, 2000, 0, 0, 6000, 80); of.look(0, 2, 0); assertTrue(of.near(), "at " + s); assertFalse(of.far(66 + 10 * s, 4, 0, 8, 8), "the strike at " + s);
+        }
+        assertTrue(of.far(3000, 2, 0, 64, 64), "the fires");
+    }
+
+    /** Every strike has a front of its own: hundreds of them, long over, left no place for the next strike. */
+    @Test
+    void aLongRaidsFrontsLeaveRoomForTheNextStrike() {
+        Givers of = new Givers(); of.look(0, 2, 0);
+        for (int i = 0; i < 400; i++) { of.add(ball(400 + 5 * i, 2, 3, false)); of.front(new Object(), 400 + 5 * i, 0, 0, 60, 6); of.pass(1.1f, 0, 0); }
+        of.add(ball(60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.near()); assertFalse(of.far(58, 2, 0, 8, 8));
+    }
+
+    /** A fire gives a new breath every second for as long as it burns: it keeps its cells, but does not hold back a great cloud's for hours. */
+    @Test
+    void aFireThatBurnsOnIsNoFreshStrike() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 2000, 0, 0, 3000, 80); of.pass(120, 0, 0);
+        of.add(ball(100, 2, 3, false).aged()); of.look(0, 2, 0); assertFalse(of.yields()); of.add(ball(-60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        for (int s = 0; s < 61; s++) { of.pass(1, 0, 0); of.add(ball(100, 2, 3, false).aged()); of.look(0, 2, 0); assertFalse(of.far(98, 2, 0, 8, 8), "the fire"); }
+        assertFalse(of.near());
+    }
 }

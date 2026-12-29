@@ -193,9 +193,8 @@ final class GameBlocks implements WorldBlocks {
      */
     static boolean under(int high, float top) { return top - DUG >= high; }
 
-    /** The same for a brick kilometres wide, whose columns are not looked at for it: it is rock where it ends deep under both the event's ground and lowland. A great cloud had a layer of such, a tenth of all its bricks. */
-    static boolean buried(int high, int bottom, int stood) { return high <= bottom || under(high, Math.min(stood, LOWLAND)); }
-    private static final int LOWLAND = 63;
+    /** The same for a brick kilometres wide, whose columns are not looked at for it: it is rock where it ends deep under both what the last event stood on and {@code lowland}, the height of the world's horizon: a flat world's is its bottom, under a tower's roof there is air. A great cloud had a layer of such, a tenth of all its bricks. */
+    static boolean buried(int high, int bottom, int stood, int lowland) { return high <= bottom || under(high, Math.min(stood, lowland)); }
 
     /** Cells so wide are not read block by block: the surface says enough of them. */
     private static boolean broad(int l) { return l >= GasBricks.LEVELS; }
@@ -205,7 +204,7 @@ final class GameBlocks implements WorldBlocks {
 
     @Override
     public boolean solid(int l, int bx, int by, int bz) {
-        if (broad(l)) return buried((int) ((by + 1) * MatterGrid.UP[l] * 16), level.getMinBuildHeight(), stood);
+        if (broad(l)) return buried((int) ((by + 1) * MatterGrid.UP[l] * 16), level.getMinBuildHeight(), stood, (int) level.getLevelData().getHorizonHeight(level));
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         if (high <= level.getMinBuildHeight()) return true;
         int n = (s + step - 1) / step; Lowest c = lowest.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Lowest());

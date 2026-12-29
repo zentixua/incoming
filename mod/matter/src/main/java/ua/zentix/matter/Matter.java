@@ -913,7 +913,7 @@ public final class Matter {
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
                     if (r == null) continue;
-                        if (s.aside) r = r.giving(); of.add(s.wide && s.steady || age > Givers.FRESH ? r.aged() : r);
+                        if (s.aside) r = r.giving(); of.add(s.steady || age > Givers.FRESH ? r.aged() : r);
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
