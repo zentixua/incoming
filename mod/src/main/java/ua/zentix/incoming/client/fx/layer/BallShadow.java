@@ -61,6 +61,8 @@ final class BallShadow {
     /** This frame has a picture of shadows; how much they are there. */
     private static boolean drawn;
     private static float strength;
+    /** The picture is one ball's: its alpha says where one read is enough ({@code fx_nuke_soft}). */
+    private static boolean alone;
 
     private static final class Targets {
         /** The rays, those laid together, the eye's own; the rays of the frame before, which change places with the first. */
@@ -154,7 +156,7 @@ final class BallShadow {
         RenderSystem.setShaderTexture(2, BallGround.texture(0)); RenderSystem.setShaderTexture(5, BallGround.texture(1)); RenderSystem.setShaderTexture(6, BallGround.texture(2));
         RenderSystem.setShaderTexture(7, SolidShapes.texture());
         BallTimes.Way way = BallTimes.way;
-        boolean once = way != BallTimes.Way.SHIPPED && way != BallTimes.Way.OPEN;
+        boolean once = way != BallTimes.Way.SHIPPED && way.ordinal() < BallTimes.Way.OPEN.ordinal();
         view(a, f, inverse, forward);
         if (way == BallTimes.Way.NO_RAYS) a.safeGetUniform("PallBalls").set(new Matrix4f().zero());
         a.safeGetUniform("BallUnder").set(f.ballUnder.x, f.ballUnder.y, f.ballUnder.z, f.ballUnder.w);
@@ -170,13 +172,18 @@ final class BallShadow {
         a.safeGetUniform("BallBefore").set(new Matrix4f(targets.before).translate((float) (eye.x - targets.eye.x), (float) (eye.y - targets.eye.y), (float) (eye.z - targets.eye.z)));
         f.balls.getColumn(0, c);
         Vec3 ball = eye.add(c.x, c.y, c.z);
-        float past = !one ? 0 : now - targets.when < PAST ? 1 + frames((ball.distanceTo(targets.ball) + Math.abs(c.w - targets.radius)) / c.w, (now - targets.when) / 1e9) : 1;
+        boolean fast = way == BallTimes.Way.EACH || way == BallTimes.Way.RESTED, known = one && targets.when != 0 && (fast || now - targets.when < PAST);
+        double by = known ? (ball.distanceTo(targets.ball) + Math.abs(c.w - targets.radius)) / c.w : 0, dt = fast ? .01 : (now - targets.when) / 1e9;
+        boolean rested = known && way != BallTimes.Way.EACH && rests(by, dt);
+        float past = !one ? 0 : !known ? 1 : 1 + (rested ? frames(2 * by, 2 * dt) : frames(by, dt));
+        a.safeGetUniform("BallRest").set(rested ? 1f : 0f, targets.frame & 1);
         for (int i = 2; i >= 0; i -= 2) {
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[i]);
             RenderSystem.viewport(0, 0, i == 2 ? 4 : targets.w, i == 2 ? 4 : targets.h);
-            a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, i == 2 ? 0f : past, targets.frame & 3);
+            a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, i == 2 ? 0f : past, rested ? RAY[targets.frame & 7] : targets.frame & 3);
             NukePass.quad(a, false);
         }
+        alone = one;
         targets.when = one ? now : 0; targets.eye = eye; targets.ball = ball; targets.radius = c.w; targets.frame++;
         new Matrix4f(inverse).invert(targets.before);
         // the mean of all the eye's rays, for one read a pixel
@@ -197,11 +204,20 @@ final class BallShadow {
         return drawn = !rehearsal;
     }
 
+    /** The longest a texel's mean lasts, s, and how much of its radius the ball may change meanwhile. */
+    private static final double LASTS = .2, CHANGES = .08;
+
     /**
      * Of how many frames a texel's answer is the mean. Many while all stands still, or the ray that changes from frame to frame would be seen as a flicker; of the last .2 s at most, or a fallen house would
      * go on casting its shadow, but of four, which hold all the places of the disc; fewer while the ball changes, by {@code by} of its radius since the last frame, {@code dt} s ago: its past would shade as a smaller ball does.
      */
-    static float frames(double by, double dt) { return (float) Mth.clamp(Math.min(.08 / Math.max(by, 1e-6), Math.max(.2 / Math.max(dt, 1e-3), 4)), 1, 16); }
+    static float frames(double by, double dt) { return (float) Mth.clamp(Math.min(CHANGES / Math.max(by, 1e-6), Math.max(LASTS / Math.max(dt, 1e-3), 4)), 1, 16); }
+
+    /** The ray each of eight frames asks while squares rest: all four over every second frame, and as soon as four can be over all of them. */
+    static final int[] RAY = {0, 2, 1, 3, 2, 0, 3, 1};
+
+    /** Whether every second square may rest: a texel then has half as many answers, and all four places of the disc must still fit into the time its mean may last ({@link #frames}). */
+    static boolean rests(double by, double dt) { return 2 * dt * 4 <= LASTS && 2 * by * 4 <= CHANGES; }
 
     /** A small picture of its own, for a program's first draw. */
     static int spare() { return targets.buffer[2]; }
@@ -215,7 +231,7 @@ final class BallShadow {
     /** The shadows to the program that lights the world or the hand; {@code none}: a texture to stand in for them. */
     static void bind(ShaderInstance s, int none) {
         RenderSystem.setShaderTexture(5, drawn ? targets.picture[BallTimes.way == BallTimes.Way.NO_FILTER ? 0 : 1] : none); RenderSystem.setShaderTexture(6, drawn ? targets.picture[2] : none);
-        s.safeGetUniform("BallShade").set(drawn ? 1f : 0f, strength, 0f, 0f);
+        s.safeGetUniform("BallShade").set(drawn ? 1f : 0f, strength, alone ? 1f : 0f, 0f);
     }
 
     static void none() { drawn = false; }

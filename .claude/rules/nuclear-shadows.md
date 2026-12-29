@@ -19,7 +19,8 @@ paths:
   - A ray that begins inside solid blocks goes on until it has come out: as the wave breaks a wall the blocks are the rubble's a frame or two before the picture is.
   - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.
   - A frozen sandbox reads the land over several frames: `wait` before `snap` after a far jump of the camera.
-- One ray a texel a frame, the mean of the last frames by the texel's place in the world (`BallShadow.frames`). What it costs: `tools/dev_client.sh variants` (held, and `--live`), by pass `probe`.
+- One ray a texel a frame, the mean of the last frames by the texel's place in the world (`BallShadow.frames`); fast frames let every second square rest (`rests`). Flicker is judged at the ways `each`
+  and `rested` of `dev_client.sh way`, held, picture against picture: on a slow machine `shipped` drops its memory between frames. What it costs: `tools/dev_client.sh variants` (held, and `--live`), by pass `probe`.
 - How open a place is comes from the light engine (`nukeOpen`), which is a moment before or after the picture as a wave breaks a wall: `OpenAir.late`, the fourth channel, stands in for it.
 - Textures the card still reads are written through a buffer, never from the game's memory: the driver waits a frame. Each piece sent costs the card as much as thousands of texels: `BallGround`
   keeps the maps here too and sends only what differs, in rectangles, twenty times a second at most.

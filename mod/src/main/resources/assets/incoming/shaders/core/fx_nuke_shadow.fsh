@@ -6,7 +6,8 @@
 
 // How much of each ball's disc a point of the world sees (client/fx/layer/BallShadow), half resolution: texel t is frame pixel 2t. Four rays a texel, each
 // texel of a four by four its own four of the disc's places; fx_nuke_soft lays those together, so a shadow's edge is made of 64. While one ball shines a texel asks one of its four a
-// frame in turn and keeps the mean of the last frames, found again by its place in the world: the land stands still, and so do its shadows, whichever way the eye looks.
+// frame in turn and keeps the mean of the last frames, found again by its place in the world: the land stands still, and so do its shadows, whichever way the eye looks. While frames
+// come fast every second square of eight texels rests: a mean that holds all four is carried over as it is.
 
 // world distance behind the pixel (SceneDepth)
 uniform sampler2D Sampler1;
@@ -20,35 +21,40 @@ uniform mat4 PallBalls;
 uniform vec4 BallUnder;
 // balls that cast shadows; 1: what the eye itself sees of them; 1 and more: one ray a frame, and the mean of so many frames less one; the frame's number, 0 to 3
 uniform vec4 BallCount;
+// 1: squares rest in turn; which of them this frame, 0 or 1
+uniform vec2 BallRest;
 
 out vec4 fragColor;
 
-// The mean kept for the place at from the eye, where the frame before saw it; y: of how many frames, 0: it did not
-vec2 past(vec3 at, ivec2 size) {
+// The mean kept for the place at from the eye, where the frame before saw it; y: of how many frames, 0: it did not; z 1: it was there, and turned away from the ball
+vec3 past(vec3 at, ivec2 size) {
     vec4 clip = BallBefore * vec4(at, 1.0);
-    if (BallCount.z < 2.0 || clip.w <= 0.0) return vec2(0.0);
+    if (BallCount.z < 2.0 || clip.w <= 0.0) return vec3(0.0);
     vec2 cell = ((clip.xy / clip.w * 0.5 + 0.5) * vec2(size) - 0.5) * 0.5, part = fract(cell), sum = vec2(0.0);
     ivec2 low = ivec2(floor(cell)), last = textureSize(Sampler0, 0) - 1;
-    float weight = 0.0;
+    float weight = 0.0, away = 0.0;
     for (int i = 0; i < 4; i++) {
         ivec2 o = ivec2(i & 1, i >> 1), t = low + o;
         if (any(lessThan(t, ivec2(0))) || any(greaterThan(t, last))) continue;
         vec4 was = texelFetch(Sampler0, t, 0);
         vec2 side = abs(1.0 - vec2(o) - part);
-        float w = side.x * side.y * step(0.002, was.r) * step(abs(shadeFar(was.g) - clip.w), 0.05 + 0.03 * clip.w);
+        float w = side.x * side.y * step(abs(shadeFar(was.g) - clip.w), 0.05 + 0.03 * clip.w), asked = step(0.002, was.r);
+        away += w * (1.0 - asked);
+        w *= asked;
         sum += w * was.rb;
         weight += w;
     }
-    if (weight < 0.05) return vec2(0.0);
-    return vec2(shadeSeen(vec4(sum.x / weight)).x, sum.y / weight * 255.0);
+    if (weight < 0.05) return vec3(0.0, 0.0, step(0.5, away));
+    return vec3(shadeSeen(vec4(sum.x / weight)).x, sum.y / weight * 255.0, 0.0);
 }
 
 void main() {
     ivec2 size = textureSize(Sampler1, 0), cell = ivec2(gl_FragCoord.xy), px = min(cell * 2, size - 1);
     vec4 seen = vec4(1.0);
-    vec3 p = vec3(0.0), n = vec3(0.0), stands = vec3(0.0);
+    vec3 p = vec3(0.0), n = vec3(0.0);
     bool eye = BallCount.y > 0.5, one = BallCount.z > 0.5;
     float far0 = 0.0;
+    vec3 was = vec3(0.0);
     if (!eye) {
         float depth = pallScene(texelFetch(Sampler1, px, 0).r);
         if (depth >= 1e8 || pallHand(depth)) {
@@ -57,8 +63,14 @@ void main() {
         }
         far0 = depth;
         p = sceneAt(Sampler1, InvViewProj, PallForward, px, size);
+        if (one) was = past(p, size);
+        ivec2 square = cell >> 3;
+        // carried before the face is asked for: far off that alone reads the distance dozens of times
+        if (BallRest.x > 0.5 && ((square.x + square.y + int(BallRest.y)) & 1) == 0 && (was.y > 3.5 || was.z > 0.5)) {
+            fragColor = vec4(shadeKept(vec4(was.x)).x * (1.0 - was.z), shadeNear(far0), floor(was.y + 0.5) / 255.0, 1.0);
+            return;
+        }
         n = sceneNormal(Sampler1, InvViewProj, PallForward, px, size, p);
-        stands = p;
         vec4 level = sceneLevel(Sampler1, InvViewProj, PallForward, px, size);
         if (level.w > 0.5) {
             p = level.xyz;
@@ -72,8 +84,7 @@ void main() {
     int balls = int(BallCount.x), rays = 4;
     if (balls == 2) rays = 2;
     if (balls > 2) rays = 1;
-    // the ray of this frame: over the sixteen texels every ring of the disc has as many
-    int turn = ballTurn(cell), now = (turn + int(BallCount.w)) & 3;
+    int turn = ballTurn(cell), now = ballFirst(turn, cell >> 2) + int(BallCount.w) & 3;
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
         if (b.w <= 0.0) continue;
@@ -100,7 +111,6 @@ void main() {
     if (one) {
         float frames = 1.0;
         if (seen.r > 0.0) {
-            vec2 was = past(stands, size);
             frames = min(floor(was.y + 0.5) + 1.0, max(BallCount.z - 1.0, 1.0));
             seen.r = shadeKept(vec4(mix(was.x, shadeSeen(vec4(seen.r)).x, 1.0 / frames))).x;
         }

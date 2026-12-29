@@ -5,6 +5,7 @@
 
 // The four by four texels of fx_nuke_shadow that hold all the places of the disc, laid together where they lie on one surface, and the shadows of mobs and
 // players (client/fx/layer/BallShadow): boxes, whose cover of the disc is counted and not sampled. Texel t is frame pixel 2t.
+// Most of a view is wholly lit or wholly dark: where the texels round one all say the same there is nothing to lay together. Of one ball the alpha says so: 1, one answer all round here.
 
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
@@ -17,6 +18,9 @@ uniform mat4 PallBalls;
 uniform vec4 BallBodies;
 
 out vec4 fragColor;
+
+// a body stands near this point's way to the ball
+bool crossed = false;
 
 float inverse(ivec2 cell, ivec2 size) {
     if (BallBodies.y > 0.5) return 1.0 / shadeFar(texelFetch(Sampler2, clamp(cell, ivec2(0), textureSize(Sampler2, 0) - 1), 0).g);
@@ -51,6 +55,7 @@ float body(vec3 p, vec4 b, float pixel) {
         float t = dot(e, v), off = whole.w + slope * max(t, 0.0) + pixel;
         // behind the point, off its way, or the point is on the body itself
         if (t < 0.0 || dot(e, e) - t * t > off * off) continue;
+        crossed = true;
         vec4 own = texelFetch(Sampler5, ivec2(i, 7), 0);
         if (abs(e.x) < own.x && abs(e.z) < own.x && abs(e.y) < own.y) continue;
         for (int k = 0; k < 3; k++) {
@@ -69,41 +74,65 @@ void main() {
     ivec2 size = textureSize(Sampler1, 0), last = textureSize(Sampler2, 0) - 1, cell = ivec2(gl_FragCoord.xy);
     float here = inverse(cell, size), z = 1.0 / here;
     if (z >= 0.9e9) {
-        fragColor = vec4(1.0);
+        fragColor = vec4(1.0, 1.0, 1.0, 1.0 - BallBodies.y);
         return;
     }
-    // over a flat face one over the distance runs straight across the screen
-    vec2 run = vec2(along(inverse(cell + ivec2(1, 0), size) - here, here - inverse(cell - ivec2(1, 0), size)),
-            along(inverse(cell + ivec2(0, 1), size) - here, here - inverse(cell - ivec2(0, 1), size)));
+    vec4 own = texelFetch(Sampler2, cell, 0);
+    bool even = BallBodies.y > 0.5;
+    if (even) {
+        own = own.rrrr;
+        // the eight beside it, and of the ring round those one on every side: an edge comes in over a side
+        for (int i = 0; i < 6; i++) {
+            ivec2 o = ivec2(1, 2);
+            if (i == 1) o = ivec2(2, -1);
+            if (i == 2) o = ivec2(1, -1);
+            if (i == 3) o = ivec2(1, 1);
+            if (i == 4) o = ivec2(1, 0);
+            if (i == 5) o = ivec2(0, 1);
+            float a = texelFetch(Sampler2, clamp(cell + o, ivec2(0), last), 0).r, b = texelFetch(Sampler2, clamp(cell - o, ivec2(0), last), 0).r;
+            if (max(abs(a - own.r), abs(b - own.r)) > 0.001) {
+                even = false;
+                break;
+            }
+        }
+    }
     vec4 top = InvViewProj * vec4(0.0, 1.0, 1.0, 1.0), mid = InvViewProj * vec4(0.0, 0.0, 1.0, 1.0);
     float pixel = 2.0 * z * length(top.xyz / top.w - mid.xyz / mid.w) / (dot(mid.xyz / mid.w, PallForward) * 0.5 * float(size.y));
     // on the face as it runs, or anywhere this near (grass, leaves)
     float near = 0.05 + pixel + 1e-3 * z;
-    vec4 sum = vec4(0.0), weight = vec4(0.0);
-    for (int y = -2; y < 3; y++) {
-        for (int x = -2; x < 3; x++) {
-            ivec2 at = clamp(cell + ivec2(x, y), ivec2(0), last);
-            vec4 kept = texelFetch(Sampler2, at, 0);
-            float there;
-            if (BallBodies.y > 0.5) {
-                there = 1.0 / shadeFar(kept.g);
-                kept = kept.rrrr;
-            } else there = inverse(at, size);
-            float off = abs(1.0 / there - 1.0 / max(here + dot(run, vec2(at - cell)), 1e-9)), w = clamp(2.0 - min(off / near, abs(1.0 / there - z) / (0.2 + 2.0 * pixel)), 0.0, 1.0);
-            // the outer ring by a half (a corner by a quarter): each of the sixteen places counts once, and no side more than the other
-            if (abs(x) == 2) w *= 0.5;
-            if (abs(y) == 2) w *= 0.5;
-            vec4 asked = w * shadeAsked(kept);
-            sum += asked * kept;
-            weight += asked;
+    vec4 asked = shadeAsked(own), seen = shadeSeen(own);
+    if (!even) {
+        // over a flat face one over the distance runs straight across the screen
+        vec2 run = vec2(along(inverse(cell + ivec2(1, 0), size) - here, here - inverse(cell - ivec2(1, 0), size)),
+                along(inverse(cell + ivec2(0, 1), size) - here, here - inverse(cell - ivec2(0, 1), size)));
+        vec4 sum = vec4(0.0), weight = vec4(0.0);
+        for (int y = -2; y < 3; y++) {
+            for (int x = -2; x < 3; x++) {
+                ivec2 at = clamp(cell + ivec2(x, y), ivec2(0), last);
+                vec4 kept = texelFetch(Sampler2, at, 0);
+                float there;
+                if (BallBodies.y > 0.5) {
+                    there = 1.0 / shadeFar(kept.g);
+                    kept = kept.rrrr;
+                } else there = inverse(at, size);
+                float off = abs(1.0 / there - 1.0 / max(here + dot(run, vec2(at - cell)), 1e-9)), w = clamp(2.0 - min(off / near, abs(1.0 / there - z) / (0.2 + 2.0 * pixel)), 0.0, 1.0);
+                // the outer ring by a half (a corner by a quarter): each of the sixteen places counts once, and no side more than the other
+                if (abs(x) == 2) w *= 0.5;
+                if (abs(y) == 2) w *= 0.5;
+                vec4 of = w * shadeAsked(kept);
+                sum += of * kept;
+                weight += of;
+            }
         }
+        seen = shadeSeen(mix(own, sum / max(weight, vec4(1e-6)), step(vec4(1e-6), weight)));
     }
-    vec4 own = texelFetch(Sampler2, cell, 0);
-    if (BallBodies.y > 0.5) own = own.rrrr;
-    vec4 asked = shadeAsked(own), seen = shadeSeen(mix(own, sum / max(weight, vec4(1e-6)), step(vec4(1e-6), weight)));
     if (BallBodies.x > 0.5) {
         vec3 p = sceneAt(Sampler1, InvViewProj, PallForward, cell * 2, size);
         for (int i = 0; i < 4; i++) if (PallBalls[i].w > 0.0 && seen[i] > 0.0) seen[i] *= body(p, PallBalls[i], pixel);
     }
     fragColor = shadeKept(seen) * asked;
+    if (BallBodies.y > 0.5) {
+        fragColor.a = 0.0;
+        if (even && !crossed) fragColor.a = 1.0;
+    }
 }
