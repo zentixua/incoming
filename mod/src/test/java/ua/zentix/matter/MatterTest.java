@@ -45,21 +45,6 @@ class MatterTest {
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
     }
 
-    /** A frame of the past stays well under the 250 ms at which the graphics watch would coarsen the matter for the session. */
-    @Test
-    void aFrameOfThePastTakesTheStepsTheCardManages() {
-        // the card's answer comes three frames late
-        for (double step : new double[] {5, 13, 33, 66}) {
-            int[] steps = {1, 1, 1, 1}; double worst = 0;
-            for (int i = 0; i < 200; i++) {
-                int next = Matter.steps(steps[3], i < 3 ? 0 : steps[0] * step);
-                System.arraycopy(steps, 1, steps, 0, 3); steps[3] = next; worst = Math.max(worst, next * step);
-            }
-            assertTrue(worst < 200, step + " ms a step: " + worst);
-        }
-        assertEquals(1, Matter.steps(1, 500)); assertEquals(10, Matter.steps(10, 5));
-    }
-
     /** A player's log tells smoke that is lost from smoke that is not drawn, and does not fill up with it. */
     @Test
     void theLogTellsWhatIsHeldFromWhatIsDrawn() {

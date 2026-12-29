@@ -14,6 +14,7 @@ lab walls house place=house size=5 rock=1 coarse=64 eye=50 end=1.5 limit=0 keeps
 lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0 keeps=.97          # cells that grow while a shut house holds smoke (16 % without)
 lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
+lab swept swept                         # what lies on a street once: a blast in a shut yard leaves it there, a second one finds the rest, a joiner told newest first sees no more of it
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)

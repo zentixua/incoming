@@ -64,6 +64,9 @@ final class BallShadow {
     /** The picture is one ball's: its alpha says where one read is enough ({@code fx_nuke_soft}). */
     private static boolean alone;
 
+    /** Side of the eye's own picture: a texel for each of the 64 places of the disc. Four rays a texel, one after another, were so few threads of so long a wait that the whole card stood by. */
+    private static final int EYE = 8;
+
     private static final class Targets {
         /** The rays, those laid together, the eye's own; the rays of the frame before, which change places with the first. */
         final int[] picture = {-1, -1, -1, -1}, buffer = {-1, -1, -1, -1};
@@ -83,8 +86,8 @@ final class BallShadow {
             for (int i = 0; i < 4; i++) {
                 if (picture[i] < 0) { picture[i] = NukePass.texture(GlConst.GL_NEAREST); buffer[i] = GlStateManager.glGenFramebuffers(); }
                 GlStateManager._bindTexture(picture[i]);
-                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, i == 0 || i == 3 ? GL11.GL_RGBA16 : GL11.GL_RGBA8, i == 2 ? 4 : w, i == 2 ? 4 : h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-                if (i == 2) { GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 2); GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
+                GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, i == 0 || i == 3 ? GL11.GL_RGBA16 : GL11.GL_RGBA8, i == 2 ? EYE : w, i == 2 ? EYE : h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
+                if (i == 2) { GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 3); GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
                 GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, buffer[i]);
                 GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, picture[i], 0);
                 broken |= GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE;
@@ -125,11 +128,15 @@ final class BallShadow {
         boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
         if (BallTimes.way == BallTimes.Way.NO_READING) return;
         long from = BallTimes.now();
+        CardNames.open("land read");
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
+        CardNames.close();
         BallTimes.took(BallTimes.LAND, from);
         FrameChain.mark("light: reading land");
         from = BallTimes.now();
+        CardNames.open("blocks read");
         if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
+        CardNames.close();
         BallTimes.took(BallTimes.SOLIDS, from);
     }
 
@@ -146,7 +153,9 @@ final class BallShadow {
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) if (f.balls.getColumn(i, c).w > 0) balls++;
         long from = BallTimes.now();
+        CardNames.open("bodies");
         counted = bodies(level, eye, partial);
+        CardNames.close();
         BallTimes.took(BallTimes.BODIES, from); from = BallTimes.now();
         FrameChain.mark("light: bodies");
         int timed = FxViews.secondary() ? -1 : BallTimes.RAYS.begin();
@@ -172,22 +181,26 @@ final class BallShadow {
         a.safeGetUniform("BallBefore").set(new Matrix4f(targets.before).translate((float) (eye.x - targets.eye.x), (float) (eye.y - targets.eye.y), (float) (eye.z - targets.eye.z)));
         f.balls.getColumn(0, c);
         Vec3 ball = eye.add(c.x, c.y, c.z);
-        boolean fast = way == BallTimes.Way.EACH || way == BallTimes.Way.RESTED, known = one && targets.when != 0 && (fast || now - targets.when < PAST);
+        boolean fast = way.ordinal() >= BallTimes.Way.EACH.ordinal(), known = one && targets.when != 0 && (fast || now - targets.when < PAST);
         double by = known ? (ball.distanceTo(targets.ball) + Math.abs(c.w - targets.radius)) / c.w : 0, dt = fast ? 1 / 60. : (now - targets.when) / 1e9;
         boolean rested = known && way != BallTimes.Way.EACH && rests(by, dt);
         float past = !one ? 0 : !known ? 1 : 1 + (rested ? frames(2 * by, 2 * dt) : frames(by, dt));
-        a.safeGetUniform("BallRest").set(rested ? 1f : 0f, targets.frame & 1);
+        a.safeGetUniform("BallRest").set(rested ? way == BallTimes.Way.CARRIED ? 2f : 1f : 0f, targets.frame & 1);
         for (int i = 2; i >= 0; i -= 2) {
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[i]);
-            RenderSystem.viewport(0, 0, i == 2 ? 4 : targets.w, i == 2 ? 4 : targets.h);
+            RenderSystem.viewport(0, 0, i == 2 ? EYE : targets.w, i == 2 ? EYE : targets.h);
             a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, i == 2 ? 0f : past, rested ? RAY[targets.frame & 7] : targets.frame & 3);
+            CardNames.open(i == 2 ? "rays, the eye's" : "rays");
             NukePass.quad(a, false);
+            CardNames.close();
         }
         alone = one;
         targets.when = one ? now : 0; targets.eye = eye; targets.ball = ball; targets.radius = c.w; targets.frame++;
         new Matrix4f(inverse).invert(targets.before);
         // the mean of all the eye's rays, for one read a pixel
+        CardNames.open("mean of the eye's rays");
         if (way != BallTimes.Way.NO_MEAN) { GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
+        CardNames.close();
         Solids.unbind();
         BallTimes.RAYS.end(timed);
         FrameChain.mark("light: rays");
@@ -197,7 +210,9 @@ final class BallShadow {
         RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, targets.picture[0]); RenderSystem.setShaderTexture(5, bodies);
         view(b, f, inverse, forward);
         b.safeGetUniform("BallBodies").set((float) counted, one ? 1f : 0f, 0f, 0f);
+        CardNames.open("filter");
         if (way != BallTimes.Way.NO_FILTER) NukePass.quad(b, false);
+        CardNames.close();
         BallTimes.SOFT.end(timed);
         FrameChain.mark("light: filter");
         BallTimes.took(BallTimes.CALLS, from);

@@ -8,7 +8,7 @@
 // The balls' light on the first-person hand and what it holds, which vanilla draws after the layer and into a cleared depth buffer (client/fx/layer/NukePass:
 // hand): by its own depth, with the same laws as the world. Under a shader pack the hand is in the world's depth and fx_nuke lights it.
 
-// hardware depth, only the hand in it; what the eye sees of the balls, 4 by 4; the frame
+// hardware depth, only the hand in it; what the eye sees of the balls, 8 by 8; the frame
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler6;
 uniform sampler2D Sampler9;
@@ -44,7 +44,7 @@ void main() {
     n *= inversesqrt(max(dot(n, n), 1e-20));
     n = mix(n, -n, step(0.0, dot(n, p)));
     vec4 seen = vec4(1.0);
-    if (BallShade.x > 0.5) seen = texelFetch(Sampler6, ivec2(0), 2);
+    if (BallShade.x > 0.5) seen = texelFetch(Sampler6, ivec2(0), 3);
     vec3 added = ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y);
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
     vec3 over = world / max(open, vec3(1e-3));
