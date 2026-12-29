@@ -89,13 +89,11 @@ public final class Collapse {
     private final Long2ObjectOpenHashMap<Stuff> pending = new Long2ObjectOpenHashMap<>();
     /**
      * Blocks out of the frame that heat or water took strength from, and the share they have left. A new look at the house takes long and a fire weakens a block of it
-     * in every tick, so they wait for the next look, or for one a second ({@link #AGAIN}) once one of them is weak enough to matter.
+     * in every tick, so they wait for the next look, or for one that the fire asks for ({@link #again}) once one of them is weak enough to matter.
      */
     private final Long2FloatOpenHashMap weak = new Long2FloatOpenHashMap();
     private boolean asks;
-    private float looked = -AGAIN;
-    /** Seconds between two looks for weakened blocks alone. */
-    private static final float AGAIN = 1;
+    private float looked = -100;
     /** Down to this share of its strength a block still bears what it bore: bonds and reaches have more to spare. */
     private static final float WEAK = .75f;
     /** Ground torn off the ground beside it. */
@@ -109,7 +107,8 @@ public final class Collapse {
     /** Where each lying block is, by number. */
     private int[] liesX = new int[256], liesY = new int[256], liesZ = new int[256];
     private Frame frame;
-    private final Motion solids;
+    /** Null until something moves: a new one takes a tenth of a second of whoever makes it, and a fall is begun on the server's thread. */
+    private Motion solids;
     private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
@@ -135,7 +134,11 @@ public final class Collapse {
         this.most = most;
         rnd = new SplittableRandom(seed);
         weak.defaultReturnValue(1);
-        solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
+    }
+
+    private Motion solids() {
+        if (solids == null) solids = Physics.make((x, y, z) -> at(x + x0, y + y0, z + z0).solid(), G, most);
+        return solids;
     }
 
     /** Of a cell, and the block that lies there by this fall's own count, below 0 for none. */
@@ -182,12 +185,12 @@ public final class Collapse {
 
     /** The craft near the pieces, each {@link Hull#place placed} where it is now. */
     public void hulls(List<Hull> near) {
-        for (Hull h : hulls) if (!near.contains(h)) solids.remove(h);
+        for (Hull h : hulls) if (!near.contains(h) && solids != null) solids.remove(h);
         hulls.clear();
         for (Hull h : near) if (h.ready()) {
-            solids.put(h);
+            solids().put(h);
             hulls.add(h);
-        } else solids.remove(h);
+        } else if (solids != null) solids.remove(h);
     }
 
     private static int floor(float v) {
@@ -199,7 +202,7 @@ public final class Collapse {
         long k = key(x, y, z);
         int old = now.put(x, y, z, EMPTY);
         torn.remove(k);
-        solids.changed(x - x0, y - y0, z - z0);
+        if (solids != null) solids.changed(x - x0, y - y0, z - z0);
         if (old >= 0) {
             rubble.rem(old);
             left.add(old);
@@ -292,7 +295,7 @@ public final class Collapse {
             }
         }
         before = after;
-        solids.changed();
+        if (solids != null) solids.changed();
         // what the frame knows is no longer what stands
         if (other && frame != null) tore = due = true;
     }
@@ -355,7 +358,8 @@ public final class Collapse {
         boolean known = frame != null && frame.at(x, y, z) >= 0;
         if (share <= 0) {
             if (!remove(x, y, z, 0, 0, 0, true)) return;
-            if (known) due |= open == 0;
+            // rubble was no part of the building: what lay on it slips by itself
+            if (known || !pending.containsKey(k)) due |= open == 0;
             else {
                 px.removeInt(px.size() - 1);
                 py.removeInt(py.size() - 1);
@@ -374,9 +378,14 @@ public final class Collapse {
         }
     }
 
+    /** Weakened blocks alone are worth a look once a second, a whole street, which takes a second to look at, once in five. */
+    private boolean again() {
+        return asks && time - looked >= 1 + (frame == null ? 0 : frame.n) / 30_000f;
+    }
+
     /** Looks at the building as it stood before the blocks went, then takes them out. */
     private void look() {
-        boolean again = asks && time - looked >= AGAIN;
+        boolean again = again();
         if (px.isEmpty() && !again && !(tore && frame != null)) return;
         if (!falls) {
             px.clear();
@@ -462,7 +471,7 @@ public final class Collapse {
         for (Piece p : pieces) solids.remove(p);
         hulls(List.of());
         pieces.clear();
-        solids.close();
+        if (solids != null) solids.close();
     }
 
     // ---- pieces ----
@@ -513,7 +522,7 @@ public final class Collapse {
         p.bornTurn.set(p.turn);
         p.bornSpeed.set(speed);
         p.bornSpin.set(spin);
-        solids.add(p);
+        solids().add(p);
         pieces.add(p);
         born.add(p);
     }
@@ -593,7 +602,7 @@ public final class Collapse {
             late = true;
             due = true;
         }
-        due |= asks && open == 0 && time - looked >= AGAIN;
+        due |= open == 0 && again();
         if (due && !wait) {
             due = false;
             look();
@@ -798,12 +807,14 @@ public final class Collapse {
     /** The craft the piece looked at last touched. */
     private Hull aboard;
 
+    private final int[] leans = new int[512];
+
     /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
     private void press(Piece p, float blow, Vector3f change) {
         if (frame == null && hulls.isEmpty()) return;
         Vector3f c = new Vector3f();
         int under = 0, on = 0;
-        int[] nodes = new int[Math.min(p.size(), 512)];
+        int[] nodes = leans;
         for (int k = 0; frame != null && k < p.size() && under < nodes.length; k++) {
             p.centre(k, c);
             int i = frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
@@ -881,7 +892,7 @@ public final class Collapse {
             liesZ[b] = z;
             rubble.add(b);
             fresh.add(b);
-            solids.changed(x - x0, y - y0, z - z0);
+            if (solids != null) solids.changed(x - x0, y - y0, z - z0);
             if (frame != null) carry(x, y, z, stuff[b].hold().weight());
             rests.add(new Rest(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn)));
         }
@@ -903,7 +914,7 @@ public final class Collapse {
         if (open > 0 || due || asks) {
             open = 0;
             due = false;
-            looked = time - AGAIN;
+            looked = -100;
             look();
         }
         for (Piece p : new ArrayList<>(pieces)) {
