@@ -49,7 +49,9 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   The picture goes by a finer map (`look.glsl`: four cells, and eight): rays leap what holds no flame. Its margin is how far gas goes between two steps, so a longer `STEP` or a higher limit of speed needs a wider one.
   What stands round a cell is asked once a step (`div.glsl`) and kept for the steps of the pressure, which are the greater part of the price.
   Drivers make a program ready at its first use: `Flames.warm` uses each once on the way into a world, and a new one belongs there too.
-  Steps are 1/30 s; between two the picture carries the solved gas on by its own speed (`since` in draw.fsh), or the flame stands still in every second frame of 60.
+  Steps are 1/30 s; the picture is one behind and lies between the last two (`S0`, `S` in draw.fsh): carried on from the last alone, the flame swelled by a tenth till the next step and fell back, a flicker 30 times a second.
+  Its clock (`Pace`) is this client's ticks and the part of one, added as doubles: the world's time is the server's, which sets it a tick on or back, and a long and a float make a float, so in a world of 290 hours flames moved ten times a second.
+  Rays begin at `TrueEye`, not at the camera: the sway of a walk puts .1 m between them, and the ray's way is read .1 m before the eye, so the flame stood blocks beside its fire or out of the picture. Look at both with `lab fire-foot`, `walk … aside`, `bob`.
   It draws before glass, water, clouds and particles and writes depth where it covers a quarter, or they would draw over it. Smoke would end at that depth, and its shadow darken it like a wall in the sun, so smoke is given the world behind the flames (`SceneDepth.bare`), the flames are kept apart as well (`OwnLight`) and the engine lays them
   among the smoke as two see-through layers (`Matter.Shine`): each ray tells how much smoke it met before either (`FLAMES` in march.csh). With one layer the thin rim of a near flame stood where the far one behind the smoke does, and vanished in a hard edge. The coarse front volume cannot: smoke a metre before a flame and a metre behind are one to it, and fire shone through smoke in patches.
   A camera feed has flames too: its own `OwnLight`, drawn into its own framebuffer (`FxViews.surface`). The gas is one for all who look, its cells as fine as the nearest eye of the
@@ -58,6 +60,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   with the later extensions switched off (`MESA_EXTENSION_OVERRIDE`), `tools/sandbox.sh start`.
 - What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
+  A piece of smoke is told of `MatterSource.AHEAD` before it begins: the solver runs ahead of the clock, and only in a live game (the lab waits for each step). Told of late, the fire gives nothing for a step, then twice as much.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
   lights neither the room nor the yard. In smoke it is one light, for smoke takes 64 in all. The game's light loses one a block,
   and a lamp stands halfway up its wall: grass at the foot of a tall house on fire is dimmer than beside glowstone. That is the game's limit, not a fault of the lamps.

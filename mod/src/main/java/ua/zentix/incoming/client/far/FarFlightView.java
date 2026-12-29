@@ -304,6 +304,11 @@ public final class FarFlightView {
         POINTS.age(ticks);
     }
 
+    /** The air was cleared: every trail goes, flights lay theirs on from where they are. */
+    public static void clearTrails() {
+        POINTS.clear();
+    }
+
     /** Path exists this tick: its look (new path starts this tick). */
     private static void see(FlightTrack track) {
         Far f = BY_TRACK.get(track);
