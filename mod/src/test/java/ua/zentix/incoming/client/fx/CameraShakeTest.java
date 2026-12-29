@@ -550,14 +550,16 @@ class CameraShakeTest {
         for (double t = 0; t < 40; t += 0.1) assertEquals(0, CameraShake.held(t, 1)[0], 0);
         CameraShake.reset();
         CameraShake.tremor(35_000, 10_000, 0, 7);
+        // the hand and the view it lags behind may part at 2π·f·A each: over .1 tick
+        double full = CameraShake.HELD_SHARE * CameraShake.TREMOR_YAW * CameraShake.HEAVY_WIDE, steepest = 2 * full * 2 * Math.PI * 1.1 * CameraShake.HEAVY_HZ * (0.7 + 0.3 * 1.73) / 200;
         double most = 0, before = 0;
         for (double t = 0; t < 40; t += 0.1) {
             double yaw = CameraShake.held(t, 1)[0];
-            assertTrue(Math.abs(yaw - before) < 0.7, "jerk at " + t + ": " + before + " → " + yaw);
+            assertTrue(Math.abs(yaw - before) <= steepest, "jerk at " + t + ": " + before + " → " + yaw);
             most = Math.max(most, Math.abs(yaw));
             before = yaw;
         }
-        assertTrue(most > 1 && most <= CameraShake.TREMOR_YAW * CameraShake.HELD_SHARE, "most " + most);
+        assertTrue(most > 1 && most <= full, "most " + most);
         assertEquals(0, CameraShake.held(0, 1)[0], 0);
         assertEquals(0, CameraShake.held(40, 1)[0], 0);
         assertEquals(0, CameraShake.held(2, 0)[0], 0, "no shake, no lag");

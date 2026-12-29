@@ -86,7 +86,7 @@ public final class CameraShake {
      */
     static final double HEAVY_LOW = 2000, HEAVY_HIGH = 7000;
     /** A heavy wave's throw: frequency, Hz, and amplitude over an ordinary tremor's. Presentation. */
-    static final double HEAVY_HZ = 3.8, HEAVY_WIDE = 1.5;
+    static final double HEAVY_HZ = 3.8, HEAVY_WIDE = 2;
     /** The arm lags behind the thrown body by this many seconds, and the held item shows this share of the lag. Presentation. */
     static final double HELD_LAG_S = 0.06, HELD_SHARE = 0.5;
     /** Shake setting of the gentle style, at which a nuclear front no longer jolts the view: the lean alone is left ({@link Tremor#spared}). */
@@ -98,7 +98,7 @@ public final class CameraShake {
     private record Tremor(double from, double strength, double seconds, double hz, double heavy, boolean nuclear, double phase) {
         /** Fade 1..0 at {@code s} seconds: a heavy wave spends itself in its first swing. */
         double fade(double s) {
-            return s < 0 || s >= seconds ? 0 : Math.pow(1 - s / seconds, 2 + heavy);
+            return s < 0 || s >= seconds ? 0 : Math.pow(1 - s / seconds, 2 + 2 * heavy);
         }
 
         /** Yaw and pitch at {@code s} seconds, °, for a shake setting {@code k}. */
@@ -217,7 +217,7 @@ public final class CameraShake {
 
     /**
      * Tremor at time {@code t} ticks, ° (yaw, pitch; roll is a fraction of yaw): pattern — two sinusoids at ratio 1.73, starting at zero;
-     * envelope (1 − s)² (heavy: (1 − s)³) fades to zero over the tremor duration. Sum capped at full amplitude (no tremor count
+     * envelope (1 − s)² (heavy: (1 − s)⁴) fades to zero over the tremor duration. Sum capped at full amplitude (no tremor count
      * limit: evicting an active tremor causes a jerk; each ends within {@link #TREMOR_LONG} s).
      */
     static double[] tremorAt(double t) {
@@ -253,8 +253,8 @@ public final class CameraShake {
             yaw += r.heavy * (now[0] - then[0]);
             pitch += r.heavy * (now[1] - then[1]);
         }
-        double share = HELD_SHARE * k;
-        return new double[]{share * Mth.clamp(yaw, -TREMOR_YAW, TREMOR_YAW), share * Mth.clamp(pitch, -TREMOR_PITCH, TREMOR_PITCH)};
+        double share = HELD_SHARE * k, y = TREMOR_YAW * HEAVY_WIDE, p = TREMOR_PITCH * HEAVY_WIDE;
+        return new double[]{share * Mth.clamp(yaw, -y, y), share * Mth.clamp(pitch, -p, p)};
     }
 
     /** The view these hands were already moved in: both hands come in one pose. */
