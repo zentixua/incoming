@@ -34,6 +34,9 @@ They knew nothing of what they were shown. Mine: "something huge passing overhea
 ## Cost
 A client tick of it: median 0.1–0.2 ms, the worst 0.2–0.5 ms once the code is warm, up to 2.8 ms the first time in a session (this processor, which also draws the picture). The server does nothing. What the grains cost a card is not measured.
 
+## Third look
+`third-look/`: grit and a wisp of dust in place of the game's pale flakes, which on a card looked like snow; the films above still have the flakes. The mine is without the smoke engine (it gives nothing there), 1280 wide, and its dust is a quarter fainter than in the code now. What fresh viewers called it, one after another: "crumbs, square grey and brown bits; the dust looks like embers" (the ball's light fell on it through rock: cured); "the grey ones look like snow or midges" (paler than their ceiling: cured); "soil and stone grit; very faint dust". The last has not seen the final state, which only adds more grit at the pushes and denser dust.
+
 ## Times and ground speeds
 Soil on the surface, rock below; the game's front. cm/s, peak, as in life; the style CINEMA shows them 2.2 times as strong, at the same times.
 
