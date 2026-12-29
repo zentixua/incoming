@@ -31,6 +31,7 @@ final class Front {
     /** Where the game would lay fire, if it does. */
     private final List<BlockPos> lights;
     private final Destruction.Event event;
+    private final Cause cause;
     private final long[] place;
     private final float[] seconds, vx, vy, vz;
     private final boolean[] crushed;
@@ -50,6 +51,7 @@ final class Front {
      */
     Front(ServerLevel level, Explosion x, Cause cause, BlockWindow window, Blast blast, float items, List<BlockPos> allowed, Consumer<List<BlockPos>> filter, List<BlockPos> lights) {
         this.level = level;
+        this.cause = cause;
         this.lights = lights;
         Set<BlockPos> left = new HashSet<>(allowed);
         int n = 0, max = Math.min(blast.size, left.size());
@@ -140,7 +142,8 @@ final class Front {
     private void light() {
         Set<BlockPos> places = new HashSet<>(lights);
         for (int i = 0; i < count; i++) places.add(BlockPos.of(place[i]));
-        for (BlockPos p : places) if (level.random.nextInt(3) == 0 && free(p)) BlockWriter.changing(level, () -> level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p)));
+        for (BlockPos p : places) if (level.random.nextInt(3) == 0 && free(p)) BlockWriter.changing(level,
+                () -> BlockWriter.logged(level, p, () -> cause, () -> level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p))));
     }
 
     private boolean free(BlockPos p) {

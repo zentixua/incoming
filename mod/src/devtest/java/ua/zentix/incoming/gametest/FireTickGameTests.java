@@ -101,19 +101,25 @@ public final class FireTickGameTests {
 
     @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_off", skyAccess = true, manualOnly = true)
     public static void burningDebrisLightsNothingWithoutFireTick(GameTestHelper h) {
-        debrisTest(h, false);
+        debrisTest(h, false, false);
     }
 
     @GameTest(template = "range", timeoutTicks = 100, batch = "firetick_debris_on", skyAccess = true, manualOnly = true)
     public static void burningDebrisLightsFuelWithFireTick(GameTestHelper h) {
-        debrisTest(h, true);
+        debrisTest(h, true, false);
+    }
+
+    /** {@code /clearfire} while it is in the air: it lands cold. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "clear_fire_debris", skyAccess = true, manualOnly = true)
+    public static void burningDebrisInTheAirIsPutOutToo(GameTestHelper h) {
+        debrisTest(h, true, true);
     }
 
     /**
      * Burning debris (a fuel-soaked Shahed airframe, {@code DebrisSpawner}) falls beside a hay bale, where it would keep
      * burning: with {@code doFireTick} off it lights nothing, with it on the bale burns.
      */
-    private static void debrisTest(GameTestHelper h, boolean ticks) {
+    private static void debrisTest(GameTestHelper h, boolean ticks, boolean out) {
         ServerLevel level = h.getLevel();
         GameRules.BooleanValue tick = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean ticked = tick.get();
@@ -130,13 +136,14 @@ public final class FireTickGameTests {
         DebrisEntity debris = DebrisEntity.wreck(level, Vec3.atBottomCenterOf(spot).add(0, 2.5, 0), ua.zentix.incoming.entity.WreckPart.DRONE_BODY,
                 22.5, new Vec3(0, -0.3, 0)).under(StrikeRules.ALL, null);
         level.addFreshEntity(debris);
+        if (out) Fires.out(level.getServer());
         StrikeGameTests.afterTest(h, debris::discard);
         h.succeedWhen(() -> {
             h.assertTrue(debris.isRemoved() || debris.lying(), "the debris has not landed");
             boolean fire = Fires.burns(level, hay);
             String got = "doFireTick " + ticks + ": burning debris beside hay left fire " + fire;
             Incoming.LOG.info("FIRETICK {}", got);
-            h.assertTrue(fire == ticks, got);
+            h.assertTrue(fire == (ticks && !out), got);
         });
     }
 }

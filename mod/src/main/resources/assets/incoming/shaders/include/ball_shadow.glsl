@@ -137,6 +137,12 @@ vec3 ballPlace(int turn, int k, float rays, vec4 b, float under, vec3 p) {
     return q;
 }
 
+// Which of its four rays a texel asks first, one a frame. Two bits a number: over the sixteen of each frame the disc is asked as evenly as one can (searched over edges of all slants), or
+// a wide shadow's edge pulsed as the rays took turns
+int ballFirst(int turn) {
+    return (0x46666fc >> (2 * turn)) & 3;
+}
+
 // A texel's own number, 0 to 15: every four by four of them hold all sixteen
 int ballTurn(ivec2 at) {
     int x = at.x & 3, y = at.y & 3, xy = x ^ y;

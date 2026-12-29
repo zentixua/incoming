@@ -87,6 +87,8 @@ public final class ClientNuclear {
         /** Counted jumps in this dimension when this client learned of the detonation: its estimate before the server says. */
         private final double jumpsAtEntry = ClientClock.counted();
         final NukeSounds.Schedule sounds;
+        /** The ground under the player before and as its wave comes. */
+        public final GroundTremble tremble;
         /** Its light as this eye has had it ({@link NukeMoment}). */
         final NukeMoment.Felt felt;
 
@@ -123,6 +125,7 @@ public final class ClientNuclear {
             if (known == null) NukeWater.resolve(this, Minecraft.getInstance().level);
             this.ground = known == null ? new PallGround(d, pall, 0, net.minecraft.Util.backgroundExecutor()) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
+            this.tremble = new GroundTremble(this);
             this.felt = known == null ? new NukeMoment.Felt() : known.felt;
         }
 
@@ -664,6 +667,7 @@ public final class ClientNuclear {
         if (!e.getOldPlayer().isDeadOrDying()) return;
         Deafness.reset();
         FlashSounds.reset();
+        TremorSounds.reset();
         CameraShake.reset();
         NukeFlash.respawned();
         NukeLight.reset();
@@ -745,6 +749,7 @@ public final class ClientNuclear {
             if (i == 0) CondensationRings.warm();
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
+            GroundTremble.warm(d);
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
@@ -779,6 +784,7 @@ public final class ClientNuclear {
     /** Stop all detonation sounds (detonations disappear or are replaced). */
     private static void stopAll() {
         FlashSounds.reset();
+        TremorSounds.reset();
         for (Active a : DETONATIONS.values()) a.sounds.stop();
     }
 
@@ -898,6 +904,7 @@ public final class ClientNuclear {
             if (!held) a.tick();
             // the schedule plays sounds and the gust's puffs by age: nothing is due while it stands still
             if (!a.discarded && !held) a.sounds.tick();
+            if (!a.discarded && !held) a.tremble.tick();
             // terrain/water under pall: for rays without world behind and for matter (ceiling dimensions use ground
             // under epicenter)
             // water under epicenter before pall map: map fills unknowns from it
@@ -931,6 +938,7 @@ public final class ClientNuclear {
         EyeShields.tick(mc, level);
         Deafness.tick(level);
         FlashSounds.tick();
+        TremorSounds.tick();
         NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on
@@ -952,6 +960,11 @@ public final class ClientNuclear {
     static double ticksOf(int id) {
         Active a = DETONATIONS.get(id);
         return a == null ? Double.NaN : a.ticks(0);
+    }
+
+    /** Whether this is still the detonation the client shows: not cleared, nor replaced by a seek or a new list from the server. */
+    static boolean shows(Active a) {
+        return !a.discarded && DETONATIONS.get(a.d.id()) == a;
     }
 
     public static List<Active> detonations() {

@@ -45,8 +45,8 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
 - What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
   a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.
-- **Speed** only for a change that could have touched it: the same scene before and after in one session on Artem's laptop, without a debugger
-  (`dev_client.sh probe`, spark).
+- **Speed** only for a change that could have touched it: the same scene before and after in one session on one card, rented or the laptop's,
+  without a debugger (`dev_client.sh probe`, spark); where the card's memory matters, 8 GB.
 - **Bugs:** reproduce the symptom, name the cause from data, fix the cause, add a regression test (skill `deep-debug`). A few attempts without
   measured progress: back to the data. When it is unclear why something looks as it does, whatever it is, ask a captured frame first
   (RenderDoc), then change code: it names the draw and the numbers, a guess does not.
@@ -85,7 +85,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Judge a look, a motion or a sound, find what differs from the reference or from before | fingerprint: `tools/fingerprint.py`; motion and repetition: `tools/clip_metrics.py`; sound near, far, on small speakers: `tools/audition_sounds.py` | `look` |
 | Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
 | Which pass is slow on the card and what holds it (laptop) | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
-| FPS, long frames (laptop) | `tools/dev_client.sh probe` | `client-runs` |
+| FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
@@ -96,7 +96,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
 | Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |
-| Scenes and films on a rented card, several at once, when the laptop is busy or off | skill `rented-gpu` with `tools/rented_box.sh`; not for FPS | header |
+| Scenes, films and FPS on a rented card, several at once | skill `rented-gpu` with `tools/rented_box.sh` | header |
 | A long or heavy job, the card's queue (laptop) | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
 | Wait for a PR's checks; check these instructions after a change | `tools/pr_ci.sh`; `tools/check_knowledge.py` | `tools.md` |
 | Publish a version, on Artem's word | the release workflow | `release` |
@@ -220,10 +220,10 @@ Each names its files in `paths:`; open the one that covers what you edit.
   `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
 - Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
   (tick budget).
-- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
+- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
 - What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.

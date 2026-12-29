@@ -54,6 +54,9 @@ vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
     if (BallShade.x < 0.5) return vec4(1.0);
     vec2 at = vec2(full) * 0.5, part = fract(at);
     ivec2 low = ivec2(floor(at)), last = textureSize(Sampler5, 0) - 1;
+    // one ball: where all round here has one answer (fx_nuke_soft) the four would say the same
+    vec4 one = texelFetch(Sampler5, min(low, last), 0);
+    if (BallShade.z > 0.5 && one.a > 0.5) return shadeSeen(one.rrrr);
     vec4 sum = vec4(0.0), weight = vec4(0.0);
     float fine = 0.05 + 2e-3 * length(p);
     for (int i = 0; i < 4; i++) {

@@ -18,8 +18,6 @@ final class FrontLaw {
     static final double LIFT_DB = 6, LIFT_FROM = 0.6, LIFT_TO = 3;
     /** From this phase on, s, the whole of it is heard. */
     static final double LONG_PHASE = 5;
-    /** The ground shudders so long before the air, s, and not at all if the wave comes sooner than {@link #SHUDDER_LEAST}. */
-    static final double SHUDDER = 1.2, SHUDDER_LEAST = 1.5;
 
     /** Lengths of the recordings, s. */
     static final double NEAR_S = 19, FAR_S = 15;
@@ -45,9 +43,6 @@ final class FrontLaw {
         double off = Math.max(0, Math.min(1.5, Math.log(LONG_PHASE / Math.max(phase, 0.05)) / Math.log(LONG_PHASE / stands)));
         return Math.pow(10, -LIFT_DB * off * WaveShape.smooth((t - LIFT_FROM) / (LIFT_TO - LIFT_FROM)) / 20);
     }
-
-    /** Volume of the ground before the front. */
-    static double shudder(double psi) { return WaveShape.smooth(Math.log(Math.max(psi, 1e-6) / DULL_PSI) / Math.log(1 / DULL_PSI)); }
 
     /** Share of the thunder that comes back later: only a dull wave has none of its own near by. */
     static double back(double psi) { return 1 - WaveShape.smooth(Math.log(Math.max(psi, 1e-6) / 0.35) / Math.log(0.8 / 0.35)); }

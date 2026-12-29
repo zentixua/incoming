@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 /** {@code variants}: the light of a nuclear ball held at one moment ({@code /tick freeze}) and drawn in several ways in turn ({@link BallTimes.Way}), what each costs in one table: what no pass's timer shows is found by leaving parts out. */
 final class DevVariants extends DevTake {
     private static final BallTimes.Way[] WAYS = {BallTimes.Way.AT_ONCE, BallTimes.Way.NO_RAYS, BallTimes.Way.ONE_STEP, BallTimes.Way.NO_MEAN, BallTimes.Way.BODIES_KEPT, BallTimes.Way.NO_FILTER,
-            BallTimes.Way.NO_READING, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
+            BallTimes.Way.NO_READING, BallTimes.Way.EACH, BallTimes.Way.RESTED, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
     /** Of a burst that goes on: these in turn, {@link #TURN} s each, over and over; the first {@link #SKIP} s of a turn are not counted. */
     private static final BallTimes.Way[] LIVE = {BallTimes.Way.OFF, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.NO_READING};
     private static final double TURN = .3, SKIP = .1;

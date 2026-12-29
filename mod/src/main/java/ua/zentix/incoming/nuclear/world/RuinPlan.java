@@ -906,7 +906,8 @@ public final class RuinPlan {
 
     /** What the light sets burning, on the blocks as they are written now; what the wave leaves of it counts for the detonation. */
     private int light(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget) {
-        if (fires.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get()) return 0;
+        // a chunk that gets its flash or its ruins after all fires were put out stays dark: its fire would have gone with the others
+        if (fires.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get() || Fires.outSince(level, d.gameTime())) return 0;
         int most = IncomingConfig.SERVER.nukeMaxFires.get(), lit = 0;
         ua.zentix.base.api.Cause cause = NukeFires.cause(level, d);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();

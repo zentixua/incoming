@@ -27,7 +27,7 @@ final class Runaway {
     /**
      * @param time  the reading's, s
      * @param driven a violent source gives, or gave just now, or the event's own size does
-     * @param held  soot in the air, m²
+     * @param held  soot in the air and what the account says has left it, m²
      * @param given soot the sources had given then, m²; 0: not known
      * @return what to log, or null
      */

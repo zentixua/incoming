@@ -138,4 +138,6 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   30–60 dB lower, which is no wave of this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
   The thunder comes back only for a wave under 0.8 psi (`FrontLaw.back`): a nearer one has its own roll.
 - The wave in the air comes to a place by `WaveInside`: front, its wind, thunder, echoes, the fire's wind. Walls (`openToward`) take 4 dB at most, so alone they leave a mine as loud as the open.
+- The ground (`TremorSounds`, `TremorLaw`) reads `GroundTremble.now` alone. In the open quiet, then the hit: its body sinks 22 dB before the front (step 38 dB or more at 100 kt
+  5.5 km, 21 at 15 kt 1.5 km). No flutter of 3-9 Hz (a heartbeat).
 - Deafness, its clock and ringing: `client-hearing.md`.
