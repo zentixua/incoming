@@ -28,6 +28,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
+import ua.zentix.base.inside.Grains;
 import ua.zentix.blast.run.Takeover;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.api.Destruction;
@@ -57,7 +58,9 @@ public final class City {
     private final List<Home> homes = new ArrayList<>();
     private final double[] ms = new double[400 + LASTS];
     private int[] stood;
-    private int tick, from, grains, most, items;
+    /** Grains that began to fall in this tick, and how many fell by the game's own rule, which goes on from each to its neighbours. */
+    private final List<FallingBlockEntity> fresh = new ArrayList<>();
+    private int tick, from, grains, wild, most, items;
     private long began;
     private BlockPos o;
 
@@ -68,7 +71,10 @@ public final class City {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Pre e) -> began = System.nanoTime());
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> after(e.getServer().overworld()));
         NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
-            if (from > 0 && e.getEntity() instanceof FallingBlockEntity) grains++;
+            if (from > 0 && e.getEntity() instanceof FallingBlockEntity g) {
+                grains++;
+                fresh.add(g);
+            }
         });
     }
 
@@ -174,6 +180,10 @@ public final class City {
     private void after(ServerLevel l) {
         ms[tick] = (System.nanoTime() - began) / 1e6;
         tick++;
+        for (FallingBlockEntity g : fresh) if (!Grains.ours(g)) {
+            if (wild++ < 5) System.out.println("CITY a grain falls by the game's own rule at " + g.getStartPos().subtract(o).toShortString() + ", tick " + (tick - from));
+        }
+        fresh.clear();
         // nobody reads what the players are sent
         for (EmbeddedChannel w : WIRES) w.releaseOutbound();
         if (tick == 20) {
@@ -217,8 +227,8 @@ public final class City {
         for (int i = 0; i < run.length; i++) if (run[i] > 100) slow.append(String.format(" %d:%.0f", i, run[i]));
         System.out.println("CITY ticks over 100 ms, number:ms" + slow);
         Arrays.sort(run);
-        System.out.printf("CITY %d TNT in %d heaps %s: %.1f s; tick %.1f ms on average, %.1f in the worst 10 s, 95%% %.1f, worst %.0f; at rest %.1f; %d grain blocks fell of themselves, %d at once, streets beyond 70 blocks lost %d; %d item entities at most%n", TNT, HEAPS, CELLAR ? "in the common cellar" : "on the ground", run.length / 20.,
-                Arrays.stream(run).average().orElse(0), worst, run[run.length * 95 / 100], run[run.length - 1], Arrays.stream(rest).average().orElse(0), grains, most, far, items);
+        System.out.printf("CITY %d TNT in %d heaps %s: %.1f s; tick %.1f ms on average, %.1f in the worst 10 s, 95%% %.1f, worst %.0f; at rest %.1f; %d grain blocks fell of themselves, %d of them by the game's own rule, %d at once, streets beyond 70 blocks lost %d; %d item entities at most%n", TNT, HEAPS, CELLAR ? "in the common cellar" : "on the ground", run.length / 20.,
+                Arrays.stream(run).average().orElse(0), worst, run[run.length * 95 / 100], run[run.length - 1], Arrays.stream(rest).average().orElse(0), grains, wild, most, far, items);
         System.out.flush();
     }
 }

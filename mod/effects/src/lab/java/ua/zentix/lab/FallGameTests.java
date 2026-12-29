@@ -163,6 +163,13 @@ public final class FallGameTests {
         }).thenExecuteAfter(60, () -> {
             test.assertTrue(l.getBlockState(o.offset(10, 6, 3)).isAir() && l.getBlockState(o.offset(10, 0, 3)).is(powder.getBlock()), "the one that stood on what broke has come down");
             test.assertTrue(hangs.getAsInt() == 119, "one lost its support, and of 119 blocks hang " + hangs.getAsInt());
+            // rubble of powder comes to lie beside the roof, and what bears it goes before the game has given it its first turn
+            BlockPos lies = o.offset(20, 6, 3), bears = lies.below();
+            l.setBlock(bears, Blocks.STONE.defaultBlockState(), 2);
+            writer.set(new BlockWriter.Portion().add(lies, Blocks.AIR.defaultBlockState(), powder));
+            writer.set(new BlockWriter.Portion().add(bears, Blocks.STONE.defaultBlockState(), Blocks.AIR.defaultBlockState()));
+        }).thenExecuteAfter(60, () -> {
+            test.assertTrue(l.getBlockState(o.offset(20, 6, 3)).isAir() && hangs.getAsInt() == 119, "rubble fell on, and of 119 blocks hang " + hangs.getAsInt());
             l.setBlockAndUpdate(o.offset(0, 6, 0), Blocks.AIR.defaultBlockState());
         }).thenExecuteAfter(120, () -> test.assertTrue(hangs.getAsInt() == 0, "dug at by hand all of it falls, but " + hangs.getAsInt() + " hang")).thenSucceed();
     }

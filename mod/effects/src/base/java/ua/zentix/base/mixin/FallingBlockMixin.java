@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FallingBlock;
@@ -22,6 +23,12 @@ abstract class FallingBlockMixin {
     @WrapOperation(method = "updateShape", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/LevelAccessor;scheduleTick(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;I)V"))
     private void zentix$stays(LevelAccessor level, BlockPos at, Block block, int delay, Operation<Void> wait, @Local(argsOnly = true) Direction to) {
         if (!Grains.stays(level, at, block, to)) wait.call(level, at, block, delay);
+    }
+
+    @WrapOperation(method = "onPlace", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;scheduleTick(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;I)V"))
+    private void zentix$lies(Level level, BlockPos at, Block block, int delay, Operation<Void> wait) {
+        Grains.lies(level, at, block);
+        wait.call(level, at, block, delay);
     }
 
     @WrapMethod(method = "tick")

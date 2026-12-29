@@ -61,16 +61,25 @@ public final class Grains {
         ServerLevel level = changing;
         if (level == null || level != in) return false;
         if (to != Direction.DOWN && FallingBlock.isFree(level.getBlockState(at.below()))) return true;
+        wakes(level, at, block);
+        return false;
+    }
+
+    /** One that we lay down, or that lands for us, takes its first turn for us too: what bore it may be gone by then. */
+    public static void lies(LevelAccessor in, BlockPos at, Block block) {
+        if (changing != null && changing == in) wakes(changing, at, block);
+    }
+
+    private static void wakes(ServerLevel level, BlockPos at, Block block) {
         Woken w = level.getData(WOKEN);
         long now = level.getGameTime();
         if (now - w.swept > SWEEP) {
             w.swept = now;
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            // one in a chunk that has left memory waits there for its tick
-            w.at.long2ObjectEntrySet().removeIf(e -> level.isLoaded(p.set(e.getLongKey())) && !level.getBlockTicks().hasScheduledTick(p, e.getValue()));
+            // one in a chunk that has left memory waits there for its tick, and one whose turn is in this tick is scheduled no more
+            w.at.long2ObjectEntrySet().removeIf(e -> level.isLoaded(p.set(e.getLongKey())) && !level.getBlockTicks().hasScheduledTick(p, e.getValue()) && !level.getBlockTicks().willTickThisTick(p, e.getValue()));
         }
         w.at.put(at.asLong(), block);
-        return false;
     }
 
     /** The game's turn of such a block has come: it leaves its place. */
@@ -80,13 +89,18 @@ public final class Grains {
     }
 
     /** One that leaves for us is known by it until it lies, over a save too. */
+    public static boolean ours(FallingBlockEntity grain) {
+        return grain.getPersistentData().getBoolean(OURS);
+    }
+
+    /** Marks one that leaves. */
     public static void falls(FallingBlockEntity grain) {
         if (changing != null && changing == grain.level()) grain.getPersistentData().putBoolean(OURS, true);
     }
 
     /** It moves, and lands. */
     public static void moves(FallingBlockEntity grain, Runnable tick) {
-        if (grain.level() instanceof ServerLevel level && grain.getPersistentData().getBoolean(OURS)) during(level, tick);
+        if (grain.level() instanceof ServerLevel level && ours(grain)) during(level, tick);
         else tick.run();
     }
 }
