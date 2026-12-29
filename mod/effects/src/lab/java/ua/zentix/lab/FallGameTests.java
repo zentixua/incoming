@@ -122,7 +122,8 @@ public final class FallGameTests {
             test.succeed();
             return;
         }
-        BlockPos o = place(test, 84), beside = o.offset(14, 9, 0);
+        // farther than rubble flies: what comes to lie on it would hang with it
+        BlockPos o = place(test, 84), beside = o.offset(32, 9, 0);
         House.flats(l, o, 9, 9, 6);
         for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(4, 0, 4))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
         var e = Destruction.open(l, o, House.cause());
@@ -139,8 +140,10 @@ public final class FallGameTests {
         }).thenIdle(30).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
             int now = hanging(l, o, 9, 26, 9);
             System.out.println("FALL cut by a crash: " + n[0] + " hang, " + now + " when it has gone on");
-            // the floor somebody hung beside it is no part of it
-            test.assertTrue(now == 25 && l.getBlockState(beside).is(Blocks.BRICKS), now + " blocks hang, 25 did before");
+            int floor = 0;
+            for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(4, 0, 4))) if (l.getBlockState(p).is(Blocks.BRICKS)) floor++;
+            test.assertTrue(now == 0, now + " blocks hang");
+            test.assertTrue(floor == 25, floor + " are left of 25 that hung there before");
         }).thenSucceed();
     }
 
@@ -152,7 +155,7 @@ public final class FallGameTests {
             test.succeed();
             return;
         }
-        BlockPos o = place(test, 88), beside = o.offset(16, 9, 0);
+        BlockPos o = place(test, 88), beside = o.offset(32, 9, 0);
         House.flats(l, o, 9, 9, 4);
         for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
         var e = Destruction.open(l, o, House.cause());
@@ -165,7 +168,7 @@ public final class FallGameTests {
                     for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
                     test.assertTrue(left == 45, left + " blocks of the floor are left of 45");
                     int now = hanging(l, o, 9, 20, 9);
-                    test.assertTrue(now <= 45, now + " blocks hang");
+                    test.assertTrue(now == 0, now + " blocks hang");
                 }).thenSucceed();
     }
 
