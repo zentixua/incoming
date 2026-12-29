@@ -2,11 +2,34 @@
 
 Films and tables of pull request 1365 (task `ground-tremor`). Never merged. In-game scenes of the Minecraft mod Incoming.
 
-## First look
-`first-look/`: the mine 20 blocks down, 15 kt on the ground at 1.5 km, the game's wave (0.6 of sound), time from −5.2 s to 2 s after the front; roof edge and pebbles at 1 km, 0.2 s before the front. Taken without the smoke engine.
+## Films
+24 frames a second, 854×480, silent, default style, day, burst on the ground, the game's wave (0.6 of sound), a standing player. Drawn on a processor with a coarse smoke engine: the clouds are rougher than in the game. The first frame is the flash; the front comes at the second in the table.
+
+| Film | Scene | Front, s from the first frame | First push, s |
+|---|---|---|---|
+| `mine-after`, `mine-before` | 15 kt at 1.5 km, a gallery 20 blocks down, torches | 5.27 | 0.75 |
+| `out-1500-after`, `out-1500-before` | 15 kt at 1.5 km, two village houses | 5.27 | 0.75 |
+| `out-3000-after`, `out-3000-before` | 15 kt at 3 km | 12.56 | 1.50 |
+| `out-100kt-after` | 100 kt at 5.5 km | 24.39 | 2.75 |
+
+`before`: the same with the setting `ground_tremor` at 0. `first-look/`: the first version.
+
+How far the whole picture moves from frame to frame, the strongest in a half second, pixels of 480:
+
+| Film | first push | 2 s before the front | last half second before it | at the front |
+|---|---|---|---|---|
+| `mine-after` | 3.0 | 1.1 | 4.2 | 5 |
+| `mine-before` | 0.1 | 0.1 | 0.1 | 0 |
+| `out-1500-after` | 3.7 | 2.8 | 6.2 | 93 |
+| `out-1500-before` | 1.6 | 0.1 | 0.1 | 115 |
+| `out-3000-after` | 2.6 | 1.4 | 4.2 | 37 |
+| `out-3000-before` | 0.2 | 0.1 | 0.1 | 34 |
+| `out-100kt-after` | 2.6 | 1.9 | 4.6 | 30 |
+
+Taking them oneself: `tools/sandbox.sh start --exact --size 1280x720`, then `tools/sandbox.sh fx clear 'stance stand' 'moment world' 'hud off' 'time day' 'cam 8 -18.38 0 -17.4' 'film mine 24 -5.27 3' 'nuke 15 ground near 1500 mine'`; outside `'cam 10 1.62 10 2'`, `'film out 24 -5.27 3' 'nuke 15 ground near 1500 yard'` (3000: from −12.56; 100 kt at 5500: from −24.39). The film's clock has the front at 0.
 
 ## Times and ground speeds
-Soil on the surface, rock below; the game's front. cm/s, peak.
+Soil on the surface, rock below; the game's front. cm/s, peak, as in life; the style CINEMA shows them 2.2 times as strong, at the same times.
 
 | Burst, distance | depth, m | first push, s | its speed | front, s | 1.2 s before it | at the front | sharpest, g | swings, Hz |
 |---|---|---|---|---|---|---|---|---|
