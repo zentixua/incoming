@@ -236,6 +236,12 @@ public final class Blast {
         return high <= LIES ? 1 : Math.max(0, 1 - high / (OVER * Math.cbrt(kg)));
     }
 
+    /** The same of what it throws out. */
+    public static double dug(double kg, double high) {
+        double size = digs(kg, high);
+        return size * size * size;
+    }
+
     /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
     private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
         double high = OVER * Math.cbrt(kg);

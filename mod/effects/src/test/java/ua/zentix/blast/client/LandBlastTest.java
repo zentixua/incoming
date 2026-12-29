@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Front;
@@ -51,12 +52,22 @@ class LandBlastTest {
         }
     }
 
-    /** A charge over the ground digs less the higher it is, by the rule the world's hole follows, and none beyond. */
+    /** A charge over the ground gives the dust of what it digs, by the rule the world's hole follows, and none beyond; two of one tick shown as one give what both dug. */
     @Test
     void aChargeOverTheGroundGivesTheDustOfWhatItDigs() {
         double w = Math.cbrt(19.2), whole = crater(19.2, 0).volume();
         assertEquals(whole / 8, crater(19.2, w / 2).volume(), 1e-6 * whole);
         assertEquals(0, crater(19.2, 1.01 * w).volume());
+        for (double high : new double[]{1, 2, 4}) {
+            Shown.Seen both = seen(19.2, 0).with(seen(192, high), 192 / 211.2);
+            assertEquals(whole + crater(192, high).volume(), BlastClient.place(both, Soil.EARTH, false).volume(), 1e-5 * whole, high + " m");
+        }
+    }
+
+    /** What is hard gives the crater a strike has in it. */
+    @Test
+    void rockGivesLessThanSoil() {
+        assertEquals(.343, BlastClient.place(seen(50, 0), Soil.ROCK, false).volume() / BlastClient.place(seen(50, 0), Soil.EARTH, false).volume(), 1e-6);
     }
 
     /** All a charge gives to the air is given while its fire and stem rise: nothing goes on smoking. */
@@ -69,7 +80,11 @@ class LandBlastTest {
     }
 
     private static LandBlast.Place crater(double kg, double high) {
-        return BlastClient.place(new Shown.Seen((float) kg, (float) high, 0, true, null, 1), Soil.EARTH, false);
+        return BlastClient.place(seen(kg, high), Soil.EARTH, false);
+    }
+
+    private static Shown.Seen seen(double kg, double high) {
+        return new Shown.Seen((float) kg, (float) high, 0, (float) Blast.dug(kg, high), null, 1);
     }
 
     /** Far off and in a raid a column in water has fewer jets, but as much water, thrown as wide. */
