@@ -62,7 +62,7 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 // Where the densest cell of an eighth is under that depth its steps are longer, up to 12 cells (5 by the 2.5 of a step in thin matter): none passes over more than .01 of depth. Thin
 // dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
 // that depth kept from walk(), takes 96 registers to 112.
-// Matter thinner than this, 1/m, has no colour to go by: none sees it over a kilometre. The middle of a piece of the ray in a fold of dust is clean air with a trace of soot or mist, and the whole piece was
+// Matter thinner than this, 1/m, has no colour to go by: over a piece of the ray it hides nothing. The middle of a piece of the ray in a fold of dust is clean air with a trace of soot or mist, and the whole piece was
 // taken for the cloud's body and lit as such: a pale or black sliver with straight edges.
 const float TRACE = 3e-4;
 const float LEAST = .001;               // cover and light that no display shows
@@ -281,8 +281,8 @@ void main() {
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
-        { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= TRACE; k++) { y += textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air. Summed, the densest says the colour
-          soft = brown(y); dust_ = y.w > 0. ? soft : 1.; soft = lies = soft * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
+        { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= TRACE; k++) { y += textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mix(t, te, k == 0 ? .5 : float(2 - k)))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air, then the end and the beginning. Worded so that by day and by night the card's compiler takes 96 registers. Summed: the denser says the colour
+          dust_ = max(brown(y), step(y.w, 0.)); soft = lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
         Octaves wa = spread(GREATER, size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
