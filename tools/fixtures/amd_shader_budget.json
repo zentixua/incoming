@@ -9,9 +9,9 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 8364,
-   "code_frag": 14120,
-   "memory_mb": 72,
+   "code_vert": 12492,
+   "code_frag": 16356,
+   "memory_mb": 78,
    "scratch": 0
   },
   "fx_bloom": {
@@ -64,8 +64,8 @@
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 17444,
-   "memory_mb": 73,
+   "code_frag": 23544,
+   "memory_mb": 78,
    "scratch": 0
   },
   "fx_nuke_ball": {
@@ -76,13 +76,13 @@
   },
   "fx_probe": {
    "code_vert": 984,
-   "code_frag": 5700,
+   "code_frag": 9124,
    "memory_mb": 62,
    "scratch": 0
   },
   "fx_rings": {
    "code_vert": 476,
-   "code_frag": 29436,
+   "code_frag": 30264,
    "memory_mb": 75,
    "scratch": 0
   },
