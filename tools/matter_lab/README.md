@@ -55,6 +55,7 @@ tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
 tools/matter_lab/run.sh unheard /tmp/f                               # houses open while gas is given, and the coarse bricks hear of it late= steps after the fine ones: no jets (log=1 step by step; off= times as fast as with all told at once)
+tools/matter_lab/run.sh walls /tmp/f place=house rock=1 size=5 hole=0 tnt=1 coarse=64 limit=0      # what of an explosion's soot and dust is outside a cave, house, tunnel or stairwell, by its true blocks (hole= its opening, coarse= how much wider the cells are, eye= deep= crowd= grow=s:times away=s:m back=s opens=s:blocks late= shots=)
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
 tools/matter_lab/run.sh mushroom /tmp/f kt=15 hob=0 dist=1900 stand=80   # a detonation as the game has it, below; storm=1 its fire storm, map=h.raw a real land

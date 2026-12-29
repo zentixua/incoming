@@ -33,14 +33,17 @@ every frame.
   brick), and nothing passes the side of a level into unmarked cells (`apart`, `adv_m.csh`). Write air through `MatterBlocks.air`, never as a plain byte.
 - A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
-- A room smaller than half a cell belongs to the street's body or vanishes: indoor smoke needs cells no larger than about
-  half the room.
+- A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. Hence `Rooms`: what is born under a roof
+  (`MatterBlocks.covered`) keeps cells that hold its walls (hardly any of the room's air shares a cell with the sky's or another room's; 1 to 4 m) for as long as it holds matter, however short the bricks are
+  (`MatterEngine.held`): 8 to 16 fine bricks a room and their parents, 12 rooms at most, the nearest to the eye. A room past that, or one whose bricks are refused, leaks as its cells do.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
 - The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
   of its parent. Without it an empty room shows the street's smoke on its walls while `held` answers 0: look at frames from inside, not only
   at numbers. `Brick.walls` spares bricks in the open the question.
 - A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
-  its cell is air) and walls of one block. A wave lifts dust only from ground with open air above (`src_m.csh`).
+  its cell is air) and walls of one block. A way too long to walk counts as shut for a source under a roof.
+- A source is laid out as if it stood in the open; under a roof (`Release.roof`) only what its place sees gets anything, or the jets and stems of a blast in a cave are born over the rock. A wave lifts dust only from ground with
+  open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave.
 
 ## Blocks (`BlockGas`)
 - A block vanilla renders as a full cube holds wholly (mud and soul sand too, whose collision is lower); else its collision
@@ -72,6 +75,7 @@ every frame.
   until the tags do (`ClientGas`). Asked anew at every step they were most of what the engine took of the render thread over a town.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
   its blocks arrive. `-Dmatter.exact` waits for them.
-- Check: `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`;
+- Check: `tools/matter_lab/run.sh walls <out> place=cave|house|tunnel|stairs rock= size= hole= tnt= coarse=` (what of a blast is outside, by true blocks; `limit=0` fails on any);
+  `tools/client_scenario.sh matter-blocks [lss|voxy]` (cost per brick, 2000 bricks, ticks to new bytes, known heights); in the engine `INCOMING_MATTER=exact tools/sandbox.sh start`;
   matter held in boxes of the world `INCOMING_MATTER_PROBE="room=x0,y0,z0,x1,y1,z1;…"` (`[probe]` lines of its log); a joiner against a
   client that saw the strike: `tools/matter_lab/run.sh late <out> age=30,300 weapon=shahed`.

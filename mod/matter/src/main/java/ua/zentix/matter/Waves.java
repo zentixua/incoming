@@ -183,7 +183,7 @@ final class Waves {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); if (!Double.isNaN(w.from) && g.fine + g.coarse > 0 && !ground.blown(w.x, w.from, w.z, w.x + dx, g.height, w.z + dz)) g = new Patch(g.height, g.low, 0, 0, g.kind); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
@@ -203,6 +203,11 @@ final class Waves {
 
     /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
     record Patch(float height, float low, float fine, float coarse, Dust kind) {}
+
+    /** The same for the wave of a burst at height {@code from}, not NaN where it has a roof over it: ground its air does not reach gives nothing. */
+    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, float x, float z, float cell, double r) {
+        Patch g = patch(ground, law, x, z, cell, r); return Double.isNaN(from) || g.fine + g.coarse <= 0 || ground.blown(x0, from, z0, x, g.height, z) ? g : new Patch(g.height, g.low, 0, 0, g.kind);
+    }
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
     static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {

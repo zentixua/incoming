@@ -70,19 +70,18 @@ public interface MatterBlocks {
     int UNDER = 9;
 
     /** So far round a burst its roof is looked for, m: it may have fallen in through a hole. */
-    double[] ROOF = {2, 4};
+    int ROOF = 4;
 
     /**
      * Where a burst at the place, with so many {@link #walls} round it, has ground or a roof over it: the nearest place under them, x, y, z. Null: it stands in the open, as in a street, a yard or a pit, for over
      * most of the air round it there is the sky.
      */
     default double @org.jetbrains.annotations.Nullable [] covered(double x, double y, double z, int walls) {
-        double from = above(x, y, z); int open = 0, shut = 0; boolean deep = false; double[] at = null;
-        for (int k = 0; k <= 8 * ROOF.length; k++) {
-            double r = k == 0 ? 0 : ROOF[(k - 1) / 8], turn = k * Math.PI / 4, px = x + r * Math.cos(turn), pz = z + r * Math.sin(turn);
-            if (full((int) Math.floor(px), (int) Math.floor(from), (int) Math.floor(pz)) || k > 0 && way(x, from, z, px, from, pz) != Double.POSITIVE_INFINITY) continue;
+        double from = above(x, y, z), least = Double.POSITIVE_INFINITY; int open = 0, shut = 0; boolean deep = false; double[] at = null;
+        for (int i = -ROOF; i <= ROOF; i++) for (int k = -ROOF; k <= ROOF; k++) {
+            double px = x + i, pz = z + k; if (full((int) Math.floor(px), (int) Math.floor(from), (int) Math.floor(pz)) || way(x, from, z, px, from, pz) != Double.POSITIVE_INFINITY) continue;
             double over = height((float) px, (float) pz) - from; if (over <= 1.5) { open++; continue; }
-            shut++; deep |= over > HALL; if (at == null) at = new double[]{px, from, pz};
+            shut++; deep |= over > HALL; if (i * i + k * k < least) { least = i * i + k * k; at = new double[]{px, from, pz}; }
         }
         return shut > open && (walls >= UNDER || deep) ? at : null;
     }
