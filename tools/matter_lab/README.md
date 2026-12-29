@@ -42,7 +42,9 @@ The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench`
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
 tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
-tools/matter_lab/run.sh hour /tmp/h minutes=60 quiet=10 save=/tmp/h/hour.state   # an hour's smoke and what it leaves in the store: bricks, cells, matter a minute; long steps and wide cells (dt=, finest=), so not for a look
+tools/matter_lab/run.sh hour /tmp/h minutes=60 quiet=10 save=/tmp/h/hour.state   # an hour's play, ten quiet minutes, a late blast: fails if the old smoke stays in the air or the store, if the account of matter does not close, if the late blast has coarse cells; long steps and wide cells (dt=, finest=), so not for a look
+tools/matter_lab/run.sh hour /tmp/h minutes=0 haze=20 dt=8 finest=5 rays=1   # the same with an evening's haze given at once, minutes of computing; rays=1: what the eye still sees of it
+tools/matter_lab/run.sh puff /tmp/p finest=4 dt=2 minutes=15   # one cloud in the wind: its spread beside that of measured plumes, and how plain it is to the eye
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>

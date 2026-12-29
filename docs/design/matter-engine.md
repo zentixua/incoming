@@ -99,7 +99,31 @@ height at seconds 20 and 30 are within a few percent (measured in the lab with t
    no flow, the outer edge takes the coarse level's pressure, of its cells with air only (read with the ground's, it drew a draught along the ground wherever a level ends). Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
-6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
+6. **Leaving:** what falls lies down, the air lays the rest down, and what nobody sees goes into the haze: "The account of matter" below.
+
+### The account of matter
+Every source of matter comes into one account, by kind, and leaves it by three laws: **born = in the air + settled + dispersed**. Each term is counted on the card where it happens (`account.glsl`, by `adv_m.csh`, `src_m.csh`, `wave.csh`) and stands
+in the `[matter]` line with what the account misses. A term can be split by cause by giving it more words. The laws are in `Leaving` and `leaving.glsl`, one set of numbers, and none asks for a cloud's age or for whose matter it is. What leaves in a time is a
+closed function of that time and of what the cell holds, so two steps take what one of their sum takes (`LeavingTest`).
+
+- **Born** is what the sources gave to open air. A source whose place was refused a brick waits for the next step (`MatterEngine.placed`): given into no brick it was lost, a ninth to a quarter of an evening's smoke. `soot given=`, what was asked for, is more
+  only where there is no air.
+- **Settled.** Coarse dust and grains fall at their speeds. Fine dust is grains of 3, 15 and 40 µm; by Stokes' law with slip and drag they fall at .0007, .018 and .12 m/s, and take .71, .21 and .08 of the light. The large go first and what is left falls slower, so
+  the speed follows the density, .0137 m/s fresh and .0007 at last: one number a cell for the sizes, as one-moment schemes of weather models have it (Kessler 1969). Beside separate sizes the settled share is less than .08 off within an hour. So settling
+  alone never clears the air: seven tenths of what fine dust hides would hang for a day.
+- **Laid down.** Beside its fall the moving air lays fine dust down at .002 m/s and soot at .001 (est.: no primary source was read for these two). In the open that is little within an hour.
+- **Mixed.** The wind's eddies stir what is in cells wide enough to hold them, at least four to a wave. Those too small for the cells mix what is in them, by the variance of each one's motion times the time it lasts (Taylor 1921; `Gusts.mixes`), up to the top of the
+  mixed air, 900 to 1500 m (est.). In cells of 64 m no eddy was left, and an evening's haze stayed as deep as it came for as long as it was watched. One cloud in the wind (`run.sh puff`) is 101 m wide and 56 deep after 240 s; plumes over open land have 121 and 53
+  there (Briggs 1973). Cells of 1 m and less hold all the eddies, so near the eye nothing changes.
+- **Dispersed.** What is no longer seen goes into the world's own haze, a third of it in 24 s at most (`PASSES`, est., not physical: too slow for an eye coming nearer to see it go). Seen or not is asked of the whole way of a ray, never of a cell, for a thin sheet shows along its
+  length: 1024 rays a step go from the eye all round, the eyes of other views in turn, through the finest cells (`sheer.csh`), with the world's air before what is far, and each brick has the plainest of the last seconds. Under a contrast of .02 (Koschmieder 1924) all of it goes, over .05 (the WMO's
+  for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
+  beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`).
+
+The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
+
+**The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the store is still so short that cells are over 2 times wider than the setting's, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
+air. How many bricks are held says little: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
 
 **What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
 runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.
