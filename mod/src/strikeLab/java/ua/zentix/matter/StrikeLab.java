@@ -58,6 +58,7 @@ public final class StrikeLab {
             case "same" -> LabSame.run(set);
             case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);
+            case "town" -> LabScenes.town(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);
         }

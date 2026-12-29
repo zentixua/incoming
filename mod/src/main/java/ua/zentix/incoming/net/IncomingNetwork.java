@@ -81,6 +81,8 @@ public final class IncomingNetwork {
         r.playToServer(C2S.NuclearKey.TYPE, C2S.NuclearKey.CODEC, NuclearKeys::onKey);
         r.playToServer(C2S.LodMods.TYPE, C2S.LodMods.CODEC, ua.zentix.incoming.compat.VoxyLods::lodMods);
         r.playToServer(C2S.BuildsAhead.TYPE, C2S.BuildsAhead.CODEC, ua.zentix.incoming.nuclear.world.AheadChunks::builds);
+        r.playToServer(C2S.ChunksAsked.TYPE, C2S.ChunksAsked.CODEC, ua.zentix.incoming.work.ChunkDelivery::asked);
+        r.playToClient(S2C.ChunksStand.TYPE, S2C.ChunksStand.CODEC, (p, ctx) -> ClientHooks.get().chunksStand(p));
         r.playToServer(C2S.VoxyStale.TYPE, C2S.VoxyStale.CODEC, ua.zentix.incoming.compat.VoxyLods::stale);
         // Decode sections and ingest into Voxy on network thread: game thread never waits (Voxy accepts any thread). The
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.

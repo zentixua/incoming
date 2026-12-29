@@ -313,8 +313,9 @@ public final class NuclearPrep {
             this.strike = strike;
             this.detonateTime = detonateTime;
             this.lods = new FrontLods(strike, accounting);
-            this.ahead = new AheadChunks(strike);
-            this.far = new FarAhead(strike);
+            AheadRest rest = new AheadRest();
+            this.ahead = new AheadChunks(strike, rest);
+            this.far = new FarAhead(strike, rest);
             this.reads = new RuinInbox<>(accounting, READ_BYTES);
         }
 
@@ -577,7 +578,7 @@ public final class NuclearPrep {
         far(level, p, shared);
         frontLods(level, p, now);
         p.ahead.tick(level, p.geometry, s.detonateTime(), false, p.plans::get, now, clock);
-        p.far.tick(level, p.geometry, s.detonateTime(), p.plans, now, clock);
+        p.far.tick(level, p.geometry, s.detonateTime(), p.plans, p.order, p.nextFar, now, clock);
         if (!p.announced && p.nextTodo >= p.todo.size() && p.submitted.isEmpty() && p.farSubmitted() && p.farRunning.isEmpty()) {
             p.announced = true;
             // line for tests/recording: strike ruins prebuilt (later-loaded chunks still picked up)

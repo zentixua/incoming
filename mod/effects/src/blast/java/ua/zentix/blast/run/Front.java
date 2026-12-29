@@ -140,7 +140,7 @@ final class Front {
     private void light() {
         Set<BlockPos> places = new HashSet<>(lights);
         for (int i = 0; i < count; i++) places.add(BlockPos.of(place[i]));
-        for (BlockPos p : places) if (level.random.nextInt(3) == 0 && free(p)) level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p));
+        for (BlockPos p : places) if (level.random.nextInt(3) == 0 && free(p)) BlockWriter.changing(level, () -> level.setBlockAndUpdate(p, BaseFireBlock.getState(level, p)));
     }
 
     private boolean free(BlockPos p) {

@@ -118,6 +118,18 @@ public final class MatterEngine {
     public double worstDivergence, topSpeed;
     /** Cells that the fastest gas of the last reading crosses in a second, by the cells it is in. */
     double crossed;
+
+    /**
+     * What a long step ({@link Matter#longer}) is measured by, cells a second: {@link #crossed}, which is beside the wind, or the wind itself and the fall of grains there are, of which half as many cells more
+     * may be crossed: past four a sleeping block would not know of what comes ({@code wake.csh}).
+     */
+    double carries() {
+        int l = 0; while (l < grid.deep - 1 && grid.levels.get(l).isEmpty()) l++;
+        return Math.max(crossed, (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[l] / 1.5);
+    }
+
+    /** The wind some 75 m up beside that at ten. */
+    private static final double ALOFT = 1.35;
     /** Of the matter alone, against the wind and against the ground, whichever is less, m/s: how fast anything pulls it about. */
     public double race;
     /** Mean height of soot and fine dust over the ground, m. */

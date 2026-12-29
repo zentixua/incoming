@@ -103,6 +103,7 @@ public final class IncomingClient {
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
+        modBus.addListener(ua.zentix.incoming.client.aim.SpreadZone::registerShaders);
         modBus.addListener(FarModels::registerShaders);
         modBus.addListener(NukeRenderer::registerShaders);
         modBus.addListener(IncomingClient::reloadListeners);
@@ -729,6 +730,11 @@ public final class IncomingClient {
         @Override
         public void voxyChunk(S2C.VoxyChunk p) {
             VoxyIngest.accept(p);
+        }
+
+        @Override
+        public void chunksStand(S2C.ChunksStand p) {
+            RuinsAhead.stand(p.chunks());
         }
 
         @Override

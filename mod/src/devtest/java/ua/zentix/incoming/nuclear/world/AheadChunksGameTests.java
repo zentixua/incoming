@@ -78,6 +78,29 @@ public final class AheadChunksGameTests {
         h.succeed();
     }
 
+    private static final net.minecraft.server.level.TicketType<ChunkPos> HOLD = net.minecraft.server.level.TicketType.create("incoming_left_behind", java.util.Comparator.comparingLong(ChunkPos::toLong));
+
+    /** Round what a player holds some rings stay in memory after they were whole: the houses they have just left are there, and are copied from there for their far picture. */
+    @GameTest(template = "range", batch = "nuke_ahead_left", timeoutTicks = 600)
+    public static void aChunkLeftBehindIsStillThereToCopy(GameTestHelper h) {
+        // chunks are made in wall time, and an idle server runs through all the test's ticks before the first is there
+        ua.zentix.incoming.gametest.StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        ChunkPos left = new ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).offset(0, 0, 9000)), held = new ChunkPos(left.x + 3, left.z);
+        var chunks = level.getChunkSource();
+        chunks.addRegionTicket(HOLD, left, 0, left);
+        chunks.addRegionTicket(HOLD, held, 0, held);
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(chunks.getChunkNow(left.x, left.z) != null && chunks.getChunkNow(held.x, held.z) != null, "not loaded yet"))
+                .thenExecute(() -> chunks.removeRegionTicket(HOLD, left, 0, left))
+                .thenWaitUntil(() -> h.assertTrue(chunks.getChunkNow(left.x, left.z) == null, "not left yet"))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    LevelChunk chunk = FarAhead.standing(level, left.toLong());
+                    chunks.removeRegionTicket(HOLD, held, 0, held);
+                    h.assertTrue(chunk != null && chunk.getPos().equals(left), "a chunk in memory is taken for one on the disk, or waits for ever");
+                }).thenSucceed();
+    }
+
     private static void check(GameTestHelper h, AheadChunks.Copy copy, LevelChunkSection[] expected, String when) {
         h.assertTrue(copy.foresee(), when + ": the chunk is not taken for the one its ruins were planned for");
         for (int s = 0; s < expected.length; s++) for (int i = 0; i < 4096; i++) {

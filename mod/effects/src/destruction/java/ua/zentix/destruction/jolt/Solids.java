@@ -6,6 +6,7 @@ import com.github.stephengold.joltjni.BoxShape;
 import com.github.stephengold.joltjni.BroadPhaseLayerInterfaceTable;
 import com.github.stephengold.joltjni.JobSystem;
 import com.github.stephengold.joltjni.JobSystemSingleThreaded;
+import com.github.stephengold.joltjni.JobSystemThreadPool;
 import com.github.stephengold.joltjni.Jolt;
 import com.github.stephengold.joltjni.JoltPhysicsObject;
 import com.github.stephengold.joltjni.ObjectLayerPairFilterTable;
@@ -36,11 +37,17 @@ import ua.zentix.destruction.run.Piece;
 public final class Solids implements Motion {
     private static final int FIXED = 0, MOVING = 1;
     private static boolean loaded;
+    /**
+     * Threads that help every fall with its bodies; null where the machine has none to spare: four cores are the server's, the game's own and the laws' threads'.
+     * How many they are changes nothing in what comes out: Jolt gives the same to the last bit.
+     */
+    private static JobSystem shared;
+    private static final int HELP = Math.clamp((Runtime.getRuntime().availableProcessors() - 4) / 2, 0, 4);
 
     private final PhysicsSystem physics = new PhysicsSystem();
     private final BodyInterface bodies;
     private final TempAllocator scratch = new TempAllocatorMalloc();
-    private final JobSystem jobs = new JobSystemSingleThreaded(2048);
+    private final JobSystem jobs = shared == null ? new JobSystemSingleThreaded(2048) : shared;
     private final Object[] keep;
     private final Long2IntOpenHashMap sections = new Long2IntOpenHashMap();
     private final Long2ObjectOpenHashMap<int[]> used = new Long2ObjectOpenHashMap<>();
@@ -60,6 +67,8 @@ public final class Solids implements Motion {
         Jolt.registerDefaultAllocator();
         Jolt.newFactory();
         Jolt.registerTypes();
+        // room for as many falls at once as there are threads for laws
+        if (HELP > 0) shared = new JobSystemThreadPool(8192, 32, HELP);
         loaded = true;
     }
 
@@ -297,7 +306,7 @@ public final class Solids implements Motion {
         used.clear();
         java.util.Objects.requireNonNull(keep);
         physics.close();
-        jobs.close();
+        if (jobs != shared) jobs.close();
         scratch.close();
     }
 }
