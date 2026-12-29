@@ -30,6 +30,7 @@ import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.scene.sound.SoundTrace;
+import ua.zentix.scene.sound.SoundPhysicsRates;
 import ua.zentix.scene.view.FrameBlend;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
@@ -50,7 +51,9 @@ public final class SceneClient {
         mod.addListener((SoundEngineLoadEvent e) -> {
             SoundFilters.engineLoaded();
             Ear.engineLoaded();
+            SoundPhysicsRates.apply();
         });
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> SoundPhysicsRates.apply());
         NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
         NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
         NeoForge.EVENT_BUS.addListener(SoundTrace::onSound);

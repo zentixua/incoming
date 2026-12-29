@@ -7,7 +7,8 @@
     "BlockLightEngineMixin",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",
-    "LevelRendererMixin"
+    "LevelRendererMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 0

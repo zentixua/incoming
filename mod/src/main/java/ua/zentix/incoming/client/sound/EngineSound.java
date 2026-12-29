@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.Trace;
+import ua.zentix.scene.sound.Loud;
 import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.PowerMix;
 import ua.zentix.scene.sound.SoundFilters;
@@ -36,7 +37,7 @@ import java.util.function.Supplier;
  * to {@link VoiceBudget}; a released layer fades and stops itself. A returning layer is a new sound, rising from
  * zero with the same smoothing, without a click.
  */
-public final class EngineSound extends AbstractTickableSoundInstance implements SoundFilters.Muffled {
+public final class EngineSound extends AbstractTickableSoundInstance implements SoundFilters.Muffled, Loud {
     /**
      * MLRS launch rail exit file loudness, LUFS ({@code ROCKET_LAUNCH_LUFS} in build; presentation): a short impact
      * cannot reach ceiling without compression — 2 dB lower, hits file limit from
@@ -164,7 +165,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             // is operator's view, not ears on the body)
             if (e.onboard()) factor *= 0.5;
             // Minecraft pitch limit is 0.5…2 (SoundEngine): pitch cannot go beyond it
-            return Tone.of(level, share, factor, law(track), Math.max(0.5, Math.min(2.0, pitch)), highs);
+            return Tone.of(level, share, factor, law(track, this), Math.max(0.5, Math.min(2.0, pitch)), highs);
         }
     }
 
@@ -205,9 +206,15 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         return Double.isFinite(change) ? change : 0;
     }
 
-    /** Projectile loudness law: {@link Loudness.Law#QUARTER}, the ICBM {@link Loudness.Law#HALF} ({@link ClientWeaponSpec#loudness}). */
+    /** Projectile loudness law: {@link Loudness.Law#FLIGHT}, the ICBM {@link Loudness.Law#HALF} ({@link ClientWeaponSpec#loudness}). */
     static Loudness.Law law(FlightTrack track) {
-        return track.weapon == null ? Loudness.Law.QUARTER : ClientWeaponSpec.of(track.weapon).loudness();
+        return track.weapon == null ? Loudness.Law.FLIGHT : ClientWeaponSpec.of(track.weapon).loudness();
+    }
+
+    /** Law of one {@code layer}: a booster is a rocket ({@link Loudness.Law#ROCKET}), unless the projectile keeps a law of its own. */
+    static Loudness.Law law(FlightTrack track, Layer layer) {
+        Loudness.Law law = law(track);
+        return layer == Layer.BOOSTER && law == Loudness.Law.FLIGHT ? Loudness.Law.ROCKET : law;
     }
 
     /** Noise of this path's projectile: craft spec (B-2 uses aircraft, its bomb uses bomb). */
@@ -234,7 +241,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
      * gives it its share of all layers, {@link #mixed}).
      */
     record Tone(double level, double factor, Loudness.Law law, double pitch, double highs, double gain) {
-        static final Tone SILENT = new Tone(Double.NEGATIVE_INFINITY, 0, Loudness.Law.QUARTER, 1, 1, 0);
+        static final Tone SILENT = new Tone(Double.NEGATIVE_INFINITY, 0, Loudness.Law.FLIGHT, 1, 1, 0);
 
         /** Part ear level {@code part}, dBA, the recording's amplitude share {@code share} of it (shares sum by power to 1). */
         static Tone of(double part, double share, double factor, Loudness.Law law, double pitch, double highs) {
@@ -307,6 +314,16 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
     }
 
     @Override
+    public float most() {
+        return tone != null && tone.law() == Loudness.Law.HALF ? 1 : Loudness.LIFT;
+    }
+
+    @Override
+    public float wide() {
+        return Loud.width(volume);
+    }
+
+    @Override
     public float lowpassGain() {
         return filterGain;
     }
@@ -372,32 +389,35 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             switch (spec.launch()) {
                 case ROCKET_TUBE -> {
                     // rocket rail exit: sharp “fsh-sh” with crackle; half-second cadence merges into salvo roar
-                    double v = shot(motor, Spectra.ROCKET_LAUNCH, e);
-                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.volume(v, EngineSound.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
+                    double v = shot(Loudness.Law.ROCKET, motor, Spectra.ROCKET_LAUNCH, e);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.launch(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.loud(v, EngineSound.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
                 }
                 case CATAPULT -> {
                     // loitering munition catapult: piston impact and guide whistle
-                    double v = shot(noise.catapult() - Spectra.LOITER_LAUNCH.aWeighting(), Spectra.LOITER_LAUNCH, e);
+                    double v = shot(Loudness.Law.QUARTER, noise.catapult() - Spectra.LOITER_LAUNCH.aWeighting(), Spectra.LOITER_LAUNCH, e);
                     if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 0.95f + (float) Math.random() * 0.1f);
                 }
                 case BOOSTER, BOOSTER_LOW -> {
-                    double v = shot(motor, Spectra.LAUNCH_BOOSTER, e);
-                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), spec.launch() == ClientWeaponSpec.LaunchCue.BOOSTER_LOW ? 0.92f : 1.05f);
+                    double v = shot(Loudness.Law.ROCKET, motor, Spectra.LAUNCH_BOOSTER, e);
+                    if (v >= VoiceBudget.AUDIBLE) ClientSounds.launch(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), spec.launch() == ClientWeaponSpec.LaunchCue.BOOSTER_LOW ? 0.92f : 1.05f);
                 }
                 case NONE -> {}
             }
         } else if (ph == FlightPhase.CLIMB && prev >= 0 && FlightPhase.byId(prev).boosterLit() && spec.separates()) {
-            double v = shot(noise.separation() - Spectra.BOOSTER_SEPARATE.aWeighting(), Spectra.BOOSTER_SEPARATE, e);
+            double v = shot(Loudness.Law.QUARTER, noise.separation() - Spectra.BOOSTER_SEPARATE.aWeighting(), Spectra.BOOSTER_SEPARATE, e);
             if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.BOOSTER_SEPARATE.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 1);
         }
     }
 
-    /** Gain ({@link Loudness#gain}) of a one-shot with power {@code lw} (unweighted), recording spectrum, at this ear. */
-    private static double shot(double lw, Spectrum spectrum, Emission e) {
+    /**
+     * Gain by {@code law} of a one-shot with power {@code lw} (unweighted), recording spectrum, at this ear. Pops of a catapult and of a parting booster keep to
+     * the law of the world's sounds: their short files stand 5.5 dB under a motor's and would end the growth by themselves.
+     */
+    private static double shot(Loudness.Law law, double lw, Spectrum spectrum, Emission e) {
         if (Double.isNaN(lw) || lw == Noise.SILENT) return 0;
         double[] bands = new double[Propagation.BANDS];
         double level = Propagation.level(lw, spectrum, e.path(e.distance()), bands);
-        double v = Loudness.gain(level, Propagation.margin(bands, e.weather()));
+        double v = law.gain(level, Propagation.margin(bands, e.weather()));
         return e.onboard() ? v * 0.5 : v;
     }
 

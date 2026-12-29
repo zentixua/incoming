@@ -279,10 +279,10 @@ class RumbleTest {
     /** The loop volume is the root of the power against the ceiling of the file on the ceiling; tone and highs are average in power. */
     @Test
     void loopVolumePitchAndHighs() {
-        assertEquals(1, Rumble.volume(1, Loudness.CEILING_LUFS), 1e-6);
-        assertEquals(0.1, Rumble.volume(0.01, Loudness.CEILING_LUFS), 1e-6);
-        assertEquals(1, Rumble.volume(4, Loudness.CEILING_LUFS), 1e-6, "minecraft does not play louder than the file");
-        assertEquals(0.1 * Math.pow(10, 6 / 20.0), Rumble.volume(0.01, Loudness.CEILING_LUFS - 6), 1e-6);
+        assertEquals(1, Rumble.volume(1, Loudness.BLAST_LUFS), 1e-6);
+        assertEquals(0.1, Rumble.volume(0.01, Loudness.BLAST_LUFS), 1e-6);
+        assertEquals(1, Rumble.volume(4, Loudness.BLAST_LUFS), 1e-6, "minecraft does not play louder than the file");
+        assertEquals(0.1 * Math.pow(10, 6 / 20.0), Rumble.volume(0.01, Loudness.BLAST_LUFS - 6), 1e-6);
         Mix mix = new Mix();
         Rumble r = new Rumble();
         r.add(blast(mix, 0.03, 40), 0, 2, 1, 0.4f, 0, 0);
