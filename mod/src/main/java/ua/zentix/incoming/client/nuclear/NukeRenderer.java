@@ -177,8 +177,8 @@ public final class NukeRenderer {
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
             // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
             double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
-            // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
-            double framed = BALL[3] * NukeLight.frameExposure();
+            // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall; in a mine none comes to them
+            double framed = BALL[3] * NukeLight.frameExposure() * NukeLight.reached();
             if (surface >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = PICTURE[3] * adapt * air;

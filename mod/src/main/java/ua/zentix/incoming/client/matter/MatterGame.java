@@ -87,7 +87,8 @@ public final class MatterGame {
     /** Detonations the engine has already: a sync names them again. */
     private static final Map<Integer, ClientLevel> NUCLEAR = new HashMap<>();
     /** Haze of a detonation's wave and fires: it lasts as long as the detonation is known. */
-    private record Haze(int id, Matter.Event event) {}
+    /** @param lit the burst's game time where it is the smoke of its fires; never: the dust of its wave */
+    private record Haze(int id, Matter.Event event, long lit) {}
     private static final List<Haze> HAZE = new ArrayList<>();
     /** All that detonations gave. */
     private static final List<Matter.Event> DETONATED = new ArrayList<>();
@@ -219,7 +220,7 @@ public final class MatterGame {
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
         Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(Cause.NUKE, s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
         CLOUDS.put(d.id(), given.cloud().relieves(() -> NukeBall.fills(d, ClientNuclear.age(d.id()))));
-        HAZE.add(new Haze(d.id(), given.wave())); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires()));
+        HAZE.add(new Haze(d.id(), given.wave(), Long.MAX_VALUE)); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires(), d.gameTime()));
         if (MATTER.failed()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh mushroom <out> {}", of.words(eye));
@@ -332,7 +333,7 @@ public final class MatterGame {
             var tracks = ClientNuclear.approaches(); double now = tracks.time(1); COMING.keySet().removeIf(p -> tracks.entries().stream().noneMatch(e -> e.head() && e.path == p));
             for (var e : tracks.entries()) if (e.head()) MATTER.expect(COMING.computeIfAbsent(e.path, p -> coming(level, p.geometry())), Math.max(e.path.end() - now, 0) / 20);
         } else COMING.clear();
-        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
+        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> { if (ua.zentix.fire.Fires.outSince(level, h.lit)) h.event.stop(); return !h.event.live(); }); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
     }

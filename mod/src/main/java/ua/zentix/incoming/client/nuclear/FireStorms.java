@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import ua.zentix.base.api.BlackBody;
+import ua.zentix.fire.Fires;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,7 @@ public final class FireStorms {
     static void tick(List<ClientNuclear.Active> all) {
         ClientLevel level = Minecraft.getInstance().level;
         for (ClientNuclear.Active a : all) {
+            a.storm.putOut(level != null && Fires.outSince(level, a.d.gameTime()));
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }

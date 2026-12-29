@@ -54,6 +54,7 @@ public final class WorldExplosions {
             }
         });
         CleanAir.command();
+        Fires.command();
         new Takeover(ORIGIN, WorldExplosions::ours, PointBlank::spares).register(NeoForge.EVENT_BUS);
     }
 

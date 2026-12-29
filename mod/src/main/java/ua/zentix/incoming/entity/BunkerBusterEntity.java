@@ -36,10 +36,12 @@ import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.base.api.Air;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.MaterialPath;
 import ua.zentix.incoming.warhead.Penetration;
+import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -435,7 +437,10 @@ public class BunkerBusterEntity extends StrikeProjectile {
         // path follows its penetration law either way)
         if (!Claims.allows(level, new ClaimQuery(level, bomb,
                 ModDamageTypes.source(level, ModDamageTypes.KINETIC, bomb, null), bomb.position()), p)) return;
-        ColumnScar.replace(level, p, s, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        BlockWriter.logged(level, p, () -> StrikeWiring.cause(bomb.rules(), bomb.ownerId(), bomb.getType()), () -> {
+            ColumnScar.replace(level, p, s, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            return true;
+        });
     }
 
     /** A 13.6 t body at hundreds of meters per second kills whoever is in this tick's bomb path (body impact). */

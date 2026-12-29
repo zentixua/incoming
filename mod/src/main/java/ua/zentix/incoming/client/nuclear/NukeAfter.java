@@ -172,8 +172,8 @@ final class NukeAfter {
         }
         double all = f.burning(t);
         double rest = all <= 0 ? 0 : Math.max(0, 1 - seen[0] / all);
-        // distant model only if the server burns (Detonation.fires), excluding the share burning in local chunks
-        double model = d.fires() ? trust * rest : 0;
+        // distant model only if the server burns (FireStorm.lit), excluding the share burning in local chunks
+        double model = a.storm.lit() ? trust * rest : 0;
         for (int i = 0; i < f.fires.length; i++) {
             double burning = f.burning(i, t);
             if (burning <= 0) continue;
@@ -318,7 +318,7 @@ final class NukeAfter {
         while (nextSecondary < secondaries.size() && secondaries.get(nextSecondary).ticks() <= t) {
             FireField.Secondary s = secondaries.get(nextSecondary++);
             // fires extinguished or disabled on the server — nothing left to explode
-            if (!d.fires() || trust < 0.2) continue;
+            if (!a.storm.lit() || trust < 0.2) continue;
             // only where something burns: the storm's fueled share of the cell (green meadow, sea — none)
             if ((s.seed() >>> 11) * 0x1.0p-53 >= a.storm.fuelAt(s.x(), s.z())) continue;
             double y = FarTerrain.of(level).at((int) Math.floor(s.x()), (int) Math.floor(s.z()));

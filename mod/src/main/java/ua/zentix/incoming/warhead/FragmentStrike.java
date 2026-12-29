@@ -23,7 +23,10 @@ import ua.zentix.incoming.strike.ImpactCost;
 import ua.zentix.incoming.strike.StrikeOwner;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.util.Terrain;
+import ua.zentix.base.api.BlockWriter;
+import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.UnitQueue;
+import ua.zentix.base.api.WorldRules;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -275,7 +278,8 @@ public final class FragmentStrike implements UnitQueue.Job {
             if (!edgesReady && !Terrain.readyAround(level, Vec3.atCenterOf(m), Warheads.EDGE)) continue;
             if (refused.contains(p)) continue;
             ua.zentix.incoming.work.BlockLighting.changed(level, m);
-            level.setBlock(m, to, edgesReady ? Block.UPDATE_ALL : Warheads.EDGE_FLAGS);
+            BlockWriter.logged(level, m, () -> new Cause(UUID.randomUUID(), Warheads.ORIGIN, owner, direct == null ? null : direct.getType(), WorldRules.ALL),
+                    () -> level.setBlock(m, to, edgesReady ? Block.UPDATE_ALL : Warheads.EDGE_FLAGS));
             touched.add(ChunkPos.asLong(cx, cz));
             if (to.isAir()) glassBroken++;
             else chipped++;

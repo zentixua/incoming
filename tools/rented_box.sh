@@ -6,7 +6,7 @@
 #   gpubox run NAME "box film <name> <fps> <from s> <to s> 'cam …' 'time day' … '<effect>'"      /root/out/<name>.mp4 and .log
 #   gpubox run NAME "cd /root/incoming && tools/sandbox.sh fx …"                                 anything else of skill sandbox
 # INCOMING_MATTER=exact before `box go`: the film waits for the smoke, as in a comparison of looks. `film`, never `clip`: a clip's smoke
-# runs ahead of its frames here. Compare builds on one machine. FPS is measured on the laptop only.
+# runs ahead of its frames here. Compare builds, their FPS too (`tools/dev_client.sh probe`), on one machine.
 # Photon turned the whole picture green on a node with driver 595.84 (RTX 4060 Ti), 580.178 and 615.71 (RTX 5070) draw it right: look at
 # the first frame. The sandbox runs the nuclear wave at real speed; players' 0.6 is `fx 'moment world'`, once after each `box go`.
 set -u

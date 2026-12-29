@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
@@ -168,7 +169,7 @@ public final class Falls {
                 DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
                 if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: it did not end by itself and is laid down as it is; %s", w.waits());
                 all.remove(i--);
-                w.finish();
+                w.finish(System.nanoTime() + patience);
                 continue;
             }
             w.free();
@@ -204,11 +205,46 @@ public final class Falls {
 
     /** Ends the falls within this many blocks at once, without the rest of their motion. */
     public void finish(ServerLevel level, BlockPos at, int within) {
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).near(level, at, within)) all.remove(i).finish();
+        finish(w -> w.near(level, at, within));
     }
 
     /** Ends all falls of a level, or of every level if null. */
     public void finish(@Nullable ServerLevel level) {
-        for (int i = all.size() - 1; i >= 0; i--) if (level == null || all.get(i).level == level) all.remove(i).finish();
+        finish(w -> level == null || w.level == level);
+    }
+
+    /**
+     * How long the end of falls waits for laws at work, ns: far more than any fall that ends needs, and with everything below about two minutes, less than those who run
+     * servers give one to stop. A step that takes a third of it is told in the log. Tests set less.
+     */
+    public long patience = 30_000_000_000L;
+
+    /** First for the steps under way, all together: one that does not end holds a thread the others may be waiting for. Then each comes down, and has time of its own whatever the one before it took. */
+    private void finish(Predicate<Wreck> which) {
+        List<Wreck> ends = new ArrayList<>(all.stream().filter(which).toList().reversed());
+        long until = System.nanoTime() + 2 * patience;
+        for (Wreck w : ends) while (!w.ended(Math.min(until, System.nanoTime() + 50_000_000)) && System.nanoTime() < until) for (Wreck b : ends) if (b.ran() > patience) b.halt();
+        until = System.nanoTime() + patience;
+        for (Wreck w : ends) {
+            all.remove(w);
+            w.finish(Math.max(until, System.nanoTime() + patience / 3));
+        }
+    }
+
+    /** For tests: how many blocks of the fall there the world has given up and not got back. */
+    public int aloft(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) return w.aloft();
+        return 0;
+    }
+
+    /** For tests: whether the log has told of a step of the fall there that takes too long. */
+    public boolean slow(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) return w.slow;
+        return false;
+    }
+
+    /** For tests: the law of the fall there goes on for ever from now on. */
+    public void stick(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) w.stick();
     }
 }
