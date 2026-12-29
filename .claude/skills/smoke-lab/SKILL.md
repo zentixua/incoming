@@ -20,6 +20,8 @@ game. What a take shows here is a hint; the game proves it (skill `look`). Every
 | the engine's laws after a change of its steps or shaders | `tools/matter_lab/check.sh` (15 minutes) |
 | whether lab and game still make one cloud | `tools/matter_lab/same.sh`: after a change of `Struck`, `Detonated`, `Matter` or the lab's side |
 | registers of a program: how many rays a card works on at once | `python3 tools/matter_lab/registers.py march` (`--who march`: what is live); after every edit of `march.csh` or what it includes |
+| whether old smoke leaves the air and the store after an hour of play | `run.sh hour`, short: `run.sh hour <out> minutes=0 haze=20 dt=8 finest=5`; CI has the laws alone (`HourTest`) |
+| how fast one cloud spreads in the wind and when it is out of sight | `run.sh puff <out>` |
 | what the march and the step cost on a card | `tools/matter_lab/bench.sh`, `run.sh bench` |
 
 `run.sh` is `tools/matter_lab/run.sh`; `NOBUILD=1` skips Gradle. `lab.py`, `strike.py`, `house.py` there are a separate prototype of the solver, not the engine:
@@ -40,8 +42,8 @@ nothing is judged by them.
 The game on the CPU that waits for every step: `INCOMING_MATTER=exact tools/sandbox.sh start`; 8-10 s of computing a tick at 500 bricks, so ask for few moments.
 There the lines come each second; in any game one a second while an event is younger than 15 s, then one in 10 s.
 - **Smoke that is missing:** `matter` (soot/fine/coarse the card holds) far under `given` (soot the sources gave since the air was last clear, what has thinned away
-  since included, so judge by the first strike's first seconds) means lost. Else `sight`, percent of the view covered by all the solver holds / by what stands
+  since included, so judge by the first strike's first seconds) means lost, unless `settled` or `dispersed` has it. Else `sight`, percent of the view covered by all the solver holds / by what stands
   before the world / by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays.
-- `left`: soot and fine dust too thin to be seen that went with the coarsest bricks; `matter` and it are together what was `given`.
+- `born` (and `raised`) = `matter` + `settled` + `dispersed`, soot/fine dust; `missing`: what that leaves out, a fault from 1 % on. `dispersed` is what could no longer be seen, and what went over a border no brick was beside.
 - `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it.
 - Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.

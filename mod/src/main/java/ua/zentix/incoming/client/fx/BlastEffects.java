@@ -787,8 +787,7 @@ public final class BlastEffects {
     }
 
     /**
-     * Fallen material: dust above it (its volume of material, no heat — near the ground, with the wind; drawn by the layer)
-     * and its sound. A strike's collapse ({@code fall} above 0) clatters as the nuclear ruins do ({@link StrikeClatter}: its
+     * Fallen material and its sound. A strike's collapse ({@code fall} above 0) clatters as the nuclear ruins do ({@link StrikeClatter}: its
      * mass falling its mean height); the surface subsiding into a bomb's cavity is a ground rumble.
      */
     public static void collapse(S2C.Collapse p) {
@@ -833,15 +832,15 @@ public final class BlastEffects {
                 Double.doubleToLongBits(pos.x * 17 + pos.z), gas, resent);
     }
 
-    /** The collapse's dust cloud, live or resent at its age ({@link FarBlasts.Resent}). */
+    /** What a collapse shows, live or resent at its age ({@link FarBlasts.Resent}); its dust only where a recording has no fall of its own. */
     public static void collapseCloud(S2C.Collapse p, FarBlasts.@Nullable Resent resent) {
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null) return;
         Vec3 pos = p.pos();
         GroundMaterial mat = GroundMaterial.byId(p.material());
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
-        double r = Math.cbrt(3 * p.volume() / (4 * Math.PI));
-        ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
+        // ground that sinks falls in the world, and the destruction library's blows give its dust
+        if (p.fall() > 0) ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
         FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 13 + pos.z), thud(BuriedBlast.collapseTnt(p.volume())), resent);
     }

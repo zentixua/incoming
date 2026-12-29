@@ -258,6 +258,49 @@ class PairsTest {
         for (double frame : new double[]{1 / 60., 1 / 30., 1 / 22.}) for (int prepares = 1; prepares <= 5; prepares++) { double[] lag = run(60, i -> frame, i -> .05, prepares).lag; for (double l : lag) assertTrue(l < 1.3, frame + " s a frame, " + prepares + ": " + java.util.Arrays.toString(lag)); }
     }
 
+    /**
+     * A client whose window is hidden for {@code away} s: its loop goes on 15 times a second with the ticks that are due and draws nothing, then frames of 1/60 s again. The fastest air crosses {@code crossed} of its cells a second.
+     * How late the solver is in the first frame, s, and how far ahead the older of the last two solutions, before which the picture stands; steps begun in the next half second; the most the air went on in a frame of it, in frames.
+     */
+    private static double[] hidden(double away, double crossed) {
+        Matter.Hidden hidden = new Matter.Hidden(); double end = 0, now = 0, older = 0; long wall = 1_000_000_000L; int ticks = 0; hidden.drawn();
+        for (int loop = 1; loop <= away * 15; loop++) {
+            wall += 1_000_000_000L / 15; for (; ticks < loop * 20 / 15; ticks++) {
+                now = (ticks + 1) / 20.; if (!hidden.tick(wall + ticks)) continue;
+                for (int k = 0; k < 6 && Pairs.begins(now, end, Matter.AWAY); k++) { older = end; end += Matter.longer(Math.min(now + Matter.AWAY + .05 - end, .4), crossed); }
+            }
+        }
+        double late = Math.max(now - end, 0); int steps = 0; double from = now, most = 0;
+        for (int i = 1; i <= 30; i++) { double t = from + i / 60., was = end; hidden.drawn(); if (Pairs.begins(t, end, .05)) { end += .1; steps++; } most = Math.max(most, (end - was) * 60 / 6); }
+        return new double[]{late, steps, most, older - from};
+    }
+
+    /** Smoke of a hidden game is as old as the clock when it is looked at again, however long that was: nothing is made up for in sight. It was, ten steps a frame, and the game stuttered for seconds while the smoke ran. */
+    @Test
+    void aHiddenGameKeepsPace() {
+        for (double crossed : new double[]{0, 5, 15}) for (double away : new double[]{5, 30, 60, 180, 3600}) {
+            double[] h = hidden(away, crossed); String is = away + " s hidden, " + crossed + " cells a second: " + java.util.Arrays.toString(h);
+            assertTrue(h[0] < .11, is); assertTrue(h[1] <= 8, is); assertTrue(h[2] <= 1 + 1e-9, is); assertTrue(h[3] < .16, is);
+        }
+    }
+
+    /** The ticks that a long frame owes come at once before the next: the matter is not moved on in them, or the frame would be longer still. */
+    @Test
+    void owedTicksAreNoHiddenGame() {
+        Matter.Hidden h = new Matter.Hidden(); long t = 1_000_000_000L;
+        for (int frame = 0; frame < 20; frame++) { h.drawn(); t += frame % 5 == 4 ? 3_000_000_000L : 400_000_000L; for (int i = 0; i < 10; i++) assertFalse(h.tick(t += 1_000_000)); }
+    }
+
+    /** A gap that no tick was run in, as of a client that stood still, takes as many steps however long it was; they come to its end, the last ones short. */
+    @Test
+    void aGapTakesAsManyStepsHoweverLong() {
+        int n = Matter.strides(10).length; assertTrue(n <= 30);
+        for (double gap : new double[]{1.5, 5, 30, 60, 180, 3600}) {
+            assertTrue(Matter.gap(gap, false)); assertFalse(Matter.gap(gap, true), "what a crossing took is not crossed again"); double[] s = Matter.strides(gap); assertTrue(gap < 10 ? s.length < n : s.length == n); assertEquals(gap, java.util.Arrays.stream(s).sum(), 1e-9); assertTrue(s[s.length - 1] < .01 * gap, gap + " s ends with a step of " + s[s.length - 1]);
+        }
+        assertFalse(Matter.gap(1, false), "a frame a second takes ordinary steps");
+    }
+
     /** A long step is as long as the time owed, as long as air crosses no more than two cells in it, and never shorter than an ordinary one. */
     @Test
     void aLongStepCrossesTwoCells() {
