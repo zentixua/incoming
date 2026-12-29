@@ -33,7 +33,7 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
   (`HeatPassTest`). The jet ends where its axis enters the ground (first `MOTION_BLOCKING` block under the nozzle; else
   a launch-pad wall took 3× light from the buried part). ⚠ No glow of the wall jet.
 - Shadows come from blocks, not frame depth (behind a visible face may be a house or the void behind a pole): occluder
-  window `fx/layer/Solids` (full `isSolidRender` blocks only: `canOcclude` gave snow layers, paths, slabs, carpets a
+  window `fx/layer/Solids` (for fire full `isSolidRender` blocks only; its other codes are the nuclear ball's: `canOcclude` gave snow layers, paths, slabs, carpets a
   full-cell shadow; 192×96×192 by modulus like `OpenAir`; block reads ≤ 1 ms a frame, at most half to sections near the
   frame's sources, the rest new ones and rings from the eye, at least one: else sections at fires took the whole budget and the window never filled; air-only or full-only sections by palette;
   unchanged sections skipped by fingerprint). Sections upload in one batch through a new PBO per frame (direct upload

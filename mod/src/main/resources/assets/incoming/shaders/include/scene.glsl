@@ -84,9 +84,54 @@ float faceShade(vec4 shade, vec3 n) {
 
 // One world pixel channel under ball light (ballLitWorld in fx_nuke): display world, remaining display-light share kept
 // (shadow), open-sky light on white block open (display, face-shaded), ball light on white wall added (linear).
-// Block color is pixel / open-sky light (weaker Minecraft light indoors/in caves also reduces ball light, which cannot
-// reach there), capped at white. Linear result
+// Block color is pixel / that light, capped at white. open is the open sky's where nothing else says what reaches a room (its dimness then holds the ball's light
+// back too), and the face's own where shadows say it (faceLight in fx_nuke). Linear result
 float relit(float world, float kept, float open, float added) {
     float lin = pallLinear(world);
     return lin * pallLinear(kept) + min(lin / max(pallLinear(open), 1e-4), 1.0) * added;
+}
+
+// How much of each ball a point sees, as it stands in the half pictures of shadows (fx_nuke_shadow, fx_nuke_soft; 8 bits): 0 is no answer, a face turned away from the whole ball, of
+// which no ray was asked. Filters pass over it: as all seen it drew bright lines along the edges of a sealed room, as nothing seen it would darken the lit side of every edge
+vec4 shadeKept(vec4 seen) {
+    return (1.0 + 254.0 * seen) / 255.0;
+}
+
+vec4 shadeAsked(vec4 kept) {
+    return step(vec4(0.002), kept);
+}
+
+vec4 shadeSeen(vec4 kept) {
+    return max((kept * 255.0 - 1.0) / 254.0, 0.0);
+}
+
+// One ball's picture of shadows keeps more in its other channels (16 bits each): the world's distance behind the texel, and over how many frames its answer is the mean
+
+float shadeNear(float far) {
+    return min(log2(1.0 + far) / 16.0, 1.0);
+}
+
+float shadeFar(float near) {
+    if (near > 0.9999) return 1e9;
+    return max(exp2(near * 16.0) - 1.0, 1e-3);
+}
+
+// Place of the see-through surface before the world at this pixel (from the eye; green of the distance map) when it lies level and is seen from above: water, ice, a glass
+// roof. w 1: there is such a surface. Light comes to what lies under it through it, not along the ground
+vec4 sceneLevel(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size) {
+    vec2 here = texelFetch(depth, clamp(at, ivec2(0), size - 1), 0).rg;
+    float pane = pallScene(here.g);
+    if (pane >= 1e8 || pane > pallScene(here.r) * 0.9999 - 0.01) return vec4(0.0);
+    vec3 p[3];
+    for (int i = 0; i < 3; i++) {
+        ivec2 c = clamp(at + ivec2(i & 1, i >> 1) * 2, ivec2(0), size - 1);
+        vec4 q = invViewProj * vec4((vec2(c) + 0.5) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
+        vec3 dir = normalize(q.xyz / q.w);
+        p[i] = dir * (pallScene(texelFetch(depth, c, 0).g) / max(dot(dir, forward), 1e-3));
+    }
+    float far = length(p[0]), slack = 0.02 + 1e-3 * far;
+    if (p[0].y > -0.05 || far >= 1e8 || abs(p[1].y - p[0].y) > slack || abs(p[2].y - p[0].y) > slack) return vec4(0.0);
+    // near, two pixels of an upright pane are lower than the slack too: of level water a step is all to the side
+    for (int i = 1; i < 3; i++) if (abs(p[i].y - p[0].y) > 0.3 * length(p[i] - p[0])) return vec4(0.0);
+    return vec4(p[0], 1.0);
 }

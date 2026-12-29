@@ -11,6 +11,7 @@ layout(binding = 4) uniform sampler2D DIST;
 layout(binding = 5) uniform sampler2D WIDE;                 // wide.csh, by rays
 layout(binding = 6) uniform sampler2D FOLDS;
 uniform vec4 PIX;                                           // size, angle of a pixel, 1 while the matter goes on, falling to 0 once it stands
+uniform vec2 LAST;                                          // size of the past: a picture given fewer or more rays (Screen.rays) goes on from the one before
 uniform mat4 RAYS;
 #include reach
 uniform vec2 MIX;                                           // the later solution's share, the frame's number: march.csh
@@ -60,7 +61,7 @@ void main() {
         }
     }
     if (clear && wides == 0.) {                             // clear air all round: the past would be cut to it anyway, and counts for less where matter just was
-        float age = 1.; if (KEEP > 1.) age = min(texelFetch(WASA, q, 0).y * (texelFetch(WAS, q, 0).w < .99 ? .25 : 1.) + 1., KEEP);
+        ivec2 was_ = ivec2((vec2(q) + .5) * (LAST / PIX.xy)); float age = 1.; if (KEEP > 1.) age = min(texelFetch(WASA, was_, 0).y * (texelFetch(WAS, was_, 0).w < .99 ? .25 : 1.) + 1., KEEP);
         imageStore(O, q, vec4(0, 0, 0, 1)); imageStore(OA, q, vec4(x.y, age, x.y, 0)); return;
     }
     vec2 pu = x.zw + (vec2(q) + .5) / PIX.xy; float moved = length(x.zw * PIX.xy);
@@ -104,11 +105,11 @@ void main() {
     if (broad > .5) { pu = pn; moved = mn; } else near_ = x;
     float age = 0.; vec4 old = vec4(0);
     if (KEEP > 1. && all(greaterThan(pu, vec2(0))) && all(lessThan(pu, vec2(1)))) {
-        vec2 f = pu * PIX.xy - .5, b = floor(f); f -= b; float s = 0.;
+        vec2 f = pu * LAST - .5, b = floor(f), one_ = PIX.xy / LAST; f -= b; float s = 0.; ivec2 most_ = ivec2(LAST) - 1;
         for (int k = 0; k < 4; k++) {
-            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), all_); vec3 a = texelFetch(WASA, p, 0).xyz; vec4 was = texelFetch(WAS, p, 0);
+            ivec2 o = ivec2(k & 1, k >> 1), p = clamp(ivec2(b) + o, ivec2(0), most_); vec3 a = texelFetch(WASA, p, 0).xyz; vec4 was = texelFetch(WAS, p, 0);
             vec2 g = mix(1. - f, f, vec2(o)); float w = g.x * g.y;
-            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot(vec2(p) + .5 - pu * PIX.xy, rise.xy), x.y, rise.z) && (near_.x > SHORT_OF * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID && !hidden(a.zx, was.a, x.xy, m.a))) w = 0.;
+            if (abs(a.x - x.y) > .1 * max(a.x, x.y) + .5 && !ground(a.x, rise.z + dot((vec2(p) + .5) * one_ - pu * PIX.xy, rise.xy), x.y, rise.z) && (near_.x > SHORT_OF * min(a.x, x.y) || (a.x < x.y ? was.a - m.a : m.a - was.a) >= HID && !hidden(a.zx, was.a, x.xy, m.a))) w = 0.;
             old += w * was; age += w * a.y; s += w;
         }
         // Each frame takes the past from between its pixels, and taken evenly from four it is blurred again every time: over twenty frames of slow matter by several pixels. Where all
@@ -116,7 +117,7 @@ void main() {
         if (s > .999 && broad == 0. && any(greaterThan(abs(f - round(f)), vec2(.02)))) {
             vec2 g0 = f * (-.5 + f * (1. - .5 * f)), g1 = 1. + f * f * (1.5 * f - 2.5), g3 = f * f * (.5 * f - .5); vec4 gx = vec4(g0.x, g1.x, 1. - g0.x - g1.x - g3.x, g3.x), gy = vec4(g0.y, g1.y, 1. - g0.y - g1.y - g3.y, g3.y), sharp = vec4(0), least = vec4(1e9), most = vec4(-1e9); bool same = true;
             for (int k = 0; k < 16 && same; k++) {
-                ivec2 o = ivec2(k & 3, k >> 2), p = clamp(ivec2(b) + o - 1, ivec2(0), all_); float a = texelFetch(WASA, p, 0).x;
+                ivec2 o = ivec2(k & 3, k >> 2), p = clamp(ivec2(b) + o - 1, ivec2(0), most_); float a = texelFetch(WASA, p, 0).x;
                 same = abs(a - x.y) <= .1 * max(a, x.y) + .5; vec4 was = texelFetch(WAS, p, 0); sharp += gx[o.x] * gy[o.y] * was; if ((o + 1) >> 1 == ivec2(1)) { least = min(least, was); most = max(most, was); }
             }
             if (same) old = s * clamp(sharp, least, most);

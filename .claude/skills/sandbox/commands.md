@@ -5,7 +5,7 @@ Start, stop and options: the header of `tools/sandbox.sh`. Pitfalls: `.claude/ru
 - It lives until `stop` or `INCOMING_SANDBOX_IDLE` seconds (1800) without a command; on the card also until Artem's game starts.
 - Without a card the matter engine runs `INCOMING_MATTER=exact`: every step is taken before the frame. A frozen moment (`server tick
   freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud: a step costs seconds on the CPU, a standing frame 0.2 s.
-- `INCOMING_CPU_ONLY=1` draws `shaders` and `dh` on the CPU, for the picture only. Photon does not link there as it is (32 KB of shared
+- Without a card `shaders` and `dh` are drawn by the CPU, for the picture only. Photon does not link there as it is (32 KB of shared
   memory) and Iris then goes on without a pack, said only in the log: give a copy with halved samples in
   `program/d4a_generate_sky_sh.csh` through `INCOMING_SHADERPACK`.
 

@@ -40,7 +40,7 @@ public final class FlashLight {
 
     /**
      * How much of the flash finds a person, 0..1 of what it is in the open (presentation): the seen share of the ball, and for the rest the sky and the land it whitens, which no hill
-     * and no house takes away from one under the open sky. The ball's light on the world has no shadows either.
+     * and no house takes away from one under the open sky.
      */
     public static double finds(double seenShare, double skyLevel) {
         double share = Math.clamp(seenShare, 0, 1), open = opening(skyLevel), x = Math.clamp((open - DIM) / (BRIGHT - DIM), 0, 1);
@@ -135,6 +135,28 @@ public final class FlashLight {
     /** Escaping RGB and photopic luminance, noon white = 1. Cooling changes the spectrum, not only its amplitude. */
     public static void source(MushroomModel.Shape s, double yieldKt, boolean surface, double[] into) {
         BlackBody.light(temperature(s.t(), yieldKt, surface, s.capR()), into);
+    }
+
+    /**
+     * presentation: temperature the light on the world does not fall below, K, over the cloud's own roll-up time. By the law the skin's light is lost beside the sun two seconds after 15 kt,
+     * while its fire is plainly seen for ten: on film of a burst by day the field is lit as long as the fire burns. So the light goes with the seen fire: whole to about a third of the roll-up
+     * (4.5 s of 15 kt), a tenth of that at a half, nothing at three quarters. A megaton's own light is over this all its life.
+     */
+    private static final double HELD = 3050, HELD_END = 800, HELD_FOR = .58, HELD_FALL = 2.2;
+    /** How sharply the held light takes over from the law's: high, so that before it nothing changes. */
+    private static final double HELD_JOIN = 10;
+
+    /** Temperature of the light the ball throws on the world and into the eye, K: {@link #temperature}, held as above. One function for the land, bodies, the hand and the frame's exposure. */
+    public static double worldTemperature(double t, double yieldKt, boolean surface, double radius) {
+        double k = temperature(t, yieldKt, surface, radius);
+        if (t <= FireballModel.secondMaximumSeconds(yieldKt)) return k;
+        double held = HELD_END + (HELD - HELD_END) * Math.exp(-Math.pow(t / MushroomModel.rollUpSeconds(yieldKt, surface) / HELD_FOR, HELD_FALL));
+        return Math.pow(Math.pow(k, HELD_JOIN) + Math.pow(held, HELD_JOIN), 1 / HELD_JOIN);
+    }
+
+    /** {@link #source} of that light. */
+    public static void world(MushroomModel.Shape s, double yieldKt, boolean surface, double[] into) {
+        BlackBody.light(worldTemperature(s.t(), yieldKt, surface, s.capR()), into);
     }
 
     /** Log-space camera follow. dt and lag are game seconds; repeated/paused samples do not advance it. */
