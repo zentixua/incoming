@@ -52,7 +52,7 @@ public final class NukeSky {
     static float amber(ClientNuclear.Active a, Vec3 cam, float partial) {
         // the ball's light scattered by the air, at the frame's one exposure (the composite keeps it out of the daylight dimming)
         double lit = NukeLight.camera(a).light() * NukeLight.frameExposure();
-        return (float) Math.min(1, lit);
+        return (float) (Math.min(1, lit) * NukeLight.rise(a, partial));
     }
 
     public static void fogColor(ViewportEvent.ComputeFogColor e) {

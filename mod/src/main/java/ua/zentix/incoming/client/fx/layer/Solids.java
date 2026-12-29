@@ -5,7 +5,6 @@ import com.mojang.blaze3d.shaders.ProgramManager;
 import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -21,26 +20,27 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.FxViews;
+import ua.zentix.incoming.client.far.GroundChanges;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Light occluders near the camera: full opaque blocks ({@link BlockState#isSolidRender}) in a {@value #SIZE_XZ}×{@value #SIZE_Y}×{@value #SIZE_XZ}-block window around the eye —
- * an R8 3D texture (255 — occluder). The fire-light pass shadow ray ({@code fx_heat}: {@code heatBlocked})
+ * Light occluders near the camera in a {@value #SIZE_XZ}×{@value #SIZE_Y}×{@value #SIZE_XZ}-block window around the eye — an R8 3D texture: 255 a full opaque block
+ * ({@link BlockState#isSolidRender}), under a half a leaf or the number of a part block's shape ({@link SolidShapes}). The fire-light pass takes only full blocks (over a half), the
+ * nuclear ball's shadows ({@code ball_shadow.glsl}) all of it. The fire-light pass shadow ray ({@code fx_heat}: {@code heatBlocked})
  * traverses its cells: Minecraft is blocks, so light-path occluders are known exactly, on-screen or not. Frame depth alone
  * cannot decide: behind a visible face there may be a solid house or empty space behind a post (review #399: a ray crossed a solid
- * house oblique to the view in 84 % of cases). Leaves, glass, water, grass do not occlude (⚠ leaves transmit partly);
+ * house oblique to the view in 84 % of cases). For ordinary fire leaves, glass, water, grass do not occlude (⚠ leaves transmit partly);
  * neither do partial blocks (slabs, stairs, snow layers, paths, farmland, carpets): a full-cell occluder would shadow ground beneath
- * snow with a neighbouring snow cell (review #399: completely for light at 10–30°); the window stores no subcell height (⚠ slabs
- * and stairs transmit light).
+ * snow with a neighbouring snow cell (review #399: completely for light at 10–30°).
  * <p>
  * Window uses 16³ sections, wrapped modulo size (like {@link OpenAir}): new sections first zeroed (unknown — no
  * occluder), then filled with blocks from eye to edge within {@link #FILL_NANOS} per frame (performance, not physics); each
  * frame refreshes {@value #REFRESH} sections in rotation (whole window in ~1.8 s at 60 fps) and sections within frame
  * light-source radii ({@link #near}: blasts break blocks next to the fire) — at most half the budget,
- * in rotation; the rest goes to the window, at least one section per frame (otherwise fire sections alone would consume the whole budget). A section
+ * in rotation; sections of a chunk that {@link GroundChanges} says changed come with the new ones; the rest goes to the window, at least one section per frame (otherwise fire sections alone would consume the whole budget). A section
  * with no full blocks or only full blocks (air, solid stone — palette knows, {@code maybeHas}) needs no block scan.
  * A section unchanged since last read (palette and index-storage fingerprint — hundreds of {@code long}s) is neither read nor
  * uploaded: uploading to a texture still read by the previous frame waits for the GPU (look gate LFX4: up to ~40 uploads per
@@ -72,9 +72,22 @@ public final class Solids {
     private static long[] ORDER = new long[ALL];
     private static int[] NEAR_PENDING = new int[ALL];
     private static int refreshAt, nearTurn;
-    /** Full opaque block is an occluder (shape without position: full-block shape is position-independent). */
-    private static final java.util.function.Predicate<BlockState> SOLID = st -> !st.isAir()
-            && st.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    /** Holds back light, wholly or in part. */
+    private static final java.util.function.Predicate<BlockState> HOLDS = st -> SolidShapes.code(st) != 0;
+    private static final java.util.function.Predicate<BlockState> OPEN = st -> SolidShapes.code(st) != SolidShapes.SOLID;
+    /** A section's palette numbers, and the codes of its palette. */
+    private static final int[] IDS = new int[4096];
+    private static byte[] CODES = new byte[256];
+    /** Chunk columns of the window whose blocks changed since the last look, by {@code floorMod}; read up to this entry of {@link GroundChanges}. */
+    private static boolean[] CHANGED = new boolean[SX * SX];
+    private static long changesRead;
+    /** Slots of columns that changed, whose sections are still to be looked at: a whole street at once took 12 ms. */
+    private static java.util.BitSet LOOK = new java.util.BitSet(ALL);
+    /** When each slot was read last: one that goes on changing is read again after {@link #RESTS} ns. */
+    private static long[] READ_AT = new long[ALL];
+    private static final long RESTS = 100_000_000L;
+    /** Slots whose section was found changed and is not read yet. */
+    private static java.util.BitSet STALE = new java.util.BitSet(ALL);
     private static int x0, y0, z0;
     private static boolean ready;
     private static Vec3 eye = Vec3.ZERO;
@@ -119,15 +132,18 @@ public final class Solids {
     }
 
     /** Window around the eye for this frame; false — no window (no shadows). */
-    static boolean update(ClientLevel level, Vec3 eye) {
+    static boolean update(ClientLevel level, Vec3 eye) { return update(level, eye, FILL_NANOS); }
+
+    /** The same with {@code nanos} for reading blocks. */
+    static boolean update(ClientLevel level, Vec3 eye, long nanos) {
         try {
-            return ready = fill(level, eye);
+            return ready = fill(level, eye, nanos);
         } finally {
             nears = 0;
         }
     }
 
-    private static boolean fill(ClientLevel level, Vec3 eye) {
+    private static boolean fill(ClientLevel level, Vec3 eye, long nanos) {
         // tightly packed unpacking before any upload (like OpenAir): vanilla leaves row length and skips from its
         // images, and the driver would read beyond a 4 KB section
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
@@ -151,15 +167,26 @@ public final class Solids {
         z0 = OpenAir.start(ez, SIZE_XZ);
         int sx0 = x0 >> 4, sy0 = y0 >> 4, sz0 = z0 >> 4;
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
+        changes(sx0, sz0);
         int pending = 0, nearPending = 0, i = 0;
+        long looks = System.nanoTime();
         for (int sx = sx0; sx < sx0 + SX; sx++) {
             for (int sy = sy0; sy < sy0 + SY; sy++) {
                 for (int sz = sz0; sz < sz0 + SX; sz++) {
                     int slot = slot(sx, sy, sz);
                     long key = SectionPos.asLong(sx, sy, sz);
                     boolean close = isNear(key);
-                    boolean due = Math.floorMod(i++ - refreshAt, ALL) < REFRESH || close;
-                    if (STORED[slot] == key && (!due || PRINT[slot] == print(level, sx, sy, sz))) continue;
+                    if (CHANGED[Math.floorMod(sx, SX) * SX + Math.floorMod(sz, SX)]) LOOK.set(slot);
+                    boolean due = Math.floorMod(i++ - refreshAt, ALL) < REFRESH || close || STALE.get(slot);
+                    if (STORED[slot] == key) {
+                        long now = LOOK.get(slot) || due ? System.nanoTime() : 0;
+                        // what has no time now is looked at in the next frames
+                        if (!due && LOOK.get(slot) && now - looks < nanos / 2) due = true;
+                        if (!due) continue;
+                        if (!close && now - READ_AT[slot] < RESTS) { LOOK.set(slot); continue; }
+                        LOOK.clear(slot);
+                        if (PRINT[slot] == print(level, sx, sy, sz)) continue;
+                    }
                     if (STORED[slot] != key && ZEROED[slot] != key) {
                         // another section in this slot — zero immediately: its blocks are not our occluders here
                         if (ZEROED[slot] != FRESH) upload(sx, sy, sz, zeros);
@@ -179,11 +206,15 @@ public final class Solids {
                 }
             }
         }
+        Arrays.fill(CHANGED, false);
+        // a changed section that finds no time now still has its old fingerprint and is due again by this
+        STALE.clear();
+        for (int k = 0; k < pending; k++) if (STORED[PENDING[k]] == PENDING_KEY[k]) STALE.set(PENDING[k]);
         refreshAt = (refreshAt + REFRESH) % ALL;
         long start = System.nanoTime();
         // fire sections get at most half the budget, rotating between frames
         for (int k = 0; k < nearPending; k++) {
-            if (k > 0 && System.nanoTime() - start > FILL_NANOS / 2) break;
+            if (k > 0 && System.nanoTime() - start > nanos / 2) break;
             read(level, NEAR_PENDING[Math.floorMod(k + nearTurn, nearPending)]);
         }
         nearTurn = Math.floorMod(nearTurn + 1, ALL);
@@ -191,12 +222,34 @@ public final class Solids {
         int far = pending - nearPending;
         Arrays.sort(ORDER, 0, far);
         for (int k = 0; k < far; k++) {
-            if (k > 0 && System.nanoTime() - start > FILL_NANOS) break;
+            if (k > 0 && System.nanoTime() - start > nanos) break;
             read(level, (int) (ORDER[k] & 0x7FF));
         }
         flush();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         return true;
+    }
+
+    /** Share of the window's sections within {@code flat} blocks to the sides and {@code high} up and down of the eye that have been read, 0…1: an unread one holds nothing back. */
+    static float read(int flat, int high) {
+        if (!ready) return 0;
+        int all = 0, there = 0;
+        for (int sx = (int) Math.floor(eye.x - flat) >> 4; sx <= (int) Math.floor(eye.x + flat) >> 4; sx++)
+            for (int sy = (int) Math.floor(eye.y - high) >> 4; sy <= (int) Math.floor(eye.y + high) >> 4; sy++)
+                for (int sz = (int) Math.floor(eye.z - flat) >> 4; sz <= (int) Math.floor(eye.z + flat) >> 4; sz++) {
+                    all++;
+                    if (STORED[slot(sx, sy, sz)] == SectionPos.asLong(sx, sy, sz)) there++;
+                }
+        return there / (float) all;
+    }
+
+    private static void changes(int sx0, int sz0) {
+        long head = GroundChanges.head();
+        if (!GroundChanges.since(changesRead, (bx0, bz0, bx1, bz1) -> {
+            int a = Math.max(bx0 >> 4, sx0), b = Math.min(bx1 >> 4, sx0 + SX - 1), c = Math.max(bz0 >> 4, sz0), d = Math.min(bz1 >> 4, sz0 + SX - 1);
+            for (int x = a; x <= b; x++) for (int z = c; z <= d; z++) CHANGED[Math.floorMod(x, SX) * SX + Math.floorMod(z, SX)] = true;
+        })) Arrays.fill(CHANGED, true);
+        changesRead = head;
     }
 
     private static boolean isNear(long key) {
@@ -255,6 +308,8 @@ public final class Solids {
         PRINT[PENDING[o]] = print(level, sx, sy, sz);
         upload(sx, sy, sz, blocks(level, sx, sy, sz));
         STORED[PENDING[o]] = key;
+        READ_AT[PENDING[o]] = System.nanoTime();
+        STALE.clear(PENDING[o]);
     }
 
     /**
@@ -293,14 +348,21 @@ public final class Solids {
         LevelChunk chunk = level.getChunkSource().getChunkNow(sx, sz);
         if (chunk == null) return zeros;
         LevelChunkSection s = chunk.getSection(level.getSectionIndexFromSectionY(sy));
-        // palette: no occluders or all occluders (maybeHas means “possibly”: false means definitely none)
-        if (s.hasOnlyAir() || !s.maybeHas(SOLID)) return zeros;
-        if (!s.maybeHas(SOLID.negate())) return full;
-        section.clear();
-        for (int z = 0; z < 16; z++) {
-            for (int y = 0; y < 16; y++) {
-                for (int x = 0; x < 16; x++) section.put((z * 16 + y) * 16 + x, SOLID.test(s.getBlockState(x, y, z)) ? (byte) 255 : 0);
-            }
+        // palette: nothing that holds light back, or only full blocks (maybeHas means “possibly”: false means definitely none)
+        if (s.hasOnlyAir() || !s.maybeHas(HOLDS)) return zeros;
+        if (!s.maybeHas(OPEN)) return full;
+        var data = s.getStates().data;
+        var palette = data.palette();
+        data.storage().unpack(IDS);
+        boolean global = palette instanceof net.minecraft.world.level.chunk.GlobalPalette;
+        if (!global) {
+            if (CODES.length < palette.getSize()) CODES = new byte[palette.getSize()];
+            for (int k = 0; k < palette.getSize(); k++) CODES[k] = (byte) SolidShapes.code(palette.valueFor(k));
+        }
+        // the game keeps y, z, x; the texture z, y, x
+        for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int id = IDS[(y * 16 + z) * 16 + x];
+            section.put((z * 16 + y) * 16 + x, global ? (byte) SolidShapes.code(palette.valueFor(id)) : CODES[id]);
         }
         return section;
     }
@@ -373,6 +435,10 @@ public final class Solids {
         private boolean ready;
         private Vec3 eye = Vec3.ZERO;
         private WeakReference<ClientLevel> world = new WeakReference<>(null);
+        private boolean[] CHANGED = new boolean[SX * SX];
+        private long changesRead;
+        private java.util.BitSet STALE = new java.util.BitSet(ALL), LOOK = new java.util.BitSet(ALL);
+        private long[] READ_AT = new long[ALL];
         private long[] NEAR = new long[32];
         private int nears;
         private int pbo = -1;
@@ -438,12 +504,27 @@ public final class Solids {
             boolean oldready = Solids.ready;
             Solids.ready = ready;
             ready = oldready;
+            java.util.BitSet oldLOOK = Solids.LOOK;
+            Solids.LOOK = LOOK;
+            LOOK = oldLOOK;
+            long[] oldREAD_AT = Solids.READ_AT;
+            Solids.READ_AT = READ_AT;
+            READ_AT = oldREAD_AT;
             Vec3 oldeye = Solids.eye;
             Solids.eye = eye;
             eye = oldeye;
             WeakReference<ClientLevel> oldworld = Solids.world;
             Solids.world = world;
             world = oldworld;
+            boolean[] oldCHANGED = Solids.CHANGED;
+            Solids.CHANGED = CHANGED;
+            CHANGED = oldCHANGED;
+            long oldchangesRead = Solids.changesRead;
+            Solids.changesRead = changesRead;
+            changesRead = oldchangesRead;
+            java.util.BitSet oldSTALE = Solids.STALE;
+            Solids.STALE = STALE;
+            STALE = oldSTALE;
             long[] oldNEAR = Solids.NEAR;
             Solids.NEAR = NEAR;
             NEAR = oldNEAR;
