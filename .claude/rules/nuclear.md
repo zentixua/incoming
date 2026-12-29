@@ -92,8 +92,8 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
   Sheltered waves do not scare.
 - Mobs whose brain walks (piglins, goats) get a `WALK_TARGET`, not `PANIC`; the goal clears the memory only while it is its own. Villagers and all
   who walk by goals are led along a way of ours (`Ways`).
-- `Ways` is vanilla's search without steps a body cannot make: vanilla counts free cells, two for a villager of 1.95, so a jump under a ceiling two
-  blocks over the counter, a carpet under one and a step aslant past an open door pass for ways. Who makes no headway for a second all the same
+- `Ways` is vanilla's search without steps a body cannot make: vanilla counts free cells, two for a villager of 1.95, so a jump from a dirt path under a ceiling
+  two blocks over the counter, a carpet under one and a step aslant past an open door pass for ways. Who makes no headway for a second all the same
   (`Headway`) tries another way or shelter, then cowers in the open till the wave (`FrightGoal.cower`, `Pose.SITTING`); animals stand (GameTest `nuke_fright_corner`).
 - Before fleeing (`nuclear/fright/`): `Frights` takes the pulse's answer who sees the ball (those near a player at once, `first`), `Fright` is the
   pure timing server and client share, `FrightGoal` (−2) stands, runs to a room (`Shelters`: vanilla `HIDE` draws random beds and asks the

@@ -19,15 +19,15 @@ import java.util.Set;
  * Vanilla's search for a way, for one who runs from a nuclear strike, without the steps vanilla takes for passable and a body cannot make.
  * Vanilla counts free cells, two high for a villager of 1.95:
  * <ul>
- * <li>a jump onto a block with a ceiling two above it: the top of the jump does not fit under it, and from a path (15/16 of a block) it never
- * gets in at all, so a villager hopped before the counter of a village's market stall until the wave;</li>
+ * <li>a jump from a dirt path (15/16 of a block) onto a block with a ceiling two above it: in one tick the feet are still below the edge, in the next the
+ * head is above the ceiling, so a villager hopped before the counter of a village's market stall until the wave;</li>
  * <li>a carpet or snow under such a ceiling: the body stands on it and is too high;</li>
  * <li>a step aslant past an open door: vanilla forbids it only past a closed one, which is open by the time the runner comes.</li>
  * </ul>
  */
 public final class Ways {
-    /** How high a mob jumps, blocks: 0.42 at once, then the game's gravity and drag. */
-    private static final double JUMP = 1.2522;
+    /** How high the feet are in each tick of a jump that could get onto a block: 0.42 at once, then the game's gravity and drag. */
+    private static final double[] JUMP = {0.42, 0.7532, 1.0013, 1.1661, 1.2492, 1.2522, 1.1767, 1.0244};
 
     private Ways() {}
 
@@ -77,11 +77,14 @@ public final class Ways {
 
         private boolean fits(double floor, BlockPos to) {
             if (!shut.isEmpty() && shut.contains(to)) return false;
-            double own = floor(to), head = own;
+            double own = floor(to);
             // stairs are climbed by their halves
-            if (own - floor > mob.maxUpStep() && !(state(to.below()).getBlock() instanceof StairBlock)) head = floor + JUMP;
-            else if (own <= to.getY()) return true;
-            return head + mob.getBbHeight() <= ceiling(to);
+            boolean jump = own - floor > mob.maxUpStep() && !(state(to.below()).getBlock() instanceof StairBlock);
+            if (!jump && own <= to.getY()) return true;
+            double room = ceiling(to) - mob.getBbHeight();
+            if (!jump) return own <= room;
+            for (double h : JUMP) if (floor + h >= own && floor + h <= room) return true;
+            return false;
         }
 
         /** Height of the feet in the cell: vanilla's own floor leaves out what lies on it. */

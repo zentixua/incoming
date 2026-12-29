@@ -408,7 +408,7 @@ public final class FrightGameTests {
      * Who cannot get out of where it stands does not hop there: it crouches with its arms over its head and stays so for the wave. One stands behind the
      * counter of a stall, on a dirt path under a roof two blocks over the counter, which vanilla's search takes for a way; one in a pen with a
      * closed gate; one before a doorway that a shulker fills, which no search knows of; one in a pit. The one beside them, with a carpet and an open door on its
-     * way, runs to the house.
+     * way, runs to the house; so do one who has the same counter before it and stands on a whole block, and one with a pool to swim.
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_corner", skyAccess = true, manualOnly = true)
     public static void whoCannotLeaveCowersWhereItIs(GameTestHelper h) {
@@ -436,18 +436,37 @@ public final class FrightGameTests {
         List<Villager> held = new ArrayList<>();
         for (BlockPos c : cells) held.add(villager(h, c));
         Villager free = villager(h, new BlockPos(24, 12, 32));
+        BlockPos sunk = new BlockPos(26, 12, 28);
+        for (BlockPos p : BlockPos.betweenClosed(sunk.offset(-1, 0, -1), sunk.offset(1, 2, 1))) if (!p.equals(sunk) && !p.equals(sunk.above()) && !p.equals(sunk.above(2))) h.setBlock(p, Blocks.OBSIDIAN);
+        h.setBlock(sunk.offset(1, 1, 0), Blocks.AIR);
+        h.setBlock(sunk.offset(1, 2, 0), Blocks.AIR);
+        h.setBlock(sunk.offset(1, 3, 0), Blocks.OAK_SLAB);
+        Villager climber = villager(h, sunk);
+        // two deep and five wide, walls round it but to the east
+        List<BlockPos> pool = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(31, 10, 40), new BlockPos(35, 11, 42))) pool.add(p.immutable());
+        List<net.minecraft.world.level.block.state.BlockState> dry = pool.stream().map(h::getBlockState).toList();
+        for (BlockPos p : pool) h.setBlock(p, Blocks.WATER);
+        for (int x = 28; x <= 36; x++) for (int z = 39; z <= 43; z++) for (int y = 12; y <= 14; y++) if (x == 28 || z == 39 || z == 43) h.setBlock(new BlockPos(x, y, z), Blocks.OBSIDIAN);
+        Villager swimmer = villager(h, new BlockPos(29, 12, 41));
         for (int z = 26; z <= 38; z++) h.setBlock(new BlockPos(30, 12, z), Blocks.GREEN_CARPET);
         Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
         List<Mob> all = new ArrayList<>(held);
-        all.add(free);
+        List<Villager> hidden = List.of(free, climber, swimmer);
+        all.addAll(hidden);
         all.add(shulker);
         int[] hops = new int[held.size()];
         long[] low = new long[held.size()];
         double wave = d.arrivalTicks(held.getFirst().position().distanceTo(d.burst()));
         long t0 = level.getGameTime();
+        // nobody strolls off before the flash
+        List<Villager> people = new ArrayList<>(held);
+        people.addAll(hidden);
+        people.forEach(v -> v.setNoAi(true));
         h.startSequence().thenExecuteAfter(20, () -> {
+            people.forEach(v -> v.setNoAi(false));
             for (Villager v : held) NuclearWarhead.expose(level, d, v, null);
-            NuclearWarhead.expose(level, d, free, null);
+            for (Villager v : hidden) NuclearWarhead.expose(level, d, v, null);
         });
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
@@ -461,14 +480,15 @@ public final class FrightGameTests {
         });
         h.startSequence()
                 .thenExecuteAfter((int) wave - 40, () -> {
-                    Incoming.LOG.info("GameTest fright corner: low at {}, ticks off the ground {}, wave at {}, the free one {}", java.util.Arrays.toString(low), java.util.Arrays.toString(hops), Math.round(wave), goal(free));
+                    Incoming.LOG.info("GameTest fright corner: low at {}, ticks off the ground {}, wave at {}, the free {}", java.util.Arrays.toString(low), java.util.Arrays.toString(hops), Math.round(wave), hidden.stream().map(FrightGameTests::goal).toList());
                     for (int i = 0; i < held.size(); i++) {
                         h.assertTrue(low[i] != 0, "does not cower: " + i + " " + goal(held.get(i)) + " at " + h.relativePos(held.get(i).blockPosition()) + ", ticks off the ground " + hops[i]);
                         h.assertTrue(low[i] < 260, "cowers only after " + low[i] + " ticks: " + i);
                         // a second of trying at the most: a hop is some twelve ticks
                         h.assertTrue(hops[i] <= 24, "hops on the spot: " + i + ", ticks off the ground " + hops[i]);
                     }
-                    h.assertTrue(goal(free).hiding() && inside(h, free), "the free one does not hide: " + goal(free) + " at " + h.relativePos(free.blockPosition()));
+                    for (Villager v : hidden) h.assertTrue(goal(v).hiding() && inside(h, v), "a free one does not hide: " + hidden.indexOf(v) + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                    for (int i = 0; i < pool.size(); i++) h.setBlock(pool.get(i), dry.get(i));
                     clean(h, all);
                     for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.setBlock(cells[0].offset(x, -1, z), h.getBlockState(new BlockPos(24, 11, 32)));
                 })

@@ -643,7 +643,7 @@ public final class FrightGoal extends Goal {
         assert place != null;
         // synced to every client by itself, those who come later too, and not saved: how low it sits is the client's (client.nuclear.FrightPose)
         if (mob.getPose() == Pose.STANDING) mob.setPose(exposed ? Pose.SITTING : Pose.CROUCHING);
-        if (exposed && blown && now >= up && mob.onGround()) {
+        if (exposed && blown && now >= up && (mob.onGround() || mob.isInLiquid())) {
             // thrown out of its corner: it flees as everyone does then
             end();
             return;

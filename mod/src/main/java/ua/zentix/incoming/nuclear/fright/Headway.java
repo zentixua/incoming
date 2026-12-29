@@ -10,8 +10,8 @@ import java.util.Set;
 public final class Headway {
     /** Less than this in {@link #SECOND} is no headway, blocks: a hop, a step aside and back. */
     private static final double STEP = 1.5;
-    /** Ticks without headway; in a crowd, where they give way to each other, more. */
-    private static final int SECOND = 20, CROWD = 60;
+    /** Ticks without headway; in a crowd, where they give way to each other, and in water, where they swim 0.04 a tick, more. */
+    private static final int SECOND = 20, LONG = 60;
 
     private double x, z;
     private long since;
@@ -26,7 +26,7 @@ public final class Headway {
     public boolean none(PathfinderMob mob, long now) {
         if (Math.hypot(mob.getX() - x, mob.getZ() - z) > STEP) begin(mob, now);
         if (now - since < SECOND) return false;
-        return now - since >= CROWD || mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob).isEmpty();
+        return now - since >= LONG || !mob.isInLiquid() && mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob).isEmpty();
     }
 
     /** It came to a stop: the cell it does not get into goes to {@code shut}. One pushed off its way only has to find it again from where it is. */
