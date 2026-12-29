@@ -1,7 +1,7 @@
 #include common
 #include page
 // What the eye can still see: rays from it all round through the finest cells there are, the matter on the whole way of each summed with the world's air before it, and every brick a ray met learns the most of them. Not by the density of a
-// cell: a sheet too thin to be seen from below still shows along its length. Other rays at each step, closest together at the horizon, along which sheets lie (Leaving, Brick.contrast).
+// cell: a sheet too thin to be seen from below still shows along its length. Other rays each time, closest together at the horizon, along which sheets lie (Leaving, Brick.contrast).
 layout(local_size_x = 64) in;
 layout(binding = 2) uniform sampler3D S;
 layout(binding = 3) uniform sampler3D S2;
@@ -13,7 +13,7 @@ uniform int STAT;           // words of a brick (stats.csh); the last is this pa
 const int ACROSS = 64, UP = 16, MET = 64;
 void main() {
     int id = int(gl_LocalInvocationIndex + 64u * gl_WorkGroupID.x); uvec3 n = uvec3(id, TICK, 7);
-    float a = (float(id % ACROSS) + rnd(n)) * 6.2831853 / float(ACROSS), s = mix(-1., 1., (float(id / ACROSS) + rnd(n + 11u)) / float(UP)), e = 1.57 * s * abs(s); vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e));
+    int one = id % (ACROSS * UP); float a = (float(id % ACROSS) + rnd(n)) * 6.2831853 / float(ACROSS), s = mix(-1., 1., (float(one / ACROSS) + rnd(n + 11u)) / float(UP)), e = 1.57 * s * abs(s); vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e));
     d += vec3(equal(d, vec3(0))) * 1e-6; float t = 0., depth = 0.; int met[MET], many = 0;
     for (int k = 0; k < 900 && t < REACH; k++) {
         vec3 p = EYE + d * t; if (p.y < WIND.y - 200. || p.y > WIND.y + 20000.) break;

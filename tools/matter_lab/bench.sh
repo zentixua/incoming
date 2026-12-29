@@ -14,7 +14,7 @@ play() {  # name, run's state folder, second, end of the run, settings, eye
     local s="$states/$2/strike-$3.state"
     if [ ! -f "$s" ]; then "$here/run.sh" strike "$states/$2" $5 from="$6" end="$4" > "$states/$2.log"; fi
     "$here/run.sh" bench "$out" state="$s" view="$6" $5 play="${PLAY:-2}" width="${WIDTH:-2560}"
-    "$here/run.sh" bench "$out" state="$s" view="$6" $5 frames=0 steps="${STEPS:-20}"
+    "$here/run.sh" bench "$out" state="$s" view="$6" $5 frames=0 warm=9 steps="${STEPS:-20}"
 }
 for scene in "$@"; do
     echo "== $scene"

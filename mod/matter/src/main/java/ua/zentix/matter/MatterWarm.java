@@ -163,6 +163,7 @@ final class MatterWarm {
         Solid.Pose at = new Solid.Pose(); at.x = ex; at.y = ey + 3; at.z = ez; at.vy = -4; at.wx = 1; at.when = engine.end() + STEP;
         engine.solids((turn & 2) == 0 ? new ArrayList<>() : new ArrayList<>(List.of(new Bodies.Held(Solid.box(3, 1, 3), at))));
         if (!MatterGl.FIRSTS.met("filled")) engine.change();
+        if ((turn & 1) == 0) engine.shifts.hurry();      // and those with the slow laws are others again
         engine.begin(STEP, List.of(new Release(ex, ey + 2, ez, Shape.ball(0, 0, 0, 2), a, .5f, turn, Dust.EARTH, false)));
         if (!bare) for (int i = 0; i < 8; i++) { blocks.walls(ex + i, ey + 1, ez); blocks.open(ex + i, ey + 1, ez, ex + i, ey + 20 + turn, ez + 30); }
         if (!bare) blocks.read();
