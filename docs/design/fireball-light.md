@@ -274,6 +274,8 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
 - **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter. It is held under its peak as a whole, hue
   kept (`ballHeld`): held channel by channel, the orange light turned white, then green, in rings round the ball. Over what stands close before the eye it is a
   fifth of itself and grows to whole at the ball's distance (presentation): a tree trunk stands before the ball, not behind a disc of light.
+- **Far smoke and dust** take no less of the ball's light than the land beside them (`Detonated.light`): by the light of its skin alone, an eightieth of the land's at 4.5 s of 15 kt,
+  dust stood dark blue by night over orange land.
 - **In a room** the ball lights the block's own colour, found by the light Minecraft itself put on that face (its light map at the sky and block light before it,
   `faceLight`): by the open sky's, planks of a dim room were almost black and the light through a window was a dull stain on them.
 - **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a

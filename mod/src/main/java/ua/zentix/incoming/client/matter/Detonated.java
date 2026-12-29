@@ -9,6 +9,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.incoming.client.nuclear.PallField;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CloudModel;
+import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.source.MatterSource;
@@ -81,7 +82,23 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
     /** How high above the ground it has mixed the air at an age, blocks. */
     public static double stirred(Detonation d, double age) { return Mushroom.stirred(d.yieldKt(), d.hobMetres(), d.surface(), d.scale(), 1 / d.scale(), age); }
 
-    /** The light of a detonation's fire on its smoke ({@link Mushroom#shine}). */
+    /**
+     * {@link Mushroom#shine}, and far smoke and dust take from the fire no less than the land beside them does ({@link FlashLight#world}): the frame's exposure follows that light, and by the light of the
+     * skin alone, an eightieth of it at 4.5 s of 15 kt, dust stood dark blue by night over orange land. {@code cap}: where the cloud is at that age.
+     */
+    static void light(MushroomModel.Shape s, double kt, boolean surface, Shape cap, double scale, double[] out) {
+        Mushroom.shine(s, kt, surface, cap, scale, out);
+        if (out[3] <= 0) return;
+        FlashLight.world(s, kt, surface, WORLD);
+        double wide = s.capR() * scale / out[3];
+        // channel by channel, so that no colour steps as the one light outgrows the other
+        for (int c = 0; c < 3; c++) out[4 + c] = Math.max(out[4 + c], WORLD[c] * wide * wide);
+        if (out[4] > 0) out[7] = Math.min(out[7], 1 - WORLD[0] * wide * wide / out[4]);
+    }
+
+    private static final double[] WORLD = new double[4];
+
+    /** The light of a detonation's fire on its smoke ({@link #light}). */
     private record Ball(Detonation d, DoubleFunction<Shape> cap, DoubleSupplier shown) implements Matter.Glow {
         private static final double[] LIGHT = new double[9];
         /** Dimmer than this beside noon white, it lights no smoke that is seen by day or night. */
@@ -92,8 +109,9 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
         @Override
         public void at(double age, double[] out) {
             out[3] = 0; MushroomModel.Shape s = MushroomModel.shape(age / d.scale(), d.yieldKt(), d.hobMetres(), d.surface()); if (s == null) return;
-            Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
-            if (LIGHT[3] <= 0 || Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            light(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
+            if (LIGHT[3] <= 0) return;
+            if (Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
             double by = shown.getAsDouble(); for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }
