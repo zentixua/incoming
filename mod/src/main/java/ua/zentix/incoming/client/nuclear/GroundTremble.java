@@ -52,7 +52,7 @@ public final class GroundTremble {
     private static final int LOOKS = 48, CRUMBS = 160;
     /** Trickles at once in a mine and off roofs, grains a tick each gives at full strength, and how far round the eye roof edges are looked for, blocks. */
     private static final int LEAKS = 34, EDGES = 80;
-    private static final int EAVES = 13;
+    private static final int EAVES = 13, ROWS = 3;
     private static final double TRICKLE = 14, TRICKLE_MINE = 7;
     /** Pebbles in all and how far round the feet, blocks. */
     private static final int PEBBLES = 110;
@@ -107,24 +107,26 @@ public final class GroundTremble {
         if (t > g.end() || GroundTremor.felt(Math.max(g.firstMps(), g.frontMps())) <= 0) return;
         double first = GroundTremor.felt(g.first(t)), wave = GroundTremor.felt(g.wave(t));
         now = new Now(g, t, depth, first, wave, mine ? 0 : Math.clamp((g.mps(t) - .014) / .033, 0, 1));
+        boolean own = mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye) <= NEAR;
+        if (own) seek(level, eye, mine);
         // a paused replay ticks on at one age: nothing new shakes, and grains would only pile up
         if (t < g.firstAt() || !(t > last)) return;
         // the ground shakes who stands on it, or sits in what stands on it; a craft in the air stands on none
         boolean feels = (CameraShake.standing(p) || p.isPassenger() && p.getVehicle().onGround()) && grounded(chunk, feet);
         if (feels) {
-            if (last < g.firstAt()) CameraShake.ground(GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), true, a.d.seed());
-            CameraShake.tremble(wave);
+            if (last < g.firstAt()) CameraShake.ground((mine ? UNDER : 1) * GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), true, a.d.seed());
+            CameraShake.tremble(mine ? UNDER * wave : wave);
             // the wave passes overhead: its slap comes down through the rock; in the open the front's own jolt says it
             if (mine && last < g.frontAt() && t >= g.frontAt())
                 CameraShake.ground(SLAP * GroundTremor.felt(g.frontMps()), 2 / g.hz() + BODY, 20 * (t - g.frontAt()), true, a.d.seed() + 1);
         }
         double shaking = mine ? Math.max(first, wave) : freely(g.mps(t));
         // what falls and rises is seen from the player's own eyes
-        if (mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye) > NEAR) return;
+        if (!own) return;
         // of several bursts at once the one that shakes most is seen
         for (ClientNuclear.Active o : ClientNuclear.detonations())
             if (o != a && o.tremble.now != null && Math.max(o.tremble.now.first, o.tremble.now.wave) > Math.max(first, wave)) return;
-        trickle(level, eye, mine, shaking);
+        trickle(mine, shaking);
         if (mine) crumbs(level, eye, shaking);
         else drops(level, feet, Math.max(first, wave));
         hop = g.hop(t);
@@ -132,7 +134,7 @@ public final class GroundTremble {
     }
 
     /** After the front, s: the slowest ground (tens of Mt) is still by then. */
-    private static final double PAST = 30;
+    private static final double PAST = 60;
 
     /** The world's own ground is under the feet, not a craft's deck. */
     private static boolean grounded(LevelChunk chunk, Vec3 feet) {
@@ -142,8 +144,13 @@ public final class GroundTremble {
 
     /** The body goes on swaying so long after a jolt, s ({@code GroundShake.BODY_RING_S}). */
     private static final double BODY = .4;
-    /** How much more than the trembling the slap of the wave overhead is felt in a mine (presentation: a push down at once, not a swing). */
-    private static final double SLAP = 2;
+    /**
+     * How much stronger the view shakes in a mine, where no wind and no jolt of the front comes after, and how much stronger yet at the slap of the wave overhead
+     * (presentation: a push down at once, not a swing).
+     */
+    private static final double UNDER = 1.6, SLAP = 2;
+    /** No grain falls nearer to the eye than this, blocks. */
+    private static final double CLOSE = 2.5;
     /** A camera within so many blocks of the head is the player's own. */
     private static final double NEAR = 6;
 
@@ -182,19 +189,29 @@ public final class GroundTremble {
 
     private final List<Leak> leaks = new ArrayList<>();
     @Nullable private Vec3 leaksAt;
+    private boolean leaksUnder;
+    /** Roof edges met with so far, and the next row of columns to look through. */
+    private int found, row;
+
+    /** Looks for them a little each tick from the flash on: all at once, in the tick of the first push, took 5 ms of it. */
+    private void seek(ClientLevel level, Vec3 eye, boolean mine) {
+        if (leaksAt == null || leaksUnder != mine || leaksAt.distanceToSqr(eye) > 36) {
+            leaksAt = eye;
+            leaksUnder = mine;
+            leaks.clear();
+            found = 0;
+            row = -EAVES;
+        }
+        if (!mine) for (int i = 0; i < ROWS && row <= EAVES; i++) edges(level, leaksAt, row++);
+        else for (int i = 0; i < LOOKS && leaks.size() < LEAKS; i++) {
+            Leak l = crack(level, leaksAt);
+            if (l != null) leaks.add(l);
+        }
+    }
 
     /** Dust runs from the same places as long as the ground shakes: a trickle, not a shower. */
-    private void trickle(ClientLevel level, Vec3 eye, boolean mine, double shaking) {
+    private void trickle(boolean mine, double shaking) {
         if (shaking <= 0) return;
-        if (leaksAt == null || leaksAt.distanceToSqr(eye) > 36 || leaks.isEmpty() && random.nextInt(10) == 0) {
-            leaksAt = eye;
-            leaks.clear();
-            if (mine) for (int i = 0; i < 10 * LOOKS && leaks.size() < LEAKS; i++) {
-                Leak l = crack(level, eye);
-                if (l != null) leaks.add(l);
-            }
-            else edges(level, eye);
-        }
         for (Leak l : leaks) {
             double grains = (mine ? TRICKLE_MINE : TRICKLE) * shaking * l.share;
             for (int i = (int) grains + (random.nextDouble() < grains - (int) grains ? 1 : 0); i > 0; i--)
@@ -211,11 +228,11 @@ public final class GroundTremble {
         return new Leak(c.getX() + random.nextDouble(), c.getY() - .05, c.getZ() + random.nextDouble(), s, .4 + .6 * random.nextDouble());
     }
 
-    /** Edges of roofs, eaves and ledges near the eye, some of them where there are many; looked for once, as the ground begins to shake. */
-    private void edges(ClientLevel level, Vec3 eye) {
+    /** Edges of roofs, eaves and ledges near the eye in the columns {@code dx} east of it, some of them where there are many. */
+    private void edges(ClientLevel level, Vec3 eye, int dx) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        int found = 0, x0 = Mth.floor(eye.x), y0 = Mth.floor(eye.y), z0 = Mth.floor(eye.z);
-        for (int dx = -EAVES; dx <= EAVES; dx++) for (int dz = -EAVES; dz <= EAVES; dz++) {
+        int x0 = Mth.floor(eye.x), y0 = Mth.floor(eye.y), z0 = Mth.floor(eye.z);
+        for (int dz = -EAVES; dz <= EAVES; dz++) {
             LevelChunk c = level.getChunkSource().getChunkNow(x0 + dx >> 4, z0 + dz >> 4);
             if (c == null) continue;
             int top = c.getHeight(Heightmap.Types.MOTION_BLOCKING, x0 + dx & 15, z0 + dz & 15);
@@ -282,6 +299,9 @@ public final class GroundTremble {
         // the game's own setting, which its engine asks only on another way in
         var some = Minecraft.getInstance().options.particles().get();
         if (some == ParticleStatus.MINIMAL || some == ParticleStatus.DECREASED && random.nextInt(3) == 0) return;
+        // right before the eye a grain is a sheet of squares
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        if (Math.hypot(x - eye.x, z - eye.z) < CLOSE) return;
         var p = Minecraft.getInstance().particleEngine.createParticle(new BlockParticleOption(kind, of), x, y, z, 0, 0, 0);
         if (p == null) return;
         p.scale((float) (least + .35 * random.nextDouble() * random.nextDouble()));
