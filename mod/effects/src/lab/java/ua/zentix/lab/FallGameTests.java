@@ -154,7 +154,7 @@ public final class FallGameTests {
         of.close();
         test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60) && !Destruction.falls(l, small, 60), "still falling")).thenExecute(() -> {
             int heaps = 0, all = 0, bricks = 0;
-            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getZ() < small.getZ() - 12) {
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(100))) if (i.getZ() < small.getZ() - 12) {
                 heaps++;
                 all += i.getItem().getCount();
             } else if (i.getItem().is(Items.BRICKS)) bricks += i.getItem().getCount();

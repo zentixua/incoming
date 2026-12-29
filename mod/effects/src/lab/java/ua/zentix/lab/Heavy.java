@@ -6,6 +6,7 @@ import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -42,6 +43,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.WorkBudget;
 import ua.zentix.blast.run.Takeover;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.api.Destruction;
@@ -69,7 +71,7 @@ public final class Heavy {
     private final List<ServerPlayer> players = new ArrayList<>();
     private final List<Double> ms = new ArrayList<>();
     private final Map<String, int[]> dropped = new TreeMap<>();
-    private long began, second, blew;
+    private long began, over, second, blew, gcBefore;
     private int tick, ended, inSecond, slow, items, entities, falling, chest;
     private long memory;
 
@@ -133,7 +135,7 @@ public final class Heavy {
             }
             set(l, o, x, y + 3, z, (x % 6 == 0 || z % 6 == 0 ? Blocks.GRAY_CONCRETE : Blocks.LIGHT_GRAY_CONCRETE).defaultBlockState());
             // powder a builder has laid on the roof and never wetted
-            if (s % 5 == 4 && !side && room == 3 && !wall) set(l, o, x, y, z, Blocks.WHITE_CONCRETE_POWDER.defaultBlockState());
+            if (s % 5 == 4 && !side && room == 3 && !wall && n != 32) set(l, o, x, y, z, Blocks.WHITE_CONCRETE_POWDER.defaultBlockState());
         }
     }
 
@@ -209,10 +211,18 @@ public final class Heavy {
         }
     }
 
+    private static long collected() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> Math.max(0, b.getCollectionTime())).sum();
+    }
+
     private void after(ServerLevel l) {
         double took = (System.nanoTime() - began) / 1e6;
         if (tick++ < READY) return;
         ms.add(took);
+        long gc = collected(), own = WorkBudget.ownNanos(l.getServer().getTickCount());
+        if (took > 50) System.out.printf("HEAVY tick %d: %.0f ms, before it %.0f ms from the last one's end; the lanes %.1f, memory collected %d ms%n", ms.size(), took, (began - over) / 1e6, own / 1e6, gc - gcBefore);
+        gcBefore = gc;
+        over = System.nanoTime();
         inSecond++;
         if (System.nanoTime() - second >= 1_000_000_000L) {
             if (inSecond < 19) slow++;
@@ -263,7 +273,7 @@ public final class Heavy {
         count(l);
         double[] run = ms.subList(from, to).stream().mapToDouble(d -> d).toArray();
         double sum = Arrays.stream(run).sum();
-        long over = Arrays.stream(run).filter(m -> m > 50).count();
+        long slowest = Arrays.stream(run).filter(m -> m > 50).count();
         Arrays.sort(run);
         int diamonds = 0, stacks = 0;
         for (Entity e : l.getAllEntities()) if (e instanceof ItemEntity i) {
@@ -273,7 +283,7 @@ public final class Heavy {
         int lie = diamonds;
         diamonds += inChests(l);
         System.out.printf("HEAVY %s %s: %d ticks, %.0f s since the blast; tick %.1f ms on average, median %.1f, 95%% %.1f, worst %.1f, %d over 50 ms, %d seconds under 20 TPS so far%n", SCENE, when, run.length, (System.nanoTime() - blew) / 1e9,
-                sum / run.length, run[run.length / 2], run[run.length * 95 / 100], run[run.length - 1], over, slow);
+                sum / run.length, run[run.length / 2], run[run.length * 95 / 100], run[run.length - 1], slowest, slow);
         System.out.printf("HEAVY %s %s: %d items on the ground (%d in them), %d entities, %d falling blocks at most, %d MB at most, %d of %d diamonds there, %d of them on the ground%n", SCENE, when, items, stacks, entities, falling, memory >> 20, diamonds, chest, lie);
         dropped.forEach((k, n) -> System.out.println("HEAVY   " + k + ": " + n[0] + " entities, " + n[1] + " things"));
     }
