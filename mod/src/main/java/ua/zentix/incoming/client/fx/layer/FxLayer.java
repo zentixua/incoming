@@ -74,8 +74,8 @@ public final class FxLayer {
      * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
      */
     private static int rehearsed;
-    /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, WATER_PASS = 5, RINGS_PASS = 6, PASSES = 7;
+    /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, PASSES = 7;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -115,7 +115,7 @@ public final class FxLayer {
             Incoming.LOG.error("Source probe shader failed to load: glare of hidden distant fire is not dimmed", ex);
         }
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), s -> RingPass.shader = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), RingPass::loaded);
         } catch (IOException ex) {
             RingPass.shader = null;
             Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
@@ -316,6 +316,8 @@ public final class FxLayer {
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         RingPass.Frame rings = NukeRings.frame(level, view.camera(), view.partial());
+        // its noise may still be in the making: this pass waits for it
+        if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
         lastQuads = QUADS.size();
         if (QUADS.size() == 0 && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {

@@ -14,10 +14,11 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 public final class NukeRings {
     private NukeRings() {}
 
-    private static final RingPass.Frame FRAME = new RingPass.Frame(CondensationRings.TEXELS, CondensationRings.ROWS * NukeBall.BALLS);
+    private static final RingPass.Frame FRAME = new RingPass.Frame();
     private static final NukePall.Sky SKY = new NukePall.Sky();
     private static final double[] BALL = new double[4], CENTRE = new double[3], BEAM = new double[3];
     private static final Vector4f COLUMN = new Vector4f();
+    private static final java.util.List<ClientNuclear.Active> NEAR = new java.util.ArrayList<>();
     /** Off only for a measurement as a pair (the dev client's and the sandbox's {@code diag rings=0}). */
     public static boolean enabled = true;
 
@@ -34,47 +35,44 @@ public final class NukeRings {
     @Nullable
     public static RingPass.Frame frame(ClientLevel level, Vec3 eye, float partial) {
         if (ClientNuclear.isEmpty() || !enabled) return null;
+        long began = System.nanoTime();
         RingPass.Frame f = FRAME;
-        f.rows = 0;
+        f.clear();
+        NEAR.clear();
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) { CondensationRings r = a.rings(); if (r != null && r.on(a.seconds(partial))) NEAR.add(a); }
+        if (NEAR.isEmpty()) return null;
+        if (NEAR.size() > 1) NEAR.sort(java.util.Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));
         double top = 0;
         // the farthest of the nearest first: what comes later is laid over it
-        for (int column = 0, n = NukeBall.BALLS - 1; n >= 0; n--) {
-            ClientNuclear.Active a = nearest(eye, partial, n);
-            if (a == null) continue;
-            double t = a.seconds(partial);
-            int rows = a.rings().write(t, eye, column, f.table, f.rows);
-            for (int i = 0; i < rows; i++) top = Math.max(top, f.table[(f.rows + i) * CondensationRings.TEXELS * 4 + 1]);
+        for (int column = 0, n = Math.min(NEAR.size(), NukeBall.BALLS) - 1; n >= 0; n--, column++) {
+            ClientNuclear.Active a = NEAR.get(n);
+            int rows = a.rings().write(a.seconds(partial), eye, column, f.table, 1 + f.rows);
+            for (int i = 0; i < rows; i++) top = Math.max(top, f.table[(1 + f.rows + i) * CondensationRings.TEXELS * 4 + 1]);
             f.rows += rows;
-            f.balls.setColumn(column, COLUMN.zero()); f.light.setColumn(column, COLUMN);
-            int mine = column++;
             MushroomModel.Shape s = NukeBall.shape(a, partial);
             if (s == null) continue;
             // presentation: the mist is lit by the fire that is seen in the cloud, not by its dark skin, whose light is gone at 6 s of 15 kt while the cap still glows
             double kelvin = NukeBall.fire(s, a.d.yieldKt(), a.d.surface());
             BlackBody.light(kelvin, BALL);
             NukeBall.centre(a, s, CENTRE);
-            f.balls.setColumn(mine, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) a.d.blocks(s.capR())));
-            f.light.setColumn(mine, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) shown(kelvin)));
+            f.put(RingPass.BALL + column, CENTRE[0] - eye.x, CENTRE[1] - eye.y, CENTRE[2] - eye.z, a.d.blocks(s.capR()));
+            f.put(RingPass.LIGHT + column, BALL[0], BALL[1], BALL[2], shown(kelvin));
         }
+        NEAR.clear();
         if (f.rows == 0) return null;
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
-        NukeBall.air(ClientNuclear.detonations().getFirst().d, eye, range, f.air);
+        NukeBall.air(ClientNuclear.detonations().getFirst().d, eye, range, COLUMN);
+        f.put(RingPass.AIR, COLUMN.x, COLUMN.y, COLUMN.z, COLUMN.w);
         NukePall.sky(level, eye, partial, SKY);
-        f.sun.set(SKY.sx, SKY.sy, 0); f.skyLight.set(SKY.sky[0], SKY.sky[1], SKY.sky[2]);
         // the sun at a low angle is brighter up there than at the eye: at the height of the highest ring, for all of them
-        SKY.sunAt(SKY.eyeUp + top, BEAM); f.sunLight.set(BEAM[0], BEAM[1], BEAM[2]);
+        SKY.sunAt(SKY.eyeUp + top, BEAM);
+        f.put(RingPass.SUN, SKY.sx, SKY.sy, 0, 0); f.put(RingPass.SUN_LIGHT, BEAM[0], BEAM[1], BEAM[2], 0); f.put(RingPass.SKY_LIGHT, SKY.sky[0], SKY.sky[1], SKY.sky[2], 0);
         float[] fog = FxLayer.fogColor();
         float day = (float) PallLight.display(NukeLight.daylight());
-        f.airSky.set(SKY.shown[0] * day, SKY.shown[1] * day, SKY.shown[2] * day);
-        f.airFog.set(fog[0] * day, fog[1] * day, fog[2] * day, net.minecraft.client.Minecraft.getInstance().gameRenderer.getRenderDistance());
-        f.exposure = SKY.exposure; f.bodyExposure = (float) NukeLight.bodyExposure();
+        f.put(RingPass.AIR_SKY, SKY.shown[0] * day, SKY.shown[1] * day, SKY.shown[2] * day, 0);
+        f.put(RingPass.AIR_FOG, fog[0] * day, fog[1] * day, fog[2] * day, net.minecraft.client.Minecraft.getInstance().gameRenderer.getRenderDistance());
+        f.put(RingPass.EXPOSURE, SKY.exposure, NukeLight.bodyExposure(), 0, 0);
+        f.nanos = System.nanoTime() - began;
         return f;
-    }
-
-    /** The {@code n}-th nearest detonation with mist now, null: there are fewer. */
-    @Nullable
-    private static ClientNuclear.Active nearest(Vec3 eye, float partial, int n) {
-        return ClientNuclear.detonations().stream().filter(a -> a.rings().on(a.seconds(partial)))
-                .sorted(java.util.Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye))).skip(n).findFirst().orElse(null);
     }
 }

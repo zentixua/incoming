@@ -136,6 +136,14 @@ public final class CondensationRings {
 
     public CondensationRings(Detonation d, double sea) { this(d, sea, humidity(d)); }
 
+    /** Made by a worker: thousands of the wave's pressures, some milliseconds, fifty in cold code. */
+    static java.util.concurrent.CompletableFuture<CondensationRings> making(Detonation d, double sea) {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> new CondensationRings(d, sea), net.minecraft.Util.backgroundExecutor()).exceptionally(e -> {
+            ua.zentix.incoming.Incoming.LOG.error("Condensation rings of detonation {} not made", d.id(), e);
+            return null;
+        });
+    }
+
     CondensationRings(Detonation d, double sea, double humidity) {
         this.d = d; this.humidity = humidity;
         hob = Math.max(0, d.hobMetres()); ys = Math.cbrt(d.yieldKt() / 15); ball = FireballModel.maxRadius(d.yieldKt(), d.surface());
@@ -247,7 +255,13 @@ public final class CondensationRings {
         out[at + 8] = (float) Mth.frac(k * .754877 + d.id() * .37); out[at + 9] = (float) Mth.frac(k * .569840 + d.id() * .61);
         // patches of the noise outward: as large as the burst's own size makes its eddies, and no finer than its sheet is thick
         out[at + 10] = (float) (1 / d.blocks(Math.max(2600 * ys, 40 * half))); out[at + 11] = (float) (d.groundY() - eye.y);
-        out[at + 12] = (float) uneven(t); out[at + 13] = out[at + 14] = out[at + 15] = 0;
+        // where there is mist at all: the picture looks nowhere else. One node more on each side, for it is read between nodes, and inward by the bend of the rim (ringBent)
+        int first = 0, end = NODES - 1;
+        while (sigma[first] <= 0) first++;
+        while (sigma[end] <= 0) end--;
+        double step = d.blocks(m.reach) / (NODES - 1);
+        out[at + 12] = (float) uneven(t); out[at + 13] = (float) (Math.min(end + 1, NODES - 1) * step);
+        out[at + 14] = l == null ? 0 : (float) (Math.max(first - 1, 0) * step / BENT); out[at + 15] = 0;
         int nodes = at + 4 * HEAD;
         if (l == null) {
             dome(m, out, nodes);
@@ -267,6 +281,9 @@ public final class CondensationRings {
      * part (est.), at the pace of the burst's size.
      */
     double uneven(double t) { return BlastWall.smooth(2.8, 5.2, t / ys); }
+
+    /** Most of {@code ringBent}. */
+    static final double BENT = 1.23;
 
     /** (est.) A sheet sways up and down by so many of its half-thicknesses: seen from the side it is strokes, not a line. */
     private static final double SWAY = 1.1;

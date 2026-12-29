@@ -49,7 +49,7 @@ public final class ClientNuclear {
         public final boolean live;
         /** The blast wave: its shock front ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
-        private @org.jetbrains.annotations.Nullable CondensationRings rings;
+        private final java.util.concurrent.CompletableFuture<CondensationRings> rings;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
         final BurstWater water;
         /**
@@ -109,7 +109,7 @@ public final class ClientNuclear {
                 this.clock = new AgeClock(start, live);
             }
             this.wall = known == null ? new BlastWall(d) : known.wall;
-            this.rings = known == null ? null : known.rings;
+            this.rings = known == null ? CondensationRings.making(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : known.rings;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
             this.pall.clock(this::clockTicksAt);
@@ -122,8 +122,8 @@ public final class ClientNuclear {
             this.felt = known == null ? new NukeMoment.Felt() : known.felt;
         }
 
-        /** The mist its wave leaves in moist air. */
-        CondensationRings rings() { return rings == null ? rings = new CondensationRings(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : rings; }
+        /** The mist its wave leaves in moist air; null: still being made. It is asked for as the burst is told and the first ring is born a second later. */
+        @org.jetbrains.annotations.Nullable CondensationRings rings() { return rings.getNow(null); }
 
         /** Water lies under the burst, as far as this client can tell. */
         public boolean overWater() { return water.under() > .5; }

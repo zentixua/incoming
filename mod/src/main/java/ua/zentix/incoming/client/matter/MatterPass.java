@@ -77,16 +77,19 @@ public final class MatterPass {
     }
 
     /** The matter in front of a depth to the layer's quads ({@code matter_front.glsl}); call before the program draws. */
-    public static void bindFront(ShaderInstance s) {
+    public static void bindFront(ShaderInstance s) { bindFront(s, Empty3D.texture(), 0); }
+
+    /** With {@code front} and {@code picture} bound where the frame has no matter. */
+    public static void bindFront(ShaderInstance s, int front, int picture) {
         Matter.Seen seen = MatterGame.MATTER.seen(view);
         s.safeGetUniform("MatterFrontOn").set(seen != null ? seen.shown() : 0f);
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + FRONT_UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : Empty3D.texture());
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, seen != null ? seen.front() : front);
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + SEEN_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.picture() : 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.picture() : picture);
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + OTHERS_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.others() : 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, seen != null ? seen.others() : picture);
         GlStateManager._activeTexture(unit);
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         ProgramManager.glUseProgram(s.getId());

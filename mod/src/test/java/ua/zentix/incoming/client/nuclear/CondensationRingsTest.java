@@ -268,6 +268,34 @@ class CondensationRingsTest {
         assertTrue(seen > 40, "rings looked at: " + seen);
     }
 
+    /** The picture is drawn only in a rectangle of the screen: from anywhere all the mist there is, by the table's own reach of it, lies inside. And two bursts never ask for more rows than the table has. */
+    @Test
+    void theRectangleHoldsTheMist() {
+        java.util.Random random = new java.util.Random(5);
+        RingPass.Frame f = new RingPass.Frame();
+        int inside = 0, cut = 0;
+        for (int n = 0; n < 60; n++) {
+            Vec3 eye = new Vec3(random.nextDouble(-4000, 4000), random.nextDouble(64, 900), random.nextDouble(-4000, 4000));
+            f.clear();
+            for (int b = 0; b < 2; b++) f.rows += of(15, 500, n * DAY, b == 0 ? CLEAR : RAIN).write(random.nextDouble(1, 9), eye, b, f.table, 1 + f.rows);
+            org.joml.Matrix4f forth = new org.joml.Matrix4f().perspective(1.2f, 16 / 9f, .05f, 1e5f)
+                    .lookAlong((float) (-eye.x + random.nextDouble(-2000, 2000)), (float) (300 - eye.y), (float) (-eye.z + random.nextDouble(-2000, 2000)), 0, 1, 0);
+            float[] area = RingPass.bounds(f, forth);
+            if (area[2] - area[0] < 1.9 || area[3] - area[1] < 1.9) cut++;
+            for (int row = 1; row <= f.rows; row++) for (int k = 0; k < 400; k++) {
+                int at = row * CondensationRings.TEXELS * 4;
+                boolean dome = f.table[at + 3] > 1.5;
+                double turn = random.nextDouble(2 * Math.PI), up = dome ? random.nextDouble(-1, 1) : 0, r = f.table[at + 13] * (dome ? Math.sqrt(1 - up * up) : random.nextDouble());
+                double y = dome ? up * f.table[at + 13] : random.nextDouble(-1, 1) * (2.4 * f.table[at + 4] + f.table[at + 5]);
+                org.joml.Vector4f p = forth.transform(new org.joml.Vector4f((float) (f.table[at] + r * Math.cos(turn)), (float) (f.table[at + 1] + y), (float) (f.table[at + 2] + r * Math.sin(turn)), 1));
+                if (p.w <= 0 || Math.abs(p.x) > p.w || Math.abs(p.y) > p.w) continue;
+                inside++;
+                assertTrue(p.x / p.w >= area[0] - 1e-3 && p.x / p.w <= area[2] + 1e-3 && p.y / p.w >= area[1] - 1e-3 && p.y / p.w <= area[3] + 1e-3, "mist outside the rectangle, view " + n + ", row " + row);
+            }
+        }
+        assertTrue(inside > 1000 && cut > 5, "points seen " + inside + ", views with a smaller rectangle " + cut);
+    }
+
     private static double read(float[] noise, double u, double v) {
         double x = u * RingPass.NOISE - .5, y = v * RingPass.NOISE - .5;
         int i = (int) Math.floor(x), j = (int) Math.floor(y), n = RingPass.NOISE;
