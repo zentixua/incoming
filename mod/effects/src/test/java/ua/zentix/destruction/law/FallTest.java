@@ -218,6 +218,17 @@ class FallTest {
         }
     }
 
+    /** Glass walls did hold a wide roof, whatever single post stands beside: with all of them gone it comes down. */
+    @Test
+    void aWideRoofOnGlassGoesWithItsGlass() {
+        for (Stuff of : new Stuff[]{Stuffs.BRICK, Stuffs.BOARDS}) {
+            Town t = new Town().box(0, 0, 0, 30, 4, 30, Stuffs.GLASS).box(1, 0, 1, 29, 4, 29, Stuff.AIR).box(0, 5, 0, 30, 5, 30, of).box(0, 0, 0, 0, 4, 0, of);
+            Removals glass = new Removals();
+            for (int x = 0; x < 31; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 31; z++) if (t.at(x, y, z) == Stuffs.GLASS) glass.add(x, y, z, 0, 0, 0, false, false);
+            assertTrue(go("roof of " + of.name() + " on glass and a post", t, glass).fell.size() > 900);
+        }
+    }
+
     @Tag("manual")
     @Test
     void aWiderHoleTakesMore() {
