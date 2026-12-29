@@ -1316,6 +1316,18 @@ public final class S2C {
     }
 
     /**
+     * None of the land a detonation's flash burnt where players look is still to come, and with {@code all} none they hold; said again after more has gone out.
+     * The client shows what has come together ({@code client/FlashSections}).
+     */
+    public record FlashDone(int detonation, boolean all) implements CustomPacketPayload {
+        public static final Type<FlashDone> TYPE = new Type<>(Incoming.id("flash_done"));
+        public static final StreamCodec<ByteBuf, FlashDone> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FlashDone::detonation, ByteBufCodecs.BOOL, FlashDone::all, FlashDone::new);
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /**
      * A chunk as the wave of a strike will leave it, with light ({@code compat/LodSections}), before the wave is there: the client builds its picture ahead.
      *
      * @param of    whose wave

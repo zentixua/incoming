@@ -523,12 +523,16 @@ public final class RuinPlan {
         return cells.length;
     }
 
+    /** The chunk's flash layer, planned in flight from the same window ({@link RuinContext#submit}); null: it is planned at the burst ({@link FlashScorch}). */
+    @Nullable
+    RuinPlan layer;
+
     /** Approximate plan memory, bytes (for log). */
     public long bytes() {
         if (this == EMPTY) return 0;
         return 64 + 12L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * states.length + 4L * fires.length + 4L * heights.length
                 + 8L * lightAt.length + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
-                + (flash == null ? 0 : 4L * flash.length);
+                + (flash == null ? 0 : 4L * flash.length) + (layer == null ? 0 : layer.bytes());
     }
 
     private static int section(int cell) {
@@ -953,7 +957,7 @@ public final class RuinPlan {
             for (ServerPlayer p : w.players) p.connection.chunkSender.markChunkPendingToSend(chunk);
         }
         // after the block entities: the whole chunk carries them too
-        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed);
+        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0);
         // Distant Horizons LOD: ruins with wave, not next chunk save
         long dh = System.nanoTime();
         if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);

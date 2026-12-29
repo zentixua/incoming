@@ -684,15 +684,15 @@ final class RuinContext {
     /**
      * Submit plan to background threads (server thread; chunk plus radius-{@link RuinPlanner#REACH} square fully
      * loaded): snapshot now, fractures/collapse/completion background. false too many tasks
-     * ({@link RuinWorkers#admit}), retry later.
+     * ({@link RuinWorkers#admit}), retry later. For the preparation in flight: from the same window it makes the flash layer too ({@link RuinPlan#layer}).
      */
     boolean submit(ServerLevel level, LevelChunk chunk) {
-        return submit(level, chunk, RuinWorkers.Priority.NEAR);
+        return submit(level, chunk.getPos(), System.identityHashCode(chunk), RuinWorkers.Priority.NEAR, true);
     }
 
     /** Same at ruin-pool {@code priority}. */
     boolean submit(ServerLevel level, LevelChunk chunk, RuinWorkers.Priority priority) {
-        return submit(level, chunk.getPos(), System.identityHashCode(chunk), priority);
+        return submit(level, chunk.getPos(), System.identityHashCode(chunk), priority, false);
     }
 
     /**
@@ -701,10 +701,10 @@ final class RuinContext {
      * lowest pool priority.
      */
     boolean submitDisk(ServerLevel level, ChunkPos pos) {
-        return submit(level, pos, 0, RuinWorkers.Priority.FAR);
+        return submit(level, pos, 0, RuinWorkers.Priority.FAR, false);
     }
 
-    private boolean submit(ServerLevel level, ChunkPos pos, int chunkId, RuinWorkers.Priority priority) {
+    private boolean submit(ServerLevel level, ChunkPos pos, int chunkId, RuinWorkers.Priority priority, boolean layer) {
         long key = pos.toLong();
         if (tasks.containsKey(key)) return true;
         // running and ready-uncollected tasks bounded: ready plan retains memory. Player-visible tasks use only
@@ -724,6 +724,7 @@ final class RuinContext {
             RuinWorkers.checkStop();
             RuinPlan plan = RuinPlanner.finish(g, c);
             RuinCost.plan(band, System.nanoTime() - t1, t2 - t1, plan);
+            if (layer && plan != RuinPlan.EMPTY) plan.layer = RuinPlanner.flash(g);
             return plan;
         }, priority), chunkId, level.getGameTime(), priority));
         pendingWindows.remove(key);

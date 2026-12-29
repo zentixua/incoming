@@ -142,6 +142,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> FlashSections.light());
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
         NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
         ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
@@ -411,6 +412,7 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        FlashSections.reset();
         ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
@@ -597,6 +599,12 @@ public final class IncomingClient {
             int strike = p.strikeId() < 0 ? S2C.RuinAhead.sudden(p.detonation().id()) : p.strikeId();
             RuinsAhead.burst(strike, p.detonation());
             WaveFalls.burst(strike, p.detonation());
+            FlashSections.burst(p.detonation());
+        }
+
+        @Override
+        public void flashDone(S2C.FlashDone p) {
+            FlashSections.done(p.detonation(), p.all());
         }
 
         @Override

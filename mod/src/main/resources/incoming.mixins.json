@@ -17,6 +17,9 @@
     "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
     "client.EyeShieldPoseMixin",
+    "client.FlashRebuildMixin",
+    "client.FlashSectionMixin",
+    "client.FlashSectionsMixin",
     "client.FrightPoseMixin",
     "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",
@@ -24,6 +27,7 @@
     "level.ClientBlockChangeMixin",
     "sodium.ClonedChunkSectionMixin",
     "sodium.BuiltSectionInfoAccess",
+    "sodium.FlashSectionsMixin",
     "sodium.RenderSectionManagerMixin",
     "voxy.AsyncNodeManagerMixin",
     "xaero.BlockTextureColorLockMixin"

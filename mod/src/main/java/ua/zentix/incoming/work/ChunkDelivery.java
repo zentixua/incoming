@@ -97,6 +97,11 @@ public final class ChunkDelivery {
      * so a late clump of fences spreads over a few ticks instead of reaching the client in one.
      */
     public static final int LATE_PER_TICK = 2 * PER_TICK;
+    /**
+     * Whole chunks per viewer and tick with a flash's marks ({@link #flash}): the picture is white for some ten ticks, and at {@link #PER_TICK} the land round the
+     * player went on turning brown in squares long after. Four times the budget for the few ticks the view takes.
+     */
+    public static final int FLASH_PER_TICK = 4 * PER_TICK;
     /** Ticks a ready chunk that no viewer looks at may wait: 2 s, the ruins' acceptance out of view (nuclear-world.md). */
     public static final int UNSEEN_LIMIT = 40;
     /** Chunks whose centre is nearer than this to a viewer, blocks, never wait for a look: one walks into them. */
@@ -120,6 +125,8 @@ public final class ChunkDelivery {
     private final Map<UUID, Debt> owed = new HashMap<>();
     /** What was owed to players who left the server: their far pictures still show it as it was ({@link #settleAway}). */
     private final Map<UUID, LongLinkedOpenHashSet> away = new HashMap<>();
+    /** Chunks each viewer has had since the last tick's sending ({@link #sendFlash}). */
+    private Object2IntOpenHashMap<ServerPlayer> early = new Object2IntOpenHashMap<>();
     /** Lines that carry chunks of this tick. */
     private final Map<ServerPlayer, ChunkLine> using = new HashMap<>();
 
@@ -152,6 +159,8 @@ public final class ChunkDelivery {
         private boolean holding = true;
         /** Game time at which it was last found out of its viewers' sight. */
         private long unseen = Long.MIN_VALUE;
+        /** Burnt by a flash still in the picture. */
+        private boolean flash;
 
         private PendingWhole(LevelChunk chunk, long firstWrite) {
             this.chunk = chunk;
@@ -209,12 +218,18 @@ public final class ChunkDelivery {
      * are already written and queued). Only the latest revision can serialize the live chunk.
      */
     public static void wholeAfterLight(ServerLevel level, LevelChunk chunk, int positions) {
+        wholeAfterLight(level, chunk, positions, true);
+    }
+
+    /** @param relit the write changes the chunk's light; one that does not, with nothing else pending, has no light to wait for */
+    public static void wholeAfterLight(ServerLevel level, LevelChunk chunk, int positions, boolean relit) {
         ChunkPos pos = chunk.getPos();
         long key = pos.toLong();
         ChunkDelivery world = get(level);
         PendingWhole pending = world.wholeWaiting.get(key);
         long written = level.getGameTime();
-        if (pending == null || pending.chunk != chunk) {
+        boolean alone = pending == null || pending.chunk != chunk;
+        if (alone) {
             pending = new PendingWhole(chunk, written);
             world.wholeWaiting.put(key, pending);
         }
@@ -226,9 +241,25 @@ public final class ChunkDelivery {
         pending.positions += positions;
         long revision = ++world.wholeRevision;
         pending.revision = revision;
+        if (alone && !relit) {
+            fenced(level, pos, revision);
+            return;
+        }
         var main = level.getChunkSource().chunkMap.mainThreadExecutor;
         level.getChunkSource().getLightEngine().waitForPendingTasks(pos.x, pos.z)
                 .thenRunAsync(() -> fenced(level, pos, revision), main::tell);
+    }
+
+    /** The chunk just written carries the marks of a flash: it goes while the picture is white ({@link #FLASH_PER_TICK}). false: it does not go whole. */
+    public static boolean flash(ServerLevel level, long chunk) {
+        PendingWhole pending = get(level).wholeWaiting.get(chunk);
+        if (pending != null) pending.flash = true;
+        return pending != null;
+    }
+
+    /** Whether the chunk is still to go whole to its viewers. */
+    public static boolean waits(ServerLevel level, long chunk) {
+        return get(level).wholeWaiting.containsKey(chunk);
     }
 
     /** The fence of {@code revision} completed (server thread): the latest revision joins the send queue. */
@@ -248,11 +279,24 @@ public final class ChunkDelivery {
      */
     private void sendReady(ServerLevel level) {
         if (!away.isEmpty()) settleAway(level);
+        Object2IntOpenHashMap<ServerPlayer> spent = early;
+        early = new Object2IntOpenHashMap<>();
         if (ready.isEmpty() && owed.isEmpty()) return;
-        Object2IntOpenHashMap<ServerPlayer> spent = new Object2IntOpenHashMap<>();
         sendOwed(level, spent);
-        sendReady(level, spent, false);
-        sendReady(level, spent, true);
+        sendReady(level, spent, false, false);
+        sendReady(level, spent, true, false);
+        endLines();
+    }
+
+    /** Sends what a flash has just burnt in sight at once, out of the next tick's share: a tick is a tenth of the time the picture is white. */
+    public static void sendFlash(ServerLevel level) {
+        ChunkDelivery world = get(level);
+        if (world.ready.isEmpty()) return;
+        world.sendReady(level, world.early, false, true);
+        world.endLines();
+    }
+
+    private void endLines() {
         using.forEach((p, line) -> line.end(p));
         using.clear();
     }
@@ -343,8 +387,8 @@ public final class ChunkDelivery {
         return line == null || using.containsKey(p) || line.free();
     }
 
-    /** Those in view and, {@code behind}, after them those out of sight. */
-    private void sendReady(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent, boolean behind) {
+    /** Those in view and, {@code behind}, after them those out of sight; {@code burnt}: only a flash's. */
+    private void sendReady(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent, boolean behind, boolean burnt) {
         long now = level.getGameTime();
         int full = 0, lateFull = 0, players = level.players().size(), unseen = 0;
         for (int n : spent.values()) {
@@ -359,13 +403,15 @@ public final class ChunkDelivery {
                 it.remove();
                 continue;
             }
+            if (burnt && !pending.flash) continue;
             // found by the first pass of this tick
             if (behind && pending.unseen != now) continue;
             long pace = now - pending.readySince;
             // what waited out of sight is no late clump until it has waited its turn as well
             boolean late = behind ? pace >= UNSEEN_LIMIT + READY_LIMIT : now - pending.firstWrite >= READY_LIMIT;
             // every player in the level used up this entry's budget: skip the lookups (in the first pass the look is still to be asked)
-            if (players > 0 && lateFull >= players || behind && players > 0 && !late && full >= players) continue;
+            boolean flash = pending.flash && !behind;
+            if (players > 0 && lateFull >= players && !flash || behind && players > 0 && !late && full >= players) continue;
             if (behind && pace < UNSEEN_LIMIT && unseen >= unseenPerTick()) continue;
             ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(r.key());
             LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(r.key()), ChunkPos.getZ(r.key()));
@@ -382,7 +428,7 @@ public final class ChunkDelivery {
                 continue;
             }
             boolean within = budget(viewers, spent, perTick);
-            if (!within && !(late && budget(viewers, spent, 2 * perTick))) continue;
+            if (!within && !(late && budget(viewers, spent, 2 * perTick)) && !(flash && budget(viewers, spent, perTick * FLASH_PER_TICK / PER_TICK))) continue;
             if (behind && pace < UNSEEN_LIMIT) unseen++;
             it.remove();
             wholeWaiting.remove(r.key());
@@ -420,6 +466,12 @@ public final class ChunkDelivery {
     /** Whole chunks out of sight that go a tick before their limit: a quarter of the budget. */
     static int unseenPerTick() {
         return Math.max(1, perTick / 4);
+    }
+
+    /** Whether one of the players who hold the chunk looks towards it or stands near it. */
+    public static boolean inSight(List<ServerPlayer> players, ChunkPos pos) {
+        for (ServerPlayer p : players) if (p.getChunkTrackingView().contains(pos) && !unseen(List.of(p), pos)) return true;
+        return false;
     }
 
     /** Whether none of the viewers looks towards the chunk or stands near it. */
