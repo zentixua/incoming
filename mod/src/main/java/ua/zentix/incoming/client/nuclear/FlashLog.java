@@ -24,7 +24,7 @@ final class FlashLog {
         begun = true;
         first = m.strength();
         distance = m.distance();
-        if (before == null || gap > SceneClock.APART) return;
+        if (before == null || gap > SceneClock.APART || before.head.written) return;
         head = before.head;
         head.more++;
     }

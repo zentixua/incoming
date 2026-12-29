@@ -15,9 +15,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.SelectMusicEvent;
 import org.jetbrains.annotations.Nullable;
@@ -29,6 +31,7 @@ import ua.zentix.incoming.client.nuclear.moment.Moment;
 import ua.zentix.incoming.client.nuclear.moment.Struck;
 import ua.zentix.incoming.client.nuclear.moment.Weights;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.AmbientLoop;
@@ -174,27 +177,31 @@ public final class FlashSounds {
 
     /** The blow itself. Among hundreds of other sounds there may be no channel for it: the least of them gives way, and it comes a frame or two later, or not at all, and then nothing rings either. */
     private static void strike(Moment m, double v) {
+        if (m.age() > Struck.BLOW_LATEST) {
+            WAITING.remove(m.id());
+            NukeMoment.unstruck(m.id());
+            NukeMoment.log(m.id()).noBlow("no channel free");
+            return;
+        }
         // felt through walls too, duller
         float volume = (float) (TRACK * v * (0.6 + 0.4 * shelter)), highs = (float) (0.15 + 0.85 * shelter);
+        int had = SHOTS.size();
         boolean begun = false;
         for (int side = 0; side < 2; side++) begun |= shot(m, side, volume, highs, FlashLaw.yields(m.age() + m.untilWave()));
         if (begun) {
             WAITING.remove(m.id());
-            NukeMoment.log(m.id()).blow(m.age(), volume);
-        } else if (m.age() <= Struck.BLOW_LATEST) {
+            if (SHOTS.size() == had) NukeMoment.log(m.id()).noBlow("muted");
+            else NukeMoment.log(m.id()).blow(m.age(), volume);
+        } else {
             WAITING.put(m.id(), v);
             room();
-        } else {
-            WAITING.remove(m.id());
-            NukeMoment.unstruck(m.id());
-            NukeMoment.log(m.id()).noBlow("no channel free");
         }
     }
 
-    /** Two channels for the blow: the faintest of the world's sounds that play once end. */
+    /** Two channels for the blow: the faintest of the world's sounds that play once end. What has ended by itself is still listed for a second and holds no channel; a stream has channels of its own. */
     private static void room() {
         SoundEngine engine = Minecraft.getInstance().getSoundManager().soundEngine;
-        engine.instanceToChannel.keySet().stream().filter(s -> !s.isLooping() && !own(s) && !(s instanceof Sky) && !WAVE.containsKey(s))
+        engine.instanceToChannel.entrySet().stream().filter(e -> !e.getValue().isStopped()).map(Map.Entry::getKey).filter(s -> !s.isLooping() && !s.getSound().shouldStream() && !own(s) && !(s instanceof Sky) && !WAVE.containsKey(s))
                 .sorted(Comparator.comparingDouble(FlashSounds::heard)).limit(2).toList().forEach(engine::stop);
     }
 
@@ -307,11 +314,16 @@ public final class FlashSounds {
         SKY.removeIf(s -> s.done(mc));
     }
 
+    /** Under the open sky the scene is the one of open ground, beside a house too: only who is inside hears it duller. */
+    private static double outdoors(Vec3 ear) {
+        return FlashLight.finds(0, Minecraft.getInstance().level.getBrightness(LightLayer.SKY, BlockPos.containing(ear)));
+    }
+
     /** How open the ear is toward the {@code ball}: walls round it, by rays. */
     private static void shelter(Vec3 ear, Vec3 ball) {
         if (look-- <= 0) {
             look = LOOK;
-            wanted = SoundFilters.pathEffects() ? SoundFilters.openRays(ear, Math.atan2(ball.z - ear.z, ball.x - ear.x)) : 1;
+            wanted = SoundFilters.pathEffects() ? Math.max(outdoors(ear), SoundFilters.openRays(ear, Math.atan2(ball.z - ear.z, ball.x - ear.x))) : 1;
         }
         shelter = Double.isNaN(shelter) ? wanted : shelter + Math.clamp(wanted - shelter, -0.05, 0.05);
     }

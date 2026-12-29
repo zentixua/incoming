@@ -29,7 +29,13 @@ public final class Struck {
         if (!silent && age <= BLOW_LATEST && (first ? now >= HEARD : now >= Math.max(LOUD, 2 * had))) ears = light;
     }
 
-    /** As if this eye had stood here since the flash: a replay opened or sought behind it, a camera put elsewhere. */
+    /** This eye was put elsewhere: what it has now is the light there, by the same law; the ears keep the blow they had. */
+    public void moved(double age, double light, boolean before) {
+        strength = 0;
+        light(age, light, before);
+    }
+
+    /** As if this eye had stood here since the flash: a replay opened or sought behind it, another camera of a replay. */
     public void stood(double light, boolean before) {
         met = true;
         strength = ears = light;

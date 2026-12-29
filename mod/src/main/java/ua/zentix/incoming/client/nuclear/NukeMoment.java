@@ -31,7 +31,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 public final class NukeMoment {
     /** What a detonation keeps of its light at this eye; a seek hands it on. */
     static final class Felt {
-        final Struck struck = new Struck();
+        Struck struck = new Struck();
         final FlashLog log = new FlashLog();
         /** When its wave met this camera, s. */
         double met = Double.NaN;
@@ -47,6 +47,8 @@ public final class NukeMoment {
     private static final double QUICKEST = 25;
     /** A camera that moved further than this in a frame, blocks, was put there. */
     private static final double CUT = 64;
+    /** An age that goes back by more than this, s, is a replay's seek. */
+    private static final double REWOUND = .2;
     /** After the wave the scene is over, s. */
     private static final double AFTER = 1;
 
@@ -139,6 +141,8 @@ public final class NukeMoment {
             double age = a.ticks(partial) / 20;
             double roll = MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale();
             boolean shown = a.live || replay;
+            // sought back into the scene: it is seen anew
+            if (replay && age < a.felt.age - REWOUND) a.felt.struck = new Struck();
             double wave = Double.NEGATIVE_INFINITY;
             if (shown) {
                 wave = a.d.arrivalTicks(at.distanceTo(a.d.burst())) / 20;
@@ -155,7 +159,10 @@ public final class NukeMoment {
                     boolean before = EyeLids.before(m) > 0;
                     // a replay opened or sought behind the flash: as if this eye had stood here since it
                     if (replay && !a.live && !a.felt.struck.met()) a.felt.struck.stood(m.strength(), before);
-                    else if (cut && age < .8 * roll) a.felt.struck.stood(lit, before);
+                    else if (cut && age < .8 * roll) {
+                        if (replay) a.felt.struck.stood(lit, before);
+                        else a.felt.struck.moved(age, lit, before);
+                    }
                     else a.felt.struck.light(age, lit, before);
                     if (scene && now == null) now = new ArrayList<>();
                     if (scene) now.add(new Moment(m.id(), age, m.strength(), a.felt.strength(), a.felt.struck.ears(), m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));

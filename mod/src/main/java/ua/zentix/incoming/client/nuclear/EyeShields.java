@@ -98,6 +98,8 @@ public final class EyeShields {
         ClientNuclear.Active first;
         /** When the movement was cut short (body's clock, ticks), and over how long, s. */
         double cutAt = Double.NaN, cutOver;
+        /** It was cut by turning from the light, not by a deed of the hands. */
+        boolean turned;
         ItemStack main = ItemStack.EMPTY, off = ItemStack.EMPTY;
         int slot, hurt;
 
@@ -147,6 +149,7 @@ public final class EyeShields {
                 look(mc, p, s);
             }
             interrupt(mc, p, s, now);
+            again(s);
             // a movement cut short stays so for the whole salvo; one whose flashes the world no longer has (/incoming clear, a respawn: their clocks stand still) ends with the cut
             if (s.left(ticks) <= 0) s.taken.removeIf(t -> !known.contains(t.of));
             if (s.taken.stream().allMatch(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST)) s.taken.clear();
@@ -222,6 +225,18 @@ public final class EyeShields {
         s.taken.add(new Taken(a, strength, from));
     }
 
+    /** A cut that has played out does not settle it: who turned away may turn back to the light, and whose hands were taken for a moment has {@link EyeShield#LATE} as one whose hands were busy at the flash. */
+    private static void again(Shield s) {
+        if (s.taken.isEmpty() || s.left(ticks) > 0) return;
+        s.taken.removeIf(t -> {
+            Meeting m = s.met.get(t.of);
+            if (m == null || !s.turned && t.of.ticks(0) / 20 > m.since + EyeShield.LATE) return false;
+            if (s.turned) m.since = Double.NaN;
+            m.answered = false;
+            return true;
+        });
+    }
+
     /** The light of {@code a} before the eyes of {@code p} now: behind a hill or a house under the open sky it is the white sky and land ({@link FlashLight#finds}). */
     private static double strength(ClientLevel level, AbstractClientPlayer p, ClientNuclear.Active a) {
         Vec3 eye = p.getEyePosition();
@@ -262,10 +277,16 @@ public final class EyeShields {
         boolean other = look(mc, p, s);
         if (s.taken.isEmpty()) return;
         s.using &= p.isUsingItem();
-        if (other || !able(p) || busy(mc, p) || p.isUsingItem() && !s.using) s.cut(ticks, EyeShield.CUT);
+        if (other || !able(p) || busy(mc, p) || p.isUsingItem() && !s.using) {
+            s.turned = false;
+            s.cut(ticks, EyeShield.CUT);
+        }
         Vec3 eye = p.getEyePosition();
         // turned from every one of them, or they were taken away by /incoming clear, where their clock stands still
-        if (s.taken.stream().allMatch(t -> !now.contains(t.of) || EyeShield.aside(angle(p, eye, t.of)) <= 0)) s.cut(ticks, EyeShield.TURNED);
+        if (s.taken.stream().allMatch(t -> !now.contains(t.of) || EyeShield.aside(angle(p, eye, t.of)) <= 0)) {
+            if (Double.isNaN(s.cutAt)) s.turned = true;
+            s.cut(ticks, EyeShield.TURNED);
+        }
     }
 
     /** Remembers what the player holds and suffers; whether it is another item or a new blow since the last tick. */
@@ -295,7 +316,9 @@ public final class EyeShields {
         LocalPlayer p = Minecraft.getInstance().player;
         Shield s = SHIELDS.isEmpty() || p == null ? null : SHIELDS.get(p.getId());
         // keys are read before this tick is counted
-        if (s != null) s.cut(ticks + 1, EyeShield.CUT);
+        if (s == null) return;
+        s.turned = false;
+        s.cut(ticks + 1, EyeShield.CUT);
     }
 
     /** The body's clock, s. */

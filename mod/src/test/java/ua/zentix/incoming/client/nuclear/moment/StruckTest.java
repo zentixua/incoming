@@ -134,4 +134,20 @@ class StruckTest {
         live.light(0, 1, true);
         assertEquals(at(2, 9, 15, live), at(2, 9, 15, s));
     }
+
+    /** Out of a mine onto the ground in one step, two seconds after the flash: light for the eyes from then on, and no ring that had no blow. */
+    @Test
+    void aCameraPutElsewhereBringsNoRing() {
+        Struck s = new Struck();
+        s.light(0, 0, true);
+        s.moved(2, 1, true);
+        assertEquals(0, s.ears(), 0);
+        assertEquals(2, s.since(), 0);
+        assertEquals(1, s.strength(), 0);
+        Struck gone = new Struck();
+        gone.light(0, 1, true);
+        gone.moved(1.5, 0, true);
+        assertEquals(0, gone.strength(), 0);
+        assertEquals(1, gone.ears(), 0);
+    }
 }
