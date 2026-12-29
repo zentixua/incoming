@@ -68,7 +68,7 @@ public final class MatterLab {
     final List<BufferedImage> sheet = new ArrayList<>();
 
     MatterLab(LabWorld world, int slots, File out) throws Exception {
-        this.world = world; this.out = out; engine = new MatterEngine(slots, world); engine.wait = true;
+        this.world = world; this.out = out; engine = new MatterEngine(slots, world); engine.wait = true; Unwritten.engine = engine;
         String text = new String(MatterLab.class.getResourceAsStream("/matter/scene.csh").readAllBytes(), StandardCharsets.UTF_8);
         int s = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER); GL20C.glShaderSource(s, text); GL20C.glCompileShader(s);
         if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(GL20C.glGetShaderInfoLog(s));
@@ -165,6 +165,7 @@ public final class MatterLab {
         long w = GLFW.glfwCreateWindow(64, 64, "matter", 0, 0); GLFW.glfwMakeContextCurrent(w); GL.createCapabilities();
         System.out.println(GL11C.glGetString(GL11C.GL_RENDERER));
         if (Boolean.getBoolean("lab.bound")) Bound.watch();
+        if (System.getProperty("lab.unwritten") != null) Unwritten.watch(System.getProperty("lab.unwritten"));
     }
 
     /** Arguments from the third on. */
