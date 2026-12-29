@@ -42,7 +42,7 @@ every frame.
 - A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
   its cell is air) and walls of one block. A way too long to walk counts as shut for a source under a roof.
 - A source is laid out as if it stood in the open; under a roof (`Release.roof`) only what its place sees gets anything, or the jets and stems of a blast in a cave are born over the rock. A wave lifts dust only from ground with
-  open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave.
+  open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave (`docs/design/matter/cave-wave.jpg`, before and after).
 
 ## Blocks (`BlockGas`)
 - A block vanilla renders as a full cube holds wholly (mud and soul sand too, whose collision is lower); else its collision
