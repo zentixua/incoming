@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeFlash;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.FlashScorch;
@@ -16,30 +17,43 @@ import java.util.List;
  * The land a nuclear flash burns is shown burnt all at once. The server sends the burnt chunks over some ticks ({@code nuclear/world/FlashScorch}) and the
  * renderer builds their sections one by one: shown as they are ready, the land turns brown in squares. So from the burst on every rebuilt section within
  * the light's reach is kept beside the one that is drawn, until the server has said that none in sight is still to come ({@link #done}) and all of it is built;
- * then all are shown in one frame. In time that is under the white of the flash; on a slow server the land changes later, but as a whole. A section whose wave
+ * then all are shown in one frame. In time that is under the white of the flash; on a slow server or line the land changes in a few steps after it, not section by
+ * section ({@link #WHITE}). A section whose wave
  * is there is not kept: ruins come with their wave.
  * <p>
  * The renderer in use keeps the sections: {@code mixin/client/FlashSection*} the game's own, {@code mixin/sodium/FlashSectionsMixin} Sodium's. Only
  * {@link #holds} may be asked off the render thread.
  */
 public final class FlashSections {
-    /** No word from the server for so long after the burst, ticks: what is kept is shown. */
+    /** So long after the burst nothing more is kept, ticks. */
     static final double MOST = 200;
+    /**
+     * Nothing waits without end for a word that is late or lost: from the end of the white on, and this long after the burst at least, ticks, what has come is shown,
+     * and what comes after it once in {@link #EVERY_NANOS}.
+     */
+    static final double WHITE = 20;
+    private static final long EVERY_NANOS = 1_000_000_000L;
+    /** The picture is this white while the flash still outshines the land ({@code NukeFlash.whiteness}: overexposed half as much again). */
+    private static final float STILL_WHITE = 1 / 3f;
     /** At most so many ns after the word: something in view may change all the time. */
     private static final long BUILD_NANOS = 1_000_000_000L;
     /** Of a frame for the light of burnt chunks ({@link #light}): ns at least, and one part in this many of the last frame. */
     private static final long LIGHT_NANOS = 4_000_000L, LIGHT_SHARE = 8;
-    /** The wave is this near, ticks: its ruins are on their way. */
-    private static final double WAVE_LEAD = 3;
+    /** Ruins are written this many ticks before their wave: with it they are shown. */
+    private static final double WAVE_LEAD = 1;
 
     /** One burst whose land is still coming. {@code front}: where its wave is, blocks from the burst; NaN: not known. */
     record Burst(int id, double x, double z, double reach, double front, boolean sight, boolean all) {
         boolean holds(double x, double z) {
             double r = Math.hypot(x - this.x, z - this.z);
-            return r <= reach + 24 && !(r <= front + 24);
+            return r <= reach + 24 && !(r <= front);
         }
     }
 
+    /** The renderer in use shows what is kept: said by its own hook, for without it, where another mod has taken its place, nothing may be kept. */
+    private static volatile boolean shown;
+    /** Sodium draws the land: the game's own hook, if it is still called, has nothing to say. */
+    public static boolean sodium;
     /** Replaced whole on the render thread, read by the builders. */
     private static volatile List<Burst> bursts = List.of();
     private static final List<Detonation> OF = new ArrayList<>();
@@ -49,7 +63,7 @@ public final class FlashSections {
     private static ClientLevel world;
     /** Frames in a row with nothing to build. */
     private static int still;
-    private static long word, last;
+    private static long word, last, showed;
 
     private FlashSections() {}
 
@@ -77,8 +91,14 @@ public final class FlashSections {
 
     /** Whether a section of chunk {@code x, z} built now waits for the others. Any thread. */
     public static boolean holds(int x, int z) {
+        if (!shown) return false;
         for (Burst b : bursts) if (b.holds((x << 4) + 8, (z << 4) + 8)) return true;
         return false;
+    }
+
+    /** The renderer's hook that shows what is kept is there. */
+    public static void shows() {
+        shown = true;
     }
 
     /** Whether anything may be kept now: a frame without a burst costs nothing. */
@@ -100,16 +120,21 @@ public final class FlashSections {
             return true;
         }
         List<Burst> now = new ArrayList<>();
+        double youngest = Double.MAX_VALUE;
         for (Burst b : bursts) {
             Detonation d = of(b.id());
             double age = ClientNuclear.age(b.id()) * 20;
             // gone from the client too: cleared by an operator
             if (d == null || Double.isNaN(age) || age > MOST) continue;
+            youngest = Math.min(youngest, age);
             now.add(new Burst(b.id(), b.x(), b.z(), b.reach(), onGround(d, d.frontRadius(age + WAVE_LEAD)), b.sight(), b.all()));
         }
         still = built && level.isLightUpdateQueueEmpty() ? still + 1 : 0;
-        boolean show = shows(now, still >= quiet || System.nanoTime() - word > BUILD_NANOS);
+        boolean white = NukeFlash.whiteness(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false)) > STILL_WHITE;
+        long time = System.nanoTime();
+        boolean show = shows(now, still >= quiet || time - word > BUILD_NANOS) || late(youngest, white, time - showed);
         if (show) {
+            showed = time;
             now.removeIf(Burst::all);
             // what comes after waits for the next word
             now.replaceAll(b -> new Burst(b.id(), b.x(), b.z(), b.reach(), b.front(), false, false));
@@ -134,8 +159,10 @@ public final class FlashSections {
 
     /** The game's own renderer, once a frame before the land is drawn. */
     public static void showKept() {
+        if (sodium) return;
+        shown = true;
         if (idle() && KEPT.isEmpty()) return;
-        KEPT.removeIf(k -> ((KeptSection.Holder) k.section).incoming$kept() != k);
+        KEPT.removeIf(KeptSection::stale);
         boolean built = true;
         for (KeptSection k : KEPT) built &= !k.building();
         boolean show = frame(built, 1);
@@ -144,7 +171,7 @@ public final class FlashSections {
             if (k.building() || !show && holds(k.section.getOrigin().getX() >> 4, k.section.getOrigin().getZ() >> 4)) continue;
             it.remove();
             k.show();
-            ((KeptSection.Holder) k.section).incoming$forget();
+            k.leave();
         }
     }
 
@@ -152,6 +179,11 @@ public final class FlashSections {
     private static double onGround(Detonation d, double front) {
         double height = d.burst().y - d.groundY();
         return front <= height ? 0 : Math.sqrt(front * front - height * height);
+    }
+
+    /** Without a word: the youngest burst is so many ticks old, the picture still {@code white} or not, and something was shown {@code since} ns ago. */
+    static boolean late(double youngest, boolean white, long since) {
+        return youngest >= WHITE && !white && since >= EVERY_NANOS;
     }
 
     /** The land in sight of every burst has come and is built. */
@@ -166,6 +198,8 @@ public final class FlashSections {
     }
 
     public static void reset() {
+        for (KeptSection k : KEPT) k.leave();
+        KEPT.clear();
         bursts = List.of();
         OF.clear();
         world = null;

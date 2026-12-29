@@ -99,7 +99,8 @@ public final class ChunkDelivery {
     public static final int LATE_PER_TICK = 2 * PER_TICK;
     /**
      * Whole chunks per viewer and tick with a flash's marks ({@link #flash}): the picture is white for some ten ticks, and at {@link #PER_TICK} the land round the
-     * player went on turning brown in squares long after. Four times the budget for the few ticks the view takes.
+     * player went on turning brown in squares long after. Four times the budget for the few ticks the view takes. Over a network no more than {@link #PER_TICK} go at
+     * once, and the next only while the line has room ({@link ChunkLine#free}): a slow one holds no more than ever.
      */
     public static final int FLASH_PER_TICK = 4 * PER_TICK;
     /** Ticks a ready chunk that no viewer looks at may wait: 2 s, the ruins' acceptance out of view (nuclear-world.md). */
@@ -288,7 +289,19 @@ public final class ChunkDelivery {
         endLines();
     }
 
-    /** Sends what a flash has just burnt in sight at once, out of the next tick's share: a tick is a tenth of the time the picture is white. */
+    /** Whether a chunk where the player looks, or stands near, still waits for room in their line. */
+    public static boolean owesInSight(ServerLevel level, ServerPlayer p) {
+        Debt debt = get(level).owed.get(p.getUUID());
+        if (debt == null) return false;
+        List<ServerPlayer> one = List.of(p);
+        for (LongIterator c = debt.chunks().iterator(); c.hasNext(); ) if (inSight(one, new ChunkPos(c.nextLong()))) return true;
+        return false;
+    }
+
+    /**
+     * Sends what a flash has just burnt in sight at once, out of the next tick's share: a tick is a tenth of the time the picture is white. Called again and again
+     * while the view is written, for who is on a line of room for a few at a time.
+     */
     public static void sendFlash(ServerLevel level) {
         ChunkDelivery world = get(level);
         if (world.ready.isEmpty()) return;
@@ -390,6 +403,7 @@ public final class ChunkDelivery {
     /** Those in view and, {@code behind}, after them those out of sight; {@code burnt}: only a flash's. */
     private void sendReady(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent, boolean behind, boolean burnt) {
         long now = level.getGameTime();
+        Object2IntOpenHashMap<ServerPlayer> slice = new Object2IntOpenHashMap<>();
         int full = 0, lateFull = 0, players = level.players().size(), unseen = 0;
         for (int n : spent.values()) {
             if (n >= perTick) full++;
@@ -428,7 +442,7 @@ public final class ChunkDelivery {
                 continue;
             }
             boolean within = budget(viewers, spent, perTick);
-            if (!within && !(late && budget(viewers, spent, 2 * perTick)) && !(flash && budget(viewers, spent, perTick * FLASH_PER_TICK / PER_TICK))) continue;
+            if (!within && !(late && budget(viewers, spent, 2 * perTick)) && !(flash && budget(viewers, spent, perTick * FLASH_PER_TICK / PER_TICK) && lines(viewers, slice))) continue;
             if (behind && pace < UNSEEN_LIMIT) unseen++;
             it.remove();
             wholeWaiting.remove(r.key());
@@ -448,6 +462,7 @@ public final class ChunkDelivery {
                 }
                 if (packet == null) packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
                 send(p, packet, line);
+                if (line != null) slice.addTo(p, 1);
                 int sent = spent.addTo(p, 1) + 1;
                 if (sent == perTick) full++;
                 if (sent == 2 * perTick) lateFull++;
@@ -489,6 +504,12 @@ public final class ChunkDelivery {
         if (away < NEAR || Math.abs(pitch) > STEEP) return false;
         double a = Math.toRadians(yaw);
         return -Math.sin(a) * dx + Math.cos(a) * dz < ASIDE * away;
+    }
+
+    /** Whether none of those on a line has had a tick's share of whole chunks at one go. */
+    private static boolean lines(List<ServerPlayer> players, Object2IntOpenHashMap<ServerPlayer> slice) {
+        for (ServerPlayer p : players) if (slice.getInt(p) >= perTick) return false;
+        return true;
     }
 
     /** Whether every viewer has had fewer than {@code limit} whole chunks this tick; one who is owed some gets this one later anyway. */

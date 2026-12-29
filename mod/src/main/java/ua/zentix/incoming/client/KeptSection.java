@@ -36,6 +36,7 @@ public final class KeptSection {
     }
 
     public final RenderSection section;
+    private final Holder holder;
     private final Map<RenderType, VertexBuffer> buffers = new HashMap<>();
     @Nullable
     private volatile CompiledSection compiled;
@@ -43,8 +44,20 @@ public final class KeptSection {
     /** Layers on their way to the card. */
     private final AtomicInteger waiting = new AtomicInteger();
 
-    public KeptSection(RenderSection section) {
+    public KeptSection(RenderSection section, Holder holder) {
         this.section = section;
+        this.holder = holder;
+    }
+
+    /** A newer build has taken its place, or the section is another one by now. */
+    public boolean stale() {
+        return holder.incoming$kept() != this;
+    }
+
+    /** Its section keeps nothing any more. */
+    public void leave() {
+        if (stale()) drop();
+        else holder.incoming$forget();
     }
 
     /**

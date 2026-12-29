@@ -40,6 +40,11 @@ public abstract class FlashSectionsMixin {
     @Unique
     private boolean incoming$over;
 
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void incoming$begin(CallbackInfo ci) {
+        FlashSections.sodium = true;
+    }
+
     @Inject(method = "submitSectionTask", at = @At("RETURN"))
     private void incoming$building(@Coerce Object collector, RenderSection section, int type, UploadResourceBudget budget, boolean blocking, CallbackInfo ci) {
         if (!FlashSections.idle() && section.getRunningJob() != null && incoming$holds(section)) incoming$building.add(section);
@@ -48,6 +53,7 @@ public abstract class FlashSectionsMixin {
     @Inject(method = "collectChunkBuildResults", at = @At("RETURN"))
     private void incoming$keep(CallbackInfoReturnable<ArrayList<BuilderTaskOutput>> ci) {
         if (incoming$over || FlashSections.idle() && incoming$kept.isEmpty()) return;
+        FlashSections.shows();
         ArrayList<BuilderTaskOutput> results = ci.getReturnValue();
         for (var it = results.iterator(); it.hasNext(); ) {
             if (!(it.next() instanceof ChunkBuildOutput built)) continue;

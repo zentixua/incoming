@@ -43,7 +43,7 @@ public abstract class FlashSectionMixin implements KeptSection.Holder {
                 || !hasAllNeighbors()
                 || !FlashSections.holds(getOrigin().getX() >> 4, getOrigin().getZ() >> 4)
                 || !(ci.getReturnValue() instanceof KeptSection.Rebuild task)) return;
-        incoming$kept = new KeptSection((SectionRenderDispatcher.RenderSection) (Object) this);
+        incoming$kept = new KeptSection((SectionRenderDispatcher.RenderSection) (Object) this, this);
         task.incoming$keep(incoming$kept);
         FlashSections.KEPT.add(incoming$kept);
     }

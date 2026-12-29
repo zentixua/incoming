@@ -114,8 +114,9 @@ public final class FlashScorch {
     private long[] written;
     /** Chunks that went whole, or go so: none of their blocks waits for the world's next tick. */
     private final java.util.BitSet whole = new java.util.BitSet();
-    /** Something has gone out since the last word; the last word was said. */
-    private boolean news, told;
+    /** By player: how many chunks had gone out at the last word to them, {@link #ALL} after the last one. */
+    private final java.util.Map<java.util.UUID, Integer> told = new java.util.HashMap<>();
+    private static final int ALL = -1;
     /** Layers submitted to background: chunk index in {@link #order} → task. In submission order. */
     private final it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<Build> building = new it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<>();
     private int applied, stale, late, gone, waiting, skipped, failures, blocks, fires, kept;
@@ -240,16 +241,26 @@ public final class FlashScorch {
     private boolean urgent(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, int count) {
         if (!write(level, ctx, scars, budget, now, clock, now + URGENT_TICKS, count)) return false;
         if (!retryReading(level, ctx, clock, now + URGENT_TICKS, count)) return false;
-        for (int i = nextUrgent; i < byDeadline.length && ends[byDeadline[i]] <= now + URGENT_TICKS; i++) {
-            int k = byDeadline[i];
-            if (k < count && !started[k] && start(level, ctx, k, clock) == BUSY) return false;
-            if (i == nextUrgent && started[k]) nextUrgent++;
+        ctx.still(true);
+        try {
+            for (int i = nextUrgent; i < byDeadline.length && ends[byDeadline[i]] <= now + URGENT_TICKS; i++) {
+                int k = byDeadline[i];
+                if (k < count && !started[k] && start(level, ctx, k, clock) == BUSY) return false;
+                if (i == nextUrgent && started[k]) nextUrgent++;
+            }
+        } finally {
+            ctx.still(false);
         }
         if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, count)) return false;
         if (!retryReading(level, ctx, clock, Long.MAX_VALUE, count)) return false;
-        while (next < count) {
-            if (!started[next] && start(level, ctx, next, clock) == BUSY) return false;
-            next++;
+        ctx.still(true);
+        try {
+            while (next < count) {
+                if (!started[next] && start(level, ctx, next, clock) == BUSY) return false;
+                next++;
+            }
+        } finally {
+            ctx.still(false);
         }
         // a pool of few threads, or of none free, has the rest: what is left of the lane goes into it before the land nobody looks at
         for (var e : building.int2ObjectEntrySet()) {
@@ -264,34 +275,40 @@ public final class FlashScorch {
     }
 
     /**
-     * Tells the viewers when none of the land they look at is still to come: their clients then show what has come together ({@code client/FlashSections}).
+     * Tells each player when none of the land they look at is still to come: their client then shows what has come together ({@code client/FlashSections}).
      * Said anew after more has gone out, for who has turned round meanwhile; the last word says that all is there. A chunk that waits for its neighbours from disk,
      * at the edge of the land, does not hold up the view. true — all told.
      */
     private boolean tell(ServerLevel level, long now) {
         if (only != null) return true;
-        boolean sight = true, all = true;
-        List<ServerPlayer> players = level.players();
+        it.unimi.dsi.fastutil.ints.IntArrayList left = new it.unimi.dsi.fastutil.ints.IntArrayList();
         for (int k = 0; k < seenCount; k++) {
             if (out.get(k)) continue;
             // at its wave the chunk is the ruins' and comes with them
-            if (ends[k] < now || started[k] && (written[k] < now || whole.get(k)) && !building.containsKey(k) && !reading.contains(k) && !ChunkDelivery.waits(level, order[k])) {
-                out.set(k);
-                news = true;
-                continue;
-            }
-            all = false;
-            if (!reading.contains(k) && ChunkDelivery.inSight(players, new ChunkPos(order[k]))) {
-                sight = false;
-                break;
-            }
+            if (ends[k] < now || started[k] && (written[k] < now || whole.get(k)) && !building.containsKey(k) && !reading.contains(k) && !ChunkDelivery.waits(level, order[k])) out.set(k);
+            else left.add(k);
         }
-        if (!sight || !news && !(all && !told)) return all;
-        news = false;
-        told = all;
-        // also to who holds none of them: a client waits for the word from the burst on
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersInDimension(level, new S2C.FlashDone(d.id(), all));
-        return all;
+        int gone = out.cardinality();
+        for (ServerPlayer p : level.players()) {
+            // also to who holds none of them: a client waits for the word from the burst on
+            Integer had = told.get(p.getUUID());
+            // what waits for a slow line comes one by one: the client shows it from time to time without a word
+            boolean all = left.isEmpty() && !ChunkDelivery.owesInSight(level, p);
+            if (had != null && (had == ALL || !all && had == gone) || looksAt(p, left) || ChunkDelivery.owesInSight(level, p)) continue;
+            told.put(p.getUUID(), all ? ALL : gone);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new S2C.FlashDone(d.id(), all));
+        }
+        return left.isEmpty();
+    }
+
+    /** Whether one of the chunks stands where the player looks. */
+    private boolean looksAt(ServerPlayer p, it.unimi.dsi.fastutil.ints.IntArrayList chunks) {
+        List<ServerPlayer> one = List.of(p);
+        for (int i = 0; i < chunks.size(); i++) {
+            int k = chunks.getInt(i);
+            if (!reading.contains(k) && ChunkDelivery.inSight(one, new ChunkPos(order[k]))) return true;
+        }
+        return false;
     }
 
     /** First unit: collect chunks ({@link #list}). false — no room this tick. */
@@ -341,6 +358,7 @@ public final class FlashScorch {
             } finally {
                 nanos += clock.end(t0, KIND);
             }
+            if (only == null && k < sightCount && i % ChunkDelivery.PER_TICK == ChunkDelivery.PER_TICK - 1) ChunkDelivery.sendFlash(level);
         }
         return true;
     }
@@ -392,7 +410,6 @@ public final class FlashScorch {
         RuinPlan foreseen = NuclearWorld.get(level).scars().planned(ctx, d, key);
         if (foreseen != null && foreseen.layer != null && !again.contains(k)) {
             building.put(k, new Build(java.util.concurrent.CompletableFuture.completedFuture(foreseen.layer)));
-            foreseen.layer = null;
             return DONE;
         }
         // snapshots and layer plans retain memory until the wave: no new ones beyond the limit or with a tight heap

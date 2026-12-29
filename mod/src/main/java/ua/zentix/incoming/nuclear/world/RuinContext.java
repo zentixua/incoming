@@ -104,11 +104,25 @@ final class RuinContext {
         }
         Applied a = applied.get(key);
         ChunkShot s = shots.getAndMoveToLast(key);
+        if (s != null && compared != null && compared.contains(key) && s.fresh()) return s;
         if (s == null || !s.current(c, a)) {
             RuinPlan flash = flashed.get(key);
             putShot(key, s = ChunkShot.take(c, a, flash));
         }
+        if (compared != null) compared.add(key);
         return s;
+    }
+
+    /** Chunks whose snapshot was compared with the world since {@link #still}; null: each use compares. */
+    @Nullable
+    private LongOpenHashSet compared;
+
+    /**
+     * Until {@code false} nothing writes to the world (server thread, windows one after another in one go): a snapshot is compared with its chunk once. A window is 25
+     * chunks and its neighbour's nearly the same ones: comparing them for each window was half of all the work of a flash layer.
+     */
+    void still(boolean on) {
+        compared = on ? new LongOpenHashSet() : null;
     }
 
     // ---------------------------------------------------------------- flash layer
