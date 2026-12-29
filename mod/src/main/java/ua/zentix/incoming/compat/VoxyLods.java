@@ -20,6 +20,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.net.LodBatchFlow;
 import ua.zentix.incoming.net.LodDiag;
 import ua.zentix.incoming.net.S2C;
@@ -75,16 +76,16 @@ public final class VoxyLods {
     /** Even with a raised Netty watermark, do not add LODs behind more than this many pending bytes. */
     static final int MAX_PENDING_BYTES = 32 * 1024;
     /**
-     * Most section bytes sent and not yet acknowledged by the client, whatever buffers lie between (Netty, kernel,
-     * proxy, line): what can wait ahead of game packets. Counted before deflating ({@link #WIRE_RATIO}): 2.5 MiB is
+     * Most bytes sent and not yet acknowledged by the client, whatever buffers lie between (Netty, kernel,
+     * proxy, line): what can wait ahead of game packets. Counted at the wire, times {@link #WIRE_RATIO}: 2.5 MiB is
      * about 275 KB on the wire, just above the 240 KB that Artem's LTE link (4.5 MB/s, 54 ms round trip) holds in
      * flight, so such a line stays full. One chunk larger than the window goes alone.
      */
     static final int WINDOW_MAX = 5 << 19;
     /**
      * Section bytes per byte on the wire for ruin chunks as sent (trimmed to what the strike changed, deflated): 9.5
-     * (341.5 MB of sections in 35.8 MB, 14 282 chunks after a 300 kt strike, Zearth rig 28.11.2026). The sizes here
-     * count sections; this turns them into line time.
+     * (341.5 MB of sections in 35.8 MB, 14 282 chunks after a 300 kt strike, Zearth rig 28.11.2026). The window's sizes are
+     * in section bytes at this ratio, whatever a chunk's own is ({@link Viewer#pump}).
      */
     static final double WIRE_RATIO = 9.5;
     /** The window never closes below this: two batches, so acknowledgements keep coming on any line. */
@@ -189,7 +190,16 @@ public final class VoxyLods {
             this(channel, transport, System::nanoTime);
         }
 
+        /** Bytes that went to the player's wire so far ({@link ChunkLine#wire}); null: no line, section bytes count as they are. */
+        @Nullable
+        private final LongSupplier wire;
+
         Viewer(@Nullable Channel channel, BiConsumer<CustomPacketPayload, PacketSendListener> transport, LongSupplier clock) {
+            this(channel, transport, clock, null);
+        }
+
+        Viewer(@Nullable Channel channel, BiConsumer<CustomPacketPayload, PacketSendListener> transport, LongSupplier clock, @Nullable LongSupplier wire) {
+            this.wire = wire;
             this.channel = channel;
             this.transport = transport;
             this.clock = clock;
@@ -199,7 +209,8 @@ public final class VoxyLods {
             Connection connection = player.connection.getConnection();
             // Straight to the Connection, which writes at once on its own event loop; the player's send wrapper only
             // adds NeoForge's channel check, already passed: the client announced Voxy with this mod's own packet.
-            return new Viewer(connection.channel(), (packet, listener) -> connection.send(new ClientboundCustomPayloadPacket(packet), listener));
+            ChunkLine line = ChunkLine.of(connection.channel());
+            return new Viewer(connection.channel(), (packet, listener) -> connection.send(new ClientboundCustomPayloadPacket(packet), listener), System::nanoTime, line == null ? null : line::wire);
         }
 
         /**
@@ -366,13 +377,15 @@ public final class VoxyLods {
                     int size = packet.sections().length;
                     stockBytes.addAndGet(-size);
                     writing = true;
+                    long before = wire == null ? 0 : wire.getAsLong();
                     try {
                         transport.accept(packet, PacketSendListener.thenRun(this::written));
                     } catch (RuntimeException | Error error) {
                         writing = false;
                         throw error;
                     }
-                    flow.chunkSent(size);
+                    // what the line carries, in section bytes of a usual chunk: burnt grass packs forty times, a ruined house five, and the grass's pace is not the line's
+                    flow.chunkSent(wire == null ? size : (int) ((wire.getAsLong() - before) * WIRE_RATIO));
                     written += size;
                     sent.incrementAndGet();
                     if (LodDiag.ON) {
@@ -426,7 +439,7 @@ public final class VoxyLods {
         }
 
         private static boolean transportWritable(@Nullable Channel channel) {
-            if (channel == null || !channel.isActive() || !channel.isWritable()) return false;
+            if (channel == null || !channel.isActive() || !channel.isWritable() || ChunkLine.owes(channel)) return false;
             long room = channel.bytesBeforeUnwritable();
             long pending = channel.config().getWriteBufferHighWaterMark() - room;
             return room >= WRITE_HEADROOM && pending <= MAX_PENDING_BYTES;

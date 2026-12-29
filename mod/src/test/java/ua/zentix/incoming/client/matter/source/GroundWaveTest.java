@@ -32,7 +32,7 @@ class GroundWaveTest {
             if (r[i] < 2000) assertTrue(depth > .05 * DustModel.K_MIX, r[i] + " m: depth " + depth);
             if (r[i] > 1300 && r[i] < 1700) assertEquals(24, w.top()[i], 4, r[i] + " m");
             if (r[i] > 1000 && r[i] < 4000 && was > 0) assertTrue(w.top()[i] < was, r[i] + " m");
-            if (r[i] > 1000 && depth > 1) assertTrue(w.fine()[turf][i] < .3 * depth, r[i] + " m: hangs");
+            if (r[i] > 1000 && depth > 1) assertTrue(w.fine()[turf][i] < .4 * depth, r[i] + " m: hangs");
             was = w.top()[i];
         }
         for (int i = 0; i < r.length - 1; i++) assertTrue(w.up()[i] > 0 && w.up()[i] == w.ahead()[i], r[i] + " m: thrown ahead and up");

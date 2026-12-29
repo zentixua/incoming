@@ -107,7 +107,7 @@ saves them to the world's settings file; the [list of rules](commands.md#world-r
 change applies to orders given after it: a wave already in the air keeps the rules it was ordered under, so switching
 the rules back on right after the wave is safe. With `world.block_damage`, `world.shatter_glass`, `world.fire`,
 `world.debris_stay`, `world.collapse` and `grid.enabled` off, conventional strikes change no block and cut no power.
-Nuclear strikes have their own rules: turn `nuclear.enabled` off for the arena.
+Nuclear strikes have their own rules: turn `nuclear.enabled` off for the arena. One command does all of it, nuclear strikes included: `incoming rule world.aftermath no_destruction`, and `full` puts it back.
 
 ```mcfunction
 # arena round: strikes hurt players but leave the map as it is

@@ -64,6 +64,7 @@ public final class LegacyMigration {
         setBool(cfg, "siren", s.earlyWarning);
         setBool(cfg, "debris_stay", s.debrisStay);
         setBool(cfg, "collapse", s.collapse);
+        s.leaves.touched(s.collapse, (v, to) -> { if (v == s.aftermath) s.aftermath.set((ua.zentix.incoming.Aftermath) to); });
         IncomingConfig.SERVER_SPEC.save();
         server.getCommandStorage().set(id, new CompoundTag());
         server.getCommandStorage().set(ResourceLocation.fromNamespaceAndPath("airstrike", "tmp"), new CompoundTag());
