@@ -732,6 +732,8 @@ public final class LifecycleGameTests {
                 while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);
                 last[0] = System.nanoTime();
                 for (AreaLoader.Area a : list) if (!regionRadii(level, "incoming_test_released", a.key()).equals(List.of(distance))) return;
+                // an earlier test's strike lets its areas go some seconds after it: they are larger than these, and would go through the queue among them
+                if (areas.size() != list.size() || areas.releasing() > 0) return;
                 level.getServer().tickRateManager().requestGameToSprint(3000);
                 for (AreaLoader.Area a : list) areas.release(level, a);
                 releasedAt[0] = tick[0];
