@@ -18,6 +18,7 @@ static F real(const char *n) {
     if (!next) {
         void *l = dlopen("libGL.so.1", RTLD_NOW | RTLD_GLOBAL); next = (F (*)(const char *)) dlsym(l, "glXGetProcAddressARB");
         const char *v = getenv("GL_RUBBISH"), *z = getenv("GL_LOSES"); on = v && *v; value = on ? strtof(v, 0) : 0; says = getenv("GL_RUBBISH_SAYS") != 0; const char *o = getenv("GL_RUBBISH_ONLY"); if (o) sscanf(o, "%d:%d", &from, &to); loses = z && !strcmp(z, "zeros");
+        fprintf(stderr, "[rubbish] stands before the driver: new memory %s, zeros %s\n", on ? v : "as it comes", loses ? "lost by a clear of some channels" : "safe");
     }
     return next(n);
 }

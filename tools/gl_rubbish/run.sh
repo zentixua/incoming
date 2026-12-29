@@ -9,10 +9,11 @@ mkdir -p "$rubbish_root/mod/build"; gcc -shared -fPIC -O1 -o "$rubbish_so" "$rub
 case "${1:-lab}" in
   game) export GL_RUBBISH=${2-1000} GL_LOSES=${3:-} JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dorg.lwjgl.opengl.libname=$rubbish_so" ;;
   lab)
-    set -euo pipefail; out=$(realpath -m "${2:-$(mktemp -d)}"); mkdir -p "$out"; cd "$rubbish_root"
+    set -euo pipefail; out=$(realpath -m "${2:-$(mktemp -d)}"); mkdir -p "$out"; rm -rf "$out"/{clean,nan,big}; cd "$rubbish_root"
     [ -n "${NOBUILD:-}" ] || (cd mod && ./gradlew --daemon -q matterLabClasspath devtestClasses strikeLabClasses)
     take() { GL_RUBBISH=$2 LAB_OPTS="-Dorg.lwjgl.opengl.libname=$rubbish_so ${3:-}" NOBUILD=1 tools/matter_lab/run.sh strike "$out/$1" weapon=shahed ground=turf end=.3 shots=.3 slots=128 states=.3 > "$out/$1.log" 2>&1 || { tail -n 5 "$out/$1.log"; exit 1; }; }
-    take clean "" & take nan nan -Dlab.unwritten=NaN & take big 1000 -Dlab.unwritten=1000 & wait
+    jobs_=(); take clean "" & jobs_+=($!); take nan nan -Dlab.unwritten=NaN & jobs_+=($!); take big 1000 -Dlab.unwritten=1000 & jobs_+=($!)
+    for j in "${jobs_[@]}"; do wait "$j" || { echo "FAILED: a run did not end ($out)"; exit 1; }; done
     bad=0; for f in "$out"/clean/*; do for r in nan big; do cmp "$f" "$out/$r/$(basename "$f")" || bad=1; done; done
     grep -h "unwritten:\|^\[rubbish\].*began" "$out"/{nan,big}.log | sort | uniq -c
     [ $bad = 0 ] && echo "nothing unwritten is read" || { echo "FAILED: something is read that nobody wrote ($out)"; exit 1; } ;;

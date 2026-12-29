@@ -108,11 +108,17 @@ public final class SeeThrough {
         // into view is looked through within PROBE frames
         if (first) {
             boolean drawn = DRAWN.seen(), surfaces = SURFACES.seen();
+            if (drawn && (surfaces || ++probe % PROBE == 0)) take(true);
+            // after what is drawn here: the pass over alpha would answer for the terrain
             DRAWN.begin();
-            if (!drawn || !surfaces && ++probe % PROBE != 0) return;
         } else {
             DRAWN.end();
+            take(false);
         }
+    }
+
+    /** The copies of one of the two stages. */
+    private static void take(boolean first) {
         boolean fabulous = Minecraft.useShaderTransparency();
         // BLEND copies at both stages, Fabulous only after translucent terrain (it lies in its own target)
         if (!fabulous && !first && !started) return;
@@ -156,8 +162,17 @@ public final class SeeThrough {
     public static void clouds(boolean before) {
         if (before) clouding = false;
         if (!wanted || broken || ShaderPack.on() || FxViews.secondary() || Minecraft.useShaderTransparency()) { CLOUDS.end(); return; }
-        if (!before) CLOUDS.end();
-        if (!before && !clouding) return;
+        if (before) {
+            if (CLOUDS.seen()) cloud(true);
+            // after what is drawn here: the pass over alpha would answer for the clouds, and with none on screen all this would never stop
+            CLOUDS.begin();
+        } else {
+            CLOUDS.end();
+            if (clouding) cloud(false);
+        }
+    }
+
+    private static void cloud(boolean before) {
         RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
         int world = main.getDepthTextureId(), colour = main.getColorTextureId(), w = main.width, h = main.height;
         if (world <= 0 || colour <= 0 || w <= 0 || h <= 0) return;
@@ -165,8 +180,6 @@ public final class SeeThrough {
         fresh = false;
         try {
             if (before) {
-                boolean drawn = CLOUDS.seen(); CLOUDS.begin();
-                if (!drawn) return;
                 // with panes on screen the opaque world is known already, and so is what they hide
                 if (!captured && !copyDepth(OPAQUE, world, w, h) || !copyColour(BEFORE, colour, w, h)) return;
                 if (!uncovered(main.frameBufferId, w, h)) return;

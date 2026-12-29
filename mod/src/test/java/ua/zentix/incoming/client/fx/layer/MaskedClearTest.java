@@ -34,7 +34,7 @@ class MaskedClearTest {
     @Test
     void noChannelIsClearedAlone() throws IOException {
         List<String> faults = new ArrayList<>(); int read = 0;
-        for (String root : new String[]{"src/main/java", "effects/src", "matter/src/main/java"}) {
+        for (String root : new String[]{"src/main/java", "effects/src", "matter/src/main/java", "fires/src/main", "explosions/src/main"}) {
             assertTrue(Files.isDirectory(Path.of(root)), root);
             try (Stream<Path> files = Files.walk(Path.of(root))) {
                 for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) { faults.addAll(faults(p.toString(), Files.readString(p))); read++; }
