@@ -6,13 +6,13 @@ import ua.zentix.base.api.sound.Propagation;
  * Game volume from sound level at the ear: one reference for engines and for world sounds with a law of their source.
  * <ul>
  * <li>A level becomes game gain by a law ({@link Law}): as a rule {@link Law#QUARTER}, a quarter of the
- * decibels between the ambience the player hears and the ceiling; a source whose sounds were built for it by
+ * decibels between the ambience the player hears and the ceiling; what flies by {@link Law#FLIGHT}; a source whose sounds were built for it by
  * {@link Law#HALF}. presentation: a mapping to speakers, not a propagation law; not physical.</li>
  * <li>Several sources summed into one voice or loop (crater fires in quarters, all engine layers) sum their real
  * power at the ear first and map once ({@link PowerMix}), as blasts do ({@code Mix}): mapped one by one, N equal
  * sources would play 10·lg N dB louder instead of the law's fraction of it.</li>
- * <li>Ceiling is {@link #CEILING_LUFS}: a near blast at 1 psi ({@code BlastMix.NEAR_LUFS}), nothing in game is
- * louder; an engine reaches it at {@link #CEILING_LEVEL} dBA. Engine and launch files are built at the ceiling
+ * <li>The scale stands on what the game itself plays ({@link #GAME_TNT_LUFS} and the others): a near blast ({@link #BLAST_LUFS})
+ * is over its TNT, a near engine over its creatures and blocks. An engine reaches its ceiling at {@link #CEILING_LEVEL} dBA. Engine and launch files are built near it
  * ({@link #MOTOR_LUFS}), so volume grows with level until then, not clipping at file loudness: with a
  * quieter file, everything louder than the file would sound the same ({@code SoundAssetsTest}).</li>
  * <li>Sound sinks into background over the final {@link Propagation#FADE} dB above it in its octave (partial masking):
@@ -29,8 +29,22 @@ public final class Loudness {
      * reference, not SPL.
      */
     public static final double ENGINE_LUFS = -19;
-    /** Game loudness ceiling, LUFS: near blast at 1 psi ({@code BlastMix.NEAR_LUFS}, checked by {@code LoudnessTest}; presentation). */
+    /**
+     * What the game itself plays, LUFS (maximum momentary) and at the speakers, measured by recording its output: the scale the mod's own
+     * loudness stands on. An explosion of TNT 5 blocks off (the file: −10), a creeper's fuse, a zombie and a blow to the player at
+     * 1–3 blocks, a cow at 3, breaking a block. Ours are 1–2 dB lower at the speakers than in the numbers of this class (a mono file before the listener).
+     */
+    public static final double GAME_TNT_LUFS = -12.6, GAME_FUSE_LUFS = -26, GAME_ZOMBIE_LUFS = -23, GAME_HURT_LUFS = -23, GAME_COW_LUFS = -28, GAME_BREAK_LUFS = -31;
+    /** Ceiling of fires and other sounds of the world, LUFS (presentation). */
     public static final double CEILING_LUFS = -13.5;
+    /**
+     * Loudness of a blast's recordings and of the ceiling their sum is mixed under, LUFS: a near blast at 1 psi
+     * ({@code BlastMix.NEAR_LUFS}, checked by {@code LoudnessTest}; presentation). The mix as a whole plays {@link #LIFT} louder.
+     */
+    public static final double BLAST_LUFS = -11;
+    /** How much louder than their files our loudest sounds play ({@link Loud}), dB and gain: with peaks under −1 dBFS at the speakers. */
+    public static final double LIFT_DB = 1.5;
+    public static final float LIFT = (float) Math.pow(10, LIFT_DB / 20);
     /**
      * Engine-loop and launch one-shot file loudness, LUFS ({@code MOTOR_LUFS} in {@code tools/build_sounds.py},
      * {@code SoundAssetsTest} measures actual files): at the ceiling so game volume does not hit file limit before it.
@@ -53,6 +67,8 @@ public final class Loudness {
      * an engine as loud as a near blast at 1 psi).
      */
     public static final double CEILING_LEVEL = 137;
+    /** Knee of {@link Law#FLIGHT}: this level, dBA (a Shahed-136 ten metres off, a cruise missile at a hundred), plays at this, LUFS (presentation). */
+    public static final double NEAR_LEVEL = 88, NEAR_LUFS = -13.5;
     /**
      * Drop of the quiet-night background under {@link #ENGINE_LUFS} in {@link Law#HALF}, dB: 20·lg 200.
      */
@@ -76,7 +92,14 @@ public final class Loudness {
          * Half the decibels, for sounds built and accepted with it: the
          * background {@link #HALF_DROP} under {@link #ENGINE_LUFS}, ceiling {@link #ENGINE_LUFS}.
          */
-        HALF(0.5, Propagation.NIGHT + HALF_DROP / 0.5, ENGINE_LUFS);
+        HALF(0.5, Propagation.NIGHT + HALF_DROP / 0.5, ENGINE_LUFS),
+        /**
+         * What flies: engines, boosters, launches. From the background to {@link #NEAR_LEVEL}, where all that a player meets in flight lies, nearly
+         * half of the decibels, as blasts have; above it, a launch at arm's length and jets overhead, the little that is left up to the ceiling. By
+         * {@link #QUARTER} a Shahed-136 passing at 50 m played at −29.5 LUFS at the speakers, under a cow at 3 m and a creeper's fuse
+         * ({@code LoudnessTest.nearEnginesStandOverTheGame}).
+         */
+        FLIGHT(BACKGROUND_LUFS, NEAR_LUFS, MOTOR_LUFS + LIFT_DB, true);
 
         /** Fraction of the level's decibels heard in game. */
         public final double slope;
@@ -85,8 +108,23 @@ public final class Loudness {
         /** Ceiling, LUFS, and the same as gain relative to {@link #ENGINE_LUFS}. */
         public final double ceilingLufs, top;
 
+        /** Above {@link #kneeLevel} dBA the slope is {@link #high}. */
+        private final double kneeLevel, high;
+
+        /** From {@code background} at night to {@code near} at {@link #NEAR_LEVEL}, from there to {@code ceiling} at {@link #CEILING_LEVEL}. */
+        Law(double background, double near, double ceiling, boolean knee) {
+            this.slope = (near - background) / (NEAR_LEVEL - Propagation.NIGHT);
+            this.ceilingLufs = ceiling;
+            this.ref = NEAR_LEVEL - (near - ENGINE_LUFS) / slope;
+            this.top = Math.pow(10, (ceiling - ENGINE_LUFS) / 20);
+            this.kneeLevel = NEAR_LEVEL;
+            this.high = (ceiling - near) / (CEILING_LEVEL - NEAR_LEVEL);
+        }
+
         /** Slope {@code slope}; {@code ceilingLevel} dBA plays at {@code ceilingLufs}. */
         Law(double slope, double ceilingLevel, double ceilingLufs) {
+            this.kneeLevel = Double.POSITIVE_INFINITY;
+            this.high = slope;
             this.slope = slope;
             this.ceilingLufs = ceilingLufs;
             this.ref = ceilingLevel - (ceilingLufs - ENGINE_LUFS) / slope;
@@ -95,7 +133,8 @@ public final class Loudness {
 
         /** Game gain of ear A-level {@code level}, relative to {@link #ENGINE_LUFS}, before masking ({@link #fade}). */
         public double map(double level) {
-            return Math.min(top, Math.pow(10, slope * (level - ref) / 20));
+            double db = slope * (Math.min(level, kneeLevel) - ref) + high * Math.max(0, level - kneeLevel);
+            return Math.min(top, Math.pow(10, db / 20));
         }
 
         /**
@@ -143,8 +182,13 @@ public final class Loudness {
         return (float) Math.min(1, gain * fileGain(fileLufs));
     }
 
-    /** Minecraft volume for {@code gain} with an engine or launch file ({@link #MOTOR_LUFS}). */
+    /** Volume of a {@link Loud} sound, 0..{@link #LIFT}, for {@code gain} with a {@code fileLufs} file. */
+    public static float loud(double gain, double fileLufs) {
+        return (float) Math.min(LIFT, gain * fileGain(fileLufs));
+    }
+
+    /** {@link #loud} for an engine or launch file ({@link #MOTOR_LUFS}). */
     public static float motor(double gain) {
-        return volume(gain, MOTOR_LUFS);
+        return loud(gain, MOTOR_LUFS);
     }
 }

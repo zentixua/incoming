@@ -23,8 +23,10 @@ Laws of other sounds, OpenAL and filters: `client-sound.md`; the recordings: `cl
 - Mix (`Mix`): game volume is half the decibels of total ear level; the ceiling applies to the sum. Mix weight grows
   above 1 psi up to eardrum-rupture onset, 5 psi (`BlastMix.loudness`, `TOP_PA`; layer and bomb-sound volumes may exceed 1 before the factor): capped at 1 psi a Grad hit at 13 m
   sounded like one at 50 m (`MixTest.nearerArrivalStandsOutOfABarrage`); uncapped, a point-blank B-2 pushes all else
-  ~40 dB down. Blasts keep this half-pressure-decibel law (`BlastMix`, `Outdoor`): at 1 psi as loud as vanilla TNT at
-  10–30 m. Perspectives of one recording add by amplitude; separate recordings (`Mix.Kind.APART`/`OWN`) by power.
+  ~40 dB down. Blasts keep this half-pressure-decibel law (`BlastMix`, `Outdoor`): at 1 psi 3 dB over vanilla TNT at
+  5 m at the speakers. Perspectives of one recording add by amplitude; separate recordings (`Mix.Kind.APART`/`OWN`) by power.
+- The mix as a whole (voices, rumble, own echoes and blows) plays `Loudness.LIFT` over its ceiling `BLAST_LUFS`; numbers inside it are before the lift. Ordinary sounds of the game
+  and other mods dip by `Ducking.WORLD` under a loud blast (`Ear.under`; not music, records, voices, nor ours), engines by `Ducking.ENGINES`.
 - One shared window gain L = min(1, 1/H), H = (Σ h_b²)^½, h_b a blast's peak held until its recordings fall under
   `Mix.FLOOR` (the strike law's background; not the loudest variant's length: `theChosenVariantEndsTheHold`); share
   Q_b = L·p_b²/(Σp²)^½, factor k_b² = L·p_b/(Σp²)^½ (`Mix.Blast.factor`). A hold to the recording's end keeps later

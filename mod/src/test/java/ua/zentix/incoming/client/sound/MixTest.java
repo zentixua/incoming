@@ -547,8 +547,8 @@ class MixTest {
         double top = momentaryMax(mixed, rate), unmixed = momentaryMax(raw, rate);
         System.out.printf("salvo: mixed %.1f LUFS, unmixed %.1f LUFS, peak %.2f, over full scale %d samples (unmixed %d)%n", top, unmixed, peak(mixed),
                 over(mixed), over(raw));
-        assertTrue(unmixed > Loudness.CEILING_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
-        assertTrue(top <= Loudness.CEILING_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.CEILING_LUFS + " LUFS: " + top);
+        assertTrue(unmixed > Loudness.BLAST_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
+        assertTrue(top <= Loudness.BLAST_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.BLAST_LUFS + " LUFS: " + top);
         // The sum also stays below full scale (RV1 run: ~20 clips per scene, thousands here without mixing).
         // A peak exceeds full scale only in the impact tick (first 50 ms), where the near perspective and chest-hit
         // peaks of one explosion coincide (both start at impact, from the first sample; a single explosion at

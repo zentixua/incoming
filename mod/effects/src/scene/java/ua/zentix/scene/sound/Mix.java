@@ -10,7 +10,7 @@ import java.util.List;
  * blast's share is its real-life power share (without Minecraft, covered by a unit test).
  * <p>
  * Each blast's volume follows pressure at the ear: half the pressure decibels, below and above 1 psi up to the
- * eardrum-rupture onset; the ceiling ({@link Loudness#CEILING_LUFS}) applies to the sum,
+ * eardrum-rupture onset; the ceiling ({@link Loudness#BLAST_LUFS}) applies to the sum,
  * so one blast from 1 psi plays at the ceiling and inside a barrage a nearer one takes a larger share. This maps to
  * speakers, not a law: outside has ~110 dB from quiet night to near blast, home speakers ~60. Speaker sounds sum by
  * power, so the sum is mapped and divided within it (mapped one by one, a Grad salvo of 40 bursts at 30 blocks plays
@@ -45,15 +45,15 @@ import java.util.List;
  * not mixed again, or the sum would depend on channel count.
  */
 public final class Mix {
-    /** Ceiling momentary-loudness mean square ({@link Loudness#CEILING_LUFS}). */
-    public static final double CEILING = Envelope.meanSquare(Loudness.CEILING_LUFS);
+    /** Ceiling momentary-loudness mean square ({@link Loudness#BLAST_LUFS}; the mix as a whole plays {@link Loudness#LIFT} louder). */
+    public static final double CEILING = Envelope.meanSquare(Loudness.BLAST_LUFS);
     /** Window release, dB per tick; engines that duck under a blast come back by the same. */
     public static final double RELEASE = 0.3;
     /** Ticks in the momentary window ({@link Envelope#WINDOW}). */
     private static final int WINDOW_TICKS = (int) Math.round(Envelope.WINDOW / Envelope.STEP);
     /**
      * A blast holds its peak in the window top until its own power falls under this, relative to the ceiling: the
-     * quiet-night background of the usual law ({@link Loudness#BACKGROUND_LUFS}, 25.5 dB under the ceiling). Lifting
+     * quiet-night background of the usual law ({@link Loudness#BACKGROUND_LUFS}, 28 dB under the ceiling). Lifting
      * the window then cannot be heard on its own tail (it stays under the background even unducked), while a tail
      * that has gone quiet stops holding later blasts down.
      */

@@ -20,10 +20,13 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   daytime shadow, octave background; audible while any octave exceeds it). Convective amplification
   (`Noise.convective`, × C⁻², 0 square to the path where flyovers are certified) in both `Hearing` (server) and
   `Emission` (client), not for the ICBM.
+- The scale stands on what the game itself plays, measured at its output (`Loudness.GAME_*`; vanilla TNT's files stand at −10 LUFS, a zombie at 3 m plays −23): before
+  that was measured a near blast played 3 dB under vanilla TNT and a Shahed at 50 m under a cow. A new sound is compared with those numbers first.
+- `Loudness.Law.FLIGHT` (engines, boosters, launches, SAM): the background as below, `NEAR_LEVEL` 88 dBA at `NEAR_LUFS`, the rest of the way to `CEILING_LEVEL` in the last 1.5 dB
+  (`LoudnessTest.nearEnginesStandOverTheGame`). The other laws are for the world's sounds and the nuke.
 - `Loudness.Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
-  (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (near explosion
-  from 1 psi); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). A steeper law left a Shahed-136 or cruise missile at 80 m at
-  the ambience, under a creeper's fuse at 3 m (`LoudnessTest.passingEnginesPlayOverTheAmbience`). The nuke
+  (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (fires, sirens,
+  the grid, landings); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). The nuke
   keeps `Loudness.Law.HALF` (half the decibels, ceiling at reference; chosen in `EngineSound.law`, `Sources.Source.law`;
   `LoudnessTest.nuclearLawKeepsItsNumbers`).
 - Engine layers sum their real ear power and map once (`ClientSounds.mix`, `PowerMix`); recording share is power;
@@ -96,13 +99,15 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   so SPR's model would make distant hits near. Our direct filter (`Muffled`) replaces SPR's (`SoundFilters.direct`,
   `SoundFiltersTest`); `AL_AIR_ABSORPTION_FACTOR`, which SPR sets on every sound, resets to 0 (`ownPath`), else highs are
   cut twice; `update_moving_sounds` reapplies SPR every few ticks, and `SoundFilters.loops` in `ClientTickEvent.Post`
-  restores ours (`SoundFilters.OWN`). Rate 0 for every `incoming:` and `zentix_effects:` sound in its `sound_rates.properties` (README; no `*`)
-  removes its reflections over our echo. Other sounds stay SPR's: our deafness/pall multiplies its filter
+  restores ours (`SoundFilters.OWN`). Its reflections over our echo are off by its own rate 0, which `SoundPhysicsRates`
+  puts into its table for every sound of our namespaces (a list kept in a pack fell behind by 25 of 75). Other sounds stay SPR's: our deafness/pall multiplies its filter
   (`SoundFilters.Spr`: a source has one direct filter and the pall muffles for minutes), read from `SoundPhysics.directFilter0` by reflection at `PlaySoundSourceEvent` (same task as
   `play()`); other loops keep its start filter (`SPR_AT_START`).
 - Projectile openness (`Occlusion`, `SoundFilters.open` through `level.clip`, which Sable overrides, so no own traversal):
   at most `Occlusion.RAYS` rays a tick for all (`Occlusion.Budget`, in turn; openness eases to the last ray)
   (`OcclusionTest`). `ThroughLeaves` checks air and empty shape before the leaves tag.
+- Louder than the file: a `Loud` sound (`SoundEngineMixin`, `AL_MAX_GAIN`) plays up to `Loudness.LIFT`, and near its file's loudness it is wide (`AL_SOURCE_RADIUS`): OpenAL
+  gives a point source at the side whole to one ear, so its peak has no room, while the same sound in both ears has 3 dB. Without either a blast at the side stood at −1 dBTP already.
 - A layer or loop lives while it has a channel in `instanceToChannel` (`ClientSounds.playing`, `AmbientLoop.playing`),
   never `isActive`/`isStopped`: zero category volume, F3+T, device changes and exhaustion drop channels without `stop`
   while `isActive` still says playing (also `SirenSound`); master 0 only blocks new sounds. Do not start while category

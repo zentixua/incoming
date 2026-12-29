@@ -36,8 +36,12 @@ class LoudnessTest {
         Matcher m = Pattern.compile("(?m)^ROCKET_LAUNCH_LUFS = MOTOR_LUFS - ([\\d.]+)").matcher(script);
         assertTrue(m.find(), "ROCKET_LAUNCH_LUFS to build_sounds.py");
         assertEquals(Loudness.MOTOR_LUFS - Double.parseDouble(m.group(1)), EngineSound.ROCKET_LAUNCH_LUFS, 1e-9);
-        // ceiling - close-up view of the explosion with 1 psi: there is nothing louder in the game
-        assertEquals(BlastMix.NEAR_LUFS, Loudness.CEILING_LUFS, 1e-9);
+        // the ceiling of the mix: a close explosion with 1 psi
+        Matcher near = Pattern.compile("(?m)^NEAR_LUFS, MID_LUFS, FAR_LUFS, SUB_DB = (-[\\d.]+), (-[\\d.]+), (-[\\d.]+)").matcher(script);
+        assertTrue(near.find(), "NEAR_LUFS in build_sounds.py");
+        double[] views = {BlastMix.NEAR_LUFS, BlastMix.MID_LUFS, BlastMix.FAR_LUFS};
+        for (int i = 0; i < views.length; i++) assertEquals(Double.parseDouble(near.group(i + 1)), views[i], 1e-9);
+        assertEquals(BlastMix.NEAR_LUFS, Loudness.BLAST_LUFS, 1e-9);
     }
 
     private static double constant(String script, String name) {
@@ -46,7 +50,7 @@ class LoudnessTest {
         return Double.parseDouble(m.group(1));
     }
 
-    /** The motor is 4 dB louder at the ear - 4·SLOPE dB (≈ 1) louder in the game, and so on all the way to the ceiling; on the ceiling is the entire file. */
+    /** A sound of the world 4 dB louder at the ear is 4·SLOPE dB (≈ 1) louder in the game, and so on all the way to the ceiling; on the ceiling is the entire file. */
     @Test
     void motorsGrowUpToTheCeiling() {
         double prev = 0;
@@ -62,6 +66,53 @@ class LoudnessTest {
                 1e-5, "on REF - measure");
     }
 
+    /** An engine is louder in the game with every decibel at the ear, up to the ceiling: over its file by {@link Loudness#LIFT}. */
+    @Test
+    void enginesGrowUpToTheirCeiling() {
+        double prev = 0;
+        for (double level = Propagation.NIGHT; level <= Loudness.CEILING_LEVEL; level++) {
+            double v = Loudness.motor(Loudness.Law.FLIGHT.gain(level, BIG[0]));
+            assertTrue(v > prev, level + " dBA: " + v + " no louder than " + prev);
+            prev = v;
+        }
+        assertEquals(Loudness.LIFT, prev, 1e-6);
+        assertEquals(Loudness.NEAR_LUFS, Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.Law.FLIGHT.map(Loudness.NEAR_LEVEL)), 1e-9);
+    }
+
+    /** A mono file plays so much lower at the speakers when its source is before the listener, dB (measured, OpenAL Soft in stereo). */
+    private static final double AT_THE_SPEAKERS = -1.5;
+
+    private static double passing(WeaponType w, double metres) {
+        var a = w.spec().airframe();
+        double[] bands = new double[Propagation.BANDS];
+        double level = a.noise().hear(FlightPhase.CRUISE, 200, a.cruiseSpeed(), false,
+                new Propagation.Path(metres, 30, Propagation.EAR, Propagation.MEADOW, Propagation.Weather.NOON), bands);
+        return Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.Law.FLIGHT.gain(level, Propagation.margin(bands, Propagation.Weather.NOON))) + AT_THE_SPEAKERS;
+    }
+
+    /**
+     * What flies by near stands over the ordinary sounds of the game as they were measured at its output (Artem, 29.12.2026: far too quiet beside the rest of
+     * the game): at 50 m over a creeper's fuse, a zombie, a blow and a cow at arm's length, at 100 m still over the cow and the fuse. With {@link Loudness.Law#QUARTER} a
+     * Shahed-136 at 50 m played at −29.5 LUFS, under every one of them.
+     */
+    @Test
+    void nearEnginesStandOverTheGame() {
+        for (WeaponType w : List.of(WeaponType.DRONE, WeaponType.SHAHED_238, WeaponType.MISSILE, WeaponType.KH_101)) {
+            double near = passing(w, 50), far = passing(w, 100), farther = passing(w, 200);
+            assertTrue(near >= Math.max(Loudness.GAME_ZOMBIE_LUFS, Loudness.GAME_HURT_LUFS) + 1, w + " at 50 m: " + near + " LUFS");
+            assertTrue(far >= Math.max(Loudness.GAME_COW_LUFS, Loudness.GAME_FUSE_LUFS), w + " at 100 m: " + far + " LUFS");
+            assertTrue(near > far + 1.5 && far > farther + 1.5, w + ": quieter with distance " + near + ", " + far + ", " + farther);
+        }
+    }
+
+    /** A blast at the ceiling plays over the game's own TNT five blocks off, whose file stands at −10 LUFS; its files hold it ({@code SoundAssetsTest}). */
+    @Test
+    void nearBlastStandsOverTheGamesOwn() {
+        double wide = -0.5; // both ears alike ({@link Loud#WIDE}), measured
+        double blast = Loudness.BLAST_LUFS + Loudness.LIFT_DB + wide;
+        assertTrue(blast >= Loudness.GAME_TNT_LUFS + 2.5, blast + " LUFS");
+    }
+
     /**
      * The impact of the rocket accelerator ignition is louder than {@link Loudness#REF} for tens of meters around (solid propellant rocket motor according to NASA SP-8072) - that
      *  is the very case that rested on the file: in 5 m it sounds louder than in 15 m, and in 15 m it is louder than in 25 m.
@@ -71,12 +122,12 @@ class LoudnessTest {
         Noise.Rocket motor = WeaponType.MISSILE.spec().airframe().noise().motor();
         double lw = motor.power(FlightPhase.BOOST, 0);
         double v5 = launchVolume(lw, 5), v15 = launchVolume(lw, 15), v25 = launchVolume(lw, 25);
-        assertTrue(Loudness.gain(level(lw, Spectra.LAUNCH_BOOSTER, 25), BIG[0]) > 1, "in 25 m - louder than measurements");
+        assertTrue(Loudness.Law.FLIGHT.gain(level(lw, Spectra.LAUNCH_BOOSTER, 25), BIG[0]) > 1, "in 25 m - louder than measurements");
         assertTrue(v5 > v15 && v15 > v25, "in 5 m " + v5 + ", in 15 m " + v15 + ", in 25 m " + v25);
     }
 
     private static double launchVolume(double lw, double d) {
-        return Loudness.motor(Loudness.gain(level(lw, Spectra.LAUNCH_BOOSTER, d), BIG[0]));
+        return Loudness.motor(Loudness.Law.FLIGHT.gain(level(lw, Spectra.LAUNCH_BOOSTER, d), BIG[0]));
     }
 
     private static double level(double lw, Spectrum spectrum, double d) {
@@ -124,7 +175,7 @@ class LoudnessTest {
             double[] bands = new double[Propagation.BANDS];
             double level = a.noise().hear(FlightPhase.CRUISE, 200, a.cruiseSpeed(), false,
                     new Propagation.Path(80, Math.min(80, a.cruiseHeight()), Propagation.EAR, Propagation.MEADOW, Propagation.Weather.NOON), bands);
-            double lufs = Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.gain(level, Propagation.margin(bands, Propagation.Weather.NOON)));
+            double lufs = Loudness.ENGINE_LUFS + 20 * Math.log10(Loudness.Law.FLIGHT.gain(level, Propagation.margin(bands, Propagation.Weather.NOON)));
             double over = Loudness.SLOPE * (level - Propagation.DAY);
             assertTrue(over > 6, w + ": a clear margin outside");
             assertTrue(lufs - Loudness.AMBIENCE_DAY_LUFS >= over, w + " at 80 m: " + level + " dBA at the ear plays " + lufs

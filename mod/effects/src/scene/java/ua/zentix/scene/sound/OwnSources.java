@@ -223,7 +223,7 @@ public final class OwnSources {
         Voice v = new Voice(owner, anchor, after, azimuth, gain, pcm, rate, whole, 1);
         if (before) v.heard = new float[]{SoundFilters.hearing(true), SoundFilters.hearingHighs(true)};
         v.mix = mix;
-        v.applied = mix == null ? gain : (float) (gain * mix.getAsDouble());
+        v.applied = mix == null ? gain : (float) (gain * mix.getAsDouble()) * Loudness.LIFT;
         try {
             v.buffer = AL10.alGenBuffers();
             if (v.buffer == 0 || !AL10.alIsBuffer(v.buffer)) {
@@ -246,6 +246,8 @@ public final class OwnSources {
             // no distance attenuation: gain is ours (like Channel.disableAttenuation)
             AL10.alSourcei(v.source, 0xD000, AL10.AL_NONE);
             AL10.alSourcef(v.source, AL10.AL_MAX_GAIN, 16);
+            // a blow of a blast is as wide as its recordings ({@link Loud})
+            if (mix != null) SoundFilters.loud(v.source, 16, Loud.width(v.applied));
             AL10.alSourcef(v.source, AL10.AL_GAIN, v.applied);
             if (effects()) filter(v, v.heard == null ? SoundFilters.hearing(false) : v.heard[0], v.heard == null ? SoundFilters.hearingHighs(false) : v.heard[1]);
         } catch (RuntimeException | LinkageError e) {
@@ -314,7 +316,7 @@ public final class OwnSources {
                     (float) (ear.z + Math.sin(v.azimuth) * 3));
             if (efx) filter(v, v.heard == null ? deafGain : v.heard[0], v.heard == null ? deafHighs : v.heard[1]);
             if (v.mix != null) {
-                float g = (float) (v.gain * v.mix.getAsDouble());
+                float g = (float) (v.gain * v.mix.getAsDouble()) * Loudness.LIFT;
                 if (Math.abs(g - v.applied) > 0.002f * Math.max(v.gain, 1e-6f)) {
                     AL10.alSourcef(v.source, AL10.AL_GAIN, g);
                     v.applied = g;
