@@ -19,6 +19,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -52,6 +53,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.blast.BlastMod;
@@ -369,6 +371,8 @@ public final class Blasts {
         allowed(level, w, blocks);
         List<? extends Entity> bodies = w.bodies != null && kg == w.kg ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
+        if (Trace.on()) Trace.write("blast", at, kg, blast.out, "kg, kg of it in the open: %s%s, %d blocks, %d bodies; players: %s", w.cause.brief(level), w.cause.by() != null || w.x().getDirectSourceEntity() == null ? "" : " (" + w.x().getDirectSourceEntity().getType().getDescriptionId() + ")", blocks.size(), bodies.size(),
+                level.players().stream().map(p -> p.getScoreboardName() + " " + Math.round(p.getEyePosition().distanceTo(at)) + " m").collect(Collectors.joining(", ")));
         Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
         if (blast.inside instanceof Blast in) Bodies.harm(level, w.author, new Vec3(in.x, in.y, in.z), Math.cbrt(in.out / Charge.PER_POWER), in, bodies);
         // the game's own explosion has told of itself already

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
@@ -42,6 +43,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
+import ua.zentix.scene.sound.SoundTrace;
 
 /**
  * Client projectile sound. Each projectile has its own independent set of looping sounds (no shared slots or
@@ -63,6 +65,7 @@ public final class ClientSounds {
     /** Our recordings, channels and law of hearing join the scene's ear. */
     public static void init() {
         Ear.others(OTHERS);
+        SoundTrace.of(Incoming.MOD_ID);
         SoundPhysicsRates.ours(Incoming.MOD_ID);
         // engines dip under a loud blast, anyone's
         Ear.loud(DUCK::blast);
@@ -211,6 +214,7 @@ public final class ClientSounds {
             manager.play(s);
             if (playing(s)) sound = s;
             else retryAt = FlightTracks.now() + RETRY;
+            if (sound == null && Trace.on()) Trace.write("flight.sound.refused", heard == null ? null : heard.position(), gain(), 0, "volume asked: %s of %.8s, no channel", layer, track.id);
         }
 
         void kill() {
@@ -366,6 +370,7 @@ public final class ClientSounds {
         }
         boolean[] keep = VoiceBudget.select(plays, live, quiet, VoiceBudget.CAP);
         double scale = VoiceBudget.scale(weight, keep);
+        if (FlightTracks.now() % 20 == 0 && n > 0 && Trace.on()) VoiceBudget.trace(plays, keep);
         for (int i = 0; i < n; i++) {
             Voice v = voices.get(i);
             v.aim(keep[i] && v.weight > 0 ? scale : 1);
