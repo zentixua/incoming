@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** What goes on for long and is told of piece by piece ({@link ua.zentix.matter.source.MatterSource#AHEAD}), as the steps of a live game ask for it. */
+/** What goes on for long and is told of piece by piece ({@link Matter.Event#piece}), as the steps of a live game ask for it. */
 class PiecesTest {
     /** The most and the least that a step gives of an even fire told of in pieces of {@code piece} s, each {@code ahead} s before it begins, in frames of {@code frame} s: 1 is as much as it should. */
     private static double[] given(double piece, double ahead, double frame, double step) {
@@ -25,7 +25,7 @@ class PiecesTest {
     @Test
     void aFireInPiecesBurnsEvenly() {
         for (double fps : new double[]{21, 30, 60, 144}) for (double step : new double[]{.05, .1}) for (double piece : new double[]{.5, 1}) {
-            String of = fps + " fps, step " + step + ", pieces of " + piece + " s"; double[] all = given(piece, ua.zentix.matter.source.MatterSource.AHEAD, 1 / fps, step);
+            String of = fps + " fps, step " + step + ", pieces of " + piece + " s"; double[] all = given(piece, Matter.Event.AHEAD, 1 / fps, step);
             assertEquals(1, all[0], 1e-6, of); assertEquals(1, all[1], 1e-6, of); assertTrue(given(piece, 0, 1 / fps, step)[0] < .6, of + ": the test sees no hole where there is one");
         }
     }
