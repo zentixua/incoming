@@ -189,6 +189,34 @@ class FallTest {
         }
     }
 
+    /** A shelf that leant on a window falls with it and a few blocks of the row it is joined to, the floor lost nothing; with its far wall the floor comes down as one. */
+    @Test
+    void aShelfOnAWindowFallsAlone() {
+        Town t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 4, 4, 19, 4, 4, Stuffs.MASONRY).box(17, 0, 4, 19, 3, 4, Stuffs.GLASS);
+        int shelf = go("shelf on a window", t, box(t, 17, 0, 4, 19, 3, 4)).fell.size();
+        assertTrue(shelf >= 3 && shelf <= 12, "fell " + shelf);
+        t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 0, 0, 17, 8, 8, Stuffs.MASONRY);
+        int floor = go("floor without its far wall", t, box(t, 17, 0, 0, 17, 3, 8)).fell.size();
+        assertTrue(floor > 16 * 9, "fell " + floor);
+    }
+
+    /** One post out of a tower of nothing but posts and floors costs the bays round it, not the tower. */
+    @Test
+    void aLostPostTakesItsBaysAlone() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int storeys : new int[]{10, 20}) {
+            int bay = storeys == 10 ? 6 : 7, end = 5 * bay;
+            Town t = new Town();
+            for (int s = 0; s < storeys; s++) {
+                for (int x = 0; x <= end; x += bay) for (int z = 0; z <= end; z += bay) t.box(x, 4 * s, z, x, 4 * s + 2, z, of);
+                t.box(0, 4 * s + 3, 0, end, 4 * s + 3, end, of);
+            }
+            for (int[] at : new int[][]{{0, 0}, {2, 0}, {2, 2}}) {
+                int fell = go("posts of " + of.name() + ", " + storeys + " storeys, without " + at[0] + " " + at[1], t, box(t, at[0] * bay, 0, at[1] * bay, at[0] * bay, 2, at[1] * bay)).fell.size();
+                assertTrue(fell < 4 * bay * bay * storeys * 1.2, "fell " + fell);
+            }
+        }
+    }
+
     @Tag("manual")
     @Test
     void aWiderHoleTakesMore() {
