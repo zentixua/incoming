@@ -73,7 +73,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   even with it off. Litter fragments are drawn
   larger but fly as the law's body (fall speed passed apart from size).
 - The projectile camera's viewpoint outside the projectile is a client `Marker`, never added to the world. Binocular
-  aim past block range marches over `FarTerrain` (`Designator.far`) and is sent as `C2S.AimHint.GROUND`: the server
+  aim past block range takes the drawn far land under the crosshair (`SightPass`), else marches over `FarTerrain` (`Designator.far`), and is sent as `C2S.AimHint.GROUND`: the server
   checks it as a map site. Map launch-site picks are operator/host only (`Order.mayPickLaunchSite`);
   `Order.launchFrom` alone decides whether a strike uses it. Map players are filtered by the server
   (`ServerActions.mapPlayers`; GameTest `mapPlayersShowsOnlyWhomItShould`).

@@ -39,7 +39,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
-  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`.
+  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `spread_zone_gl.py` (the zone in the sight over a made-up wood).
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
   tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
