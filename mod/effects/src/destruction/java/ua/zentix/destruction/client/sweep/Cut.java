@@ -1,6 +1,7 @@
 package ua.zentix.destruction.client.sweep;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.lang.reflect.Method;
@@ -42,6 +43,8 @@ public final class Cut {
     private static final double TALL_FROM = 24, TALL = 80, TALL_SLAB = 14, TALL_PIECE = 4.6;
     /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself; seen from behind too once it moves. */
     static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8, BOTH = 16;
+    /** Only as long as its slab is whole; seen from behind too once that comes apart, in the place of such a one. */
+    static final int STANDS = 32, BACK = 64;
     /** In a face's last number, over the pack's name of the block: how opaque it is, and whether what lies behind is seen through it. */
     static final int OPAQUE = 255 << 16, SHEER = 1 << 24;
     /** So much of a far side filled counts as all of it. */
@@ -57,12 +60,15 @@ public final class Cut {
     final int[] faces;
     /** Faces with a colour of the biome, which may change while they stand. */
     final Tints tints;
+    /** So many faces from the first on are all there are once every slab has come apart, that long after its blow, s. */
+    final int moving;
+    final double apart;
     /** Nearest and farthest from the burst. */
     final double near, far;
     final double radius;
     final Vec3 middle;
 
-    private Cut(Cells c, float[] slabs, float[] pieces, int[] faces, Tints tints, double near, double far, Vec3 middle, double radius) {
+    private Cut(Cells c, float[] slabs, float[] pieces, int[] faces, int moving, double apart, Tints tints, double near, double far, Vec3 middle, double radius) {
         x = c.x;
         y = c.y;
         z = c.z;
@@ -73,6 +79,8 @@ public final class Cut {
         this.slabs = slabs;
         this.pieces = pieces;
         this.faces = faces;
+        this.moving = moving;
+        this.apart = apart;
         this.tints = tints;
         this.near = near;
         this.far = far;
@@ -91,15 +99,18 @@ public final class Cut {
 
     /** Its room on the card ({@link Share}): asked for as it is cut, given to its {@link Sweep.Batch} or given back. */
     private boolean kept;
+    /** Cut without the blocks' own pictures. */
+    boolean plain;
 
     /** Room for it on the card; false: only for a coarser one. */
-    public boolean keep(Share.Grade as, int steps, double away, double high) {
-        return kept = Sweep.SHARE.take(takes(), as, steps, away, high);
+    public boolean keep(Share.Grade as, Share.Grade screen, double away, double high) {
+        plain = as.flat();
+        return kept = Sweep.SHARE.take(takes(), as, screen, away, high);
     }
 
     /** It does not go to the card after all. */
     public synchronized void drop() {
-        if (given()) Sweep.SHARE.back(takes());
+        if (given()) Sweep.SHARE.back(takes(), plain);
     }
 
     /** Its room is now another's to give back; false: it has none. */
@@ -207,9 +218,14 @@ public final class Cut {
         return 2 * sum - 1;
     }
 
-    /** One group of cells of the same key that touch, after another; {@code keys} by cell. */
-    private static int groups(Cells c, int[] cells, long[] keys, int[] out) {
+    /** One group of cells of the same key, and if they are to be {@code touching}, that touch, after another; {@code keys} by cell. */
+    private static int groups(Cells c, int[] cells, long[] keys, int[] out, boolean touching) {
         Arrays.fill(out, -1);
+        if (!touching) {
+            Long2IntOpenHashMap known = new Long2IntOpenHashMap();
+            for (int a : cells) out[a] = known.computeIfAbsent(keys[a], k -> known.size());
+            return known.size();
+        }
         int n = 0, sx = 1, sz = c.nx + 2, sy = sz * (c.nz + 2);
         int[] steps = {sx, -sx, sy, -sy, sz, -sz};
         IntArrayList open = new IntArrayList();
@@ -253,12 +269,14 @@ public final class Cut {
             // a window smaller than the smallest thing cut goes with its wall
             keys[a] = pane(c, a, g) ? seed(px, py, pz, Math.max(GLASS_SIZE, s * 1.01), 40) | 1 : seed(px, py, pz, Math.max(Mth.lerp(tall[a % sy], SLAB_SIZE, TALL_SLAB), g * 2.4), 10) & ~1L;
         }
-        int slabCount = groups(c, cells, keys, slab);
+        // read finer than it is cut a house is thin walls, and what of them lies in one piece's place would be three or four that no eye tells apart
+        boolean touching = s >= g;
+        int slabCount = groups(c, cells, keys, slab, touching);
         for (int a : cells) {
             double px = c.x + (a % sz - .5) * s, py = c.y + (a / sy - .5) * s, pz = c.z + (a % sy / sz - .5) * s;
             if (!pane(c, a, g)) keys[a] = keys[a] * 31 + seed(px, py, pz, Math.max(Mth.lerp(tall[a % sy], PIECE_SIZE, TALL_PIECE), g * 1.3), 70);
         }
-        int pieceCount = groups(c, cells, keys, piece);
+        int pieceCount = groups(c, cells, keys, piece, touching);
         // boxes, middles and what they are of
         float[] slabs = new float[slabCount * SLAB], pieces = new float[pieceCount * PIECE];
         double[] sb = box(cells, slab, slabCount, sz, sy), pb = box(cells, piece, pieceCount, sz, sy);
@@ -345,7 +363,23 @@ public final class Cut {
         slabs = only(slabs, SLAB, kept);
         for (int i = 0; i < of.length; i++) pieces[i * PIECE + 4] += kept[of[i]] - 1 - of[i];
         double hx = c.nx * s / 2., hy = c.ny * s / 2., hz = c.nz * s / 2.;
-        return new Cut(c, slabs, pieces, faces, tints, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+        int moving = order(faces, tints);
+        double tower = 0;
+        for (int o = 15; o < slabs.length; o += SLAB) tower = Math.max(tower, slabs[o]);
+        // piece.csh: the last to crack
+        return new Cut(c, slabs, pieces, faces, moving, 1.8 + 4.5 * tower, tints, near, far, new Vec3(c.x + hx, c.y + hy, c.z + hz), Math.sqrt(hx * hx + hy * hy + hz * hz));
+    }
+
+    /** What is gone once the pieces fly goes to the end; how many faces come before it. */
+    private static int order(int[] faces, Tints tints) {
+        int n = faces.length / FACE, stay = 0;
+        int[] to = new int[n];
+        for (int i = 0; i < n; i++) if ((faces[i * FACE + 10] >>> 24 & STANDS) == 0) to[i] = stay++;
+        for (int i = 0, k = stay; i < n; i++) if ((faces[i * FACE + 10] >>> 24 & STANDS) != 0) to[i] = k++;
+        int[] was = faces.clone();
+        for (int i = 0; i < n; i++) System.arraycopy(was, i * FACE, faces, to[i] * FACE, FACE);
+        for (int i = 0; i < tints.faces.size(); i++) tints.faces.set(i, to[tints.faces.getInt(i)]);
+        return stay;
     }
 
     /** Which of {@code n} things are named, every {@code step} numbers from {@code at} on: their new numbers from 1 on, 0 of the others. */
@@ -460,6 +494,7 @@ public final class Cut {
                     }
                     if (grain > 1 && solid(c.states[a - steps[d]])) hidden |= BOTH;
                 }
+                if (c.size < grain && glass(s)) hidden |= STANDS;
                 random.setSeed(seed);
                 List<BakedQuad> quads = Quads.joined(model.getQuads(s, side, random, ModelData.EMPTY, null));
                 for (BakedQuad q : quads) if (grain == 1 || !Quads.thin(q)) face(c, out, mc, q, s, pos, a, i, j, k, hidden, piece[a], lit, id, sz, sy, tints);
@@ -615,10 +650,19 @@ public final class Cut {
                         // the game darkens corners at any distance
                         if (!c.far) dark = corners(c, b, u, w);
                         if (f.sides[d ^ 1] != null && !seen(c, f, d ^ 1, a, back, p)) flags |= BOTH;
+                        else if (f.sides[d ^ 1] != null && !s.own()) {
+                            // a wall seen from both sides: of the two the one in the light is left, and stands for the other too
+                            int here = c.light[b] >> 4 & 15, there = c.light[back] >> 4 & 15;
+                            flags |= here > there || here == there && (d & 1) != 0 ? BACK : STANDS;
+                        }
+                        // glass is gone by then, and what was seen round it is a pixel wide
+                        if ((glass(c.states[a]) || glass(c.states[b]))) flags = flags & ~BACK | STANDS;
                     } else dark = corners(c, b, u, w);
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
                     dim = grain > 1 && (l >> 4 & 15) < 15;
+                    // of glass this small the side towards the darker, a room, is seen by nobody: from outside its other side hides it, and through the house it is a sixteenth of what one sees
+                    if (grain > 1 && (f.sheer || s.alpha() < WHOLE) && (c.light[b] >> 4 & 15) < (c.light[a - step] >> 4 & 15)) continue;
                 }
                 boolean sheer = f.sheer || s.alpha() < WHOLE;
                 Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);

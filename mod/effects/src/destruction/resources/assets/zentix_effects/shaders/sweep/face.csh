@@ -43,7 +43,7 @@ void main() {
     Pose o = poses[pi];
     int stage = int(o.at.w);
     uint flags = f.n[10] >> 24;
-    if (stage == 3 || stage == 0 && (flags & 3u) != 0u || stage == 1 && (flags & 2u) != 0u) return;
+    if (stage == 3 || stage == 0 && (flags & 3u) != 0u || stage == 1 && (flags & 2u) != 0u || stage == 2 && (flags & 32u) != 0u) return;
     vec3 rest = pieces[pi].at.xyz, p[4], mid = vec3(0);
     for (int i = 0; i < 4; i++) {
         vec3 c = vec3(half16(f.n, 0, i * 3), half16(f.n, 0, i * 3 + 1), half16(f.n, 0, i * 3 + 2)) / vec3(256, 128, 256) - 8;   // a chunk is taller than wide
@@ -59,7 +59,7 @@ void main() {
     bool behind = false;
     if (!all) {
         if (dot(n, mid) >= 0) {
-            if (stage == 0 || (flags & 16u) == 0u) return;
+            if (stage == 0 || (flags & (stage == 2 ? 80u : 16u)) == 0u) return;
             behind = true;
             n = -n;
         }

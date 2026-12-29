@@ -91,7 +91,7 @@ class FarCutTest {
         assertEquals(1, faces.size());
         assertEquals(256, area(faces.getFirst()), 1);
         assertEquals(0x996559, faces.getFirst()[10] & 0xFFFFFF);
-        assertEquals(Cut.SHADED, faces.getFirst()[10] >>> 24);
+        assertEquals(Cut.SHADED | Cut.BACK, faces.getFirst()[10] >>> 24, "its other side is gone once it flies, and it stands for that too");
         assertEquals(255, faces.getFirst()[15] >>> 16 & 255);
         assertEquals(7, faces.getFirst()[15] & 0xFFFF);
     }
@@ -115,6 +115,27 @@ class FarCutTest {
         assertEquals(256, faces.stream().mapToDouble(FarCutTest::area).sum(), 1.5);
     }
 
+    /** Of a pane in a front the side one sees stays, whatever its own light, and the one towards the room goes; as the house comes apart both go. */
+    @Test
+    void aPaneKeepsTheSideOneSees() {
+        Cells c = new Cells(0, 64, 0, 1, 1, 1, 2);
+        c.far = true;
+        for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) c.set(i, j, k, i == 0 && j == 0 && k == 0 ? window : i == 0 && j == 0 ? air : wall, 0, k == 1 ? 15 : k == 0 ? 14 : 9);
+        c.take(0, 0, 0);
+        int[] out = Cut.sides(c, c.gone.stream().toArray(), new int[c.states.length], new int[c.states.length], new double[3], 4, white(c), looks::get, s -> 7, 0);
+        int fronts = 0;
+        for (int o = 0; o < out.length; o += Cut.FACE) {
+            int[] f = java.util.Arrays.copyOfRange(out, o, o + Cut.FACE);
+            float[] a = corner(f, 0), b = corner(f, 1), d = corner(f, 3);
+            double nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+            if (Math.abs(nz) < .1) continue;
+            assertTrue(nz > 0, "the side towards the room");
+            assertTrue((f[10] >>> 24 & Cut.STANDS) != 0, "glass still in a wall that has come apart");
+            fronts++;
+        }
+        assertEquals(1, fronts);
+    }
+
     /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
     @Test
     void everyOpenSideIsCovered() {
@@ -133,7 +154,8 @@ class FarCutTest {
             double open = 0;
             for (int a : cells) for (int step : new int[] {1, -1, 18, -18, 18 * 18, -18 * 18}) {
                 BlockState b = c.states[a + step];
-                if (b != wall) open++;
+                // glass a few pixels large has no side towards the darker
+                if (b != wall && !(grain > 1 && c.states[a] == window && (c.light[a + step] >> 4 & 15) < (c.light[a - step] >> 4 & 15))) open++;
             }
             int[] out = Cut.sides(c, cells, slab, piece, new double[3 * 80], grain, white(c), looks::get, s -> 7, 0);
             double covered = 0;

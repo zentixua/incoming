@@ -98,7 +98,11 @@ public final class WaveFalls {
 
     /** When what stands at this distance breaks, s after the burst. */
     private static double breaks(Event e, double distance) {
-        double comes = e.d.arrivalTicks(distance) / 20;
+        return breaks(e.d, distance);
+    }
+
+    private static double breaks(Detonation d, double distance) {
+        double comes = d.arrivalTicks(distance) / 20;
         return comes - Math.min(AHEAD, comes * .45);
     }
 
@@ -194,11 +198,10 @@ public final class WaveFalls {
 
     /** Cut as fine as its share of the card allows, room for it kept; null: nothing of it is seen to fall. */
     private static @Nullable Cut shared(Due d, double away, Share.Grade screen, Cutting cutting) {
-        for (int down = Sweep.SHARE.down(away, screen, todo(), SCREEN); ; down++) {
-            Share.Grade g = screen.down(down);
+        for (Share.Grade g = Sweep.SHARE.grade(away, screen, todo(), SCREEN); ; g = g.down(1)) {
             Cut cut = cutting.as(g);
             if (cut == null) Sweep.SHARE.bare(g, d.high);
-            if (cut == null || cut.keep(g, down, away, d.high)) return cut;
+            if (cut == null || cut.keep(g, screen, away, d.high)) return cut;
             // not even as coarse as can be: Share has counted it, and it only changes to its ruins
             if (g.last()) return null;
         }
@@ -372,6 +375,8 @@ public final class WaveFalls {
     /** For the lab: the pieces again from this moment after the burst, s; null: the game's own time. Kept as long as {@code keep}. */
     public static java.util.function.@Nullable DoubleSupplier labClock;
     public static boolean keep;
+    /** For the lab: a wave of no strike, at the time of {@code labClock}. */
+    public static @Nullable Sweep lab;
     /** For the lab: near houses are cut as if the far renderer had drawn them. */
     public static boolean labFar;
 
@@ -456,17 +461,23 @@ public final class WaveFalls {
         PacketDistributor.sendToServer(new C2S.VoxyStale(some.toLongArray()));
     }
 
+    /** What the pieces fall by. */
+    public static Law law(Detonation d) {
+        Vec3 b = d.burst();
+        double low = b.y - d.groundY();
+        return Law.of(b, Math.max(3200, d.ruinRadius()), r -> {
+            Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
+            return new Law.At(breaks(d, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
+        });
+    }
+
     static void burst(int strike, Detonation d) {
         if (!ON || Replay.active()) return;
         Vec3 b = d.burst();
         // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
         Event e = EVENTS.computeIfAbsent(strike, k -> new Event(new S2C.RuinAhead.Of(k, b, Mth.floor(d.groundY()), 0)));
         e.d = d;
-        double low = b.y - d.groundY();
-        e.law = Law.of(b, Math.max(3200, d.ruinRadius()), r -> {
-            Vec3 p = new Vec3(b.x + Math.sqrt(Math.max(0, r * r - low * low)), b.y - Math.min(low, r), b.z);
-            return new Law.At(breaks(e, r), d.blastWind(p), d.positivePhaseSeconds(p) * d.scale(), d.overpressureKpa(p) * 1000);
-        });
+        e.law = law(d);
         if (e.sweep != null) e.sweep.burst(e.law);
         for (Standing s : e.next) if (s.part.near == null) e.waiting.add(s);
         e.next.clear();
@@ -1205,8 +1216,12 @@ public final class WaveFalls {
         // a pack's shadow map comes by here too, with the sun for an eye: by its pixels a house would be cut into cubes of sixteen blocks
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
         drawn = false;
-        if (EVENTS.isEmpty()) return;
+        if (EVENTS.isEmpty() && lab == null) return;
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
+        if (lab != null && labClock != null) {
+            lab.draw(labClock.getAsDouble(), e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix());
+            drawn = lab.active > 0;
+        }
         for (Event v : EVENTS.values()) {
             double now = now(v);
             if (Double.isNaN(now) || v.sweep == null) continue;

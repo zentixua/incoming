@@ -66,7 +66,9 @@ public final class Sweep {
     public final class Batch {
         /** Where it lies in the stores: faces, pieces, slabs, box; and how many of each. */
         private final int[] at = new int[4], takes;
-        private final int index, pieces, faces;
+        private final int index, pieces, faces, moving;
+        private final double apart;
+        private final boolean plain;
         private final Vec3 middle;
         private final double radius;
         /** Seconds after the burst at which its first and last slab let go. */
@@ -83,6 +85,9 @@ public final class Sweep {
             index = at[3];
             pieces = c.pieces.length / Cut.PIECE;
             faces = c.count();
+            moving = c.moving;
+            apart = c.apart;
+            plain = c.plain;
             tints = c.tints;
             middle = c.middle;
             corner = new float[] {(float) (c.x - origin.getX()), (float) (c.y - origin.getY()), (float) (c.z - origin.getZ())};
@@ -123,7 +128,7 @@ public final class Sweep {
                 store(i).places.back(at[i], takes[i]);
                 sum[i] -= takes[i];
             }
-            SHARE.back(takes);
+            SHARE.back(takes, plain);
         }
 
         public double from() {
@@ -158,6 +163,8 @@ public final class Sweep {
     public float force = 5;
     /** For the lab: batches of the last frame, ns the frame thread took, faces the card drew some frames ago. */
     public int active;
+    /** And the pieces moved and faces looked at for it, whether they are seen or not. */
+    public int moved, looked;
     public long took;
     /** Of {@link #SHEER}, how many a frame may draw; less only for the lab. */
     public static int sheer = SHEER;
@@ -536,7 +543,7 @@ public final class Sweep {
             GL20C.glUniform1f(at(p, "wasPixels"), hides.pixels * hides.height);
             GL20C.glUniform1f(at(p, "smokes"), hides.smokes);
         }
-        run(p, seen, false);
+        run(p, seen, false, now);
         if (knows) hides.unbind();
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
 
@@ -557,7 +564,7 @@ public final class Sweep {
         Matrix4f beyond = sun ? null : LodTarget.projection();
         GL20C.glUniform4f(at(p, "ahead"), whole.m03(), whole.m13(), whole.m23(), whole.m33());
         GL20C.glUniform1f(at(p, "beyond"), beyond == null ? 1e9f : .95f * projection.m32() / (projection.m22() + 1));
-        run(p, seen, true);
+        run(p, seen, true, now);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
@@ -576,11 +583,19 @@ public final class Sweep {
     }
 
     /** One call for all that is seen: a call a box cost the frame thread 5 ms over a city. */
-    private void run(int program, List<Batch> seen, boolean ofFaces) {
-        int n = 0;
-        for (Batch b : seen) n += (ofFaces ? b.faces : b.pieces) + 63 >> 6;
+    private void run(int program, List<Batch> seen, boolean ofFaces, double now) {
+        int n = 0, all = 0;
+        int[] of = new int[seen.size()];
+        for (int i = 0; i < of.length; i++) {
+            Batch b = seen.get(i);
+            int count = !ofFaces ? b.pieces : now > b.to() + b.apart ? b.moving : b.faces;
+            all += count;
+            n += of[i] = count + 63 >> 6;
+        }
+        if (ofFaces) looked = all;
+        else moved = all;
         IntBuffer groups = MemoryUtil.memAllocInt(Math.max(1, n) * 2);
-        for (Batch b : seen) for (int g = 0, all = (ofFaces ? b.faces : b.pieces) + 63 >> 6; g < all; g++) groups.put(b.index).put(g);
+        for (int i = 0; i < of.length; i++) for (int g = 0; g < of[i]; g++) groups.put(seen.get(i).index).put(g);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, groupStore);
         GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, groups.flip(), GL15C.GL_STREAM_DRAW);
         MemoryUtil.memFree(groups);

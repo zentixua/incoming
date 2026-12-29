@@ -16,8 +16,11 @@ class ShareTest {
     private static final int FACES = 3_600_000, PIECES = 750_000, SLABS = 300_000, BOXES = 32_768;
     /** Pixels of a block a block away, on a screen 1080 lines high. */
     private static final double PIXELS = 771;
-    /** What a block of height cost in the city of {@code falls city}, sharp and by the cells that tell the look: faces, pieces, slabs. */
-    private static final double[][] COST = {{547, 36, 12.6}, {137, 20, 1.8}, {36, 9, 2}, {1.9, 1.2, .35}, {.6, .3, .13}, {.14, .06, .05}};
+    /** What a block of height costs in the city of {@code falls city}: sharp, then by grain and look: faces, pieces, slabs. */
+    private static final double[][][] COST = {{{550, 37, 12.7}}, {{133, 23, 1.7}, {34, 12, 1.7}}, {{110, 8.7, .9}, {31, 5.8, .8}, {1.9, 1.35, .38}},
+            {{87, 2.2, .32}, {28, 1.75, .3}, {1.3, .66, .18}, {.5, .29, .13}}, {{72, .57, .13}, {25, .5, .12}, {.9, .27, .09}, {.4, .16, .07}, {.14, .06, .05}}};
+    /** What it cost before, as one size told how it falls and how it looks. */
+    private static final double[][] BEFORE = {{617, 36.5, 12.6}, {66, 16.2, 4.2}, {2.1, 3, .65}, {.54, .44, .18}, {.14, .07, .05}};
 
     private record House(double away, int high, double rich) {}
 
@@ -27,7 +30,10 @@ class ShareTest {
     }
 
     private static int[] takes(House h, Grade g) {
-        double[] c = COST[g.flat() ? 1 + g.look() : 0];
+        return takes(h, COST[g.flat() ? g.grain() : 0][g.look()]);
+    }
+
+    private static int[] takes(House h, double[] c) {
         return new int[] {(int) Math.ceil(c[0] * h.high * h.rich), (int) Math.ceil(c[1] * h.high * h.rich), (int) Math.ceil(c[2] * h.high * h.rich), 1};
     }
 
@@ -60,9 +66,8 @@ class ShareTest {
         int without = 0;
         for (House h : city) {
             Grade screen = screen(h.away);
-            for (int down = share.down(h.away, screen, todo, ShareTest::screen); ; down++) {
-                Grade g = screen.down(down);
-                if (share.take(takes(h, g), g, down, h.away, h.high)) {
+            for (Grade g = share.grade(h.away, screen, todo, ShareTest::screen); ; g = g.down(1)) {
+                if (share.take(takes(h, g), g, screen, h.away, h.high)) {
                     took.add(takes(h, g));
                     as.add(g);
                     break;
@@ -82,32 +87,53 @@ class ShareTest {
         return new Share(FACES, PIECES, SLABS, BOXES);
     }
 
-    /** First come, first served: what a card did with this city before. */
-    private static int withoutPieces(List<House> city) {
-        long faces = 0;
-        int without = 0;
+    /** First come, first served, the coarser the fuller: what it took before; faces, pieces, slabs, boxes, houses without pieces, and sharp ones. */
+    private static long[] before(List<House> city) {
+        long[] sum = new long[6];
         for (House h : city) {
-            int more = takes(h, screen(h.away))[0];
-            if (faces + more > FACES) without++;
-            else faces += more;
+            double full = Math.max((double) sum[0] / FACES, Math.max((double) sum[1] / PIECES, (double) sum[2] / SLABS));
+            int grain = Math.clamp((int) Math.floor(Math.log(Math.max(1, h.away * 6 / Math.max(.5, 1 - full * full) / PIXELS)) / Math.log(2)), 0, 4);
+            int[] more = takes(h, BEFORE[grain]);
+            if (sum[0] + more[0] > FACES || sum[1] + more[1] > PIECES || sum[2] + more[2] > SLABS) {
+                sum[4]++;
+                continue;
+            }
+            for (int i = 0; i < 4; i++) sum[i] += more[i];
+            if (grain == 0) sum[5]++;
         }
-        return without;
+        return sum;
     }
 
     @Test
     void everyHouseOfACityTooLargeHasPieces() {
-        List<House> city = city(0, 1500, .25, 3);
-        assertTrue(withoutPieces(city) > city.size() / 3, "too large for the card: " + withoutPieces(city) + " of " + city.size());
+        List<House> city = city(0, 1500, 1, 3);
+        long[] before = before(city);
+        assertTrue(before[4] > city.size() / 3, "too large for the card: " + before[4] + " of " + city.size());
         Share share = share();
         Done d = cut(share, city, all(city));
         assertEquals(0, d.without, share.toString());
+        assertTrue(share.taken(1) < 1.5 * before[1], "pieces, each moved every frame: " + share.taken(1) + ", before " + before[1]);
         int near = 0;
-        for (int i = 0; i < city.size(); i++) if (city.get(i).away < 180) {
+        for (int i = 0; i < city.size(); i++) if (city.get(i).away < 60) {
             near++;
             assertEquals(screen(city.get(i).away), d.as.get(i), "at " + city.get(i).away + "; " + share);
         }
-        assertTrue(near > 80, "near ones: " + near);
-        assertTrue(share.full() > .75, "and the room is used: " + share);
+        assertTrue(near > 30, "near ones: " + near);
+    }
+
+    /** One that fitted costs no more than it did, and near by it is no coarser. */
+    @Test
+    void aCityThatFittedCostsNoMore() {
+        for (double dense : new double[] {.2, .25, .3}) {
+            List<House> city = city(0, 1500, dense, 11);
+            long[] before = before(city);
+            assertEquals(0, before[4]);
+            Share share = share();
+            Done d = cut(share, city, all(city));
+            assertTrue(share.taken(0) <= before[0] * 1.02 && share.taken(1) <= before[1] * 1.02, dense + ": faces " + share.taken(0) + ", pieces " + share.taken(1) + ", before " + before[0] + ", " + before[1]);
+            long sharp = d.as.stream().filter(g -> !g.flat()).count();
+            assertTrue(sharp >= .9 * before[5], dense + ": sharp " + sharp + ", before " + before[5]);
+        }
     }
 
     /** The farther, the coarser, and no chunk far finer than one before it. */
@@ -128,12 +154,12 @@ class ShareTest {
         }
     }
 
-    /** A small one costs nobody anything. */
+    /** A small one costs nobody anything: all of it looks as it did. */
     @Test
-    void aCityThatFitsIsCutAsTheScreenHasIt() {
-        List<House> city = city(0, 500, .1, 5);
+    void aSmallCityLooksAsTheScreenHasIt() {
+        List<House> city = city(0, 500, .05, 5);
         Done d = cut(share(), city, all(city));
-        for (int i = 0; i < city.size(); i++) assertEquals(screen(city.get(i).away), d.as.get(i));
+        for (int i = 0; i < city.size(); i++) assertEquals(screen(city.get(i).away).look(), d.as.get(i).look(), "at " + city.get(i).away);
     }
 
     /** An old server, or a player who came to another part of the city meanwhile: nothing is known of what is to come, or it is wrong. */
@@ -158,10 +184,10 @@ class ShareTest {
         for (int burst = 0; burst < 4; burst++) {
             Done d = cut(share, city, all(city));
             assertEquals(0, d.without, "burst " + burst);
-            for (int[] t : d.took) share.back(t);
+            for (int i = 0; i < city.size(); i++) share.back(d.took.get(i), d.as.get(i).flat());
             for (int i = 0; i < 4; i++) assertEquals(0, share.taken(i));
             if (first == null) first = d.as;
-            else for (int i = 0; i < city.size(); i++) if (city.get(i).away < 180) assertEquals(first.get(i), d.as.get(i));
+            else for (int i = 0; i < city.size(); i++) if (city.get(i).away < 60) assertEquals(first.get(i), d.as.get(i));
         }
         // and one while the pieces of another still stand
         assertEquals(0, cut(share, city, all(city)).without);
@@ -171,6 +197,6 @@ class ShareTest {
     @Test
     void stepsEndWithTheCoarsest() {
         for (double away : new double[] {50, 300, 900, 3000}) assertTrue(screen(away).down(Share.STEPS).last(), "from " + away);
-        assertEquals(new Grade(1, 0, true), new Grade(0, 0, false).down(1), "first the pictures go, the windows stay");
+        assertEquals(new Grade(2, 0, true), new Grade(0, 0, false).down(1), "first the pictures go, the windows stay");
     }
 }
