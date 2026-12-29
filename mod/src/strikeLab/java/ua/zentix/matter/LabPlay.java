@@ -74,7 +74,7 @@ final class LabPlay {
 
     /** The client ticks until {@code t} s of the clock and draws nothing, as with a hidden window; then a frame each 1/60 s for {@code seconds}. How late the solver was in the first, s, and the steps begun in all of those. */
     double[] hide(double t, double seconds) {
-        Matter.Hidden hidden = new Matter.Hidden(); long wall = 1; hidden.drawn();
+        Matter.Hidden hidden = new Matter.Hidden(); long wall = 1; hidden.drawn(); matter.pass.cost().last = 10;      // a card's time for a round, ms: the CPU renderer's would say nothing
         while ((tick + 1) / 20. <= t + 1e-9) { tick(); wall += 50_000_000; if (hidden.tick(wall)) { air.now = tick / 20.; matter.advance(null, eye, 0, false); } }
         air.now = t; double late = air.now - matter.start - lab.engine.end(); double end = lab.engine.end(); int begun = 0;
         for (int i = 1; i <= seconds * 60; i++) { to(t + i / 60.); if (matter.due()) lab.shine(List.of()); matter.show(); if (lab.engine.end() > end) { begun++; end = lab.engine.end(); } }
