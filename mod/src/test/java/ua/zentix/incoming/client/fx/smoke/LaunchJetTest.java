@@ -89,8 +89,12 @@ class LaunchJetTest {
         assertEquals(1, LaunchJet.pointMatter(0, 0.03), 1e-12, "past the transition: the whole trail");
         assertEquals(0.03, LaunchJet.pointMatter(1, 0.03), 1e-12, "jet-like: the jet column only");
         // what hangs in the jet and what has landed are the products once: both were given whole
-        for (double ground = 0; ground <= 1; ground += 0.1) for (double column : new double[]{0, 0.03, 0.4, 1})
-            assertEquals(1, LaunchJet.pointMatter(ground, column) + ground * LaunchJet.lands(column), 1e-12, ground + " " + column);
+        for (double ground = 0; ground <= 1; ground += 0.1) for (double column : new double[]{0, 0.03, 0.4, 1}) for (double laid : new double[]{0.24, 0.57, 1})
+            assertEquals(laid * (1 - ground) + ground, laid * LaunchJet.pointMatter(ground, column) + ground * LaunchJet.lands(column, laid), 1e-12, ground + " " + column + " " + laid);
+        // a Grad's trail is laid along its real burn: at the game's speed it carries half of the smoke, and the ground keeps the other half
+        var grad = ClientWeaponSpec.of(WeaponType.ROCKET).airframe(false).far().stage(FlightPhase.BOOST).trail();
+        double speed = 193, laid = grad.inverseSpeed(speed, 0) * speed;
+        assertTrue(laid > 0.4 && laid < 0.7 && LaunchJet.lands(1, laid) > 0.3, "laid " + laid);
     }
 
     /**

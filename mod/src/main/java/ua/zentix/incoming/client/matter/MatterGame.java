@@ -271,7 +271,7 @@ public final class MatterGame {
 
     /**
      * What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since; {@code lands}: share of the
-     * motor's smoke going there that the trail has not laid in the air on the way ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#lands}); the dust it raises and its heat are the ground's alone.
+     * motor's smoke going there that the trail has not laid in the air on the way ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#lands}); the dust it raises, its heat and its push stay whole.
      */
     public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, double lands, long late) {
         Vec3 at = new Vec3(x, ground, z);

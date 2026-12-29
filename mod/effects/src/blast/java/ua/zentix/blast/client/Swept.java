@@ -70,13 +70,13 @@ public final class Swept {
             double f = (at - r[n]) / (r[n + 1] - r[n]), wants = Mth.lerp(f, lifts[n], lifts[n + 1]);
             if (!(wants > 0)) continue;
             long key = (long) i << 32 | j & 0xFFFFFFFFL, was = taken.get(key);
-            double gone = was == -1 || now < (was >>> 32) - STEP || now - (was >>> 32) > BACK ? 0 : Float.intBitsToFloat((int) was), gives = Math.clamp(LandBlast.LIES - gone, 0, wants);
+            double known = was == -1 || now - (was >>> 32) > BACK ? 0 : Float.intBitsToFloat((int) was), gone = was == -1 || now < (was >>> 32) - STEP || now - (was >>> 32) > BACK ? 0 : Float.intBitsToFloat((int) was), gives = Math.clamp(LandBlast.LIES - gone, 0, wants);
             less |= gives < wants;
             whole[n] += (1 - f) * wants;
             whole[n + 1] += f * wants;
             share[n] += (1 - f) * gives;
             share[n + 1] += f * gives;
-            taken.put(key, (Math.max(now, was == -1 ? 0 : was >>> 32) & 0x7FFFFFFF) << 32 | Float.floatToIntBits((float) (gone + gives)) & 0xFFFFFFFFL);
+            taken.put(key, (Math.max(now, was == -1 ? 0 : was >>> 32) & 0x7FFFFFFF) << 32 | Float.floatToIntBits((float) Math.max(gone + gives, known)) & 0xFFFFFFFFL);
         }
         if (taken.size() > MOST) forget(now);
         if (!less) return wave;
