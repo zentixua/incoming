@@ -143,6 +143,31 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** A floor somebody hung in the air loses its corner to the blast that takes a house beside it, and the server is killed while the house falls: the floor hangs on. */
+    @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
+    public static void whatHungBeforeACrashHangsOn(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 88), beside = o.offset(16, 9, 0);
+        House.flats(l, o, 9, 9, 4);
+        for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        var e = Destruction.open(l, o, House.cause());
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
+        for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(1, 0, 1))) e.remove(p.immutable(), Vec3.ZERO, true);
+        e.close();
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(ua.zentix.destruction.DestructionMod.falls().aloft(l, o) > 200, "nothing falls")).thenExecute(() -> ua.zentix.destruction.DestructionMod.falls().crash(l, o))
+                .thenIdle(60).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+                    int left = 0;
+                    for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
+                    test.assertTrue(left == 45, left + " blocks of the floor are left of 45");
+                    int now = hanging(l, o, 9, 20, 9);
+                    test.assertTrue(now <= 45, now + " blocks hang");
+                }).thenSucceed();
+    }
+
     /** A stop at any moment of the fall of a house with a mass of stone on its roof: neither rubble nor the stone hangs. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aStopAtAnyMomentLeavesNothingInTheAir(GameTestHelper test) {

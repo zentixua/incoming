@@ -54,6 +54,7 @@ import ua.zentix.base.api.WorkBudget;
 import ua.zentix.destruction.DestructionMod;
 import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Removals;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Physics;
@@ -154,7 +155,7 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
-    /** Chunks it took blocks from. */
+    /** Chunks it took blocks from, or found something hanging in. */
     private final LongOpenHashSet holes = new LongOpenHashSet();
     /** Of all its events the largest share: they are one fall. */
     private float drops;
@@ -516,6 +517,7 @@ public final class Wreck {
         blows();
         aboard();
         carried();
+        hung();
         for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
         for (Collapse.Rest r : run.rests) {
             BlockState s = look(r.block()), lies = Materials.lies(s, r.turn(), r.block());
@@ -524,6 +526,14 @@ public final class Wreck {
         }
         for (Collapse.Crumb c : run.crumbs) bits(c.block(), look(c.block()), new Vec3(run.x0 + c.x(), run.y0 + c.y(), run.z0 + c.z()));
         run.taken();
+    }
+
+    private void hung() {
+        for (int i = 0; i < run.hung.length; i += 3) {
+            long at = BlockPos.asLong(run.hung[i], run.hung[i + 1], run.hung[i + 2]);
+            holes.add(ChunkPos.asLong(BlockPos.of(at)));
+            Aloft.hangs(level, falls.run, id, at);
+        }
     }
 
     private void lies(int block, int x, int y, int z, BlockState was, BlockState lies) {
@@ -658,7 +668,7 @@ public final class Wreck {
             for (BlockPos p : done) went.add(p.asLong());
             for (Change c : in) if (went.contains(c.at)) {
                 landed(c.block);
-                if (c.kind == Kind.LEAVES) {
+                if (c.kind == Kind.LEAVES && Materials.of(c.is).form() != Stuff.Form.CROWN) {
                     holes.add(ChunkPos.asLong(BlockPos.of(c.at)));
                     Aloft.hole(level, falls.run, id, c.at, cause.may());
                 }
@@ -910,12 +920,19 @@ public final class Wreck {
     }
 
     /** A fall that went down with its server goes on: what hangs beside the places it emptied. */
-    void resume(int[] at) {
+    void resume(int[] at, LongOpenHashSet hung) {
         if (run == null || !cause.may().falls()) return;
         idle = 0;
         told = ticks;
         old = stays = true;
-        orders.add(() -> run.resume(at));
+        drops = Math.max(drops, DROPS);
+        // it may go down again before it has moved anything
+        for (int i = 0; i < at.length; i += 3) {
+            BlockPos p = new BlockPos(at[i], at[i + 1], at[i + 2]);
+            holes.add(ChunkPos.asLong(p));
+            Aloft.hole(level, falls.run, id, p.asLong(), cause.may());
+        }
+        orders.add(() -> run.resume(at, (x, y, z) -> hung.contains(BlockPos.asLong(x, y, z))));
     }
 
     void free() {

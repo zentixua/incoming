@@ -1,5 +1,6 @@
 package ua.zentix.destruction.game;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -77,18 +78,24 @@ public final class Falls {
         leavings(writes.level).lay(all, i.position());
     }
 
-    private record Left(ServerLevel level, LevelChunk chunk, int since) {}
+    private record Left(ServerLevel level, LevelChunk chunk) {}
 
     /** Chunks read with blocks that an earlier run left in the air. */
     private final List<Left> left = new ArrayList<>();
+    /** What hung in the air before falls that an earlier run did not end. */
+    private final Map<ServerLevel, LongOpenHashSet> hung = new HashMap<>();
 
     /** A chunk has been read. */
     public void read(ServerLevel level, LevelChunk c) {
-        if (Aloft.waits(c, run)) left.add(new Left(level, c, level.getServer().getTickCount()));
+        if (!Aloft.waits(c, run)) return;
+        // for all chunks of the place, whichever is asked first
+        for (long at : Aloft.hung(c)) hung.computeIfAbsent(level, k -> new LongOpenHashSet()).add(at);
+        left.add(new Left(level, c));
     }
 
     public void forget(ServerLevel level) {
         leavings.remove(level);
+        hung.remove(level);
         left.removeIf(l -> l.level == level);
     }
 
@@ -103,22 +110,22 @@ public final class Falls {
                 continue;
             }
             if (!BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(p.getMiddleBlockPosition(0))) continue;
-            // what hung on the places is looked for once the building round them can be seen, or is not in memory for longer than its chunks take to come
             if (Aloft.flies(l.chunk)) {
                 DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
                 return;
             }
-            if (l.level.getServer().getTickCount() - l.since < WAITS && !seen(l.level, p)) continue;
+            // only once the building round it can be seen: what is not in memory holds. The chunk keeps its places till then
+            if ((l.level.getServer().getTickCount() + i) % EVERY != 0 || !seen(l.level, p)) continue;
             left.remove(i);
             Cause on = Cause.of(Base.id("fall"), null, null, Aloft.rules(l.chunk));
             int[] holes = Aloft.cut(l.chunk);
-            if (holes.length > 0) at(l.level, new BlockPos(holes[0], holes[1], holes[2]), on).resume(holes);
+            if (holes.length > 0) at(l.level, new BlockPos(holes[0], holes[1], holes[2]), on).resume(holes, new LongOpenHashSet(hung.getOrDefault(l.level, new LongOpenHashSet())));
             return;
         }
     }
 
     /** Ticks. */
-    private static final int WAITS = 200;
+    private static final int EVERY = 20;
 
     private static boolean seen(ServerLevel level, ChunkPos at) {
         int far = Wreck.REACH >> 4;

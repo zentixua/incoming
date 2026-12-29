@@ -59,6 +59,9 @@ public final class Aloft {
     private final Int2ObjectOpenHashMap<LongOpenHashSet> holes = new Int2ObjectOpenHashMap<>();
     /** Those of a fall that an earlier run did not end. */
     private long[] cut = {};
+    /** By fall: places that hung in the air before it, and those of a fall an earlier run did not end. */
+    private final Int2ObjectOpenHashMap<LongOpenHashSet> hung = new Int2ObjectOpenHashMap<>();
+    private long[] hangs = {};
     /** What the world allowed the last fall here. */
     private WorldRules rules = WorldRules.ALL;
 
@@ -85,21 +88,35 @@ public final class Aloft {
         c.setUnsaved(true);
     }
 
+    static void hangs(ServerLevel level, long run, int fall, long at) {
+        LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
+        if (c == null) return;
+        Aloft a = c.getData(TYPE);
+        a.run = run;
+        a.hung.computeIfAbsent(fall, k -> new LongOpenHashSet()).add(at);
+        c.setUnsaved(true);
+    }
+
+    /** Of a chunk just read: what hung in the air before a fall that an earlier run did not end. */
+    static long[] hung(LevelChunk c) {
+        return c.hasData(TYPE) ? c.getData(TYPE).hangs : new long[0];
+    }
+
     /** The fall has ended. */
     static void over(ServerLevel level, int fall, long chunk) {
         LevelChunk c = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
         if (c == null || !c.hasData(TYPE)) return;
         Aloft a = c.getData(TYPE);
-        if (a.holes.remove(fall) == null) return;
+        if (a.holes.remove(fall) == null & a.hung.remove(fall) == null) return;
         a.tidy(c);
     }
 
     private boolean waits() {
-        return !left.isEmpty() || cut.length > 0;
+        return !left.isEmpty() || cut.length > 0 || hangs.length > 0;
     }
 
     private void tidy(LevelChunk c) {
-        if (now.isEmpty() && holes.isEmpty() && !waits()) c.removeData(TYPE);
+        if (now.isEmpty() && holes.isEmpty() && hung.isEmpty() && !waits()) c.removeData(TYPE);
         c.setUnsaved(true);
     }
 
@@ -122,7 +139,7 @@ public final class Aloft {
             at[i * 3 + 1] = BlockPos.getY(a.cut[i]);
             at[i * 3 + 2] = BlockPos.getZ(a.cut[i]);
         }
-        a.cut = new long[0];
+        a.cut = a.hangs = new long[0];
         a.tidy(c);
         return at;
     }
@@ -141,7 +158,7 @@ public final class Aloft {
         Aloft a = c.getData(TYPE);
         if (a.waits() && a.from == run) {
             a.left = List.of();
-            a.cut = new long[0];
+            a.cut = a.hangs = new long[0];
             a.tidy(c);
         }
         return a.waits();
@@ -198,6 +215,7 @@ public final class Aloft {
             a.from = tag.getLong("run");
             a.left = new ArrayList<>();
             a.cut = tag.getLongArray("holes");
+            a.hangs = tag.getLongArray("hung");
             if (tag.contains("rules")) a.rules = WorldRules.of(tag.getInt("rules"));
             // a block of a mod that is gone reads as air
             for (int i = 0; i < at.length && i < is.length; i++)
@@ -211,7 +229,9 @@ public final class Aloft {
             all.addAll(a.now.values());
             LongOpenHashSet holes = new LongOpenHashSet(a.cut);
             for (LongOpenHashSet h : a.holes.values()) holes.addAll(h);
-            if (all.isEmpty() && holes.isEmpty()) return null;
+            LongOpenHashSet hung = new LongOpenHashSet(a.hangs);
+            for (LongOpenHashSet h : a.hung.values()) hung.addAll(h);
+            if (all.isEmpty() && holes.isEmpty() && hung.isEmpty()) return null;
             Map<BlockState, Integer> looks = new LinkedHashMap<>();
             long[] at = new long[all.size()];
             int[] is = new int[at.length];
@@ -227,6 +247,7 @@ public final class Aloft {
             tag.putIntArray("is", is);
             // what an earlier run left stays its own until it lies: this one lays it at once
             tag.putLong("run", a.waits() ? a.from : a.run);
+            if (!hung.isEmpty()) tag.putLongArray("hung", hung.toLongArray());
             if (!holes.isEmpty()) {
                 tag.putLongArray("holes", holes.toLongArray());
                 tag.putInt("rules", a.rules.bits());

@@ -63,7 +63,7 @@ public final class Fall {
         }
         out.run();
         // what is still may have been cut off from what it was held by: asked until all stands
-        for (LongOpenHashSet cut = f.hangs(out.now(cells)); !cut.isEmpty(); cut = out.frame.hangs(out.now(cells))) {
+        for (LongOpenHashSet cut = out.hangs(cells); !cut.isEmpty(); cut = out.hangs(cells)) {
             int fell = out.fell.size();
             out.frame = again(out.now(cells), out.frame, cut, reach);
             out.run();
@@ -71,6 +71,10 @@ public final class Fall {
         }
         out.lay();
         return out;
+    }
+
+    private LongOpenHashSet hangs(Cells was) {
+        return frame.hangs(now(was), was, (x, y, z) -> true);
     }
 
     /** Another look, at what {@link Frame#hangs} has found. */

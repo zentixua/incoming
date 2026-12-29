@@ -94,6 +94,68 @@ class StandsTest {
         c.free();
     }
 
+    /** Rubble that comes to lie between a house and a platform somebody hung under it does not make the platform a part of the house. */
+    @Test
+    void whatRubbleReachesHangsOn() {
+        Town t = new Town().box(0, 10, 0, 6, 10, 6, Stuffs.CONCRETE).box(-3, 0, 3, -3, 10, 3, Stuffs.CONCRETE).box(-2, 10, 3, -1, 10, 3, Stuffs.CONCRETE).box(-1, 7, -1, 8, 7, 8, Stuffs.BRICK);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = -3; x < 0; x++) c.remove(x, 10, 3, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count >= 49, "the floor over it came down: " + c.count);
+        for (int x = -1; x <= 8; x++) for (int z = -1; z <= 8; z++) assertTrue(c.at(x, 7, z).solid(), "the platform at " + x + " " + z);
+        c.free();
+    }
+
+    /** An island so large that a look takes it for land loses its crater and not itself, though what is left is no longer so large. */
+    @Test
+    void aLargeIslandLosesItsCraterAlone() {
+        for (int thick : new int[]{3, 6}) {
+            int wide = thick == 3 ? 27 : 19;
+            Town t = new Town().box(0, 40, 0, wide - 1, 39 + thick, wide - 1, Stuffs.SOIL);
+            t.ground = Stuff.AIR;
+            Collapse c = new Collapse(t, 0, 40, 0, 48, 3000, 1);
+            for (int hit = 0; hit < 2; hit++) {
+                c.open();
+                for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) for (int y = 40; y < 40 + thick; y++) c.remove(x + hit * 8, y, z, 0, 0, 0, true);
+                c.close();
+                run(c);
+            }
+            assertEquals(2 * 49 * thick, c.count, "blocks that left an island " + thick + " thick");
+            c.free();
+        }
+    }
+
+    /** A spire of rock higher than any mass that is asked what it lies on comes down when its foot goes. */
+    @Test
+    void aSpireWithoutItsFootComesDown() {
+        Town t = new Town().box(0, 0, 0, 11, 44, 11, Stuffs.ROCK);
+        t.ground = Stuffs.ROCK;
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 12; x++) for (int z = 0; z < 12; z++) for (int y = 0; y < 4; y++) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count > 6000, c.count + " blocks came down");
+        assertEquals(0, hangs(c::at, 60, 60), "in the air");
+        c.free();
+    }
+
+    /** A tree in the air over a cave's mouth hung there before; the crown of the one felled beside it did not hold it. */
+    @Test
+    void leavesThatGoTakeNothingWithThem() {
+        Town t = new Town().box(0, 0, 0, 0, 6, 0, Stuffs.LOG).box(-2, 5, -2, 2, 7, 2, Stuffs.LEAVES).box(0, 5, 0, 0, 6, 0, Stuffs.LOG).box(3, 5, 0, 3, 9, 0, Stuffs.LOG);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        c.remove(0, 0, 0, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count > 40, "the tree falls: " + c.count);
+        for (int y = 5; y < 10; y++) assertTrue(c.at(3, y, 0).solid(), "the trunk in the air at " + y);
+        c.free();
+    }
+
     /** A rock on its foot is land; with the foot gone it hangs, whatever it was. */
     @Test
     void landCutOffFromTheLandComesDown() {
@@ -169,7 +231,8 @@ class StandsTest {
     void aFallCutShortGoesOn() {
         Town t = new Town().box(0, 10, 0, 13, 30, 13, Stuffs.BRICK).box(20, 10, 0, 28, 10, 8, Stuffs.BRICK).box(-20, 10, 0, -8, 16, 12, Stuffs.SOIL);
         Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
-        c.resume(new int[]{3, 9, 3, 13, 9, 13, -8, 9, 5});
+        // the island is known to have hung: the fall had a hole in it
+        c.resume(new int[]{3, 9, 3, 13, 9, 13, -8, 9, 5}, (x, y, z) -> x == -14 && y == 13 && z == 6);
         assertTrue(c.active());
         run(c);
         assertTrue(c.count >= 21 * 14 * 14, c.count + " of the house came down");
