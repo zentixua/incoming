@@ -2,6 +2,10 @@ package ua.zentix.incoming.nuclear.fright;
 
 import org.junit.jupiter.api.Test;
 
+import ua.zentix.incoming.Atmosphere.Length;
+import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+import ua.zentix.incoming.client.nuclear.moment.Weights;
+
 import java.util.Random;
 import java.util.UUID;
 
@@ -103,6 +107,20 @@ class FrightTest {
             }
             assertEquals(0, was, 0);
         }
+    }
+
+    /**
+     * The village and the player's own scene agree, 15 kt at 3 km in the cinematic style: the first cries come to stopped ears, the bell begins once the ball is
+     * revealed and the ears are free, and its last stroke is given before the wave ends both.
+     */
+    @Test
+    void theVillageAndThePlayersSceneAgree() {
+        double wave = 12.6, roll = ua.zentix.incoming.nuclear.model.MushroomModel.rollUpSeconds(15, false), bell = Tocsin.first(wave * 20) / 20.0;
+        SceneClock.Devices cinema = new SceneClock.Devices(Length.LONG, Length.LONG, true, true);
+        java.util.function.DoubleFunction<Weights> at = t -> SceneClock.at(java.util.List.of(new SceneClock.Flash(t, wave, roll, 1)), cinema);
+        assertTrue(at.apply(2.5).cutOff() > 0.9, "ears are open at the first cries");
+        assertTrue(at.apply(bell).cutOff() < 0.05 && at.apply(bell).reveal() < bell, "the bell begins before the reveal at " + at.apply(bell).reveal());
+        assertTrue(at.apply(bell).hush() == 0 && bell + Tocsin.STROKE / 20.0 * (Tocsin.LEAST - 1) < wave, "no time for the bell");
     }
 
     /** A mob the server came to late begins then, with the whole of the movement, not in the middle. */

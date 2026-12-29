@@ -16,6 +16,7 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.Aftermath;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.strike.StrikeRules;
 
@@ -41,8 +42,9 @@ public final class RuleCommand {
             return config instanceof ModConfigSpec.BooleanValue;
         }
 
-        /** The value as a number: true 1, false 0, integers as they are. */
+        /** The value as a number: true 1, false 0, integers as they are, a choice's place in the list of {@link #accepts} from 0 (CUSTOM last). */
         public int number() {
+            if (config.get() instanceof Enum<?> e) return e.ordinal();
             return config.get() instanceof Boolean b ? (b ? 1 : 0) : ((Number) config.get()).intValue();
         }
 
@@ -52,16 +54,30 @@ public final class RuleCommand {
 
         /** What the key accepts, for the refusal and the list. */
         String accepts() {
+            if (preset()) return String.join("|", choices());
             if (bool()) return "true|false";
             ModConfigSpec.Range<Integer> range = config.getSpec().getRange();
             return String.format(Locale.ROOT, "%d..%d", range.getMin(), range.getMax());
         }
 
+        /** The aftermath: one choice over the switches of ruins, fires, blackout and radiation. */
+        boolean preset() { return config == IncomingConfig.SERVER.aftermath; }
+
+        static List<String> choices() { return IncomingConfig.SERVER.leaves.choices().stream().map(a -> a.name().toLowerCase(Locale.ROOT)).toList(); }
+
         void set(Object v) {
+            if (preset()) {
+                IncomingConfig.SERVER.leaves.choose((Aftermath) v, Rule::write);
+                return;
+            }
             if (config instanceof ModConfigSpec.BooleanValue b) b.set((Boolean) v);
             else if (config instanceof ModConfigSpec.IntValue i) i.set((Integer) v);
             else throw new IllegalStateException("Rule " + key() + " is neither boolean nor integer");
+            if (IncomingConfig.SERVER.leaves.parts().contains(config)) IncomingConfig.SERVER.leaves.touched(config, Rule::write);
         }
+
+        @SuppressWarnings("unchecked")
+        private static void write(ModConfigSpec.ConfigValue<?> v, Object to) { ((ModConfigSpec.ConfigValue<Object>) v).set(to); }
     }
 
     private static final DynamicCommandExceptionType UNKNOWN = new DynamicCommandExceptionType(
@@ -73,11 +89,11 @@ public final class RuleCommand {
 
     /**
      * The exposed rules, in list order. Captured with each order ({@link StrikeRules}): the five {@code world.*} rules and
-     * {@code grid.enabled}. Read only when an order is admitted: the rest.
+     * {@code grid.enabled}. Read only when an order is admitted: the rest. {@code world.aftermath} sets those and the nuclear switches, which a detonation reads as it goes.
      */
     public static List<Rule> rules() {
         IncomingConfig.Server c = IncomingConfig.SERVER;
-        return List.of(rule(c.blockDamage), rule(c.shatterGlass), rule(c.fire), rule(c.debrisStay), rule(c.collapse), rule(c.gridEnabled),
+        return List.of(rule(c.aftermath), rule(c.blockDamage), rule(c.shatterGlass), rule(c.fire), rule(c.debrisStay), rule(c.collapse), rule(c.gridEnabled),
                 rule(c.nukeEnabled), rule(c.nukeOpsOnly), rule(c.carrierNukes), rule(c.designatorForEveryone), rule(c.maxSalvo), rule(c.maxSpread),
                 rule(c.maxActivePerPlayer));
     }
@@ -106,7 +122,7 @@ public final class RuleCommand {
                                 .suggests((ctx, b) -> {
                                     Rule r = find(StringArgumentType.getString(ctx, "key"));
                                     if (r == null) return b.buildFuture();
-                                    return SharedSuggestionProvider.suggest(r.bool() ? List.of("true", "false")
+                                    return SharedSuggestionProvider.suggest(r.preset() ? Rule.choices() : r.bool() ? List.of("true", "false")
                                             : List.of(r.shown(), String.valueOf(r.config().getDefault())), b);
                                 })
                                 .executes(RuleCommand::set)));
@@ -174,6 +190,7 @@ public final class RuleCommand {
     /** {@code text} as a value of {@code r}: {@code true}/{@code false}, or a whole number in the key's range; null otherwise. */
     @Nullable
     static Object parse(Rule r, String text) {
+        if (r.preset()) return Rule.choices().contains(text.toLowerCase(Locale.ROOT)) ? Aftermath.valueOf(text.toUpperCase(Locale.ROOT)) : null;
         if (r.bool()) {
             String t = text.toLowerCase(Locale.ROOT);
             return t.equals("true") ? Boolean.TRUE : t.equals("false") ? Boolean.FALSE : null;

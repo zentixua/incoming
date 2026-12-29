@@ -114,6 +114,10 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   A sealed shelter blocks the new flash; windows and cave mouths admit scattered light according to the opening.
   Torches do not let the flash through rock. A fireball partly hidden by hills or trees lights you only by its visible
   part. Entering cover does not erase an acquired afterimage.
+- **Your arm comes up by itself.** When a bright flash is in front of you, your character shuts the eyes and shields them with an arm: for about a
+  second in the realistic style, until the fireball is revealed in the cinematic one. Then the arm sinks slowly and you look out from under it; the players around you raise an arm too. It is your main arm with
+  whatever it holds, now and then, or while you draw a bow, eat or block, the other one if its hand is empty, and it protects from nothing. An attack, a use, another item, a blow or an open screen takes it away at once.
+  The style or its own switches turn it off ([settings](settings.md)).
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
   and an open doorway lets it in. Water washes the dust off you (rain does not); otherwise it fades only as slowly
@@ -189,7 +193,7 @@ For the first seconds a thin white condensation shell stands over the wave: the 
 point (Minecraft air is humid enough for it in clear weather and in rain).
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
-With **Effects quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
+With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
 All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 

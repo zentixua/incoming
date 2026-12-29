@@ -324,6 +324,8 @@ public final class WaveFalls {
     static void burst(int strike, Detonation d) {
         if (!ON || Replay.active()) return;
         Vec3 b = d.burst();
+        // what was given ahead was called off: a burst nobody foresaw, and what is still on its way for the strike finds no event
+        if (DONE.contains(strike)) strike = S2C.RuinAhead.sudden(d.id());
         // unforeseen, or nothing came yet: the chunks sent from now on take the same way, those the wave reaches first go first
         Event e = EVENTS.computeIfAbsent(strike, k -> new Event(new S2C.RuinAhead.Of(k, b, Mth.floor(d.groundY()), 0)));
         e.d = d;

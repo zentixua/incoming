@@ -71,7 +71,11 @@ final class RuinContext {
      * preplan (geometry without detonation seed, {@code NuclearWarhead.geometry}) matches actual-detonation plan
      * for chunk loaded after preparation ruins forgotten, or after restart.
      */
+    /** The detonation leaves the world as it is, whatever the settings say by now ({@link ua.zentix.incoming.nuclear.NuclearEvents#spared}). */
+    final boolean spared;
+
     RuinContext(net.minecraft.server.level.ServerLevel level, Detonation d) {
+        spared = ua.zentix.incoming.nuclear.NuclearEvents.get(level).spared(d.id());
         this.d = d;
         this.noise = new ua.zentix.incoming.nuclear.model.WorldNoise(level.getSeed(), d.scale());
         this.ruinRadius = d.ruinRadius();
