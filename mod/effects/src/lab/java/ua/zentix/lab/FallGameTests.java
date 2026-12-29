@@ -129,6 +129,51 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /**
+     * A large fall leaves a few heaps and not thousands of single items, whatever share its explosion gives; what was in its chests is there to the last; and a small
+     * house still gives a thing for every block ground to bits.
+     */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aLargeFallLeavesHeapsAndLosesNoChest(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 32), small = o.offset(0, 0, 70);
+        int storeys = 6, wide = 25;
+        for (int s = 0; s < storeys; s++) Heavy.house(l, o, wide, wide, s);
+        for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        int chests = things(l, o, wide, storeys * 4, Items.DIAMOND);
+        test.assertTrue(chests >= 25, "no chests in the house");
+        int[] moved = new int[1];
+        Destruction.Event e = Destruction.open(l, o, House.cause(), 1);
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(wide - 1, 2, wide - 1))) if (!l.getBlockState(p).isAir()) {
+            e.remove(p.immutable(), Vec3.ZERO, true);
+            moved[0]++;
+        }
+        e.close();
+        Destruction.Event of = Destruction.open(l, small, Cause.of(Base.id("lab_small"), null, null, WorldRules.ALL), 1);
+        for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) of.remove(p.immutable(), Vec3.ZERO, true);
+        of.close();
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60) && !Destruction.falls(l, small, 60), "still falling")).thenExecute(() -> {
+            int heaps = 0, all = 0, bricks = 0;
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(100))) if (i.getZ() < small.getZ() - 12) {
+                heaps++;
+                all += i.getItem().getCount();
+            } else if (i.getItem().is(Items.BRICKS)) bricks += i.getItem().getCount();
+            int left = things(l, o, wide, storeys * 4, Items.DIAMOND);
+            System.out.println("LAB items: " + heaps + " heaps with " + all + " things, " + left + " diamonds of " + chests + "; of a cube of 294 bricks " + bricks);
+            test.assertTrue(all > 1000 && heaps < 300, heaps + " heaps with " + all + " things");
+            test.assertTrue(left == chests, left + " diamonds of " + chests);
+            test.assertTrue(bricks == 294, "a small demolition gives " + bricks + " of 294 bricks");
+        }).thenSucceed();
+    }
+
+    /** Of an item, in chests of the place and on the ground round it. */
+    private static int things(ServerLevel l, BlockPos o, int wide, int high, net.minecraft.world.item.Item of) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(wide, high, wide))) if (l.getBlockEntity(p) instanceof ChestBlockEntity c) n += c.countItem(of);
+        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60))) if (i.getItem().is(of)) n += i.getItem().getCount();
+        return n;
+    }
+
     /** Blocks of the box that nothing holds: no way to the ground over blocks that touch by a face or an edge, as in the law: roofs are stairs. */
     static int hanging(ServerLevel l, BlockPos o, int w, int h, int d) {
         return hanging(l, o, w, h, d, null, false);
