@@ -44,7 +44,9 @@ paths:
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);
   vanilla's light broadcast for the chunk is held meanwhile (`HOLD_LIMIT`). Paced per viewer (`PER_TICK`, vanilla's
   client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`); far chunks nobody looks at
-  trickle after them. Tests: `ChunkDeliveryGameTests`.
+  trickle after them. A slow line holds up all the game's packets, vanilla's keep-alive (15 s) too: `net/ChunkLine` counts what the client has not
+  acknowledged, a player whose line is full gets the chunk later and alone (`sendOwed`), and far chunks wait for that. Measured by `tools/line.py`.
+  Tests: `ChunkDeliveryGameTests`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to
   vanilla's single, unbudgeted light queue in slices ≤ `LIGHT_SLICE` within one chunk, the next after the last is

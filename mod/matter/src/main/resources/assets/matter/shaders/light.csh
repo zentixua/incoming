@@ -28,6 +28,7 @@ uniform vec4 OPENAT; uniform vec3 OPENWRAP;                  // its low corner, 
 layout(binding = 11) uniform sampler3D HEAT;                 // the carried matter, w: buoyancy, m/s2
 #include hot
 #include lobes
+#include drawn
 uniform float DAY;                                           // light of the open sky on a surface, theirs being 1
 uniform int LAMPS;                                           // 1: some shine there
 uniform int DARK;                           // 1, where the march is VAST: matter darker than a dust of .7 takes more of the sky's light, in small cells; 0: as much as that dust does
@@ -230,7 +231,8 @@ void main() {
     if (of > 0.) low = mix(warm * fiery(pos(bi, c)) / of / HOTTEST, low, out_);
     vec3 y;
     if (mod(LIFE.x, 2.) < .5) { y = texelFetch(C1, nodeTexel(bi, q), 0).xyz; } else { y = texelFetch(C0, nodeTexel(bi, q), 0).xyz; } READ(1);
-    imageStore(LIGHT, to, vec4(sun, sky, moment(pos(bi, c) + y, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
+    vec3 lump = pos(bi, c) + y; lump.y += drawn(lump, 0, mod(LIFE.x, 2.) < .5 ? 1 : 0);
+    imageStore(LIGHT, to, vec4(sun, sky, moment(lump, h.x, widths(texelFetch(Q1, nodeTexel(bi, q), 0).w).x, LIFE), low));
     imageStore(GLOW, to, vec4(glow, size));
     imageStore(FLOW, to, vec4(velAt(U, bi, c), m)); READ(3);
 #ifdef COUNT

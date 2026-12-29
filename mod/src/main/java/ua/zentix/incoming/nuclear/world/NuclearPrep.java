@@ -1419,6 +1419,12 @@ public final class NuclearPrep {
     Handoff handOff(ServerLevel level, Detonation d, long now) {
         for (Prep p : preps) {
             if (!preparedFor(p, d)) continue;
+            // the owner has forbidden ruins while it flew: what was built ahead goes
+            if (!IncomingConfig.SERVER.nukeBlockDamage.get()) {
+                p.draining = true;
+                discardPreparation(p);
+                continue;
+            }
             // A late layout must not block the detonation tick. No plans exist until layout installation;
             // normal scar delivery and durable settlement cover this unprepared strike.
             if (p.layout != null) {

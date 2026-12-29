@@ -280,4 +280,11 @@ public final class C2S {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** The chunks before this mark ({@link S2C.ChunksSent}) have come through the line. */
+    public record ChunksReceived(int id) implements CustomPacketPayload {
+        public static final Type<ChunksReceived> TYPE = new Type<>(Incoming.id("chunks_received"));
+        public static final StreamCodec<ByteBuf, ChunksReceived> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, ChunksReceived::id, ChunksReceived::new);
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
 }
