@@ -97,7 +97,8 @@ public final class SettingsScreen extends Screen {
                 .percent("flash", c.flash, 100).percent("camera_shake", c.cameraShake, 200)
                 .percent("screen_effects", c.screenEffects, 100).flag("nuke_tinnitus", c.nukeTinnitus)
                 .flag("sound_muffling", c.soundMuffling).flag("hud", c.hud)
-                .flag("auto_camera", c.autoCamera).number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom);
+                .flag("auto_camera", c.autoCamera).number("zoom", 2, 10, false, z -> (int) Math.round(z), v -> set(c.zoom, (double) v), v -> Component.literal(v + "×"), c.zoom)
+                .flag("ball_shadows", c.ballShadows);
         // the parts of a nuclear flash have a page of their own
         if (!c.scene().isEmpty()) page.add(new PushButton(W, Component.translatable("incoming.settings.flash_scene.open"), () -> minecraft.setScreen(new FlashScreen(this))), c.atmosphere);
         return page;

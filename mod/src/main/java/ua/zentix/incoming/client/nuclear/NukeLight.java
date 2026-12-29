@@ -53,14 +53,25 @@ public final class NukeLight {
      */
     static final double FOLLOW_LASTING = 0.85;
     /**
+     * presentation: whites at which what faces the ball by day begins to hold: over them the frame follows the light almost whole. At a kilometre from 15 kt the square root left it at 25 whites, and
+     * a twentieth of that, which lit land throws into every shade, was itself white: no shadow of the ball showed on the screen at all until the second second. On film of a burst by day what faces the ball
+     * is blinding and what is turned away is dark brown at once as the first white leaves.
+     */
+    static final double BLINDING = 6;
+    /**
      * Time constant of that slow adaptation (presentation, est.): a flash under a second long (15 kt) keeps nearly the square
      * root, a pulse of seconds (100 kt and more) is followed to {@link #FOLLOW_LASTING} within a few seconds.
      */
     static final double SLOW_UP_S = 4.0;
     /** {@link FarView#ambient} of a clear night: the one-exposure change fades out toward it (night stays as it was). */
     static final double NIGHT_AMBIENT = 0.17;
+    /**
+     * presentation: with the flash switched off ({@code flash} 0, for a player whom it blinds or harms) a ball's light on the world never passes this share of a white wall at noon, however near the
+     * ball the land is ({@code ballGentle}), and that ceiling rises over the ball's first {@link #GENTLE_S} s: the frame's exposure alone needs {@link NukeExposure#ADAPT_S}, and until then a night was white.
+     */
+    static final double GENTLE = 0.5, GENTLE_S = 0.5;
     /** This frame's {@link #flashSetting}, read by the frame (the law itself takes no game state). */
-    private static double setting = 1;
+    static double setting = 1;
     private static boolean prepared;
     /** The game time (ticks plus partial tick) the frame's light was last sampled at. */
     private static double preparedAt = Double.NaN;
@@ -100,10 +111,12 @@ public final class NukeLight {
         double ambient = FarView.ambient(level, partial);
         CAMERA.clear();
         var all = ClientNuclear.detonations();
+        setting = flashSetting();
         double[] lights = new double[all.size()], ages = new double[all.size()];
         int i = 0;
         for (ClientNuclear.Active a : all) {
             FlashLight.Eye eye = sample(level, a, camera, partial);
+            if (setting <= 0 && !ua.zentix.scene.view.FxViews.secondary()) eye = eased(a, eye, camera, partial, Double.isNaN(last) ? 1e9 : now - last);
             CAMERA.put(a, eye);
             fire += eye.light();
             lights[i] = eye.light();
@@ -111,7 +124,6 @@ public final class NukeLight {
         }
         reached = reach(reached, fire > 0 || level.getBrightness(LightLayer.SKY, BlockPos.containing(camera)) > 0, Double.isNaN(last) ? Double.NaN : Math.max(0, now - last));
         double lasting = lasting(ambient, lights, ages);
-        setting = flashSetting();
         update(now, ambient, fire, lasting);
         if (!ua.zentix.scene.view.FxViews.secondary()) NukeFlash.frame();
     }
@@ -141,6 +153,8 @@ public final class NukeLight {
         double target = Sight.exposure(ambient, fire);
         double dt = Double.isNaN(last) ? 0 : Math.max(0, now - last);
         exposure = Double.isNaN(last) ? target : FlashLight.follow(exposure, target, dt, NukeExposure.ADAPT_S);
+        // the flash off: no moment of a frame not used to the light yet, in which shaded walls swelled pale and sank again
+        if (setting <= 0) exposure = Math.min(exposure, target);
         double x = Math.log(1 / ratio(exposure, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
@@ -161,6 +175,48 @@ public final class NukeLight {
     static double adapt(double a, double x, double dt) {
         double k = Math.exp(-dt / SLOW_UP_S);
         return x > ABOVE_DAY ? 1 - (1 - a) * k : a * k;
+    }
+
+    /** Share of its light a ball {@code age} s old shows, linear: with the flash off it rises evenly on screen, each ball by its own age, whatever the eye sees of it; else whole. */
+    static double rise(double age) {
+        return setting > 0 ? 1 : Math.pow(Math.clamp(age / GENTLE_S, 0, 1), 2.2);
+    }
+
+    static double rise(ClientNuclear.Active a, float partial) { return rise(a.seconds(partial) * a.d.scale()); }
+
+    /** Ceiling of the light of a ball {@code age} s old on the world, 0: none ({@link #GENTLE}). */
+    static double ceiling(double age) { return setting > 0 ? 0 : Math.max(GENTLE * rise(age), 1e-6); }
+
+    /** What the eye takes of a ball's light changes by no more than this many times e a second with the flash off, and is not asked below {@link #LEAST} of it (presentation). */
+    static final double EASE = 8, LEAST = 1e-3;
+
+    /** The next share of a ball's light at the eye, {@code now} the one it has: evenly on screen, so that a trunk before the ball, or a far hill just read, is no blink. */
+    static double ease(double shown, double now, double dt) {
+        double most = EASE * Math.max(0, Math.min(dt, 10)), step = Math.log(Math.max(now, LEAST) / Math.max(shown, LEAST));
+        return Math.max(shown, LEAST) * Math.exp(Math.clamp(step, -most, most));
+    }
+
+    /** The share {@link #ease} came to as light: at its {@link #LEAST} exactly none, or a thousandth of a ball filled a sealed shelter with amber fog. */
+    static double taken(double shown) { return Math.max(0, (shown - LEAST) / (1 - LEAST)); }
+
+    /** With the flash off: the light at the eye by the share {@link #ease} allows. */
+    private static FlashLight.Eye eased(ClientNuclear.Active a, FlashLight.Eye eye, Vec3 camera, float partial, double dt) {
+        double clear = unhidden(a, camera, partial);
+        if (clear <= 0) return eye;
+        double share = Math.min(1, eye.light() / clear);
+        a.eyeShare = a.eyeShare < 0 ? Math.max(share, LEAST) : ease(a.eyeShare, share, dt);
+        return new FlashLight.Eye(clear * taken(a.eyeShare), eye.peakLight(), eye.fluence(), eye.transmitted(), eye.seen(), eye.person());
+    }
+
+    /** The ball's light at {@code eye} with nothing before it. */
+    private static double unhidden(ClientNuclear.Active a, Vec3 eye, float partial) {
+        MushroomModel.Shape shape = NukeBall.shape(a, partial);
+        if (shape == null) return 0;
+        double[] centre = new double[3], rgb = new double[4];
+        NukeBall.centre(a, shape, centre);
+        FlashLight.world(shape, a.d.yieldKt(), a.d.surface(), rgb);
+        double distance = a.d.metres(new Vec3(centre[0], centre[1], centre[2]).distanceTo(eye));
+        return rgb[3] * FlashLight.dilution(shape.capR(), distance) * ThermalModel.transmittance(distance, a.d.visibility());
     }
 
     /** Pre-flash state, before the first live source starts to brighten the frame. */
@@ -219,11 +275,12 @@ public final class NukeLight {
 
     /**
      * The same exposure for daylight terms (vanilla world, sky, clouds, the pall's sun and sky light), ≤ 1:
-     * r^(f·day), f moving from {@link #FOLLOW_DAY} to {@link #FOLLOW_LASTING} with the slow adaptation's share.
+     * r^(f·day), f moving from {@link #FOLLOW_DAY} to {@link #FOLLOW_LASTING} with the slow adaptation's share, and less where that leaves the lit side far over white ({@link #BLINDING}).
      */
     static double daylightGain(double ratio, double day, double slow) {
-        double f = FOLLOW_DAY + (FOLLOW_LASTING - FOLLOW_DAY) * Math.clamp(slow, 0, 1);
-        return Math.pow(Math.max(Math.min(ratio, 1), 1e-30), f * day);
+        double f = FOLLOW_DAY + (FOLLOW_LASTING - FOLLOW_DAY) * Math.clamp(slow, 0, 1), r = Math.max(Math.min(ratio, 1), 1e-30), gain = Math.pow(r, f * day);
+        // what faces the ball stands at so many whites; far over white the frame follows the rest of the way
+        return gain / (1 + (gain * Math.pow(r, -day) - 1) / BLINDING);
     }
 
     static double daylightGain(double ratio, double day) {
@@ -268,7 +325,7 @@ public final class NukeLight {
             double[] centre = new double[3], rgb = new double[4];
             NukeBall.centre(a, shape, centre);
             source = new Vec3(centre[0], centre[1], centre[2]);
-            FlashLight.source(shape, d.yieldKt(), d.surface(), rgb);
+            FlashLight.world(shape, d.yieldKt(), d.surface(), rgb);
             light = rgb[3] * FlashLight.dilution(shape.capR(), d.metres(source.distanceTo(eye)));
         }
         double distance = d.metres(source.distanceTo(eye));
@@ -333,6 +390,7 @@ public final class NukeLight {
         exposure = bodyExposure = 1;
         day = sky = 1;
         slow = 0;
+        setting = 1;
         reached = 1;
         prepared = false;
         preparedAt = Double.NaN;

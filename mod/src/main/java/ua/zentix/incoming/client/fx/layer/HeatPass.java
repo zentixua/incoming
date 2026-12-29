@@ -738,8 +738,8 @@ public final class HeatPass {
      * Occluder window ({@link Solids}) for this frame around eye (source positions relative to it); reread sections near
      * light sources now. Layer calls before pass if frame has light.
      */
-    static void solids(Frame f, ClientLevel level, net.minecraft.world.phys.Vec3 eye) {
-        if (!f.lit() || shader == null) return;
+    static boolean solids(Frame f, ClientLevel level, net.minecraft.world.phys.Vec3 eye) {
+        if (!f.lit() || shader == null) return false;
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) {
             if (f.lights.getColumn(i, c).w > 0) Solids.near(eye.x + c.x, eye.y + c.y, eye.z + c.z, c.w);
@@ -750,7 +750,7 @@ public final class HeatPass {
                 Solids.near(eye.x + c.x, eye.y + c.y, eye.z + c.z, reach);
             }
         }
-        Solids.update(level, eye);
+        return Solids.update(level, eye);
     }
 
     /** Pixels this frame's pass can change ({@link #needed}). */

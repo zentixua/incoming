@@ -50,6 +50,9 @@ import ua.zentix.scene.view.SceneDepth;
  *   <li>{@code ready} — answered once the player stands in the world with every section in view built, HUD hidden;</li>
  *   <li>{@code leave}, {@code open <save>} — save and quit to the title, and a world from there (answered as {@code ready});</li>
  *   <li>{@code fps now|flash <seconds> <warm s> <command>} — the command, then frames by second ({@link DevTake});</li>
+ *   <li>{@code variants <age s> <s a way> <command>} — a nuclear burst held at that age, its light drawn in several ways ({@link DevVariants});</li>
+ *   <li>{@code way <name>} — a nuclear ball's light drawn in that way from now on ({@code BallTimes.Way});</li>
+ *   <li>{@code gap <way> <seconds> <name> <command>} — a whole burst drawn in one way, its frames in pieces without a gap ({@link DevGap});</li>
  *   <li>{@code film now|flash <seconds> <fps> <ticks/s> <command>} — the same as frames of a clip in {@code film/}.</li>
  * </ul>
  * Off unless the property is set (the {@code client} run sets it with {@code -PhotSwap}).
@@ -351,6 +354,24 @@ public final class DevHands {
                 take = film ? new DevTake(a[0], Double.parseDouble(a[1]), 0, Integer.parseInt(a[2]), Float.parseFloat(a[3]), a[4], dir.resolve("film"), res -> done(id, res))
                         : new DevTake(a[0], Double.parseDouble(a[1]), Double.parseDouble(a[2]), 0, 0, a[3], dir.resolve("fps/" + id + ".csv"), res -> done(id, res));
             }
+            case "variants", "live" -> {
+                if (mc.player == null) throw new IllegalStateException("not in a world");
+                if (take != null) throw new IllegalStateException("a try is running");
+                String[] a = arg.split(" ", 3);
+                if (a.length < 3) throw new IllegalArgumentException("variants <age s> <s a way> <command>");
+                take = new DevVariants(verb.equals("live"), Double.parseDouble(a[0]), Double.parseDouble(a[1]), a[2], mc.gameDirectory.toPath().resolve("fps/" + id + ".csv"), res -> done(id, res));
+            }
+            case "way" -> {
+                ua.zentix.incoming.client.fx.layer.BallTimes.way = ua.zentix.incoming.client.fx.layer.BallTimes.Way.valueOf(arg.toUpperCase(Locale.ROOT));
+                done(id, "ok " + arg);
+            }
+            case "gap" -> {
+                if (mc.player == null) throw new IllegalStateException("not in a world");
+                if (take != null) throw new IllegalStateException("a try is running");
+                String[] a = arg.split(" ", 4);
+                if (a.length < 4) throw new IllegalArgumentException("gap <way> <seconds> <name> <command>");
+                take = new DevGap(ua.zentix.incoming.client.fx.layer.BallTimes.Way.valueOf(a[0].toUpperCase(Locale.ROOT)), Double.parseDouble(a[1]), a[3], mc.gameDirectory.toPath().resolve("gap/" + a[2] + ".tsv"), res -> done(id, res));
+            }
             case "press" -> presses.add(new Object[] {id, arg, tick});
             case "light" -> done(id, "ok " + ua.zentix.incoming.client.nuclear.NukeLight.describe() + "; view secondary " + FxViews.secondary()
                     + " skipped " + FxViews.skipped() + ", target " + mc.getMainRenderTarget().width + "x" + mc.getMainRenderTarget().height);
@@ -407,7 +428,7 @@ public final class DevHands {
                 DiagSteps.apply(arg);
                 done(id, "ok");
             }
-            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, ready, leave, open, fps, film, diag, age, skip, watch, smoke, describe)");
+            default -> throw new IllegalArgumentException("unknown: " + line + " (cmd, reload, shot, hud, press, ready, leave, open, fps, film, variants, way, gap, diag, age, skip, watch, smoke, describe)");
         }
     }
 
