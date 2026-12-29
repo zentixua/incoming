@@ -179,7 +179,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `EyeShield` is who makes it, `EyeShields` the state per player, which arm and take, and what interrupts it; `EyeShieldHand` the own arm with the held item, turned after the ball's
   place on the screen; `EyeLids` the lids (over the hand) and the glare (under it, `AFTER_LEVEL`);
   `EyeShieldBody` and `EyeShieldPose` the body. Each client decides for every player it draws, no packet. It only looks: no input is held back.
-  An arm may begin late (hands busy, turned round) while there is time before `letGo`.
+  The body asks `Struck` too, no flag of its own; an arm may begin late while there is time.
 - Under a shader pack `EyeShieldHand.draw` only remembers the arm; `late` draws it in `AFTER_LEVEL`, after the pack's picture and our glare, by the game's own light and shaders: the
   same arm under any pack. Inside the pack's hand pass it is lit by the pack's sun, black against the ball. The game's own hand stays the pack's.
 - One take for every flash while you look at it: `fx 'moment take <n>'` (1, 7, 13, 19 the main arm; 0, 6 the other; -1 any).

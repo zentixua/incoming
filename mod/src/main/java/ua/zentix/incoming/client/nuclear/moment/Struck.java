@@ -1,7 +1,8 @@
 package ua.zentix.incoming.client.nuclear.moment;
 
 /**
- * What the light of one flash has done to one person, without Minecraft: the one decision that the blow, the ring, the deafness, the lids and the roar go by. The ears are struck once, with
+ * What the light of one flash has done to one person, without Minecraft: the one law that the blow, the ring, the deafness, the lids, the roar and the arm ask, for the
+ * eyes of the picture ({@code NukeMoment}) and for the body of every player ({@code EyeShields}) alike. The ears are struck once, with
  * the white of the flash, by the light there was then: no ring and no deafness are ever stronger than that blow. The eyes answer from the moment the light stood before them, which may
  * be later: one who steps out or turns round to a ball that still blinds.
  */
@@ -11,8 +12,8 @@ public final class Struck {
     /** How strongly one must be taken to hear a blow at all, 0..1; and one who comes into the light within that second, for a blow of its own. */
     private static final double HEARD = .03, LOUD = .3;
 
-    private double strength, ears, since = Double.NaN;
-    private boolean met, silent;
+    private double strength, ears, since = Double.NaN, lately = Double.NaN;
+    private boolean met, silent, stands;
 
     /**
      * The light of this frame, {@code age} s after the flash.
@@ -24,7 +25,10 @@ public final class Struck {
         boolean first = !met;
         met = true;
         strength = Math.max(strength, light);
-        if (Double.isNaN(since) && before && light >= SceneClock.FELT) since = first ? 0 : age;
+        boolean stood = stands;
+        stands = before && light >= SceneClock.FELT;
+        if (stands && !stood) lately = first ? 0 : age;
+        if (Double.isNaN(since)) since = lately;
         double now = SceneClock.felt(light), had = SceneClock.felt(ears);
         if (!silent && age <= BLOW_LATEST && (first ? now >= HEARD : now >= Math.max(LOUD, 2 * had))) ears = light;
     }
@@ -39,7 +43,8 @@ public final class Struck {
     public void stood(double light, boolean before) {
         met = true;
         strength = ears = light;
-        since = before && light >= SceneClock.FELT ? 0 : Double.NaN;
+        stands = before && light >= SceneClock.FELT;
+        since = lately = stands ? 0 : Double.NaN;
     }
 
     /** Its blow could not sound: nothing rings after it. */
@@ -59,4 +64,10 @@ public final class Struck {
 
     /** When the light first stood before the eyes, s after the flash: 0 with it; NaN: not yet. */
     public double since() { return since; }
+
+    /** The light stands before the eyes now. */
+    public boolean stands() { return stands; }
+
+    /** When it last came before them, s: later than {@link #since} for one who looked aside and back. */
+    public double lately() { return lately; }
 }

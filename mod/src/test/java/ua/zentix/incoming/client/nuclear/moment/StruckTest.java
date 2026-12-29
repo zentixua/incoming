@@ -150,4 +150,19 @@ class StruckTest {
         assertEquals(0, gone.strength(), 0);
         assertEquals(1, gone.ears(), 0);
     }
+
+    /** Who looks aside and back has the light come before the eyes anew: a body may answer it then, the lids go on by the clock. */
+    @Test
+    void asideAndBack() {
+        Struck s = new Struck();
+        s.light(0, 1, true);
+        s.light(.3, 1, true);
+        assertEquals(0, s.lately(), 0);
+        s.light(.5, 0, false);
+        assertFalse(s.stands());
+        s.light(1.2, 1, true);
+        assertTrue(s.stands());
+        assertEquals(1.2, s.lately(), 0);
+        assertEquals(0, s.since(), 0);
+    }
 }
