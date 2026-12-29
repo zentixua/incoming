@@ -81,7 +81,7 @@ class GroundTremorTest {
     @Test
     void farIsFelt() {
         double near = GroundTremor.felt(at(15, 1500, 0, false).frontMps()), far = GroundTremor.felt(at(100, 5500, 0, false).frontMps());
-        assertTrue(near > 1.6 * far && far > .1, near + " " + far);
+        assertTrue(near > 2 * far && far > .1, near + " " + far);
         assertEquals(0, GroundTremor.felt(.0009));
         assertEquals(1, GroundTremor.felt(.2));
     }
@@ -94,5 +94,25 @@ class GroundTremorTest {
         for (double before : new double[]{3, 1.2, .5, 0})
             assertEquals(life.frontMps() / (1 + before / life.leadS()), small.frontMps() / (1 + k * before / small.leadS()), 1e-9);
         assertEquals(k * life.firstAt(), small.firstAt(), 1e-9);
+    }
+
+    /** A style shows it stronger or weaker; when it comes, and how it grows, no style changes. */
+    @Test
+    void aStyleChangesTheStrengthAlone() {
+        GroundTremor law = at(15, 1500, 0, false), film = law.shown(2.2);
+        assertEquals(law.firstAt(), film.firstAt());
+        assertEquals(law.frontAt(), film.frontAt());
+        for (double t = 0; t < film.end(); t += .1) assertEquals(2.2 * law.mps(t), film.mps(t), 1e-12);
+        assertTrue(at(15, 3000, 0, false).shown(2.2).hop(12.56) > 0 && at(15, 3000, 0, false).shown(2.2).hop(12.56) < .3, "a pebble or two at 3 km");
+        assertEquals(0, law.shown(0).mps(3));
+    }
+
+    @Test
+    void grainsHopOnlyNear() {
+        assertTrue(at(15, 1000, 0, false).hop(2.8) > .3);
+        for (double t = 0; t < 30; t += .1) {
+            assertEquals(0, at(100, 5500, 0, false).hop(t));
+            assertEquals(0, at(15, 3000, 0, false).hop(t));
+        }
     }
 }

@@ -42,7 +42,7 @@ class BlastHitTest {
             Concussion.reset();
             Detonation d = new Detonation(1, burst, 64, 15, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
             Vec3 body = new Vec3(0, 65.6, m);
-            double dose = Concussion.front(d, body, Math.toRadians(4.5), d.arrivalTicks(body.distanceTo(burst)));
+            double dose = Concussion.front(d.shock(body, 1), Math.toRadians(4.5), d.arrivalTicks(body.distanceTo(burst)));
             assertTrue(dose <= last + 1e-9 && last - dose < 0.2, "step at " + m + " m: " + last + " → " + dose);
             assertEquals(0, Concussion.level(0), 1e-12);
             if (m == 1000) assertTrue(dose > 0.99 && Concussion.level(1) > 0.9, "a tick after the front: " + Concussion.level(1));

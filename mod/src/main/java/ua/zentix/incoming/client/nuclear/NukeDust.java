@@ -18,6 +18,7 @@ import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.DustModel;
+import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 
 import java.util.Comparator;
@@ -240,9 +241,14 @@ public final class NukeDust {
     }
 
     /** The front passed the player's body: what lies and grows around the camera goes off with it at once, by the law of any blast's front ({@link NearLitter}). */
-    static void tear(ClientNuclear.Active a, Vec3 body) {
+    static void tear(ClientNuclear.Active a, Vec3 body, ShockAtBody shock, double open) {
         BlastGust wind = BlastGust.at(a, body);
-        NearLitter.front(a.d, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), body, wind, wind.speed(wind.arrival + 0.01));
+        // the wind that carries it is as much weaker as the one that tears it off
+        Fragments.Wind inside = open == 1 ? wind : (x, y, z, into) -> {
+            wind.at(x, y, z, into);
+            for (int i = 0; i < 3; i++) into[i] *= open;
+        };
+        NearLitter.front(a.d, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), body, shock, inside, open * wind.speed(wind.arrival + 0.01));
     }
 
     /**

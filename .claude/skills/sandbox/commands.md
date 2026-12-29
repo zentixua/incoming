@@ -41,8 +41,10 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry|mine|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
-  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
-  `moment page|settings|all` opens the settings; `moment take <n>`: one recording of the arm for every flash; `moment world`: the wave at the default world's speed, not the real one.
+  beside the wave met, and each weight a take can be checked against; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
+  angles with the length of the running `audio.wav`.
+  `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment page|settings|all` opens the settings; `moment world`: the wave at the
+  default world's speed, not the real one; `moment take <n>`: one recording of the arm for every flash; `moment music` starts the game's own music.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -98,7 +100,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes
 and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `IncomingPart.furnish`),
-three oaks  (`dry`: a savanna site; `mine`: instead of them a lit gallery 20 blocks down, its eye `--cam "8 -18.38 0 -18"` after `stance stand`; `yard`: a cottage with eaves, beds of gravel, earth and sand, a pond: `--cam "13 1.62 0 3"`); the burst `m` north (default 2000). Effect time (`--at`) is front
+three oaks  (`dry`: a savanna site; `mine`: instead of them a lit gallery 20 blocks down, its eye `--cam "8 -18.38 0 -18"` after `stance stand`; `yard`: two village houses, beds of gravel, earth and sand, a pond: `--cam "13 1.62 0 3"`); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not

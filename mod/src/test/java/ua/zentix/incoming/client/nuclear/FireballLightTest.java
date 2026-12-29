@@ -102,7 +102,7 @@ class FireballLightTest {
         assertTrue(renderer.contains("shown, 1 - NukeLight.daySky(), GLARE)"));
         assertFalse(renderer.contains("1 - NukeLight.day()"));
         String pall = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukePall.java"));
-        assertTrue(pall.contains("veil ? (float) NukeLight.day() : 0"), "the composite's veil carries the setting");
+        assertTrue(pall.contains("veil ? (float) (NukeLight.day() * NukeLight.reached()) : 0"), "the composite's veil carries the setting, and is none for an eye no light reaches");
     }
 
     @Test

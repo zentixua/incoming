@@ -854,13 +854,11 @@ final class IncomingPart implements SandboxPart {
         return dug > 160 && mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())) == 0;
     }
 
-    /** A cottage west of the point, its roof a block wider than its walls; before it a gravel path, beds of earth and sand, a pond; a shelf of rock in the east. */
+    /** Two village houses west of the point; before them a gravel path, beds of earth and sand, a pond; a shelf of rock in the east. */
     private static void buildYard(MinecraftServer server, BlockPos o) {
         int x = o.getX(), y = o.getY(), z = o.getZ();
-        for (String set : List.of("fill %d %d %d %d %d %d minecraft:cobblestone hollow".formatted(x - 9, y, z - 4, x - 3, y + 3, z + 3),
-                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x - 10, y + 4, z - 5, x - 2, y + 4, z + 4),
-                "fill %d %d %d %d %d %d minecraft:oak_planks".formatted(x - 8, y + 5, z - 3, x - 4, y + 5, z + 2),
-                "setblock %d %d %d minecraft:glass_pane".formatted(x - 3, y + 1, z), "setblock %d %d %d minecraft:glass_pane".formatted(x - 6, y + 1, z + 3),
+        for (String set : List.of("place template minecraft:village/plains/houses/plains_small_house_1 %d %d %d".formatted(x - 10, y, z - 4),
+                "place template minecraft:village/plains/houses/plains_small_house_3 %d %d %d".formatted(x - 12, y, z - 16),
                 "fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 1, y - 1, z - 12, x + 1, y - 1, z + 14),
                 "fill %d %d %d %d %d %d minecraft:coarse_dirt".formatted(x + 2, y - 1, z - 3, x + 6, y - 1, z + 14),
                 "fill %d %d %d %d %d %d minecraft:sand".formatted(x + 7, y - 1, z, x + 12, y - 1, z + 14),
@@ -887,7 +885,8 @@ final class IncomingPart implements SandboxPart {
         for (String set : List.of("setblock %d %d %d minecraft:chain".formatted(x + 1, y + 3, z - 6),
                 "setblock %d %d %d minecraft:lantern[hanging=true]".formatted(x + 1, y + 2, z - 6),
                 "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z + 1),
-                "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z - 11))) console(server, set);
+                "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z - 11), "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z + 4),
+                "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z - 6), "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z + 8))) console(server, set);
     }
 
     /**

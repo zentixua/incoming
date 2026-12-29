@@ -13,8 +13,8 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3d;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
-import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BodySway;
+import ua.zentix.incoming.nuclear.model.ShockAtBody;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -243,11 +243,9 @@ public final class CameraShake {
         return strength;
     }
 
-    /** Front of the nuclear burst {@code d} reached the body at {@code body}, seen at {@code now} ticks of the burst: the same tremor. Returns strength 0..1. */
-    public static double tremor(Detonation d, Vec3 body, double now) {
-        double pa = 1000 * d.overpressureKpa(body);
-        // impulse of a Friedlander phase, p·t₊/e: the phase of the model, not the one the map scale stretches
-        return tremor(pa, pa * d.positivePhaseSeconds(body) / Math.E, now - d.arrivalTicks(body.distanceTo(d.burst())), true, d.seed());
+    /** Front of a nuclear burst reached the body as {@code shock}, seen at {@code now} ticks of the burst: the same tremor. Returns strength 0..1. */
+    public static double tremor(ShockAtBody shock, double now, long seed) {
+        return tremor(shock.pressurePa(), shock.impulsePaSeconds(), now - 20 * shock.arrivalSeconds(), true, seed);
     }
 
     /**

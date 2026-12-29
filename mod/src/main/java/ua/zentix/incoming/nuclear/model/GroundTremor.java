@@ -88,13 +88,18 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
         return frontMps * Math.min(1, 4 * hz * (t - firstAt)) / (1 + (frontAt - t) / leadS);
     }
 
-    /** Weights from which a grain is rocked out of its seat, and at which it flies (est.: a pebble rolls at a slope of .3). */
-    private static final double SEAT = .3, FLIES = 1;
+    /** Weights from which a grain is rocked out of its seat, and at which it flies (est.: a round pebble rolls at a slope of .2). */
+    private static final double SEAT = .2, FLIES = 1;
 
     /** How high loose grains hop at {@code t} s after the burst, 0..1: nothing but near the burst, where the ground's acceleration comes near its own weight. */
     public double hop(double t) {
         double g = frontMps > 0 ? frontG * wave(t) / frontMps : 0;
         return Math.sqrt(Math.clamp((g - SEAT) / (FLIES - SEAT), 0, 1));
+    }
+
+    /** The same tremor {@code k} times as strong, at the same times: what a style shows of it (presentation). */
+    public GroundTremor shown(double k) {
+        return new GroundTremor(firstAt, k * firstMps, frontAt, k * frontMps, hz, leadS, k * frontG);
     }
 
     /** Both together. */
@@ -112,6 +117,6 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
 
     /** How strong a ground speed feels, 0 … 1: by its logarithm, as intensity goes, and steeper, for a weak one is hardly noticed (presentation). */
     public static double felt(double mps) {
-        return mps <= FELT ? 0 : Math.pow(Math.min(1, Math.log(mps / FELT) / Math.log(FELT_SPAN)), 1.5);
+        return mps <= FELT ? 0 : Math.pow(Math.min(1, Math.log(mps / FELT) / Math.log(FELT_SPAN)), 2);
     }
 }

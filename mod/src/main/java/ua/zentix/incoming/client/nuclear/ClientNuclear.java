@@ -75,7 +75,7 @@ public final class ClientNuclear {
         final long epoch = playbackEpoch;
         private double lastFrameAge = Double.NaN;
         private long lastFrameNanos;
-        private boolean discarded;
+        boolean discarded;
         /**
          * The last anchors the server told ({@link #ANCHORS}), or the estimate when it has not (a recording made before the
          * server sent them); null — neither yet.
@@ -640,6 +640,7 @@ public final class ClientNuclear {
         APPROACHES.reset();
         NukeFlash.reset();
         NukeMoment.reset();
+        WaveCrowd.reset();
         EyeShields.reset();
         Deafness.reset();
         NukeDust.reset();
@@ -654,6 +655,7 @@ public final class ClientNuclear {
     public static void respawned(ClientPlayerNetworkEvent.Clone e) {
         if (!e.getOldPlayer().isDeadOrDying()) return;
         Deafness.reset();
+        FlashSounds.reset();
         CameraShake.reset();
         NukeFlash.respawned();
         NukeLight.reset();
@@ -745,6 +747,7 @@ public final class ClientNuclear {
         playbackEpoch++;
         held = false;
         stopAll();
+        FlashSounds.leave();
         DETONATIONS.clear();
         ANCHORS.clear();
         WARNINGS.clear();
@@ -767,6 +770,7 @@ public final class ClientNuclear {
 
     /** Stop all detonation sounds (detonations disappear or are replaced). */
     private static void stopAll() {
+        FlashSounds.reset();
         for (Active a : DETONATIONS.values()) a.sounds.stop();
     }
 
@@ -919,6 +923,7 @@ public final class ClientNuclear {
         NukeFlash.tick();
         EyeShields.tick(mc, level);
         Deafness.tick(level);
+        FlashSounds.tick();
         NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on

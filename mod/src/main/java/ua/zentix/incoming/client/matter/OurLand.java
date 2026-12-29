@@ -154,7 +154,7 @@ public class OurLand implements Land {
         return c == null ? far(TerrainTiles::color, x, z) : ground(c.getBlockState(new net.minecraft.core.BlockPos(x, DustTop.top(c, x, z), z)));
     }
 
-    public static Ground ground(BlockState b) {
+    static Ground ground(BlockState b) {
         if (!b.getFluidState().isEmpty()) return b.getFluidState().is(FluidTags.WATER) ? Ground.WATER : Ground.STONE;
         if (b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.PODZOL) || b.is(Blocks.MYCELIUM) || b.is(BlockTags.LEAVES)) return Ground.TURF;
         Ground g = ground(GroundMaterial.of(b));

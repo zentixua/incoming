@@ -16,32 +16,26 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.base.api.DustTop;
+import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.CameraShake;
-import ua.zentix.incoming.client.matter.MatterGame;
-import ua.zentix.incoming.client.matter.OurLand;
-import ua.zentix.incoming.client.matter.source.Ground;
-import ua.zentix.incoming.client.matter.source.Shed;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.GroundTremor;
 import ua.zentix.incoming.warhead.GroundMaterial;
-import ua.zentix.matter.source.Emitter;
-import ua.zentix.scene.Scene;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * The ground under the player before the wave of one detonation comes, and as it passes ({@link GroundTremor}): the camera trembles a little, a low film of dust
- * stands up off dry ground, water near shivers; in a mine crumbs and dust fall from the ceilings. All of it is this client's picture: no block changes, nothing is
+ * The ground under the player before the wave of one detonation comes, and as it passes ({@link GroundTremor}): the camera trembles a little, dust
+ * trickles off roofs and ledges, pebbles hop, water near shivers; in a mine crumbs and dust fall from the ceilings. All of it is this client's picture: no block changes, nothing is
  * asked of the server, and only chunks the client has are read. Whoever makes the sound of the ground asks {@link #now}.
  */
 public final class GroundTremble {
     /**
      * The ground at the player now.
      *
-     * @param tremor the two pushes: when each comes, how strong, how fast it swings (s of the detonation's age, m/s, Hz)
+     * @param tremor the two pushes, as strong as the style shows them ({@code ground_tremor}; the times are the law's): when each comes, how strong, how fast it swings (s of the detonation's age, m/s, Hz)
      * @param age    of the detonation, s
      * @param depth  under the surface, m; 0 in the open
      * @param first  how strong the straight push is felt now, 0..1
@@ -63,15 +57,11 @@ public final class GroundTremble {
     /** Pebbles in all and how far round the feet, blocks. */
     private static final int PEBBLES = 110;
     private static final double STONES = 5;
-    /** Patches of the film and how far round the eye they lie, blocks; threads out of the ceilings at most. */
-    private static final int PATCHES = 28, THREADS = 7;
-    private static final double ROUND = 44, PATCH = 6;
 
     private final ClientNuclear.Active a;
     private final RandomSource random;
     @Nullable private Now now;
     private double before = Double.NaN;
-    private boolean shed;
 
     GroundTremble(ClientNuclear.Active a) {
         this.a = a;
@@ -111,7 +101,7 @@ public final class GroundTremble {
         double under = top - feet.y;
         boolean mine = under >= MINE && level.getBrightness(LightLayer.SKY, BlockPos.containing(eye)) == 0;
         double depth = mine ? under : 0;
-        GroundTremor g = tremor(a.d, mine ? new Vec3(feet.x, top, feet.z) : feet, depth, rock(chunk, feet));
+        GroundTremor g = tremor(a.d, mine ? new Vec3(feet.x, top, feet.z) : feet, depth, rock(chunk, feet)).shown(IncomingConfig.CLIENT.groundTremor.get());
         double last = before;
         before = t;
         if (t > g.end() || GroundTremor.felt(Math.max(g.firstMps(), g.frontMps())) <= 0) return;
@@ -125,13 +115,9 @@ public final class GroundTremble {
             if (last < g.firstAt()) CameraShake.ground(GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), true, a.d.seed());
             CameraShake.tremble(wave);
         }
-        double shaking = mine ? Math.max(first, wave) : Shed.freely(g.mps(t));
+        double shaking = mine ? Math.max(first, wave) : freely(g.mps(t));
         // what falls and rises is seen from the player's own eyes
         if (mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye) > NEAR) return;
-        if (!shed) {
-            shed = true;
-            MatterGame.shed(a, mine ? feet : new Vec3(feet.x, top, feet.z), mine ? threads(level, g, eye, feet) : film(level, g, new Vec3(feet.x, top, feet.z)));
-        }
         // of several bursts at once the one that shakes most is seen
         for (ClientNuclear.Active o : ClientNuclear.detonations())
             if (o != a && o.tremble.now != null && Math.max(o.tremble.now.first, o.tremble.now.wave) > Math.max(first, wave)) return;
@@ -169,34 +155,12 @@ public final class GroundTremble {
         return m == GroundMaterial.STONE || m == GroundMaterial.DEEPSLATE;
     }
 
-    private List<Emitter> film(ClientLevel level, GroundTremor g, Vec3 at) {
-        List<Emitter> out = new ArrayList<>();
-        if (!Shed.outside(g) || Scene.soaked(level, at)) return out;
-        for (int i = 0; i < PATCHES; i++) {
-            // even over the circle, thrown about a little
-            double r = ROUND * Math.sqrt((i + random.nextDouble()) / PATCHES), turn = i * 2.39996 + random.nextDouble() * .5;
-            int x = Mth.floor(at.x + r * Math.cos(turn)), z = Mth.floor(at.z + r * Math.sin(turn));
-            LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            if (c == null) continue;
-            int top = DustTop.top(c, x, z);
-            Emitter e = Shed.film(g, OurLand.ground(c.getBlockState(new BlockPos(x, top, z))), x + .5 - at.x, top + 1 - at.y, z + .5 - at.z, PATCH, random.nextLong());
-            if (e != null) out.add(e);
-        }
-        return out;
-    }
+    /** Peak ground speed from which roofs give any dust, and all they give, m/s (est.: 1.4 cm/s rattles windows, 4.7 throws things off shelves). */
+    private static final double LEAST = .0065, MOST = .04;
 
-    private List<Emitter> threads(ClientLevel level, GroundTremor g, Vec3 eye, Vec3 at) {
-        List<Emitter> out = new ArrayList<>();
-        for (int i = 0; i < 10 * LOOKS && out.size() < THREADS; i++) {
-            BlockPos c = ceiling(level, eye);
-            if (c == null) continue;
-            BlockState s = level.getBlockState(c);
-            // loose ceilings give the threads, a rock one now and then
-            if (random.nextDouble() > looseness(s)) continue;
-            Emitter e = Shed.thread(g, OurLand.ground(s), c.getX() + random.nextDouble() - at.x, c.getY() - .05 - at.y, c.getZ() + random.nextDouble() - at.z, 2, random.nextLong());
-            if (e != null) out.add(e);
-        }
-        return out;
+    /** How freely roofs and ledges give dust at a ground speed, 0..1. */
+    static double freely(double mps) {
+        return Math.clamp((mps - LEAST) / (MOST - LEAST), 0, 1);
     }
 
     /** How readily crumbs come off a ceiling, 0..1: earth, sand and gravel all, rock little, whatever is built or grown none. */
@@ -264,9 +228,10 @@ public final class GroundTremble {
     /** A block with nothing over it, and nothing beside it or below that on one side: the trickle runs off that side, from the underside where it stands out, else from the top edge. */
     @Nullable
     private Leak edge(ClientLevel level, BlockPos m, BlockState s) {
-        if (s.isAir() || !s.isCollisionShapeFullBlock(level, m) || !free(level, m.above())) return null;
+        if (s.isAir() || !free(level, m.above())) return null;
         GroundMaterial of = GroundMaterial.of(s);
-        if (of == null || of == GroundMaterial.SNOW || of == GroundMaterial.WATER || s.is(net.minecraft.tags.BlockTags.LEAVES)) return null;
+        // most roofs are of stairs and slabs
+        if (!(s.is(net.minecraft.tags.BlockTags.STAIRS) || s.is(net.minecraft.tags.BlockTags.SLABS)) && (of == null || !s.isCollisionShapeFullBlock(level, m)) || of == GroundMaterial.SNOW || of == GroundMaterial.WATER || s.is(net.minecraft.tags.BlockTags.LEAVES)) return null;
         var side = net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(random);
         BlockPos out = m.relative(side);
         if (!free(level, out) || !free(level, out.below())) return null;

@@ -1,7 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
 import ua.zentix.base.api.sound.Exposure;
-import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.base.api.sound.Outdoor;
 import ua.zentix.base.api.Sightline;
@@ -22,8 +21,10 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.CameraShake;
+import ua.zentix.incoming.client.fx.NearLitter;
 import ua.zentix.incoming.client.fx.Concussion;
 import ua.zentix.scene.sound.AmbientLoop;
+import ua.zentix.scene.sound.Quarters;
 import ua.zentix.blast.client.BlastSound;
 import ua.zentix.incoming.client.sound.Clatter;
 import ua.zentix.incoming.client.sound.ClientSounds;
@@ -38,6 +39,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HearingModel;
+import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.base.api.sound.Propagation;
@@ -102,6 +104,7 @@ public final class NukeSounds {
             mc.getSoundManager().play(rainLoop);
         }
         sirens();
+        WaveCrowd.tick();
     }
 
     /** {@code SCENARIO} line: each detonation's echo/burning city; empty if no detonations. */
@@ -161,6 +164,7 @@ public final class NukeSounds {
         sirenLevel = null;
         sirenWait = 0;
         FireWatch.reset();
+        WaveCrowd.reset();
         ua.zentix.scene.sound.OwnSources.reset();
     }
 
@@ -178,12 +182,21 @@ public final class NukeSounds {
         static final double WIND_PHASES = 5;
         /** Do not start quieter sounds. */
         private static final float AUDIBLE = 0.005f;
-        /**
-         * Front-hit recording pitch: native speed, shift no greater than ±25 % ({@code SHIFT_MAX} in sound build,
-         * {@code NukeTonesTest}); three nearby hits use different pitches so one recording's copies do not form a comb.
-         */
+        /** Pitch of what the hills send back: native speed (no shift over ±25 %, {@code SHIFT_MAX} in the sound build, {@code NukeTonesTest}). */
         static final float BOOM_TONE = 1;
-        static final float[] CRACK_TONES = {1, 0.92f, 0.85f};
+        /** Volume of the front at full pressure: its files are pressed to their ceiling, two sides of them meet at each ear. */
+        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18;
+        /** Volume left of it for a player who wants the ears spared (hearing damage off: the style SOFT). */
+        private static final double GENTLE = 0.67;
+        /** The two sides of the front stand so far from the burst's direction, rad: a wave this size has no edge. */
+        private static final double FRONT_AT = Math.toRadians(70);
+        /** The thunder that comes back stands to both sides of it, rad. */
+        private static final double ROLL_AT = Math.toRadians(65);
+        /** Wind loop's two halves: side of the burst's direction, rad, and pitch. */
+        private static final double WIND_AT = Math.toRadians(50);
+        private static final float[] WIND_TONES = {0.94f, 1.07f};
+        /** Length of the thunder's recording, s. */
+        private static final double THUNDER_S = 24;
 
         private final ClientNuclear.Active a;
         private final Detonation d;
@@ -197,16 +210,21 @@ public final class NukeSounds {
         private double phaseTicks;
         /** Maximum post-front wind at listener, m/s. */
         private double windPeak;
-        @Nullable
-        private AmbientLoop wind;
-        /** Direct hit received (scenario line): volume, front rise, hit from own source or recording. */
+        private final AmbientLoop[] wind = new AmbientLoop[2];
+        /** Volume of the front met (scenario line). */
         private float heard;
-        private double riseMs;
-        private boolean pulse;
+        /** The ground has shuddered before this front. */
+        private boolean shook;
         /** Maximum wave-wind body lean, °, and unobstructed ray share toward explosion (scenario line). */
         private double swayPeak, swayOpen = -1;
         /** Immediate post-front lean rate, front jolt, °/s (scenario line). */
         private double swayRate;
+        /** The thunder still to come back after the front ({@link FrontLaw#back}); null: none. */
+        @Nullable
+        private Thunder thunder;
+
+        private record Thunder(double due, float volume, float highs, double km, boolean dense) {}
+
         /** Wave sounds at listener: removed if listener is ahead of front again ({@link #again}). */
         private final List<SoundInstance> shots = new ArrayList<>();
         /** Wave-removed glass/debris near listener, to ear ({@link #clatter}); played events for scenario line. */
@@ -235,10 +253,19 @@ public final class NukeSounds {
         void stop() {
             clearClatter();
             if (echoes != null) echoes.stop();
-            OwnSources.stop(this);
-            if (wind != null) wind.end();
-            wind = null;
+            for (SoundInstance s : shots) if (s instanceof WaveVoice v) v.end();
+            shots.clear();
+            calm();
+            thunder = null;
             after.end();
+        }
+
+        /** No wind of this wave any more. */
+        private void calm() {
+            for (int i = 0; i < wind.length; i++) {
+                if (wind[i] != null) wind[i].end();
+                wind[i] = null;
+            }
         }
 
         /** Only pieces scattered at the displayed front can start a sound, and only for a live burst. */
@@ -378,6 +405,7 @@ public final class NukeSounds {
                 hit(p, body);
             }
             if (!meeting.heard()) {
+                ground(ear, ear.distanceTo(b));
                 if (echoes != null) echoes.approach(ear);
                 return;
             }
@@ -386,6 +414,23 @@ public final class NukeSounds {
             // dust wall passes player for about three seconds
             if (now - arrivalTick < 60 && psi >= 0.5) NukeDust.gust(a, ear, psi, (int) (now - arrivalTick));
             wind(ear, now - arrivalTick);
+            if (thunder != null && now >= thunder.due) {
+                roll(ear, thunder);
+                thunder = null;
+            }
+        }
+
+        /** The thunder comes back from the burst's half of the sky. */
+        private void roll(Vec3 ear, Thunder t) {
+            // one sky: of a salvo only the first few come back, or the same two recordings would pile up
+            if (!WaveCrowd.roll()) return;
+            WaveCrowd.add(t.volume);
+            boolean dense = t.dense || WaveCrowd.dense();
+            Vec3 from = d.burst().subtract(ear).normalize();
+            for (int side = dense ? 1 : -1; side <= 1; side += 2) {
+                Vec3 at = dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * ROLL_AT).add(0, 0.6, 0).normalize();
+                play(new WaveVoice(ModSounds.NUKE_THUNDER.get(), Quarters.seed(2, (side + 1) / 2), t.volume, 1, 1, t.highs, s -> at, s -> WaveShape.thunder(s, t.km), THUNDER_S), false);
+            }
         }
 
         /** The front has met the listener. */
@@ -396,8 +441,8 @@ public final class NukeSounds {
             String ruins = String.format(java.util.Locale.ROOT, "clatter glass %d (%.0f dBA) debris %d (%.0f dBA) pending %d; ",
                     heardClatter[Clatter.GLASS], loudestClatter[Clatter.GLASS], heardClatter[Clatter.DEBRIS], loudestClatter[Clatter.DEBRIS], clatter.pending());
             if (!meeting.heard()) return ruins;
-            return String.format(java.util.Locale.ROOT, "direct %.2f psi vol %.3f t+ %.2fs rise %.3fms %s wind %.1fm/s body %.2f psi sway %.2fdeg jolt %.1fdeg/s open %.2f; ",
-                    psi, heard, phaseTicks / 20, riseMs, pulse ? "pulse" : "file", windPeak, bodyPsi, swayPeak, swayRate, swayOpen) + ruins;
+            return String.format(java.util.Locale.ROOT, "direct %.2f psi vol %.3f t+ %.2fs wind %.1fm/s body %.2f psi sway %.2fdeg jolt %.1fdeg/s open %.2f; ",
+                    psi, heard, phaseTicks / 20, windPeak, bodyPsi, swayPeak, swayRate, swayOpen) + ruins;
         }
 
         /**
@@ -410,9 +455,9 @@ public final class NukeSounds {
             shots.clear();
             // front has not been here: eye-local dust waits for new meeting
             psi = 0;
-            OwnSources.stop(this);
-            if (wind != null) wind.end();
-            wind = null;
+            shook = false;
+            thunder = null;
+            calm();
             if (echoes != null) {
                 echoes.stop();
                 echoes = new NukeEchoes(a);
@@ -422,76 +467,100 @@ public final class NukeSounds {
         /** Wave sound at listener; if player ears are hit this tick too ({@code hit}), heard as before the wave. */
         private SoundInstance wave(SoundInstance sound, boolean hit) {
             if (hit) Deafness.before(sound);
+            FlashSounds.whole(sound);
             shots.add(sound);
             return sound;
         }
 
         /**
-         * Front at listener. Volume follows ear peak pressure and sound path, like conventional explosions
-         * ({@link Outdoor#pressureVolume}: intervening hill, daytime shadow, rain), all under Master volume. Far away (below
-         * 1 psi), front hit is a model track ({@link BlastPulse}: one shock, pressure-dependent rise,
-         * model positive phase, {@link Detonation#positivePhaseSeconds}) on own source from direct-hit onset, while a distant huge
-         * explosion recording ({@code nuke.boom_far}) supplies roll; terrain echo repeats it ({@link NukeEchoes}). Nearby: deafening
-         * hit (several sources together; OpenAL limits one to unity). Post-front wind noise, glass (eye-local
-         * dust follows wall head). Hearing/lean belong to body ({@link #hit}); {@code hit} means front reaches
-         * body this tick too: wave sounds heard as before it.
+         * Front at listener: one blow, all its sounds begun in this tick ({@link FrontLaw}: which recordings, by pressure; how long its push holds, by the
+         * positive phase, {@link Detonation#positivePhaseSeconds}). Volume follows ear peak pressure and sound path, like conventional explosions
+         * ({@link Outdoor#pressureVolume}: intervening hill, daytime shadow, rain), all under Master volume. Then the wind behind it ({@code nuke.wind}) and,
+         * for a far wave, the thunder that comes back.
          */
         private void arrive(Vec3 ear, boolean hit) {
             Minecraft mc = Minecraft.getInstance();
-            Vec3 b = d.burst();
+            Vec3 b = d.burst(), from = b.subtract(ear).normalize();
             double dist = ear.distanceTo(b), pa = 1000 * d.overpressureKpa(ear);
             phaseTicks = Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(ear));
             windPeak = d.blastWind(ear);
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
-            float highs = path == null ? 1 : BlastSound.highs(path);
+            float highs = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.pressureHighs(path);
+            v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.nukeTinnitus.get() ? 1 : GENTLE));
             heard = v;
-            long boom = echoes == null ? d.seed() : echoes.seed;
-            // echo/front hit wait for actual direct-hit onset: anchor before play (ready buffer starts sound immediately)
-            SoundInstance direct = ClientSounds.loudShot(ModSounds.NUKE_BOOM_FAR.get(), b, v, BOOM_TONE, boom, 1, highs);
-            // wave sounds heard with pre-wave hearing (hearing damage afterward, hurtEars)
-            wave(direct, hit);
-            if (echoes != null) echoes.expect(arrivalTick, direct);
+            boolean dense = WaveCrowd.dense();
+            WaveCrowd.add(v);
+            double km = dist / 1000, back = FrontLaw.back(psi), phase = phaseTicks / 20;
+            thunder = v * back >= AUDIBLE ? new Thunder(arrivalTick + 20 * WaveShape.returns(km), (float) (v * THUNDER * back), highs, km, dense) : null;
             if (v >= AUDIBLE) {
-                OwnSources.Anchor start = OwnSources.anchor(this, direct, a::ticks, arrivalTick);
-                // shock itself with model positive phase at any distance: law supplies hit magnitude, not a slowed
-                // recording. Hills/shadow cut shock highs too; air does not, since wave itself sustains shock rise
-                float front = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.highs(path);
-                riseMs = 1000 * BlastPulse.riseSeconds(pa);
-                pulse = OwnSources.play(this, start, 0, Math.atan2(b.z - ear.z, b.x - ear.x), v,
-                        BlastPulse.render(pa, phaseTicks / 20, front), BlastPulse.RATE, true, hit);
-                if (psi >= 1) {
-                    // nearby front hit from recordings: point-blank clang/crash from three sides (several sources together;
-                    // OpenAL limits one to unity)
-                    Vec3 side = new Vec3(b.z - ear.z, 0, ear.x - b.x).normalize().scale(40);
-                    wave(ClientSounds.atEarLoud(ModSounds.NUKE_CRACK.get(), b, v, CRACK_TONES[0]), hit);
-                    wave(ClientSounds.atEarLoud(ModSounds.NUKE_CRACK.get(), b.add(side), v, CRACK_TONES[1]), hit);
-                    wave(ClientSounds.atEarLoud(ModSounds.NUKE_CRACK.get(), b.subtract(side), v, CRACK_TONES[2]), hit);
-                } else if (!pulse) {
-                    // no own sources (occupied, OpenAL not ready): recorded hit
-                    wave(ClientSounds.atEarLoud(ModSounds.NUKE_CRACK_FAR.get(), b, v, 1, boom), hit);
+                FrontLaw.Parts parts = FrontLaw.parts(psi);
+                // each burst a shade of its own, or a second one is the first played again
+                float own = 0.97f + 0.06f * (Math.floorMod(d.seed() >> 1, 97) / 96f);
+                WaveVoice direct = null;
+                for (int side = dense ? 1 : -1; side <= 1; side += 2) {
+                    // one recording from two sides would stand in the middle of the head; so many waves at once: this one comes from overhead only
+                    long take = Quarters.seed(2, (side + 1) / 2 + (int) (d.seed() & 1));
+                    Vec3 at = dense ? new Vec3(0, 1, 0) : WaveShape.beside(from, side * FRONT_AT);
+                    WaveVoice[] voices = {front(ModSounds.NUKE_FRONT_NEAR.get(), take, v * parts.near(), own, highs, at, phase, parts.near(), FrontLaw.NEAR_S),
+                            front(ModSounds.NUKE_FRONT_FAR.get(), take, v * parts.far(), own, highs, at, phase, parts.near(), FrontLaw.FAR_S),
+                            front(ModSounds.NUKE_FRONT_DULL.get(), take, v * parts.dull(), own, highs, at, phase, parts.near(), FrontLaw.FAR_S)};
+                    for (WaveVoice voice : voices) {
+                        if (voice == null) continue;
+                        // heard with the hearing from before the wave (what it does to the ear: hurtEars)
+                        wave(voice, hit);
+                        // the hills answer this very sound
+                        if (direct == null && echoes != null) echoes.expect(arrivalTick, voice);
+                        direct = voice;
+                        ClientSounds.start(voice);
+                    }
                 }
-                ClientSounds.start(direct);
             }
             if (echoes != null) echoes.arrive(ear, v, BOOM_TONE);
             if (windPeak / WIND_FULL >= AUDIBLE && mc.options.getSoundSourceVolume(SoundSource.MASTER) > 0) {
-                wind = new AmbientLoop(ModSounds.NUKE_WIND.get(), SoundSource.MASTER, 1, d.seed(), 1);
+                for (int i = 0; i < wind.length; i++) wind[i] = new AmbientLoop(ModSounds.NUKE_WIND.get(), SoundSource.MASTER, WIND_TONES[i], d.seed() + i, 1);
                 wind(ear, 0);
-                mc.getSoundManager().play(wind);
+                for (AmbientLoop w : wind) mc.getSoundManager().play(w);
             }
+        }
+
+        /** The shock runs faster through the ground: a low shudder just before the air, no sound of the wave itself. */
+        private void ground(Vec3 ear, double dist) {
+            double wait = (d.arrivalTicks(dist) - a.ticks(0)) / 20;
+            if (shook || wait > FrontLaw.SHUDDER || wait < FrontLaw.SHUDDER - 0.4 || d.arrivalTicks(dist) < 20 * FrontLaw.SHUDDER_LEAST) return;
+            shook = true;
+            double v = GROUND * FrontLaw.shudder(d.psi(ear));
+            if (v < AUDIBLE) return;
+            WaveVoice voice = new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6);
+            shots.add(voice);
+            ClientSounds.start(voice);
+        }
+
+        /** One side of one recording of the front; null: it has no share in this wave. */
+        @Nullable
+        private static WaveVoice front(net.minecraft.sounds.SoundEvent event, long take, double volume, float pitch, float highs, Vec3 at, double phase, double near, double seconds) {
+            return volume < AUDIBLE ? null : new WaveVoice(event, take, (float) volume, pitch, 1, highs, t -> at, t -> FrontLaw.hold(t, phase, near), seconds);
+        }
+
+        private void play(WaveVoice voice, boolean hit) {
+            ClientSounds.start(wave(voice, hit));
         }
 
         /**
          * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway})/jolt of the view ({@link CameraShake#tremor}, by the same law as
-         * any blast's, felt when riding or flying too)/litter torn off around the player/concussion on screen ({@link Concussion}) use player position, pressure, path and phase rather than camera.
+         * any blast's, felt when riding or flying too)/litter torn off around the player/concussion on screen ({@link Concussion}) use player position, path and phase rather than camera, and
+         * the pressure that comes to that place ({@link WaveInside}).
          */
         private void hit(LocalPlayer p, Vec3 body) {
-            bodyPsi = d.psi(body);
-            CameraShake.tremor(d, body, a.ticks(0));
-            NukeDust.tear(a, body);
-            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)));
-            Concussion.front(d, body, Math.toRadians(swayPeak), a.ticks(0));
-            if (IncomingConfig.CLIENT.nukeTinnitus.get()) hurtEars(1000 * d.overpressureKpa(body), d.positivePhaseSeconds(body), path(body, body.distanceTo(d.burst())));
+            // what of the wave in the air comes in here: once, for all of them
+            double open = WaveInside.open(p.clientLevel, body);
+            ShockAtBody shock = d.shock(body, open);
+            bodyPsi = open * d.psi(body);
+            CameraShake.tremor(shock, a.ticks(0), d.seed());
+            NukeDust.tear(a, body, shock, open);
+            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)), shock);
+            Concussion.front(shock, Math.toRadians(swayPeak), a.ticks(0));
+            if (IncomingConfig.CLIENT.nukeTinnitus.get() && open > 0) hurtEars(shock.pressurePa(), shock.positiveSeconds(), path(body, body.distanceTo(d.burst())));
         }
 
         /**
@@ -499,7 +568,8 @@ public final class NukeSounds {
          * {@code tPlus}, s; phase fractions of a second or longer uses shock energy), minus path loss: hill/shadow
          * attenuate pressure and highs more strongly; front A-energy is at 1–3 kHz, so use low loss plus high share
          * ({@link Outdoor#pressureHighs}: excluding ground, whose reflection is already in wave pressure). Eardrums use pressure with
-         * path loss. Indoors same as outdoors: windows broke long ago (0.34 psi), wave enters house.
+         * path loss. In a house same as outdoors: windows broke long ago (0.34 psi), wave enters
+         * house; {@code pa} already holds what comes underground ({@link WaveInside}).
          */
         private void hurtEars(double pa, double tPlus, Outdoor.@Nullable Path path) {
             double lost = path == null ? 0 : Outdoor.pressureLoss(path), highs = path == null ? 1 : Outdoor.pressureHighs(path);
@@ -516,14 +586,14 @@ public final class NukeSounds {
          * along ground). Bodies carried entirely by wind (riding, swimming, flying)
          * do not sway; server computes throw. No lean while jumping until standing ({@link CameraShake#standing}).
          */
-        private void sway(LocalPlayer p, Vec3 body, double phase) {
+        private void sway(LocalPlayer p, Vec3 body, double phase, ShockAtBody shock) {
             if (CameraShake.carried(p)) return;
             Vec3 b = d.burst();
             swayOpen = SoundFilters.openRays(body, Math.atan2(b.z - body.z, b.x - body.x));
             // front crossed body between previous/current tick: jolt starts at arrival
             double late = a.ticks(0) - d.arrivalTicks(body.distanceTo(b));
-            double[] tilt = CameraShake.sway(1000 * d.overpressureKpa(body), 1000 * d.dynamicPressureKpa(body), swayOpen, phase / 20,
-                    d.positivePhaseSeconds(body), late, body.subtract(b), p.getYRot(), false).body();
+            double[] tilt = CameraShake.sway(shock.pressurePa(), shock.dynamicPressurePa() * NearLitter.along(d, body), swayOpen, phase / 20,
+                    shock.positiveSeconds(), late, body.subtract(b), p.getYRot(), false).body();
             swayPeak = Math.toDegrees(BodySway.peak(tilt, 0));
             swayRate = tilt.length < 2 ? 0 : Math.toDegrees(tilt[1]) * BodySway.RATE;
         }
@@ -535,14 +605,19 @@ public final class NukeSounds {
          * no path attenuation.
          */
         private void wind(Vec3 ear, long ticks) {
-            if (wind == null) return;
+            if (wind[0] == null) return;
             if (ticks > WIND_PHASES * phaseTicks) {
-                wind.end();
-                wind = null;
+                calm();
                 return;
             }
-            double u = windPeak * Math.abs(BlastPulse.friedlander(ticks, phaseTicks));
-            wind.set(ear, d.burst(), (float) Math.min(1, u / WIND_FULL), 0);
+            double flow = BlastPulse.friedlander(ticks, phaseTicks), u = windPeak * Math.abs(flow) * WaveShape.smooth(ticks / 20.0 / WaveShape.WIND_UP_S);
+            // the draught of the rarefaction blows back towards the burst: from the other side
+            Vec3 from = d.burst().subtract(ear).scale(flow < 0 ? -1 : 1);
+            for (int i = 0; i < wind.length; i++) {
+                Vec3 at = WaveShape.beside(from, i == 0 ? WIND_AT : -WIND_AT);
+                // two halves by power
+                wind[i].set(ear, ear.add(at.scale(10)), (float) (Math.min(1, u / WIND_FULL) * Math.sqrt(0.5) * WaveCrowd.factor()), 0);
+            }
         }
 
         /**
