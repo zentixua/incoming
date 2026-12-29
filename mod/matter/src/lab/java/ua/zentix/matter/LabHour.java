@@ -46,7 +46,7 @@ final class LabHour {
             if (e.time() < told + tell) continue;
             told = e.time(); tell(e, most, t0); if (set.containsKey("rays")) System.out.println("  " + LabSight.of(e)); most = 0;
         }
-        double left = (e.totals[0] + e.totals[1]) / high, held = (double) e.bricksInUse() / e.grid.slots, tight = e.tight(); if (set.containsKey("save")) LabState.save(e, "mushroom@0:0:" + e.time(), new File(set.get("save")));
+        double left = (e.totals[0] + e.totals[1]) / high, held = (double) e.bricksInUse() / e.grid.slots, tight = e.shortage(); if (set.containsKey("save")) LabState.save(e, "mushroom@0:0:" + e.time(), new File(set.get("save")));
         double miss = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))), now = late(e, new ArrayList<>());
         System.out.printf(Locale.ROOT, "hour: after %.0f quiet minutes %.3f of the most matter there was is in the air (%.2f at most), %.2f of the store is held in cells %.2f times wider than the setting's (%.2f), %.4f of all is not in the account (%.2f); a late blast has cells of %.2f m, %.2f in clean air (%.2f times at most)%n", quiet, left, STAYS, held, tight, SHORT, miss, LOST, now, clean, WIDER);
         if (left > STAYS) fails.add("the old does not leave the air"); if (tight > SHORT) fails.add("the old does not leave the store"); if (!(miss <= LOST)) fails.add("the account does not close"); if (!(now > 0 && now <= WIDER * clean)) fails.add("the late blast has coarse cells");

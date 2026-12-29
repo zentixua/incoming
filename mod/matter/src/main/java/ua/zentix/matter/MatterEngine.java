@@ -438,6 +438,8 @@ public final class MatterEngine {
     private static final float BACK = .3f;
 
     public float tight() { return tight; }
+    /** The same of the matter that has the widest: what is old and far may carry it for all else. */
+    float shortage() { return Math.max(tight, Math.max(tight, 1) * far); }
     int byBrick() { return touch.byBrick(); }
 
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
@@ -1322,7 +1324,8 @@ public final class MatterEngine {
     }
 
     /** The lab's saved bricks; their content is loaded by the caller. */
-    void restore(List<Brick> all) { end = time;
+    void restore(List<Brick> all) { end = time; for (Brick b : all) b.thin = -1;       // the card's record has the pace of then: it is told anew
+       
         picture.anew(); grid.restore(all); vast = began = grid.deep > MatterGrid.SHALLOW; constants(); drawn(); total = 0; int[] on = new int[8 * grid.slots]; for (Brick b : all) { System.arraycopy(ALL, 0, on, 8 * b.slot, 8); on[8 * b.slot + 2] = 1; }       // their air is as it was saved, seldom torn
         send(live, on, on.length);
         for (int l = 0; l < grid.deep; l++) { offset[l] = total; count[l] = grid.levels.get(l).size(); total += count[l]; }

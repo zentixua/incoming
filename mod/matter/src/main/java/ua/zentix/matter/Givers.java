@@ -65,7 +65,7 @@ final class Givers {
             boolean old = !fresh(g); if (stale && !old) continue;
             float d = far(g); if (out == null || old && !stale || d > most) { out = g; most = d; stale = old; }
         }
-        of.remove(out);
+        of.remove(out); forgot = true;
     }
     /** A front that has not told of itself for so long is over, s. */
     private static final float RUNS = 1;
