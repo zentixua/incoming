@@ -67,6 +67,8 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   far-flight packet can precede the explosion by ticks.
 - Zoom mods (Ok Zoomer) change FOV at the `GameRenderer.getFov` return: the target frame takes angular size from the
   frame matrix (`ScreenProjection.rect`); `ComputeFov`/`options.fov` miss zoom.
+- A flying piece (`Fragments`) shrinks from 6 of its lengths before the eye to nothing (`before`): one tuft at the lens was a black flash. The concussion's wide blur
+  runs at half size (`Concussion.Wide`): a full-size Gaussian there reads 50 texels a pixel (`reads`, `ConcussionTest`).
 - Concussion and camera litter of a conventional front run only with `blast_effects` (a nuclear one has both always, `NukeSounds…hit`); `BlastHit.feel`: an air-defense burst reaches the body
   even with it off. Litter fragments are drawn
   larger but fly as the law's body (fall speed passed apart from size).

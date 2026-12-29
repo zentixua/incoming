@@ -52,6 +52,14 @@ public final class Fragments {
     private static final int SHRINK = 15;
     /** A piece resting on the ground for this many ticks disappears. */
     private static final int REST = 20;
+    /**
+     * Presentation: a piece that comes at the eye would cover the picture for a frame or two and read as a black flash. In its flight it is drawn
+     * smaller and smaller from {@link #NEAR_FROM} of its own lengths before the eye to nothing at {@link #NEAR_GONE}, so that none is taller on screen
+     * than {@link #LARGEST} of the picture's height (at 70° of view).
+     */
+    static final double NEAR_FROM = 6, NEAR_GONE = 1.5, LARGEST = 0.14;
+    /** A piece that lies on the ground is no such danger: it takes its size back within this many ticks. */
+    private static final int LIES = 10;
     /** Gravitational acceleration, blocks per tick² (9.81 m/s²; block — metre, tick — 1/20 s). */
     public static final double G = 9.81 / 400;
     /** Ground-level air density, kg/m³. */
@@ -268,6 +276,12 @@ public final class Fragments {
         return s == ParticleStatus.ALL ? CAP : s == ParticleStatus.DECREASED ? CAP / 2 : CAP / 4;
     }
 
+    /** Share of its size a flying piece {@code across} blocks long is drawn with, {@code away} blocks from the eye ({@link #NEAR_FROM}). */
+    static double before(double away, double across) {
+        double x = Mth.clamp((away / Math.max(across, 1e-6) - NEAR_GONE) / (NEAR_FROM - NEAR_GONE), 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
     /**
      * Piece allowance for a new source requesting {@code wanted}: no more than free slots, but at least one quarter of the
      * cap — the farthest will free their slots ({@link #torn}). Otherwise an eight-blast salvo in one tick spawned
@@ -337,6 +351,11 @@ public final class Fragments {
     private static final class Fragment extends Particle {
         /** Body face axes: normal, first and second face axes (body axis index), normal sign; a × b = normal. */
         private static final int[][] FACES = {{0, 1, 2, 1}, {0, 2, 1, -1}, {1, 2, 0, 1}, {1, 0, 2, -1}, {2, 0, 1, 1}, {2, 1, 0, -1}};
+        /** Its longest line, blocks. */
+        private double across() {
+            return 2 * Math.sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+        }
+
         private static final Quaternionf TURN = new Quaternionf();
         private static final Vector3f[] AXES = {new Vector3f(), new Vector3f(), new Vector3f()};
         private static final double[] AIR_NOW = new double[3], VEL = new double[3];
@@ -528,6 +547,9 @@ public final class Fragments {
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),
                     pz = (float) (Mth.lerp(partial, zo, z) - cam.z);
+            float clear = (float) before(Math.sqrt(px * px + py * py + pz * pz), across());
+            shrink *= rest == 0 ? clear : Mth.lerp(Math.min(1, (rest + partial) / LIES), clear, 1);
+            if (shrink <= 0) return;
             TURN.identity().rotateAxis(Mth.lerp(partial, angleO, angle), ax, ay, az);
             for (int i = 0; i < 3; i++) TURN.transform(AXES[i].set(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0));
             int light = getLightColor(partial);

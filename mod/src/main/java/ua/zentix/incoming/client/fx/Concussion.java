@@ -2,16 +2,20 @@ package ua.zentix.incoming.client.fx;
 
 import com.google.gson.JsonSyntaxException;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.PostPass;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11C;
 import org.slf4j.Logger;
 import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.incoming.Incoming;
@@ -41,7 +45,8 @@ import java.util.Locale;
  * <p>
  * Drawn by a GUI layer below the HUD ({@link #render}) — a vanilla post-processing pass ({@link PostChain}, like menu
  * background blur) with one custom program {@code incoming:concussion}: two Gaussian passes along the axes, the second with colour loss
- * and dark edges. Like vanilla overlays (pumpkin, portal), hidden with F1.
+ * and dark edges. A wide blur ({@link #WIDE_PX}) leaves nothing finer than two pixels: it is made at half the size and only laid on the frame at
+ * full ({@link Wide}), the same picture by a seventh of the reads. Like vanilla overlays (pumpkin, portal), hidden with F1.
  */
 public final class Concussion {
     private static final Logger LOG = LogUtils.getLogger();
@@ -53,8 +58,12 @@ public final class Concussion {
     static final double GREY = 0.7;
     /** Full-level dark edges: fraction of light lost at frame corners. Presentation. */
     static final double EDGE = 0.55;
-    /** Below this level the screen stays unchanged: blur below 0.01 pixel, greyness and edges below a display step. */
-    static final double FLOOR = 2e-3;
+    /** Below this level the screen stays unchanged: no blur, greyness and edges below a display step (1/255) everywhere. */
+    static final double FLOOR = 5e-3;
+    /** From this blur on, σ in the frame's pixels, it is made at half the size. */
+    static final double WIDE_PX = 2;
+    /** Variance, pixels², that going to half the size and back adds by itself ({@link #halved}). */
+    static final double HALVING = 0.92;
     /** Beyond this simultaneous hit count the oldest is removed (level is a sum of fractions; its cap stays unchanged). */
     private static final int HITS_MAX = 16;
 
@@ -67,6 +76,8 @@ public final class Concussion {
     private static String last = "-";
     @Nullable
     private static PostChain chain;
+    @Nullable
+    private static Wide wide;
     /** Pass creation failed (missing shader): do not retry every frame until a resource reload. */
     private static boolean broken;
     private static int width, height;
@@ -135,6 +146,20 @@ public final class Concussion {
         return new double[]{BLUR_PX * l * l * l * frameHeight / 1080.0, GREY * l, EDGE * l};
     }
 
+    /** σ of the passes at half the size, in their own pixels, that together with the halving blur the frame by {@code sigma} pixels. */
+    static double halved(double sigma) {
+        return Math.sqrt(Math.max(0, sigma * sigma - HALVING)) / 2;
+    }
+
+    /** Texture reads a pixel of the frame costs at blur {@code sigma}, all passes together (the loop of {@code concussion.fsh}). */
+    static double reads(double sigma) {
+        return sigma >= WIDE_PX ? 2 * along(halved(sigma)) / 4.0 + 1 : 2 * along(sigma);
+    }
+
+    private static int along(double sigma) {
+        return sigma < 0.2 ? 1 : 1 + 2 * (((int) Math.ceil(3 * sigma) + 1) / 2);
+    }
+
     /** Settings multiplier: {@code screen_effects} × vanilla Distortion Effects. */
     static double strength(double screenEffects, double distortion) {
         return Mth.clamp(screenEffects, 0, 1) * Mth.clamp(distortion, 0, 1);
@@ -176,10 +201,15 @@ public final class Concussion {
         double[] look = look(level, main.height);
         // flush everything the GUI already drew below this layer (camera overlays) into the frame before the pass: blur it too
         g.flush();
-        post.setUniform("Radius", (float) look[0]);
-        post.setUniform("Grey", (float) look[1]);
-        post.setUniform("Edge", (float) look[2]);
-        post.process(delta.getGameTimeDeltaTicks());
+        if (look[0] >= WIDE_PX && wide != null) {
+            wide.draw(main, look);
+        } else {
+            post.setUniform("Radius", (float) look[0]);
+            post.setUniform("Grey", (float) look[1]);
+            post.setUniform("Edge", (float) look[2]);
+            post.process(delta.getGameTimeDeltaTicks());
+            if (!ready && wide != null) wide.warm(main);
+        }
         main.bindWrite(false);
     }
 
@@ -199,14 +229,75 @@ public final class Concussion {
             width = main.width;
             height = main.height;
             chain.resize(width, height);
+            if (wide != null) wide.close();
+            wide = null;
+            try {
+                wide = new Wide(mc.getResourceManager(), main);
+            } catch (IOException e) {
+                LOG.warn("The wide blur of the concussion is made at full size: its passes did not load", e);
+            }
         }
         return chain;
+    }
+
+    /** A wide blur by the same program: across and up at half the size, then once over the frame with the colour loss and the edges. */
+    private static final class Wide implements AutoCloseable {
+        private final RenderTarget across, up;
+        private final PostPass first, second, lay;
+
+        Wide(ResourceManager manager, RenderTarget main) throws IOException {
+            int w = (main.width + 1) / 2, h = (main.height + 1) / 2;
+            across = new TextureTarget(w, h, false, Minecraft.ON_OSX);
+            up = new TextureTarget(w, h, false, Minecraft.ON_OSX);
+            across.setFilterMode(GL11C.GL_LINEAR);
+            up.setFilterMode(GL11C.GL_LINEAR);
+            // a step of the first pass is a pixel of its own size: two of the frame it reads
+            first = pass(manager, main, across, 2, 0, 0);
+            second = pass(manager, across, up, 0, 1, 0);
+            lay = pass(manager, up, main, 0, 0, 1);
+        }
+
+        private static PostPass pass(ResourceManager manager, RenderTarget from, RenderTarget to, float x, float y, float last) throws IOException {
+            PostPass p = new PostPass(manager, "incoming:concussion", from, to, true);
+            p.setOrthoMatrix(new Matrix4f().setOrtho(0, to.width, 0, to.height, 0.1f, 1000));
+            p.getEffect().safeGetUniform("BlurDir").set(x, y);
+            p.getEffect().safeGetUniform("Final").set(last);
+            p.getEffect().safeGetUniform("Radius").set(0f);
+            return p;
+        }
+
+        void draw(RenderTarget main, double[] look) {
+            for (PostPass p : new PostPass[]{first, second}) p.getEffect().safeGetUniform("Radius").set((float) halved(look[0]));
+            lay.getEffect().safeGetUniform("Grey").set((float) look[1]);
+            lay.getEffect().safeGetUniform("Edge").set((float) look[2]);
+            warm(main);
+            lay.process(0);
+        }
+
+        /** The passes that do not touch the frame. */
+        void warm(RenderTarget main) {
+            main.setFilterMode(GL11C.GL_LINEAR);
+            first.process(0);
+            main.setFilterMode(GL11C.GL_NEAREST);
+            second.process(0);
+        }
+
+        @Override
+        public void close() {
+            first.close();
+            second.close();
+            lay.close();
+            across.destroyBuffers();
+            up.destroyBuffers();
+        }
     }
 
     /** Resource reload (F3+T, pack change): rebuild the pass from new shaders. */
     public static final ResourceManagerReloadListener RELOAD = (ResourceManager manager) -> {
         if (chain != null) chain.close();
+        if (wide != null) wide.close();
         chain = null;
+        wide = null;
         broken = false;
     };
 }

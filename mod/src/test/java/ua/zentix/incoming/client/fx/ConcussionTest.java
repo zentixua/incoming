@@ -71,6 +71,21 @@ class ConcussionTest {
         assertEquals(2 * full[0], Concussion.look(1, 2160)[0], 1e-9, "in the frame twice as high - twice as many pixels");
     }
 
+    /**
+     * What the pass costs a pixel of the frame: a few reads at any strength, never the fifty of a wide blur at full size, and nothing once no pixel changes by a
+     * step of the display. At half the size the passes blur by what the halving leaves to them.
+     */
+    @Test
+    void passCostsAFewReads() {
+        double[] full = Concussion.look(1, 1600);
+        assertTrue(full[0] > 7 && Concussion.reads(full[0]) <= 8, "at full: " + Concussion.reads(full[0]));
+        for (double l = 0; l <= 1; l += 0.01) assertTrue(Concussion.reads(Concussion.look(l, 1600)[0]) <= 14, "level " + l);
+        assertEquals(2, Concussion.reads(Concussion.look(0.29, 1600)[0]), "grey and edges alone");
+        for (double s = Concussion.WIDE_PX; s < 12; s += 0.5) assertEquals(s * s, 4 * Concussion.halved(s) * Concussion.halved(s) + Concussion.HALVING, 1e-9);
+        double[] least = Concussion.look(Concussion.FLOOR, 1600);
+        assertTrue(least[0] < 0.2 && least[1] < 1 / 255.0 && least[2] < 1 / 255.0, java.util.Arrays.toString(least));
+    }
+
     /** Strength - settings × vanilla “Screen distortion”; any of them in 0 does not touch the screen. */
     @Test
     void settingsScaleIt() {
