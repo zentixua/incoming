@@ -20,6 +20,8 @@ public final class Swept {
     private static final int SIDE = 4, MOST = 1 << 17;
     /** So long after the last wave dust lies there again, ticks: a day of the world (est.). */
     private static final int BACK = 24000;
+    /** The client's clock steps back by so many ticks at most when the server lags; what was swept later than that is of another telling. */
+    private static final int STEP = 100;
 
     /** By square: when it was last swept, and what has been taken of a square metre, m². */
     private final Long2LongOpenHashMap taken = new Long2LongOpenHashMap();
@@ -31,14 +33,23 @@ public final class Swept {
         taken.defaultReturnValue(-1);
     }
 
-    /** The same source with a wave that lifts only what earlier ones have left round {@code at}. Once for each event. */
-    public static MatterSource by(ClientLevel level, MatterSource source, Vec3 at) {
+    static {
+        Scene.emptied(Swept::forget);
+    }
+
+    /** All smoke and dust are gone and will be told anew, as when a replay is moved: so is what they took. */
+    public static void forget() {
+        here = new Swept();
+    }
+
+    /** The same source with a wave that lifts only what earlier ones have left round {@code at}; {@code age}: of the event, ticks. Once for each event. */
+    public static MatterSource by(ClientLevel level, MatterSource source, Vec3 at, long age) {
         if (source.wave() == null) return source;
         if (!of.refersTo(level)) {
             of = new WeakReference<>(level);
             here = new Swept();
         }
-        Front left = here.sweep(source.wave(), Scene.grounds(), at.x, at.z, level.getGameTime());
+        Front left = here.sweep(source.wave(), Scene.grounds(), at.x, at.z, Math.max(0, level.getGameTime() - age));
         return left == source.wave() ? source : new MatterSource(source.emitters(), left);
     }
 
@@ -59,14 +70,13 @@ public final class Swept {
             double f = (at - r[n]) / (r[n + 1] - r[n]), wants = Mth.lerp(f, lifts[n], lifts[n + 1]);
             if (!(wants > 0)) continue;
             long key = (long) i << 32 | j & 0xFFFFFFFFL, was = taken.get(key);
-            // a replay goes back in time as well
-            double gone = was == -1 || now < was >>> 32 || now - (was >>> 32) > BACK ? 0 : Float.intBitsToFloat((int) was), gives = Math.clamp(LandBlast.LIES - gone, 0, wants);
+            double gone = was == -1 || now < (was >>> 32) - STEP || now - (was >>> 32) > BACK ? 0 : Float.intBitsToFloat((int) was), gives = Math.clamp(LandBlast.LIES - gone, 0, wants);
             less |= gives < wants;
             whole[n] += (1 - f) * wants;
             whole[n + 1] += f * wants;
             share[n] += (1 - f) * gives;
             share[n + 1] += f * gives;
-            taken.put(key, (now & 0x7FFFFFFF) << 32 | Float.floatToIntBits((float) (gone + gives)) & 0xFFFFFFFFL);
+            taken.put(key, (Math.max(now, was == -1 ? 0 : was >>> 32) & 0x7FFFFFFF) << 32 | Float.floatToIntBits((float) (gone + gives)) & 0xFFFFFFFFL);
         }
         if (taken.size() > MOST) forget(now);
         if (!less) return wave;

@@ -58,7 +58,10 @@ class LandBlastTest {
             double half = street.sweep(wave, round, 1000.5, -70.5 + wave.outer(), 201).total(Dust.GREY).fine();
             assertTrue(half < one && half > .3 * one, half / one + "");
             assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 60_000).total(Dust.GREY).fine(), 1e-9 * one, "it has settled again");
-            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 50).total(Dust.GREY).fine(), 1e-9 * one, "a replay taken back");
+            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 50).total(Dust.GREY).fine(), 1e-9 * one, "a time long before");
+            Swept other = new Swept();
+            other.sweep(wave, round, 0, 0, 1000);
+            assertTrue(other.sweep(wave, round, 0, 0, 990).total(Dust.GREY).fine() < .99 * one, "a clock set back by a lagging server forgets nothing");
         }
     }
 

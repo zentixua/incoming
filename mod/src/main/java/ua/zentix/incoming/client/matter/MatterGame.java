@@ -115,7 +115,7 @@ public final class MatterGame {
     /** A strike's charge goes off at once, lit by its fireball. One the lab can repeat is said in the log; those of a raid are not, nor any the engine does not take. */
     private static void burst(Struck of, CloudModel model, Vec3 at, double ground, long late) {
         struck = BlastTime.ticks() - late; ClientLevel level = Minecraft.getInstance().level;
-        of.give((s, where, over, seed, kept) -> add(level == null ? s : Swept.by(level, s, where), where, over, late, seed), at, ground, model);
+        of.give((s, where, over, seed, kept) -> add(level == null ? s : Swept.by(level, s, where, late), where, over, late, seed), at, ground, model);
         if (MATTER.events().isEmpty() || MATTER.events().size() >= 8 || level == null) return; int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh strike <out> {}", of.words(at, ground, OurLand.most((dx, dz) -> OurLand.surface(level, x + dx, z + dz)), ua.zentix.base.api.Wind.at(level.getGameTime()), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
     }
@@ -289,7 +289,7 @@ public final class MatterGame {
     /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
     public static double trailCell() { return MATTER.cell(); }
 
-    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
+    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); Swept.forget(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
