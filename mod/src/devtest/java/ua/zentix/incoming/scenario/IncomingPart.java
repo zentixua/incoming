@@ -851,6 +851,8 @@ final class IncomingPart implements SandboxPart {
         }
         if (dug == 10) box.placeCamera();
         Minecraft mc = Minecraft.getInstance();
+        // the window of open air is read here ahead: first asked for at a flash, it takes some thirty frames, and what is not read yet counts as outdoors: rock lit by the ball (known fault)
+        if (dug > 60) ua.zentix.scene.view.OpenAir.update(mc.level, mc.gameRenderer.getMainCamera().getPosition());
         return dug > 160 && mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())) == 0;
     }
 
