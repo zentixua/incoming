@@ -229,6 +229,50 @@ class FallTest {
         }
     }
 
+    /** A damaged house at rest is looked at again, as when a second blast comes or a fall beside it ends: nothing was taken, nothing falls. */
+    @Test
+    void aHouseAtRestStaysAtRestWhenAskedAgain() {
+        Town t = Buildings.lobby(16, Stuffs.MASONRY);
+        java.util.Random r = new java.util.Random(7);
+        for (int k = 0; k < 10; k++) {
+            int cx = r.nextInt(27), cz = r.nextInt(37), cy = r.nextInt(k % 2 == 0 ? 5 : 63);
+            double wide = 2 + r.nextInt(5);
+            Removals hole = new Removals();
+            for (int x = 0; x < 27; x++) for (int y = 0; y < 64; y++) for (int z = 0; z < 37; z++)
+                if (Math.hypot(Math.hypot(x - cx, y - cy), z - cz) < wide && t.at(x, y, z).solid() && r.nextInt(5) > 0) hole.add(x, y, z, 0, 0, 0, false, false);
+            Frame f = Frame.around(t, hole.x, hole.y, hole.z, hole.size, 48);
+            for (int i = 0; i < hole.size; i++) f.remove(hole.x[i], hole.y[i], hole.z[i]);
+            Set<Long> gone = new HashSet<>();
+            for (int i = 0; i < hole.size; i++) gone.add(Town.key(hole.x[i], hole.y[i], hole.z[i]));
+            rest(f, gone);
+            int[] x = new int[f.n], y = new int[f.n], z = new int[f.n];
+            int s = 0;
+            for (int i = 0; i < f.n; i++) if (f.touched(i)) {
+                x[s] = f.x[i];
+                y[s] = f.y[i];
+                z[s++] = f.z[i];
+            }
+            Set<Long> before = Set.copyOf(gone);
+            Frame again = Frame.around((px, py, pz) -> before.contains(Town.key(px, py, pz)) ? Stuff.AIR : t.at(px, py, pz), x, y, z, s, 48);
+            again.inherit(f);
+            again.stood();
+            rest(again, gone);
+            assertEquals(before.size(), gone.size(), "fell of itself, hole " + k);
+        }
+    }
+
+    /** Steps the frame until it is still. */
+    private static void rest(Frame f, Set<Long> gone) {
+        for (int k = 0; k < 4000 && !f.quiet(); k++) {
+            f.step(.05);
+            for (int i : f.crushed) gone.add(Town.key(f.x[i], f.y[i], f.z[i]));
+            for (Frame.Loose l : f.loose) for (int i : l.nodes()) gone.add(Town.key(f.x[i], f.y[i], f.z[i]));
+            f.crushed.clear();
+            f.loose.clear();
+        }
+        assertTrue(f.quiet(), "still at last");
+    }
+
     @Tag("manual")
     @Test
     void aWiderHoleTakesMore() {

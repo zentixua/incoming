@@ -834,6 +834,27 @@ public final class Frame {
         changed = cut = swayed = parted = true;
     }
 
+    /**
+     * What the former look left at rest stands, whatever is found by working out its load again: bonds that gave are right at their limit, and a hair more would start a fall
+     * nothing has caused. Asked after {@link #inherit} and {@link #rest}, if the former look was {@link #quiet}, before anything new is taken. What hangs on nothing is held
+     * for this one sum, it is let go all the same.
+     */
+    public void stood() {
+        boolean[] held = fixed.clone(), seen = fixed.clone();
+        int[] q = new int[n];
+        int t = 0;
+        for (int i = 0; i < n; i++) if (fixed[i]) q[t++] = i;
+        flood(q, t, seen);
+        for (int i = 0; i < n; i++) fixed[i] |= !seen[i];
+        solve(LAST, 1e-7);
+        System.arraycopy(held, 0, fixed, 0, n);
+        for (int e = 0; e < m; e++) if (on[e]) {
+            double bore = Math.abs(stiff[e] * (u[b[e]] - u[a[e]])) * EASE * 1.03;
+            bears[e] = Math.max(bears[e], bore);
+            if (kind[e] == 2) hangs[e] = Math.max(hangs[e], bore);
+        }
+    }
+
     /** Nothing will change until something new happens. */
     public boolean quiet() {
         return !changed && !solving;
