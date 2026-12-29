@@ -29,8 +29,8 @@ import java.util.UUID;
 /**
  * Other players to look at, and hands of one's own: {@code folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]} puts a player of this
  * client alone before the camera, facing the point, turned by so many degrees ({@code air}: nothing held; {@code wide} skin by default);
- * {@code folk off}; {@code act <second> attack|use|slot|screen|swing} does it at that second of the effect ({@code swing}: the others);
- * {@code act off}; {@code view first|back|front}: the player's own view.
+ * {@code folk off}; {@code act <second> attack|use|slot|screen|close|swing} does it at that second of the effect ({@code swing}: the others);
+ * {@code act -1 screen}: it is open as the effect begins; {@code act off}; {@code view first|back|front}: the player's own view.
  */
 @SandboxPart.Here
 public final class FolkPart implements SandboxPart {
@@ -67,7 +67,7 @@ public final class FolkPart implements SandboxPart {
                 else {
                     c.need(2, 2);
                     c.number(0);
-                    c.oneOf(1, "attack", "use", "slot", "screen", "swing");
+                    c.oneOf(1, "attack", "use", "slot", "screen", "close", "swing");
                 }
             }
             default -> {
@@ -179,12 +179,16 @@ public final class FolkPart implements SandboxPart {
         if (!(age >= 0)) for (int i = 0; i < folk.size(); i++) place(mc, box, folk.get(i), places.get(i));
         for (Command c : acts) {
             double at = c.number(0);
+            // before second 0: open as the effect comes
+            if (at < 0 && !(age >= 0) && c.args().get(1).equals("screen") && mc.screen == null) mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+            if (at < 0) continue;
             if (!(age >= at) || last >= at) continue;
             switch (c.args().get(1)) {
                 case "attack" -> KeyMapping.click(mc.options.keyAttack.getKey());
                 case "use" -> KeyMapping.click(mc.options.keyUse.getKey());
                 case "slot" -> mc.player.getInventory().selected = (mc.player.getInventory().selected + 1) % 9;
                 case "screen" -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                case "close" -> mc.setScreen(null);
                 default -> folk.forEach(p -> p.swing(InteractionHand.MAIN_HAND));
             }
         }

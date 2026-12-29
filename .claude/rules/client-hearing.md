@@ -37,7 +37,7 @@ Deafness and ringing after nuclear and conventional waves. Sound laws and filter
   ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 20 s loop of whole periods),
   excluded from deafness, non-positional `MASTER` excluded from pall.
 - The flash's own sounds (`FlashSounds`; style CINEMA, presentation) are one track: strike, stopped ears (loop), returning hearing with the roar (one long
-  recording, begun once by `FlashLaw.returns`), one ring. With time before the wave (`leisure`) the ring comes forward, sinks and melts into the roar: the loop itself is led
+  recording, begun once by `FlashLaw.returns`), one ring, never without its blow (`Struck.ears`; a blow that finds no channel makes room for itself). With time before the wave (`leisure`) the ring comes forward, sinks and melts into the roar: the loop itself is led
   (`ringLeft`, `ringBends`), the voices that tear off it are `nuke.melt`; without time it goes on as it is through the wave. No steady note may stay under them: a faint
   chord in the recordings was heard as remains of music (`nuke_scene.STEADY`). When: only `NukeMoment.weights()` and `reveal`; how loud: `moment/FlashLaw`; the
   swells are in the files (`tools/nuke_scene.py`), which stand at the wave's level. The strike's file holds the first stopped seconds: a hitch at the flash would

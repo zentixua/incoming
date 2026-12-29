@@ -207,6 +207,8 @@ public final class Blast {
      * and worlds of several kinds: what the compiler has not met here it would compile again at the first blast.
      */
     public static void warm() {
+        // its table of colours takes a tenth of a second, which the first blast would take from the tick
+        Fireball.burns(1);
         Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), boards = Stuff.of(Material.BOARDS, 1), brick = Stuff.of(Material.BRICK, 1);
         Blast b = new Blast();
         long until = System.nanoTime() + 4_000_000_000L;

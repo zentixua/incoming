@@ -42,7 +42,7 @@ final class Flow {
 
     /** Shared by all boxes, made with the first. */
     private static final int[] STEP = new int[PARTS.length];
-    private static int draw, vao, noise;
+    private static int draw, lay, vao, noise;
     private static final Map<Long, Integer> NAMES = new HashMap<>();
     /** Frames after which the card is surely done with a volume: deleting one it still works on stops the frame until it is. */
     private static final int DONE = 8;
@@ -101,7 +101,7 @@ final class Flow {
         ty = (ny + TILE - 1) / TILE;
         tz = (nz + TILE - 1) / TILE;
         lives = new byte[tx * ty * tz];
-        map = map(2 * tx, 2 * ty, 2 * tz);
+        map = volume(4 * tx, 4 * ty, 4 * tz, GL30.GL_R8);
         solved = GL15.glGenBuffers();
         if (from == null) return;
         if (from.fine == fine) {
@@ -314,22 +314,22 @@ final class Flow {
         if (all.isEmpty()) return;
         for (Flow f : all) {
             f.unseen = false;
-            for (int i = 0; i < 2; i++) GL44.glClearTexImage(f.map, i, GL11.GL_RED, GL11.GL_FLOAT, (ByteBuffer) null);
+            GL44.glClearTexImage(f.map, 0, GL11.GL_RED, GL11.GL_FLOAT, (ByteBuffer) null);
         }
         GlStateManager._glUseProgram(STEP[LOOK]);
         for (Flow f : all) {
             if (f.many == 0) continue;
+            read(0, f.v[0]);
             read(1, f.s[0]);
             read(3, f.s[1]);
-            GL42.glBindImageTexture(1, f.map, 1, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_R8);
-            f.dispatch(STEP[LOOK], 0, 0, f.many, GL30.GL_R8, f.map);
+            f.dispatch(STEP[LOOK], Pace.STEP, 0, f.many, GL30.GL_R8, f.map);
         }
         written();
         done();
     }
 
     /**
-     * To the target that is bound, colour and depth.
+     * Into the images of {@code OwnLight}, over what nearer boxes left there, and its depth to the target that is bound; {@link #lay} gives the colour.
      *
      * @param m from places relative to the eye to the screen
      * @param behind depth of what stands there already
@@ -363,6 +363,15 @@ final class Flow {
         GlStateManager._bindTexture(0);
         // not the images: they are OwnLight's, and the next box writes into them too
         apart();
+        GlStateManager._glBindVertexArray(0);
+    }
+
+    /** What all boxes drew, to the target that is bound. */
+    static void lay() {
+        GlStateManager._glUseProgram(lay);
+        GlStateManager._glBindVertexArray(vao);
+        GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
+        GlStateManager._glUseProgram(0);
         GlStateManager._glBindVertexArray(0);
     }
 
@@ -437,17 +446,6 @@ final class Flow {
         return t;
     }
 
-    /** Two levels, read by the cell. */
-    private static int map(int w, int h, int d) {
-        int t = GL11.glGenTextures();
-        read(0, t);
-        GL42.glTexStorage3D(GL12.GL_TEXTURE_3D, 2, GL30.GL_R8, w, h, d);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST_MIPMAP_NEAREST);
-        GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        read(0, 0);
-        return t;
-    }
-
     // ---- once ----
 
     private static final int NOISE = 64;
@@ -462,8 +460,8 @@ final class Flow {
         if (vao != 0) return;
         String common = text("common.glsl");
         for (int i = 0; i < PARTS.length; i++) STEP[i] = program(shader(GL43.GL_COMPUTE_SHADER, common + text(PARTS[i] + ".glsl")));
-        draw = program(shader(GL20.GL_VERTEX_SHADER, "#version 330\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}"),
-                shader(GL20.GL_FRAGMENT_SHADER, text("draw.fsh")));
+        draw = screen("draw.fsh");
+        lay = screen("lay.fsh");
         int n = NOISE;
         noise = volume(n, n, n, GL30.GL_R8);
         ByteBuffer b = MemoryUtil.memAlloc(n * n * n);
@@ -475,6 +473,11 @@ final class Flow {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
         MemoryUtil.memFree(b);
         vao = GL30.glGenVertexArrays();
+    }
+
+    /** A program for every pixel of the target. */
+    private static int screen(String file) {
+        return program(shader(GL20.GL_VERTEX_SHADER, "#version 330\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}"), shader(GL20.GL_FRAGMENT_SHADER, text(file)));
     }
 
     /** Three octaves that repeat, spread so that every value is as frequent: a threshold cuts out the share it names. */

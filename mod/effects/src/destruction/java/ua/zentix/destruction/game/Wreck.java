@@ -149,7 +149,7 @@ public final class Wreck {
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
     long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
-    int late, ticks, moved, most;
+    int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
     /** {@link #again} was asked for. */
@@ -346,6 +346,12 @@ public final class Wreck {
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
     void order() {
         if (job != null || idle > 0) return;
+        long t = System.nanoTime();
+        begin();
+        count(t);
+    }
+
+    private void begin() {
         if (run == null) {
             // the next look is at the place as the last one left it
             if (opens > 0 || still.size == 0 || !changes.isEmpty() || !edge.isEmpty()) return;
@@ -383,6 +389,7 @@ public final class Wreck {
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
             nsPhysics = run.nsPhysics;
+            anew = run.looks;
             return news;
         });
     }
