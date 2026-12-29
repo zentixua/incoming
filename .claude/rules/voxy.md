@@ -60,6 +60,7 @@ Read in 0.2.16 with Roxy 0.4.2. Pieces that take the place of its terrain follow
   thin out by level: read the blocks at the level drawn, never coarser.
 - **Haze:** Roxy sets the world's fog for all that Voxy draws, from 192 blocks (`roxy-fog.json`) to its render distance, `smoothstep`, and Voxy's own pass adds the same. What stands among its terrain keeps that fog
   (`Sweep.ownEdge`); only fog that ends with the client's own last chunk is taken off. With a shader pack the pack does all of this.
+- **Voxy's world is read between `VoxyCells.enter` and `leave`,** or it can close under the reader and stop the game.
 
 ## Changes to Voxy players (`compat/VoxyLods`, `client/VoxyIngest`)
 - Voxy is client-only, so changed chunks go as `S2C.VoxyChunk` to Voxy players (`C2S.LodMods`) within
