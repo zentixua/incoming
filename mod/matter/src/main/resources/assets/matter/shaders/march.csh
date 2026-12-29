@@ -69,7 +69,7 @@ const float LEAST = .001;               // cover and light that no display shows
 // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
 // LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move:
 // no sun comes there and next to no sky, and a ray passes several lumps, so that of their shade a fiftieth was left. The ninth power brings a tenth of the light back as shape.
-// Within the width of a lump from the eye the light changes gently: one sees no further than a few m there, so the whole picture is one lump, and with each that flew past it leapt from the brightest back to
+// Within 4 m of the eye the light changes gently (over 12 m the folds farther in went too, and it was a brown sheet): one sees no further than a few m there, so the whole picture is one lump, and with each that flew past it leapt from the brightest back to
 // the darkest fold in a frame. Not even there: all was a smooth veil
 const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
@@ -441,7 +441,7 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(mix(.4, min(pow(fold, mix(2., 9., smoothstep(0., ALIKE, s))), 6.), mix(.4, 1., smoothstep(0., ALIKE, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, LUMPS * mix(mix(.4, min(pow(fold, mix(2., 9., smoothstep(0., 4., s))), 6.), mix(.4, 1., smoothstep(0., 4., s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
