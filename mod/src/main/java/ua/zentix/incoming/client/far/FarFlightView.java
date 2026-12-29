@@ -1,5 +1,8 @@
 package ua.zentix.incoming.client.far;
 
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.PoseStack;
 import ua.zentix.base.api.Sightline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -793,6 +796,7 @@ public final class FarFlightView {
             }
             // entity body drawn by its model while within its own model render range
             if (entity && d < FarView.entityReach(view.far())) continue;
+            if (inWorld(f, track, d, view.far())) continue;
             double length = f.look.size() / (d * view.pixel());
             double model = modelShare(length);
             if (model > 0 && vis > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * f.look.size())) {
@@ -825,6 +829,49 @@ public final class FarFlightView {
         // head pieces wait for no further piece
         flush(out);
     }
+
+    /** Body the client has no entity of, too near for a tile: {@link #near} draws it. */
+    private static boolean inWorld(Far f, FlightTrack track, double d, double far) {
+        return track.fromServer() && FarModels.tooNear(f.look.size(), d) && d < FarView.entityReach(far);
+    }
+
+    /**
+     * With the world's entities: bodies of far flights nearer than a tile takes, drawn like an entity's ({@code StrikeProjectileRenderer}). A B-2 is that
+     * near within 62 blocks, and beside a camera in the air it is there without an entity until its chunk ticks: a dot of its area stood there. And bodies of
+     * entities the game leaves out, in a section of the world not built yet ({@link #leftOut}): a camera flying along outruns them, and nothing was drawn.
+     */
+    public static void near(RenderLevelStageEvent e) {
+        if (FARS.isEmpty()) return;
+        double t = frameTime(e.getPartialTick().getGameTimeDeltaPartialTick(false)), far = FarView.depthFar();
+        Vec3 cam = e.getCamera().getPosition();
+        MultiBufferSource.BufferSource buffers = null;
+        for (int k = 0, n = FARS.size(); k < n; k++) {
+            Far f = FARS.get(k);
+            FlightTrack track = f.track;
+            if (track.isDead() && t >= track.deathTick() || track.drilling() || !track.predict(t, POS)) continue;
+            double dx = POS[0] - cam.x, dy = POS[1] - cam.y, dz = POS[2] - cam.z;
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (!(track.fromServer() ? inWorld(f, track, d, far) : d < FarView.entityReach(far) && leftOut(track)) || onboard(track)) continue;
+            if (buffers == null) buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            pose(track, t, false);
+            PoseStack at = new PoseStack();
+            at.translate(dx, dy, dz);
+            at.mulPose(POSE.rotation(ROTATION));
+            f.model.render(POSE, at, NEAR_PARTS.into(buffers, LightTexture.FULL_SKY));
+        }
+        if (buffers != null) WeaponModels.endParts(buffers);
+    }
+
+    /** The game draws no entity whose block stands in a section not built yet ({@code LevelRenderer.renderLevel}). */
+    private static boolean leftOut(FlightTrack track) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !track.predict(FlightTracks.now(), AT)) return false;
+        BlockPos block = BlockPos.containing(AT[0], AT[1], AT[2]);
+        return !mc.level.isOutsideBuildHeight(block.getY()) && !mc.levelRenderer.isSectionCompiled(block);
+    }
+
+    private static final double[] AT = new double[3];
+    private static final WeaponModels.Buffers NEAR_PARTS = new WeaponModels.Buffers();
 
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
     static void collectTrails(FarView view, SmokeRibbons.Out out, double t, TrailPoints trail, Air air) {

@@ -137,6 +137,12 @@ public final class WeaponModels {
     /** For translucent ones (blurred propeller discs, a vanishing booster). */
     private static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
 
+    /** Parts drawn outside the entities' own pass go to the screen now. */
+    public static void endParts(MultiBufferSource.BufferSource buffers) {
+        buffers.endBatch(SOLID);
+        buffers.endBatch(TRANSLUCENT);
+    }
+
     public static void register(ModelEvent.RegisterAdditional e) {
         for (Mesh m : Mesh.values()) {
             e.register(m.location);

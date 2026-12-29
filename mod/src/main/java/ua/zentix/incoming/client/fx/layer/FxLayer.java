@@ -188,6 +188,7 @@ public final class FxLayer {
             return;
         }
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES && e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) ua.zentix.incoming.client.far.FarFlightView.near(e);
         if (FxViews.secondary(e.getCamera())) {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
                 FxViews.capture(e);
