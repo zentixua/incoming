@@ -68,6 +68,7 @@ import ua.zentix.incoming.client.render.ScreenProjection;
 import ua.zentix.incoming.client.render.SpentBoosterRenderer;
 import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.NuclearHold;
@@ -114,6 +115,7 @@ public final class IncomingClient {
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
             e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
+            e.enqueueWork(FarLand::init);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
@@ -265,6 +267,7 @@ public final class IncomingClient {
         // flash traces update while paused too: replay can seek while paused
         ua.zentix.incoming.client.nuclear.FlashMarksClient.tick();
         VoxyIngest.tick();
+        FarLand.tick(mc.level);
         // runs while paused too: a pausing screen can be the one a hint teaches; it counts its time only unpaused
         ua.zentix.incoming.client.hud.FirstUseHints.tick(mc);
         if (mc.isPaused()) return;
@@ -420,6 +423,7 @@ public final class IncomingClient {
         MapPlayers.reset();
         MapScreen.reset();
         TerrainTiles.reset();
+        FarLand.reset();
         Replay.reset();
     }
 

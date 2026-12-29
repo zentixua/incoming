@@ -78,6 +78,10 @@ public final class VoxyHold {
         @Nullable Picture whole;
         /** The first is on the screen. */
         boolean shown;
+        /** How far the front was when the second was last looked through. */
+        @Nullable Passed front;
+        /** Strikes whose ruins joined those of an earlier one here. */
+        int joined;
 
         Picture newest() {
             return whole != null ? whole : first;
@@ -97,7 +101,7 @@ public final class VoxyHold {
 
     private VoxyHold() {}
 
-    static long square(int chunkX, int chunkZ) {
+    public static long square(int chunkX, int chunkZ) {
         return ChunkPos.asLong(chunkX >> SQUARE, chunkZ >> SQUARE);
     }
 
@@ -132,6 +136,8 @@ public final class VoxyHold {
             // the wave of another strike is still over it: what that one leaves is shown with the first picture of this
             had.first = had.newest();
             had.whole = null;
+            had.front = null;
+            had.joined++;
             had.shown = false;
         }
         any = true;
@@ -147,6 +153,30 @@ public final class VoxyHold {
     static synchronized boolean holds(long square) {
         Square s = HELD.get(square);
         return s != null && !s.shown;
+    }
+
+    /** What Voxy is given for a chunk now: 0 is shown when it is ready, an odd number belongs to the first picture kept back, an even one to
+     * the second. Any thread. */
+    public static int picture(int chunkX, int chunkZ) {
+        if (!any) return 0;
+        synchronized (VoxyHold.class) {
+            Square s = HELD.get(square(chunkX, chunkZ));
+            return s == null ? 0 : 2 * s.joined + (s.whole == null ? 1 : 2);
+        }
+    }
+
+    /** Nothing kept back for this square is seen yet. */
+    public static synchronized boolean hidesAll(long square) {
+        Square s = HELD.get(square);
+        return s != null && !s.shown;
+    }
+
+    /** Whether what was given for a chunk as this {@link #picture} is still kept back. */
+    public static synchronized boolean hides(int chunkX, int chunkZ, int picture) {
+        Square s = HELD.get(square(chunkX, chunkZ));
+        if (s == null) return false;
+        if ((picture & 1) != 0 || picture <= 2 * s.joined || s.whole == null) return !s.shown;
+        return !s.shown || s.front == null || !s.front.test(chunkX, chunkZ, 1);
     }
 
     /** A mesh is ready; whether it stays here. Any thread. */
@@ -199,6 +229,7 @@ public final class VoxyHold {
         Square s = HELD.get(square);
         if (s == null || s.whole == null) return true;
         if (!s.shown) return false;
+        s.front = by;
         if (by.test(ChunkPos.getX(square) << SQUARE, ChunkPos.getZ(square) << SQUARE, 1 << SQUARE)) {
             release(square, engine, reader);
             return true;

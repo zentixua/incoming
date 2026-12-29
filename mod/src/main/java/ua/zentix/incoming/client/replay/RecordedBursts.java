@@ -24,7 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 import java.util.zip.ZipFile;
 
-/** Recording positions of original packets. A snapshot can repeat a birth thousands of ticks after it happened. */
+/**
+ * Recording positions of original packets: a snapshot can repeat a birth thousands of ticks after it happened. Also the story of the far land ({@link FarPast}).
+ */
 final class RecordedBursts implements AutoCloseable {
     private record Key(int id, long gameTime) {}
     private static final Map<Integer, PacketType<?>> CLOCK_PACKETS = new HashMap<>();
@@ -37,9 +39,18 @@ final class RecordedBursts implements AutoCloseable {
     private final Map<Key, Integer> births = new ConcurrentHashMap<>();
     private volatile long initialTime = Long.MIN_VALUE;
     private Thread reader;
+    /** Filled by the reader, given away whole. */
+    private final FarPast far;
+    private final java.util.concurrent.CountDownLatch read = new java.util.concurrent.CountDownLatch(1);
+    private volatile boolean whole;
 
-    static RecordedBursts open(Path archive, UUID recording) {
-        var index = new RecordedBursts();
+    /** {@code temporary}: a folder that goes with the replay. */
+    RecordedBursts(Path temporary) {
+        far = new FarPast(new FarFile(temporary.resolve("incoming_far_past.tmp")));
+    }
+
+    static RecordedBursts open(Path archive, UUID recording, Path temporary) {
+        var index = new RecordedBursts(temporary);
         index.reader = Thread.ofVirtual().name("Incoming replay clock index").start(() -> index.read(archive, recording));
         return index;
     }
@@ -61,9 +72,12 @@ final class RecordedBursts implements AutoCloseable {
                     }
                     start += segment.getValue().getAsJsonObject().get("duration").getAsInt();
                 }
+                whole = !Thread.currentThread().isInterrupted();
             }
         } catch (IOException | RuntimeException e) {
             if (!Thread.currentThread().isInterrupted()) Incoming.LOG.warn("Cannot index replay clock in {}", archive, e);
+        } finally {
+            read.countDown();
         }
     }
 
@@ -78,6 +92,12 @@ final class RecordedBursts implements AutoCloseable {
         };
     }
 
+    /** What the recording says of the far land; null while it is read, waited for up to {@code seconds}, and where it says nothing. */
+    FarPast far(int seconds) throws InterruptedException {
+        if (seconds > 0) read.await(seconds, java.util.concurrent.TimeUnit.SECONDS);
+        return whole && !far.isEmpty() ? far : null;
+    }
+
     /** Recording tick of the original packet of this detonation, or null while not indexed. */
     Integer tick(int id, long gameTime) {
         return births.get(new Key(id, gameTime));
@@ -86,6 +106,7 @@ final class RecordedBursts implements AutoCloseable {
     @Override
     public void close() {
         if (reader != null) reader.interrupt();
+        far.close();
     }
 
     private void scan(DataInputStream in, int start) throws IOException {
@@ -100,13 +121,13 @@ final class RecordedBursts implements AutoCloseable {
         }
         int snapshot = in.readInt();
         if (snapshot < 0) throw new IOException("invalid snapshot size");
-        if (start == 0) actions(new DataInputStream(ByteStreams.limit(in, snapshot)), names, 0, true);
+        if (start == 0) actions(new DataInputStream(ByteStreams.limit(in, snapshot)), names, 0, 0, true);
         else in.skipNBytes(snapshot);
-        actions(in, names, start, false);
+        actions(in, names, start, start, false);
     }
 
     // A recording tick reads actions up to and including next_tick. Chunk caches and block data are never decoded.
-    private void actions(DataInputStream in, String[] names, int tick, boolean snapshot) throws IOException {
+    private void actions(DataInputStream in, String[] names, int start, int tick, boolean snapshot) throws IOException {
         byte[] prefix = new byte[256];
         var bytes = new FriendlyByteBuf(Unpooled.wrappedBuffer(prefix));
         for (int first; !Thread.currentThread().isInterrupted() && (first = in.read()) >= 0;) {
@@ -115,6 +136,9 @@ final class RecordedBursts implements AutoCloseable {
             String kind = names[id];
             if (!snapshot && kind.equals("flashback:action/next_tick")) {
                 tick++;
+            } else if (!snapshot && kind.equals(FarPast.ACTION)) {
+                far.add(tick + 1, start, in.readNBytes(size));
+                size = 0;
             } else if (kind.equals("flashback:action/game_packet")
                     || kind.equals("flashback_neoforge_fixed:action/forwarded_game_packet_optional")
                     || kind.equals("flashback_neoforge_fixed:action/modded_payload_optional")
