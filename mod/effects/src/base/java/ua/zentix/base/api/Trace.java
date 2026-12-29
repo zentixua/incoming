@@ -26,7 +26,7 @@ public final class Trace {
     private static @Nullable EventType type() {
         try {
             return EventType.getEventType(Told.class);
-        } catch (LinkageError | RuntimeException e) {
+        } catch (LinkageError | InternalError | RuntimeException e) {
             Base.LOG.info("No events for a Java recording: {}", e.toString());
             return null;
         }
@@ -52,8 +52,17 @@ public final class Trace {
         t.z = at == null ? Double.NaN : at.z;
         t.a = a;
         t.b = b;
-        t.text = of.length == 0 ? text : String.format(Locale.ROOT, text, of);
+        t.text = of.length == 0 ? text : words(text, of);
         t.commit();
+    }
+
+    /** A recording never disturbs what it records: a text that fails is told as it stands. */
+    private static String words(String text, Object... of) {
+        try {
+            return String.format(Locale.ROOT, text, of);
+        } catch (RuntimeException e) {
+            return text + " (" + e + ")";
+        }
     }
 
     @Name("zentix.Event")

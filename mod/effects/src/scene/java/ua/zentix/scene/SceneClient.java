@@ -63,7 +63,7 @@ public final class SceneClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
             if (Minecraft.getInstance().level == null || Minecraft.getInstance().isPaused()) return;
             SoundFilters.loops();
-            SoundTrace.tick(Minecraft.getInstance().level.getGameTime());
+            SoundTrace.tick();
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ClientLevel level) Glow.unload(level, e.getChunk().getPos().x, e.getChunk().getPos().z);

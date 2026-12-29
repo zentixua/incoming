@@ -29,6 +29,11 @@ final class Seats {
     private final Map<UUID, Seat> seats = new HashMap<>();
     private long counted;
 
+    /** Nobody records: the next recording begins with what burns then. */
+    void forget() {
+        seats.clear();
+    }
+
     /** After a step, only while somebody records. */
     void look(ServerLevel level, List<Cell> burning, List<Cause> causes, long now) {
         seats.values().forEach(s -> s.blocks = 0);

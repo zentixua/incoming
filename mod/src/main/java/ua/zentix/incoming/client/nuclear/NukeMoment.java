@@ -88,7 +88,7 @@ public final class NukeMoment {
 
     /** What is told of detonation {@code id}. */
     static FlashLog log(int id) {
-        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (a.d.id() == id) return a.felt.log;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (a.d.id() == id) return a.felt.log.of(id);
         return new FlashLog();
     }
 

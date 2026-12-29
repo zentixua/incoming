@@ -19,6 +19,8 @@ import ua.zentix.base.api.Trace;
 public final class SoundTrace {
     private static final Set<String> OURS = new CopyOnWriteArraySet<>(Set.of(Base.ID));
 
+    private static int ticks;
+
     private SoundTrace() {}
 
     /** The sounds of this mod too. */
@@ -35,8 +37,8 @@ public final class SoundTrace {
     }
 
     /** Every client tick. */
-    public static void tick(long ticks) {
-        if (ticks % 20 != 0 || !Trace.on()) return;
+    public static void tick() {
+        if (ticks++ % 20 != 0 || !Trace.on()) return;
         float gain = SoundFilters.hearing(false), highs = SoundFilters.hearingHighs(false);
         if (gain < .999f || highs < .999f) Trace.write("ear.dull", null, gain, highs, "volume, highs left of the world's sounds");
         Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.forEach((s, handle) -> {
@@ -48,12 +50,12 @@ public final class SoundTrace {
         return s instanceof SoundFilters.Muffled || OURS.contains(s.getLocation().getNamespace());
     }
 
-    /** Sound thread. */
+    /** Sound thread: the volume a sound asks for is not read here, for a blast's is worked out by the mix, which is the client thread's. */
     private static void tell(String what, SoundInstance s, Channel c) {
         Vec3 at = new Vec3(s.getX(), s.getY(), s.getZ());
         double away = s.isRelative() ? at.length() : at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         SoundFilters.Muffled way = s instanceof SoundFilters.Muffled m ? m : null;
-        Trace.write(what, at, AL10.alGetSourcef(c.source, AL10.AL_GAIN), away, "volume at the card, m to where it plays: %s, asked %.3f, way %.2f/%.2f, hearing %.2f/%.2f%s", s.getLocation(), s.getVolume(),
+        Trace.write(what, at, AL10.alGetSourcef(c.source, AL10.AL_GAIN), away, "volume at the card, m to where it plays: %s, way %.2f/%.2f, hearing %.2f/%.2f%s", s.getLocation(),
                 way == null ? 1 : way.lowpassGain(), way == null ? 1 : way.lowpassHighs(), SoundFilters.hearingOf(s), SoundFilters.highsOf(s), way == null ? "" : way.law());
     }
 }

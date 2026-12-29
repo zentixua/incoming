@@ -620,6 +620,7 @@ public final class Field implements Place, Fire.Told {
         show();
         long now = level.getGameTime();
         if (Trace.on()) seats.look(level, fire.burning(), causes, now);
+        else seats.forget();
         if (now - lastFar >= FAR_EVERY || now < lastFar) {
             lastFar = now;
             far(gathered());

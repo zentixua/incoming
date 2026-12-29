@@ -32,6 +32,12 @@ final class FlashLog {
         head.more++;
     }
 
+    /** Its detonation: asked for before the first frame has it. */
+    FlashLog of(int id) {
+        this.id = id;
+        return this;
+    }
+
     void blow(double age, double loud) {
         if (!Double.isNaN(blow)) return;
         blow = age;
