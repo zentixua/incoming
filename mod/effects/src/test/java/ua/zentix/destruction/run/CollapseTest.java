@@ -92,10 +92,10 @@ class CollapseTest {
             c.step();
             c.taken();
         }
-        World w = run("flats, burnt from below", c);
+        run("flats, burnt from below", c);
         System.out.println("fire: " + c.looks + " looks");
         assertTrue(c.looks > 0 && c.looks <= 5, c.looks + " looks in three seconds");
-        assertTrue(w.gone.size() > 300, w.gone.size() + " blocks came down");
+        assertTrue(c.count > 1000, c.count + " blocks came down");
         c.free();
     }
 

@@ -56,14 +56,7 @@ public final class Lanes {
     private static final long[] OWN = new long[100];
 
     private static final AtomicInteger NUMBER = new AtomicInteger();
-    /** Two of four cores, then a third of them: several large falls at once each want one, and the server's own thread, the game's and other programs keep theirs. */
-    public static final int AT_ONCE = threads(Runtime.getRuntime().availableProcessors());
-
-    static int threads(int cores) {
-        return cores < 6 ? Math.clamp(cores / 2, 1, 2) : Math.clamp(cores / 3, 2, 8);
-    }
-
-    public static final ExecutorService THREADS = Executors.newFixedThreadPool(AT_ONCE, r -> {
+    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Cores.laws(Runtime.getRuntime().availableProcessors()), r -> {
         Thread t = new Thread(r, "Zentix effects " + NUMBER.incrementAndGet());
         t.setDaemon(true);
         t.setPriority(Thread.NORM_PRIORITY - 1);
