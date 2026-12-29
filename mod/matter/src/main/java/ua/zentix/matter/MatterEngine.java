@@ -351,6 +351,8 @@ public final class MatterEngine {
     public float[] thin = {};
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
+    /** The same for the roll of a front ({@link Waves#widest}): some hundred bricks of 448 at most, and a second long at any place. */
+    private static final float ROLLED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */
@@ -454,6 +456,9 @@ public final class MatterEngine {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack;
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), tight / SPARED) / slack);
         }
+        // the roll of a front keeps cells it can turn in, as wide as the setting gives them there: when bricks run short what lies still pays first
+        float dx = Math.max(Math.max(x - eyeX, eyeX - x - s), 0), dz = Math.max(Math.max(z - eyeZ, eyeZ - z - s), 0), roll = waves.widest(x, y, z, s, law.angle * (float) Math.hypot(dx, dz));
+        if (roll < cell) { cell = Math.min(cell, roll * Math.max(1, tight / ROLLED) / slack); }
         return cell;
     }
 
@@ -532,10 +537,8 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
-    /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 4.8f;
-    /** The highest ridges of it in narrower ones. */
-    static final float TALL = 2.2f;
+    /** The highest thrown dust stands, in crests ({@code waves.glsl}). */
+    static final float TALL = 1.6f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
@@ -556,8 +559,7 @@ public final class MatterEngine {
         double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
         int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .4f) / .6f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL + (HEAPED - TALL) * heap : 1), z + side);
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL : 1), z + side);
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
@@ -725,7 +727,7 @@ public final class MatterEngine {
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
-        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks);
+        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); waves.rolls(time, end, blocks);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }

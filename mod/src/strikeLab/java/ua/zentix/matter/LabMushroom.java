@@ -35,7 +35,7 @@ final class LabMushroom {
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "end", "state", "states", "where", "since", "cost",
-            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
+            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
             "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
@@ -85,26 +85,43 @@ final class LabMushroom {
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
+            if (LabScenes.f(set, "where", 0) > 1 && n % 5 == 0) bricks(e, X, Z, base);
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
-                String[] c = set.get("cams").split(",")[shot].split("/"); float[] from = {X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
-                if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); BufferedImage seen = null;
-                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+                String[] c = set.get("cams").split(",")[shot].split("/"); float[] at = aim(c, X, Z, far * east, far * south), from = {X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
+                if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); boolean film = LabScenes.f(set, "film", 0) > 0; BufferedImage seen = null;
+                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, film || last && k == per); if (film) javax.imageio.ImageIO.write(seen, "png", new File(out, String.format("f%03d.png", drawn))); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
             }
             if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
             // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
             float shine = LabScenes.f(set, "shine", 1); if (shine > 0) play.lit(shine);
             shot++; final float now = t; profile(e, t, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(now).x()).average().orElse(0));
             lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
-            if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
+            if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])); }
             else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
             else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } }
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
             lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
+    }
+
+    /** Where a camera at {@code dx}, {@code dz} from the burst looks: at it, or turned right by the third number of {@code cams=}, degrees. */
+    private static float[] aim(String[] cam, float X, float Z, float dx, float dz) {
+        double turn = cam.length > 2 ? Math.toRadians(Float.parseFloat(cam[2])) : 0, c = Math.cos(turn), s = Math.sin(turn);
+        return new float[]{(float) (X + dx - dx * c + dz * s), (float) (Z + dz - dz * c - dx * s)};
+    }
+
+    /** Where the bricks are: by level, how far from the burst and from the eye, how high. */
+    private static void bricks(MatterEngine e, float X, float Z, int base) {
+        java.util.TreeMap<String, Integer> many = new java.util.TreeMap<>(); float[] eye = new float[3]; e.eyeAt(eye);
+        for (Brick b : e.grid.at) if (b != null) {
+            float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = (b.x + .5f) * s - X, z = (b.z + .5f) * s - Z, y = b.y * t - base; double r = Math.hypot(x, z), d = Math.hypot(x + X - eye[0], z + Z - eye[2]);
+            many.merge(String.format(Locale.ROOT, "cells %3.0f m, %s, %4.0f m out, %4.0f m off%s", MatterGrid.ACROSS[b.level], y > 100 ? "aloft" : "low  ", Math.floor(r / 500) * 500, Math.floor(d / 500) * 500, b.empty ? ", empty" : ""), 1, Integer::sum);
+        }
+        many.forEach((k, v) -> { if (v > 3) System.out.println("  " + v + ": " + k); });
     }
 
     /** A quarter of a city of real blocks in the land: {@code x:z:side:tall:seed}, its low corner at the world's x and z, houses with rooms, windows, doors, holes in their roofs, yards. */

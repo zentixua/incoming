@@ -27,7 +27,7 @@ class WavesTest {
     void roomReachesAsHighAsTheDust() throws Exception {
         String text;
         try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
-        assertTrue(text.contains("const float HEAPED = " + MatterEngine.HEAPED + ";")); assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
+        assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */

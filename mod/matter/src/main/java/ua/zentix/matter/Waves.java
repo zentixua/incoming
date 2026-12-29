@@ -30,6 +30,8 @@ final class Waves {
 
     static final class Wave {
         final Front law; final float x, z, outer, cell, uneven;
+        /** Age after which it drives the air nowhere. */
+        final double quiet;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
         final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
@@ -53,6 +55,7 @@ final class Waves {
 
         Wave(Front law, float x, float z, double since, double age, float uneven, long seed, int layer, int side) {
             this.law = law; this.x = x; this.z = z; this.since = since; this.age = age; this.uneven = uneven; this.seed = seed; this.layer = layer; this.side = side;
+            double q = 0; for (int i = 0; i < law.r().length; i++) if (law.up()[i] > 0) q = Math.max(q, law.arrival()[i] + SPENT * law.top()[i] / Math.max(law.up()[i], 1)); quiet = q;
             piece = side == LARGE ? 8 : 16;       // a large map's cells are asked at many points
             outer = (float) law.outer(); cell = 2 * outer / side; map = new float[side * side * 4];
             for (int j = 0; j < side; j += piece) for (int i = 0; i < side; i += piece) {
@@ -257,12 +260,49 @@ final class Waves {
     boolean running() { return !waves.isEmpty(); }
 
     /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
-    private static final double LATE = .8;
-    /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
-    private static final double BLOWS = 3.2;
+    private static final double LATE = .4;
+    /** Throws, the time a throw takes a crest up, after which nothing drives the air behind it any more ({@code hurl.csh}, {@code SPENT}). */
+    private static final double SPENT = 12;
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
-    boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
+    boolean throwing(double from) { for (Wave w : waves) if (w.ageAt(from) < w.quiet) return true; return false; }
+
+    /** The roll that runs with each front that throws, for the step under way: middle, how far its last and its first dust are, the height of its top over sea level and its crest; six numbers each. */
+    private final float[] roll = new float[6 * MOST]; private int rolling;
+    /** So many throws behind the edge the roll's dust goes over the crest and comes to rest: there it has cells of its own. */
+    private static final double TURNS = 1;
+    /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. */
+    private static final float CELLS = 5;
+    /** The part of the roll, from its edge back, that has its face and its crest. */
+    private static final float FACE = .4f;
+    /** Ground so much higher than the burst's still has the roll on it, m. */
+    private static final double HILLS = 120;
+
+    /** Where the rolls are by engine time {@code from} to {@code until}. */
+    void rolls(double from, double until, MatterBlocks ground) {
+        rolling = 0;
+        for (Wave w : waves) if (w.law.throwing()) {
+            double[] when = w.law.arrival(), r = w.law.r(); double out = reach(when, r, w.ageAt(until)), top = at(w.law, w.law.top(), out), up = at(w.law, w.law.up(), out);
+            if (out <= 0 || out >= w.outer || up < THROWN) continue;
+            int k = 6 * rolling++; roll[k] = w.x; roll[k + 1] = w.z; roll[k + 2] = (float) reach(when, r, w.ageAt(from) - TURNS * top / up); roll[k + 3] = (float) out; roll[k + 4] = (float) (ground.height(w.x, w.z) + MatterEngine.TALL * top + Math.min(.1 * out, HILLS)); roll[k + 5] = (float) top;
+        }
+    }
+
+    private static double reach(double[] when, double[] r, double age) {
+        if (age <= when[0]) return 0;
+        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
+        return r[r.length - 1];
+    }
+
+    /** The widest cells for a box from x, z on, {@code s} wide, as far as a roll is in it, m, where the setting gives cells of {@code seen} m; behind the crest twice as wide ones do. */
+    float widest(float x, float y, float z, float s, float seen) {
+        float cell = Float.MAX_VALUE;
+        for (int k = 0; k < 6 * rolling; k += 6) {
+            double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
+            if (y < roll[k + 4] && near <= roll[k + 3] && far >= roll[k + 2]) cell = Math.min(cell, Math.max(roll[k + 5] / CELLS, seen) * (far >= roll[k + 3] - FACE * (roll[k + 3] - roll[k + 2]) ? 1 : 2));
+        }
+        return cell;
+    }
 
     /** Slower than this, m/s, a throw makes no lobes to see, and its dust gets the bricks of a layer. */
     private static final double THROWN = 8;
