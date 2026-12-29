@@ -33,6 +33,8 @@ final class Brick {
     boolean known;
     /** Soot and fine dust in its own cells at the last reading, m². */
     double soot, dust;
+    /** Contrast of the plainest ray from the eye through it ({@code sheer.csh}), and how fast its matter goes for that ({@link Leaving#pace}). */
+    double contrast = 1; int thin;
     /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
     java.nio.ByteBuffer cells;
@@ -85,5 +87,8 @@ final class Brick {
         out[at + 9] = octant; out[at + 10] = kids; out[at + 11] = grain;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
         for (int i = 0; i < 27; i++) out[at + 20 + i] = near[i] == null ? -1 : near[i].slot;
+        out[at + THIN] = thin;
     }
+    /** Where {@link #thin} stands in the record. */
+    static final int THIN = 47;
 }
