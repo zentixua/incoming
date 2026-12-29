@@ -91,6 +91,21 @@ public final class FarSprites {
      * radius.
      */
     private static final float BODY_SOFT = 0.25f;
+    /**
+     * The same of a tile laid before the body it stands for ({@link #model}, nearer), per model size: less than what lies between them ({@link
+     * FarModels#TILE_RADIUS} less half the size), so that the whole tile covers the body by one share.
+     */
+    private static final double NEARER_SOFT = 0.05;
+
+    /** Share of its range at which a tile stands that is laid {@code nearer} blocks before its model, over and above the far plane's fold. */
+    static double nearer(double d, double nearer) {
+        return (d - nearer) / d;
+    }
+
+    /** Blocks over which the world behind a tile takes it away ({@link #BODY_SOFT}, {@link #NEARER_SOFT}). */
+    static float soft(double size, double half, double nearer) {
+        return (float) (nearer > 0 ? NEARER_SOFT * size : half * BODY_SOFT);
+    }
 
     /** Model frames in the atlas. */
     final FarModels models = new FarModels();
@@ -132,17 +147,19 @@ public final class FarSprites {
      *
      * @param size  model size ({@code FarLook.size})
      * @param camUp top of the screen: the tile is rotated as the screen is
+     * @param nearer the tile stands this much nearer than the model, at the same size on the screen; the shader's distance, which softens it by the
+     *               world behind, goes by where it stands, only the fold of the far plane is taken back
      * @return false — no model (atlas full, model too close to the camera): a point is needed
      */
     public boolean model(WeaponModels.Look look, ProjectilePose pose, double dx, double dy, double dz, double size, double pixel, Vector3f camUp,
-                         float a) {
+                         float a, double nearer) {
         if (!models.add(look, pose, dx, dy, dz, size, pixel, camUp, tile)) return false;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), k = FarDraw.fold(d, far);
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), fold = FarDraw.fold(d, far), k = fold * nearer(d, nearer);
         float x = (float) (dx * k), y = (float) (dy * k), z = (float) (dz * k), h = (float) (tile[FarModels.HALF] * k);
         float rx = tile[FarModels.RIGHT] * h, ry = tile[FarModels.RIGHT + 1] * h, rz = tile[FarModels.RIGHT + 2] * h;
         float ux = tile[FarModels.UP] * h, uy = tile[FarModels.UP + 1] * h, uz = tile[FarModels.UP + 2] * h;
         float u0 = tile[FarModels.U0], v0 = tile[FarModels.V0], u1 = tile[FarModels.U1], v1 = tile[FarModels.V1];
-        float c = Math.min(1, a), soft = tile[FarModels.HALF] * BODY_SOFT, unfold = (float) k;
+        float c = Math.min(1, a), soft = soft(size, tile[FarModels.HALF], nearer), unfold = (float) fold;
         int light = LightTexture.FULL_BRIGHT;
         // lower-left corner — (u0, v0) of the atlas: the bottom of the atlas is the bottom of the tile
         out.modelTiles(true);

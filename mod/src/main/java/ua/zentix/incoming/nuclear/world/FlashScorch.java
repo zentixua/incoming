@@ -44,8 +44,8 @@ import java.util.concurrent.Future;
  * snapshots (detonation
  * ruin cache: same snapshots as ruins) and background layer plan ({@link RuinWorkers}: visible priority for visible
  * chunks); one unit per ready layer writes it like ruins ({@link RuinPlan#applyFlash}: directly to sections, same-tick
- * section packets to players, Distant Horizons LODs). A chunk is applied no earlier than light at its ground point
- * nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
+ * section packets to players, Distant Horizons LODs). A chunk players see is applied at once, one nobody sees no earlier than light at its
+ * ground point nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
  * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). What the light sets burning burns from then on ({@link NukeFires}).
  * <p>
  * A layer only counts before its deadline: near ground zero the wave follows the flash within ticks (15 kt ground burst at

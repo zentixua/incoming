@@ -12,7 +12,7 @@ import java.util.function.DoubleUnaryOperator;
 
 /**
  * One recording of a nuclear wave at the listener, led while it plays: where it comes from and how loud it is by its own time ({@link WaveShape}),
- * what stands round the ear now (walls, {@link SoundFilters#openToward}), the ear closing on it ({@link Deafness#before}) and the
+ * what stands round the ear now (walls, {@link SoundFilters#openToward}), how much of a wave in the air comes in there at all ({@link WaveInside}: nothing in a mine), the ear closing on it ({@link Deafness#before}) and the
  * other waves sounding ({@link WaveCrowd}). A plain one-shot keeps the place, volume and filter it started with.
  */
 final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilters.Muffled {
@@ -36,6 +36,9 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
     private final double life;
     private final boolean walls;
     private float open, openTo;
+    /** Share of the wave that comes to the ear's place, followed: who walks out of a mine walks into it. */
+    private double inside, insideTo;
+    private boolean ground;
     /** Seconds of the recording heard: it plays by the wall clock, ticks may be slower or faster ({@code /tick rate}, a replay). */
     private double heard;
     private int age, ending = -1;
@@ -63,6 +66,16 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
         delay = 0;
         lead();
         open = openTo;
+        inside = insideTo;
+        lead();
+    }
+
+    /** It comes through the ground, not the air: a mine hears it too. */
+    WaveVoice ground() {
+        ground = true;
+        inside = insideTo = 1;
+        lead();
+        return this;
     }
 
     /** Fades and goes. */
@@ -89,9 +102,13 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
         x = ear.x + AWAY * dir.x;
         y = ear.y + AWAY * dir.y;
         z = ear.z + AWAY * dir.z;
-        if (age % LOOK == 0) openTo = walls ? SoundFilters.openToward(ear, Math.atan2(dir.z, dir.x)) : 1;
+        if (age % LOOK == 0) {
+            openTo = walls ? SoundFilters.openToward(ear, Math.atan2(dir.z, dir.x)) : 1;
+            insideTo = ground ? 1 : WaveInside.open(ear);
+        }
         open += EASE * (openTo - open);
-        volume = (float) (whole * level.applyAsDouble(t) * WaveCrowd.factor() * (ending < 0 ? 1 : ending / (double) FADE));
+        inside += EASE * (insideTo - inside);
+        volume = (float) (whole * inside * level.applyAsDouble(t) * WaveCrowd.factor() * (ending < 0 ? 1 : ending / (double) FADE));
     }
 
     @Override

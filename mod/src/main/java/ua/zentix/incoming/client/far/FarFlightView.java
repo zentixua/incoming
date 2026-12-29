@@ -1,6 +1,10 @@
 package ua.zentix.incoming.client.far;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.PoseStack;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.ShaderPack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -680,6 +684,22 @@ public final class FarFlightView {
         return !(track.isDead() && t >= track.deathTick()) && track.predict(t, out);
     }
 
+    /** The far view draws this projectile's body in this frame, whole and alone: its entity, if there is one, does not. */
+    public static boolean draws(java.util.UUID id, float partial) {
+        FlightTrack track = FlightTracks.get(id);
+        return track != null && !track.byEntity() && drawnAt(id, partial, AT);
+    }
+
+    private static final double[] AT = new double[3];
+
+    /** Bank of projectile {@code id} there, degrees ({@link #drawnAt}); NaN: not drawn. */
+    public static float drawnBank(java.util.UUID id, float partial) {
+        if (!drawnAt(id, partial, new double[3])) return Float.NaN;
+        float[] angles = new float[3];
+        FlightTracks.get(id).angles(frameTime(partial), angles);
+        return angles[2];
+    }
+
     /** Frame time for paths: path tick plus fraction (as in {@link #collect}). */
     private static double frameTime(float partial) {
         return FlightTracks.now() - 1 + (frozen() ? 0 : partial);
@@ -731,7 +751,7 @@ public final class FarFlightView {
                 }
             }
             // entity present: its model draws body, PlumeRenderer plume jet; plume light here
-            boolean entity = !track.fromServer();
+            boolean entity = track.byEntity();
             double dx = POS[0] - cam.x, dy = POS[1] - cam.y, dz = POS[2] - cam.z;
             double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double tr = view.air(d, dy);
@@ -773,17 +793,32 @@ public final class FarFlightView {
                     flameVeilPx = 2 * LIGHT[4] / (bd * view.pixel());
                 }
             }
-            // entity body drawn by its model while within its own model render range
-            if (entity && d < FarView.entityReach(view.far())) continue;
+            // entity body drawn by its model while within its own model render range, and passes to the far view before the edge fog eats it
+            if (entity && d < FarView.entityReach(view.far())) {
+                // other views and SAM missiles leave the body to the entity
+                double size = f.look.size(), share = track.weapon == null || FxViews.secondary() ? 0 : FarView.bodyShare(dx, dy, dz, size, view.world(), ShaderPack.on());
+                boolean had = track.tiled(), whole = share >= 1, has = false;
+                if (share > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * size)) {
+                    pose(track, t, false);
+                    // while the entity's own body stands there, before it: else its nearer half would hide the tile
+                    has = out.model(f.model, POSE, dx, dy, dz, size, view.pixel(), view.up(), (float) (share * tr), had && whole ? 0 : FarModels.TILE_RADIUS * size);
+                }
+                if (!FxViews.secondary()) track.tiled(whole && has);
+                // the atlas is full in this very frame and the entity has left its body out: the dot, and the entity again from the next frame on
+                if (!had || has || !whole) continue;
+            } else if (!FxViews.secondary()) track.tiled(false);
+            if (inPass && inWorld(f, track, d, view.far())) continue;
             double length = f.look.size() / (d * view.pixel());
             double model = modelShare(length);
             if (model > 0 && vis > 0 && inFrame(view, dx, dy, dz, d, FarModels.TILE_RADIUS * f.look.size())) {
                 f.coarse = f.coarse ? length < FarModels.FULL_ABOVE : length < FarModels.COARSE_BELOW;
                 pose(track, t, f.coarse);
-                if (!out.model(f.model, POSE, dx, dy, dz, f.look.size(), view.pixel(), view.up(), (float) (model * vis * tr))) model = 0;
+                if (!out.model(f.model, POSE, dx, dy, dz, f.look.size(), view.pixel(), view.up(), (float) (model * vis * tr), 0)) model = 0;
             } else {
                 model = 0;
             }
+            // an entity that comes now finds the tile there and leaves its body out from its first frame
+            if (!entity && !FxViews.secondary()) track.tiled(model >= 1);
             body(f.look.area(), d, view.pixel(), OUT);
             int c = f.look.color();
             float a = (float) (OUT[1] * vis * tr * (1 - model)), lit = view.ambient();
@@ -805,6 +840,38 @@ public final class FarFlightView {
             }
         }
     }
+
+    /** The game's own pass calls {@link #near} ({@code mixin.client.FlightBodiesMixin}); without it such a body stays a dot. */
+    private static boolean inPass;
+
+    /** Body the client has no entity of, too near for a tile: {@link #near} draws it. */
+    private static boolean inWorld(Far f, FlightTrack track, double d, double far) {
+        return !track.byEntity() && FarModels.tooNear(f.look.size(), d) && d < FarView.entityReach(far);
+    }
+
+    /**
+     * In the game's own entity pass, after the last entity: bodies of far flights nearer than a tile takes, by the entities' buffers and render types, so
+     * a shader pack lights and fogs them as entities. A B-2 is that near within 62 blocks, and beside a camera in the air it is there without an entity
+     * until its chunk ticks: a dot of its area stood there.
+     */
+    public static void near(Vec3 cam, float partial, MultiBufferSource buffers) {
+        inPass = true;
+        double t = frameTime(partial), far = FarView.depthFar();
+        for (int k = 0, n = FARS.size(); k < n; k++) {
+            Far f = FARS.get(k);
+            FlightTrack track = f.track;
+            if (track.isDead() && t >= track.deathTick() || track.drilling() || !track.predict(t, POS)) continue;
+            double dx = POS[0] - cam.x, dy = POS[1] - cam.y, dz = POS[2] - cam.z;
+            if (!inWorld(f, track, Math.sqrt(dx * dx + dy * dy + dz * dz), far) || onboard(track)) continue;
+            pose(track, t, false);
+            PoseStack at = new PoseStack();
+            at.translate(dx, dy, dz);
+            at.mulPose(POSE.rotation(ROTATION));
+            f.model.render(POSE, at, NEAR_PARTS.into(buffers, LightTexture.FULL_SKY));
+        }
+    }
+
+    private static final WeaponModels.Buffers NEAR_PARTS = new WeaponModels.Buffers();
 
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
     static void collectTrails(FarView view, SmokeTubes.Out out, double t, TrailPoints trail, Air air) {

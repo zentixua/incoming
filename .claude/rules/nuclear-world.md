@@ -71,7 +71,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan
   running > 600 ticks is abandoned and planned on the server thread.
-- `Priority`: visible queued chunks > other queued ruins and in-memory preparation > disk plans and far LODs; a
+- `Priority`: flash layers in the white > visible queued chunks > other queued ruins and in-memory preparation > disk plans and far LODs; a
   priority's limit includes higher ones; queued far tasks are promoted (`queuedFarTaskPromoted`).
 - `ruin_threads` 0 = cores − 3; active workers follow server tick time without mod lanes (`decide`); idle cores come
   from our own `/proc/stat` and JVM CPU deltas, never the shared `getCpuLoad` (spark reads it too).

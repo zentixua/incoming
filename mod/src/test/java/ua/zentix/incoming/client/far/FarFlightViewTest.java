@@ -40,6 +40,25 @@ class FarFlightViewTest {
      * laid 2 m over the pad, 9–14 m down into the ground (a hook at the lowest tip); bounded, no seed and no age puts
      * it under the ground.
      */
+    /** The body is the far view's before the edge fog reaches it, the game's own or Photon's; near it is the entity's alone, and between them it changes smoothly. */
+    @Test
+    void bodyLeavesTheEntityBeforeTheEdgeFog() {
+        double world = 192, was = 0;
+        for (double d = 0; d <= 2 * world; d++) {
+            for (boolean pack : new boolean[] {true, false}) {
+                double share = FarView.bodyShare(d, 20, 0, 52, world, pack);
+                double fog = pack ? 1 - Math.pow(2, -8 * Math.pow(d / world, 8)) : Math.clamp((d - 0.9 * world) / (0.1 * world), 0, 1);
+                assertTrue(fog < 0.3 || share == 1, d + " blocks, pack " + pack + ": fog " + fog + ", share " + share);
+                if (d < 0.5 * world) assertEquals(0, share, d + " blocks");
+                if (pack) {
+                    assertTrue(share >= was && share - was < 0.05, d + " blocks: " + was + " to " + share);
+                    was = share;
+                }
+            }
+        }
+        assertEquals(0, FarView.bodyShare(50, 0, 0, 52, 32, true), "too near for a tile");
+    }
+
     @Test
     void padPointsWithoutClientGroundStayAboveTheLaunchGround() {
         double pad = 65, y = 66.99;

@@ -671,6 +671,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public float drawnBank(java.util.UUID id) {
+            return ua.zentix.incoming.client.far.FarFlightView.drawnBank(id, 1);
+        }
+
+        @Override
         public void farFlights(S2C.FarFlights p) {
             // seek packets would arrive all at once as one tick's track points
             Replay.event("far", live -> {

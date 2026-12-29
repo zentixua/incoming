@@ -20,6 +20,7 @@
     "client.FlashRebuildMixin",
     "client.FlashSectionMixin",
     "client.FlashSectionsMixin",
+    "client.FlightBodiesMixin",
     "client.FrightPoseMixin",
     "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",

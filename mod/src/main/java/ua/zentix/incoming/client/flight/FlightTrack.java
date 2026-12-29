@@ -81,8 +81,16 @@ public final class FlightTrack implements Acoustics.Path {
     private double pace = 1;
     /** The entity's last tick, at which it passed to packets; −1: not since. */
     private long passed = -1;
+    /** Entity the last sample was taken from; null: none, or a path without one (tests, SAM missiles). */
+    @Nullable
+    private StrikeProjectile entity;
+    /** The far view had a tile for the whole body in the last frame of the player's own view: an entity whose body is the far view's leaves it out. */
+    private boolean tiled;
     /** Bomb is drilling. */
     private boolean drilling;
+    /** Bank the last packet told, °, and the ticks over which the drawn bank comes to it ({@link #bank}). */
+    private float bankTo;
+    private int bankOver = 1;
     /** Launch ground under projectile from server chunk (last packet containing it, {@link S2C.FarFlight#ground}); NaN — none. */
     private double launchGround = Double.NaN;
 
@@ -127,8 +135,9 @@ public final class FlightTrack implements Acoustics.Path {
 
     /** Sample from client entity. */
     public void record(long tick, StrikeProjectile p) {
-        drawn(tick, p.position(), p.velocity(), p.getYRot(), p.getXRot(), p.roll(), p.flightPhase().ordinal(), p.phaseAge(), p.aimPoint());
+        drawn(tick, p.position(), p.velocity(), p.getYRot(), p.getXRot(), p.roll(1), p.flightPhase().ordinal(), p.phaseAge(), p.aimPoint());
         drilling = p instanceof BunkerBusterEntity b && b.isDrilling();
+        entity = p;
     }
 
     /**
@@ -143,7 +152,15 @@ public final class FlightTrack implements Acoustics.Path {
         }
         // the last one says where it ended: the path ends there
         Vec3 at = inStep && !f.ended() ? inStep(tick, f) : f.pos();
-        if (tick > passed) append(tick, new Sample(at, f.velocity(), f.yaw(), f.pitch(), f.roll(), f.phase(), f.phaseAge(), f.aim(), true));
+        if (tick > passed) {
+            // where it is drawn now; a path that begins here has the packet's own
+            float bank = last < 0 ? f.roll() : bank(tick);
+            append(tick, new Sample(at, f.velocity(), f.yaw(), f.pitch(), bank, f.phase(), f.phaseAge(), f.aim(), true));
+            if (first == tick) rolls[(int) (tick % CAPACITY)] = f.roll();
+        }
+        entity = null;
+        bankTo = f.roll();
+        bankOver = f.period();
         fromEntity = false;
         slack = f.period() + 2;
         drilling = f.drilling();
@@ -316,6 +333,22 @@ public final class FlightTrack implements Acoustics.Path {
         return !fromEntity;
     }
 
+    /**
+     * The body is its entity's to draw: the last point came from it and the client still has it. Else the far view's, so that every frame has one of the
+     * two: an entity just come has no point yet, and one just gone leaves its last point behind.
+     */
+    public boolean byEntity() {
+        return fromEntity && (entity == null || !entity.isRemoved());
+    }
+
+    public boolean tiled() {
+        return tiled;
+    }
+
+    public void tiled(boolean yes) {
+        tiled = yes;
+    }
+
     /** Bomb is drilling. */
     public boolean drilling() {
         return drilling;
@@ -441,7 +474,8 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * Yaw, pitch and roll at t (degrees, into out): shortest turn between ticks, last values beyond last sample.
+     * Yaw, pitch and roll at t (degrees, into out): shortest turn between ticks, last values beyond last sample; the roll goes on to what the last
+     * packet told ({@link #bank}).
      */
     public void angles(double t, float[] out) {
         double s = Math.max(start(), Math.min(last, t));
@@ -451,7 +485,16 @@ public final class FlightTrack implements Acoustics.Path {
         int ia = (int) (a % CAPACITY), ib = (int) (b % CAPACITY);
         out[0] = Mth.rotLerp(f, yaws[ia], yaws[ib]);
         out[1] = Mth.lerp(f, pitches[ia], pitches[ib]);
-        out[2] = Mth.rotLerp(f, rolls[ia], rolls[ib]);
+        out[2] = t > last ? bank(t) : Mth.rotLerp(f, rolls[ia], rolls[ib]);
+    }
+
+    /**
+     * Bank drawn at t past the last sample: from where it was drawn as that packet came to the packet's own, over the time to the next one. A
+     * packet comes every 2–4 ticks: held at its value till then, the wings of a large aircraft near the camera went over in jerks of several degrees.
+     */
+    private float bank(double t) {
+        float held = rolls[(int) (last % CAPACITY)];
+        return fromEntity ? held : Mth.rotLerp((float) Math.clamp((t - last) / bankOver, 0, 1), held, bankTo);
     }
 
     /** Emission time and value of the last lagged engine RPM ({@code EngineSound.spooled}): every layer reads it once a tick. */
