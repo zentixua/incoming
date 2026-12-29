@@ -18,6 +18,19 @@ class MatterLifeTest {
         for (double v = 0; v < 40; v += .05) { double a = MatterPicture.life(v, 9), b = MatterPicture.life(v + .05, 9); assertTrue(b <= a && b > .9 * a, "at " + v); }
     }
 
+    /**
+     * Where bricks ran short a lump fills the view: it may not be exchanged in the blink that a small one takes ({@code run.sh town} shows it). Cells as the settings have them, and twice as coarse, keep their pace, and between nothing leaps.
+     */
+    @Test
+    void aLumpAsWideAsTheViewTurnsSlowly() {
+        for (MatterSettings s : new MatterSettings[]{MatterSettings.LOW, MatterSettings.MEDIUM, MatterSettings.HIGH}) assertEquals(1, MatterPicture.calmer(s.angle()));
+        assertEquals(1, MatterPicture.calmer(2 * MatterSettings.MEDIUM.angle()), 1e-6);
+        // the owner's game: cells 64 times coarser. SPREAD of a turn (node.glsl) lies between the lumps, the rest one lump takes
+        Turns t = new Turns(); t.step(.1, .1, MatterPicture.LONG * MatterPicture.calmer(64 * MatterSettings.MEDIUM.angle())); double lump = (1 - .85) / t.rate;
+        assertTrue(lump > 2, "a lump of the whole view goes within " + lump + " s");
+        for (double a = .001; a < 1; a *= 1.02) { double one = MatterPicture.calmer(a), next = MatterPicture.calmer(1.02 * a); assertTrue(next >= one && next < 1.02 * one, "at " + a); }
+    }
+
     private static double part(double x) { return Math.clamp(x, 0, 1); }
 
     /** Frames at 60 a second see each solution {@code late} steps after its time, as the game shows it. The most of a turn one frame made; {@code life} by the time. */
