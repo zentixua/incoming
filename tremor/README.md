@@ -17,3 +17,6 @@ Pull request 1369, task `nuke-sound`. Never merged. In-game scenes of the Minecr
 | [391919](https://freesound.org/s/391919/) PiedraDesmoronandose, Trancox | grit |
 | [426174](https://freesound.org/s/426174/) Soil Slide, NeoSpica | grit |
 | [575449](https://freesound.org/s/575449/) Badlands, small rocks, TRP | hopping pebbles |
+
+## The port
+`game_*`: takes from the running game at `6e028763` of #1369 (flash at about 2 s), spectrograms beside `main` in `port.png`. The renderer is the CPU's; takes in which the client stalled for half a second were taken again.
