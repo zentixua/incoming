@@ -109,7 +109,7 @@ public final class FlashSounds {
         if (lead != null) shelter(ear, lead.ball());
         double drawn = 1;
         for (Moment m : all) {
-            boolean own = lead != null && lead.id() == m.id();
+            boolean own = m.id() == (lead != null ? lead.id() : of);
             // a wave nobody hears ends nothing
             if (!own && !strong(m.id(), ear)) continue;
             if (m.met() || m.untilWave() < 0) {
@@ -189,8 +189,8 @@ public final class FlashSounds {
             }
             if (IncomingConfig.CLIENT.nukeTinnitus.get() && IncomingConfig.CLIENT.flashDeafness.get())
                 own = (float) (RING * power * FlashLaw.ring(lead.age()) * FlashLaw.ringLeft(lead.age(), reveal, lead.age() + lead.untilWave()));
-            // it slides down once and stays there, whatever comes after its scene
-            pitch = FlashLaw.ringPitch(lead.age());
+            // it slides down once and stays there, whatever comes after its scene; a louder ring that sounds already is not bent
+            if (Math.max(ring, Deafness.ringing()) < 0.01f || pitch > 1.001f) pitch = FlashLaw.ringPitch(lead.age());
         }
         // one ring in the head, the louder: while this one sounds it is the one of the blast that hurts the ear too
         float dies = ring * (lead == null ? RING_DIES : RING_YIELDS);
@@ -208,7 +208,7 @@ public final class FlashSounds {
                 ROARED.add(lead.id());
                 // a first cloud that has only begun to roar goes on; joined in the middle of a show there is nothing to begin
                 boolean goesOn = SKY.stream().anyMatch(s -> s.step == 0 && s.heard < FlashLaw.ROARS);
-                if (lead.age() < from + FlashLaw.LATE && !goesOn) {
+                if (lead.age() < from + FlashLaw.LATE && !goesOn && power > 0.02) {
                     for (Sky s : SKY) s.cut(20);
                     Sky left = new Sky(lead.id(), 0, (float) (TRACK * power)), right = new Sky(lead.id(), 1, (float) (TRACK * power));
                     // from one side alone it would be no sky

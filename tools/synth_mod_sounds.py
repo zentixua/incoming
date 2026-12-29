@@ -6,7 +6,6 @@ Synthesis supplies what recordings lack or cut off: infrabass explosion "chest h
 concrete drilling grind, tinnitus, target-lock signal; the rest is mixed into recordings.
 """
 import numpy as np
-from scipy.signal import lfilter
 
 SR = 32000
 rng = np.random.default_rng(42)
@@ -217,18 +216,6 @@ tone itself have whole counts in dur: a seam without a click. Quiet: −29 plus 
     drift = 38 * np.sin(2 * np.pi * 2 / dur * t) + 24 * np.sin(2 * np.pi * 3 / dur * t + 1.1)
     drift -= np.mean(drift)
     return norm(np.sin(2 * np.pi * np.cumsum(4750 + drift) / SR), -29, 0.5)
-
-
-def swell(t, up, start, end):
-    """Rise from 0 over up = (from, to) s, then a fall between start and end s, both smooth."""
-    def s(x):
-        x = np.clip(x, 0, 1)
-        return x * x * (3 - 2 * x)
-    return s((t - up[0]) / (up[1] - up[0])) * (1 - s((t - start) / (end - start)))
-
-
-def unit(x):
-    return x / max(np.std(x), 1e-9)
 
 
 def black_rain(dur=7.0):
