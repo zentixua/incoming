@@ -228,7 +228,7 @@ public final class LandBlast {
      * 2011. presentation: twice the later one, so that a wave is seen to run along a street. The same wind takes it, but no more than there is.
      */
     private static final double SETTLED = .0012;
-    /** The same as the engine counts it, m² on a square metre; {@link Swept} knows where it has gone. */
+    /** The same as the engine counts it, m² on a square metre; it lies there once ({@link Front#once}). */
     static final double LIES = SETTLED * FINE;
 
     /** The wave of {@code kg} TNT {@code high} m over the ground, past its crater of radius {@code hole}. */
@@ -242,6 +242,8 @@ public final class LandBlast {
         // the same order in every game
         List<Dust> kinds = round.keySet().stream().sorted(Comparator.comparing(Dust::name)).toList();
         double[][] fine = new double[kinds.size()][n], coarse = new double[kinds.size()][n], mist = new double[kinds.size()][n];
+        double[] once = new double[kinds.size()];
+        for (int d = 0; d < once.length; d++) if (round.get(kinds.get(d)) == Scene.Lies.SETTLED) once[d] = LIES;
         for (int i = 0; i < n; i++) {
             int k = i + from;
             r[i] = AT[k] * w;
@@ -264,7 +266,7 @@ public final class LandBlast {
                 }
             }
         }
-        return new Front(r, comes, blows, top, kinds, fine, coarse, mist, new double[n], 60);
+        return new Front(r, comes, blows, top, kinds, fine, coarse, mist, new double[n], 60).lying(once);
     }
 
     interface Share {
