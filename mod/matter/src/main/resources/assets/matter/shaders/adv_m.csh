@@ -197,7 +197,9 @@ void main() {
         flux(i, d, f0, f1);
         if (falls != 0u) {                                  // coarse dust and grains take their share of the colour down
             vec2 colour = vec2(0); float s = f0.y + f0.z + f1.y; vec4 a0, a1; float was = f0.y; bool dusts = abs(s) > 1e-9; vec2 own = dusts ? f1.zw / s : vec2(0);
-            if ((falls & 4u) != 0u) { flux(i, df.z, a0, a1); f0.y = a0.y; s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a0.y / s; } else colour += own * was;
+            float slow = d - df.z;                            // fine dust falls far less than the air goes: as much less, or more, of the same crosses
+            if ((falls & 4u) != 0u && slow > 0. && (d > slow || d < -4. * slow && slow - d < 1.)) { f0.y *= (d - slow) / d; colour += own * f0.y; }
+            else if ((falls & 4u) != 0u) { flux(i, df.z, a0, a1); f0.y = a0.y; s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a0.y / s; } else colour += own * was;
             if ((falls & 1u) != 0u) { flux(i, df.x, a0, a1); f0.z = a0.z; s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a0.z / s; } else colour += own * f0.z;
             if ((falls & 2u) != 0u) { flux(i, df.y, a0, a1); f1.y = a1.y; s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a1.y / s; } else colour += own * f1.y;
             f1.zw = colour;
