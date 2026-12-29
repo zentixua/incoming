@@ -162,16 +162,10 @@ public final class CondensationRings {
     public CondensationRings(Detonation d, double sea) { this(d, sea, humidity(d)); }
 
     /**
-     * Made by a worker: thousands of the wave's pressures, some milliseconds, fifty in cold code. Its life is written out once there too, or the first burst's frames run cold code on the
-     * render thread, two milliseconds for .03.
+     * Made by a worker: thousands of the wave's pressures, some milliseconds, fifty in cold code.
      */
     static java.util.concurrent.CompletableFuture<CondensationRings> making(Detonation d, double sea) {
-        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-            CondensationRings r = new CondensationRings(d, sea);
-            float[] out = new float[ROWS * TEXELS * 4];
-            for (int i = 0; i < 300; i++) r.write(r.until * i / 300, d.burst(), 0, out, 0);
-            return r;
-        }, net.minecraft.Util.backgroundExecutor()).exceptionally(e -> {
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> new CondensationRings(d, sea), net.minecraft.Util.backgroundExecutor()).exceptionally(e -> {
             ua.zentix.incoming.Incoming.LOG.error("Condensation rings of detonation {} not made", d.id(), e);
             return null;
         });
@@ -250,8 +244,17 @@ public final class CondensationRings {
         return Double.POSITIVE_INFINITY;
     }
 
-    /** Makes ready what every burst shares. */
-    static void warm() { weakest(0); }
+    /**
+     * Makes ready what every burst shares, in background once per launch: the table, the way to a worker, and the code that writes a ring's life out, which cold takes two milliseconds of a
+     * frame for .03. At a burst it was 35 to 75 ms of a worker beside all the burst itself asks of them.
+     */
+    static void warm(Detonation d) {
+        making(d, 63).thenAccept(r -> {
+            if (r == null) return;
+            float[] out = new float[ROWS * TEXELS * 4];
+            for (int i = 0; i < 300; i++) r.write(r.until * i / 300, d.burst(), 0, out, 0);
+        });
+    }
 
     // ---------------------------------------------------------------- the picture ({@code rings.glsl})
 

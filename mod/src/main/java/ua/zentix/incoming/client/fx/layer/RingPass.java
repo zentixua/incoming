@@ -58,7 +58,7 @@ public final class RingPass {
         }
     }
 
-    /** For the warm-up: a dome and a sheet round the eye with no mist in them, so that the picture stays and the program goes all its ways. */
+    /** For the warm-up: a dome and a sheet round the eye with no mist in them, in a corner of the screen, so that the picture stays and the program goes all its ways. */
     static final Frame NONE = new Frame();
 
     static {
@@ -84,6 +84,8 @@ public final class RingPass {
     private static long cpu, cpuMost;
     private static int cpuFrames;
     private static double cpuMean, cpuLongest;
+    /** Of the longest: the law, what goes before the draw, the table, the draw; ns, and as last told. */
+    private static final long[] LONGEST = new long[4], TOLD = new long[4];
 
     /** What a secondary view keeps of its own ({@link FxViews}). */
     public static final class ViewState {
@@ -97,17 +99,27 @@ public final class RingPass {
     static void second() {
         GPU.second();
         cpuMean = cpuFrames > 0 ? cpu / 1e6 / cpuFrames : 0; cpuLongest = cpuMost / 1e6; cpu = cpuMost = 0; cpuFrames = 0;
+        System.arraycopy(LONGEST, 0, TOLD, 0, 4); java.util.Arrays.fill(LONGEST, 0);
     }
 
     public static String describe() {
-        return String.format(java.util.Locale.ROOT, "condensation rings %.3f ms (longest %.3f, %d frames), on the render thread %.3f ms (longest %.3f)", GPU.lastMean, GPU.lastMax, GPU.lastFrames, cpuMean, cpuLongest);
+        return String.format(java.util.Locale.ROOT, "condensation rings %.3f ms (longest %.3f, %d frames), on the render thread %.3f ms (longest %.3f: law %.3f, balls and view %.3f, table %.3f, draw %.3f)", GPU.lastMean, GPU.lastMax, GPU.lastFrames, cpuMean, cpuLongest, TOLD[0] / 1e6, TOLD[1] / 1e6, TOLD[2] / 1e6, TOLD[3] / 1e6);
     }
 
     /** The program is loaded: what it reads is made meanwhile. */
     static void loaded(ShaderInstance s) {
         shader = s;
+        unseen = UNSEEN;
         if (noise < 0 && made == null) made = java.util.concurrent.CompletableFuture.supplyAsync(RingPass::noises, net.minecraft.Util.backgroundExecutor());
     }
+
+    /** Frames after the warm-up in which it is drawn unseen again (a guess, not seen in a profile: a driver makes a better program of a long one beside the game and takes it at a later draw,
+     * and that one was the first ring's, at the flash). */
+    private static final int UNSEEN = 100;
+    private static int unseen;
+
+    /** One more of these frames. */
+    static boolean unseen() { return unseen > 0 && ua.zentix.incoming.client.nuclear.ClientNuclear.isEmpty() && unseen-- > 0; }
 
     /** All a first ring asks for is there or can be put on the card now. */
     static boolean ready() { return noise >= 0 || made != null && made.isDone(); }
@@ -135,7 +147,9 @@ public final class RingPass {
         projection.mul(view, FORTH).invert(INVERSE); view.positiveZ(AHEAD).negate();
         for (int i = 0; i < 4; i++) { INVERSE.getColumn(i, CORNER); f.put(VIEW + i, CORNER.x, CORNER.y, CORNER.z, CORNER.w); }
         f.put(FORWARD, AHEAD.x, AHEAD.y, AHEAD.z, 0);
-        bounds(f, FORTH);
+        long state = System.nanoTime(), table = 0;
+        if (f == NONE) { AREA[0] = AREA[1] = -1; AREA[2] = AREA[3] = -.95f; }
+        else bounds(f, FORTH);
         if (AREA[0] < AREA[2] && AREA[1] < AREA[3]) {
             RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
@@ -143,13 +157,14 @@ public final class RingPass {
             SceneDepth.bindSee(s);
             f.put(MATTER, MatterPass.bindFront(s, blankVolume(), blank()), SceneDepth.see() ? 1 : 0, 0, 0);
             RenderSystem.setShader(() -> s);
-            // the warm-up goes through every table: a driver gives a texture its place at its first use
-            for (int i = f == NONE ? TABLES.length : 1; i > 0; i--) { RenderSystem.setShaderTexture(0, upload(f)); quad(s); }
+            // its first frame goes through every table: a driver gives a texture its place at its first use. Later ones take one each: all three at once would wait for the card
+            for (int i = f == NONE && unseen == UNSEEN ? TABLES.length : 1; i > 0; i--) { long from = System.nanoTime(); RenderSystem.setShaderTexture(0, upload(f)); table += System.nanoTime() - from; quad(s); }
             RenderSystem.enableDepthTest();
         }
         GPU.end(timing);
         long took = System.nanoTime() - began + f.nanos;
-        cpu += took; cpuMost = Math.max(cpuMost, took); cpuFrames++;
+        cpu += took; cpuFrames++;
+        if (took > cpuMost) { cpuMost = took; LONGEST[0] = f.nanos; LONGEST[1] = state - began; LONGEST[2] = table; LONGEST[3] = took - f.nanos - (state - began) - table; }
     }
 
     private static void quad(ShaderInstance s) {

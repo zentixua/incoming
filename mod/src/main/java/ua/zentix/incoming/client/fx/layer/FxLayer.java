@@ -319,7 +319,7 @@ public final class FxLayer {
         RingPass.Frame rings = NukeRings.frame(level, view.camera(), view.partial());
         // its noise may still be in the making: this pass waits for it
         if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
-        if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
+        if (rings == null && (warmup == RINGS_PASS || warmup == PASSES && RingPass.unseen())) rings = RingPass.NONE;
         lastQuads = QUADS.size();
         if (QUADS.size() == 0 && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
