@@ -110,7 +110,7 @@ class LaunchJetTest {
                 assertTrue(share > 0 && share <= 1, "share " + share);
                 // substance per meter of column - from the jet, and not from the speed of the rocket, as long as the column is less than the required trace
                 if (share < 1) assertEquals(m.velocity() * LaunchJet.JET_DECAY * LaunchJet.diameter(m) / x, 1 / (share * inv), 1e-6 * x + 1e-6);
-                ua.zentix.incoming.client.fx.plume.TrailModel.look(trail, 0.5, inv, 0, 0, 0, 0, 0.01, Stability.D, share, look);
+                ua.zentix.incoming.client.fx.plume.TrailModel.look(trail, 0.5, inv, 0, 0, 0, 0, 0.01, Stability.D, share, share, look);
                 assertTrue(look[1] > 0.3, "pillar in " + x + " m behind the nozzle (rocket " + v + " m/s) visible: opacity " + look[1]);
             }
         }

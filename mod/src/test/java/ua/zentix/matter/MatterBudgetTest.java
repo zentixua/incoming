@@ -57,6 +57,27 @@ class MatterBudgetTest {
         assertTrue(steps <= 60, steps + " steps");
     }
 
+    /** A strike beside engines' trails, which would fill all the bricks: its cells are those it has alone, and there is always room for it. */
+    @Test
+    void whatGivesWayTakesNothingFromAStrike() {
+        for (double need : new double[]{150, 300, 450, 1400}) {
+            Cloud alone = new Cloud(), beside = new Cloud(); beside.used = 0;
+            ArrayDeque<Double> told = new ArrayDeque<>(); float aside = 2, tight = 1; double trail = 0, most = 1, full = 0;
+            for (int i = 0; i < 300; i++) {
+                double wanted = Math.min(700 / Math.pow(Math.max(tight, 1) * aside, 2), SLOTS), strike = i < 60 ? 0 : need;
+                told.add(wanted); double due = told.size() > LAG ? told.remove() : trail; trail = wanted > trail ? wanted : Math.max(Math.min(trail, due), wanted);
+                if (i >= 60) alone.step(need);
+                double own = Math.min(strike / Math.pow(tight, 2), SLOTS); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
+                beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
+                double may = MatterEngine.may((int) beside.used, SLOTS); aside = MatterEngine.giving(aside, wanted, (int) trail, may);
+                tight = MatterEngine.tight(tight, (float) ((SLOTS - beside.used - trail + MatterEngine.gives(aside, (int) trail, may)) / SLOTS), (float) (Math.max(beside.used - own, 0) / SLOTS), (int) (beside.used + trail), few);
+                most = Math.max(most, tight); if (i > 60 + 2 * LAG) full = Math.max(full, beside.used + trail);
+            }
+            assertTrue(most <= 1.05 * alone.most, need + " bricks: cells " + most + " times coarser, alone " + alone.most);
+            assertTrue(full < .97 * SLOTS, need + " bricks: " + full + " taken");
+        }
+    }
+
     /** A step prepared in a frame of a second, after which the clock is set back: it still ends in its own time. All smoke stood still for good. */
     @Test
     void aLongFrameWhileAStepIsPreparedDoesNotStopIt() {
