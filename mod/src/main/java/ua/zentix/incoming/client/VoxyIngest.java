@@ -15,6 +15,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.lod.LodRefreshHints;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -150,7 +151,7 @@ public final class VoxyIngest {
     static void accept(S2C.VoxyChunk p) {
         MethodHandle of = worldOf, raw = rawIngest;
         ClientLevel level = Minecraft.getInstance().level;
-        // Flashback replay: Voxy shows its live database there; past chunks from the recording do not belong in it.
+        // Flashback replay: its far land follows the recording by itself (client/replay/FarReplay).
         if (of == null || raw == null || broken || level == null || Replay.active() || !level.dimension().location().equals(p.dimension())) return;
         if (ingested != level) {
             ingested = level;
@@ -162,6 +163,7 @@ public final class VoxyIngest {
             if (world == null) return;
             List<LodSections.Section> sections = LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME));
             TerrainTiles.farChanged(level, p.x(), p.z(), sections);
+            FarLand.struck(p.x(), p.z());
             for (LodSections.Section s : sections) {
                 boolean ok = (boolean) raw.invoke(world, s.blocks(), p.x(), s.y(), p.z(), s.blockLight(), s.skyLight());
                 if (!ok) return;

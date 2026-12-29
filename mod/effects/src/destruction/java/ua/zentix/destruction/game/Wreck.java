@@ -634,8 +634,9 @@ public final class Wreck {
                     lost.add(c.block);
                     continue;
                 }
+                var held = BlockWriter.held(level, p);
                 if (there.hasBlockEntity()) spill(there, p);
-                portion.add(p, there, there.getFluidState().createLegacyBlock());
+                portion.add(p, there, there.getFluidState().createLegacyBlock(), held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);

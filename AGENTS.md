@@ -220,10 +220,10 @@ Each names its files in `paths:`; open the one that covers what you edit.
   `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
 - Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
   (tick budget).
-- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-settle.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
+- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
 - What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.
 - Picture: `client.md`, `client-fx.md`, `client-fx-passes.md`, `client-views.md`, `client-bloom.md`, `client-heat.md`, `client-plume.md`, `client-blast-fx.md`,
-  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
+  `client-blast-cloud.md`, `client-smoke.md`, `client-tubes.md`, `matter.md` (smoke, dust, haze), `matter-picture.md`, `matter-bricks.md`, `matter-blocks.md`, `client-glsl.md`, `client-models.md`.
 - Sound: `client-sound.md`, `client-sound-blast.md`, `client-sound-assets.md`, `client-hearing.md`.

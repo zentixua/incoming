@@ -23,7 +23,9 @@ public enum FxBudget {
     /** Sparks. */
     SPARK(15360),
     /** Ash, paper and small debris falling around the camera after a nuclear wave (like weather). */
-    ASH(3072);
+    ASH(3072),
+    /** Wisps of dust from cracks and eaves before a nuclear wave ({@code GroundTremble}). */
+    VEIL(256);
 
     final int limit;
 
