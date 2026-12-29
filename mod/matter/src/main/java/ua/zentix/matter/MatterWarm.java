@@ -84,7 +84,7 @@ final class MatterWarm {
         try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time && MatterGl.FIRSTS.more()) step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
             Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
         } finally {
-            if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0) told();
+            if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0 && level != null) told();
             MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); }
     }
 

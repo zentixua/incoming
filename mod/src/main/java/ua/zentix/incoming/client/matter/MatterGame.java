@@ -93,10 +93,10 @@ public final class MatterGame {
     /** Share of detonation {@code id}'s cloud in the picture ({@link Matter.Event#seen}). */
     public static double cloud(int id) { Matter.Event e = CLOUDS.get(id); return e == null ? 1 : e.seen(); }
 
-    /** Whether some detonation has neither its cloud in the picture yet nor a ball that fills its place. */
+    /** Whether some detonation's cloud is still on its way through its past, with no ball any more that fills its place. */
     static boolean empty() {
         if (MATTER.failed()) return false;
-        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (cloud(a.d.id()) <= 0 && !NukeBall.fills(a.d, ClientNuclear.age(a.d.id()))) return true;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (CLOUDS.get(a.d.id()) instanceof Matter.Event e && e.late() && !NukeBall.fills(a.d, ClientNuclear.age(a.d.id()))) return true;
         return false;
     }
 
@@ -270,7 +270,7 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
-    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); CLOUDS.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
+    public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
     private static final long LONG = 1200;
@@ -285,7 +285,7 @@ public final class MatterGame {
     /** The air anew: the detonations' smoke goes, sources still at work are made again as for a joiner, smoke whose source has ended goes too; the detonations that are left are to be given anew ({@link #nuclear}). */
     public static void again() { MATTER.again(); forget(); }
 
-    private static void forget() { for (Matter.Event e : DETONATED) e.stop(); DETONATED.clear(); CLOUDS.clear(); HAZE.clear(); BROKEN.clear(); NUCLEAR.clear(); }
+    private static void forget() { for (Matter.Event e : DETONATED) e.stop(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); NUCLEAR.clear(); }
 
     /** The Effects setting was OFF at the last client tick. */
     private static boolean off;

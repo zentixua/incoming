@@ -15,7 +15,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   `ClientNuclear.age`. A detonation still shown that the server's list no longer has (`/incoming clear`): `MatterGame.again` makes the air
   anew without it. Nothing else draws them; at OFF only the cloud is (`Matter.keep`, LOW detail). The engine turns itself off without OpenGL 4.3 or after a
   stalled frame (`OurSurroundings.off` tells the player): there is no other drawing to fall back to. The ball then gives way to nothing
-  and goes out as it rolls up, with the light it casts (`NukeBall.left`).
+  and goes out as it rolls up, with the light it casts (`NukeBall.left`). So it does while its cloud is not shown yet (`MatterGame.cloud`: a burst before the engine has met its programs, a joiner's past), and the cloud
+  fades in over it; where no ball is left the loading screen stays up to 3 s for the cloud (`Arrival`). Check: `tools/mp_scenario.sh burst <s>`.
 - The cloud is given causes, never a shape: the lift that a cloud of the measured size needs, its soil, NO₂ and drops
   (`MushroomModel`, `CloudModel`). A wrong cap or stem is a wrong cause, or the engine's flow: look for it in the lab
   (`strikeLab` `LabMushroom`, `LabStorm`) at life size, prove the cure in the game.

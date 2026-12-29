@@ -81,6 +81,12 @@ class MatterTest {
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
 
+    /** On a card that takes long the ball had gone out by its own law and the cloud was still computed unseen: an empty sky for half a minute. */
+    @Test
+    void aLongPastIsShownAsItGoesWhereNothingStandsInForIt() {
+        assertFalse(Matter.opens(20, false), "a ball stands there"); assertTrue(Matter.opens(1.1, true)); assertFalse(Matter.opens(.8, true), "it is whole in a moment");
+    }
+
     /** One that begins late among smoke that is seen leaves what stood in for it as long to go as it was late; one that was not late, and one whose past ran unseen, is there at once. */
     @Test
     void aLateCloudComesUpAsLongAsItWasLate() {

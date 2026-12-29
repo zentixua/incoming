@@ -231,6 +231,7 @@ neoForge {
             gameDirectory = project.file(scenarioDir)
             if (project.findProperty('scenarioUser')) programArguments.addAll '--username', project.findProperty('scenarioUser')
             if (System.getenv('INCOMING_MP_PORT')) systemProperty 'incoming.mp.port', System.getenv('INCOMING_MP_PORT')
+            if (System.getenv('INCOMING_MP_BURST')) systemProperty 'incoming.mp.burst', System.getenv('INCOMING_MP_BURST')
             // fixed client heap (CPU-rendered clients, tools/soft_gl.sh: their unit has a memory ceiling); otherwise a
             // quarter of the machine
             if (System.getenv('INCOMING_CLIENT_HEAP')) jvmArgument "-Xmx${System.getenv('INCOMING_CLIENT_HEAP')}"
