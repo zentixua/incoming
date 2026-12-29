@@ -492,7 +492,7 @@ final class FarLandCheck {
             Object editor = call("com.moulberry.flashback.state.EditorStateManager", "get", (UUID) meta.getClass().getField("replayIdentifier").get(meta));
             var make = Class.forName("com.moulberry.flashback.exporting.ExportSettings").getDeclaredConstructors()[0];
             Class<?>[] kinds = make.getParameterTypes();
-            Object[] args = {"far", editor, new Vec3(x - AWAY, 170, z), -90f, 12f, 320, 180, tickBefore, tickBefore + 60, 1.0, false, constant(kinds[11], "PNG_SEQUENCE"), kinds[12].getEnumConstants()[0], "",
+            Object[] args = {"far", editor, new Vec3(x - AWAY, 170, z), -90f, 12f, 320, 180, tickBefore, tickBefore + 60, 4.0, false, constant(kinds[11], "PNG_SEQUENCE"), kinds[12].getEnumConstants()[0], "",
                     1_000_000, false, false, true, false, false, kinds[20].getEnumConstants()[0], to, "%04d"};
             Class<?> queue = Class.forName("com.moulberry.flashback.exporting.ExportJobQueue");
             @SuppressWarnings("unchecked") List<Object> jobs = (List<Object>) queue.getField("queuedJobs").get(null);

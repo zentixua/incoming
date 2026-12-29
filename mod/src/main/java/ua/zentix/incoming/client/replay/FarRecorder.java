@@ -39,6 +39,7 @@ public final class FarRecorder {
     /** Packed on the way, counted on Voxy's, Flashback's and the game's threads. */
     private final AtomicLong bytes = new AtomicLong(), written = new AtomicLong();
     private volatile boolean full;
+    private boolean late;
 
     private static final class Scratch {
         final long[] before = new long[FarPast.VOXELS], after = new long[FarPast.VOXELS];
@@ -137,7 +138,12 @@ public final class FarRecorder {
         byte[] packed = FarPast.pack(after);
         synchronized (this) {
             if (full) return;
-            if (bytes.get() > MOST || written.get() > MOST_WRITTEN) {
+            if (bytes.get() > MOST) {
+                if (!late) Incoming.LOG.warn("Far land changes faster than the recording takes it: some of it will show as it is now");
+                late = true;
+                return;
+            }
+            if (written.get() > MOST_WRITTEN) {
                 full = true;
                 Incoming.LOG.warn("The recording holds {} MB of far land and takes no more: what changes from here on shows as it is now", written.get() >> 20);
                 return;
@@ -239,6 +245,9 @@ public final class FarRecorder {
                     actions.add(action);
                 }
                 return actions;
+            } catch (RuntimeException | Error e) {
+                full = true; // names already counted as written are lost with it
+                throw e;
             } finally {
                 for (FarPast.Change c : all) bytes.addAndGet(-size(c));
             }

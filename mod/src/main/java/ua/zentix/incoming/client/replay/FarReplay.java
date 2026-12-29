@@ -38,8 +38,9 @@ import java.util.concurrent.TimeoutException;
  */
 public final class FarReplay {
     private static final int THREADS = Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4);
-    /** An export waits for its far land, but not for ever, seconds. */
-    private static final int PATIENCE = 120;
+    /** An export waits for its far land, but not for ever, seconds; and Voxy for a frame's meshes, between two ticks of a slow motion too. */
+    private static final int PATIENCE = 120, FRAME_PATIENCE = 600;
+    private static final int THROWN = 3;
     private static final ExecutorService WORK = Executors.newFixedThreadPool(THREADS, r -> {
         Thread t = new Thread(r, "Incoming replay far land");
         t.setDaemon(true);
@@ -59,7 +60,7 @@ public final class FarReplay {
     /** The state each section was given last. */
     private final Long2LongOpenHashMap given = new Long2LongOpenHashMap();
     private volatile boolean left;
-    private int place = Integer.MIN_VALUE;
+    private int place = Integer.MIN_VALUE, jumped = Integer.MIN_VALUE;
     @Nullable
     private CompletableFuture<Void> working;
 
@@ -79,14 +80,15 @@ public final class FarReplay {
             FarPast.Land land = past == null ? null : past.land(level.dimension().location().toString());
             WorldEngine engine = land == null ? null : VoxyWorld.of(level);
             if (engine == null || !(engine.storage instanceof FarCopy)) {
-                now = null;
-                FinishedFrames.want(false, PATIENCE);
+                replace(null);
+                FinishedFrames.want(false, FRAME_PATIENCE);
                 return;
             }
             FarReplay r = now;
-            if (r == null || r.engine != engine || r.past != past) now = r = new FarReplay(engine, level, past, land);
-            FinishedFrames.want(exporting, PATIENCE);
+            if (r == null || r.engine != engine || r.past != past) replace(r = new FarReplay(engine, level, past, land));
+            FinishedFrames.want(exporting, FRAME_PATIENCE);
             int place = (int) Replay.position();
+            if (exporting) r.jump(place);
             r.go(place);
             // a video's frames are not in real time: none is drawn with the land of another moment
             while (exporting && r.working != null) {
@@ -105,7 +107,7 @@ public final class FarReplay {
         FarReplay r = now;
         now = null;
         if (r == null) return;
-        FinishedFrames.want(false, PATIENCE);
+        FinishedFrames.want(false, FRAME_PATIENCE);
         r.left = true;
         if (r.working == null) return;
         try {
@@ -117,11 +119,25 @@ public final class FarReplay {
         }
     }
 
+    private static void replace(@Nullable FarReplay next) {
+        if (now != null) now.left = true;
+        now = next;
+    }
+
     private static void off(Throwable e) {
         broken = true;
-        FinishedFrames.want(false, PATIENCE);
-        now = null;
+        FinishedFrames.want(false, FRAME_PATIENCE);
+        replace(null);
         Incoming.LOG.warn("Replay: far land stays as it is, Voxy cannot be given the recorded one", e);
+    }
+
+    /** Voxy draws a frame with the meshes of the one before it: after a jump, till the video goes on from there, some frames are drawn for nothing. */
+    private void jump(int to) {
+        boolean far = place == Integer.MIN_VALUE || Math.abs(to - place) > Replay.Markers.STEP;
+        if (far) FlashbackReplay.throwAway(THROWN);
+        else if (jumped != Integer.MIN_VALUE && to != jumped) FlashbackReplay.throwAway(0);
+        else return;
+        jumped = far ? to : Integer.MIN_VALUE;
     }
 
     /** One passage at a time, to where the replay stands when it begins. */

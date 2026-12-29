@@ -29,8 +29,8 @@ Reflection
                    Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, and hands Voxy the changed
                    chunks for its far terrain. Into a recording of Flashback it writes what that terrain was; in the replay
                    Voxy is given it back, in memory only: the player's own database is just read. Private fields of
-                   theirs: two of Voxy, one of Sound Physics Remastered. Private methods: two of Voxy, to give it back
-                   the far meshes held until a blast wave reaches them.
+                   theirs: two of Voxy, one of Flashback, one of Sound Physics Remastered. Private methods: two of Voxy,
+                   to give it back the far meshes held until a blast wave reaches them.
   The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
                    zentix_effects, each with its reason
   Classes          whether a block, an entity or an explosion of any mod answers explosions or fire by code of its own (a look for

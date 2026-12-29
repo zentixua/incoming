@@ -219,6 +219,23 @@ public final class FlashbackReplay {
         }
     }
 
+    /**
+     * Frames the running export draws and throws away before each one it keeps, over the player's own setting for that ({@code exportRenderDummyFrames}); 0 gives that back. A renderer that
+     * draws what it prepared the frame before needs them after a jump.
+     */
+    public static void throwAway(int frames) {
+        try {
+            Object job = exportJob.get(null);
+            if (job == null) return;
+            Object config = getConfig.invoke(null), exporting = config.getClass().getField("exporting").get(config);
+            Field dummies = job.getClass().getDeclaredField("extraDummyFrames");
+            dummies.setAccessible(true);
+            dummies.setInt(job, exporting.getClass().getField("exportRenderDummyFrames").getInt(exporting) + frames);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Incoming.LOG.warn("Flashback: a video's first frame may show the land the replay stood at before ({})", e.toString());
+        }
+    }
+
     private static synchronized void find() {
         if (looked) return;
         try {

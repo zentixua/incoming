@@ -29,12 +29,10 @@ final class FinishedFrames {
             Field users = Class.forName("me.cortex.voxy.client.VoxyClient").getDeclaredField("FREX");
             users.setAccessible(true);
             Set<String> who = (Set<String>) users.get(null);
-            if (!wanted) {
-                who.remove(US);
-                return;
+            synchronized (FinishedFrames.class) {
+                if (!wanted) who.remove(US);
+                else if (who.add(US)) watch(who, patience);
             }
-            who.add(US);
-            watch(who, patience);
         } catch (ReflectiveOperationException | RuntimeException e) {
             broken = true;
             Incoming.LOG.warn("Voxy: a video's first frames may show far land that is not finished ({})", e.toString());
@@ -44,12 +42,14 @@ final class FinishedFrames {
     /** From a thread of its own: the game's stands in the frame. */
     private static void watch(Set<String> who, int patience) {
         CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS).execute(() -> {
-            if (!who.contains(US)) return;
-            if (System.nanoTime() - ticked < TimeUnit.SECONDS.toNanos(patience)) {
-                watch(who, patience);
-                return;
+            synchronized (FinishedFrames.class) {
+                if (!who.contains(US)) return;
+                if (System.nanoTime() - ticked < TimeUnit.SECONDS.toNanos(patience)) {
+                    watch(who, patience);
+                    return;
+                }
+                who.remove(US);
             }
-            who.remove(US);
             Incoming.LOG.warn("Voxy did not finish a frame in {} s: this video is made without waiting for its far meshes", patience);
         });
     }
