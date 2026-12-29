@@ -166,6 +166,8 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onServerTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onLogout);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onChunkSent);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) -> ua.zentix.incoming.compat.VoxyLods.onChangedWorld(e));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> ua.zentix.incoming.compat.VoxyLods.onChangedWorld(e));
         NeoForge.EVENT_BUS.addListener(FarLods::onLevelTick);
         NeoForge.EVENT_BUS.addListener(PickHints::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(ArrivalTickets::onLogin);
