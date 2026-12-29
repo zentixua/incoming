@@ -1307,6 +1307,14 @@ public final class S2C {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** Marks the whole chunks sent to the player up to here ({@link ChunkLine}); the client answers {@link C2S.ChunksReceived} at once. */
+    public record ChunksSent(int id) implements CustomPacketPayload {
+        public static final Type<ChunksSent> TYPE = new Type<>(Incoming.id("chunks_sent"));
+        public static final StreamCodec<ByteBuf, ChunksSent> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, ChunksSent::id, ChunksSent::new);
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /**
      * A chunk as the wave of a strike will leave it, with light ({@code compat/LodSections}), before the wave is there: the client builds its picture ahead.
      *

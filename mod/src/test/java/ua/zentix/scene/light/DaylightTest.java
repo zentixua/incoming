@@ -30,6 +30,16 @@ class DaylightTest {
         for (int c = 0; c < 3; c++) assertEquals(1, sun[c] * low + sky[c], 1e-6);
     }
 
+    /** The sun that stands on the horizon in the frame still lights what is before it, red and brighter than the sky does; it goes out within its own height, without a leap. */
+    @Test
+    void aSettingSunMakesAWarmEdge() {
+        float[] sun = new float[3], sky = new float[3];
+        Daylight.part(.0247, 1, WHITE, sun, sky);
+        assertTrue(sun[0] > 2 * sky[0] && sun[0] < 4 && sun[0] > 2 * sun[1] && sun[1] > 5 * sun[2], "red " + sun[0] + ", green " + sun[1] + ", blue " + sun[2]);
+        float before = 0;
+        for (double s = -.01; s < .25; s += .001) { Daylight.part(s, 1, WHITE, sun, sky); assertTrue(Math.abs(sun[0] - before) < .3, "a leap at " + s); before = sun[0]; }
+    }
+
     /** What stands square to a low sun is lit more by it than its shade by the sky; and the sky never gives more of the light as the sun climbs. */
     @Test
     void lowSunStillMakesLightAndShade() {
