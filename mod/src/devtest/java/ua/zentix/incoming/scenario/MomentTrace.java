@@ -21,7 +21,7 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /** The sandbox's word {@code moment}: the scene of a flash as a table, one line a frame. */
 final class MomentTrace {
-    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv");
+    private static final Path OUT = Path.of("fx", "out", "moment.csv"), LAW = Path.of("fx", "out", "moment-law.csv"), HEARD = Path.of("fx", "out", "moment-sounds.txt"), JOLT = Path.of("fx", "out", "moment-jolt.csv"), WAV = Path.of("audio.wav");
     private static boolean on;
     private static String last = "";
 
@@ -35,6 +35,12 @@ final class MomentTrace {
             // the world as players have it: the sandbox starts with the real wave (TestScale)
             case "world" -> IncomingConfig.SERVER.speed.choose(IncomingConfig.ScalePreset.GAME, MomentTrace::put);
             case "settings" -> mc.setScreen(new SettingsScreen(mod, null));
+            // the game's own music, which a flash breaks off
+            case "music" -> {
+                mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC).set(1.0);
+                mc.getSoundManager().stop(null, net.minecraft.sounds.SoundSource.MUSIC);
+                mc.getMusicManager().startPlaying(net.minecraft.sounds.Musics.GAME);
+            }
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
             // one recording for every flash: 1, 7, 13, 19 the main arm, 0, 6 the other, -1 any (EyeShields.answer)
@@ -44,6 +50,8 @@ final class MomentTrace {
                 IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);
                 on = true;
                 write(OUT, NukeMoment.COLUMNS + "\n", false);
+                write(HEARD, "", false);
+                write(JOLT, "age,met,audio_bytes,pitch,yaw,roll\n", false);
             }
         }
     }
@@ -57,6 +65,23 @@ final class MomentTrace {
         if (line.isEmpty() || line.equals(last)) return;
         last = line;
         write(OUT, line + "\n", true);
+        heard(line.substring(0, line.indexOf(',')));
+        jolt(line.split(","));
+    }
+
+    /** Where the camera leans in this frame, and how much of the sound has been written by then: the wave's blow and its jolt must meet within a tick. */
+    private static void jolt(String[] line) {
+        Minecraft mc = Minecraft.getInstance();
+        var c = mc.gameRenderer.getMainCamera();
+        long bytes = mc.gameDirectory.toPath().resolve(WAV).toFile().length();
+        write(JOLT, String.format(Locale.ROOT, "%s,%s,%d,%.4f,%.4f,%.4f\n", line[0], line[2], bytes, c.getXRot(), c.getYRot(), c.getRoll()), true);
+    }
+
+    /** What holds a channel in this frame, with its volume: whose is a sound nobody expects. */
+    private static void heard(String age) {
+        StringBuilder out = new StringBuilder(age);
+        for (var s : Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.keySet()) if (s.getVolume() > .005f) out.append(String.format(Locale.ROOT, " %s=%.2f", s.getLocation(), s.getVolume()));
+        write(HEARD, out.append('\n').toString(), true);
     }
 
     /** The clock alone, ten lines a second: a single flash in full view under the present preset. */
