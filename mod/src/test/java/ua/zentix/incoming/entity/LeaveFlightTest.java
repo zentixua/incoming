@@ -89,7 +89,6 @@ class LeaveFlightTest {
         for (double speed : new double[]{1.5, 4, 10, 17}) for (double gain : new double[]{0, 0.02}) for (int period : new int[]{2, 4}) for (int phase = 0; phase < period; phase++) {
             String name = speed + " blocks a tick, gains " + gain + ", packets every " + period + " from " + phase;
             Drawn d = fly(speed, gain, period, phase, true, 0, 0);
-            System.out.println(name + ":" + show(d.steps, 0));
             // between packets a far flight goes on at the last one's speed: what it gained meanwhile comes with the next
             even(d, 0.06 + gain * period * period / 2 / speed, name);
             assertEquals(-1, d.behind, 0.2, name + ": not where a far flight is drawn");

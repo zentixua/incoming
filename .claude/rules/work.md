@@ -46,7 +46,7 @@ paths:
   client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`); far chunks nobody looks at
   trickle after them. A slow line holds up all the game's packets, vanilla's keep-alive (15 s) too: `net/ChunkLine` counts what the client has not
   acknowledged, a player whose line is full gets the chunk later and alone (`sendOwed`), and far chunks wait for that. What is owed outlives the player's absence (`settleAway`):
-  who comes back elsewhere, from another world or by a new login, gets it into the far picture. Measured by `tools/line.py`.
+  who comes back elsewhere, from another world or by a new login, gets it into the far picture, as far as that reaches. Measured by `tools/line.py`.
   Tests: `ChunkDeliveryGameTests`.
 - `BlockLighting` shares the impact clock, alternating first service after a full world rotation (a last-served queue
   starves holding chunk leases; tick parity locks with even world counts: `light_late_busy`). Recovery checks go to

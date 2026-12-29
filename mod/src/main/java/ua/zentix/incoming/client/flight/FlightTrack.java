@@ -141,7 +141,8 @@ public final class FlightTrack implements Acoustics.Path {
             inStep = true;
             passed = last;
         }
-        Vec3 at = inStep ? inStep(tick, f) : f.pos();
+        // the last one says where it ended: the path ends there
+        Vec3 at = inStep && !f.ended() ? inStep(tick, f) : f.pos();
         if (tick > passed) append(tick, new Sample(at, f.velocity(), f.yaw(), f.pitch(), f.roll(), f.phase(), f.phaseAge(), f.aim(), true));
         fromEntity = false;
         slack = f.period() + 2;

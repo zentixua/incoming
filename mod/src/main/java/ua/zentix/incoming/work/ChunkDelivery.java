@@ -108,6 +108,9 @@ public final class ChunkDelivery {
     /** Whole chunks per viewer and tick in force ({@link #PER_TICK}, late ones twice that; GameTests set less). */
     private static int perTick = PER_TICK;
 
+    /** Ticks after a login by which a client with a far picture has said so, on a slow line too (est.). */
+    private static final int SAYS_WITHIN = 1200;
+
     /** Chunks waiting to go to their viewers whole (world attachment, never saved). */
     private final Long2ObjectOpenHashMap<PendingWhole> wholeWaiting = new Long2ObjectOpenHashMap<>();
     /** Fenced revisions ready to send, in the order their light completed (server thread). */
@@ -300,14 +303,17 @@ public final class ChunkDelivery {
 
     /**
      * Who logs in again gets from the game what stands round them, as it is; what they left with and do not see now goes into their far picture, once the client has said
-     * that it has one ({@link VoxyLods#shows}: some ticks after the login).
+     * that it has one ({@link VoxyLods#shows}: some ticks after the login). As any change, not to who is farther than a far picture reaches.
      */
     private void settleAway(ServerLevel level) {
         for (Iterator<Map.Entry<UUID, LongLinkedOpenHashSet>> it = away.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, LongLinkedOpenHashSet> left = it.next();
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(left.getKey());
-            if (p == null || p.level() != level || !VoxyLods.shows(p)) continue;
+            if (p == null || p.level() != level) continue;
+            boolean shows = VoxyLods.shows(p);
+            if (!shows && p.tickCount < SAYS_WITHIN) continue;
             it.remove();
+            if (!shows) continue;
             for (LongIterator c = left.getValue().iterator(); c.hasNext(); ) {
                 long key = c.nextLong();
                 if (!p.getChunkTrackingView().contains(ChunkPos.getX(key), ChunkPos.getZ(key))) DhUpdates.mark(level, new ChunkPos(key), level.getGameTime());
