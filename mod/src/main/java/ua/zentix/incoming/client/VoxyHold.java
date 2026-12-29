@@ -78,6 +78,8 @@ public final class VoxyHold {
         @Nullable Picture whole;
         /** The first is on the screen. */
         boolean shown;
+        /** Chunks whose first picture came when the second was begun ({@link #late}). */
+        final LongOpenHashSet late = new LongOpenHashSet();
 
         Picture newest() {
             return whole != null ? whole : first;
@@ -133,6 +135,7 @@ public final class VoxyHold {
             had.first = had.newest();
             had.whole = null;
             had.shown = false;
+            had.late.clear();
         }
         any = true;
     }
@@ -141,6 +144,36 @@ public final class VoxyHold {
     static synchronized void second(long square) {
         Square s = HELD.get(square);
         if (s != null && s.whole == null && !s.shown) s.whole = new Picture();
+    }
+
+    /**
+     * This chunk's first picture comes only now, for the player has moved: where the second is begun, it goes among the first all the same, or straight to the screen if those are there. What is new
+     * beside it is then seen a little early; kept back, its house would stand till the front has passed.
+     */
+    static synchronized void late(int chunkX, int chunkZ) {
+        Square s = HELD.get(square(chunkX, chunkZ));
+        if (s != null && s.whole != null) s.late.add(ChunkPos.asLong(chunkX, chunkZ));
+    }
+
+    private static boolean late(Calls c, Square s, long section) throws Throwable {
+        return !s.late.isEmpty() && c.passed(section, (x, z, n) -> {
+            for (long chunk : s.late) if (ChunkPos.getX(chunk) >= x && ChunkPos.getX(chunk) < x + n && ChunkPos.getZ(chunk) >= z && ChunkPos.getZ(chunk) < z + n) return true;
+            return false;
+        });
+    }
+
+    /** For the lab: a mesh of this chunk is kept back. */
+    static synchronized boolean waits(int chunkX, int chunkZ) {
+        Square s = HELD.get(square(chunkX, chunkZ));
+        if (s == null || calls == null) return false;
+        try {
+            Passed here = (x, z, n) -> n == 2 && chunkX >= x && chunkX < x + n && chunkZ >= z && chunkZ < z + n;
+            if (!s.shown) for (long at : s.first.meshes.keySet()) if (calls.passed(at, here)) return true;
+            if (s.whole != null && !s.late.isEmpty()) for (long at : s.whole.meshes.keySet()) if (calls.passed(at, here) && late(calls, s, at)) return true;
+            return false;
+        } catch (Throwable t) {
+            throw HandleFailures.propagate(t);
+        }
     }
 
     /** The first picture of the square is still kept back. */
@@ -158,7 +191,12 @@ public final class VoxyHold {
                 long at = (long) calls.position.invokeExact(mesh);
                 Square s = HELD.get(calls.square(at));
                 if (s == null) return false;
-                free(s.newest().meshes.put(at, mesh));
+                boolean late = late(calls, s, at);
+                if (late) {
+                    free(s.whole.meshes.remove(at));
+                    if (s.shown) return false;
+                }
+                free((late ? s.first : s.newest()).meshes.put(at, mesh));
                 bytes += (long) calls.bytes.invokeExact(mesh);
                 return true;
             } catch (Throwable t) {
@@ -175,8 +213,11 @@ public final class VoxyHold {
             try {
                 long at = (long) calls.key.invokeExact(section);
                 Square s = HELD.get(calls.square(at));
-                if (s != null) s.newest().children.add(at);
-                return s != null;
+                if (s == null) return false;
+                boolean late = late(calls, s, at);
+                if (late && s.shown) return false;
+                (late ? s.first : s.newest()).children.add(at);
+                return true;
             } catch (Throwable t) {
                 throw HandleFailures.propagate(t);
             }

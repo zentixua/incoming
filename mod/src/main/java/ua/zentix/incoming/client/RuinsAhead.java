@@ -823,7 +823,9 @@ public final class RuinsAhead {
     public static boolean late(LevelChunk chunk, @Nullable ClientboundLevelChunkWithLightPacket packet) {
         anew(chunk.getPos());
         Twin t = twin(chunk.getPos().x, chunk.getPos().z);
-        if (t == null || packet == null || t.stage == STANDS || t.arrived || t.kept || world == null || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
+        if (t == null || packet == null || t.stage == STANDS || t.arrived || t.kept || world == null) return false;
+        // of one that was not built ahead nobody knows what pieces take ({@link #take})
+        if (t.gone == null ? t.stage != WHOLE || !houses(chunk.getSections(), t.chunk.getSections()) : !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
         HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + LONG + 1, t.strike));
         if (t.stage == BARE) fell(chunk.getSections(), t.chunk.getSections(), t.gone);
         else for (int i = 0; i < t.sections.length; i++) {
@@ -882,6 +884,7 @@ public final class RuinsAhead {
             Twin t = twin(ChunkPos.getX(key), ChunkPos.getZ(key));
             Said said = HIDDEN.remove(key);
             if (said == null) continue;
+            WaveFalls.stays(key);
             // what comes next is not to be hidden either
             if (t != null && said.strike == t.strike) t.kept = true;
             if (said.chunk == null || said.level != level || from == null || level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
@@ -952,10 +955,16 @@ public final class RuinsAhead {
     /** Of a chunk that came too late to be built ahead: it becomes the ruins the far picture has, or those that came for it and are not cut yet. Whether they hold is asked of the server ({@link #ask}). */
     static boolean take(ClientLevel level, LevelChunk live, S2C.RuinAhead packet, int strike, List<LodSections.Section> sections) {
         ChunkPos at = live.getPos();
-        if (builder == null) return false;
-        if (!knows(at.x, at.z, strike)) put(level, new Got(packet, sections, System.nanoTime()));
-        Twin t = of(at.x, at.z, strike);
-        if (t == null || !houses(live.getSections(), t.chunk.getSections())) return false;
+        Twin t = twin(at.x, at.z);
+        // another strike's ruins came after these, or the server has said that the houses stay
+        if (builder == null || t != null && (t.strike != strike || t.kept)) return false;
+        LevelChunkSection[] ruin = new LevelChunkSection[live.getSectionsCount()];
+        if (t != null) for (int i = 0; i < ruin.length; i++) ruin[i] = t.chunk.getSection(i);
+        else for (LodSections.Section s : sections) if (s.y() >= live.getMinSection() && s.y() < live.getMaxSection()) ruin[s.y() - live.getMinSection()] = s.blocks();
+        if (!houses(live.getSections(), ruin)) return false;
+        if (t == null) put(level, new Got(packet, sections, System.nanoTime()));
+        t = of(at.x, at.z, strike);
+        if (t == null) return false;
         t.arrived = false;
         for (int i = 0; i < t.sections.length; i++) {
             LevelChunkSection then = t.chunk.getSection(i);
@@ -970,11 +979,12 @@ public final class RuinsAhead {
     /** Fewer blocks than this that the ruins lack are no house (est.): the chunk came with its ruins, a little other than foreseen. */
     private static final int HOUSE = 100;
 
-    static boolean houses(LevelChunkSection[] live, LevelChunkSection[] ruin) {
+    /** {@code ruin}: null, only air. */
+    static boolean houses(LevelChunkSection[] live, @Nullable LevelChunkSection[] ruin) {
         int still = 0;
         for (int i = 0; i < live.length; i++) {
-            if (live[i].hasOnlyAir() || changed(live[i], ruin[i]) == 0) continue;
-            for (int c = 0; c < 4096; c++) if (!live[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir() && ruin[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir() && ++still >= HOUSE) return true;
+            if (live[i].hasOnlyAir() || ruin[i] != null && changed(live[i], ruin[i]) == 0) continue;
+            for (int c = 0; c < 4096; c++) if (!live[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir() && (ruin[i] == null || ruin[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir()) && ++still >= HOUSE) return true;
         }
         return false;
     }
