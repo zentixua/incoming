@@ -47,7 +47,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 - The dust of a crater is of the law's bowl (`BlastClient.place`: radius 0.325·∛W, half as deep, 0.7 of the size in rock, as `CraterModel` has it for strikes), never of the enlarged hole; a charge over the ground gives as much less as it digs less (`Blast.digs`, told as `Seen.digs`, which adds up when charges of one tick are shown as one).
 - Push of a matter source is speed times the volume of its shape; grains have weight only through the engine, so jets of soil and water get the speed they leave with and the engine lets them fall.
 - Off ground the rain has soaked the wave lifts nothing but snow (`Front.soaked`, asked once at the burst, `Scene.soaked`); the crater and broken blocks were dry inside.
-- The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there. A host with kinds of its own must name them there, or its ground gives nothing.
+- The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there, once (`Swept`, client: every source with a wave goes through it before the engine gets it). A host with kinds of its own must name them there, or its ground gives nothing.
 - The fire is drawn after the volume and asks it for its picture and front (`Scene.seen`): smoke before the ball covers it, smoke behind does not.
 
 ## Looking at it

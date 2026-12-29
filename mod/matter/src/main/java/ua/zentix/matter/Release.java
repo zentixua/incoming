@@ -138,6 +138,18 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed, aside, age); }
 
     /**
+     * What a step of many seconds, {@code dt}, gives, where it is by the end of that: along the way the wind has taken it since, as high as its plume stands there ({@link #fitted}; in air as {@code stable} as the engine's, 1/s², no higher than Briggs' last rise).
+     * Left at its source all the heat of the step was in one place, and drove jets of hundreds of m/s. What is wider than that way, or stands under a roof, stays where it is. Of gas and pushes nothing is left by then.
+     */
+    Release along(MatterBlocks blocks, double dt, double windX, double windZ, double stable) {
+        double u = Math.max(Math.hypot(windX, windZ), .5), x = u * dt, r = shape.radius(), flux = Math.max(amounts.heat(), 0) / dt / Math.PI;
+        Amounts left = new Amounts(amounts.soot(), amounts.fine(), amounts.coarse(), amounts.mist(), amounts.grains(), amounts.heat(), 0, 0, 0, 0, 0); Release here = new Release(this.x, y, z, shape, left, uneven, seed, dust, roofed, aside); if (roofed || 2 * r >= x) return here;
+        double up = Math.min(1.6 * Math.cbrt(flux) * Math.pow(x, 2 / 3.) / u, 2.6 * Math.cbrt(flux / (u * stable))), wide = Math.max(r, .3 * up), ax = x * windX / u, az = x * windZ / u;
+        if (!blocks.open(this.x, y + .5, z, this.x, y + up, z) || !blocks.open(this.x, y + .5, z, this.x + ax, y + up, z + az)) return here;
+        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), ax, Math.max(up, shape.ay()), az, wide), left, uneven, seed, dust, false, aside);
+    }
+
+    /**
      * What a step of {@code dt} s gives, born in cells {@code across} m wide in the wind {@code windX}, {@code windZ}. A hot place narrower than a cell would warm
      * all of the lowest one a little and creep along the ground. Its plume is known: at x m downwind it stands
      * 1.6·F^⅓·x^⅔/u high and .6 of that is its half-width (Briggs 1975), F its buoyancy a second over π, u the wind. So its smoke is given along that way, up
