@@ -53,8 +53,8 @@ fireball, lifetime) are in `nuclear/model/` and `.claude/rules/nuclear.md`; the 
   32 m it was a square tower with one straight line between light and shade. Bent strands were tried: a heap of boulders.
 - The stem's relief is long smooth strands, two and a half times as long as wide, the cap's and that of the collar under it is round clubs (film of Fizeau at 13 to 23 s). It is one law of the drawing for every cloud that rises: gas
   dragged up between the ground and the cloud has been drawn out, so its lumps begin drawn out (`drawn.glsl`, added where the picture reads the place in the noise), some seconds after the fire is out (`DRAWS`: on film the stem is
-  one column at 13 to 16 s, strands are plain by 19 s). It goes by the cloud's way; measured from the air's motion cell by cell it laid folds across the stem. What lies thin round a cloud is a soft veil with little relief
-  (`march.csh`): by whole lumps it was torn, and the sky stood in its gaps.
+  one column at 13 to 16 s, strands are plain by 19 s). It goes by the cloud's way; measured from the air's motion cell by cell it laid folds across the stem. What lies thin round the stem is a soft veil with little relief
+  (`most` in place.csh): by whole lumps it was torn, and the sky stood in its gaps.
 - Surface pattern is baked (`NukeBallSurface`, `textures/fx/nukeball.bin`, `tools/bake_fx`: Mantaflow hot-gas bubble); it
   follows the rise in ball radii (`surfaceRise`, one pattern for all yields). The bake uses a 1 m sphere: Mantaflow buoyancy
   is per cell, a 200 m one does not rise.

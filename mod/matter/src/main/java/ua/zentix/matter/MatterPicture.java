@@ -661,7 +661,7 @@ public final class MatterPicture {
     private void place(double from, float share) {
         if (placed || e.total == 0) return; placed = true;
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, e.live); place.use(); place.i("OFS", 0); between(place, from, share); GL20C.glUniform4fv(place.at("DRAWN"), drawns);
-        MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(9, flow); MatterGl.read(10, spots[2]); MatterGl.read(11, spots[3]);
+        MatterGl.read(5, spots[0]); MatterGl.read(6, spots[1]); MatterGl.read(9, flow); MatterGl.read(10, spots[2]); MatterGl.read(11, spots[3]); MatterGl.read(8, glow);
         for (int i = 0; i < 4; i++) MatterGl.write(i, places[i], MatterGl.RGBA16F);
         over(8 * e.total); MatterGl.mark("place");
     }
