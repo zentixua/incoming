@@ -77,6 +77,28 @@ class CollapseTest {
         c.free();
     }
 
+    /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Test
+    void aFireDoesNotLookAtTheHouseForEveryBlock() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        // far apart, so that none lies in the look the one before has asked for
+        for (int k = 0; k < 60; k++) {
+            for (int x = 0; x < 37; x += 6) c.weakened(x, k % 3, k / 3 % 12, .9f);
+            c.step();
+        }
+        assertEquals(0, c.looks, "nobody asks for a look at boards that have only begun to burn");
+        for (int k = 0; k < 180; k++) {
+            for (int x = 0; x < 18; x++) if (k % 12 == x % 12) for (int y = 0; y < 3; y++) c.weakened(x, y, k / 12 % 12, 0);
+            c.step();
+            c.taken();
+        }
+        World w = run("flats, burnt from below", c);
+        System.out.println("fire: " + c.looks + " looks");
+        assertTrue(c.looks > 0 && c.looks <= 5, c.looks + " looks in three seconds");
+        assertTrue(w.gone.size() > 300, w.gone.size() + " blocks came down");
+        c.free();
+    }
+
     /** A slab nine wide on one post, over flat ground. */
     private static Collapse slab() {
         return new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
