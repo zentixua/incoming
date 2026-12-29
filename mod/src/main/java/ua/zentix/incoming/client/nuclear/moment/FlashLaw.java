@@ -104,9 +104,9 @@ public final class FlashLaw {
     }
 
     /** Volume of the stillness under the ring just before it melts: it holds back, so that the roar can open out of it. */
-    public static double holds(double t, double returns) {
+    public static double holds(double t, double returns, double wave) {
         if (Double.isInfinite(returns)) return 1;
-        return Math.pow(10, -8 * smooth(Math.max(2.4, returns - 1.65), Math.max(2.9, returns - .25), t) / 20);
+        return Math.pow(10, -8 * leisure(returns, wave) * smooth(Math.max(2.4, returns - 1.65), Math.max(2.9, returns - .25), t) / 20);
     }
 
     /** When the melting begins, s after the flash; infinite: there is no time for it. */

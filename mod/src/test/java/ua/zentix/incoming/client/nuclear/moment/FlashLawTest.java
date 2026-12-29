@@ -182,7 +182,7 @@ class FlashLawTest {
         for (double t = 0; t < 2.84; t += .1) {
             assertEquals(1, FlashLaw.ringLeft(t, never, 2.84));
             assertEquals(1, FlashLaw.ringBends(t, never));
-            assertEquals(1, FlashLaw.holds(t, never));
+            assertEquals(1, FlashLaw.holds(t, never, 2.84));
         }
         assertEquals(1, FlashLaw.ringLeft(2, 4.85, 24.4), 1e-9);
         double last = FlashLaw.ringLeft(3.6, 4.85, 24.4), loud = last, bent = 1;
@@ -200,13 +200,16 @@ class FlashLawTest {
     /** The nearer the wave, the less of the melting; no step on the way. */
     @Test
     void aNearerWaveLeavesLessTime() {
-        double last = 0, ring = 1;
+        double last = 0, ring = 1, held = 1;
         for (double wave = 2.7; wave < 40; wave += .05) {
             double reveal = SceneClock.reveal(wave, 12.8, 1, CINEMA), back = FlashLaw.returns(reveal, wave), l = FlashLaw.leisure(back, wave), r = FlashLaw.ringLeft(3.6, back, wave) * FlashLaw.ring(3.6);
             assertTrue(l >= last - .02 && l - last < .05, "at " + wave);
             assertTrue((wave < 3.8 || Math.abs(r - ring) < .12), "at " + wave + ": " + ring + " to " + r);
+            double h = FlashLaw.holds(4, back, wave);
+            assertTrue(Math.abs(h - held) < .1, "at " + wave);
             last = l;
             ring = r;
+            held = h;
         }
         assertEquals(1, last);
     }
