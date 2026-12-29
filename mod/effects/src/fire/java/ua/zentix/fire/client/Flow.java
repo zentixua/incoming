@@ -59,7 +59,7 @@ final class Flow {
 
     /** Corner and size in blocks; cells in a metre; size in cells. */
     final int x0, y0, z0, bx, by, bz, fine, nx, ny, nz;
-    /** Speed; reaction and heat; pressure. */
+    /** Speed; reaction and heat; pressure. After a step the second of heat is the step before: the picture lies between the two. */
     private final int[] v, s, x;
     /** Round: divergence, and which sides of a cell are solid. */
     private final int blocks, curl, round;
@@ -108,7 +108,7 @@ final class Flow {
             int[] a = {Math.max(x0, from.x0), Math.max(y0, from.y0), Math.max(z0, from.z0)};
             int[] n = {Math.min(x0 + bx, from.x0 + from.bx) - a[0], Math.min(y0 + by, from.y0 + from.by) - a[1], Math.min(z0 + bz, from.z0 + from.bz) - a[2]};
             if (n[0] > 0 && n[1] > 0 && n[2] > 0) {
-                for (int[] k : new int[][] {{from.v[0], v[0]}, {from.s[0], s[0]}}) {
+                for (int[] k : new int[][] {{from.v[0], v[0]}, {from.s[0], s[0]}, {from.s[1], s[1]}}) {
                     GL43.glCopyImageSubData(k[0], GL12.GL_TEXTURE_3D, 0, (a[0] - from.x0) * fine, (a[1] - from.y0) * fine, (a[2] - from.z0) * fine,
                             k[1], GL12.GL_TEXTURE_3D, 0, (a[0] - x0) * fine, (a[1] - y0) * fine, (a[2] - z0) * fine, n[0] * fine, n[1] * fine, n[2] * fine);
                 }
@@ -320,6 +320,7 @@ final class Flow {
         for (Flow f : all) {
             if (f.many == 0) continue;
             read(1, f.s[0]);
+            read(3, f.s[1]);
             GL42.glBindImageTexture(1, f.map, 1, true, 0, GL15.GL_WRITE_ONLY, GL30.GL_R8);
             f.dispatch(STEP[LOOK], 0, 0, f.many, GL30.GL_R8, f.map);
         }
@@ -332,19 +333,23 @@ final class Flow {
      *
      * @param m from places relative to the eye to the screen
      * @param behind depth of what stands there already
-     * @param since the last step, s: so far the gas has gone on
+     * @param time of the last step but one, s
+     * @param since how far this frame is past it, s
+     * @param left how far the last step is past this frame, s
      */
-    void draw(Matrix4f m, double eyeX, double eyeY, double eyeZ, int behind, double time, double since) {
+    void draw(Matrix4f m, double eyeX, double eyeY, double eyeZ, int behind, double time, double since, double left) {
         read(0, v[0]);
         read(1, s[0]);
         read(3, map);
         read(4, noise);
+        read(5, s[1]);
         GlStateManager._activeTexture(GL13.GL_TEXTURE2);
         GlStateManager._bindTexture(behind);
         GlStateManager._glUseProgram(draw);
         GlStateManager._glBindVertexArray(vao);
         GL20.glUniform1f(name(draw, "t"), (float) (time + since));
         GL20.glUniform1f(name(draw, "since"), (float) since);
+        GL20.glUniform1f(name(draw, "left"), (float) left);
         GL20.glUniform1f(name(draw, "h"), 1f / fine);
         GL20.glUniform3f(name(draw, "org"), near(x0), near(y0), near(z0));
         GL20.glUniform3f(name(draw, "lo"), (float) (x0 - eyeX), (float) (y0 - eyeY), (float) (z0 - eyeZ));

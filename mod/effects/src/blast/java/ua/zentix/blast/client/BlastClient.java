@@ -187,7 +187,8 @@ public final class BlastClient {
             burning.clear();
             return;
         }
-        double now = level.getGameTime() + e.getPartialTick().getGameTimeDeltaPartialTick(false), sky = level.getSkyDarken(1);
+        // a long and a float make a float, which in a world of some days holds no part of a tick
+        double now = level.getGameTime() + (double) e.getPartialTick().getGameTimeDeltaPartialTick(false), sky = level.getSkyDarken(1);
         burning.removeIf(b -> (now - b.born) / 20 >= b.ball.fireSeconds || now < b.born - 1);
         List<FireDraw.Ball> balls = new ArrayList<>();
         double[] light = new double[4];
