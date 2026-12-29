@@ -78,7 +78,8 @@ public final class ChunkLine {
 
     /** Another tick's chunks may go. Server thread. */
     public boolean free() {
-        return room && !open;
+        // in this order: the event loop writes the room first
+        return !open && room;
     }
 
     /** Before the first chunk of a tick. Server thread, as {@link #end}: the chunks' own writes come to the event loop between the two. */

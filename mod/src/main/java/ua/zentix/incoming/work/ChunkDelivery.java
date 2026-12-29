@@ -1,6 +1,7 @@
 package ua.zentix.incoming.work;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.CameraLink;
@@ -109,7 +111,7 @@ public final class ChunkDelivery {
     /** Fenced revisions ready to send, in the order their light completed (server thread). */
     private final ArrayDeque<Ready> ready = new ArrayDeque<>();
 
-    /** Chunks that went to the others while a player's line was full ({@link ChunkLine}), by player, in the order they were due. */
+    /** Chunks that went to the others while a player's line was full ({@link ChunkLine}), by player. */
     private final Map<UUID, LongLinkedOpenHashSet> owed = new HashMap<>();
     /** Lines that carry chunks of this tick. */
     private final Map<ServerPlayer, ChunkLine> using = new HashMap<>();
@@ -245,31 +247,57 @@ public final class ChunkDelivery {
     }
 
     /**
-     * What a slow line had no room for, as the chunk is now. A slow player's debt is no one else's: it takes nothing from the others' budget, and they get the chunk in time.
+     * What a slow line had no room for, as the chunk is now, the nearest first. A slow player's debt is no one else's: it takes nothing from the others' budget, and they get the
+     * chunk in time. Who has left the chunk behind gets it into their far picture: {@code VoxyLods} passed them over while they held it.
      */
     private void sendOwed(ServerLevel level, Object2IntOpenHashMap<ServerPlayer> spent) {
+        Long2ObjectOpenHashMap<ClientboundLevelChunkWithLightPacket> made = new Long2ObjectOpenHashMap<>();
         for (Iterator<Map.Entry<UUID, LongLinkedOpenHashSet>> it = owed.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, LongLinkedOpenHashSet> debt = it.next();
             LongLinkedOpenHashSet chunks = debt.getValue();
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(debt.getKey());
-            ChunkLine line = p == null ? null : ChunkLine.of(p);
-            if (p != null && p.level() == level) {
+            if (p == null) {
+                it.remove();
+                continue;
+            }
+            ChunkLine line = ChunkLine.of(p);
+            // in another dimension: what they left here is settled when they are back
+            boolean here = p.level() == level;
+            if (here) {
+                for (LongIterator c = chunks.iterator(); c.hasNext(); ) {
+                    long key = c.nextLong();
+                    if (p.getChunkTrackingView().contains(ChunkPos.getX(key), ChunkPos.getZ(key))) continue;
+                    c.remove();
+                    DhUpdates.mark(level, new ChunkPos(key), level.getGameTime());
+                }
                 while (!chunks.isEmpty() && spent.getInt(p) < perTick && free(p, line)) {
-                    long key = chunks.removeFirstLong();
-                    int x = ChunkPos.getX(key), z = ChunkPos.getZ(key);
-                    LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
-                    // left behind, or still to go by the game itself: it comes as it is when it comes; changed again: that delivery is his too
-                    if (chunk == null || !p.getChunkTrackingView().contains(x, z) || p.connection.chunkSender.isPending(key) || wholeWaiting.containsKey(key)) continue;
-                    send(p, new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null), line);
+                    long key = nearest(chunks, p.chunkPosition());
+                    chunks.remove(key);
+                    LevelChunk chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+                    // still to go by the game itself, as it is by then; or changed again: that delivery is theirs too
+                    if (chunk == null || p.connection.chunkSender.isPending(key) || wholeWaiting.containsKey(key)) continue;
+                    ClientboundLevelChunkWithLightPacket packet = made.get(key);
+                    if (packet == null) made.put(key, packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null));
+                    send(p, packet, line);
                     spent.addTo(p, 1);
                     owedChunks++;
                 }
-            } else chunks.clear();
-            if (chunks.isEmpty()) {
-                it.remove();
-                if (line != null) line.owes(false);
+            }
+            if (line != null) line.owes(here && !chunks.isEmpty());
+            if (chunks.isEmpty()) it.remove();
+        }
+    }
+
+    private static long nearest(LongLinkedOpenHashSet chunks, ChunkPos to) {
+        long best = chunks.firstLong(), least = Long.MAX_VALUE;
+        for (LongIterator c = chunks.iterator(); c.hasNext(); ) {
+            long key = c.nextLong(), dx = ChunkPos.getX(key) - to.x, dz = ChunkPos.getZ(key) - to.z, far = dx * dx + dz * dz;
+            if (far < least) {
+                least = far;
+                best = key;
             }
         }
+        return best;
     }
 
     private void send(ServerPlayer p, ClientboundLevelChunkWithLightPacket packet, @Nullable ChunkLine line) {
@@ -326,7 +354,8 @@ public final class ChunkDelivery {
             it.remove();
             wholeWaiting.remove(r.key());
             if (viewers.isEmpty()) continue;
-            var packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+            // made for the first who has room: hundreds may be ready in a tick for a player who takes none of them yet
+            ClientboundLevelChunkWithLightPacket packet = null;
             for (ServerPlayer p : viewers) {
                 ChunkLine line = ChunkLine.of(p);
                 LongLinkedOpenHashSet debt = owed.get(p.getUUID());
@@ -338,6 +367,7 @@ public final class ChunkDelivery {
                     debt.add(r.key());
                     continue;
                 }
+                if (packet == null) packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
                 send(p, packet, line);
                 int sent = spent.addTo(p, 1) + 1;
                 if (sent == perTick) full++;

@@ -287,6 +287,16 @@ public final class ChunkDeliveryGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line", skyAccess = true, manualOnly = true)
     public static void aFullLineGetsItsChunksLater(GameTestHelper h) {
+        fullLine(h, false);
+    }
+
+    /** Who leaves while chunks are owed to them gets those into their far picture: it passed them over while they held them, and would show whole houses for good. */
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line_left", skyAccess = true, manualOnly = true)
+    public static void chunksLeftBehindInDebtGoToTheFarPicture(GameTestHelper h) {
+        fullLine(h, true);
+    }
+
+    private static void fullLine(GameTestHelper h, boolean leaves) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         List<LevelChunk> chunks = new ArrayList<>();
@@ -325,12 +335,22 @@ public final class ChunkDeliveryGameTests {
             }
             fast.applied = level.getGameTime();
         });
+        java.util.Set<ChunkPos> far = new java.util.HashSet<>();
+        if (leaves) {
+            ua.zentix.incoming.compat.DhUpdates.testSink(level, (world, copy) -> far.add(copy.getPos()));
+            StrikeGameTests.afterTest(h, () -> ua.zentix.incoming.compat.DhUpdates.testSink(level, null));
+        }
         int[] held = {-1};
         h.runAfterDelay(80, () -> {
             for (LevelChunk c : chunks) h.assertTrue(count(fast.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1, "the other player waits for the slow one: " + c.getPos());
             held[0] = chunks.stream().mapToInt(c -> count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class)).sum();
             h.assertTrue(held[0] == 1, "went into a full line: " + held[0] + " chunks");
             h.assertTrue(marks.size() == 1 && ua.zentix.incoming.net.ChunkLine.owes(channel), "marks " + marks);
+            if (leaves) {
+                far.clear();
+                slow.player.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(new ChunkPos(chunks.get(0).getPos().x + 100, 0), 8));
+                return;
+            }
             // meanwhile the world goes on
             for (LevelChunk c : chunks) level.setBlock(c.getPos().getBlockAt(8, y, 8), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
         });
@@ -344,6 +364,11 @@ public final class ChunkDeliveryGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(held[0] > 0, "not yet");
+            if (leaves) {
+                for (LevelChunk c : chunks) h.assertTrue(count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1 || far.contains(c.getPos()), "neither sent nor marked: " + c.getPos());
+                h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
+                return;
+            }
             for (LevelChunk c : chunks) {
                 List<Object> got = slow.got(c.getPos());
                 h.assertTrue(count(got, ClientboundLevelChunkWithLightPacket.class) == 1, "waiting for " + c.getPos());

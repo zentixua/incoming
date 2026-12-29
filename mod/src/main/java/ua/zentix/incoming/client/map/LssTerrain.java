@@ -209,6 +209,12 @@ final class LssTerrain implements TerrainSource {
     static void changed(ClientLevel level, int chunkX, int chunkZ, List<LodSections.Section> sections) {
         if (consumer == null || sections.isEmpty()) return;
         World w = world(level, level.dimension());
+        // its file is still being read, on the thread this goes to: after it
+        if (w.loaded.get()) changed(w, chunkX, chunkZ, sections);
+        else submit(() -> changed(w, chunkX, chunkZ, sections));
+    }
+
+    private static void changed(World w, int chunkX, int chunkZ, List<LodSections.Section> sections) {
         // an LSS server's terrain only: of another one nothing else is known, and LSS is not the map's source there
         if (w.store.chunk(chunkX, chunkZ) == null) return;
         LssColumns.Section[] blocks = new LssColumns.Section[sections.size()];
