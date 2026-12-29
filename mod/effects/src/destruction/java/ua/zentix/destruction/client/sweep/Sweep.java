@@ -160,8 +160,8 @@ public final class Sweep {
     private final int lawStore = own.law, groupStore = own.group, sizeStore = own.size, ground = own.ground;
     private final Hides hides = new Hides();
     private boolean freed;
-    /** What a frame is drawn with, one for all waves: they are drawn one after another. Nought: not made yet ({@link #make}); {@code indexed}: faces the list of indices is written for. */
-    private static int cornerStore, drawStore, array, indices, indexed, words, pieceProgram, hideProgram;
+    /** What a frame is drawn with, one for all waves: they are drawn one after another. Nought: not made yet ({@link #make}). */
+    private static int cornerStore, drawStore, array, indices, words, pieceProgram, hideProgram;
     /** Without a pack and with one. */
     private static final int[] FACE_PROGRAMS = new int[2];
     /** {@code wide}: the list of corners has its full size ({@link #expect}). */
@@ -582,14 +582,15 @@ public final class Sweep {
     private static void fit() {
         boolean now = ShaderPack.on();
         if (now == pack) return;
-        for (int b : new int[] {cornerStore, drawStore}) GL15C.glDeleteBuffers(b);
-        GL30C.glDeleteVertexArrays(array);
-        cornerStore = drawStore = array = 0;
+        dropArray();
         pack = now;
     }
 
-    /** Quads whose indices are written at once. */
-    private static final int INDEXED = 20_000;
+    private static void dropArray() {
+        for (int b : new int[] {cornerStore, drawStore}) GL15C.glDeleteBuffers(b);
+        GL30C.glDeleteVertexArrays(array);
+        cornerStore = drawStore = array = 0;
+    }
 
     /** The next of the things that depend on no wave, each about as much as a frame may bear; false: there is nothing more to make, or it will not go. */
     private static boolean make() {
@@ -601,16 +602,13 @@ public final class Sweep {
         try {
             if (stores()) what = "stores";
             else if (indices == 0) {
-                indices = store((DRAWN + SHEER) * 24L, GL15C.GL_STATIC_DRAW);
-                what = "room for indices";
-            } else if (indexed < DRAWN + SHEER) {
-                int n = Math.min(INDEXED, DRAWN + SHEER - indexed);
-                IntBuffer i = MemoryUtil.memAllocInt(n * 6);
-                for (int q = indexed; q < indexed + n; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
+                // in one call: a driver may keep what is written piece by piece out of the card's own memory, and every frame reads it
+                IntBuffer i = MemoryUtil.memAllocInt((DRAWN + SHEER) * 6);
+                for (int q = 0; q < DRAWN + SHEER; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
+                indices = GL15C.glGenBuffers();
                 GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, indices);
-                GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, indexed * 24L, i.flip());
+                GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, i.flip(), GL15C.GL_STATIC_DRAW);
                 MemoryUtil.memFree(i);
-                indexed += n;
                 what = "indices";
             } else if (array == 0) {
                 array();
@@ -651,9 +649,14 @@ public final class Sweep {
         wide = wave;
         if (array == 0) return;
         long began = System.nanoTime();
-        // the array knows it by its name, which stays
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, cornerStore);
-        GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, corners(), GL15C.GL_DYNAMIC_COPY);
+        // a new one, not the short one made longer: a driver judges a buffer by its past
+        dropArray();
+        try {
+            array();
+        } catch (IllegalStateException | ReflectiveOperationException | LinkageError e) {
+            off(e);
+            return;
+        }
         if (wave) Base.LOG.info(String.format(Locale.ROOT, "Pieces before a wave: one may come, %d MB more on the card, %.2f ms", corners() >> 20, (System.nanoTime() - began) / 1e6));
     }
 
@@ -758,6 +761,7 @@ public final class Sweep {
         }
         if (!ready()) return;
         if (!nothing) expect(true);
+        if (broken) return;
         if (!sun && !all && !nothing) hides.make(hideProgram);
         // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
