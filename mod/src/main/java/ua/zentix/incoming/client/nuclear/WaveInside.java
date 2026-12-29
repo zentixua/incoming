@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -22,6 +23,12 @@ final class WaveInside {
     /** Skylight of a cell, 0..15; below 0: the cell is solid and says nothing of the air. */
     interface Light {
         int at(int x, int y, int z);
+    }
+
+    /** The same at the ear, for the sounds of the wave in the air. */
+    static double open(Vec3 ear) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level == null ? 1 : open(level, ear);
     }
 
     /** Share of the wave's pressure that comes to {@code p}, 0..1. */

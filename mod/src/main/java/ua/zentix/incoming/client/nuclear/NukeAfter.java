@@ -287,10 +287,11 @@ final class NukeAfter {
             Vec3 toward = ear.add(Math.cos(az) * 10, 0, Math.sin(az) * 10);
             roar[q] = loop(q, roar[q], ambient, ear, toward, roarVolume[q], roarDistance[q], ModSounds.NUKE_FIRE.get(), ROAR_TONES[q], d.seed() + q);
         }
+        double open = windVolume > 0 ? WaveInside.open(ear) : 1;
         for (int i = 0; i < wind.length; i++) {
             Vec3 at = ear.add(WaveShape.beside(windToward.subtract(ear), i == 0 ? WIND_AT : -WIND_AT).scale(10));
-            // two halves by power
-            wind[i] = loop(QUADRANTS + i, wind[i], ambient, ear, at, (float) (windVolume * Math.sqrt(0.5)), windDistance, ModSounds.NUKE_FIRE_WIND.get(), WIND_TONES[i], d.seed() ^ (0x3D + i));
+            // two halves by power; no wind blows in a mine
+            wind[i] = loop(QUADRANTS + i, wind[i], ambient, ear, at, (float) (windVolume * open * Math.sqrt(0.5)), windDistance, ModSounds.NUKE_FIRE_WIND.get(), WIND_TONES[i], d.seed() ^ (0x3D + i));
         }
     }
 
