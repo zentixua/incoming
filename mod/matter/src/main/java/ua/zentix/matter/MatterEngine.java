@@ -501,9 +501,24 @@ public final class MatterEngine {
      */
     private static final float STEM = .45f;
 
+    /** The rooms that hold matter ({@link Rooms}): no cells there wider than their walls allow. */
+    List<Rooms.Room> rooms = List.of();
+
+    /** The widest cells for a box by the walls of the rooms it meets, m. */
+    private float held(float x, float y, float z, float s, float t) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && r.meets(x, y, z, s, t)) cell = r.cell(); return cell; }
+
+    /** Whether the brick's parent has cells too wide for the walls of a room there: it can't take what the brick holds. */
+    private boolean walls(Brick b) { if (rooms.isEmpty() || b.level + 1 >= grid.deep) return false; float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; return MatterGrid.ACROSS[b.level + 1] > held(b.x * s, b.y * t, b.z * s, s, t); }
+
+    /** Whether there is matter in the cells of a room. */
+    boolean holds(Rooms.Room r) {
+        for (Brick b : grid.at) if (b != null && b.kids == 0 && !b.empty && MatterGrid.ACROSS[b.level] <= r.cell()) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; if (r.meets(b.x * s, b.y * t, b.z * s, s, t)) return true; }
+        return false;
+    }
+
     /** The widest cells for a box, by the thin columns that meet it. The stem of an old burst keeps those it had when something fresh began ({@link #gaze}): it asked for its finest again, and took all the slots there were. */
     private float widest(float x, float y, float z, float s, float t, float slack, int way) {
-        float cell = Float.MAX_VALUE;
+        float cell = held(x, y, z, s, t);
         for (int i = 0; i < thin.length; i += THIN) {
             boolean old = way == 2 || givers.yields() && thin[i + 6] > Givers.FRESH;      // a small fresh cloud beside an old stem does not bring the whole stem back
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
@@ -616,7 +631,10 @@ public final class MatterEngine {
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
-    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed); }
+    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed); }
+
+    /** The same of a burst under ground or a roof at height {@code y}: it lifts only what its air reaches ({@link MatterBlocks#blown}). */
+    Object wave(ua.zentix.matter.source.Front law, float x, double y, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed, y); }
 
     /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
     public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }
@@ -1375,6 +1393,7 @@ public final class MatterEngine {
             whose(b); int want = levelFor(b);
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
+            plain &= !walls(b);
             boolean fed = b.smooth <= -20;        // since the last reading
             // a source holds its bricks for a second after it fed them (smooth < 0); when bricks run short those finer than asked for go at once
             if (want > b.level && b.smooth < 0 && grid.freeSlots() < grid.slots / 4) b.smooth = 0;

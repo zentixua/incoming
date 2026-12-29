@@ -37,6 +37,7 @@ float aboveGround(int b, ivec3 c, float h) {
 // 1 where the straight way between two points crosses open faces only, cell by cell; a cause does not act through a wall, however
 // thin (a shut door is mostly air). A second point inside solid ground, as in a pit's floor, is seen through the last two cells.
 // end: the share of the way past which nothing stands.
+float unsure = 1.;      // what a way too long to be walked to its end says
 float sight(int b0, vec3 x, vec3 to, float end) {
     vec3 h = CELL[br[b0].org.w], o = vec3(br[b0].org.xyz) * 16., g = x / h - o, d = (to - x) / h, one = 1. / max(abs(d), vec3(1e-6)), f = g - floor(g);
     vec3 t = mix(f, 1. - f, greaterThan(d, vec3(0))) * one; ivec3 q = ivec3(floor(g)), s = ivec3(sign(d)); float len = length(d), near_ = .02;
@@ -44,7 +45,7 @@ float sight(int b0, vec3 x, vec3 to, float end) {
     int far = b0;
     for (int i = 0; i < 96; i++) {
         int a = 2; if (t.x <= t.y && t.x <= t.z) a = 0; else if (t.y <= t.z) a = 1;
-        if (t[a] >= end || (1. - t[a]) * len < near_) break;
+        if (t[a] >= end || (1. - t[a]) * len < near_) return 1.;
         ivec3 up_ = q; q[a] += s[a]; t[a] += one[a]; if (s[a] > 0) up_ = q;
         if (all(greaterThanEqual(up_, ivec3(-1))) && all(lessThanEqual(up_, ivec3(16)))) {      // the brick's own, its apron's too
             if (texelFetch(A, tex(b0, up_), 0)[a] <= 0.) return 0.;
@@ -62,7 +63,7 @@ float sight(int b0, vec3 x, vec3 to, float end) {
         if (b != b0 && abs(float(br[b].org[a] * 16 + n[a]) * CELL[br[b].org.w][a] - (o[a] + float(up_[a])) * h[a]) > .01) continue;
         if (texelFetch(A, tex(b, n), 0)[a] <= 0.) return 0.;
     }
-    return 1.;
+    return unsure;
 }
 float sight(int b0, vec3 x, vec3 to) { return sight(b0, x, to, 1.); }
 // Weight of a point of cell c in source s, and the way out of its middle. A source is nowhere narrower than a cell, so a coarse cell beside fine ones sees
@@ -107,7 +108,7 @@ float sees_(Src s, int b, vec3 x, vec3 to) {
     return sight(b, x, to);
 }
 float seen(Src s, int b, vec3 x) {
-    vec3 mid = s.p.xyz;
+    vec3 mid = s.p.xyz; unsure = s.x0 > 0. ? 0. : 1.;      // taken for open, dust thrown in a shut house was born 30 m off it
     // under a roof the place itself has to see the cell, or what lies on the roof would count
     if (s.x0 > 0. && s.kind != BALL && s.kind != JET) return sees_(s, b, x, mid + vec3(0, .5, 0));
     if (s.kind == DISC || s.kind == RING) mid.y = max(x.y, mid.y);
