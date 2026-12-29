@@ -18,7 +18,7 @@ How far the whole picture moves from frame to frame, the strongest in a half sec
 
 | Film | first push | 2 s before the front | last half second before it | at the front |
 |---|---|---|---|---|
-| `mine-after` | 3.0 | 1.1 | 4.2 | 5 |
+| `mine-after` | 4.2 | 3.1 | 6.2 | 14 |
 | `mine-before` | 0.1 | 0.1 | 0.1 | 0 |
 | `out-1500-after` | 3.7 | 2.8 | 6.2 | 93 |
 | `out-1500-before` | 1.6 | 0.1 | 0.1 | 115 |
@@ -27,6 +27,12 @@ How far the whole picture moves from frame to frame, the strongest in a half sec
 | `out-100kt-after` | 2.6 | 1.9 | 4.6 | 30 |
 
 Taking them oneself: `tools/sandbox.sh start --exact --size 1280x720`, then `tools/sandbox.sh fx clear 'stance stand' 'moment world' 'hud off' 'time day' 'cam 8 -18.38 0 -17.4' 'film mine 24 -5.27 3' 'nuke 15 ground near 1500 mine'`; outside `'cam 10 1.62 10 2'`, `'film out 24 -5.27 3' 'nuke 15 ground near 1500 yard'` (3000: from −12.56; 100 kt at 5500: from −24.39). The film's clock has the front at 0.
+
+## What two fresh viewers said
+They knew nothing of what they were shown. Mine: "something huge passing overhead, or an earthquake"; noticed first: the falling grit; natural: the slow build and fade; weak: the shake ("a leaky ceiling, not danger"), flat squares near the camera. Both were cured after that (the view shakes 1.6 times as hard underground, no grain within 2.5 blocks of the eye); the film here is the later one and no fresh viewer has seen it. Outside at 3 km: "tremble starts, dust trickles from the eaves, then the big jolt"; at 1.5 km the shaking before the hit was seen, the trickles not named.
+
+## Cost
+A client tick of it: median 0.1–0.2 ms, the worst 0.2–0.5 ms once the code is warm, up to 2.8 ms the first time in a session (this processor, which also draws the picture). The server does nothing. What the grains cost a card is not measured.
 
 ## Times and ground speeds
 Soil on the surface, rock below; the game's front. cm/s, peak, as in life; the style CINEMA shows them 2.2 times as strong, at the same times.
