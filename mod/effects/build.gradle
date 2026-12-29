@@ -134,6 +134,10 @@ neoForge {
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
             systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
+            // huge falls and what they leave: lab/Heavy.java
+            systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
+            systemProperty 'lab.after', System.getenv('LAB_AFTER') ?: '300'
+            if (System.getenv('LAB_JVM')) jvmArguments.addAll(System.getenv('LAB_JVM').split(' '))
             systemProperty 'lab.builds', System.getenv('LAB_BUILDS') ?: ''
             systemProperty 'lab.build', System.getenv('LAB_BUILD') ?: ''
             programArgument '--nogui'
@@ -178,13 +182,17 @@ tasks.register('partsTestMods') {
             from configurations.partsTestMods
             into 'run/gametest/mods'
         }
+        project.sync {
+            from configurations.partsTestMods
+            into 'run/server/mods'
+        }
     }
 }
-tasks.matching { it.name == 'runPartsTest' }.configureEach { dependsOn 'partsTestMods' }
+tasks.matching { it.name in ['runPartsTest', 'runPartsServer'] }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 // the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
-if (System.getenv('LAB_BENCH')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
     doFirst {
         project.delete(project.file('run/server/world'))
         project.file('run/server').mkdirs()

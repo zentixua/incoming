@@ -2,14 +2,21 @@ package ua.zentix.destruction.game;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
@@ -26,6 +33,42 @@ public final class Falls {
     /** This run of the server. */
     final long run = java.util.UUID.randomUUID().getMostSignificantBits();
 
+    private final Map<ServerLevel, Leavings> leavings = new HashMap<>();
+    /** The fall that writes now: what blocks drop meanwhile is its. */
+    private @Nullable Wreck writes;
+
+    Leavings leavings(ServerLevel level) {
+        return leavings.computeIfAbsent(level, Leavings::new);
+    }
+
+    /** Whatever is dropped during the work goes to the heaps of the fall instead of lying about one by one. */
+    void gather(Wreck w, Runnable work) {
+        Wreck before = writes;
+        writes = w;
+        try {
+            work.run();
+        } finally {
+            writes = before;
+        }
+    }
+
+    /** What a block gives of itself. */
+    public void drops(BlockDropsEvent e) {
+        if (writes == null || e.getLevel() != writes.level || e.getDrops().isEmpty()) return;
+        List<ItemStack> things = new ArrayList<>();
+        for (ItemEntity i : e.getDrops()) things.add(i.getItem().copy());
+        e.getDrops().clear();
+        writes.left(e.getState(), things, Vec3.atCenterOf(e.getPos()));
+    }
+
+    /** What was inside something, as it spills: all of it. */
+    public void joins(EntityJoinLevelEvent e) {
+        // by its own class: an item another mod has made something more of is its own
+        if (writes == null || e.getLevel() != writes.level || e.getEntity().getClass() != ItemEntity.class || leavings(writes.level).laying()) return;
+        e.setCanceled(true);
+        leavings(writes.level).lay(((ItemEntity) e.getEntity()).getItem().copy(), e.getEntity().position());
+    }
+
     private record Left(ServerLevel level, LevelChunk chunk) {}
 
     /** Chunks read with blocks that an earlier run left in the air. */
@@ -37,6 +80,7 @@ public final class Falls {
     }
 
     public void forget(ServerLevel level) {
+        leavings.remove(level);
         left.removeIf(l -> l.level == level);
     }
 
@@ -87,7 +131,7 @@ public final class Falls {
             w.places.add(at.immutable());
             return w;
         }
-        Wreck w = new Wreck(++ids, level, at.immutable(), cause);
+        Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
         all.add(w);
         return w;
     }
@@ -105,6 +149,7 @@ public final class Falls {
     /** Before the lanes of the tick. */
     public void tick(MinecraftServer server) {
         if (!left.isEmpty()) lay();
+        if (server.getTickCount() % 100 == 0) leavings.values().forEach(Leavings::tidy);
         if (all.isEmpty()) return;
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
@@ -118,8 +163,8 @@ public final class Falls {
             }
             w.free();
             all.remove(i--);
-            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
-                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
+            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {} in {} looks, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
+                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.anew, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), () -> all.forEach(Wreck::order)));

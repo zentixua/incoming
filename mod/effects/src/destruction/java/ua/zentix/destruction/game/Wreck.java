@@ -4,7 +4,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,7 +22,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -70,6 +69,11 @@ public final class Wreck {
     private static final int FRESH = 5;
     /** Share of the blocks ground to bits that leave an item, unless the event says another: ore always does. */
     public static final float DROPS = .25f;
+    /**
+     * Things of one kind of block a fall leaves in full. The more there are the rarer the next one leaves any (one in a hundred at a hundred times as many):
+     * a player gets all of a house, and a tower does not bury the server in items.
+     */
+    private static final int PLENTY = 512;
     private static final byte[] NOTHING = {0};
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -81,6 +85,7 @@ public final class Wreck {
 
     private enum Kind { LEAVES, LIES, BITS }
 
+    private final Falls falls;
     final int id;
     final ServerLevel level;
     final BlockPos centre;
@@ -124,7 +129,8 @@ public final class Wreck {
     /** Numbers of blocks the world did not give up, or that are items by now: somebody mined it, a claim closed. They neither lie down nor leave anything. */
     private final IntOpenHashSet lost = new IntOpenHashSet();
     private final List<BlockPos> edge = new ArrayList<>();
-    private final Map<Object, ItemEntity> items = new Object2ObjectLinkedOpenHashMap<>();
+    /** Of each kind of block, how many things would have been left without {@link #PLENTY}. */
+    private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
     /** Of all its events the largest share: they are one fall. */
@@ -140,9 +146,10 @@ public final class Wreck {
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
     long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
-    int late, ticks, moved, most;
+    int late, ticks, moved, most, anew;
 
-    Wreck(int id, ServerLevel level, BlockPos centre, Cause cause) {
+    Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
+        this.falls = falls;
         this.id = id;
         this.level = level;
         this.centre = centre;
@@ -280,7 +287,6 @@ public final class Wreck {
             opens = 0;
             unclosed();
         }
-        if (ticks % 20 == 0) items.clear();
         boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         idle = busy ? 0 : idle + 1;
         count(t);
@@ -309,6 +315,12 @@ public final class Wreck {
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
     void order() {
         if (job != null || idle > 0) return;
+        long t = System.nanoTime();
+        begin();
+        count(t);
+    }
+
+    private void begin() {
         if (run == null) {
             // the next look is at the place as the last one left it
             if (opens > 0 || still.size == 0 || !changes.isEmpty() || !edge.isEmpty()) return;
@@ -346,6 +358,7 @@ public final class Wreck {
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
             nsPhysics = run.nsPhysics;
+            anew = run.looks;
             return news;
         });
     }
@@ -503,7 +516,7 @@ public final class Wreck {
             // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
             int n = Math.min(64, edge.size());
             List<BlockPos> some = edge.subList(edge.size() - n, edge.size());
-            writer.wake(some);
+            falls.gather(this, () -> writer.wake(some));
             some.clear();
             return !edge.isEmpty();
         }
@@ -545,7 +558,8 @@ public final class Wreck {
             cells.add(c.at);
         }
         if (portion.size() > 0) {
-            List<BlockPos> done = writer.set(portion);
+            List<BlockPos> done = new ArrayList<>();
+            falls.gather(this, () -> done.addAll(writer.set(portion)));
             moved += done.size();
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();
@@ -555,7 +569,7 @@ public final class Wreck {
                 // where nothing stays as rubble, nothing is owed
                 if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
                 aloft.put(c.block, c.at);
-                Aloft.leaves(level, DestructionMod.falls().run, id, c.block, BlockPos.of(c.at), c.is);
+                Aloft.leaves(level, falls.run, id, c.block, BlockPos.of(c.at), c.is);
             }
             if (done.size() < in.size()) {
                 for (BlockPos p : done) cells.remove(p.asLong());
@@ -617,29 +631,28 @@ public final class Wreck {
     private void spill(BlockState s, BlockPos p) {
         if (!writer.may(p)) return;
         if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
+        falls.gather(this, () -> Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY));
     }
 
-    /** Bits of a block: some leave an item, those of one place in one heap. */
+    /** Bits of a block: some leave an item. */
     private void drop(BlockState s, Vec3 at) {
         if (s.isAir() || s.hasBlockEntity() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        if (!s.is(Tags.Blocks.ORES) && level.random.nextFloat() >= drops) return;
+        if (!leaves(s, drops)) return;
         LootParams.Builder b = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
-        for (ItemStack i : s.getDrops(b)) {
-            record Heap(net.minecraft.world.item.Item item, int x, int y, int z) {}
-            Heap k = new Heap(i.getItem(), (int) at.x >> 3, (int) at.y >> 3, (int) at.z >> 3);
-            ItemEntity e = items.get(k);
-            if (e != null && e.isAlive() && ItemStack.isSameItemSameComponents(e.getItem(), i) && e.getItem().getCount() + i.getCount() <= i.getMaxStackSize()) {
-                ItemStack more = e.getItem().copy();
-                more.grow(i.getCount());
-                e.setItem(more);
-                continue;
-            }
-            e = new ItemEntity(level, at.x, at.y, at.z, i);
-            e.setDefaultPickUpDelay();
-            level.addFreshEntity(e);
-            items.put(k, e);
-        }
+        for (ItemStack i : s.getDrops(b)) falls.leavings(level).lay(i, at);
+    }
+
+    /** Whether one more block of the kind leaves its things, of which the event would leave this share. Ore always does. */
+    private boolean leaves(BlockState s, double share) {
+        if (s.is(Tags.Blocks.ORES)) return true;
+        double all = owed.addTo(s.getBlock(), share) + share;
+        return level.random.nextDouble() < share * Math.min(1, PLENTY / all);
+    }
+
+    /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: with something inside or a name of its own always. */
+    void left(BlockState s, List<ItemStack> things, Vec3 at) {
+        boolean leaves = leaves(s, 1);
+        for (ItemStack i : things) if (leaves || !i.getComponentsPatch().isEmpty()) falls.leavings(level).lay(i, at);
     }
 
     /** Where the pieces are now. */
