@@ -301,6 +301,15 @@ class PairsTest {
         assertFalse(Matter.gap(1, false), "a frame a second takes ordinary steps");
     }
 
+    /** Where the card's time parts the strides into frames, those left are as much longer as the clock went on meanwhile: the last ends where the clock is. */
+    @Test
+    void stridesInManyFramesEndAtTheClock() {
+        for (double frame : new double[]{.02, .09, .35}) for (int each : new int[]{1, 4, 30}) {
+            double[] s = Matter.strides(12); double now = 12, end = 0; int done = 0;
+            while (done < s.length) { double by = Matter.stretch(s, done, now - end); for (int k = 0; k < each && done < s.length; k++) end += s[done++] * by; if (done == s.length) assertEquals(now, end, 1e-9); now += frame; }
+        }
+    }
+
     /** A long step is as long as the time owed, as long as air crosses no more than two cells in it, and never shorter than an ordinary one. */
     @Test
     void aLongStepCrossesTwoCells() {
