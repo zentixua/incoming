@@ -115,6 +115,8 @@ public final class Matter {
         private double due = Double.NaN;
         /** Frames of a great burst until its first matter is seen, for the log; -1: it was told. */
         private int unseen;
+        /** Engine time at the end of the step that first gave its matter; NaN: none has. */
+        private double shows = Double.NaN;
         /** Whether it was new when a frame met it first: who sees it burst is no joiner. Null: none has yet. */
         private @Nullable Boolean fresh;
         private @Nullable Object wave;
@@ -816,7 +818,7 @@ public final class Matter {
     /** Whether a great burst began less than {@code within} s ago; a fire storm's smoke is as vast but comes anew every other second, and is none. */
     private boolean since(double now, double within) { return events.stream().anyMatch(s -> s.vast && !s.steady && s.age(now, now) >= 0 && s.age(now, now) < within); }
 
-    /** After a great burst the frames are slow for the whole game has work, for so long, s: then a slow frame gives no more than {@link #BLIND}, or the matter makes them slower still. */
+    /** After a great burst the frames are slow for the whole game has work, for so long, s: then a slow frame gives no more than {@link #BLIND} once its first matter is seen, or the matter makes them slower still. */
     private static final double BUSY = 3;
     private boolean busy;
 
@@ -893,7 +895,7 @@ public final class Matter {
 
     /** Counts the frames of the bursts, and whether each was there from its beginning. */
     private void meet(double now) {
-        for (Event s : events) { double age = s.age(now, now); if (s.fresh == null) s.fresh = age < 1; if (s.unseen >= 0 && s.vast && age >= 0) s.unseen++; }
+        for (Event s : events) { double age = s.age(now, now); if (s.fresh == null && !(s.fresh = age < 1)) s.unseen = -1; if (s.unseen >= 0 && s.vast && age >= 0) s.unseen++; }
     }
 
     /**
@@ -906,8 +908,8 @@ public final class Matter {
     private void seen(double now) {
         if (EXACT || past || !engine.picture.lit()) return;
         for (Event s : events) {
-            if (s.unseen < 0 || !s.vast || s.steady || !Boolean.TRUE.equals(s.fresh) || !(s.given > 0)) continue;
-            double age = s.age(now, now); if (start + engine.picture.to() <= now - age) continue;
+            if (s.unseen < 0 || !s.vast || s.steady || !(engine.picture.to() >= s.shows - 1e-3)) continue;
+            double age = s.age(now, now);
             LOG.info("[matter] the first matter of a great burst is seen {} s after it, in frame {}; its step was prepared in {} ms", Math.round(age * 100) / 100., s.unseen, Math.round(engine.prepared() / 1e6)); s.unseen = -1;
         }
     }
@@ -964,7 +966,7 @@ public final class Matter {
             // a past begun again keeps what it has learned of the card
             if (!past) { rough = open = false; steps = 1; pass.cost().last = 0; pastFirst = now; }
             start = Math.max(first, now - PAST) - engine.end(); past = past(now - first, events.stream().allMatch(s -> Boolean.TRUE.equals(s.fresh))); caught = false; engine.picture.rest(engine.end());
-            pastSince = now; pastFrom = engine.end(); spent = gained = 0; unbegun = true;
+            pastSince = now; pastFrom = engine.end(); spent = gained = 0; unbegun = true; for (Event s : events) s.shows = Double.NaN;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
         long opened = System.nanoTime(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
@@ -990,7 +992,7 @@ public final class Matter {
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double lead = Pairs.lead(single, pace, taken), late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
-        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), frame); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
+        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
         if (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to())) for (int k = 0; ; k++) {
             if (whole && k > 0) { through(opened); if (engine.busy()) break; made = true; }
@@ -1043,7 +1045,7 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); unbegun = false; MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
+            MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); unbegun = false; for (Event s : events) if (s.vast && Double.isNaN(s.shows) && s.given > 0) s.shows = engine.end(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }

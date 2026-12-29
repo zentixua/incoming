@@ -124,14 +124,13 @@ The engine is a product of its own inside this repository; Incoming is its first
 - A heat source narrower than its cell is given along its plume's way (`Release.fitted`), unless blocks stand over it.
 
 ## Time of a frame
-- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). What the thread does itself is measured here too: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
+- No frame may be made about 8 ms longer (`docs/design/matter-engine.md`, section 8). The thread's own work is measured here: `JAVA_TOOL_OPTIONS=-Dmatter.calls=true tools/sandbox.sh start --size 320x180`,
   then `columns`, `estimate`, `waves`, `records`, `sky` of the `CALLS of` lines (the names of the card's work are the CPU renderer's time). A new engine takes some frames (`Matter.Start`,
   its memory four volumes a frame by `MatterEngine.stock`; one made afresh in an unseen past does not wait, or that past is judged again each frame). What prepares a step (bricks, waves, blocks, records)
   runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
   while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
   An unseen past has no clock: it would never catch up; frames over 0.05 s take whole steps, two due as one, prepared by a clock too (`through`). `behind=` in the log: how far it lags, s; over 0.1 for long: too much work.
-  Until the first matter of a great burst is seen the pieces go by the length of the frame (`Matter.blind`, `volumes`), its first step begins at the burst however late it comes (`unbegun`), and what burst before the
-  player's eyes is not run unseen (`past`): the first of a session has the longest frames. The log says `the first matter of a great burst is seen … s after it`: compare the first burst with the second, on a card.
+  A great burst's first matter goes by time, not frames (`Matter.blind`, `volumes`, `unbegun`, `past`; logged).
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower than later:
   it belongs into `MatterWarm`, steps of a small unseen engine after joining.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, without a world (`MatterWarm.NOWHERE`: from the menu on, and on in the world until all have run), and the first
