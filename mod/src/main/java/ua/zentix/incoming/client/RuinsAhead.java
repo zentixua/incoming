@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.Long2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -134,6 +135,8 @@ public final class RuinsAhead {
         private Object @Nullable [] colours;
         /** Sections, its own and neighbours', to be drawn when its ruins are shown. */
         private final LongOpenHashSet owed = new LongOpenHashSet();
+        /** The server said that its houses stay ({@link #stand}). */
+        private boolean kept;
         /** What the ruins change in each section ({@link SectionMarks#bit}); null: not compared yet. */
         private int @Nullable [] changed;
         /** Section by section: the chunk that came had these blocks. */
@@ -156,13 +159,15 @@ public final class RuinsAhead {
         }
     }
 
-    /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since. It holds from the tick {@code from} on, or once {@code owed}. */
+    /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since. Whether it holds is asked of the server from the tick {@code from} on, or once {@code owed}: nobody waits for its ruins here any more. */
     private static final class Said {
         final ClientLevel level;
         final ClientboundLevelChunkWithLightPacket chunk;
         final Map<BlockPos, BlockState> since = new LinkedHashMap<>();
         final long from;
         boolean owed;
+        /** The tick at which it was asked last. */
+        long asked = Long.MIN_VALUE;
 
         Said(ClientLevel level, ClientboundLevelChunkWithLightPacket chunk, long from) {
             this.level = level;
@@ -370,7 +375,7 @@ public final class RuinsAhead {
             if (level != null && came) login();
         }
         if (level == null) HIDDEN.clear();
-        else if (!HIDDEN.isEmpty()) heard(level);
+        else if (!HIDDEN.isEmpty()) ask(level);
         if (level == null || builder == null) return;
         long now = System.nanoTime();
         frameTime = Math.min(now - last, 1_000_000_000L);
@@ -803,21 +808,22 @@ public final class RuinsAhead {
 
     /** Whole chunks that came with their houses standing after the blow, and single blocks, for the log. */
     static int late, lateBlocks;
-    /** So long after its wave no chunk is still on its way from before it, ticks. */
-    private static final int TRUTH = ChunkDelivery.UNSEEN_LIMIT + ChunkDelivery.READY_LIMIT;
+    /** So long after its wave the ruins of a chunk have come as a rule, ticks: only what is late then is asked for, and once more after as long again. */
+    private static final int LONG = ChunkDelivery.UNSEEN_LIMIT + ChunkDelivery.READY_LIMIT;
 
     /**
      * A whole chunk was just read from the server, before anything is drawn of it. The server holds one back for its light and for the player's sake, up to {@code ChunkDelivery.UNSEEN_LIMIT}: what
      * the flash did to a chunk may come when pieces stand in the place of its houses already, and the houses stand in it. They are taken out again as the blow or the front did, or they would be
-     * drawn among their own rubble till the ruins come. Past {@link #TRUTH} it is no late news: the server kept them, and says so again ({@link #heard}).
+     * drawn among their own rubble till the ruins come, and over a slow line that is as long as the line takes. Only the server knows whether they come at all: it is asked ({@link #ask}), and what it
+     * says to stand is shown ({@link #stand}).
      *
      * @return true: it was such a one, and not the ruins
      */
     public static boolean late(LevelChunk chunk, @Nullable ClientboundLevelChunkWithLightPacket packet) {
         anew(chunk.getPos());
         Twin t = twin(chunk.getPos().x, chunk.getPos().z);
-        if (t == null || packet == null || t.stage == STANDS || t.arrived || world == null || world.getGameTime() > t.due + TRUTH || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
-        HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + TRUTH + 1));
+        if (t == null || packet == null || t.stage == STANDS || t.arrived || t.kept || world == null || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
+        HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + LONG + 1));
         if (t.stage == BARE) fell(chunk.getSections(), t.chunk.getSections(), t.gone);
         else for (int i = 0; i < t.sections.length; i++) {
             LevelChunkSection then = t.chunk.getSection(i);
@@ -841,17 +847,34 @@ public final class RuinsAhead {
         said.since.put(pos.immutable(), state);
     }
 
-    /** No ruins came for these, as on a claim, or nobody waits for them any more: what the server said holds, rather than stand unseen. It is read again as any chunk is. */
-    private static void heard(ClientLevel level) {
-        List<Said> all = new ArrayList<>();
-        HIDDEN.values().removeIf(said -> {
-            if (said.level == level && !said.owed && level.getGameTime() < said.from) return false;
-            if (said.level == level) all.add(said);
-            return true;
-        });
+    /** No ruins came for these, as on a claim, or not yet, or nobody waits for them any more. */
+    private static void ask(ClientLevel level) {
+        HIDDEN.values().removeIf(said -> said.level != level);
+        long now = level.getGameTime();
+        LongArrayList all = new LongArrayList();
+        for (var e : HIDDEN.long2ObjectEntrySet()) {
+            Said said = e.getValue();
+            if (all.size() >= C2S.ChunksAsked.MAX || !asks(now, said.from, said.owed, said.asked)) continue;
+            said.asked = now;
+            all.add(e.getLongKey());
+        }
+        if (!all.isEmpty() && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new C2S.ChunksAsked(all.toLongArray()));
+    }
+
+    static boolean asks(long now, long from, boolean owed, long asked) {
+        return (owed || now >= from) && (asked == Long.MIN_VALUE || now - asked >= LONG);
+    }
+
+    /** The server has nothing more to say of these: what it said holds, rather than stand unseen. It is read again as any chunk is. */
+    static void stand(long[] chunks) {
+        ClientLevel level = Minecraft.getInstance().level;
         var from = Minecraft.getInstance().getConnection();
-        if (from != null) for (Said said : all) {
-            if (level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
+        for (long key : chunks) {
+            // meanwhile it came anew, or left
+            Said said = HIDDEN.remove(key);
+            if (said == null || said.level != level || from == null || level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
+            Twin t = twin(said.chunk.getX(), said.chunk.getZ());
+            if (t != null) t.kept = true;
             from.handleLevelChunkWithLight(said.chunk);
             said.since.forEach((pos, state) -> level.setServerVerifiedBlockState(pos, state, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE));
         }

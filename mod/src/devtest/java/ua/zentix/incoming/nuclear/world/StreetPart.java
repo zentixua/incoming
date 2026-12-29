@@ -143,6 +143,8 @@ final class StreetPart implements SandboxPart {
 
     private static final java.util.Map<ChunkPos, Stood> LATE = new java.util.concurrent.ConcurrentHashMap<>();
     private static boolean listens, forget;
+    /** {@code falls late slow}: ticks since the first of them was given, −1: not wanted; most houses that stood again in one tick. */
+    private static int slow = -1, stood;
     private static int look;
     private static final Set<ChunkPos> SAID = new java.util.HashSet<>();
     /** Chunks given to the client after their blow, those in which walls that were gone stand again; the same of single blocks. */
@@ -157,7 +159,7 @@ final class StreetPart implements SandboxPart {
         if (LATE.isEmpty() || mc.level == null || mc.getConnection() == null) return;
         int was = given + blocks;
         // once it is to be looked at nothing more is sent
-        if (look == 0) for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) for (var one : LATE.entrySet()) {
+        if (look == 0 && slow < 20) for (var a : ua.zentix.incoming.client.nuclear.ClientNuclear.detonations()) for (var one : LATE.entrySet()) {
             ChunkPos at = one.getKey();
             double left = ScarQueue.due(a.d, at) - a.d.gameTime() - a.airTicks(1);
             var walls = one.getValue().walls;
@@ -175,6 +177,22 @@ final class StreetPart implements SandboxPart {
                 blocks++;
                 if (mc.level.getBlockState(w.getKey()) == w.getValue()) hang++;
             }
+        }
+        if (slow >= 0 && given > 0) {
+            // the ruins are kept on the server as by a slow line, far longer than they take as a rule
+            int now = 0;
+            for (ChunkPos at : SAID) {
+                var walls = LATE.get(at).walls;
+                if (walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) == w.getValue()).count() * 2 > walls.size()) now++;
+            }
+            if (slow >= 40) stood = Math.max(stood, now);
+            if (++slow % 60 == 0) Incoming.LOG.info("STREET late: {} ticks without the ruins, of {} houses given after the blow {} stand, {} at most", slow, SAID.size(), now, stood);
+            if (slow == 240) ua.zentix.incoming.work.ChunkDelivery.perTick(ua.zentix.incoming.work.ChunkDelivery.PER_TICK);
+            if (slow == 360) {
+                slow = -1;
+                LATE.clear();
+            }
+            return;
         }
         if (forget && given >= 8) {
             forget = false;
@@ -273,8 +291,11 @@ final class StreetPart implements SandboxPart {
                         listens = true;
                         LATE.clear();
                         SAID.clear();
-                        // falls late forget: the renderer begins anew in the middle, and what the server said must be seen
+                        // falls late forget: the renderer begins anew in the middle; the ruins are still to come, so the houses must not stand again
                         forget = c.args().contains("forget");
+                        slow = c.args().contains("slow") ? 0 : -1;
+                        stood = 0;
+                        ua.zentix.incoming.work.ChunkDelivery.perTick(slow == 0 ? 0 : ua.zentix.incoming.work.ChunkDelivery.PER_TICK);
                         given = back = blocks = hang = 0;
                         ChunkPos at = eye;
                         box.onServer(server -> {

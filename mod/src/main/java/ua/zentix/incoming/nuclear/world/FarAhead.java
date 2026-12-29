@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.destruction.api.Distances;
@@ -16,6 +15,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.compat.VoxyLods;
+import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.Terrain;
@@ -98,7 +98,7 @@ final class FarAhead {
                 level.getServer().execute(() -> {
                     for (ServerPlayer p : level.players())
                         if (AheadChunks.builds(p) != null && VoxyLods.shows(p) && !holds(p, key) && plan.lowered() >= SEEN * away(p, key)) {
-                            PacketDistributor.sendToPlayer(p, rest.tell(p, packet, AheadRest.high(plan)));
+                            ChunkLine.carry(p, rest.tell(p, packet, AheadRest.high(plan)));
                             VoxyLods.gave(p, key, blocks);
                         }
                 });
@@ -178,6 +178,6 @@ final class FarAhead {
 
     private static boolean free(ServerPlayer p) {
         var channel = p.connection.getConnection().channel();
-        return channel == null || channel.isWritable();
+        return channel == null || channel.isWritable() && ChunkLine.free(p);
     }
 }

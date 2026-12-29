@@ -1,5 +1,10 @@
 package ua.zentix.incoming.work;
 
+import ua.zentix.incoming.nuclear.world.NuclearWorld;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.net.C2S;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.PacketDistributor;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -446,6 +451,22 @@ public final class ChunkDelivery {
         holder.skyChangedLightSectionFilter.clear();
         holder.blockChangedLightSectionFilter.clear();
         return any;
+    }
+
+    /** The client asks of chunks that stand as before the wave: the answer goes after all that was sent to them before. */
+    public static void asked(C2S.ChunksAsked packet, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) return;
+        long[] stand = standing(level, p, packet.chunks());
+        if (stand.length > 0) PacketDistributor.sendToPlayer(p, new S2C.ChunksStand(stand));
+    }
+
+    /** Those of which the player has got the last word: no ruins are to be written, nothing waits for its light, for the others' budget or for the player's line. */
+    public static long[] standing(ServerLevel level, ServerPlayer p, long[] chunks) {
+        ChunkDelivery world = get(level);
+        LongLinkedOpenHashSet debt = world.owed.get(p.getUUID());
+        NuclearWorld nuclear = NuclearWorld.get(level);
+        return java.util.Arrays.stream(chunks).filter(c -> p.getChunkTrackingView().contains(ChunkPos.getX(c), ChunkPos.getZ(c)) && !world.wholeWaiting.containsKey(c) && (debt == null || !debt.contains(c))
+                && !p.connection.chunkSender.isPending(c) && !nuclear.ruinsComing(c)).toArray();
     }
 
     /** Whether the chunk waits to go whole (GameTests). */

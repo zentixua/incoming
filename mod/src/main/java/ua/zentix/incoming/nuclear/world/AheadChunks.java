@@ -18,7 +18,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.ticks.ProtoChunkTicks;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.WorkClock;
@@ -30,6 +29,7 @@ import ua.zentix.incoming.grid.ChunkLights;
 import ua.zentix.destruction.api.Distances;
 import ua.zentix.incoming.grid.PowerGrid;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.net.ChunkLine;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.strike.StrikeRules;
@@ -136,7 +136,7 @@ public final class AheadChunks {
      */
     void tick(ServerLevel level, Detonation d, long when, boolean burst, LongFunction<RuinPlan> plans, long now, WorkClock clock) {
         for (Built b; (b = built.poll()) != null; ) {
-            for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) PacketDistributor.sendToPlayer(p, rest.tell(p, b.packet, b.high));
+            for (UUID to : b.players) if (level.getServer().getPlayerList().getPlayer(to) instanceof ServerPlayer p && p.level() == level) ChunkLine.carry(p, rest.tell(p, b.packet, b.high));
         }
         if (now >= next || burst != this.burst) {
             if (burst && !this.burst) rest.burst();
@@ -149,9 +149,10 @@ public final class AheadChunks {
         int left = PER_TICK;
         for (boolean any = true; any; ) {
             any = false;
-            for (LongArrayList queue : todo.values()) {
+            for (Map.Entry<UUID, LongArrayList> of : todo.entrySet()) {
+                LongArrayList queue = of.getValue();
                 if (left <= 0 || left <= PER_TICK - PER_TICK_BUSY && !clock.canStart()) return;
-                if (queue.isEmpty()) continue;
+                if (queue.isEmpty() || !(level.getPlayerByUUID(of.getKey()) instanceof ServerPlayer p) || !ChunkLine.free(p)) continue;
                 any = true;
                 if (send(level, queue.popLong(), d, when, plans, now)) left--;
             }

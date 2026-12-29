@@ -532,6 +532,11 @@ public final class NuclearWorld {
         return scars.withholds(chunk, level.getGameTime());
     }
 
+    /** Ruins of this chunk are still to be written ({@link ScarQueue#coming}). */
+    public boolean ruinsComing(long chunk) {
+        return scars.coming(chunk);
+    }
+
     /**
      * Whether players far away were already given this chunk's ruins, which the world is yet to apply: a copy of it as it still stands, only scorched or with its lamps out, would put the
      * houses up again in their far picture. It goes with the ruins.

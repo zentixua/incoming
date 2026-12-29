@@ -1286,6 +1286,27 @@ public final class S2C {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** Of the chunks asked for ({@link C2S.ChunksAsked}) those of which nothing is on its way: they stand as the client heard last. Of the others it says nothing, they come themselves. */
+    public record ChunksStand(long[] chunks) implements CustomPacketPayload {
+        private static final int MAX = C2S.ChunksAsked.MAX;
+        public static final Type<ChunksStand> TYPE = new Type<>(Incoming.id("chunks_stand"));
+        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodec.of(
+                (buf, v) -> {
+                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
+                    for (long c : v.chunks) buf.writeLong(c);
+                },
+                buf -> {
+                    int n = ByteBufCodecs.VAR_INT.decode(buf);
+                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("chunks_stand: " + n + " chunks");
+                    long[] c = new long[n];
+                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
+                    return new ChunksStand(c);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** Marks the whole chunks sent to the player up to here ({@link ChunkLine}); the client answers {@link C2S.ChunksReceived} at once. */
     public record ChunksSent(int id) implements CustomPacketPayload {
         public static final Type<ChunksSent> TYPE = new Type<>(Incoming.id("chunks_sent"));

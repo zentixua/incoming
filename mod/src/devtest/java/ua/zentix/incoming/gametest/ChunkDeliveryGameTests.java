@@ -346,6 +346,9 @@ public final class ChunkDeliveryGameTests {
             held[0] = chunks.stream().mapToInt(c -> count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class)).sum();
             h.assertTrue(held[0] == 1, "went into a full line: " + held[0] + " chunks");
             h.assertTrue(marks.size() == 1 && ua.zentix.incoming.net.ChunkLine.owes(channel), "marks " + marks);
+            // asked what stands, the server speaks only of the one it has sent: the others' ruins are still to come, however long the line takes
+            long[] all = chunks.stream().mapToLong(c -> c.getPos().toLong()).toArray(), stand = ChunkDelivery.standing(level, slow.player, all);
+            h.assertTrue(stand.length == held[0] && count(slow.got(new ChunkPos(stand[0])), ClientboundLevelChunkWithLightPacket.class) == 1, "said to stand while they are owed: " + stand.length);
             if (leaves) {
                 far.clear();
                 slow.player.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(new ChunkPos(chunks.get(0).getPos().x + 100, 0), 8));
@@ -378,6 +381,9 @@ public final class ChunkDeliveryGameTests {
                 client.matches(h, c);
             }
             h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
+            long[] all = chunks.stream().mapToLong(c -> c.getPos().toLong()).toArray();
+            h.assertTrue(ChunkDelivery.standing(level, slow.player, all).length == all.length, "all have come, and nothing is said of some");
+            h.assertTrue(ChunkDelivery.standing(level, slow.player, new long[] {ChunkPos.asLong(chunks.get(0).getPos().x + 200, 0)}).length == 0, "of a chunk the player does not hold");
         });
     }
 

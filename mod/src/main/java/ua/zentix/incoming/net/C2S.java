@@ -280,6 +280,27 @@ public final class C2S {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** Of these chunks the client keeps from the eye what came last, for it is older than the wave: is more of them on its way? Answered by {@link S2C.ChunksStand}. {@code ChunkPos.toLong}, at most {@link #MAX}. */
+    public record ChunksAsked(long[] chunks) implements CustomPacketPayload {
+        public static final int MAX = 1024;
+        public static final Type<ChunksAsked> TYPE = new Type<>(Incoming.id("chunks_asked"));
+        public static final StreamCodec<ByteBuf, ChunksAsked> CODEC = StreamCodec.of(
+                (buf, v) -> {
+                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
+                    for (long c : v.chunks) buf.writeLong(c);
+                },
+                buf -> {
+                    int n = ByteBufCodecs.VAR_INT.decode(buf);
+                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("chunks_asked: " + n + " chunks");
+                    long[] c = new long[n];
+                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
+                    return new ChunksAsked(c);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** The chunks before this mark ({@link S2C.ChunksSent}) have come through the line. */
     public record ChunksReceived(int id) implements CustomPacketPayload {
         public static final Type<ChunksReceived> TYPE = new Type<>(Incoming.id("chunks_received"));

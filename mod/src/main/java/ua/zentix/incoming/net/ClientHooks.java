@@ -85,6 +85,8 @@ public interface ClientHooks {
     /** Chunk into Voxy LOD; network thread. */
     default void voxyChunk(S2C.VoxyChunk p) {}
 
+    default void chunksStand(S2C.ChunksStand p) {}
+
     default void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
     default void lodBatchFinished(S2C.LodBatchFinished p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
 
