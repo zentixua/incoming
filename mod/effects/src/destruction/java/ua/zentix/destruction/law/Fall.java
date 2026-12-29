@@ -150,16 +150,16 @@ public final class Fall {
                 px = x + (int) Math.round(l.tipX() * out);
                 pz = z + (int) Math.round(l.tipZ() * out);
             }
-            while (full(px, py, pz) && cells.at(px, py, pz) != Stuff.UNKNOWN) py++;
-            if (cells.at(px, py, pz) == Stuff.UNKNOWN) continue;
-            py = drop(px, py, pz);
+            py = Column.up(cells, this::full, px, py, pz);
+            if (py == Column.NOWHERE) continue;
+            py = Column.down(this::full, px, py, pz);
             // a heap runs down where it is steeper than its own slope
             for (int s = 0; s < 8; s++) {
                 int best = py - 1, bx = 0, bz = 0, turn = (int) (Break.hash(x, y + s, z) * 4);
                 for (int k = 0; k < 4; k++) {
                     int q = k + turn & 3, nx = px + (q == 0 ? 1 : q == 1 ? -1 : 0), nz = pz + (q == 2 ? 1 : q == 3 ? -1 : 0);
                     if (full(nx, py, nz)) continue;
-                    int ny = drop(nx, py, nz);
+                    int ny = Column.down(this::full, nx, py, nz);
                     if (ny < best) {
                         best = ny;
                         bx = nx;
@@ -174,10 +174,5 @@ public final class Fall {
             pile.add(key(px, py, pz));
             lies.add(new int[]{px, py, pz, x, y, z});
         }
-    }
-
-    private int drop(int x, int y, int z) {
-        for (int k = 0; k < 384 && !full(x, y - 1, z); k++) y--;
-        return y;
     }
 }
