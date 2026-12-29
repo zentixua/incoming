@@ -241,7 +241,7 @@ public final class RuinSettleGameTests {
 
     /**
      * {@code fires_per_detonation} counts one detonation's fires to the end of its ruins: over an operator's clear, after which they go on
-     * being placed and lit, and over the counters' minute; a detonation forgotten in its time keeps no counter.
+     * being placed and lit, over a restart (the save), and over the counters' minute; a detonation forgotten in its time keeps no counter.
      */
     @GameTest(template = "range", batch = "nuke_clear_fires", timeoutTicks = 100, skyAccess = true, manualOnly = true)
     public static void clearedDetonationKeepsItsFireCount(GameTestHelper h) {
@@ -255,18 +255,23 @@ public final class RuinSettleGameTests {
         ScarQueue scars = NuclearWorld.get(level).scars();
         ColumnScar.Budget count = scars.budget(level, d);
         h.assertTrue(count.ignites, "the detonation lights no fires: nothing is proven");
-        count.fires = 7;
+        for (int i = 0; i < 7; i++) count.lit();
         scars.retainBudgets(events);
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted for a live detonation");
+        h.assertValueEqual(NuclearEvents.readBackForTest(level).fires(d.id()), 7, "fires counted for a live detonation after a restart");
+        scars.clear(level);
+        h.assertValueEqual(scars.budget(level, d).fires, 7, "fires a new queue goes on from");
         ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: fire count over a clear");
         h.assertTrue(events.cleared(d.id()) != null, "the clear forgot the detonation");
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted after the clear");
         scars.retainBudgets(events);
         h.assertTrue(scars.budget(level, d).ignites, "a cleared detonation's ruins light no fires");
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted a minute after the clear");
+        h.assertValueEqual(NuclearEvents.readBackForTest(level).fires(d.id()), 7, "fires counted after the clear and a restart");
         events.resetForTest();
         scars.retainBudgets(events);
         h.assertValueEqual(scars.budget(level, d).fires, 0, "the counter of a forgotten detonation");
+        h.assertValueEqual(events.fires(d.id()), 0, "the saved count of a forgotten detonation");
         h.succeed();
     }
 

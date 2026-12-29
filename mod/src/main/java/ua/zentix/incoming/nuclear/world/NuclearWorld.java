@@ -579,9 +579,7 @@ public final class NuclearWorld {
         NuclearEvents events = NuclearEvents.get(level);
         java.util.List<CraterJob> digging = new java.util.ArrayList<>();
         craters.removeIf(c -> events.cleared(c.detonation().id()) != null && digging.add(c));
-        var lit = scars.clearedBudgets(events);
         stopQueues(level);
-        scars.countOn(lit);
         // bodies and craft the fronts already reached keep their hits (BlastFront#stopFronts)
         blast.stopFronts();
         craters.addAll(digging);

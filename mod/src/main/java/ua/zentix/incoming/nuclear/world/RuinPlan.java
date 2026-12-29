@@ -913,7 +913,7 @@ public final class RuinPlan {
             Fires.light(level, p, cause);
             if (!Fires.burns(level, p)) continue;
             lit++;
-            if ((c & BLOWN) == 0) budget.fires++;
+            if ((c & BLOWN) == 0) budget.lit();
         }
         return lit;
     }

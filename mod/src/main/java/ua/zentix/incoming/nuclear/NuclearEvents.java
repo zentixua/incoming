@@ -200,10 +200,15 @@ public final class NuclearEvents extends SavedData {
     private final List<ScheduledStrike> scheduled = new ArrayList<>();
     /** Unfinished craters: detonation number → number of chunks already dug. */
     private final Map<Integer, Integer> craters = new LinkedHashMap<>();
-    private static final Codec<Map<Integer, Integer>> CRATERS_CODEC = Codec.unboundedMap(Codec.STRING.xmap(Integer::parseInt, String::valueOf), Codec.INT);
+    private static final Codec<Map<Integer, Integer>> COUNTS_CODEC = Codec.unboundedMap(Codec.STRING.xmap(Integer::parseInt, String::valueOf), Codec.INT);
     /** Unfinished craters: detonation number → surveyed ground plane {@code {a, b, c}} ({@code CraterJob#ground}). */
     private final Map<Integer, List<Double>> craterGrounds = new LinkedHashMap<>();
     private static final Codec<Map<Integer, List<Double>>> GROUNDS_CODEC = Codec.unboundedMap(Codec.STRING.xmap(Integer::parseInt, String::valueOf), Codec.DOUBLE.listOf());
+    /**
+     * Fires lit so far, by detonation number, of those whose ruins may light more ({@code fires_per_detonation} holds for all of them
+     * together, over a restart too); absent: none, or saved before the count was.
+     */
+    private final Map<Integer, Integer> fires = new LinkedHashMap<>();
     /** Detonation number → its clock at the previous radiation second (not saved: a restart starts a fresh step). */
     private final Map<Integer, Double> steps = new java.util.HashMap<>();
     /** Detonation number → world-clock anchors ({@link Anchor}); detonations saved before them have none (estimated). */
@@ -281,6 +286,28 @@ public final class NuclearEvents extends SavedData {
     public Cleared cleared(int id) {
         for (Cleared c : cleared) if (c.detonation().id() == id) return c;
         return null;
+    }
+
+    /** Detonation {@code id} was ended by a clear and its ruins still light fires. */
+    public boolean clearedAlight(int id) {
+        Cleared c = cleared(id);
+        return c != null && c.fires();
+    }
+
+    /** Fires detonation {@code id} has lit ({@link #countFires}). */
+    public int fires(int id) {
+        return fires.getOrDefault(id, 0);
+    }
+
+    /** Detonation {@code id} has lit {@code lit} fires by now. */
+    public void countFires(int id, int lit) {
+        Integer before = fires.put(id, lit);
+        if (before == null || before != lit) setDirty();
+    }
+
+    /** Counts of fires only of detonations that may light more. */
+    private void retainFires() {
+        if (fires.keySet().removeIf(id -> detonations.stream().noneMatch(d -> d.id() == id) && !clearedAlight(id))) setDirty();
     }
 
     public List<ScheduledStrike> scheduled() {
@@ -660,6 +687,7 @@ public final class NuclearEvents extends SavedData {
         int n = scheduled.size() + detonations.size();
         forget();
         cleared.clear();
+        fires.clear();
         craters.clear();
         craterGrounds.clear();
         return n;
@@ -674,6 +702,7 @@ public final class NuclearEvents extends SavedData {
         clocks.clear();
         histories.clear();
         steps.clear();
+        retainFires();
         setDirty();
     }
 
@@ -706,6 +735,7 @@ public final class NuclearEvents extends SavedData {
         if (clocks.keySet().removeIf(id -> !kept.contains(id))) setDirty();
         if (histories.keySet().removeIf(id -> !kept.contains(id))) setDirty();
         steps.keySet().removeIf(id -> !kept.contains(id));
+        retainFires();
         // a crater keeps digging after its detonation is forgotten: its progress stays until it is done
         if (craters.keySet().removeIf(id -> detonations.stream().noneMatch(d -> d.id() == id) && past.stream().noneMatch(d -> d.id() == id)
                 && cleared(id) == null)) setDirty();
@@ -722,7 +752,8 @@ public final class NuclearEvents extends SavedData {
         for (int id : tag.getIntArray("ground_fields")) e.past.stream().filter(d -> d.id() == id).findFirst().ifPresent(e.grounds::add);
         if (tag.contains("cleared")) Cleared.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("cleared")).resultOrPartial(Incoming.LOG::error).ifPresent(e.cleared::addAll);
         ScheduledStrike.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("scheduled")).resultOrPartial(Incoming.LOG::error).ifPresent(e.scheduled::addAll);
-        if (tag.contains("craters")) CRATERS_CODEC.parse(NbtOps.INSTANCE, tag.get("craters")).resultOrPartial(Incoming.LOG::error).ifPresent(e.craters::putAll);
+        if (tag.contains("fires")) COUNTS_CODEC.parse(NbtOps.INSTANCE, tag.get("fires")).resultOrPartial(Incoming.LOG::error).ifPresent(e.fires::putAll);
+        if (tag.contains("craters")) COUNTS_CODEC.parse(NbtOps.INSTANCE, tag.get("craters")).resultOrPartial(Incoming.LOG::error).ifPresent(e.craters::putAll);
         if (tag.contains("crater_grounds")) GROUNDS_CODEC.parse(NbtOps.INSTANCE, tag.get("crater_grounds")).resultOrPartial(Incoming.LOG::error).ifPresent(e.craterGrounds::putAll);
         if (tag.contains("clocks")) Anchor.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("clocks")).resultOrPartial(Incoming.LOG::error)
                 .ifPresent(l -> l.forEach(a -> e.clocks.put(a.id(), a)));
@@ -749,7 +780,8 @@ public final class NuclearEvents extends SavedData {
         tag.putIntArray("ground_fields", grounds.stream().mapToInt(Detonation::id).toArray());
         Cleared.CODEC.listOf().encodeStart(NbtOps.INSTANCE, cleared).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("cleared", t));
         ScheduledStrike.CODEC.listOf().encodeStart(NbtOps.INSTANCE, scheduled).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("scheduled", t));
-        CRATERS_CODEC.encodeStart(NbtOps.INSTANCE, craters).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("craters", t));
+        COUNTS_CODEC.encodeStart(NbtOps.INSTANCE, fires).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("fires", t));
+        COUNTS_CODEC.encodeStart(NbtOps.INSTANCE, craters).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("craters", t));
         GROUNDS_CODEC.encodeStart(NbtOps.INSTANCE, craterGrounds).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("crater_grounds", t));
         Anchor.CODEC.listOf().encodeStart(NbtOps.INSTANCE, List.copyOf(clocks.values())).resultOrPartial(Incoming.LOG::error).ifPresent(t -> tag.put("clocks", t));
         CompoundTag hist = new CompoundTag();
