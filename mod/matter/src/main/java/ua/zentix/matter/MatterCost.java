@@ -50,7 +50,7 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     /** Checks: the picture has this share of its rays whatever it costs, {@code -Dmatter.rays=.25}. */
     private static final double RAYS = Double.parseDouble(System.getProperty("matter.rays", "0"));
     /** The share of its rays the picture has ({@link Relief#rays}); a video export has all. */
-    double rays() { return RAYS > 0 ? RAYS : around.live() ? relief.rays : 1; }
+    double rays() { return RAYS > 0 ? RAYS : around.live() && !EXACT ? relief.rays : 1; }
     private final Relief relief = new Relief();
 
     private final Surroundings around;
@@ -116,8 +116,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
 
     /** What of the time allowed the steps may always take, however dear the picture is; the rest is the picture's, however dear they are. */
     static final double STEPS = .6;
-    /** The most the smoke takes of a long frame, whatever share of it that is: so many ms, or budgets if that is more. What makes a frame long is not known here: where it is the processor or a limit of frames, smoke dearer than this gives way too. */
-    private static final double LONGEST = 14, SLOWEST = 1.5;
+    /** The most the smoke takes of a long frame, whatever share of it that is: so many ms, or budgets if that is more. No fewer than two: a frame that gets twice as long holds twice the steps, and with vertical sync it does so at once; allowed less, they were cut there and came back in the short one, for good. What makes a frame long is not known here: where it is the processor or a limit of frames, smoke dearer than this gives way too. */
+    private static final double LONGEST = 14, SLOWEST = 2;
     /** Cells grow by no more than so many times at once, and where a frame takes over {@link #CRAWLS} ms by so many: there the next window is far off. The picture's rays give way as fast. */
     private static final double GROWS = 1.4, LEAPS = 2, CRAWLS = 66;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
