@@ -92,13 +92,13 @@ final class LabScenes {
             for (int i = 0; i < gaps.length; i++) {
                 double until = from + Double.parseDouble(gaps[i]);
                 if (lab == null || kind == 1) {
-                    if (lab != null) play.matter.reset();
+                    List<BufferedImage> before = lab == null ? List.of() : lab.sheet; if (lab != null) play.matter.reset();
                     if (set.containsKey("kt")) { play = LabMushroom.play(set, play, out); lab = play.lab; } else {
                     lab = new MatterLab(world("strike"), (int) f(set, "slots", 192), out); play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = wind; play.air.windZ = wind / 4; play.air.settings = new MatterSettings(play.air.settings.bricks(), 1, f(set, "angle", .04f), play.air.settings.budget()); Matter m = play.matter;
                     for (int k = 0; k < hearths; k++) m.add(LabExamples.oil(1e4, 7 + k), new Vec3(20 * k - 20, 0, 12 * (k % 2)), 0, 0, 7 + k).steady();
                     m.add(MatterSource.of(Emitter.steady(new Amounts(900, 900, 200, 0, 0, 15000, 0, 0, 0, 0, 0), 0, .4, Shape.ball(0, 5, 0, 5), Dust.EARTH, .4, 3)), new Vec3(-10, 0, 40), 0, 0, 3);
                     }
-                    play.begin(0, 0, 0);
+                    lab.sheet.addAll(before); play.begin(0, 0, 0);
                     if (Boolean.getBoolean("lab.hidden")) play.hide(from, 0); else while (play.time() < from - 1e-3) play.step();
                 }
                 MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else if (Boolean.getBoolean("lab.hidden")) { double[] late = play.hide(until, .5); System.out.printf(Locale.ROOT, "the first frame after %s s hidden: the solver %.2f s late, %.0f steps begun in the half second after%n", gaps[i], late[0], late[1]); }
