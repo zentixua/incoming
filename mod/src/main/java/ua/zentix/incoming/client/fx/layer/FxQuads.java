@@ -267,7 +267,7 @@ public final class FxQuads {
         // the noise repeats: a place far from the world's middle keeps its millimetres
         t[o + 8] = wrapped(a.bornX); t[o + 9] = wrapped(a.bornY); t[o + 10] = wrapped(a.bornZ); t[o + 11] = (float) a.extinction;
         t[o + 12] = (float) (b.bornX - a.bornX); t[o + 13] = (float) (b.bornY - a.bornY); t[o + 14] = (float) (b.bornZ - a.bornZ); t[o + 15] = (float) b.extinction;
-        t[o + 16] = (float) a.torn; t[o + 17] = (float) b.torn; t[o + 18] = (float) (.5 * (a.age + b.age));
+        t[o + 16] = (float) a.torn; t[o + 17] = 255 + .999f * (float) b.torn; t[o + 18] = (float) (.5 * (a.age + b.age));
         t[o + 19] = tint(a.r + b.r) | tint(a.g + b.g) << 8 | tint(a.b + b.b) << 16;
         byte was = nearest, had = opacity;
         nearest = TUBE;
@@ -279,6 +279,12 @@ public final class FxQuads {
         opacity = had;
         ribbonLook = 0;
         tubeCount++;
+    }
+
+    /** How far tube {@code i} of the frame has clumps and shades of its own, 0…1; 1 unless told. */
+    public void tubeDetail(int i, float share) {
+        int o = i * 4 * TubePass.TEXELS + 17;
+        tubes[o] = Math.round(share * 255) + tubes[o] - (float) Math.floor(tubes[o]);
     }
 
     /** A place in the noise, whose lengths are powers of two up to {@code WRAP}, m. */

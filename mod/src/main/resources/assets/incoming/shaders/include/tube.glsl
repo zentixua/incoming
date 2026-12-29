@@ -86,23 +86,24 @@ float tubeRough(float out2) {
 }
 
 // Clumps: how many times the mean matter lies where the noise is n (mean 0, spread 1), rough: tubeRough there: the mean over the noise is 1
-// everywhere (tube_gl.py). Whole smoke has no clear hole in it; smoke torn `torn`, 0…1, breaks into scraps with clear air between.
-float tubeClump(float torn, float rough, float n) {
+// everywhere (tube_gl.py); detail: how much of the noise a pixel resolves, 0…1, which rough has in it. Whole smoke has no clear hole in it; smoke torn `torn`, 0…1, breaks into scraps with clear air between.
+float tubeClump(float torn, float rough, float n, float detail) {
     float whole = exp(rough * n - 0.5 * rough * rough * (1.0 + 0.125 * min(rough, 1.6)));    // billows lie a little more above their mean than below
     if (torn <= 0.0) return whole;
     float k = 0.5 + torn, x = (1.0 - torn) / k;
     float scraps = max(1.0 - torn + k * n, 0.0) / (k * (x * tubePhi(x) + 0.39894228 * exp(-0.5 * x * x)));
-    return mix(whole, scraps, min(2.0 * torn, 1.0));
+    return mix(whole, mix(1.0, scraps, detail), min(2.0 * torn, 1.0));
 }
 
 // The noise of a trail `width` m wide at a place: lumps as wide as the trail and finer, their lengths fixed powers of two that come and
-// go with the width, so nothing slides as it grows. Out: the value (spread 1), and its rise a metre toward `sun`. foot: metres a pixel covers there.
+// go with the width, so nothing slides as it grows. Out: the value (spread 1), its rise a metre toward `sun`, and the share
+// of the clumps a pixel resolves, 0…1. foot: metres a pixel covers there.
 const float TUBE_CELLS = 8.0;       // lattice cells along the noise volume's edge (TubeNoise)
 const float TUBE_SPREADS = 4.6, TUBE_SLOPE = 18.7;   // what its bytes reach: spreads of the value, and of the value per cell (TubeNoise, and what reading between texels takes)
 const float TUBE_FINER = 0.55;      // a length's weight over the one twice as long
-vec2 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age, vec3 sun) {
+vec3 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age, vec3 sun) {
     float level = log2(max(width, 0.05) * 0.8), base = floor(level), late = level - base;
-    float span = exp2(base + 1.0), power = 0.0, fall = pow(TUBE_FINER, late);
+    float span = exp2(base + 1.0), power = 0.0, kept = 0.0, fall = pow(TUBE_FINER, late);
     vec2 sum = vec2(0.0);
     for (int i = 0; i < 4; i++) {
         float weight = fall, own = base + 1.0 - float(i);
@@ -117,9 +118,10 @@ vec2 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age, vec
             sum += seen * vec2(s.w * TUBE_SPREADS, dot(s.xyz, sun) * TUBE_SLOPE / span);
         }
         power += weight * weight;
+        kept += seen * seen;
         span *= 0.5;
     }
-    return sum * inversesqrt(max(power, 1e-4));
+    return vec3(sum * inversesqrt(max(kept, 1e-4)), sqrt(kept / max(power, 1e-4)));
 }
 
 // Linear light of smoke with this share of the frame covered, in display values, as the matter engine lays its own (matter/shown.glsl).

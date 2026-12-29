@@ -102,7 +102,7 @@ flat out vec4 tubeA;
 flat out vec4 tubeB;
 flat out vec4 tubeAt;
 flat out vec4 tubeOn;
-flat out vec3 tubeLook;
+flat out vec4 tubeLook;
 flat out vec3 tubeAlbedo;
 flat out vec3 tubeGlow;
 flat out vec4 tubeVeil;
@@ -198,7 +198,7 @@ void main() {
     tubeB = vec4(0.0);
     tubeAt = vec4(0.0);
     tubeOn = vec4(0.0);
-    tubeLook = vec3(0.0);
+    tubeLook = vec4(0.0);
     tubeAlbedo = vec3(0.0);
     tubeGlow = vec3(0.0);
     tubeVeil = vec4(0.0);
@@ -212,7 +212,7 @@ void main() {
         tubeOn = tubeTexel(first + 3);
         vec4 rest = tubeTexel(first + 4);
         int tint = int(rest.w + 0.5);
-        tubeLook = rest.xyz;
+        tubeLook = vec4(rest.x, fract(rest.y), rest.z, floor(rest.y) / 255.0);
         tubeAlbedo = vec3(float(tint & 255), float((tint >> 8) & 255), float((tint >> 16) & 255)) / 255.0;
         place = 0.5 * (tubeA.xyz + tubeB.xyz);
         // what the light map gives here is parted: the open sky's share goes to the sun and the sky, the rest is lamps' and fires'

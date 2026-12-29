@@ -1236,7 +1236,7 @@ public final class FarFlightView {
     }
 
     /** How far off a run's line its nodes may lie, in sigmas of the trail there, and in shares of its width and matter; most nodes in one. */
-    private static final double RUN_OFF = .15, RUN_WIDER = .05, RUN_DENSER = .08;
+    private static final double RUN_OFF = .2, RUN_WIDER = .08, RUN_DENSER = .15;
     private static final int RUN_MOST = 12;
 
     private static void tube(SmokeRibbons.Out out, int a, int b) {

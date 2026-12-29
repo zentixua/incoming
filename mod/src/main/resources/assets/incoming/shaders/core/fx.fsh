@@ -451,13 +451,13 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
 }
 
 // Smoke tube (FxQuads.tube, tube.glsl): its line from the eye with sigma at each end; the place in the noise at a, m, with the extinction per metre there; the
-// way to the place at b, with b's; torn at a and b, age, s; what its smoke gives back; light of fires and lamps on it; light of the air before
+// way to the place at b, with b's; torn at a and b, age, s, and how far it has clumps of its own; what its smoke gives back; light of fires and lamps on it; light of the air before
 // it, and how much of the tube's own that air leaves; the share of the open sky's light that reaches the place
 flat in vec4 tubeA;
 flat in vec4 tubeB;
 flat in vec4 tubeAt;
 flat in vec4 tubeOn;
-flat in vec3 tubeLook;
+flat in vec4 tubeLook;
 flat in vec3 tubeAlbedo;
 flat in vec3 tubeGlow;
 flat in vec4 tubeVeil;
@@ -488,7 +488,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     upSide /= max(upF, 1e-4);
     float torn = mix(tubeLook.x, tubeLook.y, ray.y);
     int nodes = TUBE_NODES;
-    if (mix(tubeA.w, tubeB.w, ray.y) < 0.6 * pixel * ray.z) nodes = 1;
+    if (tubeLook.w <= 0.0 || mix(tubeA.w, tubeB.w, ray.y) < 0.6 * pixel * ray.z) nodes = 1;
     // how the smoke throws the sun's light on: forward and a little back, wider with each bounce
     float ct = dot(way, TubeSun), g = 0.62;
     vec4 phase = vec4(0.0);
@@ -513,10 +513,11 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         float run = dot(x, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
         vec3 c = (x - axis * run) / sigma;
         float out2 = dot(c, c), beyond = (run - len * q) / sigma, centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
-        vec2 noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, pixel * s, tubeLook.z, TubeSun);
-        float rough = tubeRough(out2 + beyond * beyond), cover = through * (1.0 - exp(-depth / float(nodes) * tubeClump(torn, rough, noise.x)));
+        vec3 noise = vec3(0.0);
+        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, pixel * s, tubeLook.z, TubeSun);
+        float detail = noise.z * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * detail, cover = through * (1.0 - exp(-depth / float(nodes) * tubeClump(torn, rough, noise.x, detail)));
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
-        float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = rough * noise.y * 0.2 * width * held, pit = max(-noise.x, 0.0) * 0.5 * held;
+        float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = rough * noise.y * 0.2 * width * held, pit = max(-noise.x, 0.0) * 0.5 * detail * held;
         more *= 1.2 / (1.2 + abs(more));
         float sun = tubeOut(c, centre, sunSide, sunF);
         sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
@@ -714,13 +715,12 @@ void main() {
         // invalid distance (NaN, behind the eye) — there is no world behind the pixel, as for the sky
         float scene = pallScene(texture(Sampler1, frag / ScreenSize).r);
         if (veil) seen *= veilBefore(scene, vertexColor.a);
-        else if (isTube) seen *= 1.0;
         else if (softness > 0.0) seen *= clamp((scene - viewDistance) / softness, 0.0, 1.0);
         // half-resolution target: without hardware depth, what lies behind the world is hidden by its distance (glare
         // in the eye has its probe instead, softness below zero, and is never cut by depth)
         else if (FxHalf > 0.5 && softness == 0.0 && nearest < 0.25 && scene < viewDistance) discard;
         // glow pass without hardware depth: what lies behind the world neither glows nor dims (for the layer, the frame's depth cuts it)
-        if (FxGlowPass.x > 0.5 && !isTube && scene < viewDistance * 0.999 - 0.05) discard;
+        if (FxGlowPass.x > 0.5 && scene < viewDistance * 0.999 - 0.05) discard;
     }
     // right at the camera the square does not cut the screen with the near-plane edge: it melts from 0.3 m over 1.2 m (the veil's
     // own mesh lies at the eye on purpose: its matter starts there)

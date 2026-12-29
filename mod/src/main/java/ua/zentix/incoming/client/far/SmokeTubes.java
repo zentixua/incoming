@@ -52,7 +52,7 @@ public final class SmokeTubes {
     }
 
     /** Depth under which a tube's rim is left out: under a step of an 8-bit frame. */
-    static final double RIM = .003;
+    static final double RIM = .004;
     /** A piece no longer than this many times its distance from the eye lies on the screen as one square. */
     private static final double SPAN = 3;
     /** Most cuts in half of one piece. */
@@ -62,13 +62,37 @@ public final class SmokeTubes {
         for (int i = 0; i < CUT.length; i++) CUT[i] = new Node();
     }
 
-    /** Last frame's pieces, and the screens their squares cover. */
+    /** The frame's pieces, and the screens their squares cover. */
     static int pieces;
     static double fill;
+    /**
+     * Screens of tubes drawn with clumps and shades of their own (est.; a screen in the half-resolution target costs a quarter). Beyond it the pieces seen least
+     * are drawn plain ({@link #finish}): all their smoke at a fraction of the price. It takes the eye among dozens of trails, whose layers even each other out.
+     */
+    static final double FINE = 12;
+    /** From this share of {@link #FINE} on the clumps go, so none leaves at once. */
+    private static final double FADE = .8;
+    /** Each piece's screens and visible cover. */
+    private static float[] fills = new float[256], shown = new float[256];
+    private static long[] order = new long[256];
 
     static void begin() {
         pieces = 0;
         fill = 0;
+    }
+
+    /** After the frame's last piece: which are drawn plain ({@link #FINE}). */
+    static void finish(FxQuads out) {
+        if (fill <= FADE * FINE) return;
+        for (int k = 0; k < pieces; k++) order[k] = (long) Float.floatToIntBits(2 - shown[k]) << 32 | k;
+        java.util.Arrays.sort(order, 0, pieces);
+        double sum = 0;
+        for (int n = 0; n < pieces; n++) {
+            int k = (int) order[n];
+            sum += fills[k];
+            double x = Math.clamp((sum - FADE * FINE) / ((1 - FADE) * FINE), 0, 1);
+            if (x > 0) out.tubeDetail(k, (float) (1 - x * x * (3 - 2 * x)));
+        }
     }
 
     /**
@@ -146,7 +170,7 @@ public final class SmokeTubes {
         // its depth across the middle as it is seen: the more it lies along the ray, the more of its matter the ray meets
         double la = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), lb = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
         double cx = a.y * b.z - a.z * b.y, cy = a.z * b.x - a.x * b.z, cz = a.x * b.y - a.y * b.x, seen = Math.sqrt(cx * cx + cy * cy + cz * cz) / Math.max(Math.max(la, lb), 1e-6);
-        double k = edge(e * len / (Math.sqrt(2 * Math.PI) * sigma * Math.sqrt(seen * seen + 2 * Math.PI * sigma * sigma)));
+        double tau = e * len / (ROOT * sigma * Math.sqrt(seen * seen + 2 * Math.PI * sigma * sigma)), k = edge(tau);
         if (k <= 0) return;
         double ra = k * a.sigma, rb = k * b.sigma, r = Math.max(ra, rb);
         double mx = .5 * (a.x + b.x), my = .5 * (a.y + b.y), mz = .5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz), round = .5 * len + r;
@@ -163,7 +187,13 @@ public final class SmokeTubes {
         double[] q = CORNERS;
         double area = square(view, a, b, ra, rb, near, q);
         if (!(area > 0)) return;
-        pieces++;
+        if (pieces == fills.length) {
+            fills = java.util.Arrays.copyOf(fills, 2 * pieces);
+            shown = java.util.Arrays.copyOf(shown, 2 * pieces);
+            order = new long[2 * pieces];
+        }
+        fills[pieces] = (float) area;
+        shown[pieces++] = (float) -Math.expm1(-tau);
         fill += area;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
         // sorted by its middle, a short one by its far end: a flame at the end of its smoke stands before it

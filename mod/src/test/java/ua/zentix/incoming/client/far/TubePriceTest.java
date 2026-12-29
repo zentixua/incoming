@@ -20,6 +20,7 @@ class TubePriceTest {
                 raid.look(TrailRaid.EYE, new Vector3f(0.6f, 0.15f, 0.8f));
                 say("raid of 120 interceptors, 1-3 km", tube, round, raid, n -> {
                     raid.frame(horizon);
+                    SmokeTubes.finish(raid.quads);
                 });
                 raid.look(TrailRaid.EYE.add(1150, 12, 380), new Vector3f(0.5f, 0.5f, 0.2f));
                 say("the same, at a battery", tube, round, raid, n -> raid.frame(horizon));

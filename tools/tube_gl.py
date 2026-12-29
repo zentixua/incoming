@@ -141,16 +141,16 @@ FIELD = ("ivec2 g=ivec2(gl_FragCoord.xy);uint h=uint(g.x)*0x8da6b343u^uint(g.y)*
          "for(int k=0;k<3;k+=1){h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;at[k]=float(h>>8)/16777216.*512.;}")
 MORE = "uniform sampler3D NOISE;uniform float W,FOOT,T,R;"
 for width in (1.1, 3, 5.7, 40):
-    n = run(FIELD + "o=vec4(tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.)),0.,0.);", MORE, W=width, FOOT=0)
+    n = run(FIELD + "o=vec4(tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.)),0.);", MORE, W=width, FOOT=0)
     check(abs(n[..., 0].mean()) < .06 and abs(n[..., 0].std() - 1) < .1, f"noise of a trail {width} m wide: mean {n[..., 0].mean():.3f}, spread {n[..., 0].std():.3f}")
     # the slope it gives is that of its value
     step = width * .01
     m = run(FIELD + f"o=vec4(tubeNoise(NOISE,at+vec3({step},0.,0.),W,FOOT,0.,vec3(1.,0.,0.)).x-tubeNoise(NOISE,at-vec3({step},0.,0.),W,FOOT,0.,vec3(1.,0.,0.)).x);", MORE, W=width, FOOT=0)[..., 0] / (2 * step)
     alike = np.corrcoef(m.ravel(), n[..., 1].ravel())[0, 1]
     check(alike > .9, f"  and its slope goes with its value: {alike:.3f}")
-# the clumps move matter and make none
-for torn in (0, .1, .3, .6, 1):
-    for out2 in (0, 1, 2, 5):
-        c = run(FIELD + "o=vec4(tubeClump(T,tubeRough(R),tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.)).x));", MORE, W=4, FOOT=0, T=torn, R=out2)[..., 0]
-        check(abs(c.mean() - 1) < .08, f"torn {torn}, {out2} from the axis: clumps hold {c.mean():.3f} of the matter, {c.min():.2f} to {c.max():.1f}")
+# the clumps move matter and make none, seen close or as fine as a pixel
+CLUMP = "vec3 n=tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.));o=vec4(tubeClump(T,tubeRough(R)*n.z,n.x,n.z));"
+for torn, out2, foot in [(t, r, 0) for t in (0, .1, .3, .6, 1) for r in (0, 1, 2, 5)] + [(t, 2, f) for t in (0, .3, 1) for f in (.4, .8, 1.6, 4)]:
+    c = run(FIELD + CLUMP, MORE, W=4, FOOT=foot, T=torn, R=out2)[..., 0]
+    check(abs(c.mean() - 1) < .08, f"torn {torn}, {out2} from the axis, a pixel of {foot} m: clumps hold {c.mean():.3f} of the matter, {c.min():.2f} to {c.max():.1f}")
 raise SystemExit(1 if FAILED else 0)

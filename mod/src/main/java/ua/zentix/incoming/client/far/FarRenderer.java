@@ -71,6 +71,7 @@ public final class FarRenderer {
             FarBlasts.collect(view, SPRITES, lights);
             FarFlightView.collect(view, SPRITES, lights);
         }
+        SmokeTubes.finish(out);
         FarFlares.collect(view, SPRITES);
         // cloud billows, tube clusters and frame veils share one budget, after projectile trails
         SmokeRibbons.flush();
