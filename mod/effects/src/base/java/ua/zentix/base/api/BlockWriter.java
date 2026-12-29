@@ -114,6 +114,11 @@ public final class BlockWriter {
         List<BlockPos> asked = new ArrayList<>(portion.at);
         filter(asked);
         List<BlockPos> done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> write(portion, asked, done));
+        return tell(level, done);
+    }
+
+    private void write(Portion portion, List<BlockPos> asked, List<BlockPos> done) {
         for (int i = 0, k = 0; i < portion.at.size() && k < asked.size(); i++) {
             BlockPos p = portion.at.get(i);
             if (!p.equals(asked.get(k))) continue;
@@ -125,7 +130,6 @@ public final class BlockWriter {
                 done.add(p);
             }
         }
-        return tell(level, done);
     }
 
     /**

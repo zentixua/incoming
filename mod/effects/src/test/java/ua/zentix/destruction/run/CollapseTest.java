@@ -99,6 +99,27 @@ class CollapseTest {
         c.free();
     }
 
+    /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */
+    @Test
+    void aPostThatBurntBeforeItWasToldIsMissed() {
+        for (boolean seen : new boolean[]{false, true}) {
+            boolean[] burnt = new boolean[1];
+            Collapse c = new Collapse(post(new boolean[1]), 0, 0, 0, 48, 3000, 1);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, .8f);
+            c.step();
+            burnt[0] = true;
+            if (seen) c.refresh(post(burnt), (x, y, z, b) -> false);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, 0);
+            run("a slab whose post burnt, " + (seen ? "seen first" : "told first"), c);
+            assertTrue(c.count >= 200, c.count + " blocks came down");
+            c.free();
+        }
+    }
+
+    private static ua.zentix.destruction.law.Cells post(boolean[] burnt) {
+        return (x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || !burnt[0] && x == 4 && z == 4 && y < 14 ? Stuffs.BRICK : Stuff.AIR;
+    }
+
     /** A slab nine wide on one post, over flat ground. */
     private static Collapse slab() {
         return new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);

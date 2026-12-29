@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Stuff;
@@ -81,6 +82,75 @@ class JoinedTest {
         c.free();
     }
 
+    /** A deck that somebody hung in the air loses what is round the hole, not itself, however large it is. */
+    @Test
+    void aHoleInAFloatingDeckStaysAHole() {
+        for (int length : new int[]{40, 80, 180}) {
+            Town t = new Town().box(0, 60, 0, length, 61, 40, Stuffs.BRICK);
+            Collapse c = new Collapse(t, length * 3 / 4, 60, 20, 48, 3000, 1);
+            c.open();
+            for (int x = -1; x < 2; x++) for (int z = -1; z < 2; z++) for (int y = 60; y < 62; y++) c.remove(length * 3 / 4 + x, y, 20 + z, 0, 1, 0, false);
+            c.close();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            System.out.println("a floating deck looked at, " + length + " long: " + c.count + " blocks left it");
+            assertTrue(c.count < 700, c.count + " of a deck of " + length);
+            c.free();
+        }
+    }
+
+    /** Rubble weighs once: a floor that bore its heap bears it after another look, when the heap is a part of what stands. */
+    @Test
+    void aHeapWeighsOnceAfterASecondLook() {
+        for (int wide : new int[]{8, 10, 12}) {
+            Town t = new Town().house(0, 0, wide, wide, 5, Stuffs.BRICK, Stuffs.CONCRETE).box(1, 14, 1, wide - 2, 15, wide - 2, Stuffs.BRICK).box(wide / 2, 16, wide / 2, wide / 2, 16, 40, Stuffs.CONCRETE).box(wide / 2, 0, 40, wide / 2, 15, 40, Stuffs.CONCRETE);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int z = wide + 2; z < 40; z++) c.remove(wide / 2, 16, z, 0, 0, 0, true);
+            c.close();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            int fell = c.count;
+            c.again();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            System.out.println("a heap looked at twice, " + wide + " wide: " + fell + " blocks moved, then " + (c.count - fell));
+            assertEquals(fell, c.count, "nothing has changed");
+            c.free();
+        }
+    }
+
+    /** A tower cut at its foot on one side falls over to it, a window in what is left or not. */
+    @Test
+    void aWindowInTheFootDoesNotKeepATowerFromToppling() {
+        for (boolean window : new boolean[]{false, true}) {
+            Town t = new Town().house(0, 0, 10, 10, 30, Stuffs.CONCRETE, Stuffs.CONCRETE);
+            if (window) t.box(9, 3, 4, 9, 4, 5, Stuffs.GLASS);
+            int[] x = new int[400], y = x.clone(), z = x.clone();
+            int n = 0;
+            for (int i = 0; i < 5; i++) for (int k = 0; k < 10; k++) for (int j = 0; j < 4; j++) if (t.at(i, j, k).solid()) {
+                x[n] = i;
+                y[n] = j;
+                z[n++] = k;
+            }
+            Frame f = Frame.around(t, x, y, z, n, 48);
+            for (int i = 0; i < n; i++) f.remove(x[i], y[i], z[i]);
+            double tips = 0;
+            for (int k = 0; k < 400 && f.step(.05); k++) {
+                for (Frame.Loose l : f.loose) if (l.nodes().length > 500) tips = l.tipX();
+                f.loose.clear();
+            }
+            assertTrue(tips < -.5, (window ? "with" : "without") + " a window it goes " + tips);
+        }
+    }
+
+    /** What hangs beyond a look on many of its blocks is looked at once: blocks counted twice made the load of a whole city nonsense, and all of it fell. */
+    @Test
+    void whatHangsBeyondIsCountedOnce() {
+        Town t = new Town().box(-1, 0, 0, 0, 40, 20, Stuffs.MASONRY).box(1, 40, 0, 120, 40, 20, Stuffs.CONCRETE).box(120, 41, 0, 120, 44, 20, Stuffs.MASONRY);
+        Frame f = Frame.around(t, new int[]{0}, new int[]{40}, new int[]{0}, 1, 48);
+        Set<Long> seen = new HashSet<>();
+        for (int i = 0; i < f.n; i++) assertTrue(seen.add(Town.key(f.x[i], f.y[i], f.z[i])), "twice: " + f.x[i] + " " + f.y[i] + " " + f.z[i]);
+        assertTrue(f.at(120, 44, 20) >= 0, "to its far end");
+    }
+
     /** Land in the air is its own ground whatever is cut off it, a platform too, unless it hung on what went. */
     @Test
     void whatFloatedFloatsOn() {
@@ -97,48 +167,29 @@ class JoinedTest {
         c.free();
     }
 
-    /** Blocks of flats of {@code storeys} on one slab over one cellar, 14 wide every 24 blocks: their walls go down to its floor, posts bear the slab between them. */
-    private static Town quarter(int storeys, int n) {
-        Town t = new Town();
-        int far = 24 * n;
-        t.box(-6, -7, -6, far, -7, far, Stuffs.CONCRETE).box(-6, -6, -6, far, -2, far, Stuff.AIR).box(-6, -1, -6, far, -1, far, Stuffs.CONCRETE);
-        for (int x = -6; x <= far; x += 5) for (int z = -6; z <= far; z += 5) t.box(x, -6, z, x, -2, z, Stuffs.CONCRETE);
-        for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) for (int s = 0; s < storeys; s++) {
-            int x = 24 * i, z = 24 * k, y = 4 * s;
-            t.box(x, y, z, x + 13, y + 2, z + 13, Stuffs.BRICK).box(x + 1, y, z + 1, x + 6, y + 2, z + 12, Stuff.AIR).box(x + 8, y, z + 1, x + 12, y + 2, z + 12, Stuff.AIR);
-            t.box(x, y + 3, z, x + 13, y + 3, z + 13, Stuffs.CONCRETE);
-            // every third block of a cellar's wall is a way through
-            if (s == 0) for (int u = 0; u < 14; u++) for (int v = 0; v < 14; v++) if ((u % 13 == 0 || v % 13 == 0 || u == 7) && (u + v) % 3 != 1) t.box(x + u, -6, z + v, x + u, -2, z + v, Stuffs.CONCRETE);
-        }
-        return t;
-    }
-
-    /** A house undermined on a slab it shares with a quarter falls alone: no bond is judged by a load that is not worked out yet, however large what is joined. */
+    /** A tower undermined on a slab it shares with a quarter falls alone. */
     @Test
-    void aHouseOnACommonCellarFallsAlone() {
-        Town t = quarter(9, 4);
-        int x0 = 24, z0 = 24;
-        Set<Integer> cut = new HashSet<>();
-        int[] sx = new int[14 * 14 * 5], sy = sx.clone(), sz = sx.clone();
+    void aTowerOnACommonCellarFallsAlone() {
+        Town t = Buildings.quarter(9, 4, 30);
+        int from = 24, to = from + 14;
+        int[] x = new int[14 * 14 * 6], y = x.clone(), z = x.clone();
         int n = 0;
-        for (int x = x0; x < x0 + 14; x++) for (int z = z0; z < z0 + 14; z++) for (int y = -6; y < -1; y++) if (t.at(x, y, z).solid()) {
-            sx[n] = x;
-            sy[n] = y;
-            sz[n++] = z;
+        for (int i = from; i < to; i++) for (int k = from; k < to; k++) for (int j = -6; j < 0; j++) if (t.at(i, j, k).solid()) {
+            x[n] = i;
+            y[n] = j;
+            z[n++] = k;
         }
-        Frame f = Frame.around(t, sx, sy, sz, n, 48);
-        for (int i = 0; i < n; i++) f.remove(sx[i], sy[i], sz[i]);
+        Frame f = Frame.around(t, x, y, z, n, 48);
+        for (int i = 0; i < n; i++) f.remove(x[i], y[i], z[i]);
         int own = 0, others = 0;
-        for (int k = 0; k < 2000 && f.step(.05); k++) {
-            for (Frame.Loose l : f.loose) for (int i : l.nodes()) cut.add(i);
-            cut.addAll(f.crushed);
+        for (int k = 0; k < 4000 && f.step(.05, 700_000); k++) {
+            for (Frame.Loose l : f.loose) for (int i : l.nodes()) if (f.y[i] >= 0) if (f.x[i] >= from && f.x[i] < to && f.z[i] >= from && f.z[i] < to) own++;
+            else others++;
             f.loose.clear();
             f.crushed.clear();
         }
-        for (int i : cut) if (f.y[i] >= 0) if (f.x[i] >= x0 && f.x[i] < x0 + 14 && f.z[i] >= z0 && f.z[i] < z0 + 14) own++;
-        else others++;
-        System.out.printf("a house on a common cellar, %d blocks looked at: %d of it fall, %d of its neighbours%n", f.n, own, others);
-        assertTrue(own > 2500, own + " of the house fall");
+        System.out.printf("a tower on a common cellar, %d blocks looked at: %d of it fall, %d of its neighbours%n", f.n, own, others);
+        assertTrue(own > 11_000, own + " of the tower fall");
         assertEquals(0, others, "blocks of neighbours that nothing touched");
     }
 

@@ -76,6 +76,27 @@ class FallTest {
         assertTrue(letGo(t, none(t), 8, none, 0).isEmpty() && !letGo(t, none(t), 8, none, 3000).isEmpty());
     }
 
+    /**
+     * Bonds are judged by a load that is worked out: of one joined quarter 25 times the whole load was still missing when the count was cut short, and a house that nothing
+     * had touched lost half of itself by it.
+     */
+    @Test
+    void noBondIsJudgedByHalfALoad() {
+        Town t = Buildings.quarter(9, 4, 30);
+        Removals r = box(t, 26, -6, 26, 34, -1, 35);
+        for (int rounds : new int[]{0, 8}) {
+            Frame f = Frame.around(t, r.x, r.y, r.z, r.size, 48);
+            for (int i = 0; i < r.size; i++) f.remove(r.x[i], r.y[i], r.z[i]);
+            for (int looks = 0; looks < 3; ) {
+                if (rounds == 0) f.step(.05);
+                else f.step(.05, (long) rounds * f.n);
+                if (f.solving()) continue;
+                looks++;
+                assertTrue(f.unknown() <= 1e-4, "of the load of " + f.n + " blocks still missing: " + f.unknown());
+            }
+        }
+    }
+
     /** A server that stops in the middle of a load leaves nothing overloaded standing. */
     @Tag("manual")
     @Test
