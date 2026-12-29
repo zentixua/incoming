@@ -135,6 +135,35 @@ public final class LifecycleGameTests {
     }
 
     /**
+     * Binoculars in the Nether that meet nothing within range (a long hall, a small {@code aim_range}) mark nothing: the place under the
+     * end of the look was the bedrock roof, the heightmap's highest block. One who stands on the roof still marks it.
+     */
+    @GameTest(template = "range", timeoutTicks = 400, batch = "picker_nether", manualOnly = true)
+    public static void theNethersRoofIsNotWhatIsLookedAt(GameTestHelper h) {
+        ServerLevel nether = h.getLevel().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        h.assertTrue(nether != null, "test requires the Nether");
+        ChunkPos at = new ChunkPos(h.absolutePos(RANGE_CENTER));
+        nether.setChunkForced(at.x, at.z, true);
+        StrikeGameTests.afterTest(h, () -> nether.setChunkForced(at.x, at.z, false));
+        BlockPos from = at.getBlockAt(2, 60, 8);
+        ArmorStand viewer = new ArmorStand(nether, from.getX(), from.getY(), from.getZ());
+        Vec3 eye = Vec3.atCenterOf(from), look = new Vec3(1, 0, 0);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(Terrain.ready(nether, from), "the chunk is not ready"))
+                .thenExecute(() -> {
+                    for (int x = 0; x < 12; x++) nether.setBlockAndUpdate(from.east(x), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    TargetPicker.Pick hall = TargetPicker.pick(nether, viewer, eye, look, 9);
+                    h.assertTrue(hall == null, "marked with nothing met: " + hall);
+                    TargetPicker.Pick wall = TargetPicker.pick(nether, viewer, eye, look.reverse(), 9);
+                    // the hall's end behind the viewer, whatever stands there
+                    h.assertTrue(wall == null || wall.kind() != TargetPicker.Kind.SURFACE, "marked the roof: " + wall);
+                    TargetPicker.Pick roof = TargetPicker.pick(nether, viewer, eye.add(0, 100, 0), look, 9);
+                    h.assertTrue(roof != null && roof.kind() == TargetPicker.Kind.SURFACE && roof.point().y > 120, "from above the roof: " + roof);
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The projectile in the world holds the ticket of its chunk and the chunk in front; unloading together with the chunk ({@code setRemoved},
      *  without {@code remove}) should release them - otherwise the chunks would hang loaded until the restart.
      */
