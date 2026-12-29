@@ -66,9 +66,19 @@ public final class RuinWorkers {
      * (3 ms each) in a tick, so four of them left the threads idle for most of it behind a city's front.
      */
     private static final int SEEN_QUEUE_PER_THREAD = 16;
+    /**
+     * Same for {@link Priority#FLASH}: a flash layer is about a millisecond's work on snapshots its neighbours share, and tasks enter only once a tick, so the bound
+     * is a whole view. With 64 a pool of one thread held the view up for ten ticks.
+     */
+    private static final int FLASH_QUEUE_PER_THREAD = 512;
 
     /** Pool queue priorities: earlier means more important. */
     public enum Priority {
+        /**
+         * Flash layers of chunks players see, in the first ticks of a burst ({@link FlashScorch}): due under the white of the flash, before any ruin. As {@link #SEEN} they waited behind the
+         * ruin plans of the same burst (15 kt at 740 m on 4 cores: 99 of 628 layers made it, the first on tick 5).
+         */
+        FLASH,
         /** Player-visible chunk ruins (ruin queue): background plan and disk parsing of window neighbors. */
         SEEN,
         /** Other queued ruins and prebuilt ruins for in-memory chunks. */
@@ -149,29 +159,37 @@ public final class RuinWorkers {
         return Math.max(2, active * QUEUE_PER_THREAD);
     }
 
-    /** Tasks of {@code priority} and higher held in the pool at once. */
+    /** Tasks of {@code priority} and higher ({@link #inFlight(Priority)}) held in the pool at once. */
     private static int capacity(Priority priority) {
         int n = capacity();
-        return priority == Priority.SEEN ? n / QUEUE_PER_THREAD * SEEN_QUEUE_PER_THREAD : n;
+        return switch (priority) {
+            case FLASH -> n / QUEUE_PER_THREAD * FLASH_QUEUE_PER_THREAD + n % QUEUE_PER_THREAD;
+            case SEEN -> n / QUEUE_PER_THREAD * SEEN_QUEUE_PER_THREAD;
+            default -> n;
+        };
     }
 
     /**
-     * Whether another {@code priority} task admitted: pool tasks at its priority and higher below its {@link #capacity(Priority)}.
+     * Whether another {@code priority} task admitted: pool tasks at its priority and higher ({@link #inFlight(Priority)}) below its {@link #capacity(Priority)}.
      * Lower priorities excluded from count: queue puts this task before them.
      */
     public static boolean admit(Priority priority) {
         return inFlight(priority) < capacity(priority);
     }
 
-    /** Pool tasks at {@code priority} and higher (running/queued). */
+    /**
+     * Pool tasks at {@code priority} and higher (running/queued). Flash layers count only for themselves: they are gone within a tick or two, and counted with the
+     * ruins they would stop every ruin plan of a burst meanwhile.
+     */
     static int inFlight(Priority priority) {
         AtomicIntegerArray counts = IN_FLIGHT;
+        if (priority == Priority.FLASH) return counts.get(0);
         int n = 0;
-        for (int i = 0; i <= priority.ordinal(); i++) n += counts.get(i);
+        for (int i = 1; i <= priority.ordinal(); i++) n += counts.get(i);
         return n;
     }
 
-    /** Total pool tasks (running/queued). */
+    /** Pool tasks of all priorities but flash layers (running/queued). */
     static int inFlight() {
         return inFlight(Priority.FAR);
     }
@@ -197,7 +215,7 @@ public final class RuinWorkers {
      */
     public static boolean awaitForTest(Priority priority, long millis) {
         long until = System.nanoTime() + millis * 1_000_000L;
-        while (inFlight(priority) > 0) {
+        while (inFlight(Priority.FLASH) + (priority == Priority.FLASH ? 0 : inFlight(priority)) > 0) {
             if (System.nanoTime() > until) return false;
             java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
         }
@@ -277,6 +295,14 @@ public final class RuinWorkers {
             return null;
         }
         return moved;
+    }
+
+    /** Does a task of the pool that still waits for a thread, on this one; false: it runs, is done, or is not the pool's. */
+    static boolean help(Future<?> future) {
+        // out of the queue first: a thread may be taking it at this moment
+        if (!(future instanceof Task<?> t) || t.started || t.isDone() || t.owner != null && !t.owner.remove(t)) return false;
+        t.run();
+        return true;
     }
 
     /** Pool task already started (or not a pool task): background-plan deadline measured from work start. */
