@@ -60,23 +60,22 @@ The engine is a product of its own inside this repository; Incoming is its first
 - An event ages by the air's clock (`BlastTime`), or by its own (`Event.clock`: a detonation's motion age M). Nuclear fires burn by the strike
   clock S but give their smoke per second of M (`Event.emitting`, `Release.of(…, real)`): released by S alone, a fast day floods the sky. A step is solved up to 0.05 s before its time, and a clock like S
   knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
-  up to which its matter was given: a clock that waits or a stalled game neither loses nor repeats matter. A wave is steered to the
+  up to which its matter was given: nothing is lost or given twice. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
-- Smoke is as old as the clock says at any frame rate: a late step is as long as the time it owes (`Matter.longer`). A tenth of a second all the same made 37 s of smoke of 109 at 15 frames a second. Held by `PairsTest`.
-- Time is never made up in sight. A client that draws nothing (hidden window; one frame a second without the focus) still ticks and its clock goes on, so the matter goes on in its ticks (`Matter.Hidden`, `MatterDraw.unseen`), `AWAY` ahead of them. Where no tick ran either (a thread that stood
-  still, `ClientStall`; a counted jump) the gap is crossed at once in `strides`: as many long steps for any length, over cells as wide as the wind needs, the last ones short; the laws are the steps' own, so a law of the matter must hold for a step of any length. Farther than those steps can carry matter (`Matter.parts`) all begins anew (`again`). Check: `run.sh gap`; in the game `hide on`, `wait`, `hide off` in the sandbox.
+- Smoke is as old as the clock says at any frame rate (`PairsTest`): a late step is as long as the time it owes (`Matter.longer`). Time is never made up in sight: where a client only ticks the matter goes on in its ticks (`Matter.Hidden`; whoever draws says `Matter.drawn`). A leap of the
+  clock (`ClientStall`, a counted jump) is crossed at once in `strides`, a few long steps, so every law must hold for a step of any length; past their reach (`Matter.parts`) all begins anew. Checks: `run.sh gap`; sandbox `hide on`.
 - What is known to come is prepared by the same works that prepare every step, never in a state of its own that asks for an empty sky: a step (with no matter in the air, a tick) goes through what the
-  events of `Matter.expect(events, in)` give in their first half second, makes the bricks not there yet and keeps the rest (`MatterEngine.look`, `LOOKS` ms). So there is nothing to cancel or to take over: another place or another
-  burst is asked for from the next step on, and what is asked for no more goes as any empty brick does. The cells grow for it as they would for the burst, before the flash instead of after it. While steps go on a brick costs the card
+  events of `Matter.expect(events, in)` give in their first half second, makes the bricks not there yet and keeps the rest (`MatterEngine.look`, `LOOKS` ms). Another place or
+  burst is asked for from the next step on; what is asked for no more goes as any empty brick does. The cells grow for it before the flash. While steps go on a brick costs the card
   in each, so it begins as long before as the work takes, measured (`leads`). A burst nobody knew of does it all in its own steps. Check: `run.sh foretold`.
-- `Matter.again` starts anew at the present ages: a counted jump so long that the wind has taken all out of sight (`CountedJump` → `MatterGame.jump`, `Matter.parts`). There and after Effects OFF live detonations are read
+- `Matter.again` starts anew at the present ages: a counted jump past that reach (`CountedJump` → `MatterGame.jump`). There and after Effects OFF live detonations are read
   again from `ClientNuclear`; a wave past its end comes back as `GroundWave.left`.
 - A joiner's past (`Matter.PAST`: of 600 s at most, no older cloud comes back) runs unseen, then is shown at once, or fades in where it took 3 s or longer (`atOnce`) or where something of its user's stands in for it (`Event.relieves`, asked by `Event.seen`: the nuclear ball, `NukeBall.left`; with no ball left the loading screen waits up to 3 s, `Arrival`; check: `mp_scenario.sh burst <s>`). Where that is looked for and nothing stands there, a past of over 1 s is shown as it goes (`opens`). It begins again only for an event that should have given matter before it (`missed`), never by an event's age alone: walls that a great burst breaks later go by its clock. While a cloud is young (`Matter.YOUNG`) in the steps and cells of a live client, for a rise on
   cells of 2 m ends 18 % higher; the rest on coarse cells. These frames do not count for the size of the cells (`MatterCost`). One young strike makes the
-  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`), for at 250 ms `GpuWatch` coarsens the matter for the session: a card that cannot catch up gets the coarse past,
-  and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height itself depends on the eye's distance (300 m against 90: 6 % at 15 s); its first matter waits up to `PATIENCE` for the chunks round the eye.
+  whole step fine. Fine steps go on only while they run `PACE` times faster than the clock (`keepsUp`), and its frames take as many steps as fit in `FULL` ms of the card (`steps`) (at 250 ms `GpuWatch` coarsens the matter for the session): a card that cannot catch up gets the coarse past,
+  and one that is `hopeless` even so lets it go and gives only what is left of the events. The live height depends on the eye's distance (300 m against 90: 6 % at 15 s); the first matter waits up to `PATIENCE` for the chunks.
 - Every random choice comes from the event's seed: clients agree without messages.
 
 ## Ground
@@ -132,7 +131,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
   while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
   An unseen past has no clock: it would never catch up; frames over 0.05 s take whole steps, two due as one, prepared by a clock too (`through`). `behind=` in the log: how far it lags, s; over 0.1 for long: too much work.
-  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower than later:
+  Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower:
   it belongs into `MatterWarm`, steps of a small unseen engine after joining.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, without a world (`MatterWarm.NOWHERE`: from the menu on, and on in the world until all have run), and the first
   event waits for the rest (`MatterWarm.waits`: then 25 ms of each frame are its own), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
