@@ -98,6 +98,16 @@ def main():
 
     behind = zone(program, eye, proj, view, ground, bare, np.full_like(ground, 2))
     check(np.abs(behind - plain).max() < .05, "through a window before the eye the zone is the same")
+    roofed = bare.copy()
+    roofed[MAP // 2 + 60:MAP // 2 + 80, MAP // 2 - 10:MAP // 2 + 10] = 112
+    inside = np.array([0, 110, 70.])
+    p2, v2 = look(inside, (0, 0, 0), fov)
+    open_, _ = seen(inside, v2, p2, [])
+    through = zone(program, inside, p2, v2, open_, roofed, np.full_like(open_, 2))
+    check(np.abs(through - zone(program, inside, p2, v2, open_, bare)).max() < .05, "and from a house that stands on the map itself")
+    leaf = [((-2, 100, 60), (2, 104, 64))]
+    crown, _ = seen(inside, v2, p2, leaf)
+    check((np.abs(zone(program, inside, p2, v2, crown, bare) - zone(program, inside, p2, v2, open_, bare)).max(-1) < .05).mean() > .999, "a crown right before the eye keeps the edge")
 
     built = bare.copy()
     built[MAP // 2 - 8:MAP // 2 + 6, MAP // 2 - 12:MAP // 2 + 2] = 14

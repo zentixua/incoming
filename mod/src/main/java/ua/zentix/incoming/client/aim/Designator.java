@@ -74,6 +74,9 @@ public final class Designator {
     /** What stands in loaded chunks within this, blocks, is looked at block by block even where {@code aim_range} is less: a wall out of reach is no far ground. */
     private static final double NEAR = 400;
 
+    /** Step along the look by which {@link #loadedUntil} finds the border of the loaded chunks, blocks. */
+    private static final double BORDER_STEP = 8;
+
     private Designator() {}
 
     /** Block-accurate sight range (blocks, entities, craft): the world's {@code aim_range}, by which the server checks the same order. Farther ground: {@link #far}. */
@@ -154,18 +157,29 @@ public final class Designator {
     private static TargetPicker.Pick farSeen(ClientLevel level, Vec3 eye, Vec3 look) {
         SightPass.Seen seen = SightPass.seen();
         if (seen == null || !seen.farLand()) return far(level, eye, look);
-        if (level.dimensionType().hasCeiling() || !farSeen(seen.point(), eye, loadedUntil(level, eye, look), farthest(level))) return null;
+        Vec3 at = level.dimensionType().hasCeiling() ? null : farSeen(seen, eye, loadedUntil(level, eye, look), farthest(level));
+        if (at == null) return null;
         // a hair past the face, into the column it belongs to
-        Vec3 in = seen.point().add(look.scale(0.05));
+        Vec3 in = at.add(look.scale(0.05));
         int x = Mth.floor(in.x), z = Mth.floor(in.z);
-        return site(x, surface(level, x, z).orElse(Mth.ceil(seen.point().y - 0.05)), z);
+        OptionalInt top = surface(level, x, z);
+        return cloud(at.y, top, level.effects().getCloudHeight(), level.getMaxBuildHeight()) ? null : site(x, top.orElse(Mth.ceil(at.y - 0.05)), z);
     }
 
-    /** What is seen is land beyond the blocks already looked at ({@code from}), and no farther than the sight reaches. */
-    static boolean farSeen(@Nullable Vec3 point, Vec3 eye, double from, double to) {
-        if (point == null) return false;
-        double d = point.distanceTo(eye);
-        return d > from - 1 && d <= to;
+    /** Land seen beyond the blocks already looked at ({@code from}) and no farther than the sight reaches ({@code to}): the water's top, not its bed, but not the pane before the eye. */
+    @Nullable
+    static Vec3 farSeen(SightPass.Seen seen, Vec3 eye, double from, double to) {
+        // the border of the loaded chunks lies up to a step before the first place found past it
+        double near = from - BORDER_STEP - 1;
+        Vec3 at = seen.surface() != null && seen.surface().distanceTo(eye) > near ? seen.surface() : seen.land();
+        if (at == null) return null;
+        double d = at.distanceTo(eye);
+        return d > near && d <= to ? at : null;
+    }
+
+    /** The far land's mod draws clouds into its picture too: what stands over the world, or over the clouds' height with no land known up there. */
+    static boolean cloud(double y, OptionalInt top, float clouds, int world) {
+        return y >= world || y > clouds - 2 && (top.isEmpty() || y > top.getAsInt() + 8);
     }
 
     /** How far ground is made out in this weather, within the server's {@code map_range}. */
@@ -193,7 +207,7 @@ public final class Designator {
     /** Distance along the look ray covered by the block-accurate pick: up to {@link #range}, {@link #NEAR} at least, or the first unloaded chunk. */
     private static double loadedUntil(ClientLevel level, Vec3 eye, Vec3 look) {
         double range = Math.max(range(), NEAR);
-        for (double s = 0; s < range; s += 8) {
+        for (double s = 0; s < range; s += BORDER_STEP) {
             if (level.getChunkSource().getChunk(Mth.floor(eye.x + look.x * s) >> 4, Mth.floor(eye.z + look.z * s) >> 4, false) == null) return s;
         }
         return range;

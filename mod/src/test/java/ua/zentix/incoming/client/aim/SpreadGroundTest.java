@@ -88,4 +88,18 @@ class SpreadGroundTest {
         assertTrue(g.read(8, 8, 1, 300, ALL, land));
         assertEquals(70, g.at(8, 8));
     }
+
+    /** With time for one chunk a call the outermost still have their turn: far tops are known late, and the zone's edge is there. */
+    @Test
+    void theFarChunksAreReadAgainToo() {
+        SpreadGround g = new SpreadGround();
+        int[] top = {SpreadGround.UNKNOWN};
+        SpreadGround.Source land = of((x, z) -> top[0]);
+        g.read(8, 8, 150, 100, ALL, land);
+        assertTrue(g.complete());
+        top[0] = 64;
+        int side = g.side() / 16;
+        for (int n = 0; n < side * side; n++) g.read(8, 8, 150, 130 + n / 3, 0, land);
+        for (int z = 0; z < side; z++) for (int x = 0; x < side; x++) assertEquals(64, g.at((g.fromX() + x) * 16, (g.fromZ() + z) * 16), x + " " + z);
+    }
 }

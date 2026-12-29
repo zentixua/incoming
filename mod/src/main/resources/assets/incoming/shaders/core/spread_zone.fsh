@@ -24,8 +24,9 @@ uniform vec4 Edge;
 out vec4 fragColor;
 
 const float OUTSIDE = -1.0e6;
-// a surface this far over the firm top still is it: depth is that inexact, blocks
-const float LIES = 0.3;
+const float UNKNOWN = -32000.0;
+// a surface this far over the firm top still is it, blocks. Little: a ray that starts just over the top meets it at once, and a step here would show in grass
+const float LIES = 0.02;
 // into the next column past its border, blocks along the axis
 const float OVER = 1.0e-3;
 
@@ -48,6 +49,13 @@ vec3 ray(ivec2 px, ivec2 size, out vec3 o, out float start) {
     return (InvView * vec4(n + (f - n) / (n.z - f.z), 1.0)).xyz - o;
 }
 
+// how far along the view's axis the place lies that zone() found last, blocks
+float found = 0.0;
+
+bool offMap(vec3 at) {
+    return Ground.w < 1.0 || at.x < 0.0 || at.z < 0.0 || at.x >= Ground.w || at.z >= Ground.w;
+}
+
 // how far inside the edge the place seen at a pixel lies, blocks; OUTSIDE: no land there
 float zone(ivec2 px, ivec2 size) {
     vec2 seen = texelFetch(Sampler0, px, 0).rg;
@@ -57,19 +65,23 @@ float zone(ivec2 px, ivec2 size) {
     // from the map's corner, blocks; heights of the world
     vec3 from = vec3(o.x - Ground.x, o.y + Ground.y, o.z - Ground.z);
     vec3 at = from + way * (seen.g - start);
-    bool off = Ground.w < 1.0 || at.x < 0.0 || at.z < 0.0 || at.x >= Ground.w || at.z >= Ground.w;
-    if (off && seen.r > seen.g) {
-        // a window or a cloud before the land: what is behind it counts
-        at = from + way * (seen.r - start);
+    bool off = offMap(at);
+    float top = UNKNOWN;
+    if (!off) top = firm(at.xz);
+    if (seen.r > seen.g && (off || at.y < top - 1.3)) {
+        // a window, or a cloud before the land: what is behind it counts. Water is the top of its column
         seen.g = seen.r;
-        off = Ground.w < 1.0 || at.x < 0.0 || at.z < 0.0 || at.x >= Ground.w || at.z >= Ground.w;
+        at = from + way * (seen.g - start);
+        off = offMap(at);
+        top = UNKNOWN;
+        if (!off) top = firm(at.xz);
     }
+    found = seen.g;
     if (seen.g > 1.0e8) return OUTSIDE;
     vec2 middle = Zone.xy - Ground.xz;
     float own = Zone.z - length(at.xz - middle);
     if (off) return own;
-    float top = firm(at.xz);
-    if (top < -32000.0) {
+    if (top <= UNKNOWN) {
         // clouds that the far land's mod draws lie over the zone too
         if (at.y > Clouds) return OUTSIDE;
         return own;
@@ -95,11 +107,12 @@ float zone(ivec2 px, ivec2 size) {
             }
         } else {
             float h = firm(cell);
-            if (h < -32000.0) return own;
+            if (h <= UNKNOWN) return own;
             if (low <= h) {
                 // from above onto the top, or into its side
                 float down = 0.0;
                 if (q.y > h) down = (h - q.y) / way.y;
+                found = seen.g + s + down;
                 return Zone.z - length(at.xz + way.xz * (s + down) - middle);
             }
             s += go + OVER;
@@ -122,6 +135,7 @@ void main() {
     ivec2 px = ivec2(gl_FragCoord.xy);
     float here = zone(px, size);
     if (here <= OUTSIDE) discard;
+    float along = found;
     // light all over, stronger towards the edge: what is aimed at stays clear
     float near = 1.0 - clamp(here / max(0.4 * Zone.z, 1.0), 0.0, 1.0);
     float tint = 0.0;
@@ -133,7 +147,7 @@ void main() {
     vec3 way = ray(px, size, o, start);
     vec3 beside = ray(px + ivec2(1, 0), size, o, start);
     // the most a pixel is on the ground, with room for a wall seen along itself: farther from the edge there is nothing of it
-    float foot = min(texelFetch(Sampler0, px, 0).r, 1.0e8) * length(beside - way) / max(abs(way.y) / length(way), 0.002);
+    float foot = along * length(beside - way) / max(abs(way.y) / length(way), 0.002);
     ivec2 last = size - 1;
     if (abs(here) < 4.0 * (2.2 * Zone.w + 1.0) * foot) {
         float dx = change(here, zone(clamp(px + ivec2(1, 0), ivec2(0), last), size), zone(clamp(px - ivec2(1, 0), ivec2(0), last), size));

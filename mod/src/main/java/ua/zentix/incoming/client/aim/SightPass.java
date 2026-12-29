@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL15C;
@@ -21,15 +22,27 @@ import java.nio.ByteBuffer;
  * hill they do not know. One pixel, asked each frame and read when the card has it, some frames later; the frame never waits.
  */
 public final class SightPass {
-    /** The place seen in a frame; {@code point} null: the sky. */
-    record Seen(@Nullable Vec3 point, boolean farLand) {}
+    /**
+     * The places seen in a frame, null for the sky: {@code surface} the nearest, water or glass; {@code land} behind what is seen through.
+     *
+     * @param farLand a mod drew land past the loaded chunks
+     */
+    record Seen(@Nullable Vec3 land, @Nullable Vec3 surface, boolean farLand) {}
+
+    /** A pixel's ray: {@code way} is a block of the view's axis long. */
+    record Ray(Vec3 from, Vec3 way) {
+        /** The place {@code along} blocks of the view's axis away; past a million it is the sky ({@code SceneDepth}). */
+        @Nullable
+        Vec3 at(float along) {
+            return along > 0 && along < 1e6f ? from.add(way.scale(along)) : null;
+        }
+    }
 
     private static final int SLOTS = 3;
     private static final long[] FENCE = new long[SLOTS];
     private static final int[] BUFFER = new int[SLOTS];
-    private static final Vec3[] FROM = new Vec3[SLOTS], WAY = new Vec3[SLOTS];
+    private static final Ray[] RAY = new Ray[SLOTS];
     private static final boolean[] FAR = new boolean[SLOTS];
-    private static final Matrix4f RAY = new Matrix4f();
     private static int from, next;
     @Nullable
     private static Seen seen;
@@ -55,6 +68,11 @@ public final class SightPass {
         SpreadZone.draw(e, scene);
     }
 
+    /** Before the first strike and the first raised sight ({@code FxLayer}'s warm-up). */
+    public static void rehearse(RenderLevelStageEvent e, int scene) {
+        SpreadZone.rehearse(e, scene);
+    }
+
     /** The sight is down, or the world is left. */
     static void close() {
         for (int i = 0; i < SLOTS; i++) {
@@ -68,16 +86,7 @@ public final class SightPass {
     private static void ask(RenderLevelStageEvent e, int scene, int width, int height) {
         if (FENCE[next] != 0) return;
         int x = width / 2, y = height / 2;
-        // the pixel's ray from the camera: a point at the near plane and one farther on, a block along the view's axis from it
-        RAY.set(e.getProjectionMatrix()).invert();
-        Vector3f near = RAY.transformProject(new Vector3f((x + 0.5f) / width * 2 - 1, (y + 0.5f) / height * 2 - 1, -1)),
-                far = RAY.transformProject(new Vector3f((x + 0.5f) / width * 2 - 1, (y + 0.5f) / height * 2 - 1, 1));
-        Vector3f way = new Vector3f(far).sub(near).div(near.z - far.z), start = new Vector3f(near).fma(near.z, way);
-        RAY.set(e.getModelViewMatrix()).invert();
-        RAY.transformPosition(start);
-        RAY.transformDirection(way);
-        FROM[next] = e.getCamera().getPosition().add(start.x, start.y, start.z);
-        WAY[next] = new Vec3(way.x, way.y, way.z);
+        RAY[next] = ray(e.getProjectionMatrix(), e.getModelViewMatrix(), e.getCamera().getPosition(), (x + 0.5f) / width * 2 - 1, (y + 0.5f) / height * 2 - 1);
         FAR[next] = SceneDepth.lod();
         int read = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING), draw = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING);
         int pack = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
@@ -85,7 +94,7 @@ public final class SightPass {
         if (BUFFER[next] == 0) {
             BUFFER[next] = GL15C.glGenBuffers();
             GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[next]);
-            GL15C.glBufferData(GL21C.GL_PIXEL_PACK_BUFFER, 4, GL15C.GL_STREAM_READ);
+            GL15C.glBufferData(GL21C.GL_PIXEL_PACK_BUFFER, 8, GL15C.GL_STREAM_READ);
         }
         GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, from);
         GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, scene, 0);
@@ -95,7 +104,7 @@ public final class SightPass {
             kept[i] = GL11C.glGetInteger(packing[i]);
             GL11C.glPixelStorei(packing[i], 0);
         }
-        GL11C.glReadPixels(x, y, 1, 1, GL11C.GL_RED, GL11C.GL_FLOAT, 0);
+        GL11C.glReadPixels(x, y, 1, 1, GL30C.GL_RG, GL11C.GL_FLOAT, 0);
         for (int i = 0; i < 3; i++) GL11C.glPixelStorei(packing[i], kept[i]);
         FENCE[next] = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         // held here, the picture would outlive a change of the window's size
@@ -116,17 +125,23 @@ public final class SightPass {
             FENCE[i] = 0;
             int pack = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
             GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[i]);
-            ByteBuffer b = GL30C.glMapBufferRange(GL21C.GL_PIXEL_PACK_BUFFER, 0, 4, GL30C.GL_MAP_READ_BIT);
+            ByteBuffer b = GL30C.glMapBufferRange(GL21C.GL_PIXEL_PACK_BUFFER, 0, 8, GL30C.GL_MAP_READ_BIT);
             if (b != null) {
-                seen = place(FROM[i], WAY[i], b.getFloat(0), FAR[i]);
+                seen = new Seen(RAY[i].at(b.getFloat(0)), RAY[i].at(b.getFloat(4)), FAR[i]);
                 GL15C.glUnmapBuffer(GL21C.GL_PIXEL_PACK_BUFFER);
             }
             GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, pack);
         }
     }
 
-    /** Along {@code way}, a block of the view's axis long, {@code along} blocks from {@code from}; past a million it is the sky ({@code SceneDepth}). */
-    static Seen place(Vec3 from, Vec3 way, float along, boolean farLand) {
-        return new Seen(along > 0 && along < 1e6f ? from.add(way.scale(along)) : null, farLand);
+    /** The ray of the place ({@code x}, {@code y}) of the screen, -1..1, by the frame's matrices. */
+    static Ray ray(Matrix4fc projection, Matrix4fc view, Vec3 camera, float x, float y) {
+        Matrix4f m = new Matrix4f(projection).invert();
+        Vector3f near = m.transformProject(new Vector3f(x, y, -1)), far = m.transformProject(new Vector3f(x, y, 1));
+        Vector3f way = new Vector3f(far).sub(near).div(near.z - far.z), start = new Vector3f(way).mul(near.z).add(near);
+        m.set(view).invert();
+        m.transformPosition(start);
+        m.transformDirection(way);
+        return new Ray(camera.add(start.x, start.y, start.z), new Vec3(way.x, way.y, way.z));
     }
 }

@@ -77,7 +77,7 @@ public final class FxLayer {
      */
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, PASSES = 7;
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -355,6 +355,7 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             // the sight's zone lies on the land too
+            if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
             if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.WATER);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)

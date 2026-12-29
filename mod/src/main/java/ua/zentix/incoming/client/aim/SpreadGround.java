@@ -45,7 +45,8 @@ final class SpreadGround {
     private final short[] fresh = new short[256];
     private final int[] pad = new int[20 * 20], low = new int[20 * 20], work = new int[20 * 20];
     private int cx, cz, reach = -1;
-    private boolean changed;
+    private int again;
+    private boolean changed, complete;
 
     /** Chunk where the map starts, and its side in blocks. */
     int fromX() {
@@ -73,19 +74,34 @@ final class SpreadGround {
         reach = r;
         if (tiles.size() > KEPT) tiles.keySet().removeIf((long k) -> Math.max(Math.abs(ChunkPos.getX(k) - cx), Math.abs(ChunkPos.getZ(k) - cz)) > reach + 1);
         long start = System.nanoTime();
-        // first what was never read, then for a quarter of the time what is old
-        for (int pass = 0; pass < 2; pass++)
-            for (int ring = 0; ring <= reach; ring++)
-                for (int dz = -ring; dz <= ring; dz++)
-                    for (int dx = -ring; dx <= ring; dx += Math.abs(dz) == ring ? 1 : Math.max(1, 2 * ring)) {
-                        long key = ChunkPos.asLong(cx + dx, cz + dz);
-                        Tile t = tiles.get(key);
-                        if (pass == 0 ? t != null : Math.abs(now - t.read) <= FRESH) continue;
-                        if (t == null) tiles.put(key, t = new Tile());
-                        tile(t, cx + dx, cz + dz, now, source);
-                        if (System.nanoTime() - start >= (pass == 0 ? nanos : nanos / 4)) return changed;
-                    }
+        complete = false;
+        for (int ring = 0; ring <= reach; ring++)
+            for (int dz = -ring; dz <= ring; dz++)
+                for (int dx = -ring; dx <= ring; dx += Math.abs(dz) == ring ? 1 : Math.max(1, 2 * ring)) {
+                    long key = ChunkPos.asLong(cx + dx, cz + dz);
+                    if (tiles.containsKey(key)) continue;
+                    Tile t = new Tile();
+                    tiles.put(key, t);
+                    tile(t, cx + dx, cz + dz, now, source);
+                    if (System.nanoTime() - start >= nanos) return changed;
+                }
+        complete = true;
+        // what is old, for a quarter of the time: on from where the last call stopped, or the far ones would never have their turn
+        int wide = 2 * reach + 1;
+        for (int n = 0; n < wide * wide; n++) {
+            again = (again + 1) % (wide * wide);
+            int tx = cx - reach + again % wide, tz = cz - reach + again / wide;
+            Tile t = tiles.get(ChunkPos.asLong(tx, tz));
+            if (Math.abs(now - t.read) <= FRESH) continue;
+            tile(t, tx, tz, now, source);
+            if (System.nanoTime() - start >= nanos / 4) break;
+        }
         return changed;
+    }
+
+    /** Every chunk of the map has been read once. */
+    boolean complete() {
+        return complete;
     }
 
     private void tile(Tile t, int x, int z, long now, Source source) {
