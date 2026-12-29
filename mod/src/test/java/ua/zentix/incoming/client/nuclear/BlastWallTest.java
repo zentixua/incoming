@@ -26,7 +26,7 @@ class BlastWallTest {
      */
     @Test
     void headRidesTheFront() {
-        BlastWall w = new BlastWall(GROUND, false);
+        BlastWall w = new BlastWall(GROUND);
         double scale = 20 * GROUND.scale(), firstEnd = GROUND.arrivalTicks(0) / scale + column(0).positive();
         int ends = 0, inBall = 0;
         for (double t = 0.05; t <= 20; t += 0.05) {
@@ -105,7 +105,7 @@ class BlastWallTest {
         for (double[] b : bursts) {
             double yield = b[0], hob = b[1];
             Detonation d = new Detonation(1, new Vec3(0, 64 + hob * b[2], 0), 64, yield, hob == 0, 0, 0, 0, 20_000, 7, (float) b[2], false, 1);
-            BlastWall w = new BlastWall(d, false);
+            BlastWall w = new BlastWall(d);
             String burst = yield + " kt on " + hob + " m, scale " + b[2] + ", ";
             double[] tops = new double[111];
             boolean[] ball = new boolean[tops.length];
@@ -173,7 +173,7 @@ class BlastWallTest {
      */
     @Test
     void noHeadInTheFireball() {
-        BlastWall w = new BlastWall(GROUND, false);
+        BlastWall w = new BlastWall(GROUND);
         float[] s = new float[BlastWall.SLOT];
         int checked = 0;
         for (double t = 0.1; t <= 6; t += 0.02) {
@@ -229,7 +229,7 @@ class BlastWallTest {
     @Test
     void airRunIsTensOfMetres() {
         Detonation air = new Detonation(1, new Vec3(0, 64 + 592, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f);
-        BlastWall w = new BlastWall(air, false);
+        BlastWall w = new BlastWall(air);
         float[] slot = new float[BlastWall.SLOT];
         for (double t = 1; t < 10; t += 1) {
             if (!w.slot(t, slot) || slot[3] <= 0) continue;
@@ -239,19 +239,19 @@ class BlastWallTest {
 
     /**
      * The slot numbers are those that the shader calculates: edge, length and top of the wedge, attenuation-scale and dust fractions at the edge and at the end of the wedge,
-     *  tile; Wilson cloud - only in humid air.
+     *  tile.
      */
     @Test
     void slotCarriesTheHead() {
-        BlastWall dry = new BlastWall(GROUND, false), humid = new BlastWall(GROUND, true);
+        BlastWall wedge = new BlastWall(GROUND);
         float[] s = new float[BlastWall.SLOT];
-        assertTrue(dry.slot(3, s));
-        BlastWall.Wall wall = dry.wall(3);
+        assertTrue(wedge.slot(3, s));
+        BlastWall.Wall wall = wedge.wall(3);
         assertEquals(wall.head(), s[0], 1e-3);
         assertEquals(wall.height(), s[2], 1e-3);
-        assertEquals(GROUND.blocks(dry.length(3)), s[1], 1e-3);
+        assertEquals(GROUND.blocks(wedge.length(3)), s[1], 1e-3);
         double[] sigmas = new double[3];
-        double ref = dry.sigmas(3, sigmas);
+        double ref = wedge.sigmas(3, sigmas);
         assertEquals(ref / GROUND.scale(), s[3], 1e-6 * s[3]);
         assertEquals(sigmas[0] / ref, s[14], 1e-6);
         assertEquals(sigmas[1] / ref, s[15], 1e-6);
@@ -262,16 +262,6 @@ class BlastWallTest {
         assertTrue(s[11] >= BlastWall.TILE * s[2] - 1e-3, "tile " + s[11] + " smaller than a wedge " + s[2]);
         // the top of the wedge is tens of meters, like the dust layer at the end of the wave phase (Kuhl, GRABLE)
         assertTrue(GROUND.metres(s[2]) > 25 && GROUND.metres(s[2]) < 80, "top of the wedge " + GROUND.metres(s[2]) + " m");
-        assertEquals(0, s[18], "wilson cloud in dry air");
-        assertEquals(0, dry.wilsonReach(1));
-        assertTrue(humid.slot(1, s));
-        double front = GROUND.frontRadius(1 * 20 * GROUND.scale());
-        assertEquals(BlastWall.WILSON_AT * front, s[16], 1e-3 * front);
-        assertTrue(s[18] > 0);
-        assertTrue(humid.wilsonReach(1) >= s[16] + s[17]);
-        // wilson cloud melts in seconds
-        humid.slot(5, s);
-        assertEquals(0, s[18]);
     }
 
     /**
@@ -281,7 +271,7 @@ class BlastWallTest {
      */
     @Test
     void meanHeadIsAWedge() {
-        BlastWall w = new BlastWall(GROUND, false);
+        BlastWall w = new BlastWall(GROUND);
         float[] s = new float[BlastWall.SLOT];
         assertTrue(w.slot(4, s));
         double head = s[0], len = s[1], top = s[2], k = s[3];
@@ -351,7 +341,7 @@ class BlastWallTest {
     @Test
     void pavedRatioFollowsTheWedge() {
         Detonation air = new Detonation(1, new Vec3(0, 564, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f);
-        BlastWall w = new BlastWall(air, false);
+        BlastWall w = new BlastWall(air);
         float[] s = new float[BlastWall.SLOT];
         assertTrue(w.slot(0.9, s) && s[3] > 0, "head at 0.9 s");
         assertTrue(Math.abs(s[12] - s[13]) > 0.1, "edge and wedge-end paved ratios differ: " + s[12] + " " + s[13]);
@@ -360,36 +350,10 @@ class BlastWallTest {
         assertEquals(0.5 * (s[12] + s[13]), BlastWall.paved(s, 0.5 * s[1]), 1e-6);
     }
 
-    /**
-     * Wilson cloud from the world air (lead decision, 19.11): one law with conventional blasts ({@code Condensation.water}) — the negative
-     * phase's expansion condenses water when it cools air below its dew point. At the clear-weather surface humidity of the world air (70 %)
-     * and in rain (saturated) the dome forms for 1 kt–1 Mt surface bursts; in desert air (10 %) it does not — no biome threshold. The negative
-     * phase is no deeper than 4 psi (Glasstone and Dolan §3.05).
-     */
-    @Test
-    void wilsonCloudFromTheWorldAir() {
-        StringBuilder rows = new StringBuilder();
-        for (double kt : new double[]{1, 15, 1000}) {
-            Detonation d = new Detonation(1, new Vec3(0, 64, 0), 64, kt, true, 0, 0, 0, 20_000, 7, 1f, false, 1f);
-            assertTrue(BlastWall.condenses(d, ua.zentix.base.api.Air.SURFACE_CLEAR), kt + " kt: clear-weather air");
-            assertTrue(BlastWall.condenses(d, 1), kt + " kt: rain");
-            assertTrue(!BlastWall.condenses(d, 0.1), kt + " kt: desert air");
-            double lo = 0, hi = 1;
-            for (int i = 0; i < 30; i++) {
-                double m = 0.5 * (lo + hi);
-                if (BlastWall.condenses(d, m)) hi = m;
-                else lo = m;
-            }
-            assertEquals(0.51, hi, 0.03, kt + " kt: relative humidity from which the negative phase condenses");
-            rows.append(String.format(java.util.Locale.ROOT, " %.0f kt: from %.2f;", kt, hi));
-        }
-        System.out.println("Wilson cloud forms from relative humidity" + rows);
-    }
-
     /** The vertical thickness of the head ({@link BlastWall#tau}) is the integral of its weakening along the height. */
     @Test
     void verticalDepthIsTheIntegral() {
-        BlastWall w = new BlastWall(GROUND, false);
+        BlastWall w = new BlastWall(GROUND);
         float[] s = new float[BlastWall.SLOT];
         assertTrue(w.slot(6, s) && s[3] > 0);
         double head = s[0], len = s[1], top = s[2];
@@ -411,7 +375,7 @@ class BlastWallTest {
      */
     @Test
     void headThinsOverHardGround() {
-        BlastWall w = new BlastWall(GROUND, false);
+        BlastWall w = new BlastWall(GROUND);
         assertTrue(w.pavedShare(600) < 0.15, "600 m: " + w.pavedShare(600));
         assertTrue(w.pavedShare(2500) > 0.3 && w.pavedShare(2500) <= 1, "2.5 km: " + w.pavedShare(2500));
         float[] s = new float[BlastWall.SLOT];
