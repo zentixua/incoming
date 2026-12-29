@@ -38,6 +38,12 @@ public interface ClientHooks {
 
     default void openRemote() {}
 
+    /** Where flight {@code id} is drawn now as a far flight, or by the client's last entity of it; null: not drawn. */
+    @org.jetbrains.annotations.Nullable
+    default net.minecraft.world.phys.Vec3 drawnFlight(java.util.UUID id) {
+        return null;
+    }
+
     default void nuclearReview(S2C.NuclearReview p) {}
 
     default void secondKey(S2C.SecondKey p) {}
