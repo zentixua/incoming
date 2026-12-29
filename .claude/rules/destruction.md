@@ -75,6 +75,10 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - One cell holds one thing, for a running fall as for the world: rubble crushes grass or a torch where it comes to rest, leans on a fence or a crown, and goes to bits if it comes down right on one (`Collapse.settle`). Rubble the world would refuse must not lie for the fall either: the fence under it would then never be told to go (`rubbleCrushesGrassAndLeavesAFence`).
 - What is in the air is saved with the chunk its hole is in (`game/Aloft`, by the run of the server): after a crash or a kill it lies down where it stood when that chunk is loaded, one chunk a tick. A block leaves the list when it lies, goes to bits or was refused (`Wreck.landed`): a new way for a piece to end must say so, or it is doubled (`whatFallsIsNotLostInACrash`). Chunks are saved each at its own time, so a crash right after a block crossed a chunk border may still double or lose that one.
 - An event is ended (`finish`) before the server saves for the last time: nothing may be left in the air.
+  The stop waits `Falls.patience` for the laws (an ordinary end takes under a second, a tower of 82 000 blocks included), then lets that fall go: `halted` ends its laws at the next cell they read (`Seen.at`), and what the world had given up (`aloft`) goes to bits
+  (`aFallWithoutEndLetsTheServerStop`). A new law reads its cells through `Seen` or has a bound of its own. A step longer than a third of that is told in the log once, with where it stands.
+- A window can close under a running fall (a chunk leaves the memory, a claim): rubble that lies there stays, all round it is `UNKNOWN`, solid at every height. Ways up and down a column go through `law/Column`, which ends at what is unknown; a piece without a known place goes to bits
+  (`rubbleAtTheEdgeOfWhatIsKnownIsNotClimbedForEver`).
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks

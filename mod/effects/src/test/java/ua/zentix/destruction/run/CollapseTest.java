@@ -2,9 +2,11 @@ package ua.zentix.destruction.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -588,9 +590,11 @@ class CollapseTest {
                 assertTrue(lies.containsKey(k) ? lies.remove(k) == b : out.add(k), "a block left its place twice");
             }
             for (Collapse.Rest r : c.rests) lies.put(Town.key(r.x(), r.y(), r.z()), r.block());
+            bits += c.crumbs.size();
             c.taken();
         }
 
+        int bits;
         private final java.util.Set<Long> out = new java.util.HashSet<>();
 
         /** What the world shows: every third block lies as a slab. */
@@ -686,5 +690,40 @@ class CollapseTest {
         }
         assertTrue(crushed > 5, crushed + " on grass");
         c.free();
+    }
+
+    /**
+     * The chunks at the edge of a fall that fire began leave the memory while it runs: rubble lies there, and all round it is unknown. What comes down on that rubble once
+     * climbed out of it through the unknown for ever, and the server could not stop.
+     */
+    @Test
+    void rubbleAtTheEdgeOfWhatIsKnownIsNotClimbedForEver() {
+        for (int late = 20; late < 60; late += 4) {
+            int when = late;
+            int[] n = assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+                Game g = new Game(new Town().house(0, 0, 9, 9, 5, Stuffs.BRICK, Stuffs.CONCRETE).house(0, 0, 9, 9, 10, Stuffs.BRICK, Stuffs.CONCRETE));
+                g.tick(() -> {
+                    g.c.open();
+                    for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) box(g.c, x, 0, z, x, 1, z);
+                    g.c.close();
+                });
+                int before = 0;
+                for (int i = 0; i < 400 && g.c.active(); i++) {
+                    int at = i;
+                    if (i == when) before = g.lies.size();
+                    g.tick(() -> {
+                        if (at != when) return;
+                        Town now = g.shows();
+                        g.c.refresh((x, y, z) -> x >= 4 ? Stuff.UNKNOWN : now.at(x, y, z), (x, y, z, b) -> b >= 0 && g.lies.containsKey(Town.key(x, y, z)));
+                    });
+                }
+                assertFalse(g.c.active(), "still running");
+                // nothing is lost without a word: it lies, or it was told to be bits
+                assertEquals(g.c.count, g.lies.size() + g.bits, "blocks that lie or went to bits");
+                g.c.free();
+                return new int[]{before, g.lies.size(), g.bits};
+            }, "the land closed " + late + " ticks after the walls went");
+            System.out.println("the land closes after " + late + " ticks: " + n[0] + " lay, " + n[1] + " lie, " + n[2] + " bits");
+        }
     }
 }
