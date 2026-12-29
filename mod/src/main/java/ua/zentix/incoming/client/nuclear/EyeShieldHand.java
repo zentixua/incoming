@@ -39,6 +39,7 @@ import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.ShaderPack;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Function;
 
@@ -118,15 +119,17 @@ public final class EyeShieldHand {
 
     /** Under a shader pack, after its picture and our glare: the same arm the same way as without one, the game's own light and shaders, as {@code GameRenderer.renderItemInHand} sets them. */
     public static void late(RenderLevelStageEvent e) {
-        if (late == null || e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || FxViews.secondary()) return;
+        if (late == null || e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || FxViews.secondary(e.getCamera())) return;
         Late l = late;
         late = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
+        // the look alone, as the game has it here: into the event's matrix Iris puts the steps, and they are in the hand's pose already
+        Matrix4f view = new Matrix4f().rotation(e.getCamera().rotation().conjugate(new Quaternionf()));
         mc.getMainRenderTarget().bindWrite(true);
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(l.projection, VertexSorting.DISTANCE_TO_ORIGIN);
-        RenderSystem.getModelViewStack().pushMatrix().set(e.getModelViewMatrix());
+        RenderSystem.getModelViewStack().pushMatrix().set(view);
         RenderSystem.applyModelViewMatrix();
         // Iris leaves depth writes off, and a clear obeys them; the game clears the depth for the hand right after this too
         RenderSystem.colorMask(true, true, true, true);
@@ -138,8 +141,14 @@ public final class EyeShieldHand {
         mc.gameRenderer.lightTexture().turnOnLightLayer();
         // the pose in the world's axes, as the game has it: its light and the ball's place are there
         PoseStack pose = new PoseStack();
-        pose.mulPose(new Matrix4f(e.getModelViewMatrix()).invert().mul(l.pose));
-        if (own == null) own = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 14));
+        pose.mulPose(new Matrix4f(view).invert().mul(l.pose));
+        if (own == null) {
+            // an enchanted item writes its glint together with itself: that needs a buffer beside the shared one, as in the game's RenderBuffers
+            LinkedHashMap<RenderType, ByteBufferBuilder> glints = new LinkedHashMap<>();
+            for (RenderType glint : List.of(RenderType.glint(), RenderType.glintTranslucent(), RenderType.entityGlint(), RenderType.entityGlintDirect(), RenderType.armorEntityGlint()))
+                glints.put(glint, new ByteBufferBuilder(glint.bufferSize()));
+            own = MultiBufferSource.immediateWithBuffers(glints, new ByteBufferBuilder(1 << 14));
+        }
         arm(mc.player, l.arm, pose, l.hand, l.light, own);
         own.endBatch();
         mc.gameRenderer.lightTexture().turnOffLightLayer();
