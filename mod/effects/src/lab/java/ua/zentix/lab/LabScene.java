@@ -28,7 +28,8 @@ public interface LabScene {
     }
 
     Map<String, LabScene> ALL = Map.ofEntries(Map.entry("deep", new DeepCharge(2400, 10)), Map.entry("front", new FrontStrike(50, 29.5, 9.5)), Map.entry("flats", KnockedOut.CORNER), Map.entry("smoky", KnockedOut.SMOKY), Map.entry("charred", new CharredScene()), Map.entry("cut", KnockedOut.CUT), Map.entry("cottage", KnockedOut.COTTAGE), Map.entry("blast", BlastScene.FIELD), Map.entry("blast-house", BlastScene.HOUSE), Map.entry("blast-inside", BlastScene.INSIDE), Map.entry("blast-cottage", BlastScene.COTTAGE),
-            Map.entry("blast-bunker", new BunkerScene(500)), Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("blast-street", new StreetScene()), Map.entry("cracks", new CrackScene(false)), Map.entry("cracks-fire", new CrackScene(true)), Map.entry("example", new LabScene() {
+            Map.entry("blast-bunker", new BunkerScene(500)), Map.entry("blast-pond", BlastScene.POND), Map.entry("blast-pool", BlastScene.POOL), Map.entry("blast-street", new StreetScene()), Map.entry("heap-1", BlastScene.heap(1, false, false)), Map.entry("heap-10", BlastScene.heap(10, false, false)),
+            Map.entry("heap-50", BlastScene.heap(50, false, false)), Map.entry("heap-500", BlastScene.heap(500, false, false)), Map.entry("monument", BlastScene.MONUMENT), Map.entry("heap-paved", BlastScene.heap(50, true, false)), Map.entry("heap-tower", BlastScene.heap(50, true, true)), Map.entry("cracks", new CrackScene(false)), Map.entry("cracks-fire", new CrackScene(true)), Map.entry("example", new LabScene() {
         @Override
         public void build(ServerLevel level, BlockPos at) {
             for (int x = -3; x <= 7; x++) for (int y = 0; y < 5; y++)

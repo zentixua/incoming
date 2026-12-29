@@ -159,10 +159,13 @@ public final class BlastClient {
         return (of != Material.SOIL && !under.is(BlockTags.SNOW) ? Soil.ROCK : dust == Dust.SAND ? Soil.SAND : dust == Dust.SNOW ? Soil.SNOW : Soil.EARTH).of(dust);
     }
 
-    /** Its crater by the law of charges: a radius of .325·∛W, half as deep; rock gives a fifth less. */
-    private static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
-        double hole = s.digs() ? .325 * Math.cbrt(s.kg()) * (soil.loose() ? 1 : .8) : 0;
-        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * hole, Double.POSITIVE_INFINITY, few, Scene.grounds());
+    /**
+     * Its crater by the law of charges, as a strike's: a radius of .325·∛W, .7 of it in what is hard, a bowl half as deep; of a charge over the ground as much
+     * less as it digs less. The hole in the world is wider than the law's ({@link ua.zentix.blast.law.Blast#CRATER}), its dust is the law's.
+     */
+    static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
+        double hole = .325 * Math.cbrt(s.kg() * s.digs()) * (soil.loose() ? 1 : .7);
+        return new LandBlast.Place(soil, s.high(), hole, Math.PI / 2 * hole * hole * (hole / 2), Double.POSITIVE_INFINITY, few, Scene.grounds());
     }
 
     private record Glow(Burning of) implements Matter.Glow {

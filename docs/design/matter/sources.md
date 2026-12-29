@@ -63,6 +63,9 @@ Soot and dust are born together: apart, the soot of the products is a black lobe
 the whole holds as much dust as footage asks for. Only what the fuel's ball leaves is dark. [`soot-dust.jpg`](soot-dust.jpg): a Shahed-136 on turf in the game from 14 m, about 0.5 to 2 s, dust apart from the soot
 (above) and with it (below); under them the lab at 1 s from four sides, in the same order.
 
+The soil of a crater is the law's bowl, half as deep as its radius (`BlastClient.place`, `CraterModel`), for a TNT as for a strike, never the wider hole the game digs. [`tnt-dust.jpg`](tnt-dust.jpg): 50 TNT on grass at 2, 5, 10, 20, 40 and
+60 s in the default wind, above with a bowl as deep as its radius (160 000 m² of fine dust), below by the law (80 000): less dust along the ground, and what is hot rises higher and darker, for its soot is the same.
+
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 
 ## In the engine
