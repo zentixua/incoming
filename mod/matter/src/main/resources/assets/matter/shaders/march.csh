@@ -450,12 +450,7 @@ void main() {
             sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil;
-#ifdef NIGHT
-            { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; veil = mix(AIRC.rgb + mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)), NEARC.rgb, air); }     // round_ written out: called, it takes 96 registers to 111 here, and written out by day to 110
-#else
-            veil = mix(AIRC.rgb + round_(d), NEARC.rgb, air);
-#endif
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
             if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
