@@ -69,9 +69,13 @@ const float LEAST = .001;               // cover and light that no display shows
 // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
 // LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move:
 // no sun comes there and next to no sky, and a ray passes several lumps, so that of their shade a fiftieth was left. The ninth power brings a tenth of the light back as shape.
-// Within 4 m of the eye the light changes gently (over 12 m the folds farther in went too, and it was a brown sheet): one sees no further than a few m there, so the whole picture is one lump, and with each that flew past it leapt from the brightest back to
-// the darkest fold in a frame. Not even there: all was a smooth veil
 const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
+// By the eye, wholly up to 1 m and no more from ALONE on, that light goes by those lumps alone that are seen whole, not much wider than they are far. Inside the dust one sees 1 to 4 m: a lump of 8 to 32 m is wider than
+// the whole picture, and by such lumps it was one even sheet for as long as one of them stood round the eye, and leapt to a dark fold in a frame as the next flew past.
+// NEARBY: strength of lumps 16, 8, 4 and 2 m wide, wide ones to narrow ones as in the detail (width to the .42); those 16 times narrower have .312 of it. BACK, BRIGHTEST: logarithm of the light of a mean place and of the
+// brightest back, a ninth part of it: the dust is as light in the mean as by all its lumps.
+const float ALONE = 5., BACK = -.089, BRIGHTEST = .04;
+const vec4 NEARBY = vec4(3.234, 2.417, 1.807, 1.351);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
@@ -411,6 +415,14 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
+#ifdef VAST
+                // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
+                if (s < ALONE && vast_ < 1.) {
+                    vec3 x = EYE + d * s + c0.xyz; READ(2);
+                    float n = dot(NEARBY * clamp(s / vec4(16, 8, 4, 2) - .6, 0., 1.), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64) + dot(.312 * NEARBY * clamp(s / vec4(1, .5, .25, .125) - .6, 0., 1.), textureLod(NOISE, x * .25 + .548, 0.) - .64);
+                    fold = mix(exp(min(k * n + BACK, BRIGHTEST)), fold, max(smoothstep(1., ALONE, s), vast_));
+                }
+#endif
             }
 #endif
             vec3 al = a.rgb / a.w, fire = vec3(0);
@@ -441,7 +453,7 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(mix(.4, min(pow(fold, mix(2., 9., smoothstep(0., 4., s))), 6.), mix(.4, 1., smoothstep(0., 4., s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
