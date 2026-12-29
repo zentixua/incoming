@@ -150,4 +150,13 @@ class OpenAirTest {
         byte[] bytes = layer.getData();
         for (int i = 0; i < 4096; i++) assertEquals(layer.get(i & 15, i >> 8, i >> 4 & 15), OpenAir.nibble(bytes, i));
     }
+
+    /** A flash lit a wall about to break blue-black for a frame: the rubble's cells before it held no light yet or any more. */
+    @Test
+    void rubbleKeepsTheLightTheAirHadAndOpenGroundWaitsForNone() {
+        assertEquals(255, OpenAir.late(true, 0), "nothing over it: open before the engine says so");
+        assertEquals(238, OpenAir.late(false, 238), "just buried: as the wall behind it is still drawn");
+        assertEquals(254, OpenAir.late(false, 255), "told from open ground");
+        assertEquals(0, OpenAir.late(false, 0), "rock, and a room that was dark");
+    }
 }
