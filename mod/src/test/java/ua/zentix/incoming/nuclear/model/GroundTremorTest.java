@@ -81,7 +81,7 @@ class GroundTremorTest {
     @Test
     void farIsFelt() {
         double near = GroundTremor.felt(at(15, 1500, 0, false).frontMps()), far = GroundTremor.felt(at(100, 5500, 0, false).frontMps());
-        assertTrue(near > 2 * far && far > .1, near + " " + far);
+        assertTrue(near > 1.7 * far && far > .1, near + " " + far);
         assertEquals(0, GroundTremor.felt(.0009));
         assertEquals(1, GroundTremor.felt(.2));
     }

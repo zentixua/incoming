@@ -34,6 +34,8 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
     private static final double ROCK = .5;
     /** The motion is over e times weaker after so many swings (est.: G&amp;D §6.15, "two or three cycles"). */
     private static final double SWINGS = 1;
+    /** Behind the front the ground goes on longer: what the wave did farther on still comes back through it (est.). */
+    private static final double AFTER = 2.5;
 
     /**
      * @param yieldKt  yield, kt
@@ -84,7 +86,7 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
     /** The same of what the wave does to the ground: it begins with the straight push's arrival, grows until the front and dies away after it. */
     public double wave(double t) {
         if (t < firstAt) return 0;
-        if (t >= frontAt) return frontMps * Math.exp(-(t - frontAt) * hz / SWINGS);
+        if (t >= frontAt) return frontMps * Math.exp(-(t - frontAt) * hz / AFTER);
         return frontMps * Math.min(1, 4 * hz * (t - firstAt)) / (1 + (frontAt - t) / leadS);
     }
 
@@ -109,7 +111,7 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
 
     /** Nothing moves any more after this, s after the burst. */
     public double end() {
-        return frontAt + 5 * SWINGS / hz;
+        return frontAt + 5 * AFTER / hz;
     }
 
     /** Hardly felt below, m/s (.1 cm/s), and so many times it for the strongest: 10 cm/s, where plaster falls (USGS instrumental intensity, Wald et al. 1999). */
@@ -117,6 +119,6 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
 
     /** How strong a ground speed feels, 0 … 1: by its logarithm, as intensity goes, and steeper, for a weak one is hardly noticed (presentation). */
     public static double felt(double mps) {
-        return mps <= FELT ? 0 : Math.pow(Math.min(1, Math.log(mps / FELT) / Math.log(FELT_SPAN)), 2);
+        return mps <= FELT ? 0 : Math.pow(Math.min(1, Math.log(mps / FELT) / Math.log(FELT_SPAN)), 1.5);
     }
 }

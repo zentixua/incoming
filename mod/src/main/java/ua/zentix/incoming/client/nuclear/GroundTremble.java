@@ -50,10 +50,10 @@ public final class GroundTremble {
     private static final double ROOM = 9;
     /** Places looked at each tick for a crumb, a drop. */
     private static final int LOOKS = 48, CRUMBS = 160;
-    /** Trickles at once, grains a tick each gives at full strength, and how far round the eye roof edges are looked for, blocks. */
-    private static final int LEAKS = 34;
+    /** Trickles at once in a mine and off roofs, grains a tick each gives at full strength, and how far round the eye roof edges are looked for, blocks. */
+    private static final int LEAKS = 34, EDGES = 80;
     private static final int EAVES = 13;
-    private static final double TRICKLE = 9, TRICKLE_MINE = 7;
+    private static final double TRICKLE = 14, TRICKLE_MINE = 7;
     /** Pebbles in all and how far round the feet, blocks. */
     private static final int PEBBLES = 110;
     private static final double STONES = 5;
@@ -114,6 +114,9 @@ public final class GroundTremble {
         if (feels) {
             if (last < g.firstAt()) CameraShake.ground(GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), true, a.d.seed());
             CameraShake.tremble(wave);
+            // the wave passes overhead: its slap comes down through the rock; in the open the front's own jolt says it
+            if (mine && last < g.frontAt() && t >= g.frontAt())
+                CameraShake.ground(SLAP * GroundTremor.felt(g.frontMps()), 2 / g.hz() + BODY, 20 * (t - g.frontAt()), true, a.d.seed() + 1);
         }
         double shaking = mine ? Math.max(first, wave) : freely(g.mps(t));
         // what falls and rises is seen from the player's own eyes
@@ -139,6 +142,8 @@ public final class GroundTremble {
 
     /** The body goes on swaying so long after a jolt, s ({@code GroundShake.BODY_RING_S}). */
     private static final double BODY = .4;
+    /** How much more than the trembling the slap of the wave overhead is felt in a mine (presentation: a push down at once, not a swing). */
+    private static final double SLAP = 2;
     /** A camera within so many blocks of the head is the player's own. */
     private static final double NEAR = 6;
 
@@ -218,9 +223,9 @@ public final class GroundTremble {
                 Leak l = edge(level, m.set(x0 + dx, y, z0 + dz), c.getBlockState(m));
                 if (l == null) continue;
                 // each of them as likely to be among those that are kept
-                int at = found++ < LEAKS ? leaks.size() : random.nextInt(found);
-                if (at == leaks.size() && at < LEAKS) leaks.add(l);
-                else if (at < LEAKS) leaks.set(at, l);
+                int at = found++ < EDGES ? leaks.size() : random.nextInt(found);
+                if (at == leaks.size() && at < EDGES) leaks.add(l);
+                else if (at < EDGES) leaks.set(at, l);
             }
         }
     }
@@ -233,8 +238,7 @@ public final class GroundTremble {
         // most roofs are of stairs and slabs
         if (!(s.is(net.minecraft.tags.BlockTags.STAIRS) || s.is(net.minecraft.tags.BlockTags.SLABS)) && (of == null || !s.isCollisionShapeFullBlock(level, m)) || of == GroundMaterial.SNOW || of == GroundMaterial.WATER || s.is(net.minecraft.tags.BlockTags.LEAVES)) return null;
         var side = net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(random);
-        BlockPos out = m.relative(side);
-        if (!free(level, out) || !free(level, out.below())) return null;
+        for (int i = 0; !free(level, m.relative(side)) || !free(level, m.relative(side).below()); side = side.getClockWise()) if (++i == 4) return null;
         double along = random.nextDouble() - .5;
         return new Leak(m.getX() + .5 + .54 * side.getStepX() + along * side.getStepZ(), m.getY() + (free(level, m.below()) ? 0 : .95), m.getZ() + .5 + .54 * side.getStepZ() + along * side.getStepX(), s,
                 .3 + .7 * random.nextDouble());
@@ -279,7 +283,10 @@ public final class GroundTremble {
         var some = Minecraft.getInstance().options.particles().get();
         if (some == ParticleStatus.MINIMAL || some == ParticleStatus.DECREASED && random.nextInt(3) == 0) return;
         var p = Minecraft.getInstance().particleEngine.createParticle(new BlockParticleOption(kind, of), x, y, z, 0, 0, 0);
-        if (p != null) p.scale((float) (least + .35 * random.nextDouble() * random.nextDouble()));
+        if (p == null) return;
+        p.scale((float) (least + .35 * random.nextDouble() * random.nextDouble()));
+        // grit falls at a metre or two a second; the game's dust starts from rest and would hang at the edge
+        p.setParticleSpeed(0, -.04 - .06 * random.nextDouble(), 0);
     }
 
     /** Crumbs and dust of the very blocks overhead. */
