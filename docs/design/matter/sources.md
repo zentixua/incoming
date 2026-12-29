@@ -44,11 +44,11 @@ What a charge gives (the first ten rows, and water) is computed by the explosion
 | Crushed hard ground | fines `Matter.fines`, split in the same proportions; no thrown grains | `BlastTarget.Matter` |
 | Thrown soil | jets at 45° ± 10°, uneven shares, by classes of speed ending at 4, 15, 50, 100 % of the mass (est.): eight, eight, four, and the slowest half as one low column over the crater; in a raid or from 400 m away one stream a class: thin streaks tens of metres long, half the soil low round the crater; slowed as 5 cm clods where soil is cohesive or as one body until it has swept its mass of air (est.); the air of a stream takes its push only until both move together (est.); dust shed on the way up | Housen, Schmidt, Holsapple 1983; drag of a sphere |
 | Ground skirt | ring from the crater to 4·W^⅓ m in 0.5 s; in a bowl wider than the crater (walls from 2 m high and steeper than 1:2 all round, est.: `OurLand.open`) to its walls | ASL-CR-80-32 |
-| Wave dust | by ground, a table of the entrainment law over W^⅓ (`LandBlast.wave`; under a charge high in the air it gives about half of the law's dust): sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood: the same wind takes the dust that lies on them, 1.2 g/m² at most (quiet streets, AP-42: 2.5 in 1996, 0.6 in 2011; presentation: twice `DustModel.Surface.HARD`); water: none | Gaj and Small 1991, Kuhl; `Ground.lies` |
+| Wave dust | by ground, a table of the entrainment law over W^⅓ (`LandBlast.wave`; under a charge high in the air it gives about half of the law's dust): sand threshold 0.28 m/s, bare soil 0.34, snow as soil (white, est.), a fifth of it (est.: the wind lasts hundredths of a second); turf: a twelfth (est.) of the soil torn turf frees, by the excess of the wind's shear over the turf's strength; stone, brick, wood: the same wind takes the dust that lies on them, 1.2 g/m² at most (quiet streets, AP-42: 2.5 in 1996, 0.6 in 2011; presentation: twice `DustModel.Surface.HARD`), and it lies there once: a later wave finds what earlier ones left, a day of the world later all of it (est.; `Swept`: by the ground the engine reads for the wave, so a shut yard, a roof or a hall keeps the street's dust where it lies, and in whatever order strikes are told); water: none | Gaj and Small 1991, Kuhl; `Ground.lies` |
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
-| Collapse | 0.032 m²/kg after an 8 m fall, by the energy that broke something, in the fall or as a blast tore it out, no more than 240 J/kg a blow, 0.4 of it fine (est.); air under it leaves sideways at half the fall's speed (est.) | `Struck`, `Collapse.FINEST` of the destruction library; Rittinger; Costa and others 2025 |
+| Collapse | 0.032 m²/kg after an 8 m fall, by the energy that broke something, in the fall or as a blast tore it out, no more than 240 J/kg a blow, 0.4 of it fine (est.); air under it leaves sideways at half the fall's speed (est.). Ground that sinks over a held bomb gives by its own fall, nothing beside it; a block that burnt through gives none | `Rubble`, `Struck`, `Collapse.FINEST` of the destruction library; Rittinger; Costa and others 2025 |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
-| Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle, along the run a starting jet makes meanwhile | Papanicolaou and List 1988; Hill and Ouellette 1999 |
+| Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle, along the run a starting jet makes meanwhile; the smoke the trail lays in the air under a nozzle that climbs is not given at the ground again (`LaunchJet.lands`) | Papanicolaou and List 1988; Hill and Ouellette 1999 |
 | Water | twenty jets of drops of some 4 mm (est.), of three speeds, few and thin the fast, a dome the slow (est.), in raids and far off a dozen thicker ones; then a ring of spray, .3 of the column's radius high (est.), as the slow water falls: a share of it, the column's height / 300 m and at most 1, is mist, the rest drops that are down again in seconds (est.; [`pond.jpg`](pond.jpg): one TNT in a pond at 5, 9, 12, 20 s, on the left with mist alone); fuel burns above it as over land; no dust. Ordinary explosions throw it half as high (not physical) | Swisdak 1978; `WaterBlast` of the explosions library |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
@@ -64,6 +64,15 @@ The soil of a crater is the law's bowl, half as deep as its radius (`BlastClient
 
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 
+## The account
+
+Every giver counts from its cause: kilograms of charge, fuel or soil, joules of a blow, square metres swept. One event is given by one of them, a factor laid over another's matter is no cause, and
+nothing is given once the cause has ended: a fire gives while it burns, a wave while it runs, a fall until its last piece lies. `BirthsTest` counts a standard set by hand against
+the givers and lists every file that makes matter: a new giver enters the list, the count and the table above. Given per unit, m²: soot 55 a kilogram of TNT; fine dust 83 a kilogram in soil, 12 in
+rock; .0004 a joule of a blow; 298 a kilogram of wood that burns. A nuclear burst's town gives its debris dust by the wave and by its broken walls (`Breach`) both: the wave .1 kg on
+a square metre of hard ground where all houses fall (99 % of what it lifts there, 10.9 m² a square metre), a broken block of masonry 1.15 kg (124 m²) within 160 blocks of the eye. The haze of its fire zone and the columns of its fires
+have no common sum either: the haze is .1 to .3 % of the soot (15 kt on the ground: 3.8·10⁸ of 1.75·10¹¹ m² over the whole fire).
+
 ## In the engine
 
 `Release` is one emitter's part of one step: its shape and the amounts. `weigh.csh` sums the shapes' weights over the open air of the finest
@@ -78,7 +87,7 @@ dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
-is the engine's too where it is a few cells wide and has a body, in bricks and card time that give way to every other cloud; a thinner or fainter one stays the ribbon. An event met
+is the engine's too where it is a few cells wide and has a body, in bricks and card time that give way to every other cloud; a thinner or fainter one stays the tube. A launch's cloud left alone in the air gives up nearly half of its bricks within its first minute (`MatterEngine.resting`). An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 90 s in the steps and cells of a live client where the card can keep up, the rest on coarse ones. The past waits until the
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
 burning gives its last minute (est.) the same way; since when a substation burns comes with its chunk (`S2C.SubstationFire`).
@@ -116,4 +125,4 @@ stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a clos
 late joiner in the game.
 
 The few big lobes of a missile's head from 8 s on are the motion's own: with cells half as wide the head breaks into as many. A trail thinner than
-the engine's cells spreads and pales in them (Grad's from 60 m), so such trails, burning pieces and boosters stay ribbons.
+the engine's cells spreads and pales in them (Grad's from 60 m), so such trails, burning pieces and boosters stay tubes.

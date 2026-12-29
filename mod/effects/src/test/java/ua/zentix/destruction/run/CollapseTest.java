@@ -2,9 +2,11 @@ package ua.zentix.destruction.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -92,6 +94,47 @@ class CollapseTest {
         assertTrue(gave > 0 && gave <= moved, gave + " of " + moved);
         assertTrue(broke > .1 * falls && broke < falls, broke + " J of " + falls);
         c.free();
+    }
+
+    /**
+     * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
+     * whole and once more by themselves, a sixth too much.
+     */
+    @Test
+    void aPieceThatBreaksTellsItsEnergyOnce() {
+        double had = 0, told = 0;
+        for (int seed = 1; seed < 12; seed++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, seed);
+            c.open();
+            for (int y = 0; y < 8; y++) c.remove(0, y, 0, 0, 0, 0, true);
+            c.close();
+            c.taken();
+            had += 9 * Stuffs.BRICK.mass() * Collapse.G * 8;
+            for (int k = 0; k < 3000 && c.active(); k++) {
+                c.step();
+                for (Collapse.Blow b : c.blows) {
+                    told += b.joules();
+                    assertTrue(b.broke() <= b.joules() * 1.0001, b.toString());
+                }
+                c.taken();
+            }
+            c.free();
+        }
+        assertTrue(told > .9 * had && told < 1.02 * had, told / had + " of the energy");
+    }
+
+    /** What burnt through or was washed out had no blow: it is heard as it goes and gives no dust. A block ground up by an event gives it. */
+    @Test
+    void whatBurnsThroughGivesNoDust() {
+        for (boolean burnt : new boolean[]{true, false}) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 0 && z == 0 ? Stuffs.LOG : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            if (burnt) c.weakened(0, 0, 0, 0);
+            else c.remove(0, 0, 0, 0, 0, 0, true);
+            assertEquals(1, c.crumbs.size());
+            assertEquals(burnt ? 0 : 80 * Stuffs.LOG.mass(), c.blows.stream().mapToDouble(Collapse.Blow::broke).sum(), 1e-3);
+            assertTrue(c.blows.stream().mapToDouble(Collapse.Blow::joules).sum() > 0, "heard");
+            c.free();
+        }
     }
 
     @Tag("manual")
@@ -427,6 +470,7 @@ class CollapseTest {
         w.take(c);
         assertFalse(c.active());
         assertTrue(w.lies.size() > 100);
+        assertEquals(c.count, w.lies.size() + w.bits, "blocks that lie or went to bits");
         c.free();
     }
 
@@ -588,9 +632,11 @@ class CollapseTest {
                 assertTrue(lies.containsKey(k) ? lies.remove(k) == b : out.add(k), "a block left its place twice");
             }
             for (Collapse.Rest r : c.rests) lies.put(Town.key(r.x(), r.y(), r.z()), r.block());
+            bits += c.crumbs.size();
             c.taken();
         }
 
+        int bits;
         private final java.util.Set<Long> out = new java.util.HashSet<>();
 
         /** What the world shows: every third block lies as a slab. */
@@ -686,5 +732,40 @@ class CollapseTest {
         }
         assertTrue(crushed > 5, crushed + " on grass");
         c.free();
+    }
+
+    /**
+     * The chunks at the edge of a fall that fire began leave the memory while it runs: rubble lies there, and all round it is unknown. What comes down on that rubble once
+     * climbed out of it through the unknown for ever, and the server could not stop.
+     */
+    @Test
+    void rubbleAtTheEdgeOfWhatIsKnownIsNotClimbedForEver() {
+        for (int late = 20; late < 60; late += 4) {
+            int when = late;
+            int[] n = assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+                Game g = new Game(new Town().house(0, 0, 9, 9, 5, Stuffs.BRICK, Stuffs.CONCRETE).house(0, 0, 9, 9, 10, Stuffs.BRICK, Stuffs.CONCRETE));
+                g.tick(() -> {
+                    g.c.open();
+                    for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) box(g.c, x, 0, z, x, 1, z);
+                    g.c.close();
+                });
+                int before = 0;
+                for (int i = 0; i < 400 && g.c.active(); i++) {
+                    int at = i;
+                    if (i == when) before = g.lies.size();
+                    g.tick(() -> {
+                        if (at != when) return;
+                        Town now = g.shows();
+                        g.c.refresh((x, y, z) -> x >= 4 ? Stuff.UNKNOWN : now.at(x, y, z), (x, y, z, b) -> b >= 0 && g.lies.containsKey(Town.key(x, y, z)));
+                    });
+                }
+                assertFalse(g.c.active(), "still running");
+                // nothing is lost without a word: it lies, or it was told to be bits
+                assertEquals(g.c.count, g.lies.size() + g.bits, "blocks that lie or went to bits");
+                g.c.free();
+                return new int[]{before, g.lies.size(), g.bits};
+            }, "the land closed " + late + " ticks after the walls went");
+            System.out.println("the land closes after " + late + " ticks: " + n[0] + " lay, " + n[1] + " lie, " + n[2] + " bits");
+        }
     }
 }

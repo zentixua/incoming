@@ -34,8 +34,8 @@ final class LabMushroom {
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
-            "end", "state", "states", "where", "ages", "slice", "since", "cost",
-            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
+            "strikes", "burst", "end", "state", "states", "where", "ages", "slice", "since", "cost",
+            "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
             "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
@@ -56,8 +56,9 @@ final class LabMushroom {
         Vec3 eye = new Vec3(x + far * east, base + LabScenes.f(set, "stand", 30), z + far * south);
         if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); eye = new Vec3(Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])); }
         // a state keeps the origin it was made with, as the game does while there is matter, and the engine's time of its burst
+        // lag=: a game saves its smoke at the age of its burst, and its engine began so much later than the burst; the strikes then come at their seconds of the burst
         int ox = Matter.origin(eye.x), oz = Matter.origin(eye.z); double burst = 0;
-        if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
+        if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); burst += LabScenes.f(set, "lag", 0); }
         float X = (float) (x - ox), Z = (float) (z - oz);
 
         for (String k : new String[]{"opens", "breaks", "apart", "last"}) if (set.containsKey(k) && !set.containsKey("quarter")) throw new IllegalArgumentException(k + "= is of a quarter=");
@@ -69,7 +70,14 @@ final class LabMushroom {
         LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
         Aged aged = new Aged(); play.ticks = aged::tick; java.util.function.DoubleSupplier age = () -> aged.at(play.part()); air.stirred = ago -> Detonated.stirred(d, age.getAsDouble() - ago); air.wind(new Wind(d.windDir(), d.windSpeed()));
         // the burst is at 0 of the clock
-        Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); play.begin(ox, oz, burst);
+        Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); if (LabScenes.f(set, "burst", 1) <= 0) { given.wave().stop(); given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } play.begin(ox, oz, burst);
+        // strikes=second/weapon/dx/dz,...: they come that far from the burst, and the pictures look at the last of them from the eye
+        float[] struckAt = null;
+        for (String one : set.getOrDefault("strikes", "").split(",")) if (!one.isEmpty()) {
+            String[] w = one.split("/"); double when = Double.parseDouble(w[0]); float sx = X + Float.parseFloat(w[2]), sz = Z + Float.parseFloat(w[3]); Vec3 there = new Vec3(ox + (double) sx, base, oz + (double) sz); struckAt = new float[]{sx, sz};
+            var struck = LabStrikes.struck(new java.util.HashMap<>(Map.of("weapon", w[1], "ground", "turf")), 150, lab.world, sx, base, sz); var fire = new ua.zentix.incoming.client.fx.smoke.CloudModel(struck.source(), ua.zentix.base.api.SiteAir.STANDARD, false, struck.high());
+            play.at(when, () -> { System.out.println("STRIKE " + w[1] + " at " + air.now); struck.give((q, where, over, seed, kept) -> matter.add(q, where, over, when, seed), there, base, fire); });
+        }
         System.out.println("[matter] in the lab: " + of.words(eye)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m; the engine's zero at %d %d%n", r * size, top, ox, oz);
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
 
@@ -106,7 +114,8 @@ final class LabMushroom {
             float shine = LabScenes.f(set, "shine", 1); if (shine > 0) play.lit(shine);
             shot++; final float now = t; profile(e, t, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(now).x()).average().orElse(0));
             lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
-            if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])); }
+            if (struckAt != null) lab.shoot((float) (eye.x - ox), (float) eye.y, (float) (eye.z - oz), struckAt[0], base + 14, struckAt[1], 50);
+            else if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])); }
             else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
             else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } }
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
@@ -284,6 +293,12 @@ final class LabMushroom {
         matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1, 0, 0), late + .1, late + 1, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base, 0, 7);
         play.to(late + .075); boolean good = unseen && matter.engine == lab.engine && !matter.past() && cloud.seen() == matter.shown && (ball ? matter.shown > 0 && matter.shown < .1 : matter.shown == 1);
         System.out.printf(Locale.ROOT, "%s: %.2f s after the join %.0f %% of the cloud is shown, the engine is %.2f s old, %s%n", good ? "joined" : "FAILED joined", .075, 100 * matter.shown, lab.engine.time(), matter.engine == lab.engine ? "its past was run once" : "its past began again"); if (!good) System.exit(1);
+    }
+
+    /** A burst of {@code kt=15 size=.1} (as {@link #joined}) and its waves, begun at the clock's 0, for the scene {@code gap}; {@code was}: the play before it, null: none. */
+    static LabPlay play(Map<String, String> set, @org.jetbrains.annotations.Nullable LabPlay was, File out) throws Exception {
+        set.putIfAbsent("size", ".1"); set.putIfAbsent("seed", "5"); Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY(); MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 192), out); Vec3 eye = new Vec3(0, base + 30, -400);
+        LabPlay play = was == null ? new LabPlay(lab, eye) : new LabPlay(lab, eye, was.matter, was.air); play.air.wind(new Wind(d.windDir(), d.windSpeed())); of.give((s, at, ground, seed, kept) -> play.matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false); return play;
     }
 
     /** The mean speed up of the air in an upright column, m/s, over the cells no finer one holds. */

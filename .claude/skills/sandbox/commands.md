@@ -37,7 +37,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
-  waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
+  waves, a nuke into old haze). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
   beside the wave met, each weight a take can be checked against, how far the own arm is up and how loud the ring and the blow sound; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
@@ -95,14 +95,14 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
-  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
+  and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
 - `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes
 and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `IncomingPart.furnish`),
-three oaks  (`dry`: a savanna site); the burst `m` north (default 2000). Effect time (`--at`) is front
+three oaks  (`dry`: a savanna site; `gallery`: instead of them a lit gallery 20 blocks down, its eye `--cam "8 -18.38 0 -18"` after `stance stand`; `yard`: two village houses, beds of gravel, earth and sand, a pond: `--cam "13 1.62 0 3"`); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not

@@ -15,8 +15,7 @@
 #                         the world, HUD hidden (F1). --sound: OpenAL Soft's wave driver writes mod/run/client/audio.wav
 #                         (about 0.7 GB an hour), else no sound. --sodium, --photon, --voxy: the mod with Sodium alone, or with
 #                         Sodium, Iris and Photon, or with Voxy, without Create and Sable, 2560x1600: for speed and the look
-#                         beside them; the card alone (laptop_job.sh --gpu, balanced power), at rest 30 FPS so that the laptop
-#                         stays quiet; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
+#                         beside them; the card alone (on Artem's laptop through its queue), at rest 30 FPS; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
 #                         player's; --debug: with one, for hot swap there too
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game

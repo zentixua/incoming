@@ -2,6 +2,7 @@ package ua.zentix.lab;
 
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -403,6 +404,53 @@ public final class FallGameTests {
             test.assertTrue(n == 0, n + " blocks hang in the air");
             test.assertTrue(left > 100, "no rubble: " + left);
         }).thenSucceed();
+    }
+
+    /** A law that never ends does not hold up a server that stops: its fall is let go, what was in the air leaves bits, and the fall beside it comes down as ever. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
+    public static void aFallWithoutEndLetsTheServerStop(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 77), p = o.offset(100, 0, 0);
+        for (BlockPos at : List.of(o, p)) {
+            House.flats(l, at, 9, 9, 4);
+            // every bit leaves its item, to be counted: a house small enough for that (Wreck.PLENTY)
+            var e = Destruction.open(l, at, House.cause(), 1);
+            for (BlockPos b : BlockPos.betweenClosed(at, at.offset(8, 2, 8))) if (!l.getBlockState(b).isAir()) e.remove(b.immutable(), Vec3.ZERO, false);
+            e.close();
+        }
+        var falls = ua.zentix.destruction.DestructionMod.falls();
+        long patience = falls.patience;
+        int[] n = new int[3];
+        test.startSequence().thenIdle(25).thenExecute(() -> {
+            test.assertTrue(Destruction.falls(l, o, 1) && Destruction.falls(l, p, 1), "nothing falls yet");
+            falls.patience = 2_000_000_000L;
+            falls.stick(l, o);
+        }).thenWaitUntil(() -> test.assertTrue(falls.slow(l, o), "nobody was told")).thenExecute(() -> {
+            n[0] = count(l, o, 9, 20, 9) + things(l, o);
+            n[1] = falls.aloft(l, o);
+            long t = System.nanoTime();
+            try {
+                Destruction.finish(l, o, 300);
+            } finally {
+                falls.patience = patience;
+            }
+            double s = (System.nanoTime() - t) / 1e9;
+            n[2] = count(l, o, 9, 20, 9) + things(l, o);
+            int hang = hanging(l, p, 9, 20, 9);
+            boolean ended = Thread.getAllStackTraces().values().stream().noneMatch(f -> Arrays.stream(f).anyMatch(e -> e.getMethodName().contains("stick")));
+            System.out.printf("FALL without end: stopped in %.1f s, thread ended %b; %d blocks and things, %d in the air, %d after; beside it %d hang%n", s, ended, n[0], n[1], n[2], hang);
+            test.assertTrue(s < 9 && ended && !Destruction.falls(l, o, 300), "it took " + s + " s, thread ended " + ended);
+            test.assertTrue(n[1] > 30 && n[2] == n[0] + n[1], "of " + n[1] + " in the air " + (n[2] - n[0]) + " are left");
+            test.assertTrue(hang == 0, hang + " blocks hang beside it");
+        }).thenSucceed();
+    }
+
+    private static int things(ServerLevel l, BlockPos o) {
+        return l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(45)).stream().mapToInt(i -> i.getItem().getCount()).sum();
     }
 
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)

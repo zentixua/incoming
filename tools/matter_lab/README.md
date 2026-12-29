@@ -42,6 +42,9 @@ The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench`
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
 tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
+tools/matter_lab/run.sh hour /tmp/h minutes=60 quiet=10 save=/tmp/h/hour.state   # an hour's play, ten quiet minutes, a late blast: fails if the old smoke stays in the air or the store, if the account of matter does not close, if the late blast has coarse cells; long steps and wide cells (dt=, finest=), so not for a look
+tools/matter_lab/run.sh hour /tmp/h minutes=0 haze=20 dt=8 finest=5 rays=1   # the same with an evening's haze given at once, minutes of computing; rays=1: what the eye still sees of it
+tools/matter_lab/run.sh puff /tmp/p finest=4 dt=2 minutes=15   # one cloud in the wind: its spread beside that of measured plumes, and how plain it is to the eye
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
@@ -60,7 +63,11 @@ tools/matter_lab/run.sh walls /tmp/f place=house rock=1 size=5 hole=0 tnt=1 coar
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
 tools/matter_lab/run.sh mushroom /tmp/f kt=15 hob=0 dist=1900 stand=80   # a detonation as the game has it, below; storm=1 its fire storm, map=h.raw a real land
+tools/matter_lab/run.sh swept /tmp/f                                 # dust that lies on a street once (kg=): after a blast in a shut yard, after one in the street, for a joiner told newest first; a minute
 tools/matter_lab/run.sh joined /tmp/f                                # a player joins `late=` s after a small burst: its cloud is whole in the next frame, and its past is run once
+tools/matter_lab/run.sh gap /tmp/f gaps=10                         # fires and a burst's cloud after a gap in the clock that no step was taken in, against an engine that ran through it: the same matter, height, place and width, in as many steps for any gap (from= wind= hearths= only=0|1)
+LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true -Dlab.leap=held" tools/matter_lab/run.sh gap /tmp/f only=1   # the same leap frame by frame, pictures leap-*.png: steps in a frame, and whether the picture stands until the end; lab.leap=free: all in one frame
+LAB_OPTS=-Dlab.bound=true tools/matter_lab/run.sh strike /tmp/m end=.6   # any scene: whether every program writes only into the engine's own buffers and images, with foreign ones beside them (Bound); its last line
 tools/matter_lab/run.sh grounds /tmp/f                               # a small burst alone, then with a pinch of dust from `from=` s on over ground `high=` m higher: the air under its cloud rises as fast (log=1 step by step)
 tools/matter_lab/run.sh draught /tmp/f where=1                       # a burning quarter in coarse cells: draughts between houses keep their speed; where=1 the fastest air beside walls by level
 tools/matter_lab/run.sh sides /tmp/f                                 # one push on the air over several levels: as fast where finer cells begin as where they end
@@ -83,5 +90,6 @@ tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near pla
                        # the render thread's time by part of the pass, while the card also draws the picture 4 times more a frame, as under a
                        # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work). The lines PLAY `a frame` and `by pass` include the extra pictures
                         # its line "step's part of the frame": how even the frames are that share a step
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near frames=0 warm=9 steps=16   # the step by pass; warm= steps before that are not counted: a program is compiled at its first run, and the slow laws come every eighth step (Shifts)
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```

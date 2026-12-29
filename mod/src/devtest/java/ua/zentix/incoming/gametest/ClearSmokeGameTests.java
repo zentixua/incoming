@@ -25,6 +25,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Moment;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.strike.ServerActions;
@@ -47,12 +48,12 @@ public final class ClearSmokeGameTests {
         h.assertFalse(node.canUse(there.player.createCommandSourceStack()), "a player without rights clears the air");
         h.assertTrue(node.canUse(console), "the console may not");
         h.assertTrue(commands.execute(Cleared.COMMAND, console) == 1, "it did not work");
-        h.assertTrue(there.told.equals(List.of(new Cleared.Word(now, true))), "the player there was told " + there.told);
+        h.assertTrue(there.told.equals(List.of(Cleared.AIR.word(now, true))), "the player there was told " + there.told);
 
         // told at the join, before the list of old strikes is shown
         Player later = new Player(h, false);
         NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerChangedDimensionEvent(later.player, h.getLevel().dimension(), h.getLevel().dimension()));
-        h.assertTrue(later.told.equals(List.of(new Cleared.Word(now, false))), "who came later was told " + later.told);
+        h.assertTrue(later.told.equals(List.of(Cleared.AIR.word(now, false))), "who came later was told " + later.told);
         h.succeed();
     }
 
@@ -69,7 +70,7 @@ public final class ClearSmokeGameTests {
 
     /** What the server says of it to a player who has no client. */
     private static final class Player extends ServerGamePacketListenerImpl {
-        final List<Cleared.Word> told = new ArrayList<>();
+        final List<Moment.Word> told = new ArrayList<>();
 
         Player(GameTestHelper h, boolean listed) {
             this(new ServerPlayer(h.getLevel().getServer(), h.getLevel(), new GameProfile(UUID.randomUUID(), "smoke_" + UUID.randomUUID().toString().substring(0, 8)),
@@ -89,7 +90,7 @@ public final class ClearSmokeGameTests {
 
         @Override
         public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
-            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof Cleared.Word word) told.add(word);
+            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof Moment.Word word && word.type() == Cleared.AIR.word(0, false).type()) told.add(word);
         }
     }
 }

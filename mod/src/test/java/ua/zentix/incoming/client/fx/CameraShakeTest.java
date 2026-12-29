@@ -616,4 +616,56 @@ class CameraShakeTest {
         assertEquals(0, offsets(5, 0, 0, 0, Double.NaN, 1)[1], 1e-12, "the projectile camera does not nod");
         CameraShake.reset();
     }
+
+    /** The ground's trembling comes and goes without a jump, stays small beside the jolt of a front, and is over as soon as nobody asks for it. */
+    @Test
+    void tremblingIsSmallAndNeverJumps() {
+        CameraShake.reset();
+        double last = 0, most = 0;
+        for (int tick = 0; tick < 200; tick++) {
+            if (tick < 150) CameraShake.tremble(tick / 150.0);
+            CameraShake.tick(true, true);
+            for (int f = 0; f < 10; f++) {
+                double pitch = offsets(f / 10.0, 0, 0, 0, 0, 1)[1];
+                assertTrue(Math.abs(pitch - last) < 0.5, "a jump of " + (pitch - last) + " at " + tick);
+                most = Math.max(most, Math.abs(pitch));
+                last = pitch;
+            }
+        }
+        assertTrue(most > 0.8 && most <= CameraShake.GROUND_PITCH, "strongest " + most);
+        assertTrue(most < 0.5 * CameraShake.TREMOR_PITCH, "a front's jolt is the strongest");
+        assertEquals(0, offsets(0.5, 0, 0, 0, 0, 1)[1], "over");
+        CameraShake.tremble(1);
+        CameraShake.tick(true, true);
+        CameraShake.tick(true, true);
+        assertEquals(0, offsets(0.5, 0, 0, 0, 0, 0)[1], 1e-12, "camera shake off");
+        CameraShake.reset();
+        assertEquals(0, offsets(0.5, 0, 0, 0, 0, 1)[1]);
+    }
+
+    /** However far the shake is turned down, the ground before a nuclear front stays under the front's own jolt; in the gentle style both are gone. */
+    @Test
+    void theFrontIsStrongerThanTheGroundBeforeIt() {
+        Detonation d = Detonation.forecast(Vec3.ZERO, 15, false, 1, 0);
+        Vec3 body = new Vec3(1500, 0, 0);
+        for (double k : new double[]{1, 0.5, 0.3, 0.2, 0.15}) {
+            CameraShake.reset();
+            double ground = 0, front = 0;
+            for (int tick = 0; tick < 60; tick++) {
+                CameraShake.tremble(0.5);
+                if (tick == 5) CameraShake.ground(0.5, 0.6, 0, true, 7);
+                CameraShake.tick(true, true);
+                for (int f = 0; f < 5; f++) ground = Math.max(ground, Math.abs(offsets(f / 5.0, 0, 0, 0, 0, k)[1]));
+            }
+            CameraShake.reset();
+            CameraShake.tremor(d.shock(body, 1), d.arrivalTicks(1500), d.seed());
+            for (int tick = 0; tick < 30; tick++) {
+                CameraShake.tick(true, true);
+                for (int f = 0; f < 5; f++) front = Math.max(front, Math.abs(offsets(f / 5.0, 0, 0, 0, 0, k)[1]));
+            }
+            if (k > CameraShake.GENTLE) assertTrue(front > 2 * ground, k + ": " + front + " and " + ground);
+            else assertEquals(0, ground, 1e-12, "gentle");
+        }
+        CameraShake.reset();
+    }
 }

@@ -71,7 +71,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
-  read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`).
+  read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`); the one exception is a pinch of it off a crack (`Fx.veil`, `ground-tremor.md`), too small for the engine's cells.
 - Fragment hits (`fx/FragmentHits`, not the nuke's `fx/Fragments`): the first `SHOWN` × `Fx.density` rays with the
   server's seed and axis (`warhead/FragmentModel`), within `RANGE`, on the arrival tick (`BlastEffects.FragmentQueue`);
   the fragment itself (below the Draper point) is not drawn. Burning fuel drops only from a fuelled tank, each with a
@@ -91,8 +91,8 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 - Module GLSL globals start with a value (`ShaderSourceTest.everyGlobalStartsWithAValue`: NVIDIA zeroes registers,
   others do not; an undefined global froze an RX 6600 XT). An absent 3D map binds `Empty3D`, never object 0. Check a
   second compiler without a GPU: Mesa llvmpipe via EGL surfaceless reports "used uninitialized" and link errors.
-- `GpuWatch` (the matter engine's class; per session, not per view): a stalled frame turns the engine off for the session
-  with a chat line (`OurSurroundings.off`); GPU time minus render-thread time between stamps (a driver compile idles the
+- `GpuWatch` (the matter engine's class; per session, not per view): a stalled frame turns the engine off with a chat line
+  (`OurSurroundings.off`), at most twice until the game is calm again (`MatterDraw.Rest`), then for the session; GPU time minus render-thread time between stamps (a driver compile idles the
   GPU); llvmpipe not watched. GPU time uses `GL_TIMESTAMP` pairs, never `GL_TIME_ELAPSED` (one query in GL; Minecraft
   holds it under F3's GPU meter).
 - AMD's Windows driver compiles each program in game, unseen by `GpuWatch`: `tools/amd_shader_check.py`,

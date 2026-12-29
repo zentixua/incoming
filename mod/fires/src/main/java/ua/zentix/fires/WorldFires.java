@@ -39,6 +39,7 @@ public final class WorldFires {
     public WorldFires(IEventBus bus, ModContainer mod) {
         mod.registerConfig(ModConfig.Type.SERVER, SPEC);
         CleanAir.command();
+        Fires.command();
         OrdinaryFire.register(bus, NeoForge.EVENT_BUS);
         bus.addListener((FMLCommonSetupEvent e) -> {
             if (!Hook.took()) LogUtils.getLogger().warn("Another mod has changed the game's fire: ordinary fire burns by its rules, not by those of {}", ID);

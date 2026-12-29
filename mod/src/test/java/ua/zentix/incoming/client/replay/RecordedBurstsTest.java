@@ -73,7 +73,7 @@ class RecordedBurstsTest {
                 }
             }
         }
-        var timeline = new RecordedBursts();
+        var timeline = new RecordedBursts(temp);
         // The reader cannot start until these lookups return. A blocking implementation fails even on a tiny fixture.
         DoubleSupplier found = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> timeline.birth(id, gameTime, 999));
         DoubleSupplier missing = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> timeline.birth(id + 2, gameTime + 1, -100));

@@ -28,6 +28,7 @@ import ua.zentix.base.api.Sightline;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.Solid;
 import ua.zentix.matter.Surroundings.Lamps;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.MatterSource;
 import ua.zentix.scene.view.FxViews;
@@ -90,14 +91,14 @@ public final class Scene {
     // ---- matter ----
 
     /** Smoke, dust and gas of an event at a place, over ground of height {@code ground}. The same seed gives everyone the same cloud. */
-    public static Matter.Event add(MatterSource source, Vec3 at, double ground, long seed) {
-        return add(source, at, ground, 0, seed);
+    public static Matter.Event add(Cause cause, MatterSource source, Vec3 at, double ground, long seed) {
+        return add(cause, source, at, ground, 0, seed);
     }
 
     /** The same for an event {@code age} s old already: its past is caught up. */
-    public static Matter.Event add(MatterSource source, Vec3 at, double ground, double age, long seed) {
+    public static Matter.Event add(Cause cause, MatterSource source, Vec3 at, double ground, double age, long seed) {
         Host h = host();
-        return h.matter().add(source, at, ground, h.now() - age, seed);
+        return h.matter().add(source, at, ground, h.now() - age, seed).by(cause);
     }
 
     /** The matter before any depth of the frame just drawn, for a part that draws a light of its own among it; null: there is none. */

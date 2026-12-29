@@ -166,6 +166,7 @@ public final class MatterLab {
         GLFW.glfwInit(); GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, 0); GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, 4); GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 3); GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
         long w = GLFW.glfwCreateWindow(64, 64, "matter", 0, 0); GLFW.glfwMakeContextCurrent(w); GL.createCapabilities();
         System.out.println(GL11C.glGetString(GL11C.GL_RENDERER));
+        if (Boolean.getBoolean("lab.bound")) Bound.watch();
     }
 
     /** Arguments from the third on. */
@@ -180,6 +181,8 @@ public final class MatterLab {
             case "examples" -> LabExamples.run(out, settings(args));
             case "bodies" -> LabBodies.run(out, settings(args));
             case "rooms" -> LabRooms.run(out, settings(args));
+            case "hour" -> { if (!LabHour.run(out, settings(args))) System.exit(1); }
+            case "puff" -> LabPuff.run(out, settings(args));
             default -> throw new IllegalArgumentException("the engine's own lab has the scenes examples, bodies and rooms");
         }
     }

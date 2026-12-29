@@ -36,6 +36,8 @@ final class Waves {
         double age, since, rate = 1;
         /** Height of a burst that has a roof over it, m; NaN: it has none. */
         double from = Double.NaN;
+        /** What it has taken of the dust that lies on its ground once; null: it asks nobody, as one that is only to come. */
+        Swept.Share share;
         final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
@@ -186,7 +188,7 @@ final class Waves {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.share, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
@@ -207,13 +209,14 @@ final class Waves {
     /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
     record Patch(float height, float low, float fine, float coarse, Dust kind) {}
 
-    /** The same for the wave of a burst at height {@code from}, not NaN where it has a roof over it: ground its air does not reach gives nothing. */
-    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, float x, float z, float cell, double r) {
-        Patch g = patch(ground, law, x, z, cell, r); return Double.isNaN(from) || g.fine + g.coarse <= 0 || ground.blown(x0, from, z0, x, g.height, z) ? g : new Patch(g.height, g.low, 0, 0, g.kind);
-    }
-
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
-    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {
+    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) { return patch(ground, law, 0, Double.NaN, 0, null, x, z, cell, r); }
+
+    /**
+     * The same for the wave of a burst at ({@code x0}, {@code z0}), of height {@code from} where it has a roof over it, else NaN: ground its air does not reach gives nothing, and of what lies on the ground
+     * once it finds what others left ({@code share}, null: all of it).
+     */
+    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, Swept.@org.jetbrains.annotations.Nullable Share share, float x, float z, float cell, double r) {
         int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; float[] heights = new float[n * n];
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
             float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
@@ -222,9 +225,12 @@ final class Waves {
             times[k]++;
         }
         java.util.Arrays.sort(heights); double height = 0; for (float h : heights) height += Math.min(h, heights[n * n / 2] + HOUSE) / (n * n);
-        double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0];
+        double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0]; Boolean blown = Double.isNaN(from) ? Boolean.TRUE : null;
         for (int k = 0; k < met; k++) {
-            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double share = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * share, c = a.coarse() * share;
+            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double part = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * part, c = a.coarse() * part, once = law.once(kinds[k]);
+            if (blown == null && f + c > 0) blown = ground.blown(x0, from, z0, x, (float) height, z);
+            if (blown == Boolean.FALSE) f = c = 0;
+            else if (share != null && once > 0 && a.fine() > 0) { double finds = share.take(ground, kinds[k], x, (float) height, z, cell, a.fine(), once) / a.fine(); if (finds < 1) { f *= finds; c *= finds; } }
             fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
         }
         return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, (float) fine, (float) coarse, law.dust(kind));

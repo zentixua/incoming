@@ -46,6 +46,15 @@ final class Gusts {
         begin(0, 0, 0, 0, 0, 0);
     }
 
+    /**
+     * How the eddies that cells of {@code h} m cannot hold mix what is in them, m²/s: the variance of each one's motion in a direction times the time it lasts, summed (Taylor 1921). {@code gust} of {@code common.glsl} leaves them out of the
+     * wind there, and without this a haze in cells of 64 m and more met no eddy at all: it stayed as deep as it came for hours.
+     */
+    double mixes(double h, double spread) {
+        double sum = 0; for (int i = 0; i < WAVES; i++) { double n = 0, v = 0; for (int j = 0; j < 3; j++) { n += k[i][j] * k[i][j]; v += a[i][j] * a[i][j]; } sum += (1 - Math.clamp(Math.PI / 2 / (Math.sqrt(n) * h) - 1, 0, 1)) * v / 6 / turn[i]; }
+        return sum * spread;
+    }
+
     static double spread(double windX, double windZ) { return Math.hypot(SHARE * Math.hypot(windX, windZ), STILL); }
 
     /** Where the waves stand {@code at} s after the first event, of {@code seed}, with the engine's zero at the world's {@code x}, {@code z}. */
