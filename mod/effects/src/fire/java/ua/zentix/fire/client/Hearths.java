@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.fire.inside.Seen;
 import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
@@ -131,7 +132,7 @@ final class Hearths {
         // Heskestad's height of the flame, less what hides in the hearth
         double flame = Math.clamp(.235 * Math.pow(h.watts / 1e3, .4) - 2.04 * h.radius, .8, 6);
         Amounts a = Amounts.heat(joules * .7).plus(Amounts.matter(kg * SOOT, kg * TAR, 0, 0));
-        Scene.add(MatterSource.of(Emitter.steady(a, 0, seconds, Shape.column(0, .3, 0, 0, flame, 0, h.radius), SMOKE, .5, ticks)), h.at, Mth.floor(h.at.y - h.radius), ticks).steady();
+        Scene.add(Cause.FIRE, MatterSource.of(Emitter.steady(a, 0, seconds, Shape.column(0, .3, 0, 0, flame, 0, h.radius), SMOKE, .5, ticks)), h.at, Mth.floor(h.at.y - h.radius), ticks).piece();
     }
 
     void quenched(long at, int flames) {
@@ -160,7 +161,7 @@ final class Hearths {
         Vec3 at = middle(s, 0);
         double r = Math.max(.6, Math.sqrt(s[4] / Math.PI));
         Amounts a = Amounts.heat(s[3] * STEAM_HEAT).plus(Amounts.matter(0, 0, 0, s[3] * STEAM));
-        Scene.add(MatterSource.of(Emitter.steady(a, 0, HISS, Shape.column(0, .2, 0, 0, .8, 0, r), Dust.WATER, .5, ticks)), at, Mth.floor(at.y - r), ticks);
+        Scene.add(Cause.STEAM, MatterSource.of(Emitter.steady(a, 0, HISS, Shape.column(0, .2, 0, 0, .8, 0, r), Dust.WATER, .5, ticks)), at, Mth.floor(at.y - r), ticks);
         if (hiss) Scene.sound(SoundEvents.FIRE_EXTINGUISH, at, 24, (float) Math.min(2, .5 + .3 * s[3]), .7f + random.nextFloat() * .3f, 0);
     }
 

@@ -64,6 +64,77 @@ class CollapseTest {
         return w;
     }
 
+    /** Dust is of the energy a fall has and no longer than it: no more broke than the house could give by coming down, and nothing gives once its last piece lies. */
+    @Test
+    void dustIsOfTheFallAndEndsWithIt() {
+        Town house = Buildings.tower();
+        double falls = 0, broke = 0;
+        for (int x = 0; x < 7; x++) for (int y = 0; y < 38; y++) for (int z = 0; z < 7; z++) falls += house.at(x, y, z).mass() * Collapse.G * y;
+        Collapse c = new Collapse(house, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 7; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 7; z++) c.remove(x, y, z, 0, 0, 0, false);
+        c.close();
+        c.taken();
+        int moved = 0, gave = 0, k = 0;
+        for (; k < 60 * 60 && c.active(); k++) {
+            boolean moves = !c.pieces.isEmpty();
+            c.step();
+            if (moves || !c.pieces.isEmpty()) moved = k;
+            for (Collapse.Blow b : c.blows) {
+                broke += b.broke();
+                gave = k;
+            }
+            c.taken();
+        }
+        // what the pieces were told to do is over; a while later still nothing
+        for (int i = 0; i < 120; i++) c.step();
+        assertTrue(c.blows.isEmpty(), "dust after the fall");
+        assertTrue(gave > 0 && gave <= moved, gave + " of " + moved);
+        assertTrue(broke > .1 * falls && broke < falls, broke + " J of " + falls);
+        c.free();
+    }
+
+    /**
+     * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
+     * whole and once more by themselves, a sixth too much.
+     */
+    @Test
+    void aPieceThatBreaksTellsItsEnergyOnce() {
+        double had = 0, told = 0;
+        for (int seed = 1; seed < 12; seed++) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, seed);
+            c.open();
+            for (int y = 0; y < 8; y++) c.remove(0, y, 0, 0, 0, 0, true);
+            c.close();
+            c.taken();
+            had += 9 * Stuffs.BRICK.mass() * Collapse.G * 8;
+            for (int k = 0; k < 3000 && c.active(); k++) {
+                c.step();
+                for (Collapse.Blow b : c.blows) {
+                    told += b.joules();
+                    assertTrue(b.broke() <= b.joules() * 1.0001, b.toString());
+                }
+                c.taken();
+            }
+            c.free();
+        }
+        assertTrue(told > .9 * had && told < 1.02 * had, told / had + " of the energy");
+    }
+
+    /** What burnt through or was washed out had no blow: it is heard as it goes and gives no dust. A block ground up by an event gives it. */
+    @Test
+    void whatBurnsThroughGivesNoDust() {
+        for (boolean burnt : new boolean[]{true, false}) {
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : x == 0 && y == 0 && z == 0 ? Stuffs.LOG : Stuff.AIR, 0, 0, 0, 48, 3000, 1);
+            if (burnt) c.weakened(0, 0, 0, 0);
+            else c.remove(0, 0, 0, 0, 0, 0, true);
+            assertEquals(1, c.crumbs.size());
+            assertEquals(burnt ? 0 : 80 * Stuffs.LOG.mass(), c.blows.stream().mapToDouble(Collapse.Blow::broke).sum(), 1e-3);
+            assertTrue(c.blows.stream().mapToDouble(Collapse.Blow::joules).sum() > 0, "heard");
+            c.free();
+        }
+    }
+
     @Tag("manual")
     @Test
     void theEndOfABlockComesDown() {
@@ -75,6 +146,49 @@ class CollapseTest {
         assertTrue(w.gone.size() > 1200 && w.lies.size() > 150);
         for (long k : w.gone) assertTrue((k >> 40) - 4096 < 24, "the far end stands");
         c.free();
+    }
+
+    /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Test
+    void aFireDoesNotLookAtTheHouseForEveryBlock() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        // far apart, so that none lies in the look the one before has asked for
+        for (int k = 0; k < 60; k++) {
+            for (int x = 0; x < 37; x += 6) c.weakened(x, k % 3, k / 3 % 12, .9f);
+            c.step();
+        }
+        assertEquals(0, c.looks, "nobody asks for a look at boards that have only begun to burn");
+        for (int k = 0; k < 180; k++) {
+            for (int x = 0; x < 18; x++) if (k % 12 == x % 12) for (int y = 0; y < 3; y++) c.weakened(x, y, k / 12 % 12, 0);
+            c.step();
+            c.taken();
+        }
+        run("flats, burnt from below", c);
+        System.out.println("fire: " + c.looks + " looks");
+        assertTrue(c.looks > 0 && c.looks <= 5, c.looks + " looks in three seconds");
+        assertTrue(c.count > 1000, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */
+    @Test
+    void aPostThatBurntBeforeItWasToldIsMissed() {
+        for (boolean seen : new boolean[]{false, true}) {
+            boolean[] burnt = new boolean[1];
+            Collapse c = new Collapse(post(new boolean[1]), 0, 0, 0, 48, 3000, 1);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, .8f);
+            c.step();
+            burnt[0] = true;
+            if (seen) c.refresh(post(burnt), (x, y, z, b) -> false);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, 0);
+            run("a slab whose post burnt, " + (seen ? "seen first" : "told first"), c);
+            assertTrue(c.count >= 200, c.count + " blocks came down");
+            c.free();
+        }
+    }
+
+    private static ua.zentix.destruction.law.Cells post(boolean[] burnt) {
+        return (x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || !burnt[0] && x == 4 && z == 4 && y < 14 ? Stuffs.BRICK : Stuff.AIR;
     }
 
     /** A slab nine wide on one post, over flat ground. */

@@ -28,6 +28,8 @@ public final class Piece {
     public int body;
     /** Real mass, for the energy of its blows. */
     float kg;
+    /** Of the energy it had before the step, what the blow of the piece as a whole has told already, J/kg. */
+    float told;
     /** Share of its speed the air takes per metre of way at any speed, 1/m; 0 where nobody would see it. */
     float drag;
     int still;

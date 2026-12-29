@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The matter engine's laws on a CPU display (Mesa llvmpipe), about fifteen minutes: run after a change of the engine's steps or shaders.
+# The matter engine's laws on a CPU display (Mesa llvmpipe), about twenty minutes: run after a change of the engine's steps or shaders.
 #   tools/matter_lab/check.sh [output folder]
 # Each line is a scene of run.sh that fails past its own limit; "FAILED <scene>" in the output says which and by how much.
 set -uo pipefail
@@ -9,6 +9,7 @@ lab() { ./run.sh "$1" "$out/$2" "${@:3}" || { echo "FAILED: $*"; failed=1; }; }
 
 lab rooms far only=far guess=0          # the eye goes away and comes back: soot and dust stay within 1 % of what was given
 lab rooms falls only=ground,falls       # houses fall through their dust, none is made or lost; wind in the lowest cells of a new brick
+lab walls cave size=40 rock=4 end=1 limit=0                                           # a blast in a shut cave: nothing of it, its wave's dust included, is over the rock (64 % without its law)
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
@@ -16,8 +17,9 @@ lab sides sides                         # one push moves the air alike where fin
 lab leap leap                           # fast matter goes whole from a step of short parts into a long one (.005 lost)
 lab foretold foretold                   # a burst that was foreseen finds its bricks, whatever smoke is in the air (4 born in its first half second, 261 without)
 lab joined joined                       # who joins 4 s after a burst has its cloud at once; a wall broken meanwhile does not begin its past again
-lab joined-ball joined ball=1            # where a ball stood in for it, it fades in
+lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
+lab gap gap gaps=30                     # a gap of 30 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
@@ -30,4 +32,6 @@ lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 
 lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink
 lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
+lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
+uv run jumps.py patch=.25 "$out/town" || { echo "FAILED: jumps of the town"; failed=1; }
 exit $failed

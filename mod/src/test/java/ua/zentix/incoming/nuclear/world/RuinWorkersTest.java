@@ -52,9 +52,35 @@ class RuinWorkersTest {
         assertEquals(0, RuinWorkers.inFlight());
     }
 
+    /** A flash layer goes before every ruin plan and takes no ruin's place: a view of them waited behind the burst's own ruins, and the land burnt with the wave. */
+    @Test
+    void flashLayersGoFirstAndHoldUpNoRuins() {
+        List<String> ran = new ArrayList<>();
+        PriorityBlockingQueue<Runnable> queue = new PriorityBlockingQueue<>();
+        for (String name : List.of("FAR", "SEEN", "FLASH", "NEAR")) queue.add(new RuinWorkers.Task<>(() -> ran.add(name), RuinWorkers.Priority.valueOf(name)));
+        assertEquals(1, RuinWorkers.inFlight(RuinWorkers.Priority.FLASH));
+        assertEquals(1, RuinWorkers.inFlight(RuinWorkers.Priority.SEEN));
+        assertEquals(3, RuinWorkers.inFlight());
+        for (Runnable r; (r = queue.poll()) != null; ) r.run();
+        assertEquals(List.of("FLASH", "SEEN", "NEAR", "FAR"), ran);
+        assertEquals(0, RuinWorkers.inFlight(RuinWorkers.Priority.FLASH));
+    }
+
+    /** The server does a task that no thread has taken; the pool's own turn at it then does nothing, and it is counted once. */
+    @Test
+    void aWaitingTaskIsDoneOnceByWhoHelps() {
+        List<String> ran = new ArrayList<>();
+        RuinWorkers.Task<Boolean> task = new RuinWorkers.Task<>(() -> ran.add("done"), RuinWorkers.Priority.FLASH);
+        org.junit.jupiter.api.Assertions.assertTrue(RuinWorkers.help(task));
+        org.junit.jupiter.api.Assertions.assertFalse(RuinWorkers.help(task));
+        task.run();
+        assertEquals(List.of("done"), ran);
+        assertEquals(0, RuinWorkers.inFlight(RuinWorkers.Priority.FLASH));
+    }
+
     @Test
     void cancelledQueuedTaskImmediatelyReleasesQueueAndCount() throws Exception {
-        var counts = new java.util.concurrent.atomic.AtomicIntegerArray(3);
+        var counts = new java.util.concurrent.atomic.AtomicIntegerArray(RuinWorkers.Priority.values().length);
         var executor = new java.util.concurrent.ThreadPoolExecutor(1, 1, 1, java.util.concurrent.TimeUnit.SECONDS,
                 new PriorityBlockingQueue<>());
         var started = new java.util.concurrent.CountDownLatch(1);
@@ -68,13 +94,13 @@ class RuinWorkersTest {
             var queued = new RuinWorkers.Task<>(() -> { throw new AssertionError("cancelled task ran"); },
                     RuinWorkers.Priority.FAR, counts, executor);
             executor.execute(queued);
-            assertEquals(1, counts.get(2));
+            assertEquals(1, counts.get(RuinWorkers.Priority.FAR.ordinal()));
             queued.cancel(false);
             org.junit.jupiter.api.Assertions.assertTrue(executor.getQueue().isEmpty());
-            assertEquals(0, counts.get(2));
+            assertEquals(0, counts.get(RuinWorkers.Priority.FAR.ordinal()));
             // An executor/cancellation race may still call run; accounting must be exactly once.
             queued.run();
-            assertEquals(0, counts.get(2));
+            assertEquals(0, counts.get(RuinWorkers.Priority.FAR.ordinal()));
         } finally {
             release.countDown();
             executor.shutdownNow();
@@ -84,7 +110,7 @@ class RuinWorkersTest {
 
     @Test
     void cancelledRunningTaskKeepsReservationUntilWorkerActuallyExits() throws Exception {
-        var counts = new java.util.concurrent.atomic.AtomicIntegerArray(3);
+        var counts = new java.util.concurrent.atomic.AtomicIntegerArray(RuinWorkers.Priority.values().length);
         var executor = new java.util.concurrent.ThreadPoolExecutor(1, 1, 1, java.util.concurrent.TimeUnit.SECONDS,
                 new PriorityBlockingQueue<>());
         var started = new java.util.concurrent.CountDownLatch(1);
@@ -99,11 +125,11 @@ class RuinWorkersTest {
             org.junit.jupiter.api.Assertions.assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS));
             running.cancel(false);
             org.junit.jupiter.api.Assertions.assertTrue(running.isDone());
-            assertEquals(1, counts.get(0), "Future completion is not worker completion");
+            assertEquals(1, counts.get(RuinWorkers.Priority.SEEN.ordinal()), "Future completion is not worker completion");
             release.countDown();
             executor.shutdown();
             org.junit.jupiter.api.Assertions.assertTrue(executor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
-            assertEquals(0, counts.get(0));
+            assertEquals(0, counts.get(RuinWorkers.Priority.SEEN.ordinal()));
         } finally {
             release.countDown();
             executor.shutdownNow();

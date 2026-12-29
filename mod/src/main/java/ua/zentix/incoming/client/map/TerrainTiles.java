@@ -409,7 +409,7 @@ public final class TerrainTiles {
                     dropPartial(layer);
                     continue;
                 }
-                List<Key> keys = around(player.getX(), player.getZ());
+                List<Key> keys = withSight(around(player.getX(), player.getZ()), layer.far ? rested() : null);
                 // Chunk layer only where the client has chunks.
                 if (!layer.source.offThread()) keys.removeIf(k -> !nearPlayer(k));
                 layer.prefetch = new HashSet<>(keys);
@@ -797,9 +797,48 @@ public final class TerrainTiles {
         return x0 < px + r && x0 + span > px - r && z0 < pz + r && z0 + span > pz - r;
     }
 
+    /** Place the binoculars look at with the zone's radius, and the tick it was last told ({@link #sight}). */
+    private record Looked(double x, double z, double radius, long tick) {}
+
+    @Nullable
+    private static Looked looked, looking;
+    /** Round the zone's edge, blocks: crowns before it are looked through to their ground. */
+    private static final int SIGHT_ROUND = 32;
+    /** Tiles to each side of the sight's own at most. */
+    static final int SIGHT_RADIUS = 3;
+
+    /** The binoculars rest on this place: its ground is read next, far from the player too. Once a tick while they are up. */
+    public static void sight(double x, double z, double radius) {
+        looking = new Looked(x, z, radius, ticks);
+    }
+
+    /** Where the sight has stayed on one tile since the last look at the prefetch: a sweep over the land reads nothing. */
+    @Nullable
+    private static Looked rested() {
+        Looked was = looked, now = looking != null && ticks - looking.tick <= 2 ? looking : null;
+        looked = now;
+        return was != null && now != null && Math.floorDiv(Mth.floor(was.x), SIZE) == Math.floorDiv(Mth.floor(now.x), SIZE)
+                && Math.floorDiv(Mth.floor(was.z), SIZE) == Math.floorDiv(Mth.floor(now.z), SIZE) ? now : null;
+    }
+
+    private static List<Key> withSight(List<Key> keys, @Nullable Looked at) {
+        return at == null ? keys : withSight(keys, at.x, at.z, at.radius);
+    }
+
+    /** The sight's tiles first, then the others, each once. */
+    static List<Key> withSight(List<Key> keys, double x, double z, double radius) {
+        java.util.LinkedHashSet<Key> all = new java.util.LinkedHashSet<>(around(x, z, Math.min(SIGHT_RADIUS, Mth.ceil((radius + SIGHT_ROUND) / SIZE))));
+        all.addAll(keys);
+        return new ArrayList<>(all);
+    }
+
     /** Detailed tiles in a {@link #PREFETCH_RADIUS} square around the point, nearest first. */
     static List<Key> around(double x, double z) {
-        int cx = Math.floorDiv(Mth.floor(x), SIZE), cz = Math.floorDiv(Mth.floor(z), SIZE), r = PREFETCH_RADIUS;
+        return around(x, z, PREFETCH_RADIUS);
+    }
+
+    private static List<Key> around(double x, double z, int r) {
+        int cx = Math.floorDiv(Mth.floor(x), SIZE), cz = Math.floorDiv(Mth.floor(z), SIZE);
         List<Key> keys = new ArrayList<>((2 * r + 1) * (2 * r + 1));
         for (int tz = cz - r; tz <= cz + r; tz++) {
             for (int tx = cx - r; tx <= cx + r; tx++) keys.add(new Key(0, tx, tz));

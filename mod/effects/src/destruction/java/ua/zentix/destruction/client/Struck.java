@@ -10,7 +10,7 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Shown;
-import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Cause;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
 import ua.zentix.matter.source.MatterSource;
@@ -27,17 +27,6 @@ final class Struck {
     private static final int GATHERS = 4;
     /** Causes in one source, the strongest; the rest joins the nearest of them. */
     private static final int MOST = 24;
-    /**
-     * m² of extinction the air holds for a joule that broke something: 0.032 m²/kg after a fall of 8 m. A section of a nine-storey house then
-     * leaves a cloud in which one sees 10-20 m, as in street footage of collapsed buildings; more stands for long where the wind does not reach,
-     * and looks as if it rose from an empty place ({@code docs/design/matter/sources.md}, Collapse).
-     */
-    private static final double DUST = .032 / (9.81 * 8);
-    /** Of it dust that hangs for minutes; the rest falls at about a metre a second, so a place clears once nothing falls there any more (est.). */
-    private static final double FINE = .4;
-    /** Air driven out from under what falls, m⁴/s a joule: a floor of 480 kg/m² that falls 8 m pushes its 8 m³ aside at half its speed (est.). */
-    private static final double PUSH = 1 / 13000.;
-
     /** Dust of a blow leaves the place of the blow, m, and is {@link #WIDE} m wide after {@link #GROWS} s: about the speed of what fell (est.). */
     private static final double FROM = .4, WIDE = 2, GROWS = .4;
 
@@ -63,7 +52,8 @@ final class Struck {
             of.add(Block.stateById(s.state[b.block()]));
         }
         s.blows.clear();
-        if (ticks++ % GATHERS == 0) give();
+        // the last blows are not kept until the fall is over: that is seconds after its last piece lies
+        if (ticks++ % GATHERS == 0 || s.parts.isEmpty()) give();
     }
 
     void give() {
@@ -90,12 +80,12 @@ final class Struck {
         for (int k = 0; k < n; k++) {
             double[] b = blows.get(order.get(k));
             BlockState s = of.get(order.get(k));
-            double dust = b[4] * DUST * powder(BlockFacts.of(s).material());
+            double broke = b[4] * powder(BlockFacts.of(s).material()), dust = broke * Rubble.DUST;
             Dust own = Scene.dust(s);
             all += dust;
             red += dust * own.red();
             blue += dust * own.blue();
-            if (dust > 0) out.add(Emitter.of(Amounts.matter(0, dust * FINE, dust * (1 - FINE), 0).plus(Amounts.outward(b[4] * PUSH)), 0, GROWS, 6, new Emitter.Course() {
+            if (dust > 0) out.add(Emitter.of(Rubble.dust(broke).plus(Rubble.push(b[4])), 0, GROWS, 6, new Emitter.Course() {
                 @Override
                 public double share(double f) {
                     double r = radius(f) / WIDE;
@@ -110,7 +100,7 @@ final class Struck {
         }
         order.subList(0, n).stream().sorted((a, b) -> Double.compare(blows.get(b)[3], blows.get(a)[3])).limit(3).forEach(i -> sound(of.get(i), blows.get(i)));
         given++;
-        if (!out.isEmpty()) Scene.add(MatterSource.of(out), at, at.y, seed + given);
+        if (!out.isEmpty()) Scene.add(Cause.FALL, MatterSource.of(out), at, at.y, seed + given);
         blows.clear();
         of.clear();
     }

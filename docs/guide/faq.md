@@ -47,7 +47,8 @@ a player nearby; it does not shoot down its own side's projectiles, ICBMs or Gra
 **A strike hit your own base.** A blast hurts everyone: check the target on the map before launching. A target
 set on yourself is the place where you stand.
 
-**How do I get rid of the smoke?** After a nuclear blast the host or an operator runs `/incoming clear`
+**How do I get rid of the smoke?** The host or an operator runs `/clearsmoke`: all smoke and dust goes at once, for
+everyone, and nothing else changes. To end a nuclear blast's fallout and firestorm as well, run `/incoming clear`
 ([what it ends](nuke.md#ending-the-aftermath)). The smoke of an ordinary strike comes from fuel burning in the crater
 or from a knocked-out substation's oil, and stops by itself when it burns out: about 2.5 minutes after a Shahed, about
 a quarter of an hour after a cruise missile ([burning craters](weapons.md#what-a-blast-looks-like)).

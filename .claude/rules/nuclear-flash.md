@@ -3,6 +3,10 @@ paths:
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{FlashFaces,FlashScorch,ThermalShadow,ScorchedBiomes}.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{Kindling,NukeFires}.java"
   - "mod/src/main/java/ua/zentix/incoming/nuclear/world/{NuclearWorld,RuinPlan,RuinPlanner,RuinContext,ScarQueue}.java"
+  - "mod/src/main/java/ua/zentix/incoming/nuclear/world/FlashRehearsal.java"
+  - "mod/src/main/java/ua/zentix/incoming/client/{FlashSections,KeptSection,sodium/FlashUploads}.java"
+  - "mod/src/main/java/ua/zentix/incoming/mixin/{client,sodium}/Flash*.java"
+  - "mod/src/test/java/ua/zentix/incoming/client/FlashSectionsTest.java"
   - "mod/src/test/java/ua/zentix/incoming/nuclear/world/{FlashScorchOrder,PlanCurrent,ThermalShadow}Test.java"
 ---
 
@@ -30,14 +34,31 @@ Ruins, plans and their order: `nuclear-world.md`. Fires in general: `fire.md`.
 ## Flash layer (`FlashScorch`)
 - Artem's decision: everything light does to the world happens with the flash; the wave only supplies pressure. One
   independent job per detonation (`NuclearWorld.scorches`); errors remove the job.
-- Visible units run after seen ruins, before craters: those due within `URGENT_TICKS` first, earliest deadline first (deadline =
-  tick before the ruin tick: player-distance order would put ground zero last; `urgentWritesEarliestDeadlineFirst`,
-  `FlashScorchOrderTest`), then the rest of the view (`flashMarksTheWholeViewAtOnce`: else the ground burns in squares just before
-  the dust wall); unseen layers after unseen ruins.
-  The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
+- **Burnt when the white goes.** The flash hides the ground for .44 s (15 kt at 740 m, day) to .57 s (100 kt at 1.8 km). A chunk in view is due at once
+  (`presentation:`; by the law the far land chars up to the pulse's end, in squares); one nobody sees is due when the ignition light reaches its
+  nearest point (`Detonation.flashTicks`).
+- Only land players look at (`ChunkDelivery.inSight`) hurries, and only while the burst is young: `workWhite` before the seen ruins (whole lane for `WHITE_TICKS`,
+  then `SHARED_NANOS` a tick), `workUrgent` after them, plans as `Priority.FLASH`; those due within `URGENT_TICKS` first, earliest deadline first (deadline = tick
+  before the ruin tick; `urgentWritesEarliestDeadlineFirst`, `FlashScorchOrderTest`). In the white a unit is not refused by an estimate: the first of a session costs fifty times its like.
+- After `SHARED_TICKS`, and for land nobody looks at, a layer takes what the ruins leave (`work`, `Priority.NEAR`) or comes with them. Layers of a whole city in view took a
+  quarter of the pool in its first ten seconds, for land the wave overwrote within four: compare with `nuke_city_lag`, three runs (it scatters: 0 to 2300 whole at 30 s).
+- The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
-- Per chunk the ruins' own 5×5 window (a 3×3 one disagreed with ruins: `flashScorchesBeforeTheWaveAndRuinsMatch`);
-  writes (`applyFlash`) no earlier than ignition light at the chunk's nearest point (`Detonation.flashTicks`).
+- The first burst of a session is as fast as the second: `FlashRehearsal` reads the classes and burns a detached chunk at server start; in flight the layer is
+  planned with the ruins (`RuinPlan.layer`, `nuke_flash_ahead`) and only written at the burst.
+- Sent `FLASH_PER_TICK` a tick, on a slow line by `ChunkLine` as all else (`tools/line.py 15/near:5`).
+
+## Shown in one frame (client)
+- `S2C.FlashDone` tells each player when nothing they look at is still to come (`FlashScorch.tell`). Until then `client/FlashSections` holds the rebuilt
+  sections of burnt chunks and shows them together; the word lost or late, it shows what has come by itself (`late`; `FlashSectionsTest`), at last by the real clock (`LONGEST_NANOS`: `/tick freeze`).
+  What the player changes by hand is never held.
+- Vanilla: `KeptSection` holds the new mesh in buffers of its own beside the drawn one. Sodium: the build results wait in the section manager and
+  `FlashUploads` puts the vertices on the card ahead, so the frame of the swap only switches. A sort of see-through faces must not reach a section whose build is kept: Sodium would then drop
+  the build for good. Both close what they hold when a section or the level goes.
+- Tests: `nuke_flash_white` (all in view under the white), `FlashSectionsTest`.
+
+## What a layer writes
+- Per chunk the ruins' own 5×5 window (a 3×3 one disagreed with ruins: `flashScorchesBeforeTheWaveAndRuinsMatch`).
 - Fires only on dry fuel (`Kindling`); live turf, grass, leaves and wood never burn (`flashIgnitesOnlyDryFuel`). Rain
   is not in the plan (vanilla rain puts out lit exposed blocks); `doFireTick` false means no flash fire
   (`Detonation.blockFire`). What the wave will blow out (`NukeFires.stays`, one roll by place) is marked `RuinPlan.BLOWN`: lit, not counted.

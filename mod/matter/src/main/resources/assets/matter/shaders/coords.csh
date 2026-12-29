@@ -26,7 +26,7 @@ uniform int BYBRICK;                        // where the bricks' own lists stand
 uniform int BIRTH;                          // a new brick takes the parent's
 const float TEAR = 3.;                      // 1/s, the fastest shear a lump follows whole
 const vec2 TORN = vec2(1.15, 1.6);           // presentation: squares of the axes over a ball's, where lumps begin to look drawn out and where none is shown: 1.5 and 2 to 1
-const float LEAD = 1.6;                      // s, half the life of a phase of the first pair (MatterPicture.LONG)
+uniform float LEAD;                         // s, half the life of a phase of the first pair (MatterPicture.LONG)
 uniform int GREAT;                          // a great burst is about
 const float LATE = .25;                     // s in which a lump comes back to the way of its bulk
 uniform ivec2 AGAIN;                        // of each pair the phase that begins again with this step, 1 or 2; 0: none

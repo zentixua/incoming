@@ -39,7 +39,9 @@ class MatterTest {
     void aSlowCardGivesUpFineStepsOfThePast() {
         assertTrue(Matter.keepsUp(2.9, 0)); assertFalse(Matter.keepsUp(3.1, 6));
         assertTrue(Matter.keepsUp(5, 16)); assertFalse(Matter.keepsUp(11, 1000));
-        assertFalse(Matter.letGo(.9, .07, 10)); assertFalse(Matter.letGo(.9, .03, 40)); assertTrue(Matter.letGo(.4, .07, 40)); assertFalse(Matter.letGo(.4, .3, 40)); assertTrue(Matter.letGo(1.1, .02, 5));
+        assertFalse(Matter.letGo(.9, .07, .07, 10, true)); assertFalse(Matter.letGo(.9, .03, .03, 40, true)); assertTrue(Matter.letGo(.4, .07, .07, 40, true)); assertFalse(Matter.letGo(.4, .3, .25, 40, true)); assertTrue(Matter.letGo(1.1, .02, .02, 5, false));
+        // with nothing young one long step makes up for it, and a window drawn once a second is always a second late
+        assertFalse(Matter.letGo(.9, .07, .07, 40, false)); assertFalse(Matter.letGo(1.05, 1, .25, 40, false));
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
     }
 
@@ -75,6 +77,13 @@ class MatterTest {
         assertTrue(Matter.missed(from.apply(5.2), true, 5), "its emitters' clock is another");
         Front wave = new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, java.util.List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1);
         assertTrue(Matter.missed(new MatterSource(java.util.List.of(), wave), false, 5));
+    }
+
+    /** After the command that clears the air an event goes on from its present age, for a joiner from its age at the command; one that began after it gives everything. */
+    @Test
+    void whatWasClearedIsNotGivenAgain() {
+        assertEquals(0, Matter.cleared(90, Double.POSITIVE_INFINITY), "never cleared"); assertEquals(90, Matter.cleared(90, 0), "cleared now: only what comes from now on");
+        assertEquals(60, Matter.cleared(90, 30), "told of it 30 s later: nothing of its first minute"); assertEquals(0, Matter.cleared(29, 30), "it began after"); assertEquals(0, Matter.cleared(30.1, 30), "or in the same moment");
     }
 
     /** Who has just come sees the cloud at once, as it stands for the others; one that took long to work out does not leap into an empty sky. */

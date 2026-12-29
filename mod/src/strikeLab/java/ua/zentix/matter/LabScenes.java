@@ -3,6 +3,7 @@ package ua.zentix.matter;
 import ua.zentix.matter.source.Amounts;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Emitter;
+import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.matter.source.MatterSource;
@@ -78,6 +79,41 @@ final class LabScenes {
             }
             lab.sheet.addAll(0, before); lab.save("late-" + weapon + (kind == 0 ? "-live" : "-joiner"), ages.length); play.matter.reset();
         }
+    }
+
+    /**
+     * Fires that go on and the cloud of a burst, seen on after a gap of {@code gaps=5,30} s in the clock that no step was taken in, against an engine that ran through it: soot and dust left, middle, width, and the steps it took. Fails where it took more than 60 (30, the first ones in two parts where the air is still fast in fine cells), or matter is off by .02 or the rest by .12 of what it is there.
+     * {@code only=0} the one that ran, {@code 1} the one that crossed; {@code from}: the clock before the gap, s; {@code kt=15}: a small burst instead.
+     */
+    static void gap(File out, Map<String, String> set) throws Exception {
+        String[] gaps = set.getOrDefault("gaps", "10").split(","); double[][] ran = new double[gaps.length][]; boolean good = true; float from = f(set, "from", 4), wind = f(set, "wind", 4), dist = f(set, "dist", 90); LabPlay play = null; int hearths = (int) f(set, "hearths", 3);
+        for (int kind = 0; kind < 2; kind++) {
+            if (set.containsKey("only") && f(set, "only", 0) != kind) continue; MatterLab lab = null;
+            for (int i = 0; i < gaps.length; i++) {
+                double until = from + Double.parseDouble(gaps[i]);
+                if (lab == null || kind == 1) {
+                    List<BufferedImage> before = lab == null ? List.of() : lab.sheet; if (lab != null) play.matter.reset();
+                    if (set.containsKey("kt")) { play = LabMushroom.play(set, play, out); lab = play.lab; } else {
+                    lab = new MatterLab(world("strike"), (int) f(set, "slots", 192), out); play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = wind; play.air.windZ = wind / 4; play.air.settings = new MatterSettings(play.air.settings.bricks(), 1, f(set, "angle", .04f), play.air.settings.budget()); Matter m = play.matter;
+                    for (int k = 0; k < hearths; k++) m.add(LabExamples.oil(1e4, 7 + k), new Vec3(20 * k - 20, 0, 12 * (k % 2)), 0, 0, 7 + k).steady();
+                    m.add(MatterSource.of(Emitter.steady(new Amounts(900, 900, 200, 0, 0, 15000, 0, 0, 0, 0, 0), 0, .4, Shape.ball(0, 5, 0, 5), Dust.EARTH, .4, 3)), new Vec3(-10, 0, 40), 0, 0, 3);
+                    }
+                    lab.sheet.addAll(before); play.begin(0, 0, 0);
+                    if (Boolean.getBoolean("lab.hidden")) play.hide(from, 0); else while (play.time() < from - 1e-3) play.step();
+                }
+                MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else if (Boolean.getBoolean("lab.hidden")) { double[] late = play.hide(until, .5); System.out.printf(Locale.ROOT, "the first frame after %s s hidden: the solver %.2f s late, %.0f steps begun in the half second after%n", gaps[i], late[0], late[1]); }
+                else { play.to(until); while (play.time() < until - .01) play.step(); }
+                double took = (System.nanoTime() - t0) / 1e9; double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
+                System.out.printf(Locale.ROOT, "%s after %s s, at %.2f: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; speed %.1f; bricks %d %s; %d steps, %d born, %.0f s%n", kind == 0 ? "ran" : "crossed", gaps[i], play.time(), h[0], h[1], h[2],
+                        y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.steps - steps, e.grid.births - born, took);
+                lab.frames = 8; lab.relight = true; lab.shoot(0, 6, -dist, 30, 25, 0, 70);
+                double[] is = {h[0], h[1], y, Math.hypot(x, z), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0))}; if (kind == 0) { ran[i] = is; continue; } if (Boolean.getBoolean("lab.hidden")) continue;
+                boolean few = e.steps - steps <= 60, near = true; double[] off = {.02, .02, .12, .12, .12}; if (ran[i] != null) for (int k = 0; k < off.length; k++) near &= Math.abs(is[k] / ran[i][k] - 1) < off[k];
+                good &= few && near; System.out.printf(Locale.ROOT, "%s: a gap of %s s in %d steps%s%n", few && near ? "gap" : "FAILED gap", gaps[i], e.steps - steps, ran[i] == null ? "" : String.format(Locale.ROOT, "; of the one that ran through: soot %.3f, dust %.3f, height %.2f, way %.2f, width %.2f", is[0] / ran[i][0], is[1] / ran[i][1], is[2] / ran[i][2], is[3] / ran[i][3], is[4] / ran[i][4]));
+            }
+            lab.save("gap-" + (kind == 0 ? "ran" : "crossed"), gaps.length); play.matter.reset();
+        }
+        if (!good) System.exit(1);
     }
 
     /**
@@ -686,6 +722,34 @@ final class LabScenes {
         double[] is = e.held(); System.out.printf(Locale.ROOT, "soot %.0f of %.0f given; fine dust %.0f of %.0f given and %.0f raised (the reading of %.2f s)%n", is[0], e.given, is[1], e.dust, e.raised, e.read);
         double g = Math.max(is[0] + is[1], 1e-9), y = is[10] / g, x = is[11] / g; System.out.printf(Locale.ROOT, "its middle %.2f m high, %.2f m off, spread up %.2f m; heat %.0f%n", y, x, Math.sqrt(Math.max(is[14] / g - y * y, 0)), is[3]);
         System.out.printf("%d frames; fastest gas %.1f m/s, matter %.1f, a life %.2f s%n", n, e.topSpeed, e.race, MatterPicture.life(e.race, e.height));
+    }
+
+    /**
+     * A town that burns under a crowded sky: {@code hearths=} fires, given piece by piece as the game's are, and {@code strikes=} blasts of {@code kg=} among them, one {@code every=} s. {@code coarse=64}: the cells are so many times wider than the setting's, as where bricks run
+     * short; {@code coarse=1 slots=128}: they really do. A film from {@code from=} on, 30 frames a second; {@code states=1} keeps the matter there, {@code state=} goes on from it with the same words.
+     * No part of the smoke may go or come at once: {@code tools/matter_lab/jumps.py patch=.25}.
+     */
+    static void town(File out, Map<String, String> set) throws Exception {
+        words(set, "slots width coarse from seconds hearths strikes every spread watts eye state states");
+        LabWorld w = world("turf"); w.game = true; MatterLab lab = new MatterLab(w, (int) f(set, "slots", MatterSettings.MEDIUM.bricks()), out); lab.width = (int) f(set, "width", 480); lab.height = lab.width * 9 / 16; MatterEngine e = lab.engine; if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
+        float[] c = {0, 3, -45, 0, 14, 0, 60}; if (set.containsKey("eye")) { String[] g = set.get("eye").split(":"); for (int i = 0; i < 7; i++) c[i] = Float.parseFloat(g[i]); }
+        LabPlay play = new LabPlay(lab, new Vec3(c[0], c[1], c[2])); play.air.windX = 3; play.air.windZ = 1; float coarse = f(set, "coarse", 64); MatterSettings m = play.air.settings;
+        // with few bricks in use the engine would ask for finer cells again
+        play.air.settings = new MatterSettings(m.bricks(), coarse > 1 ? 1 : m.few(), m.angle() * coarse, m.budget());
+        double from = f(set, "from", 18), all = from + f(set, "seconds", 6.6f), watts = f(set, "watts", 4e6f); float spread = f(set, "spread", 60); java.util.Random r = new java.util.Random(4);
+        for (int h = 0; h < (int) f(set, "hearths", 8); h++) {
+            Vec3 at = h == 0 ? new Vec3(0, 1, 0) : new Vec3((r.nextDouble() - .5) * 2 * spread, 1, (r.nextDouble() - .3) * 2 * spread);
+            for (int k = 0; k < all; k++) { double t = k; play.at(t, () -> play.matter.add(Fires.burning(watts, Fires.OIL_SOOT, 1.6, 1, 7), at, 0, t, 7).steady()); }
+        }
+        for (int k = 0; k < (int) f(set, "strikes", 5); k++) {
+            Map<String, String> one = new HashMap<>(Map.of("kg", set.getOrDefault("kg", "50"), "seed", String.valueOf(5 + k))); double t = 1 + k * f(set, "every", 3); Vec3 at = new Vec3((r.nextFloat() - .5f) * 2 * spread, 0, (r.nextFloat() - .2f) * 2 * spread);
+            var struck = LabStrikes.struck(one, 50, w, (float) at.x, 0, (float) at.z); play.at(t, () -> struck.give((s, where, over, seed, kept) -> play.matter.add(s, where, over, t, seed), at, 0, new ua.zentix.incoming.client.fx.smoke.CloudModel(struck.source(), ua.zentix.base.api.SiteAir.STANDARD)));
+        }
+        play.begin(0, 0, 0); while (play.time() < from - 1e-3) play.unseen();
+        if (set.containsKey("states")) LabState.save(e, "turf", new File(out, "town.state"));
+        double start = play.time(); int n = 0;
+        for (; start + n / 30. < all; n++) javax.imageio.ImageIO.write(play.frame(start + n / 30., c, 1), "png", new File(out, String.format("f%03d.png", n)));
+        double[] is = e.held(); System.out.printf(Locale.ROOT, "%d frames, bricks %s, cells %.1f times coarser; soot %.0f of %.0f given%n", n, java.util.Arrays.toString(e.bricksByLevel()), e.tight() * coarse, is[0], e.given);
     }
 
     /**

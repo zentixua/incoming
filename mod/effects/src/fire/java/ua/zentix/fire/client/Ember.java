@@ -18,6 +18,9 @@ final class Ember extends TextureSheetParticle {
     private static final double SEEN = 64;
     private static final ResourceLocation PARTICLES = ResourceLocation.withDefaultNamespace("textures/atlas/particles.png");
     private final double windX, windZ;
+    /** Every one born by now goes when the air is cleared. */
+    private static int clearings;
+    private final int born = clearings;
 
     private Ember(ClientLevel level, Vec3 at, TextureAtlas atlas) {
         super(level, at.x, at.y, at.z);
@@ -35,6 +38,10 @@ final class Ember extends TextureSheetParticle {
         cool();
     }
 
+    static void clear() {
+        clearings++;
+    }
+
     static void fly(ClientLevel level, Vec3 at) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.particles().get() == ParticleStatus.MINIMAL || at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition()) > SEEN * SEEN) return;
@@ -46,7 +53,7 @@ final class Ember extends TextureSheetParticle {
         xo = x;
         yo = y;
         zo = z;
-        if (age++ >= lifetime) {
+        if (age++ >= lifetime || born != clearings) {
             remove();
             return;
         }

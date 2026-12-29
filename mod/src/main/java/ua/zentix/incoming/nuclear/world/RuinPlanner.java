@@ -909,10 +909,14 @@ public final class RuinPlanner {
             if (n == 0 && burning.isEmpty() && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
             // column tops after ruins: removed/new blocks below change light beyond sky-source change
             int[] topChanged = new int[256];
+            // columns where a block lets light through otherwise than before: burnt turf alone changes none
+            boolean[] relit = new boolean[256];
             java.util.Arrays.fill(topChanged, Integer.MIN_VALUE);
             for (int k = 0; k < n; k++) {
                 int c = cells[k], column = c & 0xFF;
                 topChanged[column] = Math.max(topChanged[column], y(c));
+                BlockState was = shot.raw(c & 15, y(c), column >> 4), now = changes.get(c);
+                if (now != null && was != now) relit[column] |= relights(view.get(was), view.get(now));
             }
             int[] newTop = new int[256];
             for (int column = 0; column < 256; column++) {
@@ -942,8 +946,8 @@ public final class RuinPlanner {
                 Blast.Props pw = view.get(was), pn = view.get(now);
                 hashes[i] = RuinPlan.mixNormal(hashes[i], pw.normal());
                 boolean covered = y < newTop[column];
-                boolean light = y == topChanged[column] || pw.is(Blast.Props.LIGHT_SOURCE) || pn.is(Blast.Props.LIGHT_SOURCE)
-                        || covered && (pw.lightBlock() != pn.lightBlock() || pw.is(Blast.Props.SHAPE_LIGHT) || pn.is(Blast.Props.SHAPE_LIGHT));
+                boolean light = y == topChanged[column] && relit[column] || pw.is(Blast.Props.LIGHT_SOURCE) || pn.is(Blast.Props.LIGHT_SOURCE)
+                        || covered && relights(pw, pn);
                 // a landed container gets its block entity through the world too
                 boolean slow = pw.is(Blast.Props.SLOW) || pn.is(Blast.Props.SLOW);
                 if (light && !slow) lightAt.add(BlockPos.asLong((chunkX << 4) + lx, y, (chunkZ << 4) + lz));
@@ -1007,6 +1011,11 @@ public final class RuinPlanner {
                 upper = lower;
             }
             return minY - 1;
+        }
+
+        /** As {@code LightEngine.hasDifferentLightProperties}, but for the light a block gives. */
+        private static boolean relights(Blast.Props was, Blast.Props now) {
+            return was.lightBlock() != now.lightBlock() || was.is(Blast.Props.SHAPE_LIGHT) || now.is(Blast.Props.SHAPE_LIGHT);
         }
 
         private static void triple(IntArrayList out, int key, int old, int now) {

@@ -11,8 +11,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4f;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.DustTop;
 import ua.zentix.base.api.Sea;
+import ua.zentix.base.api.Trace;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterSettings;
 import ua.zentix.matter.MatterView;
@@ -27,6 +29,7 @@ import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.OwnLight;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
+import ua.zentix.scene.view.TrueEye;
 
 /** Draws the matter after the level, in the player's view and in camera feeds, where no mod lends an engine of its own ({@link Scene#host}). */
 final class PlainScene implements Surroundings, Scene.Host {
@@ -47,7 +50,7 @@ final class PlainScene implements Surroundings, Scene.Host {
      * still until it is made up for.
      */
     private long ticks;
-    @Override public double now(float partial) { return (ticks + partial) / 20.; }
+    @Override public double now(float partial) { return (ticks + (double) partial) / 20.; }
     @Override public Wind wind(ClientLevel level, double ago) {
         var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
         return new Wind(w.x() * w.speed(), w.z() * w.speed());
@@ -55,10 +58,13 @@ final class PlainScene implements Surroundings, Scene.Host {
     @Override public void lights(Lamps to) { Scene.lights(to); }
     @Override public ua.zentix.matter.source.Dust kind(net.minecraft.world.level.block.state.BlockState block) { return Scene.ground(block); }
     @Override public int top(LevelChunk chunk, int x, int z) { return DustTop.top(chunk, x, z); }
+    @Override public double cleared() { return CleanAir.ago(Minecraft.getInstance().level); }
     @Override public int sea(ClientLevel level) { return Sea.of(level); }
     @Override public Sky sky(Matter.Frame f) { return WorldLight.sky(f, fog.colour); }
 
     @Override public MatterSettings settings() { return SmokeSetting.spend(SmokeSetting.now()); }
+    @Override public boolean watched() { return Trace.on(); }
+    @Override public void told(String what, double a, double b, String text) { Trace.write("smoke." + what, null, a, b, text); }
     @Override public boolean on() { return SmokeSetting.now() != SmokeSetting.Quality.OFF; }
 
     /** One line for the player: the world mods go on, only their smoke is gone. */
@@ -134,7 +140,7 @@ final class PlainScene implements Surroundings, Scene.Host {
             FxViews.resumePrimary(); fog.take();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             FxViews.resumePrimary();
-            boolean wants = matter.wants(); SeeThrough.drew(wants);
+            matter.drawn(); boolean wants = matter.wants(); SeeThrough.drew(wants);
             try { if (wants) draw(e); } finally { SeeThrough.endFrame(); LodDepth.endFrame(); LateWeather.draw(e); }
         }
     }
@@ -150,9 +156,11 @@ final class PlainScene implements Surroundings, Scene.Host {
         float[] thick = fog.end > fog.start && fog.start < .5 * world ? new float[]{fog.start, fog.end, fog.drum ? 1 : 0} : new float[3];
         Matrix4f camera = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         if (own) PackAir.look(mc.level, distance, camera, width, height, partial, thick[1] > 0);
+        // the smoke's rays begin at the eye, which the sway of a walk moves off the camera
+        TrueEye eye = TrueEye.of(e);
         SceneDepth.bindLayer();
         try {
-            matter.draw(view, new Matter.Frame(mc.level, e.getCamera().getPosition(), partial, camera,
+            matter.draw(view, new Matter.Frame(mc.level, eye.at(), partial, eye.camera(),
                     width, height, own, Sight.exposure(WorldLight.ambient(mc.level, partial), 0), distance, SceneDepth.see() ? SceneDepth.glass() : 0, 0, new float[32], OwnLight.take(), thick));
         } finally {
             SceneDepth.unbindLayer();

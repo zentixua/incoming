@@ -32,6 +32,7 @@ import ua.zentix.fire.law.Looks;
 import ua.zentix.matter.GlKeep;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OwnLight;
+import ua.zentix.scene.view.TrueEye;
 
 /** The flames of all fires in sight: burning blocks that stand together share a box of flowing gas ({@link Flow}), finer near the eye. */
 final class Flames {
@@ -43,7 +44,6 @@ final class Flames {
     private static final int WIDEST = 24, NEAR = 5;
     /** Cells of all boxes together; metres from which flames are not worth a flow. */
     private static final int MOST = 5_000_000, FAR = 256;
-    private static final double STEP = 1 / 30.;
     /** Blocks read at one time, a millisecond or so. */
     private static final int READ = 30_000;
 
@@ -113,7 +113,9 @@ final class Flames {
     /** Whoever looks, by what it is drawn into: the player and the camera feeds. The gas is one for all, as fine as the nearest of them needs. */
     private final Map<Integer, Eye> eyes = new HashMap<>();
     private final @Nullable Price price = Price.ON ? new Price() : null;
-    private double time, owed, last;
+    private final Pace pace = new Pace();
+    /** Ticks this client has gone through: the world's time is the server's, which once a second may set it a tick on or back, and the flames leapt with it. */
+    private long ticks;
     private long looked;
     private boolean cold, broken;
     /** Where the card has no OpenGL 4.4, or its driver would not take the programs. */
@@ -121,6 +123,12 @@ final class Flames {
 
     private boolean able() {
         return !broken && GL.getCapabilities().OpenGL44;
+    }
+
+    /** After each tick of the client. */
+    void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && !mc.isPaused() && mc.level.tickRateManager().runsNormally()) ticks++;
     }
 
     void draw(RenderLevelStageEvent e) {
@@ -161,10 +169,8 @@ final class Flames {
             gather(level, all);
         }
         Flow.sweep();
-        // the world's time: it stands with a pause, and a film that is slow to draw still flows right
-        double now = (tick + e.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20.;
-        owed = Math.clamp(owed + now - last, 0, 2 * STEP + 1e-6);
-        last = now;
+        // the game's time: it stands with a pause, and a film that is slow to draw still flows right
+        int steps = pace.go(Pace.at(ticks, e.getPartialTick().getGameTimeDeltaPartialTick(false)));
         if (cold) {
             cold = false;
             if (blazes.isEmpty()) warm(e, view, eye);
@@ -182,14 +188,12 @@ final class Flames {
             if (gas != null && e.getFrustum().isVisible(gas)) seen.add(b);
         }
         if (price != null) price.stamp();
-        // a hair before its time, or frames of just a step would by turns get none and two
-        for (; owed > STEP - 1e-4; owed = Math.max(0, owed - STEP)) {
-            time = (time + STEP) % 3600;
-            Flow.step(blazes.stream().map(b -> b.flow).filter(Objects::nonNull).toList(), STEP, time, wind.x() * wind.speed(), wind.z() * wind.speed());
+        for (; steps > 0; steps--) {
+            Flow.step(blazes.stream().map(b -> b.flow).filter(Objects::nonNull).toList(), Pace.STEP, pace.step(), wind.x() * wind.speed(), wind.z() * wind.speed());
         }
         Flow.look(seen.stream().map(b -> b.flow).toList());
         if (price != null) price.stamp();
-        paint(e, view, eye, seen);
+        paint(e, view, seen);
         if (price != null) {
             price.stamp();
             price.end(seen.size(), blazes.stream().mapToInt(b -> b.flow == null ? 0 : b.flow.tiles()).sum());
@@ -211,9 +215,9 @@ final class Flames {
         boolean[] all = new boolean[size * size * size];
         Arrays.fill(all, true);
         b.flow.solve(all, 0, 0);
-        Flow.step(List.of(b.flow), STEP, 0, 0, 0);
+        Flow.step(List.of(b.flow), Pace.STEP, 0, 0, 0);
         Flow.look(List.of(b.flow));
-        paint(e, view, eye, new ArrayList<>(List.of(b)));
+        paint(e, view, new ArrayList<>(List.of(b)));
         b.free();
         keep.restore();
         BufferUploader.invalidate();
@@ -230,30 +234,49 @@ final class Flames {
         level = null;
     }
 
-    private void paint(RenderLevelStageEvent e, FxViews.Surface view, Vec3 eye, List<Blaze> seen) {
+    private void paint(RenderLevelStageEvent e, FxViews.Surface view, List<Blaze> seen) {
         if (seen.isEmpty()) return;
-        // the far ones first: a near flame is thin and lets them through
-        seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
+        // the rays begin at the eye, and the sway of a walk moves it
+        TrueEye from = TrueEye.of(e);
+        Vec3 eye = from.at();
+        Matrix4f m = from.camera();
+        // the near ones first: a flame lets others through where it is thin, and where it does not they are not looked for
+        seen.sort(Comparator.comparingDouble((Blaze b) -> b.distance(eye)));
         int behind = OwnLight.begin(view);
-        Matrix4f m = new Matrix4f(e.getProjectionMatrix()).mul(e.getModelViewMatrix());
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
         RenderSystem.enableDepthTest();
-        // the depth is written by the shader, which has looked at what stands there
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        // the depth is written by the shader, which has looked at what stands there, and by the nearest box alone
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();
+        RenderSystem.colorMask(false, false, false, false);
+        int x0 = view.width(), y0 = view.height(), x1 = 0, y1 = 0;
         for (Blaze b : seen) {
             // a small flame far away does not ask every pixel of the screen
             int[] part = part(b.flow.part().move(eye.reverse()), m, view.width(), view.height());
             if (part[2] <= 0 || part[3] <= 0) continue;
             RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
             OwnLight.next();
-            b.flow.draw(m, eye.x, eye.y, eye.z, behind, time, owed);
+            b.flow.draw(m, eye.x, eye.y, eye.z, behind, pace.before(), pace.since(), pace.left());
+            x0 = Math.min(x0, part[0]);
+            y0 = Math.min(y0, part[1]);
+            x1 = Math.max(x1, part[0] + part[2]);
+            y1 = Math.max(y1, part[1] + part[3]);
         }
+        RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.depthMask(false);
+        if (x1 > x0) {
+            RenderSystem.enableScissor(x0, y0, x1 - x0, y1 - y0);
+            OwnLight.next();
+            // before a flame at the very eye too, whose depth is there by now
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            Flow.lay();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        }
+        RenderSystem.depthMask(true);
         RenderSystem.disableScissor();
         OwnLight.end(view);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
