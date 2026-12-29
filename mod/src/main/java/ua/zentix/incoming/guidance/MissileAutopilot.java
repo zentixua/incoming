@@ -179,7 +179,7 @@ public class MissileAutopilot implements Pilot {
         double off = Math.toRadians(Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())));
         double turn = c.speed() * c.flight().forward().horizontalDistance() * off / cruiseTurn.ticks();
         double left = Math.max(e.accel() * Autopilot.PULL_SHARE, Math.sqrt(Math.max(0, e.accel() * e.accel() - turn * turn)));
-        return new WeaponSpec.Envelope(left, e.roll(), e.lag(), e.jerk(), e.steering(), e.floor());
+        return new WeaponSpec.Envelope(left, e.roll(), e.lag(), e.jerk(), e.steering(), e.floor(), e.rollOnset());
     }
 
     @Override
