@@ -104,8 +104,11 @@ public final class MatterLab {
         sheet.add(i); return i;
     }
 
+    /** Shares of its rays that a picture has, each for {@link #EACH} frames in turn, {@code -Dlab.rays=1:.7:.5:.7}: what a slow card gives up ({@code MatterCost.rays}). */
+    private static final double[] RAYS = Arrays.stream(System.getProperty("lab.rays", "1").split(":")).mapToDouble(Double::parseDouble).toArray(); private static final int EACH = 15;
+
     MatterPicture.Screen screen() {
-        if (screen == null) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); image = picture(GL11C.GL_RGBA8, width, height); screen = new MatterPicture.Screen(width, height); }
+        if (screen == null) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); image = picture(GL11C.GL_RGBA8, width, height); screen = new MatterPicture.Screen(width, height); screen.rays(RAYS[0]); }
         return screen;
     }
 
@@ -125,7 +128,7 @@ public final class MatterLab {
 
     /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
     BufferedImage frame(float[] c, float[] was, int n, float seconds, boolean read) {
-        screen(); float ex = c[0], ey = c[1], ez = c[2];
+        screen(); if (RAYS.length > 1) screen.rays(RAYS[n / EACH % RAYS.length]); float ex = c[0], ey = c[1], ez = c[2];
         float[] r = clip(c).invert().get(new float[16]), before = was == null ? null : clip(was).translate(c[0] - was[0], c[1] - was[1], c[2] - was[2]).get(new float[16]);
         scene(0, ex, ey, ez, SWAY == 0 ? r : new Matrix4f().translation(SWAY * (Math.floorMod(n * 5, 8) / 4f - .875f) / width, SWAY * (Math.floorMod(n * 3, 8) / 4f - .875f) / height, 0).mul(clip(c)).invert().get(new float[16]));
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
