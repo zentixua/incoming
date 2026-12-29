@@ -33,9 +33,10 @@ every frame.
   brick), and nothing passes the side of a level into unmarked cells (`apart`, `adv_m.csh`). Write air through `MatterBlocks.air`, never as a plain byte.
 - A doorway narrows a coarse face only where its wall stands at the face; a wall inside a cell is felt by finer cells.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
-- A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. `Rooms` finds
-  what is born under a roof (`MatterBlocks.covered`) and the widest cells that hold its walls, 1 to 4 m; the choice of cells does not ask it yet, so in cells of 4 m and more (crowded air, far off) smoke
-  still leaves a house by its walls.
+- A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. Hence `Rooms`: what is born under a roof
+  (`MatterBlocks.covered`) keeps cells that hold its walls, 1 to 4 m, for as long as it holds matter: an upper bound in the one choice of cells (`MatterEngine.held` in `levelFor`), and a brick there is never "even". It costs
+  about 40 bricks a small room (few fine ones and their parents); all rooms have at most a fifth of the bricks, 12 of them, the nearest to the eye first, one over 200 m off for a minute. A place refused for a room's sake does not make the others'
+  cells grow (`denied`): its smoke waits inside, without its push, until the bricks are there (`MatterEngine.closed`). A room past that share, and any in a world with a ceiling (its `height` is the floor), leaks as its cells do.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
 - The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
   of its parent. Without it an empty room shows the street's smoke on its walls while `held` answers 0: look at frames from inside, not only
@@ -43,7 +44,7 @@ every frame.
 - A source's `sight` (`source.glsl`) walks from cell face to cell face: samples along the line miss a shut door (13/16 of
   its cell is air) and walls of one block. A way too long to walk counts as shut for a source under a roof.
 - A source is laid out as if it stood in the open; under a roof (`Release.roof`) only what its place sees gets anything, or the jets and stems of a blast in a cave are born over the rock. A wave lifts dust only from ground with
-  open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave.
+  open air above (`wave.csh`), and of a burst under a roof only where its air comes to (`MatterBlocks.blown`): the map is of the land over the cave (`docs/design/matter/cave-wave.jpg`, before and after).
 
 ## Blocks (`BlockGas`)
 - A block vanilla renders as a full cube holds wholly (mud and soul sand too, whose collision is lower); else its collision

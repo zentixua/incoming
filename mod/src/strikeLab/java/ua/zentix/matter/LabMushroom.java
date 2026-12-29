@@ -87,7 +87,7 @@ final class LabMushroom {
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
-            if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
+            if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
             if (set.containsKey("opens") && LabScenes.f(set, "opens", 0) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
             if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;

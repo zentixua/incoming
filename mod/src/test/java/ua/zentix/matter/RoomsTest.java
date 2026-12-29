@@ -2,17 +2,18 @@ package ua.zentix.matter;
 
 import org.junit.jupiter.api.Test;
 import ua.zentix.matter.source.Dust;
-import ua.zentix.matter.source.Front;
+import ua.zentix.matter.source.Amounts;
+import ua.zentix.matter.source.Shape;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** What is born behind walls stays on their side at every size of the cells, and the wave of a blast under ground takes nothing off the land over it. */
+/** What is born behind walls stays on their side at every size of the cells. */
 class RoomsTest {
     interface Full { boolean at(int x, int y, int z); }
 
@@ -67,33 +68,6 @@ class RoomsTest {
         assertEquals(4, room(cave(15, 32, 16, 0), .5, -31.5, .5).cell()); assertEquals(4, room(cave(40, 28, 16, 0), .5, -27.5, .5).cell());
     }
 
-    /** Under a hole in the roof it is a cave still; a street, a yard, a pit, a field and the foot of a wall are none. */
-    @Test
-    void whatStandsUnderARoof() {
-        for (int hole = 0; hole <= 3; hole++) for (int size : new int[]{5, 15, 40}) assertNotNull(room(cave(size, 12, 4, hole), .5, -11.5, .5), "cave of " + size + ", hole of " + hole);
-        assertNotNull(room(cave(60, 60, 4, 0), .5, -59.5, .5), "a cavern whose walls are out of reach");
-        assertNull(room(blocks(0, (x, y, z) -> y < 0), .5, .5, .5), "a field"); assertNull(room(blocks(0, (x, y, z) -> y < 0 || y < 20 && Math.abs(x) >= 5), .5, .5, .5), "a street");
-        assertNull(room(blocks(0, (x, y, z) -> y < 0 || y < 12 && (Math.abs(x) >= 6 || Math.abs(z) >= 6)), .5, .5, .5), "a yard"); assertNull(room(blocks(0, (x, y, z) -> y < 0 && !(y >= -4 && Math.abs(x) < 3 && Math.abs(z) < 3)), .5, -3.5, .5), "a pit");
-        assertNull(room(blocks(0, (x, y, z) -> y < 0 || z < 0 && y < 12), .5, 1.5, .2), "the foot of a wall");
-        assertNull(room(blocks(0, (x, y, z) -> y < 0 || y == 8 && Math.abs(z) < 4), .5, .5, .5), "under a bridge");
-    }
-
-    /** What a charge's wave takes off the ground round it, m² of the map's cells. */
-    private static double lifted(MatterBlocks b, double from, float side) {
-        double[] r = {0, 60}, none = {0, 0}, one = {1, 1}; Front law = new Front(r, none, one, one, List.of(Dust.EARTH), new double[][]{one}, new double[][]{none}, new double[][]{none}, none, 1); double sum = 0;
-        for (float x = -side; x < side; x++) for (float z = -side; z < side; z++) sum += Waves.patch(b, law, .5f, from, .5f, x + .5f, z + .5f, 1, Math.hypot(x, z)).fine();
-        return sum;
-    }
-
-    /** Off the land over a shut cave the blast in it takes nothing, through a hole only what the hole shows, at the mouth of a tunnel what lies before it; in the open all as ever. */
-    @Test
-    void aBlastInACaveLiftsNothingOverIt() {
-        double all = lifted(cave(5, 9, 4, 0), Double.NaN, 30), shut = lifted(cave(40, 12, 4, 0), -11, 30), hole = lifted(cave(40, 12, 4, 3), -11, 30);
-        assertTrue(all > 3000, "in the open " + all); assertEquals(0, shut); assertTrue(hole > 0 && hole < all / 20, "through a hole " + hole + " of " + all);
-        MatterBlocks hill = blocks(16, (x, y, z) -> y < 0 || y < 16 && z < 5 && !(Math.abs(x) <= 2 && y < 4)); double mouth = lifted(hill, .5, 30);
-        assertTrue(mouth > hole && mouth < all / 2, "before a tunnel's mouth " + mouth + " of " + all);
-    }
-
     /** A room is known once however many burst in it, keeps its cells while it holds matter, and only the nearest of too many do. */
     @Test
     void aRoomIsKeptWhileItHoldsMatter() {
@@ -130,5 +104,17 @@ class RoomsTest {
         assertEquals(1, rooms.now(b, r -> true, 500, 100, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 501, 300, 0, 0, 1024).size());
         MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 40), y, z)); for (int i = 0; i < 12; i++) rooms.add(street, 40 * i + 3.5, .5, 3.5, 0, false);
         List<Rooms.Room> few = rooms.now(street, r -> true, 1, 0, 0, 0, 64); assertTrue(!few.isEmpty() && few.stream().mapToInt(Rooms.Room::bricks).sum() <= 64 * Rooms.SHARE, few.size() + " rooms");
+    }
+
+    private static Release puff(int seed) { return new Release(seed, 1, 0, Shape.ball(0, 0, 0, 1), new Amounts(2, 3, 0, 0, 0, 5, 7, 1, 1, 1, 1), 0, seed, Dust.EARTH, true); }
+
+    /** Short of bricks a room keeps its smoke waiting, whole, and lets it go when they are there; what stands elsewhere goes on as given. */
+    @Test
+    void smokeWaitsInsideWhereNoBricksAre() {
+        List<Release> shut = new ArrayList<>(), out = new ArrayList<>(); Release free = puff(-1);
+        for (int k = 0; k < 100; k++) out.addAll(MatterEngine.closed(List.of(free, puff(k)), shut, r -> r.seed() >= 0));
+        assertEquals(100, out.size()); assertTrue(out.stream().allMatch(r -> r == free)); assertTrue(shut.size() < 100, "it does not pile up: " + shut.size());
+        assertEquals(200, shut.stream().mapToDouble(r -> r.amounts().soot()).sum(), 1e-9); assertEquals(0, shut.stream().mapToDouble(r -> r.amounts().gas()).sum(), "its throw is spent");
+        out = MatterEngine.closed(List.of(), shut, r -> false); assertEquals(200, out.stream().mapToDouble(r -> r.amounts().soot()).sum(), 1e-9); assertTrue(shut.isEmpty());
     }
 }

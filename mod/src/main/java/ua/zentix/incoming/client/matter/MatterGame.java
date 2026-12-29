@@ -70,6 +70,8 @@ public final class MatterGame {
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
         BlastClient.fires(MatterGame::ordinary);
+        // trails too thin for the engine
+        Scene.cleared(() -> { ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset(); ua.zentix.incoming.client.far.FarFlightView.clearTrails(); });
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }
@@ -201,8 +203,8 @@ public final class MatterGame {
 
     /** {@code seconds} of a fire on the ground, begun {@code late} ticks ago. */
     public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z, double seconds, long late) {
-        add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).steady();
-        if (MATTER.exact()) LOG.info("[matter] in the lab beside it: fire {}:{}:{}:{}:{}:{}:{}:{}", (BlastTime.ticks() - late - struck) / 20., watts, sootPerJoule, radius, x, y, z, seconds);
+        Matter.Event e = add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).piece();
+        if (MATTER.exact()) LOG.info("[matter] in the lab beside it: fire {}:{}:{}:{}:{}:{}:{}:{}", e.born() - struck / 20., watts, sootPerJoule, radius, x, y, z, seconds);
     }
 
     /** A nuclear detonation: its cloud, the haze blanket of its wave and of its fires, by its own clock. */
@@ -224,7 +226,7 @@ public final class MatterGame {
 
     /** What a detonation's fires give during the coming seconds ({@link NuclearHaze#columns}, {@link NuclearHaze#whirl}). */
     public static void columns(Detonation d, List<ua.zentix.matter.source.Emitter> fires, long seed) {
-        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().steady();
+        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().piece();
     }
 
     /** It ages with the detonation, which follows the server's clock. */

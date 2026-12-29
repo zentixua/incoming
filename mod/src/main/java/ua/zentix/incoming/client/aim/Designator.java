@@ -74,6 +74,9 @@ public final class Designator {
     /** What stands in loaded chunks within this, blocks, is looked at block by block even where {@code aim_range} is less: a wall out of reach is no far ground. */
     private static final double NEAR = 400;
 
+    /** Step along the look by which {@link #loadedUntil} finds the border of the loaded chunks, blocks. */
+    private static final double BORDER_STEP = 8;
+
     private Designator() {}
 
     /** Block-accurate sight range (blocks, entities, craft): the world's {@code aim_range}, by which the server checks the same order. Farther ground: {@link #far}. */
@@ -96,11 +99,7 @@ public final class Designator {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null || !isScoping()) {
-            if (raised > 0) {
-                NuclearHold.release();
-                ScopeHud.close();
-                SpreadZone.close();
-            }
+            if (raised > 0) NuclearHold.release();
             reset();
             return;
         }
@@ -110,7 +109,7 @@ public final class Designator {
         if (pick == null || pick.kind() == TargetPicker.Kind.SURFACE) {
             if (range() < NEAR && blocked(mc.level, p)) pick = null;
             else {
-                TargetPicker.Pick far = far(mc.level, p.getEyePosition(), p.getLookAngle());
+                TargetPicker.Pick far = farSeen(mc.level, p.getEyePosition(), p.getLookAngle());
                 if (far != null) pick = far;
             }
         }
@@ -120,6 +119,8 @@ public final class Designator {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.DESIGNATOR_LOCK.get(), 1.0f, 0.6f));
         }
         lastLocked = locked;
+        Zone zone = zone();
+        if (zone != null) TerrainTiles.sight(zone.centre().x, zone.centre().z, zone.radius());
     }
 
     /** A block stands on the look ray within {@link #NEAR}; asked where none does within reach. */
@@ -138,15 +139,56 @@ public final class Designator {
     @Nullable
     static TargetPicker.Pick far(ClientLevel level, Vec3 eye, Vec3 look) {
         if (level.dimensionType().hasCeiling()) return null;
-        double to = Math.min(Sight.range(level.getRainLevel(1f), level.getThunderLevel(1f)), IncomingConfig.SERVER.mapRange.get());
+        double to = farthest(level);
         if (look.y > 0) to = Math.min(to, (level.getMaxBuildHeight() - eye.y) / look.y);
         // The block ray already covered loaded chunks within the range: start where it stopped seeing blocks.
         double d = Sightline.ground(FarTerrain.of(level), eye.x, eye.y, eye.z, look.x, look.y, look.z, loadedUntil(level, eye, look), to);
         if (Double.isNaN(d)) return null;
         int x = Mth.floor(eye.x + look.x * d), z = Mth.floor(eye.z + look.z * d);
         OptionalInt top = surface(level, x, z);
-        if (top.isEmpty()) return null;
-        Vec3 at = new Vec3(x + 0.5, top.getAsInt(), z + 0.5);
+        return top.isEmpty() ? null : site(x, top.getAsInt(), z);
+    }
+
+    /**
+     * {@link #far} with the sight up: the land under the crosshair as it is drawn ({@link SightPass}), so the order goes where the eye rests. {@link FarTerrain}
+     * knows only the land round the player and lets a ray through what it does not know. It is asked where no mod draws the far land, or before the first answer.
+     */
+    @Nullable
+    private static TargetPicker.Pick farSeen(ClientLevel level, Vec3 eye, Vec3 look) {
+        SightPass.Seen seen = SightPass.seen();
+        if (seen == null || !seen.farLand()) return far(level, eye, look);
+        Vec3 at = level.dimensionType().hasCeiling() ? null : farSeen(seen, eye, loadedUntil(level, eye, look), farthest(level));
+        if (at == null) return null;
+        // a hair past the face, into the column it belongs to
+        Vec3 in = at.add(look.scale(0.05));
+        int x = Mth.floor(in.x), z = Mth.floor(in.z);
+        OptionalInt top = surface(level, x, z);
+        return cloud(at.y, top, level.effects().getCloudHeight(), level.getMaxBuildHeight()) ? null : site(x, top.orElse(Mth.ceil(at.y - 0.05)), z);
+    }
+
+    /** Land seen beyond the blocks already looked at ({@code from}) and no farther than the sight reaches ({@code to}): the water's top, not its bed, but not the pane before the eye. */
+    @Nullable
+    static Vec3 farSeen(SightPass.Seen seen, Vec3 eye, double from, double to) {
+        // the border of the loaded chunks lies up to a step before the first place found past it
+        double near = from - BORDER_STEP - 1;
+        Vec3 at = seen.surface() != null && seen.surface().distanceTo(eye) > near ? seen.surface() : seen.land();
+        if (at == null) return null;
+        double d = at.distanceTo(eye);
+        return d > near && d <= to ? at : null;
+    }
+
+    /** The far land's mod draws clouds into its picture too: what stands over the world, or over the clouds' height with no land known up there. */
+    static boolean cloud(double y, OptionalInt top, float clouds, int world) {
+        return y >= world || y > clouds - 2 && (top.isEmpty() || y > top.getAsInt() + 8);
+    }
+
+    /** How far ground is made out in this weather, within the server's {@code map_range}. */
+    private static double farthest(ClientLevel level) {
+        return Math.min(Sight.range(level.getRainLevel(1f), level.getThunderLevel(1f)), IncomingConfig.SERVER.mapRange.get());
+    }
+
+    private static TargetPicker.Pick site(int x, int top, int z) {
+        Vec3 at = new Vec3(x + 0.5, top, z + 0.5);
         return new TargetPicker.Pick(new Target.Point(at), at, TargetPicker.Kind.FAR,
                 Component.translatable("incoming.target.map_point", x, z), null);
     }
@@ -165,7 +207,7 @@ public final class Designator {
     /** Distance along the look ray covered by the block-accurate pick: up to {@link #range}, {@link #NEAR} at least, or the first unloaded chunk. */
     private static double loadedUntil(ClientLevel level, Vec3 eye, Vec3 look) {
         double range = Math.max(range(), NEAR);
-        for (double s = 0; s < range; s += 8) {
+        for (double s = 0; s < range; s += BORDER_STEP) {
             if (level.getChunkSource().getChunk(Mth.floor(eye.x + look.x * s) >> 4, Mth.floor(eye.z + look.z * s) >> 4, false) == null) return s;
         }
         return range;
@@ -177,8 +219,12 @@ public final class Designator {
         return chunk != null ? OptionalInt.of(chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15)) : TerrainTiles.height(x, z);
     }
 
-    /** Forget target: holds an entity of the current world and must not retain it after leaving. */
+    /** The binoculars are down or the world is left. Forget target: holds an entity of the current world and must not retain it after leaving. */
     public static void reset() {
+        if (raised > 0) {
+            ScopeHud.close();
+            SightPass.close();
+        }
         pick = null;
         lastLocked = null;
         raised = 0;
@@ -282,19 +328,22 @@ public final class Designator {
         ScopeHud.bars = Math.max(Minecraft.getInstance().gui.leftHeight, Minecraft.getInstance().gui.rightHeight);
     }
 
+    /** Where a salvo's rounds may land: the server scatters them over a circle of this radius round the point aimed at. */
+    record Zone(Vec3 centre, double radius) {}
+
+    /** The zone of the order as it stands; null with the sight down, on the sky, for one point or for a nuclear one. */
+    @Nullable
+    static Zone zone() {
+        if (pick == null || !isScoping()) return null;
+        Loadout l = loadout();
+        return l.spread() > 0 && !l.nuclear() ? new Zone(pick.point(), l.spread()) : null;
+    }
+
     // ---------------------------------------------------------------- target frame in the world
 
     public static void renderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL
-                || pick == null || !isScoping()) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || pick == null || !isScoping()) return;
         if (ua.zentix.scene.view.FxViews.secondary(e.getCamera())) return;
-        if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            Loadout l = loadout();
-            // the edge is half a unit of the interface wide, whatever the zoom: 2/P11 is the height of the view a block away
-            double pixel = 2 / e.getProjectionMatrix().m11() / Minecraft.getInstance().getWindow().getGuiScaledHeight() * 0.6;
-            if (l.spread() > 0 && !l.nuclear()) SpreadZone.draw(Minecraft.getInstance().level, e, pick.point(), l.spread(), pixel);
-            return;
-        }
         AABB box = null;
         if (pick.entity() != null) {
             box = pick.entity().getBoundingBox().inflate(0.25);

@@ -66,6 +66,9 @@ public interface Surroundings extends Land {
     /** Events of the past are still on their way to a joiner: the first matter waits for them a while. */
     default boolean waits() { return false; }
 
+    /** Seconds since all matter was taken out of the player's world; infinite: never. Whoever does it calls {@link Matter#again} then; no event gives what it gave before. */
+    default double cleared() { return Double.POSITIVE_INFINITY; }
+
     /** Checks: a line of its state in the log each second as long as there is matter, not only while an event is young. */
     default boolean tells() { return false; }
 

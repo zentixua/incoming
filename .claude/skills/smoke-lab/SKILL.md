@@ -42,5 +42,6 @@ There the lines come each second; in any game one a second while an event is you
 - **Smoke that is missing:** `matter` (soot/fine/coarse the card holds) far under `given` (soot the sources gave since the air was last clear, what has thinned away
   since included, so judge by the first strike's first seconds) means lost. Else `sight`, percent of the view covered by all the solver holds / by what stands
   before the world / by the picture: the second far under the first is a wrong depth, the third under the second is not drawn, and `missing` counts such rays.
+- `left`: soot and fine dust too thin to be seen that went with the coarsest bricks; `matter` and it are together what was `given`.
 - `refused`: no slot was left; `read`: how old the allocator's reading is; `RUNAWAY`: matter was made, or the air stays faster than a source drives it.
 - Do not add `-Dincoming.nukeDiag=true` to look for a fault of timing: it reads whole textures back each second and so waits for the card.

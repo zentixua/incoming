@@ -21,7 +21,7 @@ public final class StrikeLab {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms")) { MatterLab.main(args); return; }
+        if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms") || args[0].equals("hour")) { MatterLab.main(args); return; }
         MatterLab.window(); com.mojang.blaze3d.systems.RenderSystem.initRenderThread(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
         light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0); light("behind", -.49f, .208f, -.85f, 1); light("setting", -.49f, .08f, -.85f, 1); light("dusk", -.49f, .0247f, -.85f, 1);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
@@ -59,6 +59,7 @@ public final class StrikeLab {
             case "same" -> LabSame.run(set);
             case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);
+            case "town" -> LabScenes.town(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);
         }

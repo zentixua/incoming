@@ -643,6 +643,12 @@ public final class ScarQueue {
         return jobs.containsKey(chunk);
     }
 
+    /** Its ruins are to be written soon: not where it waits for neighbours nobody may load for hours. */
+    public boolean coming(long chunk) {
+        Job j = jobs.get(chunk);
+        return j != null && !j.waitsNeighbours;
+    }
+
     /** For {@link NukeDiag}: current queued chunk job state (null no job). */
     @Nullable
     public String diagState(long chunk, long now) {

@@ -10,7 +10,6 @@ import java.util.function.Predicate;
 /**
  * Rooms, caves and tunnels that matter was born in, and the widest cells that still tell their air from what lies behind their walls. A cell has one number for all its air: one that holds a room
  * and the street beside it puts the room's smoke into the street, however thick the wall. So while a room holds matter its cells stay that small, whatever is short; the farthest from the eye go first.
- * It answers how wide cells may be; the choice of the cells ({@link MatterEngine}) does not ask it yet.
  * What is shut in does not thin away, so a room far from the eye is let go of after a while: from there nobody sees by which side its smoke leaves.
  */
 final class Rooms {
@@ -59,7 +58,7 @@ final class Rooms {
         double[] at = blocks.covered(k.x, k.y, k.z, blocks.walls(k.x, k.y, k.z)); return at != null && look(k, blocks, at[0], at[1], at[2], now);
     }
 
-    /** Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for the choice of cells. */
+    /** Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
     List<Room> now(MatterBlocks blocks, Predicate<Room> holds, double now, double eyeX, double eyeY, double eyeZ, int slots) {
         if (all.isEmpty()) return List.of();
         for (Known k : all) if (holds.test(k.room)) k.held = now;

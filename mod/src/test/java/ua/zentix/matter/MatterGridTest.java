@@ -14,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Where a strike stands on the ground there are cells of every size, whatever the ground's height. */
 class MatterGridTest {
-    private static MatterGrid grid(int ground) {
-        return new MatterGrid(512, new MatterBlocks() {
+    private static MatterGrid grid(int ground) { return grid(512, ground); }
+    private static MatterGrid grid(int slots, int ground) {
+        return new MatterGrid(slots, new MatterBlocks() {
             @Override public float height(float x, float z) { return ground; }
             @Override public Dust kind(float x, float z) { return Dust.EARTH; }
             @Override public boolean solid(int level, int bx, int by, int bz) { return GameBlocks.under((int) ((by + 1) * MatterGrid.UP[level] * 16), ground); }
@@ -64,13 +65,51 @@ class MatterGridTest {
         b.idle = 6; assertTrue(b.leaves(4), "empty");
     }
 
+    /** In the step that brings the wider levels the old smoke's bricks have parents the card does not know yet: new matter that finds no slot takes none of them, or what they hold is lost. */
+    @Test
+    void smokeStaysTillItsNewParentIsKnown() {
+        MatterGrid g = grid(448, 64); for (int i = 0; i < 40; i++) g.make(7, i % 8, 1, i / 8); g.settle(); List<Brick> old = List.copyOf(g.levels.get(7)); for (int i = 0; g.freeSlots() > 40; i++) g.make(0, 4 * i, 8, 0); g.settle();
+        assertTrue(g.deepen(true, false)); for (Brick b : old) { b.idle = 0; b.smooth = 9; } g.spare(old); for (int i = 0; i < 20; i++) g.make(0, -9 - 4 * i, 8, 0);
+        for (Brick b : old) assertEquals(b, g.at[b.slot]); g.settle(); assertFalse(g.going(old).isEmpty(), "from the next step on they may go");
+    }
+
+    /** New matter that finds no slot takes that of a brick already seen as its parent, or empty, never of one still seen as itself: two to seven a step went so after a blast, and the cloud leapt. */
+    @Test
+    void aBrickSeenAsItselfIsNotTakenForNewMatter() {
+        MatterGrid g = grid(448, 64); for (int i = 0; i < 12; i++) g.make(3, 3 * i, 1, 40); for (int i = 0; g.freeSlots() > 28; i++) g.make(0, 4 * i, 8, 0); g.settle();
+        List<Brick> even = List.copyOf(g.levels.get(3)).stream().filter(b -> b.z == 40).toList(); for (Brick b : even) { b.idle = 0; b.smooth = 9; b.grain = 4; }
+        g.spare(even); assertNull(g.make(0, 1, 8, 0)); for (Brick b : even) assertEquals(b, g.at[b.slot], "still seen as itself");
+        for (Brick b : even) b.grain = Brick.PARENT; g.spare(even); assertNotNull(g.make(0, 1, 8, 0)); assertTrue(even.stream().anyMatch(b -> g.at[b.slot] != b), "seen as its parent it goes");
+    }
+
+    /** Old bricks told to go that finer ones beside hold are no bricks to come: counted so, the old cloud was left as fine as it was for two seconds, and the strike's cells grew for it. */
+    @Test
+    void whatIsHeldFromBesideIsNotCountedAsGoing() {
+        MatterGrid g = grid(0); Brick fine = g.make(0, 0, 4, 0), far = g.make(1, 40, 4, 0); List<Brick> held = new java.util.ArrayList<>(); for (Brick b : g.at) if (b != null && b != fine && b.level < 4) held.add(b);
+        var go = g.going(held); assertTrue(go.contains(far)); assertTrue(go.contains(far.parent), "what goes with those in it"); assertFalse(go.contains(fine.parent)); for (Brick b : go) assertTrue(b.x * 16 * MatterGrid.ACROSS[b.level] > 300, "beside the fine one: " + b.level);
+        held.add(fine); assertTrue(g.going(held).contains(fine.parent), "once the fine one goes too");
+    }
+
+    /** An hour's smoke drifts off in the widest cells there are, beside clouds that leave but the coarse levels' own slots. The wider levels find room there while it is a sixteenth of the store, and then the store never fills with it; asked for by a
+     * great burst when it was full, they had none, and the burst had no cap. */
+    @Test
+    void aStoreOfOldSmokeGetsWiderLevels() {
+        MatterGrid late = grid(448, 64); for (int i = 0; i < 448; i++) late.make(7, i % 20, 1, i / 20); assertTrue(late.freeSlots() < 5); assertFalse(late.deepen(true, true), "too late");
+        List<Brick> full = List.copyOf(late.levels.get(7)); late.settle(); int[] rounds = {0}; assertTrue(late.hand(() -> { rounds[0]++; for (Brick b : late.gone) assertNotNull(b.parent, "it has nobody to give to"); for (Brick b : late.gone) assertFalse(late.fresh.contains(b.parent), "a parent the card does not know yet"); late.settle(); }, b -> b.x));
+        assertEquals(MatterGrid.LEVELS, late.deep); assertTrue(rounds[0] > 1); for (Brick b : full) assertNotNull(b.parent); for (int l = 7; l < 10; l++) for (Brick b : late.levels.get(l)) assertNotNull(b.parent, "level " + l); assertTrue(late.freeSlots() > 30, late.freeSlots() + " free");
+        MatterGrid g = grid(448, 64); for (int i = 0; i < 28; i++) assertNotNull(g.make(7, i % 7, 1, i / 7)); g.settle();
+        for (int i = 0; g.freeSlots() > 448 / 16 + 4; i++) g.make(0, 4 * i, 8, 0);
+        List<Brick> old = List.copyOf(g.levels.get(7)); assertTrue(g.deepen(true, false), g.freeSlots() + " free"); assertEquals(MatterGrid.LEVELS, g.deep); for (Brick b : old) assertNotNull(b.parent);
+        assertTrue(g.deepen(true, true), "the great burst after it");
+    }
+
     /** A cloud kilometres high over a strike's: what stands goes on, under parents of its own, and nothing coarse is left for the strike after it. */
     @Test
     void theCoarsestLevelsComeAndGoWithTheEventThatNeedsThem() {
         MatterGrid g = grid(64); List<Brick> all = new java.util.ArrayList<>();
         for (int[] at : new int[][]{{0, 7}, {-1, 8}, {300, 9}, {-5000, 7}}) all.add(g.make(0, at[0], at[1], -at[0]));
         assertEquals(0, g.levels.get(MatterGrid.SHALLOW).size()); int before = g.births; g.settle();
-        assertTrue(g.deepen(true)); assertEquals(MatterGrid.LEVELS, g.deep); assertTrue(g.births > before);
+        assertTrue(g.deepen(true, true)); assertEquals(MatterGrid.LEVELS, g.deep); assertTrue(g.births > before);
         for (Brick b : all) {
             Brick k = b; assertEquals(b, g.get(0, b.x, b.y, b.z));
             for (int l = 0; l < MatterGrid.LEVELS - 1; l++) {
@@ -83,16 +122,16 @@ class MatterGridTest {
         }
         for (Brick b : g.levels.get(MatterGrid.SHALLOW - 1)) assertTrue(g.dirty[b.slot], "the card hears of its parent");
         for (List<Brick> l : g.levels) for (Brick b : l) { int kids = 0; for (Brick k : b.child) if (k != null) kids++; assertEquals(kids, b.kids); }
-        assertFalse(g.deepen(false), "matter is still there"); assertEquals(MatterGrid.LEVELS, g.deep);
+        assertFalse(g.deepen(false, false), "matter is still there"); assertEquals(MatterGrid.LEVELS, g.deep);
         for (List<Brick> l : g.levels) for (Brick b : List.copyOf(l)) g.drop(b);
-        assertTrue(g.deepen(false)); assertEquals(MatterGrid.SHALLOW, g.deep);
+        assertTrue(g.deepen(false, false)); assertEquals(MatterGrid.SHALLOW, g.deep);
         Brick b = g.make(0, 0, 7, 0); while (b.parent != null) b = b.parent; assertEquals(MatterGrid.SHALLOW - 1, b.level);
     }
 
     /** Round a detonation's cloud no cell lies beside one two sizes finer: the mean of the cloud would show in it. */
     @Test
     void theCoarsestLevelsStepByOneToo() {
-        MatterGrid g = grid(-9000); Brick early = g.make(3, 0, 3, 0); g.settle(); assertTrue(g.deepen(true)); g.make(3, -1, 4, 1);
+        MatterGrid g = grid(-9000); Brick early = g.make(3, 0, 3, 0); g.settle(); assertTrue(g.deepen(true, true)); g.make(3, -1, 4, 1);
         assertTrue(early.kids == 0); int asked = 0;
         for (int l = 0; l < MatterGrid.LEVELS - 1; l++) for (Brick b : g.levels.get(l)) {
             int up = MatterGrid.ratioUp(l);
@@ -109,7 +148,7 @@ class MatterGridTest {
     @Test
     void aFullGridWaitsForItsCoarsestLevels() {
         MatterGrid g = grid(64); for (int i = 0; g.freeSlots() > 5; i++) g.make(7, 40 * i, 0, 0);
-        assertFalse(g.deepen(true)); assertEquals(MatterGrid.SHALLOW, g.deep); assertEquals(0, g.levels.get(MatterGrid.SHALLOW).size());
+        assertFalse(g.deepen(true, true)); assertEquals(MatterGrid.SHALLOW, g.deep); assertEquals(0, g.levels.get(MatterGrid.SHALLOW).size());
     }
 
     @Test

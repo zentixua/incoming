@@ -42,6 +42,7 @@ The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench`
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
 tools/matter_lab/run.sh strike /tmp/m end=9                          # or house; saves strike-<seconds>.state and pictures
+tools/matter_lab/run.sh hour /tmp/h minutes=60 quiet=10 save=/tmp/h/hour.state   # an hour's smoke and what it leaves in the store: bricks, cells, matter a minute; long steps and wide cells (dt=, finest=), so not for a look
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
@@ -51,6 +52,7 @@ tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 fram
                        # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
 tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by where two solutions hand over to the next two, beside what it moves in a frame (state=…; even=1: how even it goes between them)
 tools/matter_lab/run.sh fire /tmp/f fire=oil from=3 seconds=4          # a steady fire at 30 frames a second (fps=; or weapon=missile view=near from=.4; state=…); then `uv run tools/matter_lab/jumps.py /tmp/f`: whether the pattern changes all at once
+tools/matter_lab/run.sh town /tmp/f                                 # hearths and blasts seen in cells coarse= times wider, as a crowded sky has them (or few slots=, a real shortage); then `uv run tools/matter_lab/jumps.py patch=.25 /tmp/f`: whether a part of the smoke goes at once (hearths= strikes= every= spread= watts= from= seconds= state=)
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, on a solution's time and between two, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made

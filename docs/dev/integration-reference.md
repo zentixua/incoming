@@ -20,9 +20,8 @@ All of these are optional:
   Support is not serving (single-player, a server without it), the targeting map, sight lines and sound around hills
   read distant terrain from Voxy's own LOD: everything Voxy has seen, or the whole save after `/voxy import current`.
 - **Sound Physics Remastered**: it handles the world's sounds. Incoming's own sounds keep Incoming's distance, hill
-  and wall muffling, since Incoming knows where each blast and engine really is. To keep Sound Physics from adding its
-  echoes on top of Incoming's, set every `incoming:` and `zentix_effects:` line in `config/sound_physics_remastered/sound_rates.properties`
-  to `0`.
+  and wall muffling, since Incoming knows where each blast and engine really is. Incoming turns Sound Physics off for its own
+  sounds by itself (its rate 0), or its echoes would lie on top of Incoming's: nothing to set in `sound_rates.properties`.
 - **Explosion mods**: every explosion of a conventional strike carries its
   projectile as the source (`incoming:drone`, `incoming:loiter`, `incoming:cruise_missile`, `incoming:rocket`,
   `incoming:bunker_buster`). [Explosion Overhaul](https://modrinth.com/mod/explosionoverhaul) 1.21.1-2.1.0 has no
