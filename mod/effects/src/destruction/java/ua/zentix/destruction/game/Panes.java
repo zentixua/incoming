@@ -3,6 +3,7 @@ package ua.zentix.destruction.game;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -95,6 +96,9 @@ public final class Panes {
         final long began;
         final int cx, cz;
         final List<Look> looks = new ArrayList<>();
+        /** What it breaks, by chunk, and the chunks whose glass holds something: a roof may stand on the glass of two, and the last to go asks for it. */
+        final Long2ObjectOpenHashMap<List<Broken>> broke = new Long2ObjectOpenHashMap<>();
+        final LongOpenHashSet holds = new LongOpenHashSet();
         int next;
 
         Sweep(ServerLevel level, Load.Field field, Cause cause) {
@@ -165,9 +169,9 @@ public final class Panes {
             }
             if (!l.broken.isDone()) continue;
             List<Broken> list = l.broken.join().list;
+            if (s.broke.putIfAbsent(l.key, list) == null && l.broken.join().holds) s.holds.add(l.key);
             if (l.written >= list.size()) {
-                // where nothing lives nothing falls: a fall there would call for land that is not in memory
-                if (l.broken.join().holds && s.level.isPositionEntityTicking(list.getFirst().at)) DestructionMod.falls().at(s.level, list.getFirst().at, s.cause).unheld(list.stream().filter(b -> !s.level.getBlockState(b.at).is(b.was.getBlock())).collect(java.util.stream.Collectors.toMap(Broken::at, Broken::was, (x, y) -> x)));
+                unheld(s, l.key, list);
                 s.looks.remove(i);
                 return true;
             }
@@ -349,6 +353,19 @@ public final class Panes {
     private static boolean ground(Cells cells, long p) {
         int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
         return cells.at(x, y, z).natural() && cells.at(x, y - 1, z).natural() && cells.at(x, y - 2, z).natural();
+    }
+
+    /** What the glass of this chunk and of those round it held comes down, if all of it has gone. */
+    private static void unheld(Sweep s, long key, List<Broken> list) {
+        int cx = ChunkPos.getX(key), cz = ChunkPos.getZ(key);
+        boolean holds = false;
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) holds |= s.holds.contains(ChunkPos.asLong(cx + x, cz + z));
+        // where nothing lives nothing falls: a fall there would call for land that is not in memory
+        if (!holds || list.isEmpty() || !s.level.isPositionEntityTicking(list.getFirst().at)) return;
+        Map<BlockPos, BlockState> gone = new HashMap<>();
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (Broken b : s.broke.getOrDefault(ChunkPos.asLong(cx + x, cz + z), List.of()))
+            if (s.level.getChunkSource().getChunkNow(cx + x, cz + z) != null && !s.level.getBlockState(b.at).is(b.was.getBlock())) gone.put(b.at, b.was);
+        DestructionMod.falls().at(s.level, list.getFirst().at, s.cause).unheld(gone);
     }
 
     private static void write(Sweep s, Look l, List<Broken> list) {
