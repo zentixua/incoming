@@ -9,23 +9,53 @@ import java.util.Locale;
 public final class BallTimes {
     private BallTimes() {}
 
+    /** What {@code tools/dev_client.sh variants} leaves out or does otherwise, to find what a part really costs: the shipped way; then all four rays of a texel at once, as before two passes, and on top of it each of the others. */
+    public enum Way { SHIPPED, AT_ONCE, NO_RAYS, ONE_STEP, NO_MEAN, BODIES_KEPT, NO_FILTER, NO_READING, OFF }
+
+    /** Set by the dev client alone. */
+    public static volatile Way way = Way.SHIPPED;
+
     static final int LAND = 0, SOLIDS = 1, BODIES = 2, CALLS = 3;
     private static final String[] CARD = {"ball", "rays", "filter", "composite", "hand"}, WORK = {"land", "blocks", "bodies", "calls"};
     /** On the card: the ball itself, the shadows' rays, their filter, the frame's copy with the whole composite, the hand. */
     static final GpuTimer BALL = new GpuTimer(), RAYS = new GpuTimer(), SOFT = new GpuTimer(), FRAME = new GpuTimer(), HAND = new GpuTimer();
+    private static final GpuTimer WHOLE = new GpuTimer();
+    private static int whole = -1;
     private static final GpuTimer[] ALL = {BALL, RAYS, SOFT, FRAME, HAND};
     private static final long[] SUM = new long[WORK.length], MAX = new long[WORK.length];
     private static final StringBuilder LINES = new StringBuilder();
     private static boolean on;
+    /** Counted from {@link #clear} to {@link #means}, not by seconds. */
+    private static boolean held;
     private static long zero;
     private static int second, frames;
     private static long frame, worst;
 
     static boolean on() { return on; }
 
+    /** The whole frame on the card, from its first call to its last. */
+    public static void whole(boolean begins) {
+        if (!on) return;
+        if (begins) whole = WHOLE.begin();
+        else { WHOLE.end(whole); whole = -1; }
+    }
+
+    /** Forgets what was counted so far. */
+    public static void clear() { held = true; for (GpuTimer t : ALL) t.second(); WHOLE.second(); roll(); }
+
+    /** Means since {@link #clear}, ms: the whole frame on the card, its named passes, the named work of the processor. */
+    public static double[] means() {
+        double[] out = new double[1 + ALL.length + SUM.length];
+        WHOLE.second(); out[0] = WHOLE.lastMean;
+        for (int i = 0; i < ALL.length; i++) { ALL[i].second(); out[1 + i] = ALL[i].lastMean; }
+        for (int i = 0; i < SUM.length; i++) out[1 + ALL.length + i] = SUM[i] / 1e6 / Math.max(frames, 1);
+        roll();
+        return out;
+    }
+
     /** Counts from {@code nanos} ({@link System#nanoTime}) on, by whole seconds. */
     public static void start(long nanos) {
-        on = true; zero = nanos; second = (int) ((System.nanoTime() - nanos) / 1_000_000_000L); LINES.setLength(0);
+        on = true; held = false; zero = nanos; second = (int) ((System.nanoTime() - nanos) / 1_000_000_000L); LINES.setLength(0);
         roll();
     }
 
@@ -46,7 +76,7 @@ public final class BallTimes {
         worst = Math.max(worst, frame);
         frame = 0;
         int now = (int) ((System.nanoTime() - zero) / 1_000_000_000L);
-        if (now != second) {
+        if (now != second && !held) {
             for (GpuTimer t : ALL) t.second();
             LINES.append(String.format(Locale.ROOT, " %3d-%-3d", second, second + 1));
             for (GpuTimer t : ALL) LINES.append(String.format(Locale.ROOT, "  %5.2f (%5.2f)", t.lastMean, t.lastMax));

@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * (the flash of the detonation it brings, or the command itself) and counts frames by second from there, or writes a
  * frame at every exact 1/fps of the effect. Between tries the game idles at {@link #IDLE_FPS} so that the machine rests.
  */
-final class DevTake {
+class DevTake {
     static final int IDLE_FPS = 30;
     /** {@code Options.framerateLimit}'s "unlimited". */
     private static final int UNCAPPED = 260;
@@ -157,7 +157,7 @@ final class DevTake {
         end("error " + why);
     }
 
-    private boolean end(String result) {
+    boolean end(String result) {
         if (result.startsWith("error") && filmFps > 0) rate(Minecraft.getInstance(), 20);
         BallTimes.stop();
         cap(IDLE_FPS);

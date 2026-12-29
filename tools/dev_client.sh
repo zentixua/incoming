@@ -24,6 +24,9 @@
 #                         run the command and count: FPS, longest frame and tick by second from the flash (a nuke) or the
 #                         command, uncapped; for a nuke also what its light on the world costs by pass, on the card and on the
 #                         processor. --profile: then what the render and server threads did, long frames apart
+#   tools/dev_client.sh variants '<command>' [--age 5] [--each 4]
+#                         a nuclear burst held at that age, its light on the world drawn in several ways in turn (without rays, without the
+#                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
@@ -171,6 +174,15 @@ probe() {
   jfr="${csv%.csv}.jfr"
   "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" 2>/dev/null
+}
+
+variants() {
+  local cmd=$1 age=5 each=4; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in --age) age=$2; shift ;; --each) each=$2; shift ;; *) echo "unknown parameter: $1" >&2; exit 2 ;; esac; shift
+  done
+  hand "variants $age $each $cmd" 900 || return 1
+  echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view")"
 }
 
 film() {
@@ -362,6 +374,7 @@ case "$c" in
   keep) need_running; keep ;;
   again) need_running; again ;;
   probe) need_running; [ $# -ge 1 ] || { echo "probe '<command>'" >&2; exit 2; }; probe "$@" ;;
+  variants) need_running; [ $# -ge 1 ] || { echo "variants '<command>'" >&2; exit 2; }; variants "$@" ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
   ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;

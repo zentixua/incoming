@@ -36,11 +36,10 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
   Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
   the block colour is approximate.
-- Light on the world, bodies, the hand and into the eye is one function, `FlashLight.world` (the law's, then held with the seen fire, presentation); `FlashLight.source` is
+- Light on the world, bodies, the hand and into the eye is one function, `FlashLight.world` (held with the seen fire); `FlashLight.source` is
   the skin itself. The two differ only below 3000 K. By day the frame's exposure holds the lit side near white (`NukeLight.BLINDING`), else no shade shows.
 - Shadows (`fx/layer/BallShadow`; how: `docs/design/fireball-light.md` 4.5) are rays through maps that stand in the world: heights `BallGround`, blocks `Solids`. Never
-  from the frame's depth: they came and went with the turn of the head. After a change of `ball_shadow.glsl`: `uv run tools/ball_shadow_gl.py` (against a plain walk, from
-  several eyes, steps a ray).
+  from the frame's depth: they came and went with the turn of the head. After a change of `ball_shadow.glsl`: `uv run tools/ball_shadow_gl.py`.
   - Only the beam is held back; what is scattered and bounced stays. Outside the block window a column is solid to its top; seams are spread over the rays (`u`).
   - The start of a ray stands off its face by the depth buffer's grain, or far ground shades itself in strokes.
   - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.

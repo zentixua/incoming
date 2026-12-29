@@ -13,6 +13,7 @@ uniform sampler2D Sampler5;
 uniform mat4 InvViewProj;
 uniform vec3 PallForward;
 uniform mat4 PallBalls;
+// bodies in it; 1: the shadows have no third level
 uniform vec4 BallBodies;
 
 out vec4 fragColor;
@@ -70,6 +71,11 @@ void main() {
         fragColor = vec4(1.0);
         return;
     }
+    bool same = BallBodies.y < 0.5 && shadeSame(Sampler2, cell);
+    if (same && BallBodies.x < 0.5) {
+        fragColor = texelFetch(Sampler2, cell, 0);
+        return;
+    }
     // over a flat face one over the distance runs straight across the screen
     vec2 run = vec2(along(inverse(cell + ivec2(1, 0), size) - here, here - inverse(cell - ivec2(1, 0), size)),
             along(inverse(cell + ivec2(0, 1), size) - here, here - inverse(cell - ivec2(0, 1), size)));
@@ -78,7 +84,7 @@ void main() {
     // on the face as it runs, or anywhere this near (grass, leaves)
     float near = 0.05 + pixel + 1e-3 * z;
     vec4 sum = vec4(0.0), weight = vec4(0.0);
-    for (int y = -2; y < 3; y++) {
+    if (!same) for (int y = -2; y < 3; y++) {
         for (int x = -2; x < 3; x++) {
             ivec2 at = clamp(cell + ivec2(x, y), ivec2(0), last);
             float there = inverse(at, size), off = abs(1.0 / there - 1.0 / max(here + dot(run, vec2(at - cell)), 1e-9)), w = clamp(2.0 - min(off / near, abs(1.0 / there - z) / (0.2 + 2.0 * pixel)), 0.0, 1.0);
