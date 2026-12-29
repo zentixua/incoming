@@ -109,7 +109,7 @@ public final class ClientSounds {
 
     private static final Map<UUID, Tracked> TRACKS = new HashMap<>();
     /** Engine mix bus of strike engine layers ({@link #mix}). */
-    private static final PowerMix STRIKE_BUS = new PowerMix();
+    private static final PowerMix STRIKE_BUS = new PowerMix(), ROCKET_BUS = new PowerMix();
     private static final RandomSource RANDOM = RandomSource.create();
     /** Engines dip under a loud blast. */
     private static final Ducking DUCK = new Ducking(Ducking.ENGINES);
@@ -173,7 +173,7 @@ public final class ClientSounds {
             tone = e == null ? null : layer.tone(track, e);
         }
 
-        /** Weight in its law's engine bus ({@link PowerMix#add}): power × post-mapping factor². */
+        /** Weight in its law's engine bus ({@link PowerMix#add}): power × post-mapping factor²; mixed, its share of what is played. */
         double weight;
 
         /** Game gain {@code gain}: this layer's share of the engine mix, before the channel budget. */
@@ -311,8 +311,8 @@ public final class ClientSounds {
     }
 
     /**
-     * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#FLIGHT}),
-     * each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
+     * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#FLIGHT},
+     * rocket motors {@link Loudness.Law#ROCKET}), each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
      * by layer, a raid's 48 layers summed game powers: 10·lg N dB louder, though the law hears only its fraction of that
      * rise. Masked layers (factor 0) add nothing, as inaudible crater fires. The nuclear strike's ICBM maps alone, as its
      * law was accepted ({@link Loudness.Law#HALF}). The channel budget then plays the loudest shares, and the bus's
@@ -320,14 +320,28 @@ public final class ClientSounds {
      */
     private static void mix(List<Voice> voices) {
         STRIKE_BUS.clear();
+        ROCKET_BUS.clear();
         for (Voice v : voices) {
             EngineSound.Tone t = v.tone;
-            v.weight = t != null && t.law() == Loudness.Law.FLIGHT && t.factor() > 0 ? STRIKE_BUS.add(t.level(), t.factor()) : 0;
+            PowerMix bus = bus(t);
+            v.weight = bus != null && t.factor() > 0 ? bus.add(t.level(), t.factor()) : 0;
         }
         for (Voice v : voices) {
             EngineSound.Tone t = v.tone;
-            v.mixed(t == null ? 0 : t.law() == Loudness.Law.FLIGHT ? STRIKE_BUS.gain(Loudness.Law.FLIGHT, v.weight) : t.gain());
+            PowerMix bus = bus(t);
+            v.mixed(t == null ? 0 : bus != null ? bus.gain(t.law(), v.weight) : t.gain());
+            // from here on its share of what is played: the budget weighs layers of both buses together
+            if (v.weight > 0) v.weight = v.tone.gain() * v.tone.gain();
         }
+    }
+
+    /** The bus of a layer's law; null: maps alone. */
+    private static PowerMix bus(EngineSound.Tone t) {
+        return t == null ? null : switch (t.law()) {
+            case FLIGHT -> STRIKE_BUS;
+            case ROCKET -> ROCKET_BUS;
+            default -> null;
+        };
     }
 
     /** Layers selected by {@link VoiceBudget} play: extras release their channels, missing ones start. */

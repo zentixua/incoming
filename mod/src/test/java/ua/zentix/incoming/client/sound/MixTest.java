@@ -550,9 +550,7 @@ class MixTest {
         assertTrue(unmixed > Loudness.BLAST_LUFS + 2, "without mixture volley above the ceiling: " + unmixed);
         assertTrue(top <= Loudness.BLAST_LUFS + 1, "volley in the mixture - at the ceiling " + Loudness.BLAST_LUFS + " LUFS: " + top);
         // The sum also stays below full scale (RV1 run: ~20 clips per scene, thousands here without mixing).
-        // A peak exceeds full scale only in the impact tick (first 50 ms), where the near perspective and chest-hit
-        // peaks of one explosion coincide (both start at impact, from the first sample; a single explosion at
-        // 50 m in 3.4.1 also clipped this way). The OpenAL Soft limiter catches this.
+        // A peak exceeds full scale only in the impact tick (first 50 ms), where a hit meets the ones before it. The OpenAL Soft limiter catches this.
         int impact = tickLen, tails = 0;
         for (int i = 0; i < n; i++) {
             if (Math.abs(mixed[i]) < 1) continue;

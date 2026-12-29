@@ -14,7 +14,7 @@ import ua.zentix.base.Base;
  * Sound Physics Remastered leaves our sounds alone, for every player: their way to the ear and their echo are ours ({@link SoundFilters}), and its
  * reflections over them are a second echo. Its own switch for that is the rate 0 of a sound id in {@code sound_rates.properties}, one line a sound without a
  * wildcard: a list kept by hand in a pack fell behind by every new sound. So the 0 of each of our sounds is put into its table once the game knows
- * its sounds; the player's file stays as it is. The table is reached by reflection (it has no interface for this): not found, we say so once and its
+ * its sounds; only what is played now is changed, unless the player saves that mod's settings. The table is reached by reflection (it has no interface for this): not found, we say so once and its
  * own file decides, as before.
  */
 public final class SoundPhysicsRates {

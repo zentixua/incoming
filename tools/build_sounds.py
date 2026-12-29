@@ -1077,7 +1077,7 @@ def sink(x):
 
 def level(sigs, lufs, meter=None):
     """All perspective variants share one loudness: client mixes perspectives by distance (BlastMix), treating each as constant.
-    A variant falling short (limiter at most 6 dB deep) fails the build: choose another recording or lower perspective loudness."""
+    A variant falling short of it (master's limiter is at most 6 dB deep, dense's 13) fails the build: choose another recording or lower perspective loudness."""
     for i, x in enumerate(sigs, 1):
         got = (meter or loudness)(x)
         if abs(got - lufs) > 0.3:
@@ -1690,7 +1690,7 @@ def relevel():
 
 def resink():
     """Let the built explosion files of MANY recordings sink (without Freesound recordings): the same sink() as during building.
-    The near perspective is not sunk in either: its own 10 dB a second (blasts) is enough."""
+    The near perspective is not among them: it is sunk where it is built (blasts), low hit and all."""
     for i in (i for i, b in enumerate(BLASTS, 1) if b[0] in MANY):
         for name, lufs in ((f"blast_mid_{i}", MID_LUFS), (f"blast_far_{i}", FAR_LUFS)):
             write(name, level([dense(trim_tail(sink(built(name)), -50, 0.8), lufs)], lufs)[0], level=0.2)

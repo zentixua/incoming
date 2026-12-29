@@ -6,7 +6,7 @@ import ua.zentix.base.api.sound.Propagation;
  * Game volume from sound level at the ear: one reference for engines and for world sounds with a law of their source.
  * <ul>
  * <li>A level becomes game gain by a law ({@link Law}): as a rule {@link Law#QUARTER}, a quarter of the
- * decibels between the ambience the player hears and the ceiling; what flies by {@link Law#FLIGHT}; a source whose sounds were built for it by
+ * decibels between the ambience the player hears and the ceiling; what flies by {@link Law#FLIGHT}, rockets by {@link Law#ROCKET}; a source whose sounds were built for it by
  * {@link Law#HALF}. presentation: a mapping to speakers, not a propagation law; not physical.</li>
  * <li>Several sources summed into one voice or loop (crater fires in quarters, all engine layers) sum their real
  * power at the ear first and map once ({@link PowerMix}), as blasts do ({@code Mix}): mapped one by one, N equal
@@ -94,12 +94,17 @@ public final class Loudness {
          */
         HALF(0.5, Propagation.NIGHT + HALF_DROP / 0.5, ENGINE_LUFS),
         /**
-         * What flies: engines, boosters, launches. From the background to {@link #NEAR_LEVEL}, where all that a player meets in flight lies, nearly
-         * half of the decibels, as blasts have; above it, a launch at arm's length and jets overhead, the little that is left up to the ceiling. By
+         * What flies by: engines and the air round a body. From the background to {@link #NEAR_LEVEL}, where nearly all that a player meets in flight lies,
+         * nearly half of the decibels, as blasts have; above it, jets overhead, the little that is left up to the ceiling. By
          * {@link #QUARTER} a Shahed-136 passing at 50 m played at −29.5 LUFS at the speakers, under a cow at 3 m and a creeper's fuse
          * ({@code LoudnessTest.nearEnginesStandOverTheGame}).
          */
-        FLIGHT(BACKGROUND_LUFS, NEAR_LUFS, MOTOR_LUFS + LIFT_DB, true);
+        FLIGHT(BACKGROUND_LUFS, NEAR_LUFS, MOTOR_LUFS + LIFT_DB, true),
+        /**
+         * Rocket motors and launches: 100 dBA at 400 m and 137 beside the launcher, all above the knee of {@link #FLIGHT}, which would play the far one
+         * as loud as the near. One slope from the background to the ceiling.
+         */
+        ROCKET((MOTOR_LUFS + LIFT_DB - BACKGROUND_LUFS) / (CEILING_LEVEL - Propagation.NIGHT), CEILING_LEVEL, MOTOR_LUFS + LIFT_DB);
 
         /** Fraction of the level's decibels heard in game. */
         public final double slope;

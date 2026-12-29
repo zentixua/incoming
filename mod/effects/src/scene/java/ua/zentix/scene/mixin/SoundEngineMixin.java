@@ -26,6 +26,6 @@ abstract class SoundEngineMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
     private float zentix$loud(SoundEngine engine, float volume, SoundSource source, Operation<Float> game, @Local(argsOnly = true) SoundInstance sound) {
         float v = game.call(engine, volume, source);
-        return sound instanceof Loud loud && v >= 1 ? Math.min(loud.most(), volume * options.getSoundSourceVolume(source)) : v;
+        return sound instanceof Loud loud && loud.most() > 1 && v >= 1 ? Math.min(loud.most(), volume * options.getSoundSourceVolume(source)) : v;
     }
 }

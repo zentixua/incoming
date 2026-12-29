@@ -22,8 +22,9 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   `Emission` (client), not for the ICBM.
 - The scale stands on what the game itself plays, measured at its output (`Loudness.GAME_*`; vanilla TNT's files stand at −10 LUFS, a zombie at 3 m plays −23): before
   that was measured a near blast played 3 dB under vanilla TNT and a Shahed at 50 m under a cow. A new sound is compared with those numbers first.
-- `Loudness.Law.FLIGHT` (engines, boosters, launches, SAM): the background as below, `NEAR_LEVEL` 88 dBA at `NEAR_LUFS`, the rest of the way to `CEILING_LEVEL` in the last 1.5 dB
-  (`LoudnessTest.nearEnginesStandOverTheGame`). The other laws are for the world's sounds and the nuke.
+- `Loudness.Law.FLIGHT` (engines, airflow): the background as below, `NEAR_LEVEL` 88 dBA at `NEAR_LUFS`, the rest of the way to `CEILING_LEVEL` in the last 1.5 dB
+  (`LoudnessTest.nearEnginesStandOverTheGame`). Rocket motors and launches, SAM: `Law.ROCKET`, one slope
+  (all of them lie above that knee: a booster 400 m off played as loud as one beside you). The other laws are for the world's sounds and the nuke.
 - `Loudness.Law.QUARTER`: a quarter of the decibels (`SLOPE`) between the quiet-night background `BACKGROUND_LUFS`
   (between the day and night ambience measured in game) and `CEILING_LEVEL` 137 dBA at `CEILING_LUFS` (fires, sirens,
   the grid, landings); `ENGINE_LUFS` at `Loudness.REF` (~115 dBA). The nuke

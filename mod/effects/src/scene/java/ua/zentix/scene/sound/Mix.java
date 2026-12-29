@@ -274,6 +274,11 @@ public final class Mix {
             return k;
         }
 
+        /** What its sounds on our own sources are multiplied by: {@link #factor}, with the lift of the whole mix ({@link Loudness#LIFT}). */
+        public double lifted() {
+            return factor() * Loudness.LIFT;
+        }
+
         /** Blast share in currently audible sound, relative to ceiling: Q_b = k_b²·p_b. */
         public double heard() {
             update();
