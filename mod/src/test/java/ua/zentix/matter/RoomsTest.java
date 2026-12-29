@@ -103,18 +103,24 @@ class RoomsTest {
         MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false);
         assertEquals(1, rooms.now(b, r -> true, 500, 100, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 501, 300, 0, 0, 1024).size());
         MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 40), y, z)); for (int i = 0; i < 12; i++) rooms.add(street, 40 * i + 3.5, .5, 3.5, 0, false);
-        List<Rooms.Room> few = rooms.now(street, r -> true, 1, 0, 0, 0, 64); assertTrue(!few.isEmpty() && few.stream().mapToInt(Rooms.Room::bricks).sum() <= 64 * Rooms.SHARE, few.size() + " rooms");
+        List<Rooms.Room> few = rooms.now(street, r -> true, 1, 0, 0, 0, SLOTS); assertTrue(few.size() < 12, "not all"); assertTrue(!few.isEmpty() && bricks(few) <= SLOTS * Rooms.SHARE, few.size() + " rooms, bricks " + bricks(few)); assertEquals(12, few.size() + rooms.beyond.size(), "the others are known: their smoke waits");
     }
 
-    private static Release puff(int seed) { return new Release(seed, 1, 0, Shape.ball(0, 0, 0, 1), new Amounts(2, 3, 0, 0, 0, 5, 7, 1, 1, 1, 1), 0, seed, Dust.EARTH, true); }
+    private static final int SLOTS = 160;
+    private static int bricks(List<Rooms.Room> of) { var all = Rooms.sets(); return of.stream().mapToInt(r -> r.bricks(all)).sum(); }
 
-    /** Short of bricks a room keeps its smoke waiting, whole, and lets it go when they are there; what stands elsewhere goes on as given. */
+    private static Release puff(float x, int seed) { return new Release(x, 1, 0, Shape.ball(0, 0, 0, 1), new Amounts(2, 3, 0, 0, 0, 5, 7, 1, 1, 1, 1), 0, seed, Dust.EARTH, true); }
+    private static double soot(List<Release> of) { return of.stream().mapToDouble(r -> r.amounts().soot()).sum(); }
+
+    /** Short of bricks a room keeps its smoke waiting, whole and in its own place, and lets it go when they are there; what stands elsewhere goes on as given. */
     @Test
     void smokeWaitsInsideWhereNoBricksAre() {
-        List<Release> shut = new ArrayList<>(), out = new ArrayList<>(); Release free = puff(-1);
-        for (int k = 0; k < 100; k++) out.addAll(MatterEngine.closed(List.of(free, puff(k)), shut, r -> r.seed() >= 0));
-        assertEquals(100, out.size()); assertTrue(out.stream().allMatch(r -> r == free)); assertTrue(shut.size() < 100, "it does not pile up: " + shut.size());
-        assertEquals(200, shut.stream().mapToDouble(r -> r.amounts().soot()).sum(), 1e-9); assertEquals(0, shut.stream().mapToDouble(r -> r.amounts().gas()).sum(), "its throw is spent");
-        out = MatterEngine.closed(List.of(), shut, r -> false); assertEquals(200, out.stream().mapToDouble(r -> r.amounts().soot()).sum(), 1e-9); assertTrue(shut.isEmpty());
+        List<Release> shut = new ArrayList<>(), out = new ArrayList<>(); Release free = puff(-1, 0); boolean[] first = {false};
+        java.util.function.Function<Release, Object> waits = r -> r.x() < 0 || first[0] && r.x() < 50 ? null : r.x() < 50 ? "one house" : "the other";
+        for (int k = 0; k < 100; k++) out.addAll(MatterEngine.closed(List.of(free, puff(10, k), puff(100, k), puff(101, k)), shut, waits));
+        assertEquals(100, out.size()); assertTrue(out.stream().allMatch(r -> r == free)); assertEquals(2, shut.size(), "it does not pile up");
+        assertEquals(600, soot(shut), 1e-9); assertEquals(0, shut.stream().mapToDouble(r -> r.amounts().gas()).sum(), "its throw is spent");
+        first[0] = true; out = MatterEngine.closed(List.of(), shut, waits);
+        assertEquals(200, soot(out), 1e-9); assertTrue(out.stream().allMatch(r -> r.x() == 10), "the smoke of a house comes out in that house"); assertEquals(400, soot(shut), 1e-9);
     }
 }

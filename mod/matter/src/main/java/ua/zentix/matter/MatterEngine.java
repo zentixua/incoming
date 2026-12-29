@@ -535,6 +535,8 @@ public final class MatterEngine {
 
     /** The rooms that hold matter ({@link Rooms}): no cells there wider than their walls allow. */
     List<Rooms.Room> rooms = List.of();
+    /** Those there are no bricks for ({@link Rooms#beyond}): what they give waits as long as the cells there are too wide. */
+    List<Rooms.Room> beyond = List.of();
 
     /** The widest cells for a box by the walls of the rooms it meets, m. */
     private float held(float x, float y, float z, float s, float t) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && r.meets(x, y, z, s, t)) cell = r.cell(); return cell; }
@@ -548,34 +550,37 @@ public final class MatterEngine {
         List<Rooms.Room> were = rooms; rooms = List.of(); try { return levelFor(l, x, y, z, 1, 0) > l; } finally { rooms = were; }
     }
 
-    /** What waits in rooms whose cells are not there yet; so many pieces at most, then the last takes the rest. */
-    private final List<Release> shut = new ArrayList<>(); private static final int SHUT = 64;
+    /** What waits in rooms whose cells are not there yet, a piece for each room and kind of dust. */
+    private final List<Release> shut = new ArrayList<>();
+    /** Soot and fine dust in it, m²: given, and not in the air yet. */
+    double waiting(boolean soot) { double sum = 0; for (Release s : shut) sum += soot ? s.amounts().soot() : s.amounts().fine(); return sum; }
 
-    private static boolean in(Rooms.Room r, Release s) { return r.holds(s.x(), s.y() + .01, s.z()) || r.holds(s.x(), s.y() + .5, s.z()); }
-    boolean waits(Rooms.Room r) { for (Release s : shut) if (in(r, s)) return true; return false; }
+    /** Height at which a source stands in the room's air, NaN: it does not. It may lie in the floor it hit. */
+    private static double within(Rooms.Room r, Release s) { return r.holds(s.x(), s.y() + .01, s.z()) ? s.y() + .01 : r.holds(s.x(), s.y() + .5, s.z()) ? s.y() + .5 : Double.NaN; }
+    boolean waits(Rooms.Room r) { for (Release s : shut) if (!Double.isNaN(within(r, s))) return true; return false; }
 
-    /** Whether it stands in a room and the cells at its place are too wide for the walls: born there it would be in the street. */
-    private boolean waits(Release s) {
-        for (Rooms.Room r : rooms) if (in(r, s)) {
-            for (int l = 0; MatterGrid.ACROSS[l] <= r.cell(); l++) { float c = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; if (grid.get(l, floor(s.x() / c), floor((s.y() + .01f) / t), floor(s.z() / c)) != null) return false; }
-            return true;
+    /** The room it stands in, where the cells at its place are too wide for the walls: born there it would be in the street. Null: it need not wait. */
+    private Rooms.@org.jetbrains.annotations.Nullable Room waits(Release s) {
+        for (List<Rooms.Room> of : List.of(rooms, beyond)) for (Rooms.Room r : of) {
+            double y = within(r, s); if (Double.isNaN(y)) continue;
+            for (int l = 0; MatterGrid.ACROSS[l] <= r.cell(); l++) { float c = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; if (grid.get(l, floor(s.x() / c), floor((float) y / t), floor(s.z() / c)) != null) return null; }
+            return r;
         }
-        return false;
+        return null;
     }
 
-    /** Of what waited and of what is given {@code now} all that need not wait; the rest goes to {@code shut}, its throw spent. None is lost. */
-    static List<Release> closed(List<Release> now, List<Release> shut, java.util.function.Predicate<Release> waits) {
-        if (shut.isEmpty() && now.stream().noneMatch(waits)) return now;
-        List<Release> out = new ArrayList<>(), all = new ArrayList<>(shut); int old = all.size(); all.addAll(now); shut.clear();
-        for (int i = 0; i < all.size(); i++) {
-            Release s = all.get(i); if (!waits.test(s)) { out.add(s); continue; } if (i >= old) s = s.spent();
-            if (shut.size() < SHUT) shut.add(s); else shut.add(shut.removeLast().with(s));
-        }
-        return out;
+    /** Of what waited and of what is given {@code now} all that need not wait; the rest goes to {@code shut} with its throw spent, to what waits in the same room already. None is lost. {@code waits}: the room it waits in, null: none. */
+    static List<Release> closed(List<Release> now, List<Release> shut, java.util.function.Function<Release, @org.jetbrains.annotations.Nullable Object> waits) {
+        List<Release> out = new ArrayList<>(), all = new ArrayList<>(shut); all.addAll(now); record Place(Object room, ua.zentix.matter.source.Dust dust) {} java.util.Map<Place, Release> of = new java.util.LinkedHashMap<>();
+        for (Release s : all) { Object room = waits.apply(s); if (room == null) out.add(s); else of.merge(new Place(room, s.dust()), s.spent(), Release::with); }
+        shut.clear(); shut.addAll(of.values()); return out;
     }
 
-    /** Bricks for what waits. */
-    private void ask(int from) { for (int i = from; i < shut.size(); i++) { int at = i; room(shut.get(i)); if (cut) { later(() -> ask(at)); return; } } }
+    /** Bricks for what waits in the rooms that may have them, but not where the step asks for more than there are already. */
+    private void ask(int from) { for (int i = from; i < shut.size() && !cramped(); i++) { int at = i; if (i > from && enough()) { later(() -> ask(at)); return; } Release r = shut.get(i); if (held(r.x(), r.y() + .5f, r.z(), 0, 0) == Float.MAX_VALUE) continue; room(r); if (cut) { later(() -> ask(at)); return; } } }
+
+    /** The air is clean: no room holds anything. */
+    void unroom() { rooms = beyond = List.of(); shut.clear(); }
 
     /** Whether there is matter in the cells of a room. */
     boolean holds(Rooms.Room r) {
@@ -641,6 +646,7 @@ public final class MatterEngine {
         while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
         // a jet wider than its cells keeps its push: born in cells as wide as its half it lost it, and where the cells grow with the distance the trail below ran away from the one above
         while (s.aside() && l > law.finest && MatterGrid.ACROSS[l] > JET * Math.max(aside * dear, 1) * s.shape().radius()) l--;
+        float held = held(s.x(), s.y(), s.z(), 0, 0); while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // a wide ball in a room too
         return l;
     }
 
@@ -730,7 +736,7 @@ public final class MatterEngine {
     private int way(Brick b, int l, int x, int y, int z) { if (!givers.yields()) return b.way(); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; return givers.far(x * s, y * t, z * s, s, t) ? 2 : b.way() == 2 ? 0 : b.way(); }
     /** Places found no slot since the last {@link #budget}, but for those of matter that gives way. */
     private int denied;
-    private void denied(int before, int l, int x, int y, int z) { float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; if (looks == 0 && grid.refused != before && !forced(l, x, y, z) && !givers.far(x * s, y * t, z * s, s, t) && !givers.aside(x * s, y * t, z * s, s, t)) denied++; }
+    private void denied(int before, int l, int x, int y, int z) { float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; if (grid.refused != before && forced(l, x, y, z)) { grid.refused = before; return; } if (looks == 0 && grid.refused != before && !givers.far(x * s, y * t, z * s, s, t) && !givers.aside(x * s, y * t, z * s, s, t)) denied++; }
     /** The bricks made since {@code before} births learn whose they are. */
     private void aside(int before) { for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) { Brick b = grid.fresh.get(i); whose(b); } }
 
@@ -859,7 +865,7 @@ public final class MatterEngine {
     private int seen;
 
     /** What was made for events to come is not wanted, and no step goes that would let it go. */
-    void clear() { if (!empty) return; empty = false; shut.clear(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
+    void clear() { if (!empty) return; empty = false; unroom(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
 
     /** No matter was given to the bricks there are. */
     private boolean empty;
@@ -1005,7 +1011,7 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(closed(now, shut, this::waits)); MatterCalls.mark("sources");
+        watch("bricks", m, n); fill(); watch("filled", m, n); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits)); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
     }
 
@@ -1382,7 +1388,7 @@ public final class MatterEngine {
         if (!ask) return;
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, found);
         org.lwjgl.opengl.GL31C.glCopyBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0, grid.slots * STAT * 4L, 8); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
-        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time, given, dust, clouds)); MatterCalls.mark("ask");
+        readings.add(new Reading(stream.ask(found, answer.capacity()), grid.at.clone(), time, given - waiting(true), dust - waiting(false), clouds)); MatterCalls.mark("ask");
     }
 
     void listen(float dt) {

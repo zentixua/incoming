@@ -19,10 +19,12 @@ final class Rooms {
     private static final int WIDEST = 3;
     /** So much of a room's air may lie in cells where it meets other air (est.), at a door or a mouth. None may where a wall parts the two. */
     private static final double MEETS = 1 / 8.;
-    /** Rooms that keep their cells at once (est.), s after which one without matter is forgotten, and after which its walls are looked at anew. */
-    static final int MOST = 12; private static final double KEPT = 10, ANEW = 5;
+    /** Rooms that keep their cells at once (est.) and those that are known, s after which one without matter is forgotten, and after which its walls are looked at anew. */
+    static final int MOST = 12, KNOWN = 64; private static final double KEPT = 10, ANEW = 5;
     /** So far off, m, a room keeps its cells no longer than so many s after its last source (est.); and all rooms together have at most this share of the bricks, the nearest first. */
     static final double OFF = 200, LONG = 60, SHARE = 1 / 5.;
+    /** Cells of this width, m, and wider ones are there under any cloud: they are not a room's price. */
+    private static final float SHARED = 16;
 
     /** A room's box, engine metres, its widest cells, m, and its air, a block a bit from the low corner of the box looked at. */
     record Room(float x0, float y0, float z0, float x1, float y1, float z1, float cell, java.util.BitSet air, int bx, int by, int bz) {
@@ -30,8 +32,23 @@ final class Rooms {
         boolean holds(double x, double y, double z) {
             int n = 2 * FAR + 1, a = (int) Math.floor(x) - bx, b = (int) Math.floor(y) - by, c = (int) Math.floor(z) - bz; return a >= 0 && b >= 0 && c >= 0 && a < n && b < n && c < n && air.get(a + n * (b + n * c));
         }
-        /** Bricks of its cells. */
-        int bricks() { double s = 16 * cell; return (int) ((Math.floor(x1 / s) - Math.floor(x0 / s) + 1) * (Math.floor(y1 / s) - Math.floor(y0 / s) + 1) * (Math.floor(z1 / s) - Math.floor(z0 / s) + 1)); }
+        /**
+         * Adds the bricks it asks for to {@code of}, by level: those of its cells, their parents and the neighbours those come with ({@link MatterGrid#make}), up to cells of {@link #SHARED}, which any cloud there has.
+         * @return how many were not there
+         */
+        int bricks(List<it.unimi.dsi.fastutil.longs.LongOpenHashSet> of) {
+            int l = 0, more = 0; while (MatterGrid.ACROSS[l] < cell) l++; double s = 16 * cell; List<int[]> now = new ArrayList<>();
+            for (int x = (int) Math.floor(x0 / s); x <= Math.floor(x1 / s); x++) for (int y = (int) Math.floor(y0 / s); y <= Math.floor(y1 / s); y++) for (int z = (int) Math.floor(z0 / s); z <= Math.floor(z1 / s); z++) now.add(new int[]{x, y, z});
+            for (; MatterGrid.ACROSS[l] < SHARED; l++) {
+                List<int[]> up = new ArrayList<>();
+                for (int[] b : now) {
+                    if (!of.get(l).add(MatterGrid.key(b[0], b[1], b[2]))) continue; more++; int x = b[0] >> 1, y = b[1] >> 1, z = b[2] >> 1;
+                    up.add(new int[]{x, y, z}); up.add(new int[]{x + (b[0] & 1) * 2 - 1, y, z}); up.add(new int[]{x, y + (b[1] & 1) * 2 - 1, z}); up.add(new int[]{x, y, z + (b[2] & 1) * 2 - 1});
+                }
+                now = up;
+            }
+            return more;
+        }
         boolean meets(float x, float y, float z, float s, float t) { return x < x1 && x + s > x0 && y < y1 && y + t > y0 && z < z1 && z + s > z0; }
     }
 
@@ -60,14 +77,23 @@ final class Rooms {
 
     /** Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
     List<Room> now(MatterBlocks blocks, Predicate<Room> holds, double now, double eyeX, double eyeY, double eyeZ, int slots) {
-        if (all.isEmpty()) return List.of();
+        if (all.isEmpty()) { beyond = List.of(); return List.of(); }
         for (Known k : all) if (holds.test(k.room)) k.held = now;
         all.removeIf(k -> now - k.held > KEPT || now - k.fed > LONG && k.off(eyeX, eyeY, eyeZ) > OFF);
         Known old = null; for (Known k : all) if (now - k.looked > ANEW && (old == null || k.looked < old.looked)) old = k;
         if (old != null && !again(old, blocks, now)) all.remove(old);
-        all.sort(java.util.Comparator.comparingDouble(k -> k.off(eyeX, eyeY, eyeZ))); if (all.size() > MOST) all.subList(MOST, all.size()).clear();
-        List<Room> of = new ArrayList<>(); double left = SHARE * slots; for (Known k : all) { left -= k.room.bricks(); if (left < 0) break; of.add(k.room); } return of;
+        all.sort(java.util.Comparator.comparingDouble(k -> k.off(eyeX, eyeY, eyeZ))); if (all.size() > KNOWN) all.subList(KNOWN, all.size()).clear();
+        List<Room> of = new ArrayList<>(); double left = SHARE * slots; var asked = sets();
+        beyond = new ArrayList<>();
+        for (Known k : all) { if (of.size() == MOST) { beyond.add(k.room); continue; } var with = sets(); for (int l = 0; l < with.size(); l++) with.get(l).addAll(asked.get(l)); int more = k.room.bricks(with); if (more > left) { beyond.add(k.room); continue; } left -= more; asked = with; of.add(k.room); }
+        return of;
     }
+
+    /** Rooms of the last {@link #now} that got no bricks of their own: what is born there waits. */
+    List<Room> beyond = List.of();
+
+    /** Bricks by level, none yet. */
+    static List<it.unimi.dsi.fastutil.longs.LongOpenHashSet> sets() { return java.util.stream.IntStream.range(0, MatterGrid.SHALLOW).mapToObj(l -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).toList(); }
 
     void clear() { all.clear(); }
 

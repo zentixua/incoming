@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
  * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
- * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside.
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside, {@code keeps=} of its soot that must be inside.
  */
 final class LabWalls {
     private LabWalls() {}
@@ -83,6 +83,9 @@ final class LabWalls {
         double[] last = held(e, w, sky, in); worst = Math.max(worst, last[0] + last[1]); soot = last[3];
         if (shots.length > 0) lab.save(String.format("walls-%s-%d-%d-%d-%d-%.0f", place, rock, size, hole, tnt, coarse), 2);
         System.out.printf(Locale.ROOT, "RESULT %s rock=%d size=%d hole=%d tnt=%d coarse=%.0f eye=%.0f deep=%d outside at most %.4g of %.4g (%.2f %%); inside %.1f %% of its soot; bricks %d%n", place, rock, size, hole, tnt, coarse, eye, g, worst, all, 100 * worst / Math.max(all, 1e-9), 100 * soot / Math.max(e.given - 3000. * crowd, 1e-9), e.bricksInUse());
+        // what waits for bricks is inside too
+        double kept = (soot + e.waiting(true)) / Math.max(e.given - 3000. * crowd, 1e-9), keeps = LabScenes.f(set, "keeps", -1); if (e.waiting(true) > 0) System.out.printf(Locale.ROOT, "waiting for bricks: soot %.4g%n", e.waiting(true));
+        if (kept < keeps || keeps > 0 && kept > 1.05) { System.out.printf(Locale.ROOT, "walls: FAILS, %.3f of the soot is inside%n", kept); System.exit(1); }
         if (limit >= 0 && worst > limit * all) { System.out.println("walls: FAILS"); System.exit(1); }
     }
 
