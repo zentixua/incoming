@@ -288,6 +288,8 @@ final class Waves {
     private static final float ROUND = 5, LONGER = 1.6f;
     /** The part of the roll, from its edge back, that has its face and its crest. */
     private static final float FACE = .4f;
+    /** The mass behind it may be in cells so many times as wide. */
+    private static final float MASS = 2;
     /** Ground so much higher than the burst's still has the roll on it, m. */
     private static final double HILLS = 120;
 
@@ -331,7 +333,7 @@ final class Waves {
         for (int i = 0; i < parts; i++) {
             double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
             // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
-            float cell = near ? one : 2 * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
+            float cell = near ? one : MASS * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
             for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
         }
         return n;
@@ -368,7 +370,7 @@ final class Waves {
         for (int k = 0; k < 6 * rolling; k += 6) {
             double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
             float top = roll[k + 5], deep = roll[k + 3] - roll[k + 2]; if (y >= roll[k + 4] || near > roll[k + 3] || far < roll[k + 3] - (away < ROUND * top ? LONGER : 1) * deep) continue;
-            float one = one(wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : 2 * one);
+            float one = one(wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : MASS * one);
         }
         return cell;
     }

@@ -30,8 +30,9 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
-// presentation: what stands over its place's own height (stands) comes down as by its weight, so many times a throw, the faster the higher over it, and is stirred no more. Stopped at one height for all, the mass ended in a lid cut with a ruler
-const float FALLS = 2.2, TAKES = 5.; const vec2 LID = vec2(.85, 1.35);
+// presentation: the mass is held to its place's own height (stands): dust over it comes down as by its weight, dust under it is driven on up, so many times a throw, by the way it has to go and never as for more than MOST_ crests; what is over it is stirred no
+// more. Stopped at one height for all, the mass ended in a lid cut with a ruler. It is dust that is held, not the clear air over it, and within bounds: without them it pumped a circulation of the whole mass and drove its top on at a hundred metres a second
+const float FALLS = 3., TAKES = 8., MOST_ = .3; const vec2 LID = vec2(.85, 1.35);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
 const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
@@ -42,7 +43,7 @@ float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + 
 const float HEAVY = 2.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
-    float laden = 0.; if (only < 0 || only == 1) { vec4 s0 = texelFetch(S, t, 0), s1 = texelFetch(S, t - ivec3(0, 1, 0), 0); laden = .5 * HEAVY * (s0.y + s0.z + s1.y + s1.z); laden /= 1. + laden / 9.81; }
+    float laden = 0., held = 0.; if (only < 0 || only == 1) { vec4 s0 = texelFetch(S, t, 0), s1 = texelFetch(S, t - ivec3(0, 1, 0), 0); laden = .5 * HEAVY * (s0.y + s0.z + s1.y + s1.z); held = smoothstep(.01, .08, laden / HEAVY); laden /= 1. + laden / 9.81; }
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
@@ -52,7 +53,7 @@ void main() {
             if (!any_) { u = imageLoad(O, t); any_ = true; }
             u.y -= DT * laden * smoothstep(2., 6., since / one) * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., y / th.z));
         }
-        if (since > SPENT.y * one || y > 3. * th.z + h.y || y < -h.y) continue;
+        if (since > SPENT.y * one || y > 4. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one;
@@ -79,8 +80,8 @@ void main() {
             vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
         }
-        float over_ = at / high;
-        if (s > .3 && over_ > LID.x && open.y > 0. && (only < 0 || only == 1)) u.y += (min(u.y, -FALLS * (over_ - LID.x) * high * th.y) - u.y) * min(TAKES * step_, 1.) * smoothstep(.3, .7, s) * smoothstep(LID.x, LID.x + .2, over_) * (1. - smoothstep(SPENT.x, SPENT.y, s));
+        float off = at - .95 * high, near_ = smoothstep(.45, .75, at / high) * smoothstep(.3, .7, s) * (1. - smoothstep(SPENT.x, SPENT.y, s));
+        if (held * near_ > 0. && open.y > 0. && (only < 0 || only == 1)) { float to = -FALLS * clamp(off, -MOST_, MOST_) * th.y; if (off * (u.y - to) > 0.) u.y += (to - u.y) * held * near_ * min(TAKES * step_, 1.); }
     }
     if (any_) imageStore(O, t, unrounded(u, t));
 }

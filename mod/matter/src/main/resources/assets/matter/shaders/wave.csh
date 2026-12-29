@@ -17,13 +17,13 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 // presentation: a front that throws tears its dust from the ground at its edge and stands it in the round face of its roll at once. This share of it comes after, evenly between these ages in throws, up to FLOOR crests: the roll lifts the air off
 // the ground, what comes in its place is clear, and who stood there saw bare ground round him. Given while the roll still lifts it was carried up with the rest, and the mass was as thin at the ground as at its top
 const float AFTER = .28, FLOOR = .2, WARM = .25; const vec2 GIVES = vec2(.25, 2.4);      // WARM: the ground's heat goes into the lowest quarter
-// presentation: that dust comes in lumps of a tenth to a whole crest with clear hollows between them, from their birth: what is seen to rise and turn over is they, and at some depth of dust a metre a hollow only thinner is no hollow. The foot of the
+// presentation: that dust comes in lumps of a seventh to one and a half crests with clear hollows between them, from their birth: what is seen to rise and turn over is they, and at some depth of dust a metre a hollow only thinner is no hollow. The foot of the
 // face is whole. Cells that cannot hold a lump give its mean, and the detail draws it
 // The lumps are shreds, twice as long along the wave's way as across it, and lean with their height
 float clump(vec3 x, vec2 q, float at, float top, float cell) {
-    vec3 p = x * vec3(1., .7, 1.) / top; vec4 told = 1. - smoothstep(vec4(.3), vec4(.6), cell / (top * vec4(1.6, .8, .4, .19))); float lean = 1.7 * at * top; vec2 l = q * (1. + lean / max(length(q), 1.));
-    vec4 n = vec4(unoise(81, p / .8), strips(82, l, .3 * top, .8 * top), strips(83, l, .14 * top, .4 * top), 0.) - .5; if (told.w > 0.) n.w = unoise(84, p / .095) - .5;
-    return mix(1., 1.8 * smoothstep(-.05, .09, .3 * dot(told * n, vec4(1.))), told.x * smoothstep(.2, .6, at));
+    vec3 p = x * vec3(1., .6, 1.) / top; vec4 told = 1. - smoothstep(vec4(.3), vec4(.6), cell / (top * vec4(3.2, 1.5, .6, .28))); float lean = 1.7 * at * top; vec2 l = q * (1. + lean / max(length(q), 1.));
+    vec4 n = vec4(unoise(81, p / 1.6), unoise(82, p / .75), strips(83, l, .3 * top, .8 * top), 0.) - .5; if (told.w > 0.) n.w = strips(84, l, .14 * top, .4 * top) - .5;
+    return mix(1., 2.2 * smoothstep(-.03, .07, .27 * dot(told * n, vec4(1.1, 1.1, 1., .8))), told.x * smoothstep(.15, .5, at));
 }
 // presentation: a piece of the face comes later than its neighbours by up to so many throws, in patches a quarter of a crest high: without it whole tongues stood up at once, with an upright edge
 const float APART = .3;
