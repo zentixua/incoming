@@ -55,7 +55,11 @@ final class LabBodies {
         return out;
     }
 
-    private static double matter(MatterEngine e, double... box) { double[] h = e.held(box.length == 0 ? null : box); return h[0] + h[1] + h[2] + h[4]; }
+    /** In a box; in all, with what the account says has settled or gone. */
+    private static double matter(MatterEngine e, double... box) {
+        double[] h = e.held(box.length == 0 ? null : box); double in = h[0] + h[1] + h[2] + h[4]; if (box.length > 0) return in;
+        e.listen(0); return in + e.settled[0] + e.settled[1] + e.dispersed(0) + e.dispersed(1);
+    }
 
     static void run(File out, Map<String, String> set) throws Exception {
         List<String> only = set.containsKey("only") ? Arrays.asList(set.get("only").split(",")) : List.of("first", "piston", "rain", "jump", "pile", "storeys", "rest", "slab", "fog"); boolean bad = false;

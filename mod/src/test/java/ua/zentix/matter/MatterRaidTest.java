@@ -35,11 +35,17 @@ class MatterRaidTest {
         assertEquals(2100, given, 1e-6);
     }
 
-    /** Each of a step's equal parts gives the same; together with what is owed it is the whole. */
+    /**
+     * A layer on the ground gives the same in each of a step's parts, and owes the rest. A burst comes whole in however few parts there are, in as much more room: given bit by bit
+     * beside a great cloud it lost its throw to the air round it and lay as a heap.
+     */
     @Test
-    void partsAndDebtAreTheWhole() {
-        List<Release> owed = new ArrayList<>(), part = MatterEngine.share(List.of(release(6, 1), release(2, 2)), new double[]{6, 1}, 2, owed);
+    void aBurstComesWholeAndALayerOwes() {
+        Release layer = new Release(0, 64, 0, Shape.disc(0, 0, 0, 5, 1), Amounts.matter(6, 0, 0, 0), 0, 1, Dust.EARTH, false);
+        List<Release> owed = new ArrayList<>(), part = MatterEngine.share(List.of(layer, release(2, 2)), new double[]{6, 1}, 2, owed);
         assertEquals(1 + 1, soot(part), 1e-9); assertEquals(4, soot(owed), 1e-9);
+        owed.clear(); part = MatterEngine.share(List.of(release(6, 1)), new double[]{6}, 2, owed);
+        assertEquals(List.of(), owed); assertEquals(6, 2 * soot(part), 1e-9); assertEquals(3, part.getFirst().volume() / release(6, 1).volume(), 1e-6);
     }
 
     @Test

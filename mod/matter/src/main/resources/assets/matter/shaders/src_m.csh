@@ -2,16 +2,23 @@
 #include touch
 #include vel
 #include source
+#define ACCOUNT 7
+#include account
 // What the sources give to the matter, in place.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
 layout(std430, binding = 3) readonly buffer Sums { uint sum[]; };
-void main() {
+shared vec2 gives[512];
+void give() {
     cell(); ivec3 t = tex(bi, c); float w = texelFetch(A, t, 0).w; if (w <= 0.) return;
     vec4 s = vec4(0), s2 = vec4(0); vec3 x = pos(bi, vec3(c) + .5), d; bool any_ = false;
     for (int k = 0; k < near; k++) {
         int i = touch[first + k]; uint n = sum[i]; if (n == 0u || !reached(k)) continue; Src a = src[i]; float f = form(a, bi, c, x, d);
         f *= w * GRAIN / float(n); s += a.m * f; s2 += a.more * f; any_ = true;
     }
-    if (any_) { imageStore(O, t, grown(imageLoad(O, t), s, t)); imageStore(O2, t, grown(imageLoad(O2, t), s2, t)); }
+    if (any_) { imageStore(O, t, grown(imageLoad(O, t), s, t)); imageStore(O2, t, grown(imageLoad(O2, t), s2, t)); if (!finer(bi, c)) gives[gl_LocalInvocationIndex] = s.xy * CELL[br[bi].org.w].x * CELL[br[bi].org.w].y * CELL[br[bi].org.w].z; }
+}
+void main() {
+    gives[gl_LocalInvocationIndex] = vec2(0); give(); barrier();
+    if (gl_LocalInvocationIndex == 0u) { vec2 g = vec2(0); for (int i = 0; i < 512; i++) g += gives[i]; uvec3 at = uvec3(TICK * 31, gl_WorkGroupID.x, 5); tell(14, g.x, at); tell(16, g.y, at + 1u); }
 }
