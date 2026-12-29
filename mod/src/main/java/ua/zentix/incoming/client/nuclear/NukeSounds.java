@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.CameraShake;
+import ua.zentix.incoming.client.fx.Concussion;
 import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.blast.client.BlastSound;
 import ua.zentix.incoming.client.sound.Clatter;
@@ -482,13 +483,14 @@ public final class NukeSounds {
 
         /**
          * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway})/jolt of the view ({@link CameraShake#tremor}, by the same law as
-         * any blast's, felt when riding or flying too)/litter torn off around the player use player position, pressure, path and phase rather than camera.
+         * any blast's, felt when riding or flying too)/litter torn off around the player/concussion on screen ({@link Concussion}) use player position, pressure, path and phase rather than camera.
          */
         private void hit(LocalPlayer p, Vec3 body) {
             bodyPsi = d.psi(body);
             CameraShake.tremor(d, body, a.ticks(0));
             NukeDust.tear(a, body);
             sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)));
+            Concussion.front(d, body, Math.toRadians(swayPeak), a.ticks(0));
             if (IncomingConfig.CLIENT.nukeTinnitus.get()) hurtEars(1000 * d.overpressureKpa(body), d.positivePhaseSeconds(body), path(body, body.distanceTo(d.burst())));
         }
 

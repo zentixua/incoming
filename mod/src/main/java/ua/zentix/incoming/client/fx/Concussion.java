@@ -10,13 +10,17 @@ import net.minecraft.client.renderer.PostChain;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.ConcussionDose;
+import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
 
 import java.io.IOException;
@@ -92,6 +96,18 @@ public final class Concussion {
     static double front(ShockAtBody shock, double shiftDb, @Nullable BodySway.Motion head, double late) {
         double dose = ConcussionDose.dose(shock, shiftDb, head == null ? 0 : headPeak(head));
         hit(dose, late);
+        return dose;
+    }
+
+    /**
+     * Front of the nuclear burst {@code d} at the body {@code body}, seen at {@code now} ticks of the burst, by the same law: {@code headRadians} — how
+     * far the wave leaned the head. Returns the dose.
+     */
+    public static double front(Detonation d, Vec3 body, double headRadians, double now) {
+        double slant = body.distanceTo(d.burst());
+        ShockAtBody shock = NearLitter.nuclear(d, body, slant);
+        double dose = ConcussionDose.dose(shock, HearingModel.shift(Exposure.of(shock.pressurePa(), shock.positiveSeconds())), headRadians);
+        hit(dose, now - d.arrivalTicks(slant));
         return dose;
     }
 
