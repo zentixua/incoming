@@ -26,6 +26,18 @@ class FlightTrackTest {
                 FlightPhase.CRUISE.ordinal(), phaseAge, new Vec3(500, 80, 0));
     }
 
+    /** Whose the body is: the entity's from its first point on, the far view's from the first packet after it. */
+    @Test
+    void oneOfTheTwoDrawsTheBody() {
+        FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
+        t.record(10, at(100, 12, 50));
+        assertFalse(t.byEntity());
+        t.drawn(11, new Vec3(112, 80, 0), new Vec3(12, 0, 0), 0, 0, 0, FlightPhase.CRUISE.ordinal(), 51, new Vec3(500, 80, 0));
+        assertTrue(t.byEntity());
+        t.record(12, at(124, 12, 52));
+        assertFalse(t.byEntity());
+    }
+
     /** A far round the client first learns of in flight is drawn flying in the tick before that packet, too, not standing at its place. */
     @Test
     void pathBegunInFlightIsDrawnFlying() {

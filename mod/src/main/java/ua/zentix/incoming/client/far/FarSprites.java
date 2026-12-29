@@ -194,12 +194,13 @@ public final class FarSprites implements SmokeRibbons.Out {
      *
      * @param size  model size ({@code FarLook.size})
      * @param camUp top of the screen: the tile is rotated as the screen is
+     * @param nearer the tile stands this much nearer than the model, at the same size on the screen
      * @return false — no model (atlas full, model too close to the camera): a point is needed
      */
     public boolean model(WeaponModels.Look look, ProjectilePose pose, double dx, double dy, double dz, double size, double pixel, Vector3f camUp,
-                         float a) {
+                         float a, double nearer) {
         if (!models.add(look, pose, dx, dy, dz, size, pixel, camUp, tile)) return false;
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), k = FarDraw.fold(d, far);
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), k = FarDraw.fold(d, far) * (d - nearer) / d;
         float x = (float) (dx * k), y = (float) (dy * k), z = (float) (dz * k), h = (float) (tile[FarModels.HALF] * k);
         float rx = tile[FarModels.RIGHT] * h, ry = tile[FarModels.RIGHT + 1] * h, rz = tile[FarModels.RIGHT + 2] * h;
         float ux = tile[FarModels.UP] * h, uy = tile[FarModels.UP + 1] * h, uz = tile[FarModels.UP + 2] * h;

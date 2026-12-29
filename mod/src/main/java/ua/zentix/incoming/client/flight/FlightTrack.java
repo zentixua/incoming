@@ -81,6 +81,9 @@ public final class FlightTrack implements Acoustics.Path {
     private double pace = 1;
     /** The entity's last tick, at which it passed to packets; −1: not since. */
     private long passed = -1;
+    /** Entity the last sample was taken from; null: none, or a path without one (tests, SAM missiles). */
+    @Nullable
+    private StrikeProjectile entity;
     /** Bomb is drilling. */
     private boolean drilling;
     /** Bank the last packet told, °, and the ticks over which the drawn bank comes to it ({@link #bank}). */
@@ -132,6 +135,7 @@ public final class FlightTrack implements Acoustics.Path {
     public void record(long tick, StrikeProjectile p) {
         drawn(tick, p.position(), p.velocity(), p.getYRot(), p.getXRot(), p.roll(1), p.flightPhase().ordinal(), p.phaseAge(), p.aimPoint());
         drilling = p instanceof BunkerBusterEntity b && b.isDrilling();
+        entity = p;
     }
 
     /**
@@ -152,6 +156,7 @@ public final class FlightTrack implements Acoustics.Path {
             append(tick, new Sample(at, f.velocity(), f.yaw(), f.pitch(), bank, f.phase(), f.phaseAge(), f.aim(), true));
             if (first == tick) rolls[(int) (tick % CAPACITY)] = f.roll();
         }
+        entity = null;
         bankTo = f.roll();
         bankOver = f.period();
         fromEntity = false;
@@ -324,6 +329,14 @@ public final class FlightTrack implements Acoustics.Path {
     /** Path currently follows server packets (client has no entity). */
     public boolean fromServer() {
         return !fromEntity;
+    }
+
+    /**
+     * The body is its entity's to draw: the last point came from it and the client still has it. Else the far view's, so that every frame has one of the
+     * two: an entity just come has no point yet, and one just gone leaves its last point behind.
+     */
+    public boolean byEntity() {
+        return fromEntity && (entity == null || !entity.isRemoved());
     }
 
     /** Bomb is drilling. */

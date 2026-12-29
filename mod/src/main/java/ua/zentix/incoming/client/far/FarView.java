@@ -134,6 +134,24 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
         return Math.min(StrikeProjectile.DRAW_RANGE, far);
     }
 
+    /** Shares of the render distance between which an entity's body passes to the far view: before the game's edge fog, and before a shader pack's. */
+    private static final double EDGE_FROM = 0.7, EDGE_TO = 0.88, PACK_EDGE_FROM = 0.5, PACK_EDGE_TO = 0.7;
+
+    /**
+     * Share of the far view in the body of an entity (dx, dy, dz) from the eye, {@code size} blocks long: near the edge of the loaded world the fog that
+     * hides its end eats an entity too (the game's from 0.9 of the render distance; Photon's 2^(−8·(d/far)^8): a quarter at 0.7, all at 0.95), while the
+     * far view, drawn after it, stands clear. A B-2 180 blocks off that was an entity for half a second went from black to haze and back. In between
+     * both are drawn, one in the other's place; 0 where it is too near for a tile.
+     */
+    public static double bodyShare(double dx, double dy, double dz, double size, double world, boolean pack) {
+        if (ua.zentix.incoming.client.render.FarModels.tooNear(size, Math.sqrt(dx * dx + dy * dy + dz * dz))) return 0;
+        // the game's fog is a cylinder, the packs' goes by the way over the ground
+        double d = Math.sqrt(dx * dx + dz * dz), from = pack ? PACK_EDGE_FROM : EDGE_FROM, to = pack ? PACK_EDGE_TO : EDGE_TO;
+        if (!pack) d = Math.max(d, Math.abs(dy));
+        double t = Math.clamp((d / Math.max(1, world) - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
     /** {@link #farShare(double)} for render distance world blocks. */
     public static double farShare(double d, double world) {
         double a = 0.8 * world, t = (d - a) / Math.max(1, world - a);

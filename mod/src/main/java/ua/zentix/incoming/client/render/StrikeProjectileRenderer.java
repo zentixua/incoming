@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import ua.zentix.scene.view.ShaderPack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -12,7 +13,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.ClientWeaponSpec;
+import ua.zentix.incoming.client.far.FarFlightView;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.scene.view.FxViews;
 import ua.zentix.incoming.client.fx.Exhaust;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -37,13 +40,18 @@ public class StrikeProjectileRenderer<T extends StrikeProjectile> extends Entity
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         if (!entity.isActive() || entity instanceof BunkerBusterEntity b && b.isDrilling()) return;
+        // from an entity's coming to its first point on the path the far view still draws it, in another place
+        if (FarFlightView.draws(entity.getUUID(), partialTick)) return;
         Quaternionf rotation = state.set(entity, partialTick).rotation(new Quaternionf());
         pose.pushPose();
         pose.mulPose(rotation);
         // Simplified parts where nobody can tell them, as in the distance: a raid's forty bodies were a third of the render thread, each vertex written
         // anew every frame, under a shader pack a second time for its shadow.
         state.coarse = FarModels.coarse(airframe.far().size(), entityRenderDispatcher.camera, state);
-        airframe.model().render(state, pose, parts.into(buffers, packedLight));
+        Vec3 eye = entityRenderDispatcher.camera.getPosition();
+        double share = FarView.bodyShare(state.x - eye.x, state.y - eye.y, state.z - eye.z, airframe.far().size(),
+                FxViews.world(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0), ShaderPack.on());
+        if (share < 1) airframe.model().render(state, pose, parts.into(buffers, packedLight));
         Exhaust.Plume plume = Exhaust.plume(entity, partialTick);
         if (plume != null) {
             // From 0.8 render distance the same plume's distant light replaces the jet (FarFlightView): by the edge, where
