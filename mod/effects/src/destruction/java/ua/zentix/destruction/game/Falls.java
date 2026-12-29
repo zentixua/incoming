@@ -2,18 +2,27 @@ package ua.zentix.destruction.game;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.DestructionMod;
 
@@ -26,6 +35,48 @@ public final class Falls {
     /** This run of the server. */
     final long run = java.util.UUID.randomUUID().getMostSignificantBits();
 
+    private final Map<ServerLevel, Leavings> leavings = new HashMap<>();
+    /** The fall that writes now: what blocks drop meanwhile is its. */
+    private @Nullable Wreck writes;
+
+    Leavings leavings(ServerLevel level) {
+        return leavings.computeIfAbsent(level, Leavings::new);
+    }
+
+    /** Whatever is dropped during the work goes to the heaps of the fall instead of lying about one by one. */
+    void gather(Wreck w, Runnable work) {
+        Wreck before = writes;
+        writes = w;
+        try {
+            work.run();
+        } finally {
+            writes = before;
+        }
+    }
+
+    /** What a block gives of itself. */
+    public void drops(BlockDropsEvent e) {
+        if (writes == null || e.getLevel() != writes.level || e.getDrops().isEmpty()) return;
+        List<ItemStack> things = new ArrayList<>();
+        for (ItemEntity i : e.getDrops()) things.add(i.getItem().copy());
+        e.getDrops().clear();
+        writes.left(e.getState(), things, Vec3.atCenterOf(e.getPos()));
+    }
+
+    /** What was inside something, as it spills: all of it. */
+    public void joins(EntityJoinLevelEvent e) {
+        // by its own class: an item another mod has made something more of is its own
+        if (writes == null || e.getLevel() != writes.level || e.getEntity().getClass() != ItemEntity.class || leavings(writes.level).laying()) return;
+        ItemEntity i = (ItemEntity) e.getEntity();
+        // somebody's own, or marked by a mod: it is not one of many
+        if (i.getOwner() != null || !i.getPersistentData().isEmpty()) return;
+        ItemStack all = i.getItem().copy();
+        // whoever still holds it must not find the things in it a second time
+        i.discard();
+        e.setCanceled(true);
+        leavings(writes.level).lay(all, i.position());
+    }
+
     private record Left(ServerLevel level, LevelChunk chunk) {}
 
     /** Chunks read with blocks that an earlier run left in the air. */
@@ -37,6 +88,7 @@ public final class Falls {
     }
 
     public void forget(ServerLevel level) {
+        leavings.remove(level);
         left.removeIf(l -> l.level == level);
     }
 
@@ -87,8 +139,9 @@ public final class Falls {
             w.places.add(at.immutable());
             return w;
         }
-        Wreck w = new Wreck(++ids, level, at.immutable(), cause);
+        Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
         all.add(w);
+        if (Trace.on()) Trace.write("fall", Vec3.atCenterOf(at), w.id, all.size(), "its number, falls under way: %s", cause.brief(level));
         return w;
     }
 
@@ -105,21 +158,26 @@ public final class Falls {
     /** Before the lanes of the tick. */
     public void tick(MinecraftServer server) {
         if (!left.isEmpty()) lay();
+        if (server.getTickCount() % 100 == 0) leavings.values().forEach(Leavings::tidy);
         if (all.isEmpty()) return;
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
             if (w.stays && w.ticks % 40 == 0) hold(w);
             if (w.collect()) {
+                if (w.rested()) for (Wreck beside : all) if (beside.meets(w)) beside.again();
                 if (!w.endless()) continue;
                 DestructionMod.LOG.warn("Destruction: the fall at {} does not end by itself and is laid down as it is; it waits for: {}", w.centre.toShortString(), w.waits());
+                if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: it did not end by itself and is laid down as it is; %s", w.waits());
                 all.remove(i--);
-                w.finish();
+                w.finish(System.nanoTime() + patience);
                 continue;
             }
             w.free();
             all.remove(i--);
-            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
-                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
+            if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f in %d looks, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
+                    w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.anew, w.nsPhysics / 1e6, w.longest / 1e6, w.late);
+            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {} in {} looks, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
+                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.anew, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }
         // between two ticks: players who came up have been told how things stand by then
         server.tell(new TickTask(server.getTickCount(), () -> all.forEach(Wreck::order)));
@@ -147,11 +205,46 @@ public final class Falls {
 
     /** Ends the falls within this many blocks at once, without the rest of their motion. */
     public void finish(ServerLevel level, BlockPos at, int within) {
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).near(level, at, within)) all.remove(i).finish();
+        finish(w -> w.near(level, at, within));
     }
 
     /** Ends all falls of a level, or of every level if null. */
     public void finish(@Nullable ServerLevel level) {
-        for (int i = all.size() - 1; i >= 0; i--) if (level == null || all.get(i).level == level) all.remove(i).finish();
+        finish(w -> level == null || w.level == level);
+    }
+
+    /**
+     * How long the end of falls waits for laws at work, ns: far more than any fall that ends needs, and with everything below about two minutes, less than those who run
+     * servers give one to stop. A step that takes a third of it is told in the log. Tests set less.
+     */
+    public long patience = 30_000_000_000L;
+
+    /** First for the steps under way, all together: one that does not end holds a thread the others may be waiting for. Then each comes down, and has time of its own whatever the one before it took. */
+    private void finish(Predicate<Wreck> which) {
+        List<Wreck> ends = new ArrayList<>(all.stream().filter(which).toList().reversed());
+        long until = System.nanoTime() + 2 * patience;
+        for (Wreck w : ends) while (!w.ended(Math.min(until, System.nanoTime() + 50_000_000)) && System.nanoTime() < until) for (Wreck b : ends) if (b.ran() > patience) b.halt();
+        until = System.nanoTime() + patience;
+        for (Wreck w : ends) {
+            all.remove(w);
+            w.finish(Math.max(until, System.nanoTime() + patience / 3));
+        }
+    }
+
+    /** For tests: how many blocks of the fall there the world has given up and not got back. */
+    public int aloft(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) return w.aloft();
+        return 0;
+    }
+
+    /** For tests: whether the log has told of a step of the fall there that takes too long. */
+    public boolean slow(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) return w.slow;
+        return false;
+    }
+
+    /** For tests: the law of the fall there goes on for ever from now on. */
+    public void stick(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) w.stick();
     }
 }

@@ -560,6 +560,14 @@ public final class ScorchGameTests {
         h.succeed();
     }
 
+    /** {@code /clearfire} during a burst: land its light is written on later is scorched and does not burn. */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_put_out", skyAccess = true, manualOnly = true)
+    public static void aFlashLightsNothingOnceFiresArePutOut(GameTestHelper h) {
+        int[] got = flashFires(h, true, 1_000_000, true);
+        h.assertTrue(got[0] == 0 && got[1] > 0 && got[2] == 0, "fires, scorched cells, green plants: " + java.util.Arrays.toString(got));
+        h.succeed();
+    }
+
     /**
      * Flash layer over 3 × 3 chunks with {@code doFireTick} = {@code tick}, the strikes' fire choice as in the game (not the
      * GameTest server's frozen-fire override): the detonation takes the rule as {@code NuclearWarhead} does, the layer the
@@ -567,6 +575,11 @@ public final class ScorchGameTests {
      * ground cells, and plants on them that neither burn nor are burnt.
      */
     private static int[] flashFires(GameTestHelper h, boolean tick, int most) {
+        return flashFires(h, tick, most, false);
+    }
+
+    /** {@code out}: all fires are put out after the burst, before its light has reached these chunks. */
+    private static int[] flashFires(GameTestHelper h, boolean tick, int most, boolean out) {
         ServerLevel level = h.getLevel();
         net.minecraft.world.level.GameRules.BooleanValue rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOFIRETICK);
         boolean was = rule.get();
@@ -595,6 +608,7 @@ public final class ScorchGameTests {
                 .withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
+        if (out) ua.zentix.fire.Fires.out(level.getServer());
         ScarQueue.seenForTest(view::contains);
         FlashScorch flash = FlashScorch.forTest(d, keys, null);
         WorkClock clock = WorkClock.decaying(() -> 0L, 1);
@@ -718,11 +732,59 @@ public final class ScorchGameTests {
             WorkClock clock = WorkClock.counting(1_000_000L);
             for (int pass = 0; pass < 10 && flash.appliedChunks() < keys.length; pass++) {
                 clock.start(1_000_000_000L);
-                flash.workUrgent(level, now, clock);
+                // from the burst on, a tick each: the layer's part of one tick is limited, and it hurries only in the first second
+                flash.workUrgent(level, d.gameTime() + 1 + pass, clock);
                 RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
             }
-            h.assertTrue(flash.appliedChunks() == keys.length, "marked by the pulse's end: " + flash.appliedChunks() + " of " + keys.length);
+            h.assertTrue(flash.appliedChunks() == keys.length, "marked in ten ticks: " + flash.appliedChunks() + " of " + keys.length);
         } finally {
+            ScarQueue.seenForTest(null);
+            for (LevelChunk c : inside) Burning.out(level, c);
+        }
+        h.succeed();
+    }
+
+    /**
+     * All ground in view is marked while the picture is white, in the first ticks of the burst: not when the light has reached the far ground, at the pulse's end, and
+     * not when the pool has done the ruin plans of the same burst, which fill it here and never end. It burnt in squares long after the white was gone: 15 kt at
+     * 740 m, 99 of 628 chunks before the wave. Burnt turf lets no light through that it did not: such a chunk goes to its viewers without waiting for the light engine.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_flash_white", skyAccess = true, manualOnly = true)
+    public static void flashMarksTheViewUnderTheWhite(GameTestHelper h) {
+        Burning.allow(h);
+        ServerLevel level = h.getLevel();
+        fillBiome(h, 0, 63, Biomes.PLAINS);
+        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
+        int x0 = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()))[0], z0 = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()))[0];
+        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
+        for (int x = x0 - RuinPlanner.REACH; x < x0 + 3 + RuinPlanner.REACH; x++) for (int z = z0 - RuinPlanner.REACH; z < z0 + 3 + RuinPlanner.REACH; z++) level.getChunk(x, z);
+        List<LevelChunk> inside = new ArrayList<>();
+        for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
+        ChunkPos mid = new ChunkPos(x0 + 1, z0 + 1);
+        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 1200.5, ground + 2, mid.getMiddleBlockZ() + 0.5),
+                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
+        long now = d.gameTime() + 1;
+        double law = d.flashTicks(d.fluence(new Vec3(mid.getMiddleBlockX(), d.groundY() + 1, mid.getMiddleBlockZ())), ThermalModel.ignite(d.yieldKt()));
+        h.assertTrue(law > 2, "the light marks this ground in the first tick anyway: " + law);
+        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
+        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
+        ScarQueue.seenForTest(view::contains);
+        FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
+        java.util.concurrent.CountDownLatch ruins = new java.util.concurrent.CountDownLatch(1);
+        try {
+            RuinWorkers.fillForTest(ruins, RuinWorkers.Priority.SEEN);
+            h.assertTrue(!RuinWorkers.admit(RuinWorkers.Priority.SEEN), "the pool takes more ruin plans");
+            WorkClock clock = WorkClock.counting(1_000_000L);
+            clock.start(1_000_000_000L);
+            flash.workUrgent(level, now, clock);
+            // a thread of the pool that was just waking may have taken one: it is written with the next tick
+            RuinWorkers.awaitForTest(RuinWorkers.Priority.FLASH, 60_000);
+            clock.start(1_000_000_000L);
+            flash.workUrgent(level, now + 1, clock);
+            h.assertTrue(flash.appliedChunks() == keys.length, "marked in the first two ticks: " + flash.appliedChunks() + " of " + keys.length + " (by the light law tick " + law + ")");
+        } finally {
+            ruins.countDown();
+            RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
             ScarQueue.seenForTest(null);
             for (LevelChunk c : inside) Burning.out(level, c);
         }

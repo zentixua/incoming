@@ -19,6 +19,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
@@ -52,6 +53,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.blast.BlastMod;
@@ -339,7 +341,7 @@ public final class Blasts {
     }
 
     private static boolean grounded(Cells cells, Vec3 at) {
-        return cells.at(Mth.floor(at.x), Mth.floor(at.y - .3), Mth.floor(at.z)).solid();
+        return cells.at(Mth.floor(at.x), Mth.floor(at.y - Blast.LIES), Mth.floor(at.z)).solid();
     }
 
     /** What the laws have said; null and a line in the log: they have failed. */
@@ -369,6 +371,8 @@ public final class Blasts {
         allowed(level, w, blocks);
         List<? extends Entity> bodies = w.bodies != null && kg == w.kg ? w.bodies : Bodies.round(level, w.x(), at, Wave.FURTHEST, w.order != null, BlockWriter.of(level, w.cause));
         if (w.order != null) bodies = told(level, w, blocks, bodies);
+        if (Trace.on()) Trace.write("blast", at, kg, blast.out, "kg, kg of it in the open: %s%s, %d blocks, %d bodies; players: %s", w.cause.brief(level), w.cause.by() != null || w.x().getDirectSourceEntity() == null ? "" : " (" + w.x().getDirectSourceEntity().getType().getDescriptionId() + ")", blocks.size(), bodies.size(),
+                level.players().stream().map(p -> p.getScoreboardName() + " " + Math.round(p.getEyePosition().distanceTo(at)) + " m").collect(Collectors.joining(", ")));
         Bodies.harm(level, w.author, at, Math.cbrt(blast.out / Charge.PER_POWER), blast, bodies);
         if (blast.inside instanceof Blast in) Bodies.harm(level, w.author, new Vec3(in.x, in.y, in.z), Math.cbrt(in.out / Charge.PER_POWER), in, bodies);
         // the game's own explosion has told of itself already
@@ -376,14 +380,16 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
-            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0, seen.water() > 0 ? 1 : blast.wave.away());
+            // in the ground, however deep; what a wall loses is no crater
+            Direction into = w.order == null ? null : w.order.what.into();
+            seen = seen.of(blast.out, w.breaks && blast.contact.size > 0 ? into == null ? Blast.dug(blast.out, seen.high()) : into == Direction.DOWN ? 1 : 0 : 0, seen.water() > 0 ? 1 : blast.wave.away());
             if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
         }
         // nobody else knows of it, so it is shown whoever shows the charge itself
         if (blast.inside instanceof Blast in && in.out > .1) {
             Vec3 there = new Vec3(in.x, in.y, in.z);
-            Shown.Seen s = seen(world, world::stuff, there, in.out).of(in.out, false, in.wave.away());
+            Shown.Seen s = seen(world, world::stuff, there, in.out).of(in.out, 0, in.wave.away());
             g.shown.add(w.cause, there, s, true);
             heat(level, there, s, w.cause);
         }
@@ -550,14 +556,14 @@ public final class Blasts {
             double deep = Water.depth(cells, at.x, at.y, at.z);
             int floor = y;
             while (y - floor < LOOKS && Water.in(cells, at.x, floor - .5, at.z)) floor--;
-            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), false, window.at(x, y, z), 1);
+            return new Shown.Seen((float) kg, (float) -deep, (float) (deep + at.y - floor), 0, window.at(x, y, z), 1);
         }
         for (int k = 0; k < LOOKS; k++) {
             Stuff s = cells.at(x, y - k, z);
             // over water it dries the air like anywhere, but throws no dust
-            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, false, window.at(x, y - k, z), 1);
+            if (s.solid() || Water.in(cells, at.x, y - k + .5, at.z)) return new Shown.Seen((float) kg, (float) Math.max(0, at.y - (y - k + 1)), 0, 0, window.at(x, y - k, z), 1);
         }
-        return new Shown.Seen((float) kg, LOOKS, 0, false, Blocks.AIR.defaultBlockState(), 1);
+        return new Shown.Seen((float) kg, LOOKS, 0, 0, Blocks.AIR.defaultBlockState(), 1);
     }
 
     /**
@@ -588,7 +594,8 @@ public final class Blasts {
                 Blast blast = answer(laws, w);
                 if (heap != null) for (long l : heap) {
                     BlockPos p = BlockPos.of(l);
-                    if (blast != null && level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    if (blast != null && level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT))
+                        BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
                     g.until.remove(l);
                 }
                 if (blast == null) return;

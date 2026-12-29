@@ -43,7 +43,7 @@ paths:
   its light: each delta costs the client a `setBlock` (Voxy re-snapshot) plus light.
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);
   vanilla's light broadcast for the chunk is held meanwhile (`HOLD_LIMIT`). Paced per viewer (`PER_TICK`, vanilla's
-  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`); far chunks nobody looks at
+  client chunk budget; `LATE_PER_TICK` after `READY_LIMIT`; `FLASH_PER_TICK` for a flash layer); far chunks nobody looks at
   trickle after them. A slow line holds up all the game's packets, vanilla's keep-alive (15 s) too: `net/ChunkLine` counts what the client has not
   acknowledged, a player whose line is full gets the chunk later and alone (`sendOwed`), and far chunks wait for that. What is owed outlives the player's absence (`settleAway`):
   who comes back elsewhere, from another world or by a new login, gets it into the far picture, as far as that reaches. Measured by `tools/line.py`.

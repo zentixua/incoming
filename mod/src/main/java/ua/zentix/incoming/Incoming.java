@@ -99,6 +99,12 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(Sides.PRIORITY, Sides::answerTeam);
         if (ModList.get().isLoaded("ftbteams")) ua.zentix.incoming.compat.ftbteams.FtbTeamsSides.install();
         if (ModList.get().isLoaded("openpartiesandclaims")) ua.zentix.incoming.compat.opac.OpacSides.install();
+        // what falls and burns goes into the server's block log: the bridge names Neo-Ledger's API, so it loads only with it
+        if (ModList.get().isLoaded("ledger")) try {
+            ua.zentix.incoming.compat.ledger.LedgerLog.install();
+        } catch (LinkageError e) {
+            LOG.warn("This Neo-Ledger has another API, its log stays without our block changes", e);
+        }
         NeoForge.EVENT_BUS.addListener(Sides::onLogin);
         NeoForge.EVENT_BUS.addListener(Sides::onLogout);
         modBus.addListener(SamBlockEntity::registerCapabilities);
@@ -108,6 +114,8 @@ public final class Incoming {
 
         ua.zentix.incoming.warhead.StrikeWiring.register();
         NeoForge.EVENT_BUS.addListener(IncomingCommand::register);
+        ua.zentix.base.api.CleanAir.command();
+        ua.zentix.fire.Fires.command();
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.util.SignalEdge::onLevelTick);
         NeoForge.EVENT_BUS.addListener(Progress::onReleased);
         NeoForge.EVENT_BUS.addListener(Progress::onEnded);
@@ -162,6 +170,8 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerStarted);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStopped);
         NeoForge.EVENT_BUS.addListener(DhUpdates::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.compat.VoxyLods::onServerTick);

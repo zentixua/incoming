@@ -75,6 +75,9 @@ public interface ClientHooks {
     /** Network thread. */
     default void ruinAhead(S2C.RuinAhead p) {}
 
+    /** The land in sight, or all of it, has come as the flash left it. */
+    default void flashDone(S2C.FlashDone p) {}
+
     default void nukeCancelled(S2C.NukeCancelled p) {}
 
     default void radiation(S2C.Radiation p) {}
@@ -97,6 +100,8 @@ public interface ClientHooks {
 
     /** Chunk into Voxy LOD; network thread. */
     default void voxyChunk(S2C.VoxyChunk p) {}
+
+    default void chunksStand(S2C.ChunksStand p) {}
 
     default void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
     default void lodBatchFinished(S2C.LodBatchFinished p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}

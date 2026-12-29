@@ -48,6 +48,8 @@ ext.otherMods = [
     ftblibrary: 'dev.ftb.mods:ftb-library-neoforge:2101.1.41',
     architectury: 'dev.architectury:architectury-neoforge:13.0.11',
     opac: 'open-parties-and-claims:ZekDWLzZ', // 0.34.1
+    ledger: "curse.maven:neo-ledger-1848178:${ledger_file}", // needs NeoForge 21.1.265 or newer: -Pneo_version
+    kotlinforforge: 'kotlin-for-forge:9ZlVvei8', // 5.13.0, for ledger
     // mods that answer an explosion with effects of their own (gametest/ClaimModsGameTests)
     shrapnel: 'shrapnelexplosions:GHFUAiMc', // 2.0.7.3
     explosionoverhaul: 'explosionoverhaul:27aJY7WN', // 2.1.0
@@ -132,6 +134,11 @@ repositories {
     exclusiveContent {
         forRepository { maven { url = 'https://maven.architectury.dev/' } }
         filter { includeGroup 'dev.architectury' }
+    }
+    // Neo-Ledger is on CurseForge alone: CurseMaven serves its files by id
+    exclusiveContent {
+        forRepository { maven { url = 'https://cursemaven.com' } }
+        filter { includeGroup 'curse.maven' }
     }
     // Ponder (MIT, Create's own library): its VirtualBlockEntity is a supertype of Create's block entities, so the
     // GameTests that drive a Display Link compile (compat/create)
@@ -422,6 +429,9 @@ dependencies {
     // FTB Library only for the unit tests' stand-in teams: FTB Teams' Team interface names its colour type
     testRuntimeOnly("dev.ftb.mods:ftb-library-neoforge:${ftblibrary_version}") { transitive = false }
     testImplementation "maven.modrinth:open-parties-and-claims:${opac_version}"
+    // Neo-Ledger: only for compilation — the block log (compat/ledger); its entry object is a Kotlin CoroutineScope, which javac asks for
+    compileOnly "curse.maven:neo-ledger-1848178:${ledger_file}"
+    compileOnly "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:${kotlin_coroutines_version}"
     jarJar project(':matter')
     jarJar project(':effects')
 
@@ -448,6 +458,8 @@ test {
     maxHeapSize = '1g'
     // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
     inputs.files('../tools/fixtures').withPropertyName('fixtures')
+    // BirthsTest reads the sources of every mod and library
+    inputs.files(fileTree('.') { include '*/src/**/*.java' }).withPropertyName('sources')
     inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 

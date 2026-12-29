@@ -118,6 +118,8 @@ class SandboxCommandTest {
         var town = SandboxCommand.parse("nuke 15 air near 1500 town");
         assertTrue(town.nearTown() && !town.dry() && town.nearRange() == 1500);
         assertFalse(SandboxCommand.parse("nuke 15 near").nearTown());
+        assertEquals("ridge", SandboxCommand.parse("nuke 15 ground near 2250 ridge also 0 0 10").cover());
+        assertEquals(null, town.cover());
         assertTrue(SandboxCommand.parse("nuke 15 ground").also().isEmpty());
         StringBuilder eight = new StringBuilder("nuke 1000 ground near 4500");
         for (int k = 1; k < 8; k++) eight.append(" also ").append(1500 * k).append(" 0 ").append(k);

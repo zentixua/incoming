@@ -44,10 +44,11 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
 
 ## Numbers
 - Kilograms: 0.3 · power³. Factors that serve play and not physics are marked "not physical" at the constant: the size of the crater (`Blast.CRATER`, one for every charge on a face, else a block of TNT digs the pit of a cruise missile; of the ground alone, `Opening.enlarged`: a bowl keeps the wave out, so a house beside it would be spared; a charge set off below ground digs by the law), the harm in water, the height of the water column.
+- The dust of a crater is of the law's bowl (`BlastClient.place`: radius 0.325·∛W, half as deep, 0.7 of the size in rock, as `CraterModel` has it for strikes), never of the enlarged hole; a charge over the ground gives as much less as it digs less (`Blast.digs`, told as `Seen.digs`, which adds up when charges of one tick are shown as one).
 - Push of a matter source is speed times the volume of its shape; grains have weight only through the engine, so jets of soil and water get the speed they leave with and the engine lets them fall.
 - Off ground the rain has soaked the wave lifts nothing but snow (`Front.soaked`, asked once at the burst, `Scene.soaked`); the crater and broken blocks were dry inside.
-- The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there. A host with kinds of its own must name them there, or its ground gives nothing.
+- The wave lifts dust by how it lies on each kind of ground (`Scene.Lies`, the kinds are the host's: `Scene.Host.grounds`): loose soil by the law, paving and roofs only the 1.2 g/m² settled there, once (`Swept`, client: every source with a wave goes through it before the engine gets it). A host with kinds of its own must name them there, or its ground gives nothing.
 - The fire is drawn after the volume and asks it for its picture and front (`Scene.seen`): smoke before the ball covers it, smoke behind does not.
 
 ## Looking at it
-`tools/parts_shots.sh blast 0.1,0.5,1,2` (also `blast-house`, `blast-inside`, `blast-pond`, `blast-pool`, `blast-street`), `tools/lab_film.sh blast`. Without a graphics card the scene is the same, only coarser and slow.
+`tools/parts_shots.sh blast 0.1,0.5,1,2` (also `blast-house`, `blast-inside`, `blast-pond`, `blast-pool`, `blast-street`, heaps of TNT `heap-1` … `heap-500`, `heap-paved`, `heap-tower`; `monument`: what stays in the air after a fall), `tools/lab_film.sh blast`. Without a graphics card the scene is the same, only coarser and slow.

@@ -73,6 +73,13 @@ public final class BaseGameTests {
         t.assertTrue(f.material() == m, b + " is " + f.material().name() + ", not " + m.name());
     }
 
+    /** A library alone gives a server no command: a mod asks for it. */
+    @GameTest(template = "pad")
+    public static void noCommandUntilAModAsks(GameTestHelper t) {
+        t.assertTrue(t.getLevel().getServer().getCommands().getDispatcher().getRoot().getChild("clearsmoke") == null, "nobody asked for it");
+        t.succeed();
+    }
+
     @GameTest(template = "pad")
     public static void everyBlockHasFacts(GameTestHelper t) {
         for (Block b : BuiltInRegistries.BLOCK) for (BlockState s : b.getStateDefinition().getPossibleStates()) {
@@ -471,6 +478,25 @@ public final class BaseGameTests {
         t.assertTrue(level.getBlockState(p.above()).is(Blocks.TORCH), "nothing reacts by itself");
         writer.wake(done);
         t.assertTrue(level.getBlockState(p.above()).isAir(), "a torch without its block drops when woken");
+        t.succeed();
+    }
+
+    @GameTest(template = "pad")
+    public static void aLogHearsWhatStoodThere(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos chest = t.absolutePos(new BlockPos(2, 2, 2)), other = chest.above();
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(3, new ItemStack(Items.DIAMOND, 5));
+        BlockState was = level.getBlockState(chest), air = Blocks.AIR.defaultBlockState(), bricks = Blocks.BRICKS.defaultBlockState();
+        Cause cause = cause();
+        List<String> told = new ArrayList<>();
+        BlockWriter.log((l, at, before, now, held, by) -> {
+            // other tests go on meanwhile
+            if (by == cause) told.add(at.toShortString() + before + now + (held == null ? "" : held.getList("Items", 10).size()));
+        });
+        // the last is not what the law took it for: it stays, and nothing is told of it
+        BlockWriter.of(level, cause).set(new BlockWriter.Portion().add(chest, was, air).add(other, air, bricks).add(chest.below(), Blocks.TNT.defaultBlockState(), air));
+        t.assertTrue(told.equals(List.of(chest.toShortString() + was + air + 1, other.toShortString() + air + bricks)), "told: " + told);
         t.succeed();
     }
 

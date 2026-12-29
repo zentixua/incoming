@@ -30,6 +30,9 @@ public final class Fire {
         /** No longer a cell of this fire. */
         default void forgotten(Cell cell) {}
 
+        /** It burns and is put out with all others ({@link Fire#out()}). */
+        default void out(Cell cell) {}
+
         /** Whether fire of this number passes from block to block; else only what was lit burns. */
         default boolean spreads(int by) {
             return true;
@@ -78,11 +81,13 @@ public final class Fire {
     private double sinceSlow = SLOW;
 
     // ---- the step under way ----
-    private enum Work {NONE, TOUCH, ROOMS, GATHER, GLOW, CHANGE}
+    private enum Work {NONE, OUT, TOUCH, ROOMS, GATHER, GLOW, CHANGE}
 
     /** Cells of one unit of work: some tens of microseconds. */
     private static final int UNIT = 64;
     private Work work = Work.NONE;
+    /** The next step begins with putting all of it out. */
+    private boolean outs;
     private double dt;
     private int next, count, kept;
     /** Of the last step done; {@code living}: of the one under way. */
@@ -209,10 +214,11 @@ public final class Fire {
         if (place.at(x, y - 1, z) == Stuff.GRASS) light(x, y - 1, z, by);
     }
 
-    /** All of it goes out at once, between two steps; what has charred stays so. */
+    /** All of it goes out as the next step begins, a part at a time like the rest of the step; what has charred stays so. */
     public void out() {
-        glow.clear();
-        for (Cell c : burning()) out(c);
+        outs = true;
+        // the glow and the gas of its rooms are looked at anew in that step, and are gone
+        sinceSlow = SLOW;
     }
 
     /** A short gust: what has just caught goes out, a flame that has hold does not. Fuel that lies burning is no candle. */
@@ -224,19 +230,13 @@ public final class Fire {
     /** It goes out at once, blown or put out; what has charred stays so. */
     public void out(int x, int y, int z) {
         Cell c = cells.get(Place.key(x, y, z));
-        if (c != null && c.stage == Cell.Stage.BURNS) out(c);
+        if (c != null) out(c);
     }
 
     private void out(Cell c) {
-        if (c.stuff == Stuff.POOL) {
-            take(c.x, c.y, c.z);
-            return;
-        }
-        c.stage = Cell.Stage.WHOLE;
-        c.heat = 0;
-        c.ember = .25;
-        c.near = null;
-        tell(c);
+        c.out();
+        if (c.stuff == Stuff.POOL) take(c.x, c.y, c.z);
+        else tell(c);
     }
 
     /** Smoke went by. */
@@ -304,7 +304,7 @@ public final class Fire {
         }
         burning.clear();
         living = false;
-        start(Work.TOUCH);
+        start(outs ? Work.OUT : Work.TOUCH);
     }
 
     private void start(Work what) {
@@ -333,6 +333,17 @@ public final class Fire {
         switch (work) {
             case NONE -> {
                 return true;
+            }
+            case OUT -> {
+                for (int end = Math.min(count, next + UNIT); next < end; next++) {
+                    Cell c = active.get(next);
+                    if (c.dead) continue;
+                    if (c.stage == Cell.Stage.BURNS) told.out(c);
+                    out(c);
+                }
+                if (next < count) return false;
+                outs = false;
+                start(Work.TOUCH);
             }
             case TOUCH -> {
                 for (int end = Math.min(count, next + UNIT); next < end; next++) {

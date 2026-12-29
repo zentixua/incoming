@@ -44,6 +44,7 @@ import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.Unopened;
 import ua.zentix.base.api.Wind;
 import ua.zentix.base.api.WorkBudget;
@@ -90,8 +91,9 @@ public final class Field implements Place, Fire.Told {
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
     private long last;
-    /** Asked for by {@link #out}. */
-    private boolean out;
+    private final Seats seats = new Seats();
+    /** Commands that wait for a step to put all of it out, and those the step under way answers. */
+    private final List<PutOut.Tally> outs = new ArrayList<>(), answered = new ArrayList<>();
     /** Burnt through and not yet out of the world: a step goes on when all of it is. */
     private final ArrayDeque<Cell> due = new ArrayDeque<>();
     /** Blocks taken out in one unit of work. */
@@ -125,7 +127,9 @@ public final class Field implements Place, Fire.Told {
         Stuffs.register();
         WorkBudget.lane(Base.id("fire"), 100, .25, Field::work);
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
-            if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && c.hasData(Burnt.TYPE)) of(l).loaded(c);
+            if (!(e.getLevel() instanceof ServerLevel l) || !(e.getChunk() instanceof LevelChunk c)) return;
+            if (c.hasData(Burnt.TYPE)) of(l).loaded(c);
+            PutOut.came(l, c);
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c && there(l) != null) of(l).unloaded(c);
@@ -212,9 +216,37 @@ public final class Field implements Place, Fire.Told {
         if (!fire.busy()) show();
     }
 
-    /** All of it goes out with the next step, which also tells the players. */
-    public void out() {
-        out = true;
+    /** All of it goes out with the next step, which begins at once and also tells the players. */
+    void out(PutOut.Tally asked) {
+        outs.add(asked);
+        for (var carried : aloft.values()) {
+            for (Cell c : carried.values()) {
+                if (c.stage() == Cell.Stage.BURNS) asked.blocks++;
+                c.out();
+            }
+        }
+    }
+
+    /** The fires of a chunk that came from the save were put out while it lay there. */
+    void out(LevelChunk in) {
+        fresh();
+        chunk = in;
+        chunkAt = in.getPos().toLong();
+        for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) fire.out(c.x, c.y, c.z);
+        fresh();
+    }
+
+    /** The server stops: what was asked for is done now. */
+    void finishOut() {
+        while (!outs.isEmpty() || !answered.isEmpty()) unit();
+    }
+
+    @Override
+    public void out(Cell c) {
+        for (PutOut.Tally t : answered) {
+            if (c.stuff == Stuff.POOL) t.fuel++;
+            else t.blocks++;
+        }
     }
 
     public boolean burns(BlockPos at) {
@@ -353,6 +385,11 @@ public final class Field implements Place, Fire.Told {
         } else {
             Cell c = fire.take(from.getX(), from.getY(), from.getZ());
             if (c != null) {
+                // it leaves the law while that is still to put it out
+                if (!outs.isEmpty() || !answered.isEmpty()) {
+                    if (c.stage() == Cell.Stage.BURNS) for (var asked : List.of(outs, answered)) for (PutOut.Tally t : asked) t.blocks++;
+                    c.out();
+                }
                 aloft.computeIfAbsent(cause.event(), k -> new Long2ObjectLinkedOpenHashMap<>()).put(from.asLong(), c);
                 return;
             }
@@ -555,12 +592,12 @@ public final class Field implements Place, Fire.Told {
             return !due.isEmpty();
         }
         long now = level.getGameTime();
-        if (now - last < EVERY && now >= last) return false;
+        if (now - last < EVERY && now >= last && outs.isEmpty()) return false;
         forget();
         double dt = Math.min(LONGEST, (now - last) / 20.);
         last = now;
-        if (dt <= 0) return false;
-        if (fire.idle() && !out) {
+        if (dt <= 0 && outs.isEmpty()) return false;
+        if (fire.idle() && outs.isEmpty()) {
             // the next fire asks the claims anew
             refused.clear();
             writers.clear();
@@ -569,8 +606,9 @@ public final class Field implements Place, Fire.Told {
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
-        if (fire.off || out) fire.out();
-        out = false;
+        if (fire.off || !outs.isEmpty()) fire.out();
+        answered.addAll(outs);
+        outs.clear();
         begin(dt);
         return true;
     }
@@ -617,10 +655,15 @@ public final class Field implements Place, Fire.Told {
         due.addAll(gone.values());
         show();
         long now = level.getGameTime();
+        if (Trace.on()) seats.look(level, fire.burning(), causes, now);
+        else seats.forget();
         if (now - lastFar >= FAR_EVERY || now < lastFar) {
             lastFar = now;
             far(gathered());
         }
+        List<PutOut.Tally> done = List.copyOf(answered);
+        answered.clear();
+        done.forEach(PutOut.Tally::part);
     }
 
     /** A block that answers fire itself, such as TNT, does not burn: it goes, and does what its author has ruled. */
@@ -674,8 +717,9 @@ public final class Field implements Place, Fire.Told {
                 good.add(p.asLong());
                 Consequences.of(cause).weakened(level, p, 0, cause);
                 BlockState now = level.getBlockState(p);
+                var held = BlockWriter.held(level, p);
                 if (now.hasBlockEntity()) Unopened.falls(level, p);
-                portion.add(p, now, now.getFluidState().createLegacyBlock());
+                portion.add(p, now, now.getFluidState().createLegacyBlock(), held);
             }
             for (BlockPos p : all) if (!good.contains(p.asLong())) refused.add(p.asLong());
             writer.wake(writer.set(portion));

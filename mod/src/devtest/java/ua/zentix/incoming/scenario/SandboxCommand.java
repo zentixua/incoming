@@ -181,7 +181,7 @@ record SandboxCommand(Verb verb, Command line) {
                     if (n > i && !SITES.contains(args().get(i))) i++;
                     if (n > i && SITES.contains(args().get(i))) i++;
                 }
-                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry|town|mine|yard]] [also <dx> <dz> <delay s>]...");
+                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry|town|gallery|yard|open|ridge|wall|room|mine]] [also <dx> <dz> <delay s>]...");
                 if ((args().size() - n) % 4 != 0 || (args().size() - n) / 4 > ALSO_MAX) throw new IllegalArgumentException("also <dx> <dz> <delay s>, at most " + ALSO_MAX);
                 for (int g = n; g < args().size(); g += 4) {
                     if (!args().get(g).equals("also")) throw new IllegalArgumentException("also <dx> <dz> <delay s>");
@@ -280,8 +280,8 @@ record SandboxCommand(Verb verb, Command line) {
     }
 
     /** The nuke near the camera: a lit gallery twenty blocks under the ground instead of houses. */
-    boolean mine() {
-        return near() && args().get(baseEnd() - 1).equals("mine");
+    boolean gallery() {
+        return near() && args().get(baseEnd() - 1).equals("gallery");
     }
 
     /** The nuke near the camera: two village houses, bare ground of several kinds and a pond instead of the houses. */
@@ -290,7 +290,14 @@ record SandboxCommand(Verb verb, Command line) {
     }
 
     /** What {@code nuke … near} may stand in place of the green field. */
-    private static final List<String> SITES = List.of("dry", "town", "mine", "yard");
+    private static final List<String> SITES = List.of("dry", "town", "gallery", "yard", "open", "ridge", "wall", "room", "mine");
+
+    /** {@code nuke … near … open|ridge|wall|room|mine}: what stands between the eye and a young ball ({@code IncomingPart.cover}); null: the houses, the savanna, the town, the gallery or the yard. */
+    @org.jetbrains.annotations.Nullable
+    String cover() {
+        String site = near() ? args().get(baseEnd() - 1) : "";
+        return SITES.indexOf(site) >= SITES.indexOf("open") ? site : null;
+    }
 
     /** At most this many {@code also} detonations: the dust wave draws 16 sources a frame. */
     static final int ALSO_MAX = 15;

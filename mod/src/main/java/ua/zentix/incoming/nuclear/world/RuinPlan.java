@@ -523,12 +523,16 @@ public final class RuinPlan {
         return cells.length;
     }
 
+    /** The chunk's flash layer, planned in flight from the same window ({@link RuinContext#submit}); null: it is planned at the burst ({@link FlashScorch}). */
+    @Nullable
+    RuinPlan layer;
+
     /** Approximate plan memory, bytes (for log). */
     public long bytes() {
         if (this == EMPTY) return 0;
         return 64 + 12L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * states.length + 4L * fires.length + 4L * heights.length
                 + 8L * lightAt.length + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
-                + (flash == null ? 0 : 4L * flash.length);
+                + (flash == null ? 0 : 4L * flash.length) + (layer == null ? 0 : layer.bytes());
     }
 
     private static int section(int cell) {
@@ -902,7 +906,8 @@ public final class RuinPlan {
 
     /** What the light sets burning, on the blocks as they are written now; what the wave leaves of it counts for the detonation. */
     private int light(ServerLevel level, LevelChunk chunk, Detonation d, ColumnScar.Budget budget) {
-        if (fires.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get()) return 0;
+        // a chunk that gets its flash or its ruins after all fires were put out stays dark: its fire would have gone with the others
+        if (fires.length == 0 || !budget.ignites || !IncomingConfig.SERVER.nukeFires.get() || Fires.outSince(level, d.gameTime())) return 0;
         int most = IncomingConfig.SERVER.nukeMaxFires.get(), lit = 0;
         ua.zentix.base.api.Cause cause = NukeFires.cause(level, d);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -953,7 +958,7 @@ public final class RuinPlan {
             for (ServerPlayer p : w.players) p.connection.chunkSender.markChunkPendingToSend(chunk);
         }
         // after the block entities: the whole chunk carries them too
-        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed);
+        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0 || w.anySlow);
         // Distant Horizons LOD: ruins with wave, not next chunk save
         long dh = System.nanoTime();
         if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);
@@ -986,6 +991,8 @@ public final class RuinPlan {
         List<ServerPlayer> players = List.of();
         boolean watched, ticking, whole, sections;
         int changed;
+        /** Some blocks went through the world, which finds their light itself. */
+        boolean anySlow;
         BlockState slowBlock;
         long slowBlockNanos;
 
@@ -1081,7 +1088,6 @@ public final class RuinPlan {
          * onRemove may be costly (entire Create shaft network traversed, belt removes whole chain).
          */
         void slowCells() {
-            boolean anySlow = false;
             for (int c : cells) if ((c & SLOW) != 0) {
                 anySlow = true;
                 break;

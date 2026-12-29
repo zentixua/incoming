@@ -8,9 +8,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
@@ -20,9 +23,12 @@ import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
+import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Pois;
 import ua.zentix.base.inside.Shots;
 
@@ -45,16 +51,70 @@ public final class BlockWriter {
         WATCHERS.add(told);
     }
 
+    /** Keeps what stood where, so that it can be put back. */
+    @FunctionalInterface
+    public interface Log {
+        /** @param held what the block that stood there kept, a chest its things; null: it kept nothing */
+        void changed(ServerLevel level, BlockPos at, BlockState was, BlockState now, @Nullable CompoundTag held, Cause cause);
+    }
+
+    private static final List<Log> LOGS = new CopyOnWriteArrayList<>();
+
+    /**
+     * For a mod that keeps a block log: is told each block of the world that {@link #set} and {@link #logged} change, for no event of the game tells of these. What goes the
+     * game's own way ({@link #exploded}, {@link #wake}) it hears from the game. In the tick, block by block: only take it down. At setup; the server's thread.
+     */
+    public static void log(Log log) {
+        LOGS.add(log);
+    }
+
+    /**
+     * A change of one block that a mod makes past this writer and the game's own ways, told to the {@link #log}s. The cause is asked for only if there is one.
+     *
+     * @return what {@code change} did: whether it changed the block
+     */
+    public static boolean logged(ServerLevel level, BlockPos at, Supplier<Cause> cause, BooleanSupplier change) {
+        // before it goes: a chest that is gone has spilled
+        return logged(level, at, held(level, at), cause, change);
+    }
+
+    private static boolean logged(ServerLevel level, BlockPos at, @Nullable CompoundTag held, Supplier<Cause> cause, BooleanSupplier change) {
+        if (LOGS.isEmpty()) return change.getAsBoolean();
+        BlockState was = level.getBlockState(at);
+        if (!change.getAsBoolean()) return false;
+        BlockState now = level.getBlockState(at);
+        if (now != was) {
+            Cause by = cause.get();
+            BlockPos place = at.immutable();
+            for (Log l : LOGS) l.changed(level, place, was, now, held, by);
+        }
+        return true;
+    }
+
+    /** What a block keeps, for {@link Portion#add(BlockPos, BlockState, BlockState, CompoundTag)}; null: nothing, or nobody keeps a log. */
+    public static @Nullable CompoundTag held(ServerLevel level, BlockPos at) {
+        if (LOGS.isEmpty() || !level.getBlockState(at).hasBlockEntity()) return null;
+        BlockEntity inside = level.getBlockEntity(at);
+        try {
+            return inside == null ? null : inside.saveWithoutMetadata(level.registryAccess());
+        } catch (RuntimeException e) {
+            // another mod's block that cannot save itself: the game leaves it out of the chunk too, and a log must not stop a fall
+            return null;
+        }
+    }
+
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
         if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
         return changed;
     }
 
     private final ServerLevel level;
+    private final Cause cause;
     private final Claims claims;
 
     private BlockWriter(ServerLevel level, Cause cause) {
         this.level = level;
+        this.cause = cause;
         claims = new Claims(level, cause);
     }
 
@@ -91,8 +151,15 @@ public final class BlockWriter {
     public static final class Portion {
         private final List<BlockPos> at = new ArrayList<>();
         private final List<BlockState> was = new ArrayList<>(), to = new ArrayList<>();
+        private final List<CompoundTag> held = new ArrayList<>();
 
         public Portion add(BlockPos place, BlockState was, BlockState to) {
+            return add(place, was, to, null);
+        }
+
+        /** @param held for the {@link #log}s, what the block kept before the caller took something out of it ({@link BlockWriter#held}); null: what it keeps when it is written */
+        public Portion add(BlockPos place, BlockState was, BlockState to, @Nullable CompoundTag held) {
+            this.held.add(held);
             at.add(place.immutable());
             this.was.add(was);
             this.to.add(to);
@@ -113,18 +180,25 @@ public final class BlockWriter {
         List<BlockPos> asked = new ArrayList<>(portion.at);
         filter(asked);
         List<BlockPos> done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> write(portion, asked, done));
+        return tell(level, done);
+    }
+
+    private void write(Portion portion, List<BlockPos> asked, List<BlockPos> done) {
         for (int i = 0, k = 0; i < portion.at.size() && k < asked.size(); i++) {
             BlockPos p = portion.at.get(i);
             if (!p.equals(asked.get(k))) continue;
             k++;
             BlockState was = level.getBlockState(p);
             if (!was.is(portion.to.get(i).getBlock())) Pois.known(level, p, was);
-            if (was.is(portion.was.get(i).getBlock()) && level.setBlock(p, portion.to.get(i), FLAGS)) {
+            if (!was.is(portion.was.get(i).getBlock())) continue;
+            BlockState to = portion.to.get(i);
+            CompoundTag held = portion.held.get(i);
+            if (logged(level, p, held == null ? held(level, p) : held, () -> cause, () -> level.setBlock(p, to, FLAGS))) {
                 Shots.changed(level, p);
                 done.add(p);
             }
         }
-        return tell(level, done);
     }
 
     /**
@@ -137,7 +211,9 @@ public final class BlockWriter {
     public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = new ArrayList<>(at);
         filter(asked);
-        return tell(level, explode(decided, asked, explosion, p -> p));
+        List<BlockPos> done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, p -> p)));
+        return tell(level, done);
     }
 
     /**
@@ -147,7 +223,9 @@ public final class BlockWriter {
      * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
      */
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
-        return explode(decided, on(craft, at), explosion, this::there);
+        List<BlockPos> asked = on(craft, at), done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, this::there)));
+        return done;
     }
 
     /** Which blocks of a craft may be broken, given where they lie in its frame: as {@link #explodedOn} asks. */
@@ -210,9 +288,21 @@ public final class BlockWriter {
         return done;
     }
 
-    /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
+    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. */
     public void wake(List<BlockPos> changed) {
         List<BlockPos> touched = new ArrayList<>();
+        Grains.during(level, () -> react(changed, touched));
+        tell(level, touched);
+    }
+
+    /**
+     * For a change that a part makes the game's own way, a fire laid: what stands beside it reacts as to {@link #wake}.
+     */
+    public static void changing(ServerLevel level, Runnable change) {
+        Grains.during(level, change);
+    }
+
+    private void react(List<BlockPos> changed, List<BlockPos> touched) {
         for (BlockPos p : changed) {
             if (!ready(p)) continue;
             touched.add(p);
@@ -223,7 +313,6 @@ public final class BlockWriter {
             level.updateNeighborsAt(p, now.getBlock());
             Shots.changedAround(level, p);
         }
-        tell(level, touched);
     }
 
     private record Drop(ItemStack stack, BlockPos at) {}

@@ -16,4 +16,4 @@ paths:
   `FALLING_DUST`: on a card it is snow, and columns of it stand still. Under gravel and sand the game drops those flakes itself, all the time.
 - No haze of the matter engine: a film off the ground and threads in a mine were not seen in the game.
 - `OpenAir` begins to read at a flash: a section wholly under the land counts as shut until it is read (`under`), or the ball lights a mine's rock for some thirty frames.
-- Scenes: `nuke 15 ground near 1500 mine|yard` (skill `sandbox`); before a film `stance stand`, a flying player feels nothing.
+- Scenes: `nuke 15 ground near 1500 gallery|yard` (skill `sandbox`); before a film `stance stand`, a flying player feels nothing.

@@ -4,25 +4,31 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
@@ -68,8 +74,17 @@ public final class Wreck {
     private static final int LONGEST = 3600;
     /** Ticks a shot of the world serves the next events: a salvo comes every tick. */
     private static final int FRESH = 5;
+    /** What a law that was told to stop gets to come to its next block, ns. */
+    static final long GRACE = 5_000_000_000L;
     /** Share of the blocks ground to bits that leave an item, unless the event says another: ore always does. */
     public static final float DROPS = .25f;
+    /**
+     * Things of one kind of block a fall leaves in full. The more there are the rarer the next one leaves any (one in a hundred at a hundred times as many):
+     * a player gets all of a house, and a tower does not bury the server in items.
+     */
+    private static final int PLENTY = 512;
+    /** {@code -Dzentix.falls.why=true}: the log tells of every part of a building that is let go, by what, and which event came before it. */
+    private static final boolean WHY = Boolean.getBoolean("zentix.falls.why");
     private static final byte[] NOTHING = {0};
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -81,6 +96,7 @@ public final class Wreck {
 
     private enum Kind { LEAVES, LIES, BITS }
 
+    private final Falls falls;
     final int id;
     final ServerLevel level;
     final BlockPos centre;
@@ -118,13 +134,23 @@ public final class Wreck {
     private final List<Change> crumbs = new ArrayList<>();
     private List<Runnable> orders = new ArrayList<>();
     private CompletableFuture<byte[]> job;
+    /** When the job got its thread, 0: it waits for one; and that thread. */
+    private volatile long began;
+    private volatile @Nullable Thread worker;
+    /** The laws are not waited for any more ({@link Seen#at}). */
+    private final AtomicBoolean halted = new AtomicBoolean();
+    /** The log has told of a slow job. */
+    boolean slow;
+    /** Its thread did not stop when told to: what the laws hold is not touched. */
+    private boolean stuck;
     /** What the last job had to tell went out already, for a player who came up while it ran. */
     private boolean ahead;
     private final ArrayDeque<Change> changes = new ArrayDeque<>();
     /** Numbers of blocks the world did not give up, or that are items by now: somebody mined it, a claim closed. They neither lie down nor leave anything. */
     private final IntOpenHashSet lost = new IntOpenHashSet();
     private final List<BlockPos> edge = new ArrayList<>();
-    private final Map<Object, ItemEntity> items = new Object2ObjectLinkedOpenHashMap<>();
+    /** Of each kind of block, how many things would have been left without {@link #PLENTY}. */
+    private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
     /** Of all its events the largest share: they are one fall. */
@@ -140,9 +166,14 @@ public final class Wreck {
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
     long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
-    int late, ticks, moved, most;
+    int late, ticks, moved, most, anew;
+    /** {@link #moved} when it last came to rest. */
+    private int rested;
+    /** {@link #again} was asked for. */
+    private boolean beside;
 
-    Wreck(int id, ServerLevel level, BlockPos centre, Cause cause) {
+    Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
+        this.falls = falls;
         this.id = id;
         this.level = level;
         this.centre = centre;
@@ -150,10 +181,11 @@ public final class Wreck {
         places.add(centre);
         to = Consequences.of(cause);
         writer = BlockWriter.of(level, cause);
-        shot = new Seen(level, centre, SEEN, writer);
+        shot = new Seen(level, centre, SEEN, writer, halted);
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
             run.falls = cause.may().falls();
+            if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
         } else {
             run = null;
@@ -180,7 +212,7 @@ public final class Wreck {
         try {
             return job.join();
         } catch (CompletionException e) {
-            if (!broken) DestructionMod.LOG.error("Destruction: the fall at {} ends early", centre.toShortString(), e.getCause());
+            if (!broken && !halted.get()) DestructionMod.LOG.error("Destruction: the fall at {} ends early", centre.toShortString(), e.getCause());
             broken = true;
             return null;
         }
@@ -193,6 +225,23 @@ public final class Wreck {
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
         if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
+    }
+
+    /** Whether the places the two look at meet. */
+    boolean meets(Wreck w) {
+        return w != this && w.level == level && Math.abs(w.centre.getX() - centre.getX()) < 2 * SEEN && Math.abs(w.centre.getZ() - centre.getZ()) < 2 * SEEN;
+    }
+
+    /** It has come to rest, and has changed the world since it last had. */
+    boolean rested() {
+        if (idle != 1 || moved == rested) return false;
+        rested = moved;
+        return true;
+    }
+
+    /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. It looks again when it rests itself: a long look would hold up what is in the air. */
+    void again() {
+        beside = run != null;
     }
 
     /** Whether one of its events was within this many blocks of a place. */
@@ -250,6 +299,11 @@ public final class Wreck {
         return ticks - told > LONGEST && job == null && changes.isEmpty();
     }
 
+    /** From its first block to its last, s. */
+    double lasted() {
+        return (ticks - idle) / 20.;
+    }
+
     /** What it still waits for, for the log. */
     String waits() {
         return "events " + orders.size() + ", craft " + aboard.size() + ", blocks to write " + changes.size() + ", to wake " + edge.size() + ", open " + opens
@@ -264,6 +318,10 @@ public final class Wreck {
         ticks++;
         if (job != null && !job.isDone()) {
             late++;
+            if (!slow && ran() > falls.patience / 3) {
+                slow = true;
+                DestructionMod.LOG.warn("Destruction: one step of fall {} at {} has taken {} s so far, its laws are at {}", id, centre.toShortString(), ran() / 1_000_000_000, where());
+            }
             return true;
         }
         if (job != null) {
@@ -280,19 +338,31 @@ public final class Wreck {
             opens = 0;
             unclosed();
         }
-        if (ticks % 20 == 0) items.clear();
         boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        if (!busy && beside) {
+            beside = false;
+            busy = old = true;
+            shotAt = ticks - FRESH;
+            orders.add(run::again);
+        }
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;
     }
 
-    /** After a failure: what is in the air goes to bits, the rest is written, nothing is left half done. */
+    /**
+     * After a failure: what the laws had told is written, what is in the air by then goes to bits, nothing is left half done. What they changed in the step that
+     * failed was never told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
+     */
     private void abandon() {
-        if (run != null) for (Piece p : run.pieces) for (int i = 0; i < p.block.length && p.block[i] < known; i++) {
+        while (write()) {}
+        Map<Integer, Vec3> at = new HashMap<>();
+        if (run != null && !stuck) for (Piece p : run.pieces) for (int i = 0; i < p.block.length; i++) if (p.block[i] < known) {
             Vector3f c = p.centre(i, new Vector3f());
-            bits(p.block[i], look(p.block[i]), new Vec3(run.x0 + c.x, run.y0 + c.y, run.z0 + c.z));
+            at.put(p.block[i], new Vec3(run.x0 + c.x, run.y0 + c.y, run.z0 + c.z));
         }
+        if (cause.may().rubbleStays()) for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
+        else at.forEach((b, p) -> bits(b, look(b), p));
         while (write()) {}
     }
 
@@ -309,13 +379,19 @@ public final class Wreck {
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
     void order() {
         if (job != null || idle > 0) return;
+        long t = System.nanoTime();
+        begin();
+        count(t);
+    }
+
+    private void begin() {
         if (run == null) {
             // the next look is at the place as the last one left it
             if (opens > 0 || still.size == 0 || !changes.isEmpty() || !edge.isEmpty()) return;
             Removals r = still;
             still = new Removals();
             Seen at = look();
-            job = WorkBudget.background(() -> {
+            laws(WorkBudget::background, () -> {
                 look(at, r);
                 return NOTHING;
             });
@@ -331,7 +407,7 @@ public final class Wreck {
         List<Runnable> now = orders;
         orders = new ArrayList<>();
         ahead = false;
-        job = WorkBudget.background(() -> {
+        laws(WorkBudget::background, () -> {
             long t = System.nanoTime();
             boolean due = run.due();
             for (Runnable r : now) r.run();
@@ -346,8 +422,33 @@ public final class Wreck {
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
             nsPhysics = run.nsPhysics;
+            anew = run.looks;
             return news;
         });
+    }
+
+    /** Sets the laws to work on a thread of {@code on}. */
+    private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
+        began = 0;
+        worker = null;
+        job = on.apply(() -> {
+            if (halted.get()) throw new IllegalStateException("the fall was let go");
+            worker = Thread.currentThread();
+            began = System.nanoTime();
+            return work.get();
+        });
+    }
+
+    /** How long the job is at work already, ns; 0 while there is none or it waits for a thread. */
+    long ran() {
+        long since = began;
+        return since == 0 || job == null || job.isDone() ? 0 : System.nanoTime() - since;
+    }
+
+    /** What the laws do right now, for the log. */
+    private String where() {
+        Thread t = worker;
+        return t == null ? "nothing yet" : Arrays.stream(t.getStackTrace()).limit(8).map(e -> e.getFileName() + ":" + e.getLineNumber()).collect(Collectors.joining(" < "));
     }
 
     /** Round every place an event of this fall was at. */
@@ -371,7 +472,7 @@ public final class Wreck {
         if (wrong) BlockWindow.stale(level);
         wrong = false;
         shotAt = ticks;
-        Seen after = shot = new Seen(level, centre, SEEN, writer);
+        Seen after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
         orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
@@ -381,7 +482,7 @@ public final class Wreck {
         if (seen == null && ticks < FRESH && !wrong) return seen = shot;
         if (wrong) BlockWindow.stale(level);
         wrong = false;
-        return seen = shot = new Seen(level, centre, SEEN, writer);
+        return seen = shot = new Seen(level, centre, SEEN, writer, halted);
     }
 
     private void look(Seen at, Removals r) {
@@ -492,7 +593,7 @@ public final class Wreck {
             Crafts.Blow b = aboard.peek();
             int n = Math.min(32, b.broken().size());
             List<BlockPos> some = b.broken().subList(0, n);
-            writer.brokenOn(b.id(), b.seen(), some);
+            falls.gather(this, () -> writer.brokenOn(b.id(), b.seen(), some));
             some.clear();
             if (b.broken().isEmpty()) aboard.poll();
             count(t);
@@ -503,7 +604,7 @@ public final class Wreck {
             // what stood by a block that is gone hears of it once all are gone: torches drop, water and sand run
             int n = Math.min(64, edge.size());
             List<BlockPos> some = edge.subList(edge.size() - n, edge.size());
-            writer.wake(some);
+            falls.gather(this, () -> writer.wake(some));
             some.clear();
             return !edge.isEmpty();
         }
@@ -533,8 +634,9 @@ public final class Wreck {
                     lost.add(c.block);
                     continue;
                 }
+                var held = BlockWriter.held(level, p);
                 if (there.hasBlockEntity()) spill(there, p);
-                portion.add(p, there, there.getFluidState().createLegacyBlock());
+                portion.add(p, there, there.getFluidState().createLegacyBlock(), held);
             } else if (ready && there.canBeReplaced() && lifted(p, c.is)) portion.add(p, there, c.is);
             else {
                 refused(c);
@@ -545,7 +647,8 @@ public final class Wreck {
             cells.add(c.at);
         }
         if (portion.size() > 0) {
-            List<BlockPos> done = writer.set(portion);
+            List<BlockPos> done = new ArrayList<>();
+            falls.gather(this, () -> done.addAll(writer.set(portion)));
             moved += done.size();
             edge.addAll(done);
             LongOpenHashSet went = new LongOpenHashSet();
@@ -555,7 +658,7 @@ public final class Wreck {
                 // where nothing stays as rubble, nothing is owed
                 if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
                 aloft.put(c.block, c.at);
-                Aloft.leaves(level, DestructionMod.falls().run, id, c.block, BlockPos.of(c.at), c.is);
+                Aloft.leaves(level, falls.run, id, c.block, BlockPos.of(c.at), c.is);
             }
             if (done.size() < in.size()) {
                 for (BlockPos p : done) cells.remove(p.asLong());
@@ -603,6 +706,18 @@ public final class Wreck {
         return early;
     }
 
+    int aloft() {
+        return aloft.size();
+    }
+
+    /** For tests: a law that never ends. */
+    void stick() {
+        orders.add(() -> {
+            for (int y = 0; ; y++) shot.at(centre.getX(), y, centre.getZ());
+        });
+        idle = 0;
+    }
+
     /** For tests: the fall is gone, and nothing it owed is written. */
     void crash() {
         if (job != null) result();
@@ -616,30 +731,31 @@ public final class Wreck {
      */
     private void spill(BlockState s, BlockPos p) {
         if (!writer.may(p)) return;
-        if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
+        falls.gather(this, () -> {
+            if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+            Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
+        });
     }
 
-    /** Bits of a block: some leave an item, those of one place in one heap. */
+    /** Bits of a block: some leave an item. */
     private void drop(BlockState s, Vec3 at) {
         if (s.isAir() || s.hasBlockEntity() || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        if (!s.is(Tags.Blocks.ORES) && level.random.nextFloat() >= drops) return;
+        if (!leaves(s, drops)) return;
         LootParams.Builder b = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at).withParameter(LootContextParams.TOOL, ItemStack.EMPTY);
-        for (ItemStack i : s.getDrops(b)) {
-            record Heap(net.minecraft.world.item.Item item, int x, int y, int z) {}
-            Heap k = new Heap(i.getItem(), (int) at.x >> 3, (int) at.y >> 3, (int) at.z >> 3);
-            ItemEntity e = items.get(k);
-            if (e != null && e.isAlive() && ItemStack.isSameItemSameComponents(e.getItem(), i) && e.getItem().getCount() + i.getCount() <= i.getMaxStackSize()) {
-                ItemStack more = e.getItem().copy();
-                more.grow(i.getCount());
-                e.setItem(more);
-                continue;
-            }
-            e = new ItemEntity(level, at.x, at.y, at.z, i);
-            e.setDefaultPickUpDelay();
-            level.addFreshEntity(e);
-            items.put(k, e);
-        }
+        for (ItemStack i : s.getDrops(b)) falls.leavings(level).lay(i, at);
+    }
+
+    /** Whether one more block of the kind leaves its things, of which the event would leave this share. Ore always does. */
+    private boolean leaves(BlockState s, double share) {
+        if (s.is(Tags.Blocks.ORES)) return true;
+        double all = owed.addTo(s.getBlock(), share) + share;
+        return level.random.nextDouble() < share * Math.min(1, PLENTY / all);
+    }
+
+    /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: a thing with an inside gives all of it, for some keep there what they hold. */
+    void left(BlockState s, List<ItemStack> things, Vec3 at) {
+        boolean leaves = s.hasBlockEntity() || leaves(s, 1);
+        for (ItemStack i : things) if (leaves || !i.getComponentsPatch().isEmpty()) falls.leavings(level).lay(i, at);
     }
 
     /** Where the pieces are now. */
@@ -692,33 +808,80 @@ public final class Wreck {
 
     // ---- the end ----
 
-    /** The server stops or the world closes: what is in the air comes down now. */
-    void finish() {
+    /** Waits for the job until then; true: there is none, or it has ended. */
+    boolean ended(long until) {
+        while (job != null && !job.isDone()) {
+            if (System.nanoTime() - until >= 0) return false;
+            LockSupport.parkNanos(1_000_000);
+        }
+        return true;
+    }
+
+    /** The laws of this fall are not waited for any longer: they stop at the next block they ask for. */
+    void halt() {
+        if (job == null || job.isDone() || halted.get()) return;
+        DestructionMod.LOG.warn("Destruction: fall {} at {} is let go, its laws have not come to an end in {} s; what is in the air goes to bits; they are at {}", id, centre.toShortString(), ran() / 1_000_000_000, where());
+        halted.set(true);
+    }
+
+    /** What the job found, let go after {@code until}; null: nothing will come of it, and this fall is over. */
+    private byte @Nullable [] last(long until) {
+        // one told to stop already has had its time: the others need theirs
+        if (!ended(halted.get() ? System.nanoTime() : until)) {
+            halt();
+            stuck = !ended(System.nanoTime() + GRACE);
+        }
+        byte[] news = stuck ? null : result();
+        job = null;
+        if (news != null) return news;
+        if (stuck && began != 0) DestructionMod.LOG.warn("Destruction: the thread of fall {} does not stop", id);
+        abandon();
+        free();
+        return null;
+    }
+
+    /** A thread of its own: at a stop the shared ones may be busy with what nobody needs any more. */
+    private static CompletableFuture<byte[]> apart(Supplier<byte[]> work) {
+        return CompletableFuture.supplyAsync(work, r -> {
+            Thread t = new Thread(r, "Zentix last falls");
+            t.setDaemon(true);
+            t.start();
+        });
+    }
+
+    /** The server stops or the world closes: what is in the air comes down now. {@code until}: by {@link System#nanoTime}, later the laws are not waited for. */
+    void finish(long until) {
         if (job != null) {
-            byte[] news = result();
-            job = null;
-            if (broken) {
-                abandon();
-                free();
-                return;
-            }
+            byte[] news = last(until);
+            if (news == null) return;
             if (run != null) take(news);
             else ends();
         }
         if (run != null) {
             refresh();
-            for (Runnable r : orders) r.run();
-            orders.clear();
-            run.wait = false;
-            run.finish();
-            for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+            List<Runnable> now = orders;
+            orders = new ArrayList<>();
+            laws(Wreck::apart, () -> {
+                for (Runnable r : now) r.run();
+                run.wait = false;
+                run.finish();
+                for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+                return NOTHING;
+            });
+            if (last(until) == null) return;
             // these moved once more in the same breath: their first cell is where they stood
             for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.fromX[b], run.fromY[b], run.fromZ[b]), look(b), null));
             run.left.clear();
             take(NOTHING);
         } else if (still.size > 0) {
             while (write()) {}
-            look(look(), still);
+            Seen at = look();
+            Removals r = still;
+            laws(Wreck::apart, () -> {
+                look(at, r);
+                return NOTHING;
+            });
+            if (last(until) == null) return;
             ends();
         }
         while (write()) {}
@@ -727,7 +890,7 @@ public final class Wreck {
 
     void free() {
         for (int b : aloft.keySet().toIntArray()) landed(b);
-        if (run != null) run.free();
+        if (run != null && !stuck) run.free();
         shown.end();
     }
 }

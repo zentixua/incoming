@@ -66,6 +66,10 @@ public final class OrdinaryFire {
 
     /** A fire block lives and has something to burn round it, or stands on what burns for ever. */
     public static void touches(ServerLevel level, BlockPos at) {
+        if (Fires.goes(level, at)) {
+            level.removeBlock(at, false);
+            return;
+        }
         var hands = level.hasData(LIT) ? level.getData(LIT).by : null;
         Hand by = hands == null ? null : hands.remove(at.asLong());
         long now = level.getGameTime();

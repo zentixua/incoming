@@ -120,14 +120,14 @@ class EngineSoundTest {
     void clientProfilesKeepMainValues() {
         record Expected(WeaponType weapon, BlastSource.Explosive explosive, double pitch, double ceiling) {}
         var expected = java.util.List.of(
-                new Expected(WeaponType.DRONE, BlastSource.Explosive.TNT, 1, -13.5),
-                new Expected(WeaponType.MISSILE, BlastSource.Explosive.RDX, 0.9, -13.5),
-                new Expected(WeaponType.BUNKER, BlastSource.Explosive.TNT, 1, -13.5),
+                new Expected(WeaponType.DRONE, BlastSource.Explosive.TNT, 1, -12),
+                new Expected(WeaponType.MISSILE, BlastSource.Explosive.RDX, 0.9, -12),
+                new Expected(WeaponType.BUNKER, BlastSource.Explosive.TNT, 1, -12),
                 new Expected(WeaponType.NUKE, BlastSource.Explosive.TNT, 0.7, -19),
-                new Expected(WeaponType.ROCKET, BlastSource.Explosive.TNT, 1.3, -13.5),
-                new Expected(WeaponType.LOITER, BlastSource.Explosive.TNT, 1, -13.5),
-                new Expected(WeaponType.SHAHED_238, BlastSource.Explosive.TNT, 1, -13.5),
-                new Expected(WeaponType.KH_101, BlastSource.Explosive.RDX, 1, -13.5));
+                new Expected(WeaponType.ROCKET, BlastSource.Explosive.TNT, 1.3, -12),
+                new Expected(WeaponType.LOITER, BlastSource.Explosive.TNT, 1, -12),
+                new Expected(WeaponType.SHAHED_238, BlastSource.Explosive.TNT, 1, -12),
+                new Expected(WeaponType.KH_101, BlastSource.Explosive.RDX, 1, -12));
         assertEquals(WeaponType.values().length, expected.size());
         for (Expected row : expected) {
             var spec = ClientWeaponSpec.of(row.weapon());
@@ -239,7 +239,7 @@ class EngineSoundTest {
             if (e == null) continue;
             double near = EngineSound.Layer.DRONE_NEAR.tone(t, e).gain(), far = EngineSound.Layer.DRONE_FAR.tone(t, e).gain();
             Emission.Heard h = e.heard(EngineSound.noise(t), Noise.Part.ENGINE, false);
-            assertEquals(Loudness.gain(h.level(), h.margin()), Math.sqrt(near * near + far * far), 1e-9, "tick " + now);
+            assertEquals(Loudness.Law.FLIGHT.gain(h.level(), h.margin()), Math.sqrt(near * near + far * far), 1e-9, "tick " + now);
         }
     }
 

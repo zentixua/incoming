@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.fire.Fires;
@@ -37,6 +38,8 @@ public final class WorldFires {
 
     public WorldFires(IEventBus bus, ModContainer mod) {
         mod.registerConfig(ModConfig.Type.SERVER, SPEC);
+        CleanAir.command();
+        Fires.command();
         OrdinaryFire.register(bus, NeoForge.EVENT_BUS);
         bus.addListener((FMLCommonSetupEvent e) -> {
             if (!Hook.took()) LogUtils.getLogger().warn("Another mod has changed the game's fire: ordinary fire burns by its rules, not by those of {}", ID);
