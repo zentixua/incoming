@@ -60,6 +60,9 @@ import ua.zentix.sandbox.Command;
  *       server strikes ({@code real}) are on the server's list;</li>
  *   <li>{@code diag <key>=<value>} — one pall-pass diagnostic, as the client scenario's {@code diag:} step ({@code DiagSteps}:
  *       {@code rung=<n>} a fixed quality rung, {@code history=0} raw rays, {@code composite=4} no pall air, …);</li>
+ *   <li>{@code moment life|cinema|soft} — the flash's scene under this preset, traced every frame into {@code fx/out/moment.csv} until {@code moment off}
+ *       ({@code NukeMoment.describe}); {@code moment law <kt> <s>} — the clock's own table for a yield and a wave, {@code moment-law.csv}; {@code moment page|settings|all} —
+ *       opens its page of the settings, the settings, the full list;</li>
  *   <li>{@code feed on|off} — with {@code --beside vista,moonlight}, a television 3 m before {@code cam 45 …} with the picture of a camera 35 m
  *       east of the point.</li>
  * </ul>
@@ -77,7 +80,7 @@ record SandboxCommand(Verb verb, Command line) {
     static final int APPROACH_LEG = 512;
     /** {@code blast … water}: side and depth of the pond, blocks (the pond is wider than the Shahed's column and spray ring). */
     static final int POND = 64, POND_DEPTH = 4;
-    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, SPENT, RAID, SAM, SURFACE, UI, COLLAPSE, DIAG, INBOUND, FEED, REJOIN }
+    enum Verb { ICBM, ARRIVAL, BLAST, REAL, NUKE, AIRBURST, LAUNCH, FLIGHT, APPROACH, SPENT, RAID, SAM, SURFACE, UI, COLLAPSE, DIAG, INBOUND, FEED, REJOIN, MOMENT }
 
     /** An effect (repeated by {@code again} and captured by {@code shots}). */
     boolean effect() {
@@ -222,6 +225,12 @@ record SandboxCommand(Verb verb, Command line) {
             case FEED -> {
                 need(1, 1);
                 if (!List.of("on", "off").contains(args().getFirst())) throw new IllegalArgumentException("on or off");
+            }
+            case MOMENT -> {
+                need(1, 3);
+                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|world|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law") || args().size() == 2 && args().getFirst().equals("take")))
+                    throw new IllegalArgumentException("moment life|cinema|soft|world|off|page|settings|all, moment law <kt> <s to the wave>, moment take <n>");
+                if (args().size() == 3) { line.number(1); line.number(2); }
             }
             case REJOIN -> {
                 need(1, 2);

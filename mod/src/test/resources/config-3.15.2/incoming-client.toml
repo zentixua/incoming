@@ -1,0 +1,13 @@
+camera_shake = 1.0
+flash = 1.0
+screen_effects = 1.0
+hud = true
+auto_camera = false
+zoom = 4.0
+effects_quality = "MEDIUM"
+glow = "AUTO"
+nuke_tinnitus = true
+sound_muffling = true
+map_prefetch = true
+blast_effects = true
+shown_hints = ["console"]
