@@ -282,7 +282,7 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
 - **In a room** the ball lights the block's own colour, found by the light Minecraft itself put on that face (its light map at the sky and block light before it,
   `faceLight`): by the open sky's, planks of a dim room were almost black and the light through a window was a dull stain on them.
 - **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a
-  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), and on smoke and dust (`Detonated.held`: as a whole, so far dust is darker than the land there), each ball by its own age,
+  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), and on smoke and dust (`Detonated.wide`: a wide light whose own surface has the ceiling), each ball by its own age,
   whatever hides it from the eye meanwhile. Any other value changes nothing.
 - **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
   open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.

@@ -98,17 +98,25 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
     }
 
     static final double KEPT = .5;
-    /** The most of that light any place gets: it grows from 1.5 radii on and thins with distance, and is strongest at 2.7 ({@code light.csh}: off · u²). */
-    static final double NEAREST = .123;
+    /** Of the ceiling with the flash off: what the cloud's own fire may give to what it falls on, and what the far light may; together, with the lit air round it ({@code ROUND_}), even pale dust stays under white. */
+    static final double OWN = .4, FAR = .9;
+
+    /** Brings the cloud's own light under the ceiling {@code most} by one share, so its hue stays; {@code by}: the frame's exposure. */
+    static void held(double[] light, double by, double most) {
+        double x = Math.max(light[4], Math.max(light[5], light[6])) * by / (OWN * most), h = 1 / Math.sqrt(1 + x * x);
+        for (int c = 4; c < 7; c++) light[c] *= h;
+    }
 
     /**
-     * Brings a light under the ceiling {@code most} (0: none) where it is strongest, {@code share} of it: by one share for every place and channel, for the engine knows no ceiling. So with the flash off
-     * no smoke or dust near the ball is white; far dust is darker than the land there, which is held place by place.
+     * The far light with the flash off, place by place as on the land: the ball's light up to the ceiling and no more. Such is the light of a ball so wide that its own surface has the ceiling: within it all takes that, and beyond it falls as
+     * the true ball's does. One share for the whole light made far dust black over orange land. No smoke within it is in another's shade; the cloud's own takes it too, for it is faint.
      */
-    static void held(double[] light, double by, double share, double most) {
-        if (most <= 0) return;
-        double x = Math.max(light[4], Math.max(light[5], light[6])) * by * share / most, h = 1 / Math.sqrt(1 + x * x);
-        for (int c = 4; c < 7; c++) light[c] *= h;
+    static void wide(MushroomModel.Shape s, double kt, boolean surface, double scale, double by, double most, double[] out) {
+        FlashLight.world(s, kt, surface, WORLD);
+        double over = Math.max(1, Math.max(WORLD[0], Math.max(WORLD[1], WORLD[2])) * by / (FAR * most));
+        out[3] = s.capR() * scale * Math.sqrt(over);
+        for (int c = 0; c < 3; c++) out[4 + c] = WORLD[c] / over;
+        out[7] = 0; out[8] = 2;
     }
 
     private static final double[] WORLD = new double[4];
@@ -127,9 +135,10 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
             Mushroom.shine(s, d.yieldKt(), d.surface(), cap.apply(age), d.scale(), LIGHT);
             if (LIGHT[3] <= 0) return;
             double by = shown.getAsDouble(), ceiling = most.applyAsDouble(age);
-            held(LIGHT, by, 1, ceiling);
-            if (far) { beyond(s, d.yieldKt(), d.surface(), d.scale(), LIGHT); held(LIGHT, by, (1 - KEPT) * NEAREST, ceiling); }
-            if (Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
+            if (ceiling > 0 && far) wide(s, d.yieldKt(), d.surface(), d.scale(), by, ceiling, LIGHT);
+            else if (ceiling > 0) held(LIGHT, by, ceiling);
+            else if (far) beyond(s, d.yieldKt(), d.surface(), d.scale(), LIGHT);
+            if (ceiling <= 0 && Math.max(LIGHT[4], LIGHT[5]) < DARK) return;
             System.arraycopy(LIGHT, 0, out, 0, 4);
             for (int c = 4; c < 7; c++) out[c] = LIGHT[c] * by; out[7] = LIGHT[7]; out[8] = LIGHT[8];
         }

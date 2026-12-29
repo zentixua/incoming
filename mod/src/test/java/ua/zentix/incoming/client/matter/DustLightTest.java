@@ -53,26 +53,28 @@ class DustLightTest {
         assertTrue(light.contains("near = core * min(2. - dies, 1.)") && light.contains("was = 1. - core;") && light.contains("through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall"));
     }
 
-    /** For a player who switched the flash off nothing the ball lights is white: by the engine's own two laws of a great ball's light, at every distance and brightness of the frame. */
+    /** For a player who switched the flash off nothing the ball lights is white, and far dust is no darker than the land, by the engine's own law of a great ball's light, at every distance and brightness of the frame. */
     @Test
-    void withTheFlashOffNoSmokeIsWhite() {
-        double[] own = new double[9], far = new double[9];
+    void withTheFlashOffNoSmokeIsWhiteAndNoneBlack() {
+        double[] own = new double[9], far = new double[9], world = new double[4];
         double most = .5;
         for (double by : new double[]{.01, 1, 1000}) for (double kt : new double[]{1, 15, 1000}) for (double t = .3; t < 14; t += .1) {
             var s = MushroomModel.shape(t, kt, 0, true);
-            Mushroom.shine(s, kt, true, Mushroom.cap(kt, 0, true, 1, 1, 0, 0).apply(t), 1, own);
-            Detonated.held(own, by, 1, most);
-            System.arraycopy(own, 0, far, 0, 9); Detonated.beyond(s, kt, true, 1, far); Detonated.held(far, by, (1 - Detonated.KEPT) * Detonated.NEAREST, most);
-            for (double r = 1; r < 20; r *= 1.03) {
-                double off = MushroomModel.smooth(1.5, 3, r), near = 1 - MushroomModel.smooth(0, .5, own[7]), u = 1 / r;
+            Mushroom.shine(s, kt, true, Mushroom.cap(kt, 0, true, 1, 1, 0, 0).apply(t), 1, own); Detonated.held(own, by, most);
+            Detonated.wide(s, kt, true, 1, by, most, far); FlashLight.world(s, kt, true, world);
+            assertTrue(far[7] == 0 && far[8] == 2, "a wall everywhere, and no core that shines");
+            for (double r = s.capR(); r < 20 * s.capR(); r *= 1.03) {
+                double off = MushroomModel.smooth(1.5, 3, r / own[3]), near = 1 - MushroomModel.smooth(0, .5, own[7]), u = Math.min(own[3] / r, 1), v = Math.min(far[3] / r, 1);
+                String at = kt + " kt at " + t + " s, " + r + " m: ";
+                // with what comes from the lit ground and air round it (ROUND_), of dust that gives back .7
                 for (int c = 4; c < 7; c++) {
-                    double falls = by * u * u * (own[c] * (1 - own[7]) * Math.max(off, near) + far[c] * (1 - far[7]) * off);
-                    // with what comes from the lit ground and air round it (ROUND_), of dust that gives back .7
-                    assertTrue(falls * 1.8 * .7 < .85, kt + " kt at " + t + " s, " + r + " radii: " + falls);
+                    double falls = by * (own[c] * (1 - own[7]) * Math.max(off, near) * u * u + far[c] * v * v);
+                    assertTrue(falls * 1.8 * .7 < .85, at + falls);
                 }
+                double land = by * Math.max(world[0], Math.max(world[1], world[2])) * FlashLight.dilution(s.capR(), r), held = land / Math.sqrt(1 + land * land / (most * most));
+                double dust = by * Math.max(far[4], Math.max(far[5], far[6])) * v * v;
+                assertTrue(dust >= .85 * held, at + "dust " + dust + ", land " + held);
             }
         }
-        System.arraycopy(own, 0, far, 0, 9); Detonated.held(far, 1000, 1, 0);
-        assertTrue(java.util.Arrays.equals(own, far), "any other setting changes nothing");
     }
 }
