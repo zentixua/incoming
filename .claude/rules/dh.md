@@ -23,7 +23,9 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
 - LSS (MIT, soft dep `lss`): subscribe `LSSApi.registerColumnConsumer` in `FMLClientSetupEvent`; any subscriber makes
   LSS download even without Voxy. Columns are summarized on `LSS-ColumnProcessor` (`LssColumns.summarize`, canopy down
   to ground via `DustTop.canopy`; old columns lack it until `/lss clearcache`). No exception may escape: LSS would
-  resend to everyone.
+  resend to everyone. A far chunk a strike changed is not on the server's disk, so LSS sends it whole: our own copy for Voxy goes into its
+  columns too (`TerrainTiles.farChanged`, `LssColumns.changed`: the copy leaves out the sections under the lowest changed one), else the map shows a city
+  over the ruins, cut along chunks. A client without Voxy gets no copies: its map waits for the ruins on disk.
 - LSS sends only changes on reentry, so columns persist (`incoming/lss-terrain/<server>/world-<seed hash>/<dim>.bin`,
   every 2 min, on exit, shutdown hook waits); file gone but LSS marks kept: empty until `/lss clearcache`. Seed hash
   (`BiomeManager.biomeZoomSeed`, AT) keeps another world at the same address from showing old terrain. Full chunks ≤
