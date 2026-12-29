@@ -93,7 +93,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
-  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
+  and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
 - `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
 

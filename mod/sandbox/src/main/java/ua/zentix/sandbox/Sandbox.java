@@ -787,6 +787,8 @@ public final class Sandbox {
             case "size" -> { String[] s = c.args().getFirst().split("x"); mc.getWindow().setWindowed(Integer.parseInt(s[0]), Integer.parseInt(s[1])); finish("ok"); }
             // the pause menu's own screen pauses the integrated server; commands from the file still come (onTick)
             case "pause" -> { mc.setScreen(c.args().getFirst().equals("on") ? new net.minecraft.client.gui.screens.PauseScreen(false) : null); finish("ok"); }
+            // as a hidden window under Dynamic FPS: the client ticks, no frame is drawn
+            case "hide" -> { mc.noRender = c.args().getFirst().equals("on"); finish("ok"); }
             case "snap" -> {
                 snapFrom = c.args().size() == 1 ? null : new double[]{c.number(1), c.number(2, camHeight), c.number(3, camBearing), c.number(4, camLook)};
                 snap = c.args().getFirst();

@@ -291,12 +291,9 @@ public final class MatterGame {
 
     public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
-    /** A jump of the air's clock shorter than this is caught up in place, ticks. */
-    private static final long LONG = 1200;
-
-    /** The air is {@code ticks} older at once (a slept night): what hung in it has moved on with the wind unseen. The detonations are read again. */
+    /** The air is {@code ticks} older at once (a client that stood still, a slept night): the matter crosses that by itself, but where the wind has taken all that hung in it out of sight meanwhile the detonations are read again. */
     public static void jump(long ticks) {
-        if (ticks < LONG) return;
+        if (!MATTER.parts(ticks / 20.)) return;
         again();
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }

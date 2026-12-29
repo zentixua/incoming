@@ -82,6 +82,33 @@ final class LabScenes {
     }
 
     /**
+     * Fires that go on and the cloud of a burst, seen on after a gap of {@code gaps=5,30} s in the clock that no step was taken in, against an engine that ran through it: soot and dust left, middle, width, and the steps it took.
+     * {@code only=0} the one that ran, {@code 1} the one that crossed; {@code from}: the clock before the gap, s.
+     */
+    static void gap(File out, Map<String, String> set) throws Exception {
+        String[] gaps = set.getOrDefault("gaps", "5,30").split(","); float from = f(set, "from", 8), wind = f(set, "wind", 4), dist = f(set, "dist", 90); LabPlay play = null; int hearths = (int) f(set, "hearths", 3);
+        for (int kind = 0; kind < 2; kind++) {
+            if (set.containsKey("only") && f(set, "only", 0) != kind) continue; MatterLab lab = null; int most = 0;
+            for (int i = 0; i < gaps.length; i++) {
+                double until = from + Double.parseDouble(gaps[i]);
+                if (lab == null || kind == 1) {
+                    if (lab != null) play.matter.reset();
+                    lab = new MatterLab(world("strike"), (int) f(set, "slots", 320), out); play = play == null ? new LabPlay(lab, new Vec3(0, 6, -dist)) : new LabPlay(lab, play.eye, play.matter, play.air); play.air.windX = wind; play.air.windZ = wind / 4; Matter m = play.matter;
+                    for (int k = 0; k < hearths; k++) m.add(LabExamples.oil(1e4, 7 + k), new Vec3(20 * k - 20, 0, 12 * (k % 2)), 0, 0, 7 + k).steady();
+                    m.add(MatterSource.of(Emitter.steady(new Amounts(900, 900, 200, 0, 0, 15000, 0, 0, 0, 0, 0), 0, .4, Shape.ball(0, 5, 0, 5), Dust.EARTH, .4, 3)), new Vec3(-10, 0, 40), 0, 0, 3); play.begin(0, 0, 0);
+                    while (play.time() < from - 1e-3) play.step();
+                }
+                MatterEngine e = lab.engine; int steps = e.steps, born = e.grid.births; long t0 = System.nanoTime(); if (kind == 0) while (play.time() < until - 1e-3) play.step(); else { play.to(until); while (play.time() < until - .01) play.step(); }
+                double took = (System.nanoTime() - t0) / 1e9; double[] h = e.held(); double w = Math.max(h[0] + h[1], 1e-9), y = h[10] / w, x = h[11] / w, z = h[12] / w;
+                System.out.printf(Locale.ROOT, "%s after %s s, at %.2f: soot %.0f fine %.0f coarse %.1f; middle %.1f m high, %.1f/%.1f m off; spread up %.1f across %.1f m; heat %.0f; speed %.1f; bricks %d %s; %d steps, %d born, %.0f s%n", kind == 0 ? "ran" : "crossed", gaps[i], play.time(), h[0], h[1], h[2],
+                        y, x, z, Math.sqrt(Math.max(h[14] / w - y * y, 0)), Math.sqrt(Math.max(h[13] / w - x * x - z * z, 0)), h[3], e.topSpeed, e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.steps - steps, e.grid.births - born, took);
+                lab.frames = 8; lab.relight = true; lab.shoot(0, 6, -dist, 30, 25, 0, 70);
+            }
+            lab.save("gap-" + (kind == 0 ? "ran" : "crossed"), gaps.length); play.matter.reset();
+        }
+    }
+
+    /**
      * Every kind of matter, a ball of each, falls and drifts for {@code end} s high over the ground, across the edges of levels and with an eye that comes
      * near and leaves: none may be lost or made. Fails where more than {@code off} of one is.
      */

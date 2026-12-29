@@ -128,8 +128,14 @@ public final class MatterEngine {
         return Math.max(crossed, (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[l] / 1.5);
     }
 
+    /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
+    int crosses(double dt) { double wind = ALOFT * Math.hypot(law.windX, law.windZ), way = Math.max(wind, Math.min(topSpeed, 10 + 3 * wind)) * dt / 3; int l = 0; while (l < grid.deep - 1 && MatterGrid.ACROSS[l] < way) l++; return l; }
+
+    /** How far matter goes with the wind in {@link Matter#strides}, m, each over as many of the widest cells as a step can carry it. */
+    static double follows(int deep) { return Matter.EVEN * CROSSES * MatterGrid.ACROSS[deep - 1]; }
+
     /** The wind some 75 m up beside that at ten. */
-    private static final double ALOFT = 1.35;
+    static final double ALOFT = 1.35;
     /** Of the matter alone, against the wind and against the ground, whichever is less, m/s: how fast anything pulls it about. */
     public double race;
     /** Mean height of soot and fine dust over the ground, m. */
@@ -718,6 +724,9 @@ public final class MatterEngine {
     /** Cells finer than this, m, ask for no more parts than cells of it: gas over 80 m/s goes a little less far there than the air does, for a step near the eye in half as many parts. */
     private static final float FINEST = 2 / 3f;
 
+    /** Length of the step after the next one that is begun, s; 0: as long as that one. */
+    float then;
+
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
         work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
@@ -733,8 +742,8 @@ public final class MatterEngine {
         int n = (int) Math.clamp(Math.ceil(hard), 1, most());
         List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
-            // of the step after this one only its likely length is known
-            float next = i < n - 1 ? d : dt;
+            // of the step after this one only its likely length is known, or it was said
+            float next = i < n - 1 ? d : then > 0 ? then : dt;
             prepare(() -> { MatterCalls.mark(null); listen(d); MatterCalls.mark("listen"); grid.pass(); budget(); lacked = grid.refused; asked = grid.births - grid.ahead(); MatterCalls.mark("budget"); });
             prepare(() -> room(given, 0, false)); prepare(() -> front(d)); prepare(() -> fit(d, given)); prepare(this::opening); if (i == n - 1 && !soon.isEmpty()) { prepare(() -> look(Math.clamp(works.left(), LOOKS / 4, LOOKS))); prepare(this::opening); } prepare(this::settle); works.add(new Works.Work(Costs.SOURCES, costs.of(Costs.SOURCES), () -> sources(d, given), true));
             add(Costs.MATTER, () -> matter(d));

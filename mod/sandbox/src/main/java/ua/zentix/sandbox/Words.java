@@ -69,7 +69,7 @@ import java.util.Set;
 final class Words {
     /** What the game itself plays. */
     static final Set<String> EFFECTS = Set.of("do", "fire", "vanilla");
-    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "vanilla", "server", "size", "pause", "snap", "later", "fire");
+    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "vanilla", "server", "size", "pause", "hide", "snap", "later", "fire");
 
     /**
      * {@code scenery house <variant>}: the wall scenes (tools/matter_scenes): {@code open} an open oak double door
@@ -143,7 +143,7 @@ final class Words {
                     for (int i = 1; i <= 3; i++) c.number(i);
                 } else if (c.args().size() != 1 || !List.of("on", "off").contains(c.args().getFirst())) throw new IllegalArgumentException("track on|off|beside <x> <y> <z>");
             }
-            case "hud", "overlay", "pause" -> {
+            case "hud", "overlay", "pause", "hide" -> {
                 c.need(1, 1);
                 if (!List.of("on", "off").contains(c.args().getFirst())) throw new IllegalArgumentException("on or off");
             }

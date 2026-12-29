@@ -70,7 +70,7 @@ final class LabPlay {
     double time() { return lab.engine.time() - zero; }
 
     /** To the frame at {@code t} s of the clock; what it takes of steps is done after it. */
-    void to(double t) { while ((tick + 1) / 20. <= t + 1e-9) tick(); air.now = t; matter.advance(null, eye, 0); }
+    void to(double t) { while ((tick + 1) / 20. <= t + 1e-9) tick(); air.now = t; matter.advance(null, eye, 0, true); }
 
     /** Frames until one has taken a step; its length, s, 0 when all has thinned away and nothing is to come. */
     float step() {
