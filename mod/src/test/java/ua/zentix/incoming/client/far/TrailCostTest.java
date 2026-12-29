@@ -68,7 +68,7 @@ class TrailCostTest {
 
     /**
      * Trail collection cost with ten ICBM columns at 55 s and a 40-rocket Grad salvo, from under the columns (150 m off the first
-     * pad) and 3 km off: the scene the end-on capsules and curved pieces cost most in.
+     * pad) and 3 km off: the scene curved pieces cost most in.
      */
     @Tag("manual")
     @Test
@@ -132,17 +132,16 @@ class TrailCostTest {
                 int quads = 0;
                 for (int k = 0; k < frames; k++) {
                     raid.quads.begin(raid.view.left(), raid.view.up());
-                    raid.sprites.begin(raid.view, raid.quads, null, raid.view.sun().w());
+                    raid.sprites.begin(raid.view, raid.quads, null);
                     long t0 = System.nanoTime();
-                    FarFlightView.collectTrails(raid.view, raid.sprites, t, points, air);
+                    FarFlightView.collectTrails(raid.view, raid.quads, t, points, air);
                     ns[k] = System.nanoTime() - t0;
-                    SmokeRibbons.flush();
                     quads = raid.quads.size();
                 }
                 long[] tail = Arrays.copyOfRange(ns, frames / 2, frames);
                 Arrays.sort(tail);
-                System.out.printf(Locale.ROOT, "TRAILCOST icbms %s: collectTrails median %.3f ms p90 %.3f ms, quads %d (vertices %d), ribbon pieces %d%n",
-                        names[e], tail[tail.length / 2] / 1e6, tail[tail.length * 9 / 10] / 1e6, quads, 4 * quads, SmokeRibbons.lastItems());
+                System.out.printf(Locale.ROOT, "TRAILCOST icbms %s: collectTrails median %.3f ms p90 %.3f ms, quads %d (vertices %d)%n",
+                        names[e], tail[tail.length / 2] / 1e6, tail[tail.length * 9 / 10] / 1e6, quads, 4 * quads);
             }
         } finally {
             FarFlightView.air = before;

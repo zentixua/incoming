@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.fx.smoke;
 
 import ua.zentix.blast.law.Thermal;
 import ua.zentix.base.api.SiteAir;
-import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +60,7 @@ public final class Puffs implements ThinSmoke.Source {
     static final double END_FADE = 0.3;
     /**
      * Live puffs of every trail source together, most (as the particle group {@code FxBudget.DEBRIS} that held their smoke
-     * tails): each live pair is a ribbon piece the frame holds and plans, so a raid's burning drops, clods and boosters would
+     * tails): each live pair is a trail piece the frame holds and plans, so a raid's burning drops, clods and boosters would
      * otherwise lay tens of thousands (34 000 pieces, 35 ms of client thread at 100 strikes). A full count refuses new puffs,
      * as a full particle group does.
      */
@@ -71,6 +70,10 @@ public final class Puffs implements ThinSmoke.Source {
     private final int counted = generation;
 
     private final SiteAir air;
+    /** Where the thing that sheds this trail is drawn now, null: it sheds no more ({@link #from}). */
+    private java.util.function.Supplier<double[]> thing = () -> null;
+    /** A puff's matter comes in over this many seconds from its birth ({@link #rising}); 0: at once. */
+    private double rise;
     private final float dustR, dustG, dustB;
     private final long seed;
     private final List<Puff> puffs = new ArrayList<>();
@@ -115,6 +118,24 @@ public final class Puffs implements ThinSmoke.Source {
         this.seed = seed;
     }
 
+    /**
+     * The smoke of each puff comes in over {@code seconds}: a trail then grows out of the thing that sheds it, thinning toward it. A puff
+     * whole from its birth stands as a dense ball until the next one, and the trail behind it lengthens by whole bars.
+     */
+    public Puffs rising(double seconds) {
+        rise = seconds;
+        return this;
+    }
+
+    /**
+     * Trail 0 reaches the thing that sheds it, wherever the frame draws it ({@code x, y, z}, or null: it sheds no more), thinning to nothing there. Without it the trail's
+     * end stood still between two puffs and jumped with each. Its puffs come in ({@link #rising}).
+     */
+    public Puffs from(java.util.function.Supplier<double[]> thing) {
+        this.thing = thing;
+        return this;
+    }
+
     /** Thermal from buoyancy of {@code heat}, J, with initial {@code kelvin} temperature and radius at least {@code r0}. */
     static Thermal thermal(SiteAir air, double heat, double kelvin, double r0) {
         long kb = Math.round(Math.log(Math.max(heat, 1)) / Math.log(BIN)), kr = Math.round(Math.log(Math.max(r0, 0.05)) / Math.log(BIN));
@@ -146,9 +167,7 @@ public final class Puffs implements ThinSmoke.Source {
         double life = life(th, soot, dust);
         if (life <= 0) return;
         double[] last = chains.get(chain);
-        double along = last == null ? 0
-                : last[0] + Math.sqrt((x - last[1]) * (x - last[1]) + (y - last[2]) * (y - last[2]) + (z - last[3]) * (z - last[3]))
-                + CHAIN_FLOW * Math.max(0, seconds - last[4]);
+        double along = last == null ? 0 : along(last, x, y, z, seconds);
         chains.put(chain, new double[]{along, x, y, z, seconds});
         puffs.add(new Puff(x, y, z, seconds, until, th, soot, dust, life, along, chain));
         counted(1);
@@ -195,7 +214,7 @@ public final class Puffs implements ThinSmoke.Source {
     }
 
     @Override
-    public boolean draw(double now, ThinSmoke.Strips out) {
+    public boolean lines(double now, ThinSmoke.Lines out) {
         if (gone) return false;
         // a source never fed (its thing stopped or vanished before its first puff) ends a quiet interval after it was first drawn
         if (Double.isNaN(lastFed) && Double.isNaN(firstDrawn)) firstDrawn = now;
@@ -203,8 +222,57 @@ public final class Puffs implements ThinSmoke.Source {
         int was = puffs.size();
         puffs.removeIf(p -> now - p.born >= p.life || !Double.isNaN(p.until) && now >= p.until);
         counted(puffs.size() - was);
-        strips(now, out);
+        Puff head = head(now);
+        if (head != null) puffs.add(head);
+        nodes(now);
+        double k = SmokeOptics.dustK(dustR, dustG, dustB);
+        float dr = ThinSmoke.gives(dustR), dg = ThinSmoke.gives(dustG), db = ThinSmoke.gives(dustB);
+        for (int i = 0, n = puffs.size(); i < n; i++) {
+            if (!keep[i]) continue;
+            int j = ahead[i];
+            if (j >= 0) {
+                end(out, i, true, k, dr, dg, db, now);
+                end(out, j, false, k, dr, dg, db, now);
+                out.line();
+            } else if (behind[i] < 0 && now - puffs.get(i).born >= rise) {
+                // alone; the first of a trail still coming in is the beginning of a line, not a ball
+                Puff p = puffs.get(i);
+                int o = 7 * i;
+                double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+                ThinSmoke.ball(out, at[o], at[o + 1], at[o + 2], sigma(i), all, now - p.born, mix(dr, share), mix(dg, share), mix(db, share), p.x, p.y + CHAIN_FLOW * p.born, p.z);
+            }
+        }
+        if (head != null) puffs.removeLast();
         return !puffs.isEmpty() || !closed;
+    }
+
+    /**
+     * Node i as a line's end: its matter over its share of the axis, half of either line it bounds. Its place in the noise is where it was born, and on with the
+     * gas that leaves the thing: a thing at rest sheds a column, not one spot.
+     */
+    private void end(ThinSmoke.Lines out, int i, boolean first, double k, float dr, float dg, float db, double now) {
+        Puff p = puffs.get(i);
+        int o = 7 * i;
+        double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+        out.end(first).at(at[o], at[o + 1], at[o + 2], sigma(i), all / Math.max(inner(i), 1e-3), now - p.born).born(p.x, p.y + CHAIN_FLOW * p.born, p.z)
+                .gives(mix(dr, share), mix(dg, share), mix(db, share));
+    }
+
+    private static float mix(float dust, double soot) {
+        return (float) (dust + (ThinSmoke.SOOT - dust) * soot);
+    }
+
+    /** The node of trail 0 at the thing itself, holding nothing yet ({@link #from}); null: none. */
+    private Puff head(double now) {
+        double[] at = closed ? null : thing.get(), last = chains.get(0);
+        if (at == null || last == null || puffs.isEmpty()) return null;
+        return new Puff(at[0], at[1], at[2], now, Double.NaN, puffs.getLast().thermal, 0, 0, 1, along(last, at[0], at[1], at[2], now), 0);
+    }
+
+    /** Place along its trail of a node at (x, y, z), born at {@code seconds}, after the newest one. */
+    private static double along(double[] last, double x, double y, double z, double seconds) {
+        return last[0] + Math.sqrt((x - last[1]) * (x - last[1]) + (y - last[2]) * (y - last[2]) + (z - last[3]) * (z - last[3]))
+                + CHAIN_FLOW * Math.max(0, seconds - last[4]);
     }
 
     /** A puff still dense at the lifetime limit fades over the final tenth of its life (like a blast cloud). */
@@ -212,42 +280,28 @@ public final class Puffs implements ThinSmoke.Source {
         return p.life < CloudModel.LIFE_MAX ? 1 : Math.min(1, (p.life - t) / (0.1 * p.life));
     }
 
-    /** A trail puff's matter share at age t: {@link #fade}, and its last {@link #END_FADE} of life fading to nothing. */
-    private static double trailFade(Puff p, double t) {
+    /** A trail puff's matter share at age t: {@link #fade}, its last {@link #END_FADE} of life fading to nothing, and its coming in ({@link #rising}). */
+    private double trailFade(Puff p, double t) {
         double x = Math.clamp((p.life - t) / (END_FADE * p.life), 0, 1);
-        return fade(p, t) * x * x * (3 - 2 * x);
+        double in = rise > 0 ? Math.min(t / rise, 1) : 1;
+        return fade(p, t) * x * x * (3 - 2 * x) * in * in * (3 - 2 * in);
     }
 
     /**
-     * Each live puff's place now: x, y, z, σh, σv, soot, dust ({@link #strips}); the joined puff after it and before it in its trail
+     * Each live puff's place now: x, y, z, σh, σv, soot, dust ({@link #nodes}); the joined puff after it and before it in its trail
      * (−1: none, the run ends there).
      */
     private double[] at = new double[7 * 16];
     private int[] ahead = new int[16], behind = new int[16];
-    /** Each trail's newest puff so far ({@link #strips}): chain ids and puff indices, open addressing without boxing. */
+    /** Each trail's newest puff so far ({@link #nodes}): chain ids and puff indices, open addressing without boxing. */
     private int[] tailChain = new int[32], tailPuff = new int[32];
-    /** Each kept node's length of axis ({@link #share}) and, at a run's end, its centre depth ({@link #endTau}): both its pieces and its ends ask. */
-    private double[] axis = new double[16], tau = new double[16];
-    /** The nodes of the end being laid ({@link RibbonNoise#end}). */
-    private final double[] endAt = new double[RibbonNoise.END_PIECES + 1], endShare = new double[RibbonNoise.END_PIECES + 1];
-    /** A run end's direction ({@link #unit}). */
-    private final double[] unit = new double[3];
-
-    /**
-     * Each trail as strip pieces between neighbouring puffs: each node its puff's centre and section, its matter
-     * per metre of axis its mass over its share of the axis. A run of joined puffs ends beyond its end nodes as a tube ends, its
-     * matter falling along it as across it ({@link #cap}; a straight cut across a dense strip read as a hard flat end); an end
-     * node's share is half its piece and the matter its end holds, a lone puff's two ends (upright). The pieces are linear between
-     * their ends, so each node holds half of each piece and end it bounds, and the trail its puffs' mass.
-     */
-    private void strips(double now, ThinSmoke.Strips out) {
+    /** Each live puff's place now, its neighbours in its trail and the nodes that are drawn. */
+    private void nodes(double now) {
         int n = puffs.size();
         if (ahead.length < n) {
             at = new double[7 * 2 * n];
             ahead = new int[2 * n];
             behind = new int[2 * n];
-            axis = new double[2 * n];
-            tau = new double[2 * n];
         }
         int slots = Integer.highestOneBit(Math.max(4 * n, 16));
         if (tailChain.length < slots) {
@@ -280,38 +334,6 @@ public final class Puffs implements ThinSmoke.Source {
             else ahead[i] = -1;
         }
         keepNodes(n);
-        for (int i = 0; i < n; i++) if (keep[i]) axis[i] = share(i);
-        for (int i = 0; i < n; i++) {
-            if (!keep[i]) continue;
-            Puff p = puffs.get(i);
-            int j = ahead[i];
-            double sg = sigma(i);
-            double share = axis[i];
-            if (behind[i] < 0 && j < 0) {
-                // a lone puff: two upright ends through its centre
-                double l = at[7 * i + 5] / share, d = at[7 * i + 6] / share;
-                cap(out, p, i, 0, 1, 0, sg, l, d, now, true);
-                cap(out, p, i, 0, 1, 0, sg, l, d, now, false);
-                continue;
-            }
-            double soot = at[7 * i + 5] / share, dust = at[7 * i + 6] / share;
-            if (behind[i] < 0) {
-                // the run's old end: a cap back along its first piece
-                double[] u = unit(i, j);
-                cap(out, p, i, u[0], u[1], u[2], sg, soot, dust, now, true);
-            }
-            if (j >= 0) {
-                Puff q = puffs.get(j);
-                int a = 7 * i, b = 7 * j;
-                double lb = axis[j];
-                out.strip(at[a], at[a + 1], at[a + 2], sg, soot, dust, at[b], at[b + 1], at[b + 2], sigma(j),
-                        at[b + 5] / lb, at[b + 6] / lb, dustR, dustG, dustB, p.along, q.along, now - p.born, now - q.born);
-            } else {
-                // the run's new end: a cap on along its last piece
-                double[] u = unit(behind[i], i);
-                cap(out, p, i, u[0], u[1], u[2], sg, soot, dust, now, false);
-            }
-        }
     }
 
     /** Nodes a run keeps ({@link #keepNodes}), and each node's run's last kept node before it. */
@@ -361,64 +383,8 @@ public final class Puffs implements ThinSmoke.Source {
     /** A drawn piece is at least about this many σ of its trail long ({@link #keepNodes}, as {@code FarFlightView.PIECE_WIDTHS}). */
     static final double PIECE_WIDTHS = 4;
 
-    /**
-     * A run's end from node i along its direction (ux, uy, uz), as a tube's end ({@link RibbonNoise#END_PIECES}: its matter falls
-     * along it as across it, out to the strip's edge): {@code back} — before the node (outer end first), else after it.
-     */
-    private void cap(ThinSmoke.Strips out, Puff p, int i, double ux, double uy, double uz, double sg, double soot, double dust, double now,
-                     boolean back) {
-        int o = 7 * i, n = RibbonNoise.END_PIECES;
-        double age = now - p.born, sign = back ? -1 : 1;
-        RibbonNoise.end(tau[i], endAt, endShare);
-        for (int m = 1; m <= n; m++) {
-            int ka = back ? n - m + 1 : m - 1, kb = back ? n - m : m;
-            double xa = sign * endAt[ka] * sg, xb = sign * endAt[kb] * sg, fa = endShare[ka], fb = endShare[kb];
-            out.strip(at[o] + xa * ux, at[o + 1] + xa * uy, at[o + 2] + xa * uz, sg, soot * fa, dust * fa, at[o] + xb * ux,
-                    at[o + 1] + xb * uy, at[o + 2] + xb * uz, sg, soot * fb, dust * fb, dustR, dustG, dustB,
-                    p.along + xa, p.along + xb, age, age);
-        }
-    }
-
-    /**
-     * Centre depth across of a run's end node i, from its matter over the share of axis it stands for with its ends as drawn
-     * ({@link RibbonNoise#endMatter}, which itself follows the depth: two steps from the Gaussian's √(π/2)σ settle it within 0.1 %):
-     * sets the length and profile of its ends ({@link #cap}) at the depth {@link #share} gives the node, so each end node lies where
-     * the drawn depth falls to its {@code RibbonNoise} depth.
-     */
-    private double endTau(int i) {
-        int o = 7 * i, ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
-        double k = SmokeOptics.dustK(dustR, dustG, dustB);
-        double perShare = (CloudModel.SOOT_K * at[o + 5] + k * at[o + 6]) / Math.sqrt(2 * Math.PI * at[o + 3] * at[o + 4]);
-        double tau = perShare / Math.max(inner(i) + sigma(i) * HALF_PI_ROOT * ends, 1e-3);
-        if (ends == 0) return tau;
-        for (int n = 0; n < 2; n++) tau = perShare / Math.max(inner(i) + sigma(i) * RibbonNoise.endMatter(tau) * ends, 1e-3);
-        return tau;
-    }
-
-    private static final double HALF_PI_ROOT = Math.sqrt(Math.PI / 2);
-
     private double sigma(int i) {
         return Math.sqrt(at[7 * i + 3] * at[7 * i + 4]);
-    }
-
-    /** Unit direction from puff i to puff j (upright if they coincide). */
-    private double[] unit(int i, int j) {
-        double dx = at[7 * j] - at[7 * i], dy = at[7 * j + 1] - at[7 * i + 1], dz = at[7 * j + 2] - at[7 * i + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (d > 1e-9) {
-            unit[0] = dx / d; unit[1] = dy / d; unit[2] = dz / d;
-        } else {
-            unit[0] = 0; unit[1] = 1; unit[2] = 0;
-        }
-        return unit;
-    }
-
-    /**
-     * Length of the trail's axis puff i stands for, m: half the distance to each joined neighbour and, at a run's end, the matter its
-     * end holds as drawn ({@link RibbonNoise#endMatter}, about √(π/2)σ; at least a millimetre). Leaves the end's depth in {@link #tau}.
-     */
-    private double share(int i) {
-        int ends = (behind[i] < 0 ? 1 : 0) + (ahead[i] < 0 ? 1 : 0);
-        return Math.max(inner(i) + (ends > 0 ? sigma(i) * RibbonNoise.endMatter(tau[i] = endTau(i)) * ends : 0), 1e-3);
     }
 
     /** Half the distance to each joined neighbour of node i, m. */

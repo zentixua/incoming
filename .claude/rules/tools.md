@@ -24,6 +24,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 
 ## Scripts worth knowing
 - `logscan.py`: digest of `logs/latest.log` after play (`--since`); `logtime.py` the shared log-time parser.
+- Turning points of our mods in any Java recording (JFR) of a client or a server: `jfr print --categories Zentix <file>.jfr`. Orders, flights, blasts and their waves at the ear, falls, fires, a nuclear burst as this player had it,
+  every sound of ours with the volume the card got, the smoke engine, ticks over the budget. In code: `if (Trace.on()) Trace.write("area.event", at, a, b, "what the two numbers are: the rest")` (`base/api/Trace`), one line where the code
+  already knows it; the engine of smoke, which knows nothing of `base`, tells through `Surroundings.told`.
 - `check_knowledge.py`: the layout of AGENTS.md, rules and skills, run after changing them; `test_check_knowledge.py` also tests the
   plugin's `hooks/knowledge.py`. `pr_ci.sh <PR>`: waits for a PR's `Итог` in one background command; a task hanging as
   "running" is judged by its completedAt; exit 3 is a conflict with the base (GitHub then runs no checks, and `gh pr
@@ -31,14 +34,15 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `fingerprint.py`: the whole life of an effect on one sheet, then its look and motion in numbers, by itself, against a reference or against the take before the change
   (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
+- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client). Run on changes to
+  `ArrivalQueue`, `FlightTrack`, `FarFlights`; in the cloud with `MESA_GL_VERSION_OVERRIDE=4.1FC`: without smoke eight weapons take half a minute.
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program
   through AMD's offline compiler (RGA 2.13 glc, gfx1032 = RX 6600 XT; vanilla stages from the 1.21.1 jar, both
   hash-checked into `mod/run/rga`) against `tools/fixtures/amd_shader_budget.json`; re-record (`--record --jobs 1`) only
   on an idle machine after a deliberate change, with the reason in the PR. Run after a shader change: `amd_shader_check.py`, `shader_samplers_gl.py` (GL 3.2's
-  16 samplers per stage: macOS has exactly 16), `ribbon_noise_gl.py` (fixture written by `RibbonFixtureTest` with
-  `INCOMING_RECORD=1`), `heat_shimmer_gl.py`, `matter_front_gl.py`.
+  16 samplers per stage: macOS has exactly 16), `tube_gl.py` (thin smoke's tubes against their law; `picture <png>`: a trail as the shader draws it, in 3 s), `heat_shimmer_gl.py`, `matter_front_gl.py`, `spread_zone_gl.py` (the zone in the sight over a made-up wood), `flame_gl.py [<commit>]` (a wide fire by the flames' shaders: apart from the commit's picture, and the reads of a pixel).
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
   tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
@@ -60,7 +64,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   screen cropped to the window), the world as animated WebP (three to four times lighter than GIF); first frame and
   length are numbers in the script.
 - Sounds: `build_sounds.py [sections]` builds all sounds from CC0/CC BY Freesound recordings, public-domain/CC BY
-  archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`; writes `sounds.json` and
+  archive media (`EXTERNAL`, cache `tools/.sound-cache`) and `synth_mod_sounds.py`, the nuclear flash and wave by `nuke_scene.py`; writes `sounds.json` and
   `SOUND-CREDITS.md` (`client-sound-assets.md`). `freesound.py login|fetch`: OAuth2 login kept outside the repository
   (`~/.config/incoming`); downloaded originals need no login. `audition_sounds.py`: offline near/far, small-speaker and
   overlap check, read-only (`docs/sound-audition.md`).
@@ -69,8 +73,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   (`client-models.md`), `gen_ui.py` (sprites of the interface), `bake_fx/` (flipbooks of fire and smoke: `client-fx.md`), `gen_grid_assets.py`, `mod/scripts/gen_test_structures.py` (GameTest pad, range, runway),
   `bake_flash_arm.py` (motion capture of the arm at a nuclear flash: `nuclear-client.md`).
 - Rigs (`rigs.md`): `laptop_job.sh`, `power_mode.sh`, `gpu_lease.sh`, `nested_kwin.sh`, `soft_gl.sh`, `rig_procs.sh`, `free_port.py`,
-  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; works in the cloud), `stray_clients.sh`,
-  `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`,
+  `mp_scenario.sh` (a server and two windowless clients; `house`: both watch a house fall, one leaves and returns, all must end with the same blocks; `burst <s>`: one comes back so many seconds after a nuclear burst, and there must be its ball or its cloud at every moment; works in the cloud), `stray_clients.sh`,
+  `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
 - Parts other scripts call: `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.

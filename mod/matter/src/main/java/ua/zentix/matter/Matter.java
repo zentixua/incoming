@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
 import java.util.function.DoubleUnaryOperator;
@@ -73,6 +74,8 @@ public final class Matter {
     /** The past of the events a joiner got is still being run through. */
     private boolean past;
     boolean past() { return past; }
+    /** It is shown as it goes ({@link #opens}). */
+    private boolean open;
     /** Share of the matter shown: 0 while the past runs, then all of it, or up over a second ({@link #atOnce}). */
     float shown;
     private double lastNow;
@@ -87,14 +90,19 @@ public final class Matter {
      * A source at a place. What it is beyond that is said right after {@link Matter#add}, before the next frame.
      */
     public final class Event {
-        private final MatterSource source; private final Vec3 at; private final double ground, born; private final long seed; private final @Nullable ClientLevel level = level();
+        /**
+         * How long before it begins a piece has to be known, s: the flow is solved up to a step before its time ({@code Pairs.lead}), a step takes a tenth, and a user's clock may stand a tick behind. Told of as it
+         * began, a piece was not there yet for the step over the seam: a fire gave nothing for a tenth of a second, then twice as much, once a piece.
+         */
+        static final double AHEAD = .25;
+        private final MatterSource source; private final Vec3 at; private final double ground; private double born; private final long seed; private final @Nullable ClientLevel level = level();
         /** Age now, s, where the event has a clock of its own; NaN when it has forgotten it. */
         private @Nullable DoubleSupplier clock;
         private @Nullable DoubleUnaryOperator burning;
         private @Nullable DoubleFunction<Front> left;
         private Glow[] glow = {};
         private final List<Round> round = new ArrayList<>(2); private @Nullable DoubleFunction<float[]> thin, skin, hot;
-        private boolean sudden, steady, wide, vast, kept, live;
+        private boolean sudden, steady, wide, vast, aside, kept, live;
         /** Age up to which its matter was given, s; NaN before the first step. */
         private double given = Double.NaN;
         /** Where its cloud was at the last step, by the world: middle and radius; null: it has none. */
@@ -104,10 +112,15 @@ public final class Matter {
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
         private double due = Double.NaN;
         private @Nullable Object wave;
+        private @Nullable BooleanSupplier stands;
+        /** The clock at its first step, and how late that came, s, at most 1; 0 where a past ran unseen. */
+        private double begun, lag;
         /** Gas shut in by the walls round it, m³. */
         private double pent;
         /** Walls round it and the air's clock when they were counted, s. */
         private int walls; private double counted = Double.NaN;
+        /** A place under what it has over it, found with the walls; null: it stands in the open. */
+        private double @Nullable [] under;
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
@@ -129,8 +142,13 @@ public final class Matter {
         /** It throws its matter within tenths of a second: in a room its steps are halved. */
         public Event sudden() { sudden = true; return this; }
 
-        /** A piece of what goes on for long, as a breath of a fire: its cloud has its shape, and its beginning asks for no short steps. */
+        /** It bursts nothing, as a breath of a fire: its cloud has its shape, and its beginning asks for no short steps. */
         public Event steady() { steady = true; return this; }
+
+        /**
+         * A piece of what goes on for long and is told of piece by piece, each as the one before ends, as a fire's smoke: {@link #steady}, and it begins {@link #AHEAD} later than it is told of. By the air's clock, not one of its own.
+         */
+        public Event piece() { born += AHEAD; return steady(); }
 
         /** Its matter is born over a stretch of land: the walls round its middle do not hold it. */
         public Event wide() { wide = true; return this; }
@@ -143,6 +161,9 @@ public final class Matter {
          * apart; {@code grown}: how far its small lobes have come at an age, 0 to 1 ({@link MatterEngine#smalls}). Called again, one more body.
          */
         public Event vast(DoubleFunction<Shape> body, DoubleUnaryOperator cell, DoubleUnaryOperator grown) { vast = true; round.add(new Round(body, cell, grown)); return this; }
+        /** Its cells give way to all other matter's: they have a share of the bricks ({@link MatterEngine#ASIDE}), and a small one as soon as others need theirs. */
+        public Event aside() { aside = true; return this; }
+
         /** Where at an age it needs finer cells than the eye's distance asks for ({@link MatterEngine#thin}), blocks from its place. */
         public Event thin(DoubleFunction<float[]> thin) { this.thin = thin; return this; }
 
@@ -153,6 +174,21 @@ public final class Matter {
 
         /** Its bodies of shining gas at an age ({@link MatterEngine#hot}): seven numbers each, the middle from its place; empty: none. A picture has four, the hottest. */
         public Event hot(DoubleFunction<float[]> byAge) { hot = byAge; return this; }
+
+        /**
+         * Its cloud is looked for: {@code stands}: whether something of its user's is seen in its place until it is shown ({@link #seen}). A past that is done fades in over that, however short it was; and where nothing stands there (any more) a past that
+         * takes long is shown as it goes ({@link Matter#opens}).
+         */
+        public Event relieves(BooleanSupplier stands) { this.stands = stands; return this; }
+
+        /**
+         * Share of its cloud in the picture, 0 to 1: none before its first step and while a past runs unseen, all of it once nothing more may come. One that began late in air that was seen already comes up
+         * for as long as it was late, so that what stood in for it has the time to go.
+         */
+        public double seen() { return !live ? 1 : Double.isNaN(given) || past && !open ? 0 : Math.min(shown, up(lastNow - begun, lag)); }
+
+        /** Whether its cloud is not yet as old as it should be: it has not begun, or its past runs. */
+        public boolean late() { return live && (Double.isNaN(given) || past); }
 
         /** Gives nothing more. What is in the air, and a front on its way, go on. */
         public void stop() { drop(e -> e == this); }
@@ -169,6 +205,9 @@ public final class Matter {
         private boolean over(double age) { return !((burning == null ? age : burning.applyAsDouble(age)) <= source.end()) && !shines(age); }
 
         private boolean shines(double age) { for (Glow g : glow) if (age < g.end()) return true; return false; }
+
+        /** Age up to which its matter was taken out of the world ({@link Surroundings#cleared}), at {@code now}: nothing of before is given again. 0: none was. */
+        private double cleared(double now) { return Matter.cleared(age(now, now), around.cleared()); }
 
         /** Age at {@code t} of the air's clock, which stands at {@code now}, s. */
         private double age(double t, double now) { double own = clock == null ? Double.NaN : clock.getAsDouble(); double age = Double.isNaN(own) ? t - born : own - (now - t); return t == now ? age : even(age); }
@@ -276,7 +315,7 @@ public final class Matter {
     /** A source at a place, now. */
     public Event add(MatterSource source, Vec3 at) { return add(source, at, at.y, around.now(0), 0); }
 
-    /** A source at {@code at} over ground of height {@code ground}, begun when the air's clock stood at {@code born}, s; {@code seed}: of its front's unevenness. */
+    /** A source at {@code at} over ground of height {@code ground} (NaN: not known, as under what flies far off), begun when the air's clock stood at {@code born}, s; {@code seed}: of its front's unevenness. */
     public Event add(MatterSource source, Vec3 at, double ground, double born, long seed) { return add(source, at, ground, born, seed, false); }
 
     /** The same for a source that is seen where the user has switched the rest off too ({@link Surroundings#on}). */
@@ -288,7 +327,7 @@ public final class Matter {
         // frames may not be drawn for long: what is over by now is not kept for them; what has a course of its own only its user can tell
         double now = around.now(0); drop(o -> o.burning == null && o.left == null && now - o.born > o.source.end() + PAST);
         if (!pass.ready() || EXACT) MatterWarm.stop(); else MatterWarm.end();
-        ClientGas.datum(ground); e.live = true; events.add(e);
+        ClientGas.datum(e.level, ground); e.live = true; events.add(e);
         return e;
     }
 
@@ -346,6 +385,7 @@ public final class Matter {
 
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
+        if (engine != null && around.watched()) around.told("begins anew", events.size(), engine.bricksInUse(), "events, bricks let go");
         if (engine != null) { engine.close(); engine = null; }
         anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; }
     }
@@ -366,6 +406,7 @@ public final class Matter {
         if (engine != null) { engine.close(); engine = null; }
         MatterGl.unstock(); room = 0; MatterWarm.stop(); anew(); blocks = null; idle = true; waited = 0; past = false; ClientGas.close(); pass.release();
         if (kept) LOG.info("[matter] {}: {} MB freed, {} bytes held", why, held >> 20, MatterGl.held());
+        if (kept && around.watched()) around.told("reset", held >> 20, 0, "MB freed: " + why);
     }
 
     /** Seconds of clean air after which nothing of the engine is kept: the next event then makes it anew, a hitch no series of them should pay for each time. */
@@ -469,6 +510,7 @@ public final class Matter {
 
     /** The player wanted no matter at the last client tick. */
     private boolean off;
+    private final Watched watched = new Watched();
 
     /** Every client tick, paused or not: another world's matter goes at once, all of it once the air has been clean for {@link #CLEAN}. */
     public void tick(@Nullable ClientLevel level) {
@@ -480,7 +522,7 @@ public final class Matter {
         if (none) free("nothing is seen with the effects off");
         expects &= System.nanoTime() - expected < 2_000_000_000L; if (expects && !barred && !none && level != null && !around.waits() && (engine != null && ample ? !comes.isEmpty() && !past : events.isEmpty()) && pass.ready() && !EXACT && around.live()) { world = level; ahead(); }
         if (comes.isEmpty() && !near.isEmpty() && !(idle && !events.isEmpty())) { near = List.of(); if (engine != null && nearIn == engine) { if (idle) engine.clear(); else tell(); } nearIn = null; }
-        comes.clear();
+        comes.clear(); watched.tick(this);
         if (clean.over(any() || expects, engine != null || pass.holds() || MatterGl.stocked(), System.nanoTime())) free("clean air");
     }
 
@@ -501,6 +543,9 @@ public final class Matter {
 
     /** Whether the engine cannot run here. */
     public boolean failed() { return pass.failed(); }
+
+    /** The largest cell a metre from the eye of matter that gives way ({@link Event#aside}) now, m; infinite where the engine cannot run, not yet, or the effects are off. Checks make the engine without waiting for its programs: there it runs before they are ready. */
+    public double cell() { return !pass.ready() && !EXACT || pass.failed() || off ? Double.POSITIVE_INFINITY : pass.cost().angle() * (engine == null ? 1 : engine.tight(true)); }
 
     /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */
     public String describe() {
@@ -575,8 +620,8 @@ public final class Matter {
             over[n] = s.ground; smalls[n] = (float) r.grown.applyAsDouble(age); draws[n] = (float) (DRAWN_AT_ONCE * smalls[n] + (1 - DRAWN_AT_ONCE) * r.grown.applyAsDouble(age / DRAWS)); parts[n] = MatterEngine.great(r.body, age, smalls[n]); turns[n] = (Double.hashCode(s.at.x * 31 + s.at.z + k) & 0xffff) * 1e-4f; MatterEngine.rolls(r.body, age, rolls, 4 * n++);
         }
         engine.whole = Arrays.copyOf(all, 5 * n); engine.rolls = Arrays.copyOf(rolls, 4 * n); engine.lobes = Arrays.copyOf(parts, n); engine.turns = Arrays.copyOf(turns, n); engine.smalls = Arrays.copyOf(smalls, n); engine.draws = Arrays.copyOf(draws, n); engine.grounds = new float[n]; for (int i = 0; i < n; i++) engine.grounds[i] = (float) over[i];
-        // else the wind's ground is the last one's that gives, whoever waits
-        double last = engine.law.ground; for (Event s : events) if (s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
+        // else the wind's ground is the last one's that gives, whoever waits; what gives way changes nothing under other smoke
+        double last = engine.law.ground; boolean alone = engine.alone(); for (Event s : events) if (!Double.isNaN(s.ground) && (alone || !s.aside) && s.age(t, now) + step > 0 && !(s.age(t, now) + step <= s.given)) last = s.ground;
         engine.law.ground = (float) ground(engine.rolls, over, last);
     }
 
@@ -687,9 +732,16 @@ public final class Matter {
         boolean in = s.walls >= MatterBlocks.INSIDE;
         if (age < BREAK && in || !(t - s.counted < (in ? STAND : OPEN)) || t < s.counted) { s.walls = blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ);
             s.counted = world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null ? Double.NaN : t;       // walls that are not there yet count for this step only
+            s.under = s.wide || s.vast ? null : blocks.covered(s.at.x - originX, s.at.y, s.at.z - originZ, s.walls);
         }
         return s.walls;
     }
+
+    /** Where it stands under ground or a roof ({@link MatterBlocks#covered}); null: in the open. */
+    private double @Nullable [] covered(Event s, double age, double t) { walls(s, age, t); return s.under; }
+
+    /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
+    private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
 
     /** It stands in a building. */
     private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
@@ -704,6 +756,19 @@ public final class Matter {
 
     /** Whether a past that took {@code spent} s, with all that was run again, is shown at once when it is done: who has just come sees the cloud as it stands. After a longer look at an empty sky it fades in, over a second. */
     static boolean atOnce(double spent) { return spent < 3; }
+
+    /**
+     * Whether a past that has run for {@code spent} s is shown as it goes: its cloud is looked for, and nothing stands in its place. It is younger than it should be and grows faster, but there; a slow card that takes
+     * half a minute left the sky empty for as long. A quick one is not shown growing: it is there whole in a moment.
+     */
+    static boolean opens(double spent, boolean empty) { return empty && spent > 1; }
+
+    /** Share shown of a cloud {@code since} s after its first step, which came {@code late} s after its birth. */
+    static double up(double since, double late) { return late <= 0 ? 1 : Math.clamp(since / late, 0, 1); }
+
+    /** Age up to which an event of {@code age} gives nothing any more, for the air was cleared {@code ago} s ago. One that had hardly begun then gives all of it: a clock of ticks does not tell it from one that began right after. */
+    static double cleared(double age, double ago) { return age - ago > FRESH ? age - ago : 0; }
+    private static final double FRESH = .25;
 
     /** Age from which an event first met at {@code age} gives its matter, s. */
     static double from(double age) { return age > LATE ? age : 0; }
@@ -752,7 +817,10 @@ public final class Matter {
     private boolean busy;
 
     /** Time a slow frame still has for preparing, ns: as {@link #SLICE}, up to twice {@link #LONG} while the matter falls behind. */
-    private long left(long opened) { return (busy ? BLIND : (long) (LONG * Math.min(1 + behind / STEP, 2))) - (System.nanoTime() - opened); }
+    private long left(long opened) { return (busy ? BLIND : slice(rested ? 0 : frame, behind)) - (System.nanoTime() - opened); }
+
+    /** That, ns, in a frame of {@code frame} s: of one over a quarter of a second, as of a window without the focus that is drawn once a second, a fifth. */
+    static long slice(double frame, double behind) { return frame > .25 ? (long) (2e8 * Math.min(frame, 1)) : (long) (LONG * Math.min(1 + behind / STEP, 2)); }
 
     /** Goes on with the step in a slow frame: its passes all at once, but what prepares them only while the frame has time. */
     private void through(long opened) { engine.through(Math.max(left(opened), 1_000_000)); }
@@ -770,9 +838,29 @@ public final class Matter {
     /** The card's time for a frame, ms, over which steps that catch up would make slow frames slower still. */
     private static final double HEAVY = 20;
 
-    /** Whether the time the matter is {@code late}, s, is let go. A short stall is caught up; but where frames of {@code pace} s are slow by the card's own doing, two steps in each to catch up make them
-     * longer, and the matter later. Only the air's motion is lost: what the events give goes by the clock. */
-    static boolean letGo(double late, double pace, double card) { return late > 1 || pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
+    /** Whether the time the matter is {@code late}, s, in a frame of {@code frame} s is let go. A short stall is caught up; but where frames of {@code pace} s are slow by the card's own doing while something
+     * {@code young} bursts, two steps in each to catch up make them longer, and the matter later. Only the air's motion is lost: what the events give goes by the clock. With nothing young one long step
+     * makes up for it all ({@link #longer}). */
+    static boolean letGo(double late, double frame, double pace, double card, boolean young) { return late > 1 + 1.5 * frame || young && pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
+
+    /** Where the engine's zero goes when time is let go, from {@code start}, {@code present}: where it would stand were nothing late. As far as the picture goes on by itself, and never back, or the air would run faster than time. */
+    static double lets(double start, double present, double taken) { return Math.max(start, present - 2 * taken); }
+
+    /** The longest step, s, and the cells of its own the fastest air may cross in one: to two of them the transport is as exact as in short ones ({@code docs/design/matter-engine.md}, section 1). */
+    private static final double LONGEST_STEP = .4, CROSSES = 2;
+
+    /** The longest where the frames share its works, s: a new solution comes no later than they show it by themselves. */
+    static final double SHARED = .25;
+
+    /** Length of a step, s, that makes up for {@code owed} s, where the fastest air crosses {@code crossed} of its cells a second. */
+    static double longer(double owed, double crossed) { return Math.clamp(owed, 2 * STEP, Math.max(2 * STEP, Math.min(LONGEST_STEP, CROSSES / Math.max(crossed, 1e-9)))); }
+
+    /** Where the air's clock went on by more than this, s, between two frames that show matter, it was no slow frame: the clock was put forward after a stall, or nothing was drawn meanwhile. The matter then comes up to the clock as a joiner's past does. */
+    private static final double STALL = 2;
+    /** The past that is run is of such a frame. */
+    private boolean stalled;
+    /** Nothing was in the air until this frame: the time since the last one tells nothing. */
+    private boolean rested;
     /** Length of the last step looked at, s. */
     private float taken = STEP;
 
@@ -809,11 +897,14 @@ public final class Matter {
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
         double now = around.now(partial);
         // a joiner's events come over many ticks: one that should have given its matter before the unseen past has got to begins that past again
-        if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
+        if (past && !stalled && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
             LOG.info("[matter] the past of a cloud begins again at {} s of it: an older event has come", Math.round((engine.end() - pastFrom) * 10) / 10.); afresh();
         }
         // one that never catches up is let go: the events give what is left of them, as one met late does
-        double spent = now - pastSince, gained = engine == null ? 0 : engine.end() - pastFrom; boolean gone = past && engine != null && !EXACT && hopeless(spent, gained);
+        double spent = now - pastSince, gained = engine == null ? 0 : engine.end() - pastFrom; boolean gone = past && engine != null && !EXACT && !stalled && hopeless(spent, gained);
+        // what hung in the air before a stall stays, whatever comes of catching up: nothing would give it again. A new burst does not wait for it either
+        if (stalled && engine != null && (hopeless(spent, gained) || events.stream().anyMatch(s -> !s.steady && Double.isNaN(s.given) && s.age(now, now) >= 0 && s.age(now, now) < now - pastSince))) { past = stalled = false; start = lets(start, now - engine.end(), taken); }
+        if (gone && around.watched()) around.told("past let go", gained, spent, "s of it, in s");
         if (gone) { LOG.warn("[matter] the past of a cloud is let go: {} s of it in {} s", Math.round(gained), Math.round(spent)); past = false; afresh(); }
         // a joiner's events come before the ground round it does, and the last of them after the first
         if (engine == null && !gone && (around.waits() || events.stream().anyMatch(s -> s.age(now, now) > 1) && !loaded(level, eye))) { if (waited == 0) waited = now; if (now - waited < PATIENCE) return; }
@@ -824,10 +915,11 @@ public final class Matter {
         if (engine == null && !EXACT && around.live()) {
             if (!pass.ready()) { pass.prepare(); return; }
             if (MatterWarm.waits(level, around)) return;
-            ClientGas.datum(events.getLast().ground);       // the rehearsal's reader of blocks took it with it
-        } else if (engine == null) { MatterWarm.stop(); ClientGas.datum(events.getLast().ground); }
+        } else if (engine == null) MatterWarm.stop();
         // never while an event waits for its first matter (a fall, a delay): it would wait for ever
-        if (engine == null || idle) {
+        rested = engine == null || idle;
+        if (rested) {
+            stalled = false;
             if (engine != null && bricks != asked()) { room(); engine.close(); engine = null; anew(); }
             boolean moved = !placed && (originX != origin(eye.x) || originZ != origin(eye.z)); if (moved) { originX = origin(eye.x); originZ = origin(eye.z); }
             if (moved && engine != null) { engine.clear(); near = List.of(); }
@@ -843,24 +935,33 @@ public final class Matter {
             if (engine == null) { blocks = new GameBlocks(EXACT); if (room == 0 || bricks != asked()) room(); engine = new MatterEngine(room, blocks); engine.wait = EXACT; idle = true; if (begun.made(!EXACT && around.live())) { past = false; return; } }
             else if (begun.waits()) return;
             double first = now;
-            long seed = 0; for (Event s : events) { double born = now - s.age(now, now); if (born <= first) { first = born; seed = s.seed; } }
+            long seed = 0; for (Event s : events) { double born = now - s.age(now, now) + s.cleared(now); if (born <= first) { first = born; seed = s.seed; } }
             if (gone) first = now;
             // a past begun again keeps what it has learned of the card
-            if (!past) { rough = false; steps = 1; pass.cost().last = 0; pastFirst = now; }
+            if (!past) { rough = open = false; steps = 1; pass.cost().last = 0; pastFirst = now; }
             start = Math.max(first, now - PAST) - engine.end(); past = now - first > 1; caught = false; engine.picture.rest(engine.end());
             pastSince = now; pastFrom = engine.end(); spent = gained = 0;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
         long opened = System.nanoTime(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
-        // a joiner's past runs unseen, a few steps a frame; a stall of the game is let go instead
+        // the clock was put forward: what hung in the air is as old as the clock says, by the same steps as a joiner's past, in sight
+        if (!past && !EXACT && around.live() && !rested && engine.bricksInUse() > 0 && now - lastNow > STALL) {
+            if (around.watched()) around.told("runs after", now - lastNow, engine.bricksInUse(), "s the clock went on without a frame, bricks held"); past = open = stalled = true; rough = caught = false; steps = 1; pass.cost().last = 0; start = Math.max(start, now - PAST - engine.end()); pastSince = pastFirst = now; pastFrom = engine.end(); spent = gained = 0;
+        }
+        stalled &= past;
+        // a joiner's past runs unseen, a few steps a frame
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
+        boolean was = open; open = past && (open || opens(now - pastFirst, events.stream().anyMatch(s -> s.stands != null && !Double.isNaN(s.given) && !s.stands.getAsBoolean())));
+        if (open && !was) LOG.info("[matter] the past of a cloud is shown as it goes: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round((now - pastFirst) * 10) / 10.);
+        float seen = shown;
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
-        if (past && caught) { past = false; if (atOnce(now - pastFirst)) shown = 1; }
-        if (!past && !EXACT && letGo(now - start - engine.end(), pace, pass.cost().alone)) start = now - engine.end() - 2 * taken;      // as far as the picture went on without a new solution ({@link #show}), or it would jump back
-        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
+        if (past && caught) { past = false; if (!open && atOnce(now - pastFirst) && events.stream().noneMatch(s -> s.stands != null && s.stands.getAsBoolean())) shown = 1; }
+        if (!past && !EXACT && letGo(now - start - engine.end(), now - lastNow, pace, pass.cost().alone, events.stream().anyMatch(s -> !s.steady && early(s.age(now, now), false, 0)))) start = lets(start, now - engine.end(), taken);      // never back; as far as the picture went on without a new solution ({@link #show}), or it would jump back
+        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); pass.cost().asides = engine.asides(); pass.cost().spare = engine.spare(); engine.dear = (float) pass.cost().aside; steps = steps(steps, pass.cost().last); int most = past ? steps : MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime(); boolean slow = !EXACT && !past && pass.cost().last > SLOW;
+        if (past && open) shown = Math.min(1, seen + (float) frame);
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         pace += (Math.min(frame, .25) - pace) * .1; boolean single = !EXACT && !past && pace < STEP; double lead = Pairs.lead(single, pace, taken), late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
@@ -871,10 +972,13 @@ public final class Matter {
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             engine.law.finest = coarse ? 2 : 0; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
-            step = coarse || !past && !EXACT && behind > LAG || events.stream().noneMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z)))) ? 2 * STEP : STEP;
+            boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
+            step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
+            // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
+            if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && (past ? stalled && coarse : single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + STEP - t, single ? SHARED : LONGEST_STEP), engine.carries());
             if (k > 0 && (slow || !EXACT && System.nanoTime() - began > FULL * 1e6)) break;
             if (!EXACT && k >= most || !Pairs.begins(now, t, lead) || whole && !Pairs.another(made, left(opened), engine.prepared()) || eases && !Pairs.affords(credit, frame, step)) break;
             credit = Math.max(credit - step, -STEP);
@@ -892,31 +996,31 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
-                    if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
-                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && met >= wave.end()) { wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
+                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
-                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
+                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), from(s, age, t), (float) (s.at.z - originZ), 0, s.seed);
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
                 double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
-                    if (r != null) of.add(r);
+                    if (r != null) of.add(s.aside ? r.giving() : r);
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, covered(s, age, t) == null ? s.walls : Math.max(s.walls, MatterBlocks.INSIDE), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
             MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
-            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
+            if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
         taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");

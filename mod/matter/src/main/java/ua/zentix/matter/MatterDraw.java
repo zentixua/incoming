@@ -101,7 +101,7 @@ final class MatterDraw {
             in.last = time; in.lastShown = shown;
             float[] before = wasEye == null ? null : in.was.translate((float) (eye.x - wasEye.x), (float) (eye.y - wasEye.y), (float) (eye.z - wasEye.z)).get(new float[16]);
             MatterPicture.View view = new MatterPicture.View((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ), rays.get(new float[16]), before, a.angle(b),
-                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), in.outside, f.fog(), moved, in.frame++ & 1023);
+                    new float[]{light[0] * 1.6f, light[1] * 1.6f, light[2] * 1.6f}, sky.sky(), new float[]{.62f, .5f, .37f}, sky.air(), sky.haze(), sky.round(), in.outside, f.fog(), moved, in.frame++ & 1023);
             int world = f.shine() == null ? f.distance() : f.shine().behind();
             e.picture.draw(view, new MatterPicture.Behind(world, f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shine()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
@@ -161,8 +161,8 @@ final class MatterDraw {
         long now = System.nanoTime();
         if (now - second < every(matter.youngest(), matter.around.tells()) * 1e9 || !(Math.max(e.totals[0] + e.totals[1] + e.totals[2], e.given) > 1)) return;
         second = now; if (sight == null) sight = new MatterSight();
-        sight.ask(e, v, f.shine() == null ? f.distance() : f.shine().behind(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f works=%s ms",
+        sight.ask(e, v, f.shine() == null ? f.distance() : f.shine().behind(), screen, String.format(Locale.ROOT, "[matter] t=%.2f bricks=%d %s matter=%.0f/%.0f/%.0f soot given=%.0f dust given=%.0f raised=%.0f top=%.0f divergence=%.2f speed=%.0f bounded=%d broken=%d wind=%.1f/%.1f gpu=%.1f ms cells=%.2f tight=%.2f aside=%s read=%.2f s ago refused=%d full=%d eye=%.0f/%.0f/%.0f held=%d MB behind=%.2f works=%s ms",
                 e.time(), e.bricksInUse(), Arrays.toString(e.bricksByLevel()), e.totals[0], e.totals[1], e.totals[2], e.givenThen, e.dustThen, e.raised, e.top, e.worstDivergence, e.topSpeed, e.bounded, e.broken, e.law.windX, e.law.windZ,
-                cost().last, cost().coarser, e.tight(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind, e.costs));
+                cost().last, cost().coarser, e.tight(), e.giving(), e.time() - e.read, e.grid.refused, e.grid.full(), v.eyeX(), v.eyeY(), v.eyeZ(), MatterGl.held() >> 20, matter.behind, e.costs));
     }
 }

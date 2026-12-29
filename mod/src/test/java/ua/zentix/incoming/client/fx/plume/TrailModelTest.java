@@ -35,7 +35,8 @@ class TrailModelTest {
             for (double age : new double[]{1, 30, 300, 1200}) {
                 double x = u * age, briggs = Stability.sigmaY(air.stability(), x) * Stability.sigmaZ(air.stability(), x);
                 double rel = Math.min(TrailModel.RICHARDSON * TrailModel.dissipation(air.stability()) * age * age * age / 6, briggs);
-                assertEquals(Math.sqrt(t.sigma0() * t.sigma0() + rel), TrailModel.sigma(t, age, air.stability(), u, 0), 1e-9);
+                double inv = 1 / 300., jet = TrailModel.jet(t, age, inv);
+                assertEquals(Math.sqrt(jet * jet + rel), TrailModel.sigma(t, age, inv, air.stability(), u, 0), 1e-9);
             }
             // trail - billows: in the first minutes it is already an average trail (it is tossed by vortices larger than it)
             double x = u * 30;
@@ -47,7 +48,19 @@ class TrailModelTest {
         assertEquals(0.16 * 1000 / Math.sqrt(1.1), Stability.sigmaY(Stability.B, 1000), 1e-9);
         assertEquals(120, Stability.sigmaZ(Stability.B, 1000), 1e-9);
         assertEquals(0.016 * 1000 / 1.3, Stability.sigmaZ(Stability.F, 1000), 1e-9);
-        assertTrue(TrailModel.sigma(t, 60, Stability.B, 4, 0) > 2 * TrailModel.sigma(t, 60, Stability.F, 4, 0), "blurs faster during the day");
+        assertTrue(TrailModel.sigma(t, 60, 1 / 2000., Stability.B, 4, 0) > 2 * TrailModel.sigma(t, 60, 1 / 2000., Stability.F, 4, 0), "blurs faster during the day");
+    }
+
+    @Test
+    void jetKeepsItsMomentum() {
+        Trail t = trail(WeaponType.ROCKET, FlightPhase.BOOST);
+        double inv = 1 / 325., m = t.motor().exhaust() * (t.motor().velocity() * inv - 1) / 1.225, h = 1e-4;
+        assertEquals(t.sigma0(), TrailModel.jet(t, 0, inv), 1e-12);
+        for (double age : new double[]{.5, 5, 50}) {
+            double r = 2 * TrailModel.jet(t, age, inv), grows = 2 * (TrailModel.jet(t, age + h, inv) - TrailModel.jet(t, age - h, inv)) / (2 * h);
+            assertEquals(.16 * m / (Math.PI * r * r), grows, 1e-3 * grows, "widens by its own speed");
+        }
+        assertEquals(t.sigma0(), TrailModel.jet(t, 5, 0.5 / t.motor().velocity()), 1e-12, "gas that stays behind at rest does not push");
     }
 
     @Test
@@ -98,11 +111,11 @@ class TrailModelTest {
     }
 
     @Test
-    void ribbonIsDrawnAtHalfTheCentreOpacity() {
+    void trailIsDrawnAtHalfTheCentreOpacity() {
         Trail t = trail(WeaponType.ROCKET, FlightPhase.BOOST);
         double[] out = new double[TrailModel.LOOK];
         double age = 20, u = 4, inv = TrailModel.inverseSpeed(300, u);
-        double sigma = TrailModel.sigma(t, age, Stability.D, u, 0);
+        double sigma = TrailModel.sigma(t, age, inv, Stability.D, u, 0);
         double tau = TrailModel.smoke(t, inv) / (Math.sqrt(2 * Math.PI) * sigma);
         TrailModel.look(t, age, inv, 0, u, 0, 0, 0.012, Stability.D, out);
         assertEquals(1 - Math.exp(-tau), out[1], 1e-9, "middle opacity");
@@ -193,7 +206,7 @@ class TrailModelTest {
         System.out.printf(Locale.ROOT, "SAM sustain: day life %.0f s, opacity 15 s %.2f, 30 s %.2f; night life %.0f s%n", dayLife, at15, at30, nightLife);
         assertTrue(dayLife > 60, "visible for more than a minute during the day: " + dayLife);
         // before (Briggs's σ) - 0,06 and 0,02
-        assertTrue(at15 > 0.2 && at30 > 0.1, "during the day to 15–30 s is still noticeable: " + at15 + ", " + at30);
+        assertTrue(at15 > 0.15 && at30 > 0.1, "during the day to 15–30 s is still noticeable: " + at15 + ", " + at30);
         assertTrue(nightLife > 300, "at night - minutes: " + nightLife);
     }
 

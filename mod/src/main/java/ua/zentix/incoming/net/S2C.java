@@ -1047,6 +1047,27 @@ public final class S2C {
     }
 
     /**
+     * Mobs that saw a detonation's ball, each with the tick of its flinch since the flash; the rest of it follows from the mob's
+     * own number ({@code nuclear.fright.Fright}).
+     *
+     * @param id random: a replay's snapshot keeps the last packet of a type per such id (replay.md)
+     */
+    public record MobFright(UUID id, int detonation, List<One> mobs) implements CustomPacketPayload {
+        public record One(int entity, int start) {
+            static final StreamCodec<ByteBuf, One> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, One::entity, ByteBufCodecs.VAR_INT, One::start, One::new);
+        }
+
+        public static final Type<MobFright> TYPE = new Type<>(Incoming.id("mob_fright"));
+        public static final StreamCodec<ByteBuf, MobFright> CODEC = StreamCodec.composite(net.minecraft.core.UUIDUtil.STREAM_CODEC, MobFright::id,
+                ByteBufCodecs.VAR_INT, MobFright::detonation, One.CODEC.apply(ByteBufCodecs.list()), MobFright::mobs, MobFright::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * World entry/dimension change: active detonations and flying ICBMs in this dimension. Listed detonations use 3.1.0
      * fields ({@link Detonation#STREAM_CODEC}); additional data (wall speed {@link Detonation#wave}, time
      * of day {@link Detonation#dayTime}, fires {@link Detonation#fires}, black rain {@link Detonation#rain}, after a map
@@ -1286,6 +1307,27 @@ public final class S2C {
         public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** Of the chunks asked for ({@link C2S.ChunksAsked}) those of which nothing is on its way: they stand as the client heard last. Of the others it says nothing, they come themselves. */
+    public record ChunksStand(long[] chunks) implements CustomPacketPayload {
+        private static final int MAX = C2S.ChunksAsked.MAX;
+        public static final Type<ChunksStand> TYPE = new Type<>(Incoming.id("chunks_stand"));
+        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodec.of(
+                (buf, v) -> {
+                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
+                    for (long c : v.chunks) buf.writeLong(c);
+                },
+                buf -> {
+                    int n = ByteBufCodecs.VAR_INT.decode(buf);
+                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("chunks_stand: " + n + " chunks");
+                    long[] c = new long[n];
+                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
+                    return new ChunksStand(c);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** Marks the whole chunks sent to the player up to here ({@link ChunkLine}); the client answers {@link C2S.ChunksReceived} at once. */
     public record ChunksSent(int id) implements CustomPacketPayload {
         public static final Type<ChunksSent> TYPE = new Type<>(Incoming.id("chunks_sent"));
@@ -1295,13 +1337,42 @@ public final class S2C {
     }
 
     /**
+     * None of the land a detonation's flash burnt where players look is still to come, and with {@code all} none they hold; said again after more has gone out.
+     * The client shows what has come together ({@code client/FlashSections}).
+     */
+    public record FlashDone(int detonation, boolean all) implements CustomPacketPayload {
+        public static final Type<FlashDone> TYPE = new Type<>(Incoming.id("flash_done"));
+        public static final StreamCodec<ByteBuf, FlashDone> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, FlashDone::detonation, ByteBufCodecs.BOOL, FlashDone::all, FlashDone::new);
+        @Override
+        public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    /**
      * A chunk as the wave of a strike will leave it, with light ({@code compat/LodSections}), before the wave is there: the client builds its picture ahead.
      *
      * @param of    whose wave
      * @param ticks until the wave; -1: the strike is still in flight
-     * @param far   the player does not hold the chunk: it is for their far picture
+     * @param far    the player does not hold the chunk: it is for their far picture
+     * @param coming what else the player is to get
      */
-    public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections) implements CustomPacketPayload {
+    public record RuinAhead(Of of, int ticks, boolean far, net.minecraft.resources.ResourceLocation dimension, int x, int z, byte[] sections, Coming coming) implements CustomPacketPayload {
+        public RuinAhead with(Coming coming) {
+            return new RuinAhead(of, ticks, far, dimension, x, z, sections, coming);
+        }
+
+        /**
+         * How much falls, for the client to share its room for pieces out: only a hint, nothing breaks without it.
+         *
+         * @param high blocks of height this chunk loses, and one more; 0: not told
+         * @param rest the same of all chunks still to be sent for this burst, added up by their distance from the eye ({@code destruction/api/Distances}); empty: not told
+         */
+        public record Coming(int high, List<Integer> rest) {
+            public static final Coming NONE = new Coming(0, List.of());
+            private static final int MOST = 64;
+            public static final StreamCodec<ByteBuf, Coming> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Coming::high, ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MOST)), Coming::rest, Coming::new);
+        }
+
         /**
          * The burst, told with every chunk: most players get no {@link NukeWarning} of it, and it is no secret to one who gets its ruins.
          *
@@ -1320,10 +1391,12 @@ public final class S2C {
         }
 
         public static final Type<RuinAhead> TYPE = new Type<>(Incoming.id("ruin_ahead"));
-        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = NeoForgeStreamCodecs.composite(
+        private static final StreamCodec<ByteBuf, RuinAhead> CHUNK = NeoForgeStreamCodecs.composite(
                 Of.CODEC, RuinAhead::of, ByteBufCodecs.VAR_INT, RuinAhead::ticks, ByteBufCodecs.BOOL, RuinAhead::far,
                 net.minecraft.resources.ResourceLocation.STREAM_CODEC, RuinAhead::dimension, ByteBufCodecs.VAR_INT, RuinAhead::x,
-                ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections, RuinAhead::new);
+                ByteBufCodecs.VAR_INT, RuinAhead::z, StreamCodecs.deflated(VoxyChunk.MAX_BYTES), RuinAhead::sections,
+                (of, ticks, far, dimension, x, z, sections) -> new RuinAhead(of, ticks, far, dimension, x, z, sections, Coming.NONE));
+        public static final StreamCodec<ByteBuf, RuinAhead> CODEC = StreamCodec.composite(CHUNK, p -> p, StreamCodecs.trailing(Coming.CODEC, Coming.NONE), RuinAhead::coming, RuinAhead::with);
 
         public int strike() {
             return of.strike;

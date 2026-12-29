@@ -1,7 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
 /**
- * One conventional air front at a body, in SI units, independent of Minecraft. The incident field is shared by
+ * One air front at a body, conventional or nuclear ({@code Detonation.shock}), in SI units, independent of Minecraft. The incident field is shared by
  * hearing, head motion and local litter; a wall reflection is an additional load, never a second free-air wind.
  *
  * @param arrivalSeconds time since detonation, s (ChemicalFront, including fractional game ticks)
@@ -27,6 +27,11 @@ public record ShockAtBody(double arrivalSeconds, double pressurePa, double posit
     public ShockAtBody withBackingWall(boolean backed) {
         return new ShockAtBody(arrivalSeconds, pressurePa, positiveSeconds, impulsePaSeconds, dynamicPressurePa,
                 windMetresPerSecond, backed ? 1000 * BlastInjury.reflectedKpa(pressurePa / 1000) : 0);
+    }
+
+    /** The same front a few metres nearer or farther: its arrival changes, hardly its force. */
+    public ShockAtBody arriving(double seconds) {
+        return new ShockAtBody(seconds, pressurePa, positiveSeconds, impulsePaSeconds, dynamicPressurePa, windMetresPerSecond, reflectedPressurePa);
     }
 
     /** Whether the front has reached this body at elapsed seconds since detonation. */

@@ -43,7 +43,10 @@ import ua.zentix.base.api.sound.Exposure;
  * {@link #ringing} below game sound: 20 dB under it at most, otherwise heard only in quiet, as any louder world sound
  * masks it. Presentation, not physical: it lasts only the acute phase after a close blast, fading by
  * {@link #RING_FADE_S} seconds per neper ({@link #ringingAfter}); real transient tinnitus lasts minutes to hours, which a
- * steady tone in the player's headphones turns into a torment, not a cue. The muffling keeps the full recovery.</li>
+ * steady tone in the player's headphones turns into a torment, not a cue. It rises a second or two after the blast, out of the
+ * dullness, and is played up to that ceiling from 5 psi on ({@link #ringPlayed}).</li>
+ * <li>What the player hears of the shift: a blocked ear for the first half a minute, then a mild dullness for as long as the
+ * shift lasts ({@link BlockedEar}, presentation).</li>
  * </ul>
  */
 public final class HearingModel {
@@ -76,6 +79,10 @@ public final class HearingModel {
      * ring is gone in about half a minute, a Shahed's at 30 blocks in a few seconds.
      */
     public static final double RING_FADE_S = 10;
+    /** presentation: the ring rises out of the dullness between these seconds after the blast, not with its bang. */
+    static final double RING_FROM_S = 0.6, RING_FULL_S = 2.8;
+    /** Loudest the ring is played, dB to game sound: where the law of {@link #ringing} is capped. */
+    static final double RING_TOP_DB = -20;
     /**
      * Ringing below this amplitude ratio to game sound is not played (est.): 10 dB under a quiet rural night
      * ({@link Exposure#QUIET_NIGHT_A}), so −50 dB under game sound at {@link #LEVEL}; any game background masks a tone that faint.
@@ -163,12 +170,34 @@ public final class HearingModel {
     }
 
     /**
+     * The ring as played: rings exactly where {@link #ringing} does, but reaches its ceiling at the trauma threshold already.
+     * presentation: by the law it stood 40 dB under game sound there, 70 dB under full scale, and nobody heard it; now the world
+     * round it is dulled for these seconds ({@link BlockedEar}), and a tone at the ceiling is still under a quiet day's ambience.
+     */
+    public static double ringPlayed(double shift) {
+        double law = ringing(shift);
+        if (law < RING_QUIET) return 0;
+        double quiet = 20 * Math.log10(RING_QUIET);
+        // where the law starts to ring: 100 * 15 / (100 - s) = 70 + quiet
+        double from = DISCOMFORT - DISCOMFORT * TINNITUS_SL / (LEVEL + quiet);
+        double db = Math.min(RING_TOP_DB, quiet + (RING_TOP_DB - quiet) * (shift - from) / (TRAUMA_SHIFT - from));
+        return Math.max(law, Math.pow(10, db / 20));
+    }
+
+    /**
      * Ringing {@code seconds} seconds (client ticks / 20) after the last close blast with shift {@code shift} dB, amplitude ratio to game
-     * sound ({@link #ringing} fading by {@link #RING_FADE_S}); 0 once below {@link #RING_QUIET}.
+     * sound ({@link #ringPlayed} rising over {@link #RING_FULL_S} s and fading by {@link #RING_FADE_S}); 0 before it starts and once below {@link #RING_QUIET}.
      */
     public static double ringingAfter(double shift, double seconds) {
-        double r = ringing(shift) * Math.exp(-Math.max(0, seconds) / RING_FADE_S);
-        return r < RING_QUIET ? 0 : r;
+        return ringingAfter(shift, seconds, seconds);
+    }
+
+    /** As above for an ear that began to ring {@code risen} seconds ago, before this blast. */
+    private static double ringingAfter(double shift, double seconds, double risen) {
+        double r = ringPlayed(shift) * Math.exp(-Math.max(0, seconds) / RING_FADE_S);
+        if (r < RING_QUIET) return 0;
+        double up = Math.max(0, Math.min(1, (risen - RING_FROM_S) / (RING_FULL_S - RING_FROM_S)));
+        return r * up * up * (3 - 2 * up);
     }
 
     /** Whether a blast that alone gives shift {@code shift} dB is close enough to make the ears ring. */
@@ -183,16 +212,21 @@ public final class HearingModel {
      */
     public static final class Ring {
         private long ticks = -1;
+        /** Ticks since it began to rise: a blast into a ringing ear renews the ring without a gap in it. */
+        private long risen;
 
         /** A blast with audible front energy {@code exposure}, dB·s, reached the ear. */
         public void blast(double exposure) {
-            if (rings(shift(exposure))) ticks = 0;
+            if (!rings(shift(exposure))) return;
+            if (ticks < 0) risen = 0;
+            ticks = 0;
         }
 
         /** One client tick with the ear's current shift {@code shift} dB: the ringing now ({@link #ringingAfter}). */
         public double tick(double shift) {
-            double r = ticks < 0 ? 0 : ringingAfter(shift, ticks++ / 20.0);
-            if (r <= 0) ticks = -1;
+            if (ticks < 0) return 0;
+            double up = risen++ / 20.0, r = ringingAfter(shift, ticks++ / 20.0, up);
+            if (r <= 0 && up > RING_FROM_S) ticks = -1;
             return r;
         }
 

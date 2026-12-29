@@ -3,9 +3,9 @@
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:nuke.glsl>
 
-// Fireballs and Wilson clouds of the frame (client/fx/layer/NukePass): light in display values and transmittance of all of them before the world, for the
+// Fireballs of the frame (client/fx/layer/NukePass): light in display values and transmittance of all of them before the world, for the
 // frame, the matter engine and the layer's quads. A ball is an opaque black body with its baked surface (NukeBallSurface); as it rolls up it gives way to the
-// matter engine's cloud. A shell is mist behind the front: sky, sun and ball light it.
+// matter engine's cloud. The mist round it: fx_rings.
 
 uniform sampler2D Sampler0;
 uniform sampler3D PallBall;
@@ -13,7 +13,6 @@ uniform mat4 InvViewProj;
 uniform vec3 PallForward;
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
-uniform mat4 NukeShell;
 // light of the ball's mean surface, a noon white wall 1, and its temperature, K
 uniform mat4 NukeGlow;
 // exposure of the frame and of a glowing body in it (NukeLight)
@@ -21,9 +20,6 @@ uniform vec2 NukeExposure;
 uniform vec4 PallAir;
 uniform vec3 PallAirSky;
 uniform vec4 PallAirFog;
-uniform vec3 PallSun;
-uniform vec3 PallSunLight;
-uniform vec3 PallSkyLight;
 
 out vec4 fragColor;
 
@@ -126,25 +122,6 @@ vec4 ballSeen(int i, vec3 dir, float end, float pixel, vec2 boil, float mine) {
     return vec4(display3(seen + pallLinear3(airLight(dir)) * (1.0 - air) * (1.0 - seen)) * a, 1.0 - a);
 }
 
-vec4 shellSeen(int i, vec3 dir, float t, float tau) {
-    if (tau <= 1e-4) return vec4(0.0, 0.0, 0.0, 1.0);
-    vec3 q = dir * t, to = vec3(NukeAt[i].x, NukeShell[i].x, NukeAt[i].z) - q;
-    to /= max(length(to), 1e-3);
-    // the air is damp in layers: the mist is denser here and thinner there. No clear gaps: along its rim they stood out as spikes
-    tau *= 0.3 + 1.4 * nukeNoise(to * vec3(4.0, 10.0, 4.0) + 5.0);
-    float radius = NukeAt[i].w;
-    vec3 l = 0.5 * PallSkyLight + PallSunLight * (0.25 * hg(PALL_MIST_G, dot(dir, PallSun)));
-    if (radius > 0.0) {
-        vec3 ball = NukeAt[i].xyz - q;
-        float d = max(length(ball), 1e-3), s = min(radius / d, 1.0);
-        // no brighter than the ball itself on the frame: at its hundreds of whites the shell and the ball would be one white disk
-        vec3 cap = min(NukeGlow[i].rgb * NukeExposure.x, nukeBallCap(NukeGlow[i].rgb * NukeExposure.y, NukeExposure.y)) * nukeBallShare(radius, d);
-        l += cap * (0.25 * hgDisc(PALL_MIST_G, dot(dir, ball / d), sqrt(1.0 - s * s)));
-    }
-    float tr = exp(-tau), air = pallAir(PallAir, t, dir.y), cover = 1.0 - tr;
-    return vec4(pallShown(PALL_MIST_W * l * (cover * air), cover * air) + airLight(dir) * (cover * (1.0 - air)), tr);
-}
-
 void main() {
     ivec2 size = textureSize(Sampler0, 0), full = ivec2(gl_FragCoord.xy);
     vec2 ndc = (vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0;
@@ -155,17 +132,8 @@ void main() {
     vec4 seen = vec4(0.0, 0.0, 0.0, 1.0);
     int nearest;
     vec2 boil = ballBoiling(dir, nearest);
-    // the farthest detonation first; the ball stands inside its shell
-    vec4 clear = vec4(0.0, 0.0, 0.0, 1.0);
-    for (int i = 0; i < 4; i++) {
-        vec4 hit = nukeShell(NukeAt[i], NukeLook[i], NukeShell[i], dir, end);
-        seen = over(shellSeen(i, dir, hit.z, hit.w), seen);
-        // the torn edge of the nearest tears no hole in the balls behind it
-        vec4 ball = ballSeen(i, dir, end, pixel, boil, float(i == nearest));
-        // a ball thousands of whites bright blinds through the mist before it too: laid over the finished picture the shell greyed it
-        float blinding = 1.0 - 1.0 / nukeBallBlinds(dot(NukeGlow[i].rgb, PALL_LUMA));
-        seen = over(over(mix(shellSeen(i, dir, hit.x, hit.y), clear, (1.0 - ball.a) * blinding), ball), seen);
-    }
+    // the farthest detonation first; the torn edge of the nearest tears no hole in the balls behind it
+    for (int i = 0; i < 4; i++) seen = over(ballSeen(i, dir, end, pixel, boil, float(i == nearest)), seen);
     if (!pallValid(seen)) seen = vec4(0.0, 0.0, 0.0, 1.0);
     fragColor = seen;
 }

@@ -9,11 +9,13 @@ import net.neoforged.bus.api.Event;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.StrikeOrderEvent;
 import ua.zentix.incoming.api.StrikeRoundEvent;
 import ua.zentix.incoming.registry.ModAttachments;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -132,13 +134,21 @@ public final class Orders {
         return ADMITTING;
     }
 
+    /** Enough of the id of an order or a round to know its lines in a recording ({@link Trace}). */
+    public static String brief(UUID id) {
+        return id.toString().substring(0, 8);
+    }
+
     /** Round {@code r} left at {@code origin} toward {@code target}. */
     public static void released(ServerLevel level, RoundRef r, WeaponType weapon, @Nullable UUID owner, Vec3 origin, Vec3 target) {
+        if (Trace.on()) Trace.write("strike.launched", origin, origin.distanceTo(target), 0, "m to its target: %s, order %s round %s", weapon.getSerializedName(), brief(r.order()), brief(r.round()));
         queue(level, new StrikeRoundEvent.Released(level.dimension(), r, weapon.getSerializedName(), owner, origin, target));
     }
 
     /** Round {@code r} is over. Callers end each round once: its carrier forgets it in the same step. */
     public static void ended(ServerLevel level, RoundRef r, WeaponType weapon, @Nullable UUID owner, RoundEnd end) {
+        if (Trace.on()) Trace.write("strike." + end.outcome().name().toLowerCase(Locale.ROOT), end.position(), end.chargeKg(), 0, "kg: %s, order %s round %s%s", weapon.getSerializedName(), brief(r.order()), brief(r.round()),
+                end.interceptor() == null ? "" : ", by the SAM at " + end.interceptor().toShortString());
         queue(level, new StrikeRoundEvent.Ended(level.dimension(), r, weapon.getSerializedName(), owner, end));
     }
 

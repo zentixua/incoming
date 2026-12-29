@@ -69,7 +69,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /** Texture slot on the sheet (sheet fractions). */
     public record Sprite(float u0, float v0, float u1, float v1) {
-        /** Vertical midpoint (ribbon — halo middle row). */
+        /** Vertical midpoint (a jet's strip: the halo's middle row). */
         public float vMid() {
             return (v0 + v1) * 0.5f;
         }
@@ -315,7 +315,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private static final Sprite WHITE = new Sprite((DISC.u0 + DISC.u1) / 2 - 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 - 1f / HEIGHT,
             (DISC.u0 + DISC.u1) / 2 + 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 + 1f / HEIGHT);
 
-    /** Gaussian halo without a core (glare, veil, glow; ribbon — trail). */
+    /** Gaussian halo without a core (glare, veil, glow; its middle row: a jet's strip). */
     public static Sprite glow() {
         return GLOW;
     }
@@ -386,7 +386,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     /**
-     * Means over sheet slot (u0, v0)–(u1, v1) ({@link #emissionTable}): 4-pixel cells, at least one (ribbon row —
+     * Means over sheet slot (u0, v0)–(u1, v1) ({@link #emissionTable}): 4-pixel cells, at least one (a strip's row —
      * cell around it); out receives {@value #MEANS} numbers per slot pixel. Sheet not loaded yet — false.
      */
     public static boolean means(float u0, float v0, float u1, float v1, float[] out) {

@@ -16,13 +16,14 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
 `client-sound.md`.
 
 ## Loudness lives in the files
-- Minecraft cannot play louder than the file (volume ≤ 1). A file quieter than computed clips the law below the ceiling:
+- The game plays no louder than the file (volume ≤ 1), ours over it by `Loudness.LIFT` at most (`Loud`). A file quieter than computed clips the law below the ceiling:
   with all files at reference, missile ignition within ~45 m and booster roar within ~20 m sounded identical
   (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`).
-- Explosion perspectives use EBU R128 with peak headroom like vanilla TNT (≈ 10 dB peak to loudness), never crushed by a
-  soft limiter (5–8 dB headroom sounds like an old game). Explosions and one-shots played on front arrival are
+- Explosion perspectives use EBU R128 with peak headroom like vanilla TNT (≈ 10 dB peak to loudness, `dense`), never crushed by a
+  soft limiter (5–8 dB headroom sounds like an old game). The low hit is in the near one and limited with it: as two sounds their peaks met, 3–5 dB of loudness lost.
+  Limiting lifts the roll beside the hit: a recording of many charges sinks once more after it (`roll`). Explosions and one-shots played on front arrival are
   `"preload": true` (else first use decodes at start), impact from the first sample.
-- Motor loops and starts: EBU R128 at the ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
+- Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
   louder than explosions.
 - Loops are steady stationary-engine recordings, not flybys (Doppler shifts and jumps back every loop; stitched short
@@ -73,7 +74,8 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   take in that section; a new take must pass `SoundAssetsTest` (`bomb.drill` measured −14.3 LUFS circular in a fresh
   take against −13.5 ± 0.5).
 - Without Freesound (cloud): `uv run tools/build_sounds.py --alone <sections>` builds only those sections, keeping other
-  `sounds.json` events and credits; sections using recordings cannot be built this way.
+  `sounds.json` events and credits; a section
+  may use recordings already in SOUND-CREDITS.md (previews download without a login).
 
 ## Measuring takes
 - Minecraft → OpenAL Soft → the WAV plays a mono file into stereo ~4 dB below file loudness, for every sound:

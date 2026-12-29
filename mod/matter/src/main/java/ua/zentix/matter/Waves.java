@@ -32,6 +32,8 @@ final class Waves {
         final Front law; final float x, z, outer, cell, uneven;
         /** Its age is {@code age} at engine time {@code since} and goes on {@code rate} s a second. */
         double age, since, rate = 1;
+        /** Height of a burst that has a roof over it, m; NaN: it has none. */
+        double from = Double.NaN;
         final long seed; final int layer, side, piece; final float[] map; final List<Piece> pieces = new ArrayList<>();
         /** Pieces read so far: they are in the front's order. */
         int read;
@@ -97,7 +99,10 @@ final class Waves {
     void close() { for (Wave w : waves) w.over = true; for (Wave w : coming) w.over = true; MatterGl.free(map, large, course); }
 
     /** A wave of a burst over ({@code x}, {@code z}), {@code age} s old at engine time {@code now}. The newest wins where too many run at once. */
-    Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) {
+    Wave add(Front law, float x, float z, double now, double age, float uneven, long seed) { return add(law, x, z, now, age, uneven, seed, Double.NaN); }
+
+    /** The same of a burst under ground or a roof, {@code under} m high; NaN: in the open, where the wind goes round what stands in its way. */
+    Wave add(Front law, float x, float z, double now, double age, float uneven, long seed, double under) {
         boolean wide = law.outer() > WIDE; int from = wide ? MOST : 0, to = wide ? MOST + FEW : MOST, layer = from;
         while (layer < to && taken[layer]) layer++;
         if (layer == to && coming.stream().anyMatch(w -> w.layer >= from && w.layer < to)) { forget(); lost = true; layer = from; while (taken[layer]) layer++; }       // what runs goes before what is to come
@@ -112,7 +117,7 @@ final class Waves {
             c[k] = (float) at(law, law.ahead(), r); c[k + 1] = (float) at(law, law.up(), r); c[k + 2] = (float) Math.max(at(law, law.top(), r), 1);
         }
         upload(course, 0, 0, NODES, 2, layer, c);
-        Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); waves.add(w); return w;
+        Wave w = new Wave(law, x, z, now, age, uneven, seed, layer, wide ? LARGE : SIDE); w.from = under; waves.add(w); return w;
     }
 
     /** One that is to come: its map is read and its bricks are asked for ({@link #ahead}), and no step knows of it; null: none of those that run gives its place for it. */
@@ -133,6 +138,19 @@ final class Waves {
 
     /** The next step asks for its own from the first. */
     void anew() { roomed = celled = 0; }
+
+    /** Tells {@code of} how far each has lifted dust by engine time {@code until}. */
+    void tell(Givers of, double until, MatterBlocks ground) {
+        for (Wave w : waves) {
+            double age = w.ageAt(until), reach = 0, top = 0; double[] r = w.law.r(), when = w.law.arrival();
+            for (int i = 0; i < r.length; i++) {
+                if (when[i] <= age) { reach = r[i]; top = Math.max(top, w.law.top()[i]); continue; }
+                if (i > 0) { reach = r[i - 1] + (r[i] - r[i - 1]) * Math.clamp((age - when[i - 1]) / (when[i] - when[i - 1]), 0, 1); top = Math.max(top, w.law.top()[i]); }
+                break;
+            }
+            of.front(w, w.x, ground.height(w.x, w.z), w.z, (float) reach, (float) top);
+        }
+    }
 
     /** Sets the pace at which the wave reaches age {@code until} over the {@code dt} s from engine time {@code from}. */
     void steer(Object wave, double from, float dt, double until) { Wave w = (Wave) wave; w.age = w.ageAt(from); w.since = from; w.rate = Math.max((until - w.age) / dt, 0); }
@@ -165,7 +183,7 @@ final class Waves {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
@@ -185,6 +203,11 @@ final class Waves {
 
     /** The ground of one cell of a wave's map: its mean height without its towers, its lowest where that is far down, the dust a square metre of it gives, and the dust of the kind that gives most of it. */
     record Patch(float height, float low, float fine, float coarse, Dust kind) {}
+
+    /** The same for the wave of a burst at height {@code from}, not NaN where it has a roof over it: ground its air does not reach gives nothing. */
+    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, float x, float z, float cell, double r) {
+        Patch g = patch(ground, law, x, z, cell, r); return Double.isNaN(from) || g.fine + g.coarse <= 0 || ground.blown(x0, from, z0, x, g.height, z) ? g : new Patch(g.height, g.low, 0, 0, g.kind);
+    }
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
     static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) {

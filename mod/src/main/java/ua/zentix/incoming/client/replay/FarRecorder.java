@@ -1,8 +1,10 @@
 package ua.zentix.incoming.client.replay;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import me.cortex.voxy.common.voxelization.VoxelizedSection;
 import me.cortex.voxy.common.world.WorldEngine;
@@ -13,12 +15,15 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.VoxyHold;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -63,7 +68,16 @@ public final class FarRecorder {
     private final Long2IntOpenHashMap seen = new Long2IntOpenHashMap();
     private final LongOpenHashSet struck = new LongOpenHashSet();
     private List<FarPast.Change> waiting = new ArrayList<>();
+    /**
+     * The ruins of a flying missile are given to Voxy ahead of the wave and kept off the screen ({@link VoxyHold}): numbers of such changes by square, chunk and picture. They count from the
+     * tick they are let go.
+     */
+    private final Long2ObjectOpenHashMap<Map<Kept, IntArrayList>> unseen = new Long2ObjectOpenHashMap<>();
+    private final IntArrayList shown = new IntArrayList();
+    private int numbers;
     private volatile int ticks;
+
+    private record Kept(int x, int z, int picture) {}
 
     private FarRecorder(Object recorder, WorldEngine engine, ClientLevel level) {
         this.recorder = recorder;
@@ -136,6 +150,7 @@ public final class FarRecorder {
         System.arraycopy(s.section, 0, after, 0, FarPast.VOXELS);
         long key = FarPast.key(s.x, s.y, s.z), was = hash(before);
         byte[] packed = FarPast.pack(after);
+        int picture = VoxyHold.picture(s.x, s.z);
         synchronized (this) {
             if (full) return;
             if (bytes.get() > MOST) {
@@ -150,7 +165,9 @@ public final class FarRecorder {
             }
             byte[] old = last.containsKey(key) && last.get(key) == was ? null : FarPast.pack(before);
             last.put(key, hash(after));
-            waiting.add(new FarPast.Change(s.x, s.y, s.z, old, packed));
+            int number = ++numbers;
+            if (picture != 0) unseen.computeIfAbsent(VoxyHold.square(s.x, s.z), k -> new HashMap<>()).computeIfAbsent(new Kept(s.x, s.z, picture), k -> new IntArrayList()).add(number);
+            waiting.add(new FarPast.Change(s.x, s.y, s.z, old, packed, number, picture != 0));
             bytes.addAndGet(size(waiting.getLast()));
         }
     }
@@ -228,11 +245,21 @@ public final class FarRecorder {
 
     private void flush() {
         List<FarPast.Change> all;
+        IntArrayList seen;
         synchronized (this) {
             ticks++;
-            if (waiting.isEmpty() || !FlashbackReplay.writes(recorder)) return;
+            for (var squares = unseen.long2ObjectEntrySet().iterator(); squares.hasNext(); ) {
+                var square = squares.next();
+                if (VoxyHold.hidesAll(square.getLongKey())) continue;
+                square.getValue().entrySet().removeIf(e -> !VoxyHold.hides(e.getKey().x, e.getKey().z, e.getKey().picture) && shown.addAll(e.getValue()));
+                if (square.getValue().isEmpty()) squares.remove();
+            }
+            if (waiting.isEmpty() && shown.isEmpty() || !FlashbackReplay.writes(recorder)) return;
             all = waiting;
             waiting = new ArrayList<>();
+            seen = new IntArrayList(shown);
+            seen.sort(null);
+            shown.clear();
         }
         // packed on Flashback's own writing thread, in the order given here
         FlashbackReplay.record(recorder, FarPast.ACTION, () -> {
@@ -244,6 +271,7 @@ public final class FarRecorder {
                     written.addAndGet(action.length);
                     actions.add(action);
                 }
+                if (!seen.isEmpty()) actions.add(FarPast.shown(journal, seen));
                 return actions;
             } catch (RuntimeException | Error e) {
                 full = true; // names already counted as written are lost with it

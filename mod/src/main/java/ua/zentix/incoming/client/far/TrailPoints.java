@@ -8,7 +8,7 @@ import java.util.Arrays;
  * Trail points: one ring buffer for all projectiles; when full, new point overwrites oldest (oldest trails'
  * tails fade sooner — new ones remain unbroken). A point stores position, birth tick, trail look ({@link Trail}),
  * birth-time trail-law ({@code TrailModel}) values (seconds per trail metre, lifetime, ice lifetime, local wind),
- * world light, owner and previous point in same ribbon by all-time record number: link valid until that point
+ * world light, owner and previous point in same trail by all-time record number: link valid until that point
  * is overwritten or fades ({@link #holds}). Frame traverses live points once, oldest to newest, laying segment
  * from previous to each: O(points), allocation-free.
  */
@@ -38,8 +38,8 @@ final class TrailPoints {
     final double[] path = new double[CAPACITY];
     /** Point height above ground at birth, m ({@code TrailModel.wander}: vortices do not bend axis into ground); unknown ground — infinity. */
     final float[] clearance = new float[CAPACITY];
-    /** Point's place at birth from a point of its trail at most {@code FarFlightView.NEAR} m of path before it, m ({@code FarSprites.End.atX}). */
-    final float[] atX = new float[CAPACITY], atY = new float[CAPACITY], atZ = new float[CAPACITY];
+    /** Share of the point's matter the volume has ({@code FarFlightView.share}), 0…1; the trail carries the rest. */
+    final float[] engine = new float[CAPACITY];
     /**
      * Axis bends ({@code TrailModel.wander}) at the knots k and the next ({@code FarFlightView.knotAfter}), ages in ticks (x, y, z —
      * six numbers per point): the frame interpolates, each knot computed once. bendAge is k (−1 — not computed).
@@ -56,11 +56,11 @@ final class TrailPoints {
     final float[] column = new float[CAPACITY];
     /** Share of a point's products the ground took ({@code LaunchJet.groundShare}); the rest is its trail's. 0: the jet struck none. */
     final float[] ground = new float[CAPACITY];
-    /** Previous point record number in same ribbon, or {@link #NONE}. */
+    /** Previous point record number in same trail, or {@link #NONE}. */
     final long[] prev = new long[CAPACITY];
     /**
-     * Point ends ribbon ({@link #finish}): ribbon tapers there. Otherwise burnt-out engine's trail end cuts
-     * straight across, and overlapping salvo ribbon ends appear as stripes.
+     * Point ends trail ({@link #finish}): trail tapers there. Otherwise burnt-out engine's trail end cuts
+     * straight across, and overlapping salvo trail ends appear as stripes.
      */
     final boolean[] last = new boolean[CAPACITY];
     /** Next record number. */
@@ -74,7 +74,7 @@ final class TrailPoints {
     }
 
     /**
-     * New ribbon point: prev is previous point in same ribbon ({@link #NONE} — ribbon starts here); trail-law
+     * New trail point: prev is previous point in same trail ({@link #NONE} — trail starts here); trail-law
      * birth values: inverse — seconds per metre, life and ice — ticks, wind — m/s, excess — kg/m³, rise — m,
      * brunt — 1/s, stability — class.
      *
@@ -102,16 +102,17 @@ final class TrailPoints {
         column[i] = 0;
         ground[i] = 0;
         clearance[i] = Float.POSITIVE_INFINITY;
+        engine[i] = 0;
         bendAge[i] = -1;
         last[i] = false;
-        // ribbon resumed (path present again) — previous end is no longer an end
+        // trail resumed (path present again) — previous end is no longer an end
         if (holds(prev)) last[index(prev)] = false;
         next++;
         first = Math.max(first, next - CAPACITY);
         return next - 1;
     }
 
-    /** Ribbon ends at this point (engine burnt out, path ended); a following new point clears this. */
+    /** Trail ends at this point (engine burnt out, path ended); a following new point clears this. */
     void finish(long serial) {
         if (holds(serial)) last[index(serial)] = true;
     }

@@ -26,11 +26,14 @@ import java.util.ArrayDeque;
  * position after a quiet spell longer than {@link #MAX_PREDICT} restarts the rate, and the clock too where the projectile
  * stood through it (a round on its launcher: the server sends a still entity's position every 60 ticks).
  * <p>
- * What a carrier released in flight starts on the carrier's clock and passes to its own ({@link #release}).
+ * A projectile the client gets in mid-flight goes on from where it was seen ({@link #join}); what a carrier released in flight starts on the
+ * carrier's clock and passes to its own ({@link #release}).
  */
 public final class ArrivalQueue {
     static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
     static final double JUMP = 64;
+    /** Ticks behind the place it came at from which a projectile may go on ({@link #join}): one that was an entity a moment ago is drawn by that one's clock still. */
+    static final int BACK = 4;
     /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
     static final double LAG = 2;
     /**
@@ -65,11 +68,18 @@ public final class ArrivalQueue {
     private double lag = LAG;
     /** Released from a carrier: ticks behind the last received position that keep it on the carrier's clock; NaN — not released. */
     private double carried = Double.NaN;
+    /** Released from a carrier shown past the release already: ticks past it, made up in the place it is drawn at ({@link Release#late}). */
+    private double late;
     /** Released, its first position yet to come: the carrier's clock and the point of release; null — no longer. */
     @Nullable
     private ArrivalQueue carrier;
     @Nullable
     private Sample release;
+    /** Come in flight ({@link #join}), its first position yet to come: where it came; null — no longer. */
+    @Nullable
+    private Sample joined;
+    /** The carrier's last received position at the release: its server tick there. */
+    private long left;
     /** Released in a replay, whose positions are those a client drew ({@link #recorded}). */
     private boolean recorded;
     /** Client ticks counted, up to {@link #RATE_TICKS}. */
@@ -98,13 +108,31 @@ public final class ArrivalQueue {
     }
 
     /**
+     * The client gets a projectile that is already flying (from a far flight, or into its view) at {@code at}, {@code step} blocks a tick: that place is server
+     * tick 0, and the clock starts {@code ahead} ticks from it, where the projectile was drawn till now, and goes on at once by prediction.
+     * Without it the projectile stood till its second position, which comes one or two ticks later: the server first sends the place it came at once more.
+     */
+    void join(Sample at, Vec3 step, double ahead) {
+        queue.clear();
+        for (int k = BACK; k > 0; k--) queue.add(before = new Sample(at.x() - k * step.x, at.y() - k * step.y, at.z() - k * step.z, at.yRot(), at.xRot()));
+        last = at;
+        queue.add(last);
+        first = -BACK;
+        received = 1;
+        shown = Math.clamp(ahead, -BACK, MAX_DEBT);
+        joined = at;
+    }
+
+    /**
      * Released in flight by a carrier shown by {@code carrier}: takes over its clock (rate, stall), at {@code now} server ticks
-     * after the release (not above 0: it leaves as it comes, whatever the carrier's clock), and passes to its own lag by {@link Release#own}. Server tick 0 is the point of release {@code at}: the
+     * after the release (above 0 it leaves as it comes, at 0, and is drawn those ticks further on: {@link Release#late}), and passes to its own lag by {@link Release#own}. Server tick 0 is the point of release {@code at}: the
      * first position the server sends (a new entity's position unmoved, a tick after its spawn); before it the entity flew with
-     * the carrier, {@code step} blocks a tick. False: the carrier has no clock yet.
+     * the carrier, {@code step} blocks a tick. A carrier that has only just come stands till its second position, and what it released
+     * with it ({@link #next}). False: it was released too long ago or too far ahead to go by the carrier.
      */
     boolean release(Sample at, Vec3 step, ArrivalQueue carrier, double now) {
-        if (Double.isNaN(carrier.shown) || !(Math.abs(now) <= MAX_QUEUE)) return false;
+        if (!(Math.abs(now) <= MAX_QUEUE)) return false;
+        boolean come = Double.isNaN(carrier.shown);
         queue.clear();
         before = new Sample(at.x() - 2 * step.x, at.y() - 2 * step.y, at.z() - 2 * step.z, at.yRot(), at.xRot());
         last = new Sample(at.x() - step.x, at.y() - step.y, at.z() - step.z, at.yRot(), at.xRot());
@@ -112,9 +140,10 @@ public final class ArrivalQueue {
         queue.add(last);
         first = -2;
         received = 0;
-        shown = now;
+        shown = Math.min(0, now);
+        late = Math.max(0, now);
         // as far behind its own last position as the carrier is behind the carrier's, wherever each one's packets stand
-        carried = carrier.lag + (newest() - shown) - (carrier.newest() - carrier.shown);
+        carried = carrier.lag + (newest() - shown) - (come ? 0 : carrier.newest() - carrier.shown);
         rate = carrier.rate;
         pace = carrier.pace;
         ticks = carrier.ticks;
@@ -127,6 +156,7 @@ public final class ArrivalQueue {
         stalled = carrier.stalled;
         still = false;
         this.carrier = carrier;
+        left = carrier.newest();
         release = at;
         recorded = false;
         return true;
@@ -169,9 +199,25 @@ public final class ArrivalQueue {
         return Double.isNaN(carried) ? lag : carried + (lag - carried) * Release.own(t);
     }
 
+    /**
+     * Ticks a released entity at its clock {@code t} is nearer to the limit of its prediction than the clock says: it is drawn {@link #late}
+     * further on ({@link Release#offset(double)}), and its first position comes a tick after the carrier's of the same moment.
+     */
+    private double ahead(double t) {
+        return Double.isNaN(carried) || recorded ? 0 : (late - 1) * (1 - Release.own(t));
+    }
+
     /** A position packet arrived. */
     public void add(Sample s) {
         if (release != null) began(s);
+        if (joined != null) {
+            boolean again = distance(s, joined) < Release.SAME_PLACE;
+            joined = null;
+            if (again) {
+                arrived++;
+                return;
+            }
+        }
         if (last != null && distance(s, last) > JUMP) {
             queue.clear();
             carrier = null;
@@ -220,9 +266,15 @@ public final class ArrivalQueue {
         if (Double.isNaN(shown)) {
             // the first position, or the first after a jump: shown as it comes
             shown = newest;
+        } else if (release != null && carrier != null && carrier.before == null) {
+            // the carrier, with one position, stands and its clock runs: so does this one, on that clock
+            if (!Double.isNaN(carrier.shown)) shown = carrier.shown - left;
+            stalled = stall;
+            return at(0, newest);
         } else if (recorded && carrier != null) {
             // recorded in the same ticks as the carrier's: shown as far behind the last one as the carrier is, which has ticked already
-            shown = newest - (carrier.newest() - carrier.shown);
+            // (one that has gone before its first tick has no clock: the last one)
+            shown = Double.isNaN(carrier.shown) ? newest : newest - (carrier.newest() - carrier.shown);
             carried = carrier.lag;
             carrier = null;
         } else {
@@ -237,7 +289,8 @@ public final class ArrivalQueue {
             }
             // else the clock runs no more than MAX_DEBT past the last position (a slower server); a clock already past that
             // holds where it is (a hitch without a burst): never backward
-            shown = Math.min(shown, Math.max(newest + (stall ? MAX_PREDICT : MAX_DEBT), was));
+            // released, it stands where its carrier does, held back as far past the carrier's own last position
+            shown = Math.min(shown, Math.max(newest + (stall ? MAX_PREDICT : MAX_DEBT) - ahead(was), was));
         }
         stalled = stall;
         while (queue.size() > 2 && first + 1 < Math.floor(shown)) {

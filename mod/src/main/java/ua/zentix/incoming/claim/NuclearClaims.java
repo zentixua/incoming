@@ -103,6 +103,11 @@ public final class NuclearClaims extends SavedData {
                 new Vec3((ChunkPos.getX(chunk) << 4) + 8.5, y, (ChunkPos.getZ(chunk) << 4) + 8.5));
     }
 
+    /** The question made and not asked: its source is a missile, whose classes the first one loads ({@code nuclear/world/FlashRehearsal}). */
+    public static void rehearse(ServerLevel level, Detonation d, long chunk) {
+        query(level, d, chunk);
+    }
+
     public static NuclearClaims load(CompoundTag tag, HolderLookup.Provider registries) {
         NuclearClaims c = new NuclearClaims();
         CompoundTag all = tag.getCompound("denied");

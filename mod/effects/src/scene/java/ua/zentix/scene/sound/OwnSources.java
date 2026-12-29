@@ -246,6 +246,8 @@ public final class OwnSources {
             // no distance attenuation: gain is ours (like Channel.disableAttenuation)
             AL10.alSourcei(v.source, 0xD000, AL10.AL_NONE);
             AL10.alSourcef(v.source, AL10.AL_MAX_GAIN, 16);
+            // a blow of a blast is as wide as its recordings ({@link Loud}); an echo has its slope to come from
+            if (whole) SoundFilters.loud(v.source, 16, Loud.width(v.applied));
             AL10.alSourcef(v.source, AL10.AL_GAIN, v.applied);
             if (effects()) filter(v, v.heard == null ? SoundFilters.hearing(false) : v.heard[0], v.heard == null ? SoundFilters.hearingHighs(false) : v.heard[1]);
         } catch (RuntimeException | LinkageError e) {
@@ -354,7 +356,7 @@ public final class OwnSources {
      */
     private static void filter(Voice v, float deafGain, float deafHighs) {
         float gain = v.blockedGain * deafGain, highs = v.blockedHighs * Math.max(0.01f, deafHighs);
-        if (Math.abs(gain - v.filterGain) < FILTER_STEP && Math.abs(highs - v.filterHighs) < FILTER_STEP) return;
+        if (SoundFilters.same(gain, v.filterGain, FILTER_STEP) && SoundFilters.same(highs, v.filterHighs, FILTER_STEP)) return;
         v.filterGain = gain;
         v.filterHighs = highs;
         boolean on = gain < 0.999f || highs < 0.999f;

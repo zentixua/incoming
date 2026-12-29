@@ -125,6 +125,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.BooleanValue nukeRadiation;
         public final ModConfigSpec.BooleanValue nukeMobRadiation;
         public final ModConfigSpec.BooleanValue nukeBlackRain;
+        public final ModConfigSpec.BooleanValue villagersTakeCover;
         public final ModConfigSpec.IntValue nukeFlightTime;
         public final ModConfigSpec.IntValue nukeLaunchPreparation;
         public final ModConfigSpec.BooleanValue nukeFarZone;
@@ -271,6 +272,9 @@ public final class IncomingConfig {
                             "and contaminates skin and clothes until washed off with water. Off: no black rain at all.",
                             "Applies to new detonations.")
                     .translation("incoming.config.nuke_black_rain").define("black_rain", true);
+            villagersTakeCover = b.comment("Villagers and wandering traders who see a nuclear flash run to hide in the nearest house and stay there until the blast",
+                            "wave has passed and a little longer. Off: they run away from the flash.")
+                    .translation("incoming.config.villagers_take_cover").define("villagers_take_cover", true);
             nukeFlightTime = b.comment("ICBM flight from launch to detonation, ticks (about 30 minutes in reality). A non-operator strike takes at least 1800 (90 s of alarm).")
                     .translation("incoming.config.nuke_flight_time").defineInRange("flight_time", 1800, 200, 72_000);
             nukeLaunchPreparation = b.comment("ICBM preparation before lift-off, seconds for each tenfold yield above 15 kt, when the order does not set its own time.",
@@ -368,6 +372,7 @@ public final class IncomingConfig {
         public final ModConfigSpec.DoubleValue zoom;
         public final ModConfigSpec.EnumValue<EffectsQuality> effectsQuality;
         public final ModConfigSpec.EnumValue<Glow> glow;
+        public final ModConfigSpec.BooleanValue mobFlashPose, mobFlashVoices;
         public final ModConfigSpec.BooleanValue soundMuffling;
         public final ModConfigSpec.BooleanValue mapPrefetch;
         public final ModConfigSpec.BooleanValue blastEffects;
@@ -414,11 +419,11 @@ public final class IncomingConfig {
                     .translation("incoming.config.atmosphere").defineEnum("atmosphere", Atmosphere.CINEMA);
             // the last word of each: its effect is in the game, so the settings show it; the task that brings the effect turns it to true
             flashStrike = part(b.comment("Set by the style (atmosphere). A dull double blow at a nuclear flash.")
-                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), false);
+                    .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), true);
             flashDeafness = part(b.comment("Set by the style (atmosphere). Deafness and ringing ears from a nuclear flash until the fireball is revealed.")
-                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), false);
-            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, then a hush before the blast wave.")
-                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), false);
+                    .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), true);
+            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, until it dies away or the blast wave strikes.")
+                    .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), true);
             wideHaze = part(b.comment("Set by the style (atmosphere). A wide haze round a nuclear blast.")
                     .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze()), false);
             flashHand = part(b.comment("Set by the style (atmosphere). An arm before the eyes at a nuclear flash, your own and that of the players you see: OFF, SHORT (a reflex), LONG (until the fireball is revealed).")
@@ -454,6 +459,10 @@ public final class IncomingConfig {
             nukeTinnitus = b.comment("Set by the style (atmosphere). Hearing damage from a blast wave strong enough to hurt the ears (from about 0.75 psi): muffled hearing and",
                             "ringing ears that recover in real time during the strike's first minutes, then over game hours; from 5 psi torn eardrums, muffled for game weeks or until you die.")
                     .translation("incoming.config.nuke_tinnitus").define("nuke_tinnitus", by.nukeTinnitus());
+            mobFlashPose = b.comment("Villagers, witches, illagers and piglins who see a nuclear flash throw their arms before their faces, animals start, and hidden villagers sit low.")
+                    .translation("incoming.config.mob_flash_pose").define("mob_flash_pose", true);
+            mobFlashVoices = part(b.comment("Set by the style (atmosphere). Villagers and other mobs gasp at a nuclear flash and call out in fright in its first seconds, a few again when the blast wave comes.")
+                    .translation("incoming.config.mob_flash_voices").define("mob_flash_voices", by.mobFlashVoices()), true);
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")
                     .translation("incoming.config.sound_muffling").define("sound_muffling", true);
@@ -471,7 +480,8 @@ public final class IncomingConfig {
             style = new Preset<>(atmosphere, Atmosphere.CUSTOM, false).over(flashStrike, of(Atmosphere.Row::flashStrike)).over(flashDeafness, of(Atmosphere.Row::flashDeafness))
                     .over(mushroomRoar, of(Atmosphere.Row::mushroomRoar)).over(wideHaze, of(Atmosphere.Row::wideHaze)).over(flashHand, of(Atmosphere.Row::flashHand))
                     .over(flashEyes, of(Atmosphere.Row::flashEyes)).over(cameraShake, of(Atmosphere.Row::cameraShake)).over(flash, of(Atmosphere.Row::flash))
-                    .over(screenEffects, of(Atmosphere.Row::screenEffects)).over(nukeTinnitus, of(Atmosphere.Row::nukeTinnitus));
+                    .over(screenEffects, of(Atmosphere.Row::screenEffects)).over(nukeTinnitus, of(Atmosphere.Row::nukeTinnitus))
+                    .over(mobFlashVoices, of(Atmosphere.Row::mobFlashVoices));
         }
 
         private static <T> java.util.function.Function<Atmosphere, T> of(java.util.function.Function<Atmosphere.Row, T> part) { return a -> part.apply(a.row); }

@@ -46,4 +46,33 @@ class FragmentsTest {
         for (int i = 0; i < ticks; i++) Fragments.step(v, u, 0, 0, drag);
         return v;
     }
+
+    /** The rule is what the pieces are drawn by (no Minecraft here: by the source). */
+    @Test
+    void piecesAreDrawnByIt() throws java.io.IOException {
+        String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/fx/Fragments.java"));
+        int render = src.indexOf("public void render(VertexConsumer buffer"), drawn = src.indexOf("vertex(buffer,", render), rule = src.indexOf("shrink *= rest == 0 ? clear", render);
+        assertTrue(render > 0 && rule > render && rule < drawn);
+    }
+
+    /** No flying piece, of whatever size, stands before the eye taller than its share of the picture, and none pops in or out: its size on screen changes without a step. */
+    @Test
+    void noPieceCoversTheView() {
+        double high = 2 * Math.tan(Math.toRadians(35)), top = 0;
+        for (double across : new double[]{0.1, 0.35, 0.64, 1, 1.04, 2}) {
+            double last = 0;
+            for (double away = 20; away > 0.02; away -= 0.01) {
+                double shown = Fragments.before(away, across) * across / away / high;
+                assertTrue(shown <= Fragments.LARGEST, across + " long, " + away + " away: " + shown + " of the height");
+                assertTrue(away > 19.9 || Math.abs(shown - last) < 0.02, "step at " + away);
+                assertTrue(Fragments.lying(away, across) * across / away / high <= Fragments.LARGEST_LYING + 1e-9, "lying");
+                last = shown;
+                top = Math.max(top, shown);
+            }
+            assertEquals(0, Fragments.before(across, across), "at the eye there is nothing of it");
+            assertEquals(1, Fragments.before(Fragments.NEAR_FROM * across, across), "farther off it is itself");
+        }
+        assertEquals(1, Fragments.lying(1.6, 1.04), "rubble at the feet is whole");
+        assertTrue(top > 0.8 * Fragments.LARGEST, "the share named is the one reached: " + top);
+    }
 }

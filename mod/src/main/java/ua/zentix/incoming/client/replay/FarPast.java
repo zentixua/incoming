@@ -31,12 +31,14 @@ import java.util.zip.Inflater;
 final class FarPast {
     static final String ACTION = "incoming:far_land_optional";
     static final int VOXELS = 4096;
-    private static final int FORMAT = 1;
+    /** Changes, and which of the hidden ones came to be seen. */
+    private static final int CHANGES = 2, SHOWN = 3;
     /** Sections of one action: they are packed and unpacked together. */
     static final int TOGETHER = 48;
 
-    /** A section overwritten: {@code before} is null where the recording already holds it. Both as {@link #pack} made them. */
-    record Change(int x, int y, int z, byte[] before, byte[] after) {}
+    /** A section overwritten: {@code before} is null where the recording already holds it; {@code number}: in the order made; {@code hidden}: the player does not see it
+     * yet ({@link #shown}). Both as {@link #pack} made them. */
+    record Change(int x, int y, int z, byte[] before, byte[] after, int number, boolean hidden) {}
 
     /** Meanings of the numbers first used in an action. */
     record Names(Int2ObjectMap<String> blocks, Int2ObjectMap<String> biomes) {
@@ -96,7 +98,7 @@ final class FarPast {
     /** @param journal one recording session of one player: numbers mean the same within it */
     static byte[] write(long journal, String dimension, Names names, List<Change> changes) {
         FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.buffer());
-        b.writeByte(FORMAT);
+        b.writeByte(CHANGES);
         b.writeLong(journal);
         b.writeUtf(dimension);
         write(b, names.blocks);
@@ -111,6 +113,8 @@ final class FarPast {
                 b.writeVarInt(c.y);
                 b.writeVarInt(c.z);
                 b.writeBoolean(c.before != null);
+                b.writeVarInt(c.number);
+                b.writeBoolean(c.hidden);
                 if (c.before != null) {
                     out.write(c.before);
                     length += c.before.length;
@@ -125,6 +129,18 @@ final class FarPast {
         }
         b.writeVarInt(length);
         b.writeBytes(packed.toByteArray());
+        byte[] bytes = new byte[b.readableBytes()];
+        b.readBytes(bytes);
+        return bytes;
+    }
+
+    /** From this tick on the hidden changes of these numbers are seen. One of which it is never said was not seen in the recording. */
+    static byte[] shown(long journal, IntArrayList hidden) {
+        FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.buffer());
+        b.writeByte(SHOWN);
+        b.writeLong(journal);
+        b.writeVarInt(hidden.size());
+        for (int i = 0; i < hidden.size(); i++) b.writeVarInt(hidden.getInt(i));
         byte[] bytes = new byte[b.readableBytes()];
         b.readBytes(bytes);
         return bytes;
@@ -169,6 +185,7 @@ final class FarPast {
 
     /** Names by the journal they belong to: two recordings may be joined into one. */
     private final Map<Long, Names> journals = new HashMap<>();
+    private final Map<Long, Int2ObjectMap<Hidden>> hidden = new HashMap<>();
     private final Map<Long, Integer> began = new HashMap<>();
     private final List<Frame> frames = new ArrayList<>();
     private final Map<String, Land> lands = new HashMap<>();
@@ -179,14 +196,28 @@ final class FarPast {
         this.file = file;
     }
 
+    /** A change not seen yet, and where its state lies. */
+    private record Hidden(Land land, long section, int frame, int number, int order) {}
+
     /** The land of one dimension. */
     final class Land {
         /** By section, its states in order of time: tick, frame and number in the frame ({@link #state}). The first holds from the beginning. */
         private final Long2ObjectOpenHashMap<LongArrayList> states = new Long2ObjectOpenHashMap<>();
+        /** The number of the last change shown of a section, within its journal. */
+        private final Long2IntOpenHashMap newest = new Long2IntOpenHashMap();
         private final Long2ObjectOpenHashMap<Long> journal = new Long2ObjectOpenHashMap<>();
         /** Every change in order of time. */
         private final IntArrayList ticks = new IntArrayList();
         private final LongArrayList changed = new LongArrayList();
+
+        /** Shown later than a newer one, a change is no longer to be seen. */
+        private void change(int tick, long section, int frame, int number, int order) {
+            if (newest.get(section) > order) return;
+            newest.put(section, order);
+            states.computeIfAbsent(section, k -> new LongArrayList()).add(state(tick, frame, number));
+            ticks.add(tick);
+            changed.add(section);
+        }
 
         /** What the section held at {@code tick}: a number for {@link #tick} and {@link #read}. */
         long at(long section, int tick) {
@@ -241,8 +272,14 @@ final class FarPast {
     /** An action of the recording, in order of time. {@code segment}: the tick its part of the recording begins with. */
     void add(int tick, int segment, byte[] action) {
         FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.wrappedBuffer(action));
-        if (b.readUnsignedByte() != FORMAT || frames.size() >= 1 << 24) return;
+        int kind = b.readUnsignedByte();
+        if (kind != CHANGES && kind != SHOWN || frames.size() >= 1 << 24) return;
         long journal = b.readLong();
+        Int2ObjectMap<Hidden> hidden = this.hidden.computeIfAbsent(journal, k -> new Int2ObjectOpenHashMap<>());
+        if (kind == SHOWN) {
+            for (int n = b.readVarInt(); n > 0; n--) if (hidden.remove(b.readVarInt()) instanceof Hidden h) h.land.change(tick, h.section, h.frame, h.number, h.order);
+            return;
+        }
         Land land = lands.computeIfAbsent(b.readUtf(), k -> new Land());
         Names names = journals.computeIfAbsent(journal, k -> new Names());
         int start = began.computeIfAbsent(journal, k -> segment);
@@ -252,17 +289,19 @@ final class FarPast {
         for (int n = b.readVarInt(); n > 0; n--) {
             long at = key(b.readVarInt(), b.readVarInt(), b.readVarInt());
             boolean before = b.readBoolean();
-            LongArrayList states = land.states.computeIfAbsent(at, k -> new LongArrayList());
+            int order = b.readVarInt();
+            boolean unseen = b.readBoolean();
+            if (!(land.journal.get(at) instanceof Long j && j == journal)) land.newest.remove(at);
             if (before) {
+                LongArrayList states = land.states.computeIfAbsent(at, k -> new LongArrayList());
                 // the first state of a section is what it always was; of a joined recording, what it was when that one began
                 boolean own = land.journal.get(at) instanceof Long j && j == journal;
                 int from = states.isEmpty() ? Integer.MIN_VALUE : Math.max(tickOf(states.getLong(states.size() - 1)), own ? tick - 1 : start);
                 states.add(state(from, frame, number++));
             }
             land.journal.put(at, (Long) journal);
-            states.add(state(tick, frame, number++));
-            land.ticks.add(tick);
-            land.changed.add(at);
+            if (unseen) hidden.put(order, new Hidden(land, at, frame, number++, order));
+            else land.change(tick, at, frame, number++, order);
         }
         int length = b.readVarInt();
         byte[] packed = new byte[b.readableBytes()];

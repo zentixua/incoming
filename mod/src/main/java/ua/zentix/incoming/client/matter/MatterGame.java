@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeBall;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.IcbmArrival;
@@ -69,6 +70,8 @@ public final class MatterGame {
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
         BlastClient.fires(MatterGame::ordinary);
+        // trails too thin for the engine
+        Scene.cleared(() -> { ua.zentix.incoming.client.fx.smoke.ThinSmoke.reset(); ua.zentix.incoming.client.far.FarFlightView.clearTrails(); });
         Scene.host(new Scene.Host() {
             @Override public Matter matter() { return MATTER; }
             @Override public double now() { return OURS.now(0); }
@@ -86,6 +89,18 @@ public final class MatterGame {
     private static final List<Haze> HAZE = new ArrayList<>();
     /** All that detonations gave. */
     private static final List<Matter.Event> DETONATED = new ArrayList<>();
+    /** The clouds of detonations something may still come of, by the detonation. */
+    private static final Map<Integer, Matter.Event> CLOUDS = new HashMap<>();
+
+    /** Share of detonation {@code id}'s cloud in the picture ({@link Matter.Event#seen}). */
+    public static double cloud(int id) { Matter.Event e = CLOUDS.get(id); return e == null ? 1 : e.seen(); }
+
+    /** Whether some detonation's cloud is still on its way through its past, with no ball any more that fills its place. */
+    static boolean empty() {
+        if (MATTER.failed()) return false;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (CLOUDS.get(a.d.id()) instanceof Matter.Event e && e.late() && !NukeBall.fills(a.d, ClientNuclear.age(a.d.id()))) return true;
+        return false;
+    }
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already. */
     private static Matter.Event add(MatterSource s, Vec3 at, double ground, long late, long seed) { return add(s, at, ground, late, seed, false); }
@@ -188,8 +203,8 @@ public final class MatterGame {
 
     /** {@code seconds} of a fire on the ground, begun {@code late} ticks ago. */
     public static void fire(double watts, double sootPerJoule, double radius, double x, double y, double z, double seconds, long late) {
-        add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).steady();
-        if (MATTER.exact()) LOG.info("[matter] in the lab beside it: fire {}:{}:{}:{}:{}:{}:{}:{}", (BlastTime.ticks() - late - struck) / 20., watts, sootPerJoule, radius, x, y, z, seconds);
+        Matter.Event e = add(Fires.burning(watts, sootPerJoule, radius, seconds, 7), new Vec3(x, y, z), y, late, 7).piece();
+        if (MATTER.exact()) LOG.info("[matter] in the lab beside it: fire {}:{}:{}:{}:{}:{}:{}:{}", e.born() - struck / 20., watts, sootPerJoule, radius, x, y, z, seconds);
     }
 
     /** A nuclear detonation: its cloud, the haze blanket of its wave and of its fires, by its own clock. */
@@ -202,6 +217,7 @@ public final class MatterGame {
         Detonated of = new Detonated(d, a.overWater(), a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z)), a.cap());
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
         Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
+        CLOUDS.put(d.id(), given.cloud().relieves(() -> NukeBall.fills(d, ClientNuclear.age(d.id()))));
         HAZE.add(new Haze(d.id(), given.wave())); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires()));
         if (MATTER.failed()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -210,7 +226,7 @@ public final class MatterGame {
 
     /** What a detonation's fires give during the coming seconds ({@link NuclearHaze#columns}, {@link NuclearHaze#whirl}). */
     public static void columns(Detonation d, List<ua.zentix.matter.source.Emitter> fires, long seed) {
-        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().steady();
+        if (!fires.isEmpty()) add(MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().piece();
     }
 
     /** It ages with the detonation, which follows the server's clock. */
@@ -256,6 +272,23 @@ public final class MatterGame {
         add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
     }
 
+    /**
+     * A tick of a motor's trail; it gives way to all other matter. {@code way}: of the nozzle meanwhile, blocks, in {@code dt} s; {@code radius}: of the trail
+     * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
+     */
+    public static void trail(Motor motor, double x, double y, double z, Vec3 way, Vec3 jet, double dt, double radius, double laid, double kept, double ground, long late, long seed) {
+        Vec3 at = new Vec3(x, y, z);
+        // far over the ground for the law of its share: that share is given here
+        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -way.x, -way.y, -way.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(dt, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
+                Ground.STONE, -1e6, radius, seed, jet.y < 0 && y > ground ? (y - ground) / -jet.y : Double.MAX_VALUE);
+        List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
+                .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
+        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside().steady();
+    }
+
+    /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
+    public static double trailCell() { return MATTER.cell(); }
+
     public static void reset() { NUCLEAR.clear(); DETONATED.clear(); HAZE.clear(); BROKEN.clear(); COMING.clear(); MATTER.reset(); }
 
     /** A jump of the air's clock shorter than this is caught up in place, ticks. */
@@ -293,7 +326,7 @@ public final class MatterGame {
             var tracks = ClientNuclear.approaches(); double now = tracks.time(1); COMING.keySet().removeIf(p -> tracks.entries().stream().noneMatch(e -> e.head() && e.path == p));
             for (var e : tracks.entries()) if (e.head()) MATTER.expect(COMING.computeIfAbsent(e.path, p -> coming(level, p.geometry())), Math.max(e.path.end() - now, 0) / 20);
         } else COMING.clear();
-        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
+        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
     }

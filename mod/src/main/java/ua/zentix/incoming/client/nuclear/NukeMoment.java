@@ -11,8 +11,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.TickTime;
+import ua.zentix.incoming.client.nuclear.moment.FlashLaw;
 import ua.zentix.incoming.client.nuclear.moment.Moment;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+import ua.zentix.incoming.client.nuclear.moment.Struck;
 import ua.zentix.incoming.client.nuclear.moment.Weights;
 import ua.zentix.incoming.client.render.ScreenProjection;
 import ua.zentix.incoming.client.replay.Replay;
@@ -29,17 +31,24 @@ import ua.zentix.incoming.nuclear.model.MushroomModel;
 public final class NukeMoment {
     /** What a detonation keeps of its light at this eye; a seek hands it on. */
     static final class Felt {
-        double strength, met = Double.NaN;
-        /** Its light has been taken once. */
-        private boolean taken;
+        Struck struck = new Struck();
+        final FlashLog log = new FlashLog();
+        /** When its wave met this camera, s. */
+        double met = Double.NaN;
         /** Of this frame, for the clock. */
         private double age, wave, roll;
+
+        double strength() { return struck.strength(); }
+
+        private SceneClock.Flash flash() { return new SceneClock.Flash(age, wave, roll, struck.strength(), struck.ears(), struck.since()); }
     }
 
     /** The weights move no faster than this, 1/s: faster than anything in the clock itself, so it holds only a cut of the camera or a step out of cover. */
     private static final double QUICKEST = 25;
     /** A camera that moved further than this in a frame, blocks, was put there. */
     private static final double CUT = 64;
+    /** An age that goes back by more than this, s, is a replay's seek. */
+    private static final double REWOUND = .2;
     /** After the wave the scene is over, s. */
     private static final double AFTER = 1;
 
@@ -55,16 +64,52 @@ public final class NukeMoment {
     /** The live detonations whose wave this camera still waits for or has just met, the oldest first. */
     public static List<Moment> all() { return all; }
 
-    /** Of {@link #all} the one that took the eye most: the ball the arm hides, the place the roar comes from; null: none. */
+    /** Of {@link #all} the one the eyes are at now ({@link FlashLaw#lead}): the ball the arm hides, before which the lids are shut; null: none. */
     @Nullable
     public static Moment lead() {
-        Moment best = null;
-        for (int i = 0; i < all.size(); i++) if (best == null || all.get(i).felt() > best.felt()) best = all.get(i);
-        return best;
+        if (all.size() < 2) return all.isEmpty() ? null : all.getFirst();
+        FlashLaw.Seen lead = FlashLaw.lead(seen());
+        for (Moment m : all) if (m.id() == lead.id()) return m;
+        return null;
+    }
+
+    /** {@link #all} as the laws of the track have them. */
+    static List<FlashLaw.Seen> seen() {
+        List<FlashLaw.Seen> seen = new ArrayList<>(all.size());
+        for (Moment m : all) seen.add(new FlashLaw.Seen(m.id(), m.age(), m.felt(), m.met()));
+        return seen;
     }
 
     /** What the scene asks now; {@link Weights#QUIET} when there is none. */
     public static Weights weights() { return weights; }
+
+    /** The blow of detonation {@code id} could not sound. */
+    static void unstruck(int id) { for (ClientNuclear.Active a : ClientNuclear.detonations()) if (a.d.id() == id) a.felt.struck.unheard(); }
+
+    /** What is told of detonation {@code id}. */
+    static FlashLog log(int id) {
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (a.d.id() == id) return a.felt.log.of(id);
+        return new FlashLog();
+    }
+
+    /** What the flash of detonation {@code id} alone asks now, among the others ({@link SceneClock#of}); null: it has no scene. */
+    @Nullable
+    static Weights alone(int id) {
+        List<SceneClock.Flash> flashes = new ArrayList<>();
+        SceneClock.Flash its = null;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            if (a.felt.strength() <= 0) continue;
+            SceneClock.Flash f = a.felt.flash();
+            flashes.add(f);
+            if (a.d.id() == id) its = f;
+        }
+        return its == null ? null : SceneClock.of(its, flashes, devices());
+    }
+
+    private static SceneClock.Devices devices() {
+        IncomingConfig.Client c = IncomingConfig.CLIENT;
+        return new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get());
+    }
 
     static void reset() {
         all = List.of();
@@ -92,10 +137,12 @@ public final class NukeMoment {
 
         List<Moment> now = null;
         for (ClientNuclear.Active a : known) {
-            if (!a.live && !replay && a.felt.strength <= 0) continue;
+            if (!a.live && !replay && a.felt.strength() <= 0) continue;
             double age = a.ticks(partial) / 20;
             double roll = MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale();
             boolean shown = a.live || replay;
+            // sought back into the scene: it is seen anew
+            if (replay && age < a.felt.age - REWOUND) a.felt.struck = new Struck();
             double wave = Double.NEGATIVE_INFINITY;
             if (shown) {
                 wave = a.d.arrivalTicks(at.distanceTo(a.d.burst())) / 20;
@@ -105,17 +152,20 @@ public final class NukeMoment {
                 // the judge of the meeting is FrontMeeting; the law only foretells it
                 if (met) wave = Math.min(wave, a.felt.met);
                 boolean scene = age < wave + AFTER;
-                if (scene || replay && !a.felt.taken) {
+                if (scene || replay && !a.felt.struck.met()) {
                     Moment m = moment(a, camera, at, partial, age, wave, met, asleep);
                     // the ball blinds while it is whole, and no more once it is gone
                     double lit = m.strength() * (1 - smooth(.35 * roll, .8 * roll, age));
+                    boolean before = EyeLids.before(m) > 0;
                     // a replay opened or sought behind the flash: as if this eye had stood here since it
-                    if (replay && !a.live && !a.felt.taken) a.felt.strength = m.strength();
-                    else if (cut && age < .8 * roll) a.felt.strength = lit;
-                    else a.felt.strength = Math.max(a.felt.strength, lit);
-                    a.felt.taken = true;
+                    if (replay && !a.live && !a.felt.struck.met()) a.felt.struck.stood(m.strength(), before);
+                    else if (cut && age < .8 * roll) {
+                        if (replay) a.felt.struck.stood(lit, before);
+                        else a.felt.struck.moved(age, lit, before);
+                    }
+                    else a.felt.struck.light(age, lit, before);
                     if (scene && now == null) now = new ArrayList<>();
-                    if (scene) now.add(new Moment(m.id(), age, m.strength(), a.felt.strength, m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));
+                    if (scene) now.add(new Moment(m.id(), age, m.strength(), a.felt.strength(), a.felt.struck.ears(), m.seen(), m.ball(), m.distance(), m.right(), m.up(), m.x(), m.y(), m.untilWave(), met));
                 }
             }
             a.felt.age = age;
@@ -129,14 +179,35 @@ public final class NukeMoment {
         Weights to = Weights.QUIET;
         if (now != null) {
             List<SceneClock.Flash> flashes = new ArrayList<>();
-            for (ClientNuclear.Active a : known) if (a.felt.strength > 0) flashes.add(new SceneClock.Flash(a.felt.age, a.felt.wave, a.felt.roll, a.felt.strength));
-            IncomingConfig.Client c = IncomingConfig.CLIENT;
-            to = SceneClock.at(flashes, new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()));
+            for (ClientNuclear.Active a : known) if (a.felt.strength() > 0) flashes.add(a.felt.flash());
+            to = SceneClock.at(flashes, devices());
             if (!own || asleep || p.isSpectator() || p.isDeadOrDying()) to = to.bodiless();
         }
-        if (to == Weights.QUIET && weights == Weights.QUIET) return;
+        if (to == Weights.QUIET && weights == Weights.QUIET) {
+            told(known);
+            return;
+        }
         Weights next = to.near(weights, most);
         weights = to == Weights.QUIET && next.quiet() ? Weights.QUIET : next;
+        FlashSounds.frame();
+        told(known);
+    }
+
+    /** Keeps what the log says of each live flash, and says it when its scene is over. */
+    private static void told(List<ClientNuclear.Active> known) {
+        ClientNuclear.Active before = null;
+        Moment lead = lead();
+        for (ClientNuclear.Active a : known) {
+            if (!a.live) continue;
+            Moment its = null;
+            for (Moment m : all) if (m.id() == a.d.id()) its = m;
+            if (its == null) a.felt.log.end(a.d.id(), a.felt.met);
+            else {
+                a.felt.log.begin(its, before == null ? null : before.felt.log, before == null ? 0 : before.felt.age - a.felt.age);
+                a.felt.log.frame(its, weights, weights.eyesShut() * EyeLids.before(lead), EyeShields.up(), EyeShields.none(a), FlashSounds.ringing());
+            }
+            before = a;
+        }
     }
 
     private static final double[] CENTRE = new double[3];
@@ -156,9 +227,9 @@ public final class NukeMoment {
         double depth = to.x * look.x + to.y * look.y + to.z * look.z, right = -(to.x * left.x + to.y * left.y + to.z * left.z);
         double up = to.x * over.x + to.y * over.y + to.z * over.z;
         double angle = Math.toDegrees(Math.acos(Math.clamp(depth / distance, -1, 1)));
-        double strength = asleep ? 0 : light.strength() * NukeFlash.gaze(angle, light.seen());
+        double strength = asleep ? 0 : light.person().strength() * NukeFlash.gaze(angle, true);
         boolean front = depth > 1e-3 * distance;
-        return new Moment(a.d.id(), age, strength, 0, light.seen(), ball, distance, Math.toDegrees(Math.atan2(right, depth)), Math.toDegrees(Math.asin(Math.clamp(up / distance, -1, 1))),
+        return new Moment(a.d.id(), age, strength, 0, 0, light.seen(), ball, distance, Math.toDegrees(Math.atan2(right, depth)), Math.toDegrees(Math.asin(Math.clamp(up / distance, -1, 1))),
                 front ? .5 + right / depth * ScreenProjection.horizontalScale() : Double.NaN, front ? .5 - up / depth * ScreenProjection.verticalScale() : Double.NaN,
                 wave - age, met);
     }

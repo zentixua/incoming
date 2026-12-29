@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Effects-layer quad parts (GPU timing by part, {@code LayerTimes}): each distant drawing writes quads with
- * its own part and restores previous part; next quad is “other” again. Otherwise clump time would be charged to ribbons,
+ * its own part and restores previous part; next quad is “other” again. Otherwise clump time would be charged to trails,
  * fire time to glare, and measurement would identify the wrong cause.
  */
 class LayerPartsTest {
@@ -29,10 +29,10 @@ class LayerPartsTest {
         FarView view = view();
         quads.begin(view.left(), view.up());
         SourceProbes probes = new SourceProbes();
-        sprites.begin(view, quads, probes, view.sun().w());
+        sprites.begin(view, quads, probes);
+        SmokeTubes.begin();
         double[] light = new double[5];
-        expect(EnumSet.of(FxQuads.Part.RIBBONS), () -> sprites.ribbon(ribbonEnd(view, -30, 5, -80), ribbonEnd(view, 30, 8, -90), 7,
-                new float[]{Float.NaN, 0, 0}));
+        expect(EnumSet.of(FxQuads.Part.TRAILS), () -> SmokeTubes.piece(view, quads, node(view, -30, 5, -80), node(view, 30, 8, -90), 7));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowDisc(0, 0, -20, 0.3, 1, 0.6f, 0.2f, 0, 2));
         expect(EnumSet.of(FxQuads.Part.FIRE), () -> sprites.glowStrip(new Vector3f(-0.2f, 0, -20), new Vector3f(0.2f, 0, -20), new Vector3f(0.4f, 3, -20),
                 new Vector3f(-0.4f, 3, -20), 1, 0.9f, 0.6f, 1, 0.5f, 0.2f, 0.3f, 20, 3, 0.5f));
@@ -60,9 +60,14 @@ class LayerPartsTest {
         assertTrue(quads.size() > from + 1, "drawing wrote quads");
     }
 
-    /** A trail's ribbon end at (x, y, z) from the eye: σ 1.5 m, centre depth across ~0.9. */
-    private static FarSprites.End ribbonEnd(FarView view, double x, double y, double z) {
-        return FarSprites.Ribbons.end(new FarSprites.End(), x, y, z, 1.5, 3.5, 0.7f, 0.7f, 0.7f, 1, LightTexture.FULL_BRIGHT, 0, 0, view.pixel());
+    /** A trail's node at (x, y, z) from the eye: σ 1.5 m, centre depth across ~0.9. */
+    private static SmokeTubes.Node node(FarView view, double x, double y, double z) {
+        SmokeTubes.Node n = new SmokeTubes.Node();
+        n.x = x;
+        n.y = y;
+        n.z = z;
+        SmokeTubes.look(view, n, 1.5, 3.5, 1);
+        return n;
     }
 
     private static FarView view() {

@@ -358,22 +358,16 @@
       }
     ]
   },
-  "nuke.crack": {
-    "subtitle": "subtitles.incoming.nuke.blast",
-    "sounds": [
-      {
-        "name": "incoming:nuke_crack"
-      }
-    ]
-  },
   "nuke.boom_far": {
     "subtitle": "subtitles.incoming.nuke.blast",
     "sounds": [
       {
-        "name": "incoming:nuke_boom_far_1"
+        "name": "incoming:nuke_boom_far_1",
+        "preload": true
       },
       {
-        "name": "incoming:nuke_boom_far_2"
+        "name": "incoming:nuke_boom_far_2",
+        "preload": true
       }
     ]
   },
@@ -381,7 +375,8 @@
     "subtitle": "subtitles.incoming.nuke.wind",
     "sounds": [
       {
-        "name": "incoming:nuke_wind"
+        "name": "incoming:nuke_wind",
+        "preload": true
       }
     ]
   },
@@ -411,19 +406,6 @@
     "sounds": [
       {
         "name": "incoming:nuke_rain"
-      }
-    ]
-  },
-  "nuke.crack_far": {
-    "subtitle": "subtitles.incoming.nuke.blast",
-    "sounds": [
-      {
-        "name": "incoming:nuke_crack_far_1",
-        "preload": true
-      },
-      {
-        "name": "incoming:nuke_crack_far_2",
-        "preload": true
       }
     ]
   },
@@ -619,6 +601,193 @@
       {
         "name": "incoming:sonic_boom",
         "preload": true
+      }
+    ]
+  },
+  "nuke.strike": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_strike_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_strike_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.hum": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_hum_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_hum_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.roar": {
+    "subtitle": "subtitles.incoming.nuke.roar",
+    "sounds": [
+      {
+        "name": "incoming:nuke_roar_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_roar_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.melt": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_melt_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_melt_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.front_near": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_front_near_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_front_near_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.front_far": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_front_far_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_front_far_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.front_dull": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_front_dull_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_front_dull_2",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.shudder": {
+    "sounds": [
+      {
+        "name": "incoming:nuke_shudder",
+        "preload": true
+      }
+    ]
+  },
+  "nuke.thunder": {
+    "subtitle": "subtitles.incoming.nuke.blast",
+    "sounds": [
+      {
+        "name": "incoming:nuke_thunder_1",
+        "preload": true
+      },
+      {
+        "name": "incoming:nuke_thunder_2",
+        "preload": true
+      }
+    ]
+  },
+  "villager.gasp": {
+    "subtitle": "subtitles.incoming.villager.gasp",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/hit1",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit2",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit3",
+        "attenuation_distance": 24
+      },
+      {
+        "name": "minecraft:mob/villager/hit4",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "villager.cry": {
+    "subtitle": "subtitles.incoming.villager.cry",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/hit1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit2",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit3",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/hit4",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no1",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no2",
+        "attenuation_distance": 28
+      },
+      {
+        "name": "minecraft:mob/villager/no3",
+        "attenuation_distance": 28
+      }
+    ]
+  },
+  "villager.murmur": {
+    "subtitle": "subtitles.incoming.villager.murmur",
+    "sounds": [
+      {
+        "name": "minecraft:mob/villager/idle1"
+      },
+      {
+        "name": "minecraft:mob/villager/idle2"
+      },
+      {
+        "name": "minecraft:mob/villager/idle3"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle1"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle2"
+      },
+      {
+        "name": "minecraft:mob/villager/haggle3"
       }
     ]
   }

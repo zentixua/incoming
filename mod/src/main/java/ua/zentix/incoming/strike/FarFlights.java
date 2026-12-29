@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -15,16 +16,23 @@ import ua.zentix.incoming.defense.DefenseWorld;
 import ua.zentix.incoming.defense.Interceptor;
 import ua.zentix.incoming.defense.InterceptorSpec;
 import ua.zentix.incoming.entity.FlightPhase;
+import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Projectiles absent from the client. Entities reach a client only within its render distance (and their type's
@@ -41,22 +49,53 @@ public final class FarFlights {
 
     private FarFlights() {}
 
+    /** World attachment ({@link ModAttachments#LOST_FLIGHTS}): which flights left which players' view in this tick. */
+    public static final class Lost {
+        private final Map<UUID, Set<UUID>> byPlayer = new HashMap<>();
+    }
+
+    /**
+     * A player's client loses the entity. If the flight goes on, it is told so in the same tick and not at the next period: with nothing to go by for up to four ticks the
+     * projectile, its smoke and its sound were gone for that while. (One that ended is not told of: a client that went on by itself would show it flying on.)
+     */
+    public static void onStopTracking(PlayerEvent.StopTracking e) {
+        UUID id = e.getTarget() instanceof StrikeProjectile p ? p.getUUID() : e.getTarget() instanceof InterceptorEntity i ? i.getUUID() : null;
+        if (id != null && e.getTarget().level() instanceof ServerLevel level)
+            level.getData(ModAttachments.LOST_FLIGHTS).byPlayer.computeIfAbsent(e.getEntity().getUUID(), k -> new HashSet<>()).add(id);
+    }
+
     public static void onServerTick(ServerTickEvent.Post e) {
         int tick = e.getServer().getTickCount();
-        if (tick % S2C.FarFlights.PERIOD != 0) return;
-        boolean silent = tick % S2C.FarFlights.FAR_PERIOD == 0;
+        boolean due = tick % S2C.FarFlights.PERIOD == 0, silent = tick % S2C.FarFlights.FAR_PERIOD == 0;
         for (ServerLevel level : e.getServer().getAllLevels()) {
-            if (level.players().isEmpty()) continue;
+            Map<UUID, Set<UUID>> lost = Map.of();
+            if (level.hasData(ModAttachments.LOST_FLIGHTS)) {
+                Map<UUID, Set<UUID>> kept = level.getData(ModAttachments.LOST_FLIGHTS).byPlayer;
+                if (!kept.isEmpty()) {
+                    lost = Map.copyOf(kept);
+                    kept.clear();
+                }
+            }
+            if (!due && lost.isEmpty() || level.players().isEmpty()) continue;
             List<StrikeProjectile> flights = flights(level);
             List<Interceptor> interceptors = DefenseWorld.get(level).flights();
             if (flights.isEmpty() && interceptors.isEmpty()) continue;
             for (ServerPlayer player : level.players()) {
-                List<S2C.FarFlight> sent = sample(level, flights, player.position(), player, silent);
-                sent.addAll(sampleInterceptors(level, interceptors, player.position(), player, silent));
+                List<S2C.FarFlight> sent = new ArrayList<>();
+                if (due) {
+                    sent.addAll(sample(level, flights, player.position(), player, silent));
+                    sent.addAll(sampleInterceptors(level, interceptors, player.position(), player, silent));
+                }
+                Set<UUID> gone = silent ? null : lost.get(player.getUUID());
+                if (gone != null) {
+                    gone.removeIf(id -> sent.stream().anyMatch(f -> f.id().equals(id)));
+                    sent.addAll(sample(level, flights.stream().filter(p -> gone.contains(p.getUUID())).toList(), player.position(), player, true));
+                    sent.addAll(sampleInterceptors(level, interceptors.stream().filter(f -> gone.contains(f.id())).toList(), player.position(), player, true));
+                }
                 if (sent.size() > LIMIT) {
                     Vec3 eye = player.position();
                     sent.sort(Comparator.comparingDouble(f -> f.pos().subtract(eye).horizontalDistanceSqr()));
-                    sent = sent.subList(0, LIMIT);
+                    sent.subList(LIMIT, sent.size()).clear();
                 }
                 if (!sent.isEmpty()) PacketDistributor.sendToPlayer(player, new S2C.FarFlights(sent));
             }

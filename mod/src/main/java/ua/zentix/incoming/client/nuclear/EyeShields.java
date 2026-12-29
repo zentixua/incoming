@@ -23,13 +23,17 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.cam.ProjectileCamera;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
+import ua.zentix.incoming.client.nuclear.moment.Struck;
+import ua.zentix.incoming.client.nuclear.moment.Weights;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.registry.ModDamageTypes;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Which players shield their eyes from a nuclear flash now, and with which arm ({@link EyeShield} is the movement). Each client decides for
@@ -52,11 +56,36 @@ public final class EyeShields {
     private EyeShields() {}
 
     /** One flash taken by one player. */
-    private record Taken(ClientNuclear.Active of, double strength) {}
+    private static final class Taken {
+        final ClientNuclear.Active of;
+        /** When the arm began to answer it, s after the flash: 0 with it. */
+        final double since;
+        /** Now and a tick ago. */
+        double strength, was;
+
+        Taken(ClientNuclear.Active of, double strength, double since) {
+            this.of = of;
+            this.strength = was = strength;
+            this.since = since;
+        }
+    }
+
+    /** One flash and one player. */
+    private static final class Meeting {
+        /** What its light has done to this body. */
+        final Struck struck = new Struck();
+        /** When the hands were last at something else, s after the flash. */
+        double busy;
+        /** Why there is no arm; for the log. */
+        String none = "";
+    }
+
+    /** By how much a strength may grow in a tick, as one turns to the ball. */
+    private static final double GROWS = .2;
 
     private static final class Shield {
-        /** Detonations this player has answered, by a movement or by none. */
-        final List<ClientNuclear.Active> answered = new ArrayList<>(2);
+        /** The young detonations. */
+        final Map<ClientNuclear.Active, Meeting> met = new IdentityHashMap<>(2);
         /** Those the arm is up for: one movement, however many. */
         final List<Taken> taken = new ArrayList<>(2);
         /** What this person remembered when the movement began: a later look at an old ball, or a world that has forgotten it, does not hurry an arm that is up. */
@@ -119,31 +148,57 @@ public final class EyeShields {
                 SHIELDS.put(p.getId(), s = new Shield());
                 look(mc, p, s);
             }
+            // the light leaves the eyes while the arm is up too
+            for (Taken t : s.taken) if (s.met.get(t.of) instanceof Meeting m && EyeShield.aside(angle(p, p.getEyePosition(), t.of)) <= 0) m.struck.light(t.of.ticks(0) / 20, 0, false);
             interrupt(mc, p, s, now);
-            // a movement cut short stays so for the whole salvo; one whose flashes the world no longer has (/incoming clear, a respawn: their clocks stand still) ends with the cut
-            if (s.left(ticks) <= 0) s.taken.removeIf(t -> !known.contains(t.of));
+            end(s);
             if (s.taken.stream().allMatch(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST)) s.taken.clear();
             if (s.taken.isEmpty()) s.cutAt = Double.NaN;
-            s.answered.retainAll(now);
-            for (ClientNuclear.Active a : now) if (!s.answered.contains(a)) answer(mc, level, p, s, a);
+            s.met.keySet().removeIf(a -> !known.contains(a));
+            for (ClientNuclear.Active a : now) {
+                Meeting m = s.met.get(a);
+                if (m == null) s.met.put(a, m = new Meeting());
+                if (s.taken.stream().noneMatch(t -> t.of == a)) answer(mc, level, p, s, a, m);
+            }
+            for (Taken t : s.taken) grow(level, p, t);
         }
         // done with it, or gone from here in the middle of it
-        SHIELDS.int2ObjectEntrySet().removeIf(e -> e.getValue().answered.isEmpty() && e.getValue().taken.isEmpty()
+        SHIELDS.int2ObjectEntrySet().removeIf(e -> e.getValue().met.isEmpty() && e.getValue().taken.isEmpty()
                 || !(level.getEntity(e.getIntKey()) instanceof AbstractClientPlayer));
     }
 
-    /** The first sight of a detonation: whether this player flinches, how strongly, and with which arm. */
-    private static void answer(Minecraft mc, ClientLevel level, AbstractClientPlayer p, Shield s, ClientNuclear.Active a) {
-        s.answered.add(a);
-        // one that came into view with the arm long due does not start from nothing
+    /**
+     * Whether this player flinches at a detonation now, how strongly, and with which arm: while its light stands before the eyes ({@link Struck}), within {@link EyeShield#LATE} of coming
+     * there, with the hands free and time to raise the arm before the clock lets it go. The movement runs from when all of that was so: with the flash, as a rule.
+     */
+    private static void answer(Minecraft mc, ClientLevel level, AbstractClientPlayer p, Shield s, ClientNuclear.Active a, Meeting m) {
+        double age = a.ticks(0) / 20;
+        // a replay sought into the movement shows it all the same
+        boolean first = !m.struck.met(), sought = first && Replay.active();
+        if (!first && (m.struck.stands() && !due(m, age) && EyeShield.aside(angle(p, p.getEyePosition(), a)) > 0 || !time(p, a, age))) return;
+        double strength = 0, light = 0;
+        if (able(p) && EyeShield.aside(angle(p, p.getEyePosition(), a)) > 0) {
+            FlashLight.Person it = NukeLight.sample(level, a, p.getEyePosition(), 0).person();
+            light = it.strength();
+            strength = strength(level, p, a, it);
+        }
+        m.struck.light(age, light, strength > 0);
+        if (!m.struck.stands()) {
+            m.none = !able(p) ? "no body" : EyeShield.aside(angle(p, p.getEyePosition(), a)) <= 0 ? "turned away" : "no light";
+            return;
+        }
         boolean using = p.isUsingItem() && p.getUsedItemHand() == InteractionHand.MAIN_HAND && p.getOffhandItem().isEmpty();
-        if (!able(p) || busy(mc, p) || p.isUsingItem() && !using || a.ticks(0) > EyeShield.LATE * 20 && !Replay.active()) return;
-        Vec3 eye = p.getEyePosition();
-        double angle = angle(p, eye, a);
-        if (EyeShield.aside(angle) <= 0) return;
-        FlashLight.Eye light = NukeLight.sample(level, a, eye, 0);
-        double strength = EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle, light.seen());
-        if (strength <= 0) return;
+        if (busy(mc, p) || p.isUsingItem() && !using) {
+            m.none = "busy";
+            m.busy = age;
+            return;
+        }
+        double from = Math.max(m.struck.lately(), m.busy);
+        if (!sought && !due(m, age) || from > 0 && !time(p, a, from)) {
+            if (m.none.isEmpty()) m.none = "too late";
+            return;
+        }
+        m.none = "";
         // the arm of an earlier flash is down again, or the world has none of its flashes any more: this one has its own
         EyeShieldPlan plan = plan(p, s, 0);
         float away = 0;
@@ -164,11 +219,49 @@ public final class EyeShields {
             s.away = away;
             s.remembered.clear();
             for (ClientNuclear.Active old : ClientNuclear.detonations()) {
-                double felt = p instanceof LocalPlayer ? old.felt.strength : old.live ? 1 : 0;
-                if (old != a && felt > 0 && old.ticks(0) > a.ticks(0)) s.remembered.add(new Taken(old, felt));
+                double felt = p instanceof LocalPlayer ? old.felt.strength() : old.live ? 1 : 0;
+                if (old != a && felt > 0 && old.ticks(0) > a.ticks(0)) s.remembered.add(new Taken(old, felt, 0));
             }
         }
-        s.taken.add(new Taken(a, strength));
+        s.taken.add(new Taken(a, strength, from));
+    }
+
+    /** The light came before the eyes a moment ago: a reflex does not wait longer. */
+    private static boolean due(Meeting m, double age) { return age <= m.struck.lately() + EyeShield.LATE; }
+
+    /** A cut that has played out is the end of its movement; whether another one begins says {@link #answer}: who turned away may turn back, whose hands were taken for a moment may have them free. */
+    private static void end(Shield s) {
+        if (s.taken.isEmpty() || s.left(ticks) > 0) return;
+        for (Taken t : s.taken) if (s.met.get(t.of) instanceof Meeting m) m.busy = t.of.ticks(0) / 20;
+        s.taken.clear();
+        s.cutAt = Double.NaN;
+    }
+
+    /** The light of {@code a} before the eyes of {@code p} now: behind a hill or a house under the open sky it is the white sky and land ({@link FlashLight#finds}). */
+    private static double strength(ClientLevel level, AbstractClientPlayer p, ClientNuclear.Active a) {
+        Vec3 eye = p.getEyePosition();
+        double angle = angle(p, eye, a);
+        return EyeShield.aside(angle) <= 0 ? 0 : strength(level, p, a, NukeLight.sample(level, a, eye, 0).person());
+    }
+
+    private static double strength(ClientLevel level, AbstractClientPlayer p, ClientNuclear.Active a, FlashLight.Person light) {
+        return EyeShield.strength(light.peakLight(), NukeLight.dayShare(FarView.ambient(level, 0)), angle(p, p.getEyePosition(), a));
+    }
+
+    /** Whether an arm that begins {@code from} s after the flash is up before the clock lets it go. */
+    private static boolean time(AbstractClientPlayer p, ClientNuclear.Active a, double from) {
+        List<SceneClock.Flash> all = new ArrayList<>(2);
+        SceneClock.Flash it = flash(p, new Taken(a, 1, from), 0, own(p));
+        all.add(it);
+        for (ClientNuclear.Active old : ClientNuclear.detonations()) if (old != a && old.ticks(0) > a.ticks(0)) all.add(flash(p, new Taken(old, old.live ? 1 : 0, 0), 0, own(p)));
+        Weights w = SceneClock.of(it, all, devices(own(p)));
+        return w != null && w.letGo() - from >= SceneClock.RAISES;
+    }
+
+    /** One who turns to the ball as the arm goes up raises it higher: what met the edge of sight was half of it. */
+    private static void grow(ClientLevel level, AbstractClientPlayer p, Taken t) {
+        t.was = t.strength;
+        if (t.strength < 1 && t.of.ticks(0) / 20 < t.since + EyeShield.LATE && able(p)) t.strength = Math.max(t.strength, Math.min(strength(level, p, t.of), t.strength + GROWS));
     }
 
     private static boolean able(AbstractClientPlayer p) {
@@ -236,6 +329,13 @@ public final class EyeShields {
         return r == null ? 0 : r.hides();
     }
 
+    /** Diagnostics: how far the player's own arm is up now, 0..1. */
+    public static float up() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        Raised r = none() || p == null ? null : of(p);
+        return r == null ? 0 : r.up();
+    }
+
     /** Nobody's arm is up: the way out for every frame without a flash. */
     static boolean none() {
         return SHIELDS.isEmpty();
@@ -251,7 +351,8 @@ public final class EyeShields {
     @Nullable
     private static Raised of(AbstractClientPlayer p, Shield s, float world) {
         if (s.taken.isEmpty()) return null;
-        double left = s.left(now() * 20), age = s.first.ticks(world) / 20;
+        // the movement's own age: from when it began
+        double left = s.left(now() * 20), age = s.first.ticks(world) / 20 - s.taken.getFirst().since;
         if (left <= 0) return null;
         EyeShieldPlan plan = plan(p, s, world);
         if (plan == null) return null;
@@ -275,19 +376,31 @@ public final class EyeShields {
         if (s.taken.isEmpty()) return null;
         boolean own = own(p);
         List<SceneClock.Flash> mine = new ArrayList<>(s.taken.size()), all = new ArrayList<>();
-        for (Taken t : s.taken) mine.add(flash(p, t.of, t.strength, partial, own));
+        for (Taken t : s.taken) mine.add(flash(p, t, partial, own));
         all.addAll(mine);
-        for (Taken t : s.remembered) all.add(flash(p, t.of, t.strength, partial, own));
-        IncomingConfig.Client c = IncomingConfig.CLIENT;
-        return EyeShieldPlan.of(mine, all, own ? new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get())
-                : new SceneClock.Devices(Length.OFF, c.flashHand.get(), false, false));
+        for (Taken t : s.remembered) all.add(flash(p, t, partial, own));
+        return EyeShieldPlan.of(mine, all, devices(own));
     }
 
-    private static SceneClock.Flash flash(AbstractClientPlayer p, ClientNuclear.Active a, double strength, float partial, boolean own) {
+    private static SceneClock.Devices devices(boolean own) {
+        IncomingConfig.Client c = IncomingConfig.CLIENT;
+        return own ? new SceneClock.Devices(c.flashEyes.get(), c.flashHand.get(), c.flashDeafness.get(), c.mushroomRoar.get()) : new SceneClock.Devices(Length.OFF, c.flashHand.get(), false, false);
+    }
+
+    private static SceneClock.Flash flash(AbstractClientPlayer p, Taken t, float partial, boolean own) {
+        ClientNuclear.Active a = t.of;
         double wave = a.d.arrivalTicks(p.getEyePosition(partial).distanceTo(a.d.burst())) / 20;
         // one's own has been met, whatever the law foretold
         if (own && a.felt.met < wave) wave = a.felt.met;
         return new SceneClock.Flash(a.ticks(partial) / 20, wave,
-                MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale(), strength);
+                MushroomModel.rollUpSeconds(a.d.yieldKt(), a.d.surface()) * a.d.scale(), Mth.lerp(partial, t.was, t.strength), 0, t.since);
+    }
+
+    /** Why the player's own arm does not answer detonation {@code a}, for the log; empty: it does. */
+    static String none(ClientNuclear.Active a) {
+        LocalPlayer p = Minecraft.getInstance().player;
+        Shield s = p == null ? null : SHIELDS.get(p.getId());
+        Meeting m = s == null ? null : s.met.get(a);
+        return m == null ? "" : m.none;
     }
 }

@@ -21,6 +21,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Quaterniond;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.BlockFacts;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Sightline;
@@ -115,6 +116,19 @@ public final class Scene {
         host().matter().reset();
         BODIES.clear();
         Senses.forget();
+    }
+
+    private static final List<Runnable> CLEARED = new ArrayList<>();
+
+    /** The server took all smoke and dust out of the world ({@link CleanAir}): for who shows some of its own beside the volume, at setup. */
+    public static void cleared(Runnable own) {
+        CLEARED.add(own);
+    }
+
+    /** What burns, flies and falls stays and gives new smoke. */
+    static void clean() {
+        host().matter().again();
+        CLEARED.forEach(Runnable::run);
     }
 
     /** The kind of dust a block gives, ground or wall: what soil turns into in the air is decided here once. */

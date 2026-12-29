@@ -169,7 +169,7 @@ class PallFieldTest {
     @Test
     void headAndPallAreOneLayer() {
         PallField p = new PallField(withoutFires(CALM));
-        BlastWall w = new BlastWall(CALM, false);
+        BlastWall w = new BlastWall(CALM);
         float[] s = new float[BlastWall.SLOT];
         int checked = 0;
         for (double metres : new double[]{1000, 1500, 2500}) {
@@ -413,7 +413,7 @@ class PallFieldTest {
             assertEquals(0, p.sigma(ux * ahead, uz * ahead, 0, 0, ticks, PallField.Water.DRY), 1e-12, "there is no dust in front of the front, side " + side);
         }
         // head - at the very front, in a ring around the epicenter
-        BlastWall wall = new BlastWall(GROUND, false);
+        BlastWall wall = new BlastWall(GROUND);
         double head = wall.wall(ticks / (20 * GROUND.scale())).head();
         assertTrue(head > p.radius(i) - 1 && head < p.radius(i + 1) + 1, "head on " + head + " at the front at the node " + i);
     }

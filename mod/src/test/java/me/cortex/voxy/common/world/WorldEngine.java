@@ -47,4 +47,26 @@ public class WorldEngine {
     public void releaseRef() {
         refs--;
     }
+
+    /** A section's number, of its level and place; here without its height. */
+    public static long at(int level, int x, int z) {
+        return (long) level << 60 | (x & 0xFFFFFFL) << 24 | z & 0xFFFFFFL;
+    }
+
+    public static int getLevel(long at) {
+        return (int) (at >>> 60);
+    }
+
+    public static int getX(long at) {
+        return (int) (at >> 24) << 8 >> 8;
+    }
+
+    public static int getZ(long at) {
+        return (int) at << 8 >> 8;
+    }
+
+    public WorldSection acquireIfExists(long at) {
+        acquired++;
+        return new WorldSection(this, at);
+    }
 }

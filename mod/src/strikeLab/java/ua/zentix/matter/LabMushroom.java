@@ -31,11 +31,12 @@ final class LabMushroom {
     private LabMushroom() {}
 
     /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
-    private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes",       // the burst
+    private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "end", "state", "states", "where", "since", "cost",
-            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define");
+            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
+            "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -59,7 +60,10 @@ final class LabMushroom {
         if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
         float X = (float) (x - ox), Z = (float) (z - oz);
 
-        MatterLab lab = new MatterLab(land(set, X, Z, ox, oz, base, kt, size, earth), (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
+        for (String k : new String[]{"opens", "breaks", "apart", "last"}) if (set.containsKey(k) && !set.containsKey("quarter")) throw new IllegalArgumentException(k + "= is of a quarter=");
+        LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone(); if (set.containsKey("opens")) { world.solid(); world.quarter(); }
+        int apart = (int) LabScenes.f(set, "apart", 0), each = (int) LabScenes.f(set, "last", 0); if (apart + each > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> each * Math.max(b.get(0) - 2, 0) + late.nextInt(apart + 1); }
+        MatterLab lab = new MatterLab(world, (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
         e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
         if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
         LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
@@ -75,9 +79,12 @@ final class LabMushroom {
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
-            if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
+            if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
+            if (set.containsKey("opens") && LabScenes.f(set, "opens", 0) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
+            if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
+            if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
@@ -98,6 +105,33 @@ final class LabMushroom {
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
             lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
+    }
+
+    /** A quarter of a city of real blocks in the land: {@code x:z:side:tall:seed}, its low corner at the world's x and z, houses with rooms, windows, doors, holes in their roofs, yards. */
+    private static LabWorld quarter(LabWorld land, String words, int ox, int oz, int base) {
+        String[] q = words.split(":"); int x0 = Integer.parseInt(q[0]) - ox, z0 = Integer.parseInt(q[1]) - oz, side = Integer.parseInt(q[2]), tall = Integer.parseInt(q[3]); java.util.Random r = new java.util.Random(Long.parseLong(q[4]));
+        LabWorld w = new LabWorld(x0, z0, side, side, base - 16, base + tall + 8); w.ground = land.ground; w.game = true; w.view = land.view; w.hills = land.hills; w.box(x0, base - 16, z0, x0 + side, base, z0 + side, 1); w.box(x0, base, z0, x0 + side, base + tall + 8, z0 + side, 0);
+        for (int x = x0 + 3; x < x0 + side - 24; x += 22 + r.nextInt(5)) for (int z = z0 + 3 + r.nextInt(4); z < z0 + side - 22; z += 19 + r.nextInt(5)) {
+            int wx = 12 + r.nextInt(8), wz = 10 + r.nextInt(8), floors = 1 + r.nextInt(tall / 5);
+            for (int f = 0; f < floors; f++) {
+                int y = base + 5 * f; w.box(x, y, z, x + wx, y + 5, z + wz, 2); w.box(x + 1, y + (f == 0 ? 0 : 1), z + 1, x + wx - 1, y + 5, z + wz - 1, 0); w.box(x + wx / 2, y, z + 1, x + wx / 2 + 1, y + 5, z + wz - 1, 2); w.box(x + wx / 2, y + 1, z + 3, x + wx / 2 + 1, y + 3, z + 4, 0);
+                for (int i = 2; i < wx - 2; i += 3) if (r.nextInt(4) > 0) w.box(x + i, y + 2, z, x + i + 1, y + 4, z + (r.nextBoolean() ? wz : 1), 0); w.box(x + 2, y, z + 2, x + 3, y + 1, z + 4, 0);
+            }
+            int roof = r.nextInt(3); if (roof > 0) { w.box(x, base + 5 * floors, z, x + wx, base + 5 * floors + 1, z + wz, 2); if (roof == 1) w.box(x + 3, base + 5 * floors, z + 3, x + 4, base + 5 * floors + 1, z + 4, 0); }
+        }
+        w.quarter(); return w;
+    }
+
+    private static final java.util.Random FALLS = new java.util.Random(11);
+
+    /** What the wave breaks as it passes ({@code many} pieces a step): holes in walls and roofs, houses down to rubble. */
+    private static void falls(LabWorld w, float x, float z, int base, float t, float many, double kt) {
+        double front = 0; while (ua.zentix.incoming.nuclear.model.HobBlast.arrivalSeconds(front + 10, 0, kt) < t - .05 && front < 5000) front += 10; boolean any = false; if (front < 10) return;
+        for (int i = 0; i < many; i++) {
+            int a = w.x0 + FALLS.nextInt(w.nx), b = w.z0 + FALLS.nextInt(w.nz), wx = 2 + FALLS.nextInt(18), wz = 2 + FALLS.nextInt(18), y = base + FALLS.nextInt(w.ny - 16); if (Math.hypot(a - x, b - z) > front) continue; any = true;
+            w.box(a, y, b, a + wx, base + w.ny, b + wz, 0); if (FALLS.nextInt(3) == 0) w.box(a, base, b, a + wx, base + 1 + FALLS.nextInt(4), b + wz, 2);
+        }
+        if (any) w.changed(0);
     }
 
     /** The burst that the words tell of ({@link Detonated#words}); what they leave out is a plain day's. */
@@ -183,14 +217,15 @@ final class LabMushroom {
 
     /**
      * A player who joins {@code late=} s after a small burst: its cloud is there whole in the frame after its past is done, and a wall that the wave breaks only then does not begin that past again (that makes a new engine, which the lab has no blocks for: it ends in an error).
+     * {@code ball=1}: something stands in for it that long, and it fades in over that instead.
      */
     static void joined(Map<String, String> set) throws Exception {
         float late = LabScenes.f(set, "late", 4); set.putIfAbsent("size", ".1"); Detonated of = burst(set); Detonation d = of.d(); int base = (int) d.groundY();
         MatterLab lab = new MatterLab(land(set, 0, 0, 0, 0, base, d.yieldKt(), d.scale(), of.earth()), (int) LabScenes.f(set, "slots", 64), new File(".")); LabPlay play = new LabPlay(lab, new Vec3(0, base + 30, -400)); Matter matter = play.matter; play.air.wind(new Wind(d.windDir(), d.windSpeed()));
-        of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false); play.join(late);
-        play.to(late + .025); boolean unseen = matter.past() && matter.shown == 0;
+        boolean ball = LabScenes.f(set, "ball", 0) > 0; Matter.Event cloud = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed), () -> 1, a -> a, () -> false).cloud().relieves(() -> ball); play.join(late);
+        boolean unseen = cloud.seen() == 0; play.to(late + .025); unseen &= matter.past() && matter.shown == 0 && cloud.seen() == 0;
         matter.add(MatterSource.of(List.of(Emitter.steady(Amounts.matter(0, 1, 0, 0), late + .1, late + 1, ua.zentix.matter.source.Shape.ball(0, 0, 0, 2), Dust.EARTH, 0, 1))), new Vec3(300, base + 5, 0), base, 0, 7);
-        play.to(late + .075); boolean good = unseen && matter.engine == lab.engine && !matter.past() && matter.shown == 1;
+        play.to(late + .075); boolean good = unseen && matter.engine == lab.engine && !matter.past() && cloud.seen() == matter.shown && (ball ? matter.shown > 0 && matter.shown < .1 : matter.shown == 1);
         System.out.printf(Locale.ROOT, "%s: %.2f s after the join %.0f %% of the cloud is shown, the engine is %.2f s old, %s%n", good ? "joined" : "FAILED joined", .075, 100 * matter.shown, lab.engine.time(), matter.engine == lab.engine ? "its past was run once" : "its past began again"); if (!good) System.exit(1);
     }
 

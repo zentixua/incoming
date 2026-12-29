@@ -38,13 +38,16 @@ import java.util.function.BooleanSupplier;
  * the burst and after the wave. Then the recording is opened and sought through: at each place Voxy must hold what it held then. A video is exported across the burst. Last, the
  * player's database on the disk must hold byte for byte what it held before the replay.
  * <p>
- * {@code -Dincoming.farland.kt=15}: the strike; {@code .after=2400}: ticks of the recording after it; {@code .export=false}: no video; {@code .old=true}: the recording is made one of an
+ * {@code -Dincoming.farland.kt=15}: the strike; {@code .after=2400}: ticks of the recording after it; {@code .flight=true}: the missile flies instead of bursting at once;
+ * {@code .export=false}: no video; {@code .old=true}: the recording is made one of an
  * earlier version, which shows the ruins from its beginning, as it always did. Lines {@code SCENARIO far-land}, at the end
  * {@code SCENARIO far-land ok|FAIL}, frames {@code far_<name>.png}, the video's in {@code <game folder>/far_export/}.
  */
 final class FarLandCheck {
     private static final int KT = Integer.getInteger("incoming.farland.kt", 15);
     private static final boolean OLD = Boolean.getBoolean("incoming.farland.old");
+    /** The missile flies: Voxy gets its ruins ahead of the wave. */
+    private static final boolean FLIGHT = Boolean.getBoolean("incoming.farland.flight");
     private static final int AFTER = Integer.getInteger("incoming.farland.after", 2400);
     private static final int AWAY = 900, AROUND = 240;
     /** Ticks a step may take. */
@@ -102,10 +105,18 @@ final class FarLandCheck {
             before = sums();
             kept = keep(before);
             tickBefore = written();
-            command(String.format(Locale.ROOT, "incoming nuke now at %d 80 %d %d ground", x, z, KT));
+            if (FLIGHT) ua.zentix.incoming.IncomingConfig.CLIENT.effectsQuality.set(ua.zentix.incoming.IncomingConfig.Client.EffectsQuality.OFF);
+            command(String.format(Locale.ROOT, "incoming nuke %s %d 80 %d %d ground", FLIGHT ? "at" : "now at", x, z, KT));
         });
-        // nobody looks at the strike itself, and without a card its smoke takes seconds a frame
-        run(() -> Minecraft.getInstance().noRender = true);
+        if (FLIGHT) {
+            steps.add(() -> !ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().isEmpty());
+            run(() -> {
+                tickBefore = written() - 3;
+                Incoming.LOG.info("SCENARIO far-land burst: Voxy already holds {} sections in ruins", differ(before, sums()));
+            });
+        }
+        // nobody looks at the strike itself, and without a card its smoke takes seconds a frame; after a flight it is the frames that let go what was kept back
+        run(() -> Minecraft.getInstance().noRender = !FLIGHT);
         pause(AFTER);
         quiet();
         run(() -> Minecraft.getInstance().noRender = false);

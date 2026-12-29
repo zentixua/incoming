@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.NuclearDetonationEvent;
 import ua.zentix.incoming.strike.Orders;
@@ -98,6 +99,7 @@ public final class NuclearWarhead {
                 IncomingConfig.SERVER.nukeFires.get() && IncomingConfig.SERVER.nukeMaxFires.get() > 0,
                 IncomingConfig.SERVER.nukeBlackRain.get(), ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         events.add(d, level);
+        if (Trace.on()) Trace.write("nuclear.burst", d.burst(), yieldKt, scale, "kt, scale: #%d, %s", d.id(), d.surface() ? "on the ground" : "in the air");
         if (!IncomingConfig.SERVER.nukeBlockDamage.get() && !IncomingConfig.SERVER.nukeFires.get()) events.spare(d.id());
         if (round != null) events.impact(d.id(), round, owner);
         // grid.enabled as the order was made (a strike without one: the config now)
@@ -189,13 +191,15 @@ public final class NuclearWarhead {
         // creative and spectator: no burns or dose (as with damage)
         if (living instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         Vec3 eye = living.getEyePosition();
-        double share = seenShare(level, d, living);
+        double share = ua.zentix.incoming.nuclear.fright.Frights.share(level, d, living);
         ServerPlayer attacker = StrikeOwner.online(level, owner);
         if (share > 0) {
             if (living instanceof ServerPlayer player) FlashEyes.flash(level, d, player, attacker);
             FlashBurns.burn(level, d, living, share * d.fluence(eye), owner);
             // saw flash: flee
             if (!late) MobPanic.flash(d, living, level.getGameTime());
+        } else if (!late && living instanceof net.minecraft.world.entity.Mob mob) {
+            ua.zentix.incoming.nuclear.fright.Frights.noticed(level, d, mob);
         }
         double rem = PromptRadiationModel.doseRem(Math.max(1, d.metres(eye.distanceTo(d.burst()))), d.yieldKt());
         // less than a rem unshielded: no shielding rays needed (players reach retinal-burn range, tens of kilometers)

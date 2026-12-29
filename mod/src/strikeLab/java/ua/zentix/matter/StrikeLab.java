@@ -32,6 +32,7 @@ public final class StrikeLab {
             case "sums" -> LabBench.sums(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "walls" -> LabWalls.run(out, set);
             case "pieces" -> LabScenes.pieces();
             case "vast" -> LabScenes.vast();
             case "corner" -> LabScenes.corner();
@@ -46,6 +47,7 @@ public final class StrikeLab {
             case "sunny" -> LabScenes.sunny(out, set);
             case "brink" -> LabScenes.brink(out, set);
             case "mirror" -> LabScenes.mirror(set);
+            case "unheard" -> LabScenes.unheard(set);
             case "hills" -> LabScenes.hills();
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
@@ -57,6 +59,7 @@ public final class StrikeLab {
             case "same" -> LabSame.run(set);
             case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);
+            case "town" -> LabScenes.town(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);
         }

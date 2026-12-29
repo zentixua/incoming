@@ -40,6 +40,8 @@ uniform ivec2 GIVEN;                                            // flames, such 
 uniform vec3 NODES;                                             // a place in the nodes' volumes is (node + c / 2) of these (node.glsl)
 uniform vec4 NEARC;                                             // light of the air before the matter; how much it is night, 0..1 (MatterPicture.near)
 uniform vec4 AIR, AIRC;                                         // air: haze, clean, weather 1/m, 1/height of haze; its light
+uniform vec3 AIRS[18];                                          // what that light is more or less by the way, sixteen of them (MatterPicture.way) and the first two again: under a shader pack its own horizon, else 0
+vec3 round_(vec3 d) { float x = d.x / max(abs(d.x) + abs(d.z), 1e-9), u = d.z < 0. ? 12. + 4. * x : 4. - 4. * x; return mix(AIRS[int(u)], AIRS[int(u) + 1], fract(u)); }
 #ifdef COUNT
 layout(std430, binding = 7) buffer Count { uint cnt[12]; };
 uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
@@ -62,11 +64,15 @@ const float LONG = .35, SHORT = .08;     // steps in cells
 // Where the densest cell of an eighth is under that depth its steps are longer, up to 12 cells (5 by the 2.5 of a step in thin matter): none passes over more than .01 of depth. Thin
 // dust lies far round every cloud, and rays through it and nothing else took half of all samples. The longest step of the eighth says it all: one value more in the loop, or
 // that depth kept from walk(), takes 96 registers to 112.
+// Matter thinner than this, 1/m, has no colour to go by: over a piece of the ray it hides nothing. The middle of a piece of the ray in a fold of dust is clean air with a trace of soot or mist, and the whole piece was
+// taken for the cloud's body and lit as such: a pale or black sliver with straight edges.
+const float TRACE = 3e-4;
 const float LEAST = .001;               // cover and light that no display shows
 // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
 // LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move:
 // no sun comes there and next to no sky, and a ray passes several lumps, so that of their shade a fiftieth was left. The ninth power brings a tenth of the light back as shape.
-// Weaker right at the eye: a lump that flew past it lit a third of the picture for one frame; even there, all was a smooth veil, for one sees no further than a few m
+// Within 4 m of the eye the light changes gently (over 12 m the folds farther in went too, and it was a brown sheet): one sees no further than a few m there, so the whole picture is one lump, and with each that flew past it leapt from the brightest back to
+// the darkest fold in a frame. Not even there: all was a smooth veil
 const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
@@ -277,8 +283,8 @@ void main() {
         // what waves the detail has goes by the size of cells without a step where a level ends (light.csh), or thin haze showed the border as a straight edge
         float dust_ = 0., got, size_ = textureLod(GLOW, (vec3(inHalf(br[b].base.xyz / 18 * 10, high)) + 1. + ((EYE + d * mid) / CELL[l] - vec3(br[b].org.xyz) * 16.) * .5) * NODES, 0.).w; READ(1); size_ = max(size_, cell * .5);
 #ifdef VAST
-        { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= 0.; k++) { y = textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * (k == 0 ? mid : k == 1 ? te : t))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air
-          dust_ = y.w > 0. ? brown(y) : 1.; soft = lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
+        { vec4 y = vec4(0); for (int k = 0; k < 3 && y.w <= TRACE; k++) { y += textureLod(S, halfAt((vec3(br[b].base.xyz) + 1. + cellsOf(b, EYE + d * mix(t, te, k == 0 ? .5 : float(2 - k)))) / SZ, high), 0.); READ(1); }     // look.csh; the middle may be clear air, then the end and the beginning. Worded so that by day and by night the card's compiler takes 96 registers. Summed: the denser says the colour
+          dust_ = max(brown(y), step(y.w, 0.)); soft = lies = brown(y) * beside_(EYE + d * mid); float was = size_; size_ = max(size_, ALIKE * dusty(y) * beside_(EYE + d * mid)); lies *= clamp(.2 * was - 1., 0., 1.); full = size_; size_ = mix(size_, min(size_, max(ALIKE, AFAR * mid)), lies); }
 #endif
         Octaves wa = spread(GREATER, size_, foot(mid), T < .35 ? size_ * .4 : 0., got);
 #endif
@@ -437,7 +443,7 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(mix(.8, min(pow(fold, 9.), 6.), mix(.6, 1., smoothstep(0., 1.5, s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, LUMPS * mix(mix(.4, min(pow(fold, mix(2., 9., smoothstep(0., 4., s))), 6.), mix(.4, 1., smoothstep(0., 4., s))), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
 #ifdef NIGHT
@@ -448,7 +454,8 @@ void main() {
             sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
-            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb, NEARC.rgb, air); if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
+            float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
+            if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
             float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));

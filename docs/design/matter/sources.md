@@ -52,7 +52,7 @@ What a charge gives (the first ten rows, and water) is computed by the explosion
 | Buried burst | crater, heat, soot, skirt and wave by `BuriedBlast`; throw steeper by up to 30° (est.); held in: a choked jet from the bore until the gas is out, then subsidence | `BuriedBlast` |
 | Collapse | 0.032 m²/kg after an 8 m fall, by the energy that broke something, in the fall or as a blast tore it out, no more than 240 J/kg a blow, 0.4 of it fine (est.); air under it leaves sideways at half the fall's speed (est.) | `Struck`, `Collapse.FINEST` of the destruction library; Rittinger; Costa and others 2025 |
 | Crater fuel, substation oil | convective 0.7 of the heat and the soot over the flame's height, course of `FuelPool.share` | Heskestad; NFPA 92 |
-| Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle | Papanicolaou and List 1988 |
+| Launch and trail | one law along the path: `LaunchJet.groundShare` of heat, smoke and push goes into the ground's disc with its dust, the rest into the air behind the nozzle, along the run a starting jet makes meanwhile | Papanicolaou and List 1988; Hill and Ouellette 1999 |
 | Water | twenty jets of drops of some 4 mm (est.), of three speeds, few and thin the fast, a dome the slow (est.), in raids and far off a dozen thicker ones; then a ring of spray, .3 of the column's radius high (est.), as the slow water falls: a share of it, the column's height / 300 m and at most 1, is mist, the rest drops that are down again in seconds (est.; [`pond.jpg`](pond.jpg): one TNT in a pond at 5, 9, 12, 20 s, on the left with mist alone); fuel burns above it as over land; no dust. Ordinary explosions throw it half as high (not physical) | Swisdak 1978; `WaterBlast` of the explosions library |
 | Nuclear wave | `DustModel.column` to where its depth is 0.02, with the flash's heat in the ground given off over 60 s; a town gives debris dust | `DustModel` |
 | Fire-zone haze | depth × 2R × wind × `FireStormLaw.smoke`: what keeps the haze over the zone while the wind carries it away | `SmokeParcels` |
@@ -62,6 +62,9 @@ Of what hides light in a Shahed-136's cloud on soil 47 % is soot and 53 % fine d
 Soot and dust are born together: apart, the soot of the products is a black lobe of its own, and where it stands on the eye's side the near cloud is black, though
 the whole holds as much dust as footage asks for. Only what the fuel's ball leaves is dark. [`soot-dust.jpg`](soot-dust.jpg): a Shahed-136 on turf in the game from 14 m, about 0.5 to 2 s, dust apart from the soot
 (above) and with it (below); under them the lab at 1 s from four sides, in the same order.
+
+The soil of a crater is the law's bowl, half as deep as its radius (`BlastClient.place`, `CraterModel`), for a TNT as for a strike, never the wider hole the game digs. [`tnt-dust.jpg`](tnt-dust.jpg): 50 TNT on grass at 2, 5, 10, 20, 40 and
+60 s in the default wind, above with a bowl as deep as its radius (160 000 m² of fine dust), below by the law (80 000): less dust along the ground, and what is hot rises higher and darker, for its soot is the same.
 
 The wave lifts dust from the first surface under open sky only, so none rises inside a closed house; what enters through a door comes with the air.
 
@@ -79,7 +82,7 @@ dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
-stays the trail ribbon: kilometres of a metre-wide trail would take the bricks of every cloud near the eye. An event met
+is the engine's too where it is a few cells wide and has a body, in bricks and card time that give way to every other cloud; a thinner or fainter one stays the ribbon. An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 90 s in the steps and cells of a live client where the card can keep up, the rest on coarse ones. The past waits until the
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
 burning gives its last minute (est.) the same way; since when a substation burns comes with its chunk (`S2C.SubstationFire`).
@@ -116,5 +119,5 @@ Frames: [`sources-lab.jpg`](sources-lab.jpg): four weapons on turf, sand and sto
 stands 2.4 times farther from 8 s on. [`rooms-game.jpg`](rooms-game.jpg): a closed room, a house shut and broken open, concrete, a fuel fire and a
 late joiner in the game.
 
-The few big lobes of a missile's head from 8 s on are the motion's own: with cells half as wide the head breaks into as many. A flight trail is thinner
-than the engine's cells: given to them, Grad's trail from 60 m spreads and pales, so trails, burning pieces and boosters stay ribbons.
+The few big lobes of a missile's head from 8 s on are the motion's own: with cells half as wide the head breaks into as many. A trail thinner than
+the engine's cells spreads and pales in them (Grad's from 60 m), so such trails, burning pieces and boosters stay ribbons.

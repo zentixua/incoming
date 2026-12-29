@@ -4,6 +4,7 @@ import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.sound.Air;
 import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.base.api.sound.Outdoor;
+import ua.zentix.scene.sound.Loudness;
 import ua.zentix.scene.sound.Mix;
 import ua.zentix.scene.sound.Rumble;
 
@@ -30,12 +31,13 @@ import ua.zentix.scene.sound.Rumble;
  * rises more slowly the weaker it is ({@link BlastPulse#riseSeconds}); the near share is the jump's 2 kHz high
  * fraction ({@link #crack}). Where near fades, the model plays the impact at the ear ({@link Layers#pulse}): no
  * double impact.</li>
- * <li>The low “chest hit” is the near perspective's low end (the build split it into its own recording), with the same share.</li>
+ * <li>The low “chest hit” is in the near perspective itself: built and limited together with the crack, for the two peak together. Where the crack does not
+ * come out (under water) the hit alone plays from a recording of its own.</li>
  * </ul>
  */
 public final class BlastMix {
     /** Perspective file loudness, LUFS (maximum momentary) — the same numbers as in {@code tools/build_sounds.py}. */
-    public static final double NEAR_LUFS = -13.5, MID_LUFS = -13.5, FAR_LUFS = -15;
+    public static final double NEAR_LUFS = Loudness.BLAST_LUFS, MID_LUFS = Loudness.BLAST_LUFS, FAR_LUFS = Loudness.BLAST_LUFS - 1.5;
     /**
      * Charge for which the perspective recordings play as recorded, kg TNT. (est.): perspectives are assembled and
      * mixed as one blast (near: 8 ms phase, “~50 kg charge at a couple of dozen metres”, {@code build_sounds.py});
@@ -50,6 +52,8 @@ public final class BlastMix {
      * still hears; a heavier weight would only hold every other blast further under it ({@link Mix}: at most 7 dB).
      */
     public static final double TOP_PA = 5 * FULL_PA;
+    /** Track of the impact at the ear beside the recordings, gain: what it was beside those of −13.5 LUFS (presentation). */
+    private static final double PULSE = Math.pow(10, (NEAR_LUFS + 13.5) / 20);
     /** Pitch played by Minecraft ({@code SoundEngine.calculatePitch}). */
     static final double PITCH_MIN = Rumble.PITCH_MIN, PITCH_MAX = Rumble.PITCH_MAX;
     /**
@@ -132,8 +136,8 @@ public final class BlastMix {
         double pa = pressure(c, d), l = loudness(pa), far = far(d), crack = c.crack * crack(pa);
         double near = (1 - far) * crack, mid = (1 - far) * (1 - crack);
         float nearV = (float) near * uncapped(l - NEAR_LUFS);
-        return new Layers(nearV, (float) mid * uncapped(l - MID_LUFS), (float) far * uncapped(l - FAR_LUFS), (float) ((1 - far) * crack(pa)) * uncapped(l - NEAR_LUFS),
-                (float) (c.crack * (1 - near) * Math.sqrt(Math.min(pa, TOP_PA) / FULL_PA)));
+        return new Layers(nearV, (float) mid * uncapped(l - MID_LUFS), (float) far * uncapped(l - FAR_LUFS), (float) ((1 - c.crack) * (1 - far) * crack(pa)) * uncapped(l - NEAR_LUFS),
+                (float) (c.crack * (1 - near) * PULSE * Math.sqrt(Math.min(pa, TOP_PA) / FULL_PA)));
     }
 
     /** Volume multiplier for a difference of db, at most 1 (Minecraft cannot play louder than the file). */

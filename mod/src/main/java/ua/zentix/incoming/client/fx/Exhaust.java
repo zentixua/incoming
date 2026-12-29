@@ -49,7 +49,7 @@ import java.util.WeakHashMap;
 
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
- * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
+ * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a tube of smoke along path
  * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is the
  * matter engine's ({@code MatterGame.jet}: products while the jet strikes the ground, and dust it lifts).
  */
@@ -140,7 +140,7 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- Shahed
 
-    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a ribbon only. */
+    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a trail only. */
     private static void drone(ClientLevel level, DroneEntity e, State s) {
         booster(level, e, s);
     }
@@ -159,7 +159,7 @@ public final class Exhaust {
     /**
      * Grad rocket. Tube ignition (3 ticks): the jet exits the rear of the tube — the motor's start burst ({@link #burst}; smoke and dust
      * from its ground impingement below the pack form the launch cloud). Launch rail exit: a smaller burst and sparks at the front end.
-     * Trail — ribbon ({@code FarFlightView}).
+     * Trail ({@code FarFlightView}).
      */
     private static void rocket(ClientLevel level, RocketEntity e, State s) {
         FlightPhase ph = e.flightPhase();
@@ -247,10 +247,10 @@ public final class Exhaust {
         }
     }
 
-    // ---------------------------------------------------------------- bomb (B-2 contrails as ribbons)
+    // ---------------------------------------------------------------- bomb (B-2 contrails as trails)
 
     /**
-     * Bomb: flow separation at the tail (ribbon); near sound speed in humid air — vapour collar ({@link VapourCollar});
+     * Bomb: flow separation at the tail (trail); near sound speed in humid air — vapour collar ({@link VapourCollar});
      * ground entry dust — model cloud ({@link BlastEffects#bunkerImpact}).
      */
     private static void bomb(ClientLevel level, BunkerBusterEntity e, State s) {
@@ -299,7 +299,7 @@ public final class Exhaust {
      * motor lights there ({@code InterceptorSpec.ejectTicks}) with its start burst ({@link #burst}); on the way up the side jets near the
      * nose that tip it over blow their puffs ({@link #jetPuff}, the server's {@code Interceptor.jet}); its flame in flight is the physical
      * plume alone ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground,
-     * and ribbon trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
+     * and trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
      */
     public static void interceptor(InterceptorEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
@@ -427,7 +427,7 @@ public final class Exhaust {
     private static final double[] BB = new double[4];
 
     /**
-     * Burning debris flame lights surrounding smoke, particles and ribbons ({@link FxLights}): visible flame sphere
+     * Burning debris flame lights surrounding smoke, particles and trails ({@link FxLights}): visible flame sphere
      * ({@link FirePlume#flameLight}) with radius half the Heskestad flame height, using frame eye adaptation.
      */
     public static void lights(FarView view, FxLights lights) {
@@ -537,10 +537,10 @@ public final class Exhaust {
     static final int SPENT_SMOKE_TICKS = 70;
     /**
      * Smoke of the hot nozzle insulation smouldering on a falling spent booster, extinction per second, m²/s (est.: a light grey
-     * line about a metre wide behind a ~20 m/s fall, centre opacity ~0.5), and its colour on screen. No fire: thrust decayed to
+     * line behind a ~25 m/s fall, centre opacity ~0.5 where it is narrowest), and its colour on screen. No fire: thrust decayed to
      * zero before separation ({@code ThrustCurve}).
      */
-    static final double SPENT_SMOKE_PER_S = 25;
+    static final double SPENT_SMOKE_PER_S = 12;
     static final float[] SPENT_SMOKE = {0.60f, 0.58f, 0.55f};
 
     /**
@@ -551,20 +551,40 @@ public final class Exhaust {
     public static void spent(SpentBoosterEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
         if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
-        Vec3 p = e.position();
+        // where the frame of this moment draws it: the tick has moved it one ahead
+        Vec3 p = new Vec3(e.xo, e.yo, e.zo);
+        boolean first = !SPENT.containsKey(e);
         Shed s = shed(SPENT, e, level, p, SPENT_SMOKE, e.getUUID().getLeastSignificantBits());
+        if (first) {
+            var booster = new java.lang.ref.WeakReference<>(e);
+            s.smoke.from(() -> {
+                SpentBoosterEntity b = booster.get();
+                if (b == null || b.isRemoved() || b.age() >= SPENT_SMOKE_TICKS || b.landed()) return null;
+                Vec3 at = b.getPosition(net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+                return new double[]{at.x, at.y, at.z};
+            });
+        }
         double dt = SmokeClock.seconds(0) - s.fed;
-        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * Math.min(dt, 2 * PUFF_S), 0.3);
+        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * smoulder(e.age() / (double) SPENT_SMOKE_TICKS) * Math.min(dt, 2 * PUFF_S), 0.3);
+    }
+
+    /** Smoke of a spent booster at share {@code x} of its smoking: it comes on over the first fifth, as the gas in the case stops blowing it away, and dies out over the last half (est.). */
+    static double smoulder(double x) {
+        double in = Math.clamp(5 * x, 0, 1), out = Math.clamp(2 - 2 * x, 0, 1);
+        return in * in * (3 - 2 * in) * out * out * (3 - 2 * out);
     }
 
     // ---------------------------------------------------------------- shared
+
+    /** A shed trail's smoke or dust comes in over this many seconds ({@link Puffs#rising}; est.: between two puffs and the thing's own gap). */
+    static final double SHED_RISE = 2.5 * PUFF_S;
 
     /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
         if (s == null || s.smoke.forgotten()) {
             double now = SmokeClock.seconds(0);
-            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed), now, p);
+            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).rising(SHED_RISE), now, p);
             trails.put(key, s);
             ThinSmoke.add(s.smoke);
         }

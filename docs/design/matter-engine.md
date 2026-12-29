@@ -77,7 +77,7 @@ once, they left the smoke up to .7 s behind. The burst's own steps find them the
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
-different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
+different length. What a strike puts into the air lives in real time however slow the game is, so a frame takes the steps that are due (at most three), and where they are late one step makes up for all of it: up to .4 s long (.25 where the frames share its works), as far as the fastest air crosses two of its cells (`Matter.longer`); it costs what a short one does. Only what is over 1 s and a frame and a half late, or, while something young bursts, .3 s and a frame where the card already makes the frames slow, is let go. Where the clock was put forward by over 2 s (after a stall) the matter comes up to the clock as a joiner's past does, in sight, unless a new burst comes or the card is too slow for it (`Matter.STALL`); a jump of a minute and more begins the clouds anew (`MatterGame.jump`), and a moment whose gas or
 speed would cross more than six of its own cells (none counted under .7 m) is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
 height at seconds 20 and 30 are within a few percent (measured in the lab with the step held), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (long steps from second 2 against from second 4); a step costs the same.
@@ -142,6 +142,9 @@ A blast in a house, its crater and the walls that fall after it are where a flow
   drew in 250 1/s of air for nothing (up to 2100 m/s; `run.sh eaves`).
 - **Gas keeps its amount in coarse cells.** `restrict.csh` hands up the gas made, spread over the coarse cell's air as the card holds it: a hole of a few blocks under solid ground is less air than the least a byte can say (1/255), and the mean over the fine cells'
   air gave the coarsest cell many times the gas there was, a pressure of 14 900 there and jets of 900 m/s 30 m away.
+- **Levels hear of a fallen wall at different times,** the coarse ones last. Until then a coarse cell that knew a crack where a room has opened takes no more gas than its air would hold at the fine cells' rate (`TOLD`, `restrict.csh`): the
+  whole room's gas in that crack had a pressure of 18 500 and drove 450 m/s out of it, the finer level began from that, and as a burst's front passed a quarter whose houses broke the air shot between them at 1140 m/s for some steps (`run.sh unheard`: 2075 m/s without it, 187 with it).
+  Where a coarse level knows less air for good (a row of blocks parts a flat cell, or the widest levels stand on surfaces alone) it takes less gas too: only its first guess of the pressure is weaker, the fine cells keep their gas.
 - **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
 - **Bricks come and go, matter stays.** A new brick shares each parent cell's matter out by the air of its own cells (`birth.csh`); by the parent's air it would be made or lost wherever the two know different ground, as where the player has left and blocks are only guessed. What lands in guessed ground goes to the nearest open cell. A brick that goes
   gives its parent all it holds, also the rooms its parent's averages leave out (`filled.csh`). Lab `far`: held stays within .5 % of given while the eye goes 3 km away and comes back.
@@ -285,8 +288,8 @@ In the game, one missile and a Grad raid:
 call in: `Matter.add(source, at)`.
 
 Everything that smokes or raises dust goes through it: strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, fires, the
-nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the Wilson shell are light and a
-thin shell, drawn by their law (`nuke-mushroom.md`).
+nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the condensation rings are light and
+thin mist, drawn by their law (`nuke-mushroom.md`, `RingPass`).
 
 ## 11. Known risks
 | Risk | Answer |

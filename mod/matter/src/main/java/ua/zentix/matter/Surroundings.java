@@ -32,10 +32,11 @@ public interface Surroundings extends Land {
      * @param sun     its light, adapted to the eye; black: none, and no shadows
      * @param sky     light of the whole sky on a level surface
      * @param haze    colour of the far air, linear
+     * @param round   what that colour is more or less by the way it is seen, for the {@link MatterPicture#WAYS} ways of {@link MatterPicture#way}, three numbers each; null: the same all round
      * @param air     what hides the distance: haze, clean air and weather, each 1/m, and 1/height of the haze, 1/m
      * @param open    light at the blocks near the eye, null: unknown, and matter in a room is lit as outside
      */
-    record Sky(org.joml.Vector3f toSun, float[] sun, float[] sky, float[] haze, float[] air, @Nullable Near open) {}
+    record Sky(org.joml.Vector3f toSun, float[] sun, float[] sky, float[] haze, @Nullable float[] round, float[] air, @Nullable Near open) {}
 
     /**
      * Light at the blocks near the eye, a texel a block, wrapped: sky, lamps, and 1 where nothing but leaves is above.
@@ -65,8 +66,17 @@ public interface Surroundings extends Land {
     /** Events of the past are still on their way to a joiner: the first matter waits for them a while. */
     default boolean waits() { return false; }
 
+    /** Seconds since all matter was taken out of the player's world; infinite: never. Whoever does it calls {@link Matter#again} then; no event gives what it gave before. */
+    default double cleared() { return Double.POSITIVE_INFINITY; }
+
     /** Checks: a line of its state in the log each second as long as there is matter, not only while an event is young. */
     default boolean tells() { return false; }
+
+    /** Whether somebody wants to be {@link #told}. */
+    default boolean watched() { return false; }
+
+    /** Something of the engine's own: its figures each second, its clock standing or jumping, no room left, a new beginning. The text begins with what the numbers are. */
+    default void told(String what, double a, double b, String text) {}
 
     /** The engine is off until the game restarts; the log says why. */
     default void off(Failure why) {}

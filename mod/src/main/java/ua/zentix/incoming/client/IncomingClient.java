@@ -104,6 +104,7 @@ public final class IncomingClient {
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
+        modBus.addListener(ua.zentix.incoming.client.aim.SpreadZone::registerShaders);
         modBus.addListener(FarModels::registerShaders);
         modBus.addListener(NukeRenderer::registerShaders);
         modBus.addListener(IncomingClient::reloadListeners);
@@ -122,6 +123,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, CameraShake::hands);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
         NeoForge.EVENT_BUS.addListener(Designator::turn);
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);
@@ -132,6 +134,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
@@ -142,6 +145,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> FlashSections.light());
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
         NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
         ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
@@ -156,6 +160,8 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.FlashSounds::music);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
@@ -299,6 +305,7 @@ public final class IncomingClient {
         RadarScope.tick();
         StrikesHud.tick();
         ClientNuclear.tick();
+        ua.zentix.incoming.client.nuclear.FrightPose.tick();
         BossBars.tick();
         ua.zentix.incoming.client.hud.StyleHint.tick(mc);
     }
@@ -322,6 +329,7 @@ public final class IncomingClient {
         Concussion.reset();
         Alerts.reset();
         ClientNuclear.rewound();
+        ua.zentix.incoming.client.nuclear.FrightPose.rewound();
         // conventional clouds and crater smoke at the new position's ages, from the last list read
         ClientStrikeClouds.rewound();
         ClientStall.reset();
@@ -408,6 +416,8 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        FlashSections.reset();
+        ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
         MapPlayers.reset();
@@ -594,6 +604,12 @@ public final class IncomingClient {
             int strike = p.strikeId() < 0 ? S2C.RuinAhead.sudden(p.detonation().id()) : p.strikeId();
             RuinsAhead.burst(strike, p.detonation());
             WaveFalls.burst(strike, p.detonation());
+            FlashSections.burst(p.detonation());
+        }
+
+        @Override
+        public void flashDone(S2C.FlashDone p) {
+            FlashSections.done(p.detonation(), p.all());
         }
 
         @Override
@@ -605,6 +621,11 @@ public final class IncomingClient {
         public void nukeFlashMarks(S2C.NukeFlashMarks p) {
             // chunk state: always accepted, including during seeking (the layer appears when the clock reaches the flash)
             ua.zentix.incoming.client.nuclear.FlashMarksClient.receive(p);
+        }
+
+        @Override
+        public void mobFright(S2C.MobFright p) {
+            ua.zentix.incoming.client.nuclear.FrightPose.told(p);
         }
 
         @Override
@@ -646,6 +667,17 @@ public final class IncomingClient {
         @Override
         public void flights(S2C.Flights p) {
             ClientFlights.update(p);
+        }
+
+        @Override
+        public Vec3 drawnFlight(java.util.UUID id) {
+            double[] at = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        }
+
+        @Override
+        public float drawnBank(java.util.UUID id) {
+            return ua.zentix.incoming.client.far.FarFlightView.drawnBank(id, 1);
         }
 
         @Override
@@ -702,6 +734,11 @@ public final class IncomingClient {
         @Override
         public void voxyChunk(S2C.VoxyChunk p) {
             VoxyIngest.accept(p);
+        }
+
+        @Override
+        public void chunksStand(S2C.ChunksStand p) {
+            RuinsAhead.stand(p.chunks());
         }
 
         @Override

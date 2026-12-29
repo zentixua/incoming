@@ -43,8 +43,10 @@ class FarPastTest {
         return v;
     }
 
+    private static int number;
+
     private static FarPast.Change change(int x, long before, long after) {
-        return new FarPast.Change(x, 4, -9, before == 0 ? null : FarPast.pack(all(before)), FarPast.pack(all(after)));
+        return new FarPast.Change(x, 4, -9, before == 0 ? null : FarPast.pack(all(before)), FarPast.pack(all(after)), ++number, false);
     }
 
     private static byte[] action(long journal, FarPast.Change... changes) {
@@ -80,6 +82,32 @@ class FarPastTest {
         assertEquals(1, past.land(WORLD).between(5000, 120).size());
         assertEquals(0, past.land(WORLD).between(100, 139).size());
         assertNull(past.land("minecraft:the_nether"));
+    }
+
+    /** The ruins of a flying missile are given to Voxy long before they are shown. */
+    @Test
+    void whatIsKeptOffTheScreenCountsFromWhenItIsShown(@TempDir Path temp) {
+        FarPast past = new FarPast(new FarFile(temp.resolve("past.tmp")));
+        past.add(100, 0, action(1, new FarPast.Change(1, 4, -9, FarPast.pack(all(HOUSE)), FarPast.pack(all(RUINS)), 1, true), new FarPast.Change(1, 4, -9, null, FarPast.pack(all(CLEARED)), 2, true),
+                new FarPast.Change(2, 4, -9, FarPast.pack(all(HOUSE)), FarPast.pack(all(RUINS)), 3, true)));
+        past.add(400, 0, FarPast.shown(1, it.unimi.dsi.fastutil.ints.IntArrayList.of(1)));
+        past.add(430, 0, FarPast.shown(1, it.unimi.dsi.fastutil.ints.IntArrayList.of(2)));
+        assertEquals(HOUSE, shown(past, 1, 399));
+        assertEquals(RUINS, shown(past, 1, 400));
+        assertEquals(CLEARED, shown(past, 1, 430));
+        assertEquals(1, past.land(WORLD).between(399, 400).size());
+        assertEquals(HOUSE, shown(past, 2, 9999), "the recording ended before the wave");
+    }
+
+    /** Another strike changed the section again, in sight, before the older ruins were let go. */
+    @Test
+    void anOlderChangeShownLateDoesNotCoverANewerOne(@TempDir Path temp) {
+        FarPast past = new FarPast(new FarFile(temp.resolve("past.tmp")));
+        past.add(100, 0, action(1, new FarPast.Change(1, 4, -9, FarPast.pack(all(HOUSE)), FarPast.pack(all(RUINS)), 1, true), new FarPast.Change(1, 4, -9, null, FarPast.pack(all(CLEARED)), 2, false)));
+        past.add(100, 0, FarPast.shown(1, it.unimi.dsi.fastutil.ints.IntArrayList.of(1)));
+        assertEquals(HOUSE, shown(past, 1, 99));
+        assertEquals(CLEARED, shown(past, 1, 100));
+        assertEquals(CLEARED, shown(past, 1, 500));
     }
 
     @Test

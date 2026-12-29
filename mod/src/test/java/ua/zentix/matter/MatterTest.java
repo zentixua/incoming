@@ -39,7 +39,9 @@ class MatterTest {
     void aSlowCardGivesUpFineStepsOfThePast() {
         assertTrue(Matter.keepsUp(2.9, 0)); assertFalse(Matter.keepsUp(3.1, 6));
         assertTrue(Matter.keepsUp(5, 16)); assertFalse(Matter.keepsUp(11, 1000));
-        assertFalse(Matter.letGo(.9, .07, 10)); assertFalse(Matter.letGo(.9, .03, 40)); assertTrue(Matter.letGo(.4, .07, 40)); assertFalse(Matter.letGo(.4, .3, 40)); assertTrue(Matter.letGo(1.1, .02, 5));
+        assertFalse(Matter.letGo(.9, .07, .07, 10, true)); assertFalse(Matter.letGo(.9, .03, .03, 40, true)); assertTrue(Matter.letGo(.4, .07, .07, 40, true)); assertFalse(Matter.letGo(.4, .3, .25, 40, true)); assertTrue(Matter.letGo(1.1, .02, .02, 5, false));
+        // with nothing young one long step makes up for it, and a window drawn once a second is always a second late
+        assertFalse(Matter.letGo(.9, .07, .07, 40, false)); assertFalse(Matter.letGo(1.05, 1, .25, 40, false));
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
     }
 
@@ -77,9 +79,28 @@ class MatterTest {
         assertTrue(Matter.missed(new MatterSource(java.util.List.of(), wave), false, 5));
     }
 
+    /** After the command that clears the air an event goes on from its present age, for a joiner from its age at the command; one that began after it gives everything. */
+    @Test
+    void whatWasClearedIsNotGivenAgain() {
+        assertEquals(0, Matter.cleared(90, Double.POSITIVE_INFINITY), "never cleared"); assertEquals(90, Matter.cleared(90, 0), "cleared now: only what comes from now on");
+        assertEquals(60, Matter.cleared(90, 30), "told of it 30 s later: nothing of its first minute"); assertEquals(0, Matter.cleared(29, 30), "it began after"); assertEquals(0, Matter.cleared(30.1, 30), "or in the same moment");
+    }
+
     /** Who has just come sees the cloud at once, as it stands for the others; one that took long to work out does not leap into an empty sky. */
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
+
+    /** On a card that takes long the ball had gone out by its own law and the cloud was still computed unseen: an empty sky for half a minute. */
+    @Test
+    void aLongPastIsShownAsItGoesWhereNothingStandsInForIt() {
+        assertFalse(Matter.opens(20, false), "a ball stands there"); assertTrue(Matter.opens(1.1, true)); assertFalse(Matter.opens(.8, true), "it is whole in a moment");
+    }
+
+    /** One that begins late among smoke that is seen leaves what stood in for it as long to go as it was late; one that was not late, and one whose past ran unseen, is there at once. */
+    @Test
+    void aLateCloudComesUpAsLongAsItWasLate() {
+        assertEquals(1, Matter.up(0, 0)); assertEquals(0, Matter.up(0, .9)); assertEquals(.5, Matter.up(.45, .9), 1e-12); assertEquals(1, Matter.up(2, .9));
+    }
 
     /** While a cloud rises the air's ground is the one under it, whatever gives last: a wall that falls on a hill took a third of the air out of the stem. */
     @Test
