@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "end", "state", "states", "where", "since", "cost",
             "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
-            "quarter", "breaks", "opens", "apart", "tell");                                                                                                                             // a quarter of real blocks in the land
+            "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -61,7 +61,7 @@ final class LabMushroom {
         float X = (float) (x - ox), Z = (float) (z - oz);
 
         LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone(); if (set.containsKey("opens")) { world.solid(); world.quarter(); }
-        int apart = (int) LabScenes.f(set, "apart", 0); if (apart > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> late.nextInt(apart + 1); }
+        int apart = (int) LabScenes.f(set, "apart", 0), each = (int) LabScenes.f(set, "last", 0); if (apart + each > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> each * Math.max(b.get(0) - 2, 0) + late.nextInt(apart + 1); }
         MatterLab lab = new MatterLab(world, (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
         e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
         if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));

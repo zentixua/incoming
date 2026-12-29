@@ -38,6 +38,14 @@ class MatterGridTest {
         assertEquals(255, air(out, 14, 4, 2), "the street");
     }
 
+    /** What changed is named before the step has all its bricks: some of those go meanwhile, and others have their slots. */
+    @Test
+    void bricksThatWentAreNotNamedToTheCard() {
+        MatterGrid g = grid(0); Brick gone = g.make(0, 0, 0, 0), stays = g.make(0, 5, 0, 0), beside = g.make(0, 6, 0, 0); List<Brick> named = List.of(gone, stays, stays);
+        g.drop(gone); Brick other = g.make(0, 20, 0, 0); assertEquals(gone.slot, other.slot, "its slot is another's");
+        assertEquals(List.of(stays, beside), List.copyOf(g.round(named)));
+    }
+
     /** Ground just under the surface gets no fine bricks once it was seen, and gets them again when it is dug. */
     /** Dropped, the neighbour would make it again at the next step: the cloud flashed every six steps. */
     @Test

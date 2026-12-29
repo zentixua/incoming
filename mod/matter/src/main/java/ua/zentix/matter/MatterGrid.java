@@ -214,6 +214,16 @@ final class MatterGrid {
         return n + need(level + 1, x >> 1, py - 1, z >> 1, to, met) + need(level + 1, x >> 1, py + 1, z >> 1, to, met);
     }
 
+    /**
+     * Those of the bricks that are still there, each once, then the bricks beside them. One named earlier in a step may have gone since and its slot be another's: with such a list was longer than there are slots, and the
+     * card took none of it (GL_INVALID_VALUE, 136 bricks of 128).
+     */
+    java.util.LinkedHashSet<Brick> round(java.util.Collection<Brick> named) {
+        java.util.LinkedHashSet<Brick> all = new java.util.LinkedHashSet<>(named); all.removeIf(b -> at[b.slot] != b);
+        for (Brick b : List.copyOf(all)) for (Brick n : b.near) if (n != null) all.add(n);
+        return all;
+    }
+
     /** Whether nothing finer lies in it or right beside it. */
     boolean loose(Brick b) {
         if (b.kids > 0) return false;
