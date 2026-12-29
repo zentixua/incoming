@@ -107,6 +107,49 @@ class CollapseTest {
         c.free();
     }
 
+    /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Test
+    void aFireDoesNotLookAtTheHouseForEveryBlock() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        // far apart, so that none lies in the look the one before has asked for
+        for (int k = 0; k < 60; k++) {
+            for (int x = 0; x < 37; x += 6) c.weakened(x, k % 3, k / 3 % 12, .9f);
+            c.step();
+        }
+        assertEquals(0, c.looks, "nobody asks for a look at boards that have only begun to burn");
+        for (int k = 0; k < 180; k++) {
+            for (int x = 0; x < 18; x++) if (k % 12 == x % 12) for (int y = 0; y < 3; y++) c.weakened(x, y, k / 12 % 12, 0);
+            c.step();
+            c.taken();
+        }
+        run("flats, burnt from below", c);
+        System.out.println("fire: " + c.looks + " looks");
+        assertTrue(c.looks > 0 && c.looks <= 5, c.looks + " looks in three seconds");
+        assertTrue(c.count > 1000, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */
+    @Test
+    void aPostThatBurntBeforeItWasToldIsMissed() {
+        for (boolean seen : new boolean[]{false, true}) {
+            boolean[] burnt = new boolean[1];
+            Collapse c = new Collapse(post(new boolean[1]), 0, 0, 0, 48, 3000, 1);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, .8f);
+            c.step();
+            burnt[0] = true;
+            if (seen) c.refresh(post(burnt), (x, y, z, b) -> false);
+            for (int y = 0; y < 14; y++) c.weakened(4, y, 4, 0);
+            run("a slab whose post burnt, " + (seen ? "seen first" : "told first"), c);
+            assertTrue(c.count >= 200, c.count + " blocks came down");
+            c.free();
+        }
+    }
+
+    private static ua.zentix.destruction.law.Cells post(boolean[] burnt) {
+        return (x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || !burnt[0] && x == 4 && z == 4 && y < 14 ? Stuffs.BRICK : Stuff.AIR;
+    }
+
     /** A slab nine wide on one post, over flat ground. */
     private static Collapse slab() {
         return new Collapse((x, y, z) -> y < 0 ? Stuffs.SOIL : y >= 14 && y <= 16 && x >= 0 && x < 9 && z >= 0 && z < 9 || x == -1 && z == 4 && y <= 16 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, 1);

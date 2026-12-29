@@ -110,7 +110,7 @@ public final class EyeLids {
     }
 
     /** Who has turned from the ball opens the eyes: 1 while it is in view, 0 from a right angle on. */
-    private static float before(@Nullable Moment lead) {
+    static float before(@Nullable Moment lead) {
         if (lead == null) return 1;
         double angle = Math.toDegrees(Math.acos(Math.cos(Math.toRadians(lead.right())) * Math.cos(Math.toRadians(lead.up()))));
         return 1 - smooth((float) ((angle - 58) / 30));
