@@ -37,7 +37,7 @@ void lift() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 t = course(k, r), th = thrown(k, r); bool throws_ = th.y > 0.; vec2 done = (WAGE[k].xy - t.x) / t.y; if (throws_) { done = clamp(((WAGE[k].xy - t.x) / throws(th) - GIVES.x) / (GIVES.y - GIVES.x), 0., 1.); } float share = throws_ ? done.y - done.x : lifted(done.y) - lifted(done.x), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         // the face: how much of its dust comes within this step here
-        vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + .1 + .7 * APART) share = max(share, 1e-9); }
+        vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z, h.x); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + .1 + .7 * APART) share = max(share, 1e-9); }
         if (share <= 0. && warm <= 0.) continue;
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low = top; if (lo >= g.x + max(top * tallest(th), h.y)) continue;
         float in_, hot;

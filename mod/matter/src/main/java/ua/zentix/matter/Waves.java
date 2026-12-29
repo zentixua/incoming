@@ -309,23 +309,21 @@ final class Waves {
             swift[rolling - 1] = (float) ((out - reach(when, r, w.ageAt(from))) / Math.max(until - from, 1e-6));
         }
         // worked out before, by where they are, and not by the bricks they have: those last half a second a level after the roll has passed, and by them the cells came too late, and then far too wide
-        wider = wider(roll, swift, rolling, angle, eyeX, eyeZ, may * passed(roll, rolling, eyeX, eyeZ));
+        double all = may * passed(roll, rolling, eyeX, eyeZ), near = CLOSE * all; close = wider(roll, swift, rolling, angle, eyeX, eyeZ, near, true, MOST_CLOSE);
+        double left = all; for (int k = 0; k < rolling; k++) left -= needs(roll, swift, k, close, angle, eyeX, eyeZ, true); wider = wider(roll, swift, rolling, angle, eyeX, eyeZ, Math.max(left, (1 - CLOSE) * all), false, 16);
     }
 
-    /**
-     * How much wider the cells of these rolls have to be, so that all of them together need no more than {@code may} bricks. What stands by the eye keeps its cells and is served first, but never by more than half:
-     * else the roll along the horizon lost its own for the moment in which it came near.
-     */
-    static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may) {
-        double near = 0; for (int k = 0; k < rolling; k++) near += needs(roll, swift, k, 1, angle, eyeX, eyeZ, true);
-        float wider = 1; double left = Math.max(may - near, .5 * may);
-        for (; wider < 16; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ, false); if (n <= left) break; }
-        return wider;
+    /** What stands by the eye is served first, but with no more than this share of what the rolls may have, else the roll along the horizon lost its cells for the moment in which it came near; and its cells grow no more than so many times. */
+    private static final double CLOSE = .6; private static final float MOST_CLOSE = 3;
+
+    /** How much wider the cells of these rolls have to be, by the eye ({@code by}) or everywhere else, so that all of them together need no more than {@code may} bricks. */
+    static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may, boolean by, float most) {
+        for (float wider = 1; ; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ, by); if (n <= may || wider >= most) return Math.min(wider, most); }
     }
 
     private final float[] swift = new float[MOST];
     /** How much wider the rolls' cells are than they would be with bricks for all of them. */
-    private float wider = 1;
+    private float wider = 1, close = 1;
     float wider() { return wider; }
     /** Seconds in which a brick that is no longer asked for goes, for each level (est., {@link Brick#leaves}). */
     private static final float GOES = .5f;
@@ -337,7 +335,7 @@ final class Waves {
     static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ, boolean by) {
         int parts = 64; double n = 0; float out = roll[6 * k + 3], deep = out - roll[6 * k + 2], top = roll[6 * k + 5], arc = (float) (2 * Math.PI * out / parts);
         for (int i = 0; i < parts; i++) {
-            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
+            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
             // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
             float cell = near ? one : MASS * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
             for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
@@ -350,13 +348,13 @@ final class Waves {
     private static double bricks(int l, float deep, float arc, float top) { float s = 16 * MatterGrid.ACROSS[l]; return SPILLS * arc / s * (deep / s + 1) * Math.ceil(MatterEngine.TALL * top / (16 * MatterGrid.UP[l])); }
 
     /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. By the eye they do not grow with the others: there the mass fills the view, and in cells of four metres lumps of three to ten were gone within a third of a second. */
-    private static float one(float wider, float top, float away, float seen) {
-        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) Math.pow(wider, 1 - near) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
+    private static float one(float close, float wider, float top, float away, float seen) {
+        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) (Math.pow(wider, 1 - near) * Math.pow(close, near)) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
     }
 
     /** What is left of the share of bricks for rolls that have passed the eye long since: its own dust hides them, and the cloud over it needs them more. */
     static float passed(float[] roll, int rolling, float eyeX, float eyeZ) {
-        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .6f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 12 - 1, 0, 1)); return most;
+        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .7f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 4 - 1, 0, 1)); return most;
     }
 
     double @org.jetbrains.annotations.Nullable [] running(double now) {
@@ -376,7 +374,7 @@ final class Waves {
         for (int k = 0; k < 6 * rolling; k += 6) {
             double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
             float top = roll[k + 5], deep = roll[k + 3] - roll[k + 2]; if (y >= roll[k + 4] || near > roll[k + 3] || far < roll[k + 3] - (away < ROUND * top ? LONGER : 1) * deep) continue;
-            float one = one(wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : MASS * one);
+            float one = one(close, wider, top, away, seen); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : MASS * one);
         }
         return cell;
     }

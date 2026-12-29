@@ -56,7 +56,7 @@ void main() {
         if (since > SPENT.y * one || y > 4. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
-        vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one;
+        vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z, h.x), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one;
         // the roll at the cell's sides, each at its own place: from the middle it stood half a cell too near on one side of the burst and too far on the other, and cells of 32 m rose for half a minute south of it and sank north
         vec2 e = vec2(.5 * h.x, 0), lo = vec2(course(k, length(q - e.xy)).x, course(k, length(q - e.yx)).x), hi = vec2(course(k, length(q + e.xy)).x, course(k, length(q + e.yx)).x);
         lo = (WAGE[k].yy - lo) / one - wait; hi = (WAGE[k].yy - hi) / one - wait;

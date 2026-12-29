@@ -470,6 +470,10 @@ public final class MatterEngine {
      * bricks were few; without a bound they took all there were, and the cloud was left in cells of hundreds of metres. Their parents up to cells of a crest count too.
      */
     static final double ROLLS = .4;
+    /** Above this {@link #tight} the rolls give way, down to {@link #KEPT} of all bricks: the cloud over them would pay for them with its own shape. In the game it was left in cells thirty times too wide, half as large again and blurred. */
+    private static final float PAYS = 2; private static final double KEPT = .16;
+    /** Share of all bricks the rolls may have while all else has cells so many times wider than the setting's. */
+    static double rolling(float tight) { return Math.max(ROLLS * Math.min(PAYS / tight, 1), KEPT); }
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */
@@ -931,7 +935,7 @@ public final class MatterEngine {
         // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a strike's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
         for (Release r : now) if (r.age() < Givers.FRESH) givers.add(r); gaze();
         MatterCalls.mark(null); boolean far = dt > ALONG; now = now.stream().map(r -> far ? r.along(blocks, dt, law.windX, law.windZ, law.stable) : r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
-        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze(); waves.rolls(time, end, blocks, law.angle, eyeX, eyeZ, ROLLS * grid.slots);
+        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze(); waves.rolls(time, end, blocks, law.angle, eyeX, eyeZ, rolling(tight) * grid.slots);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }

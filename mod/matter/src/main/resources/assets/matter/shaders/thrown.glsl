@@ -24,7 +24,8 @@ float stands(vec2 q, float top, float s) {
 }
 // presentation: where the front is late, by at most RAGGED throws, a sixth of a crest and more wide: the reference's edge spreads by .23 s at most, and a longer wait made gaps in the front
 const float RAGGED = .2;
-float late(vec2 q, float top) { return RAGGED * (.64 * unoise(90, vec3(q / (1.5 * top), 0)) + .36 * strips(91, q, .22 * top, 1.6 * top)); }
+// What the cells there (so many m wide) cannot hold is its mean: in cells of sixteen metres a strip of four lit one of them alone, thirty metres ahead of the front
+float late(vec2 q, float top, float cell) { vec2 told = 1. - smoothstep(vec2(.3), vec2(.7), cell / (top * vec2(1.5, .22))); return RAGGED * (.5 + .64 * told.x * (unoise(90, vec3(q / (1.5 * top), 0)) - .5) + .36 * told.y * (strips(91, q, .22 * top, 1.6 * top) - .5)); }
 // How fast a place goes through the roll, about 1: neighbours are not in one beat
 float paced(vec2 q, float top) { return .82 + .36 * unoise(92, vec3(q / (.45 * top), 0)); }
 // The face is round: the front's edge runs so many crests ahead of the place where it stands full
