@@ -47,7 +47,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   survivable bomb has, `HEAVY_LOW`, slower, wider and spent in its first swing, and the held item lags behind it, `held`), then lean (`BodySway`). Head on
   neck (`BodySway.motion`) for conventional ones only (`sway(…, false)`): at a nuclear wave's push it would rock the view by tens of degrees.
   A flying or spectating player has the tremor but no lean: film a wave with `stance stand`.
-- After the world, render from the frame eye (`FarDraw.eye`, from stage matrices), not camera position: view bob moves
+- After the world, render from the frame eye (`FarDraw.eye`, in the libraries `TrueEye`, from stage matrices), not camera position: view bob moves
   the eye up to 0.1 block (vanilla in projection, Iris in view matrix, `MixinModelViewBobbing`); a quad pulled toward
   the camera (glare at 0.25 block) swings a third of the screen. Own view `FarDraw.begin(e, eye)`, frustum
   `FarDraw.viewProjection`.

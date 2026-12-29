@@ -11,6 +11,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.layer.FxLights;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.grid.SubstationBlock;
+import ua.zentix.matter.source.MatterSource;
 
 import java.util.Locale;
 
@@ -95,7 +96,7 @@ public final class FireSmoke {
 
     /** {@code seconds} of the fire at the strength {@code share}, begun {@code ago} s ago, to the engine. */
     private void smoke(double share, double seconds, double ago) {
-        if (share > 0) ua.zentix.incoming.client.matter.MatterGame.fire(fuel.watts() * share, fuel.sootPerJoule(), Math.sqrt(fuel.area() * Math.max(share, 0.05) / Math.PI), x, y, z, seconds, Math.round(ago * 20));
+        if (share > 0) ua.zentix.incoming.client.matter.MatterGame.fire(fuel.watts() * share, fuel.sootPerJoule(), Math.sqrt(fuel.area() * Math.max(share, 0.05) / Math.PI), x, y, z, seconds, Math.round((ago - MatterSource.AHEAD) * 20));
     }
 
     /** Flame and hot gas at the source's present strength. */

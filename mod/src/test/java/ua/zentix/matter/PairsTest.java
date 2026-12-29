@@ -29,7 +29,7 @@ class PairsTest {
         for (double t = 0; t < seconds; ) {
             double f = frame.applyAsDouble(frames++), took = 0; pace += (f - pace) * .1; boolean single = pace < .05; double lead = Pairs.lead(single, pace, length), behind = Math.max(t + .05 + (single ? Pairs.WORK : 0) - end, 0); boolean eases = Pairs.eases(single, pace, behind); credit = Pairs.credit(credit, f);
             if (Pairs.free(single, prepare > 0 || work < WORKS.length, time != to)) while (Pairs.begins(t, end, lead)) {
-                length = single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); if (eases && !Pairs.affords(credit, f, length)) break; credit = Math.max(credit - length, -.05); steps++; begun = t; end += length;
+                length = single && !eases && behind - .05 > .2 ? Matter.longer(Math.min(t + .05 - end, Matter.SHARED), 5) : single && behind - .05 > .2 ? .1 : step.applyAsDouble(steps); if (eases && !Pairs.affords(credit, f, length)) break; credit = Math.max(credit - length, -.05); steps++; begun = t; end += length;
                 if (single) { prepare = prepares; work = 0; before = 0; if (prepares == 0) spread.ready(0); break; }
                 time = end;
             }
@@ -200,5 +200,67 @@ class PairsTest {
             double[] s = slow(frame, parts, prepares); String is = frame + " s, " + parts + " parts of " + prepares + " ms: shown " + s[0] + ", behind " + s[1];
             if (parts * prepares <= 14) { assertTrue(s[0] > .45, is); assertTrue(s[1] < .45, is); } else assertTrue(s[0] > .15, is);
         }
+    }
+
+    /**
+     * How fast the matter's clock goes beside the world's, and how far it is behind, s, over {@code seconds} of frames of {@code frame} s as {@code Matter.advance} takes them where they are longer than a step; a step is prepared for
+     * {@code prepares} ms, the card takes {@code card} ms a frame, the fastest air crosses five of its cells a second. Nothing young bursts.
+     */
+    private static double[] clock(double frame, int prepares, double card, double seconds) {
+        long[] clock = {0}; Works works = new Works(() -> clock[0]); double end = 0, start = 0, behind = 0, taken = .05; int frames = (int) (seconds / frame);
+        for (int k = 1; k <= frames; k++) {
+            double now = k * frame; long opened = clock[0]; if (Matter.letGo(now - start - end, frame, Math.min(frame, .25), card, false)) start = Matter.lets(start, now - end, taken);
+            behind = Math.max(now - start - end - frame, 0); double late = behind;
+            java.util.function.LongSupplier left = () -> Matter.slice(frame, late) - (clock[0] - opened); Runnable through = () -> works.go(1, Math.max(left.getAsLong(), 1_000_000), true, w -> w.run().run());
+            boolean made = works.busy(); if (made) through.run();
+            if (!works.busy()) for (int i = 0; i < 3; i++) {
+                if (i > 0) { through.run(); if (works.busy()) break; made = true; }
+                if (!Pairs.begins(now, start + end, 0) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
+                for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); works.begun(LIGHT);
+                end += taken = Matter.longer(now + .05 - start - end, 5);
+            }
+            through.run(); clock[0] += 1_000_000;
+        }
+        return new double[]{end / (frames * frame), behind};
+    }
+
+    /**
+     * What a strike puts into the air lives in real time however slow the game is: where a step was prepared over several frames and brought a tenth of a second all the same, a player at 15 frames a second saw 37 s of
+     * smoke in 109 s, and dust stood in an empty place for minutes.
+     */
+    @Test
+    void smokeIsAsOldAsTheClockSaysInASlowGame() {
+        for (double frame : new double[]{.055, 1 / 15., .1, .2, .5, 1}) for (int prepares : new int[]{2, 10, 25, 45}) for (double card : new double[]{5, 40}) {
+            double[] c = clock(frame, prepares, card, 100); String is = frame + " s a frame, " + prepares + " ms a step, card " + card + " ms: " + c[0] + " of the clock, " + c[1] + " s behind";
+            assertTrue(c[0] > .97 && c[0] < 1.01, is); assertTrue(c[1] <= 1 + frame, is);
+        }
+    }
+
+    /** Two long frames close together while something young bursts on a slow card: what is let go never sets the clock back, or the air runs faster than time. */
+    @Test
+    void theAirNeverRunsFasterThanTime() {
+        for (double frame : new double[]{1 / 15., .1}) for (int g = 20; g <= 60; g += 3) for (int h = 20; h <= 60; h += 3) for (int gap = 1; gap < 5; gap++) {
+            double now = 0, start = 0, end = 0, taken = .05, pace = frame, from = 0, was = 0;
+            for (int k = 0; k < 90; k++) {
+                double f = k == 30 ? g / 100. : k == 30 + gap ? h / 100. : frame; now += f;
+                if (Matter.letGo(now - start - end, f, pace, 40, true)) start = Matter.lets(start, now - end, taken);
+                pace += (Math.min(f, .25) - pace) * .1; double behind = Math.max(now - start - end - f, 0);
+                if (Pairs.begins(now, start + end, 0)) end += taken = behind > .2 ? Matter.longer(now + .05 - start - end, 5) : Pairs.begins(now, start + end + .05, 0) ? .1 : .05;
+                if (k == 30 + gap) { from = end; was = now; }
+            }
+            assertTrue(end - from < now - was + 1, frame + " s a frame, two of " + g + " and " + h + " hundredths: " + (end - from) + " s of air in " + (now - was));
+        }
+    }
+
+    /** The same where frames share a step's works, with steps that take up to five of them to prepare. */
+    @Test
+    void smokeIsAsOldAsTheClockSaysWhereAStepTakesManyFrames() {
+        for (double frame : new double[]{1 / 60., 1 / 30., 1 / 22.}) for (int prepares = 1; prepares <= 5; prepares++) { double[] lag = run(60, i -> frame, i -> .05, prepares).lag; for (double l : lag) assertTrue(l < 1.3, frame + " s a frame, " + prepares + ": " + java.util.Arrays.toString(lag)); }
+    }
+
+    /** A long step is as long as the time owed, as long as air crosses no more than two cells in it, and never shorter than an ordinary one. */
+    @Test
+    void aLongStepCrossesTwoCells() {
+        assertEquals(.1, Matter.longer(.02, 1), 1e-6); assertEquals(.3, Matter.longer(.3, 1), 1e-9); assertEquals(.4, Matter.longer(3, 1), 1e-9); assertEquals(.2, Matter.longer(3, 10), 1e-9); assertEquals(.1, Matter.longer(3, 100), 1e-6); assertEquals(.4, Matter.longer(3, 0), 1e-9);
     }
 }
