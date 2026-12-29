@@ -31,8 +31,8 @@ import java.util.List;
 /**
  * Mobs shocked by a nuclear flash as this client draws them: the arms before the eyes and the bowed head after the flash
  * ({@link Fright}, by the detonation's own clock on this client, so a pause, {@code /tick freeze} and a replay hold and move
- * it), an animal's startled head, and how low one sits who hides ({@link Pose#CROUCHING}, which the server gives and vanilla
- * syncs; vanilla's villagers draw nothing for it). When the wave comes all of them throw their arms over their heads, and who hides trembles long after.
+ * it), an animal's startled head, and how low one sits who hides ({@link Pose#CROUCHING}; {@link Pose#SITTING} with its arms over its head: in the open, with no way out), which the server gives and vanilla
+ * syncs; vanilla's villagers draw nothing for it. When the wave comes all of them throw their arms over their heads, and who hides trembles long after.
  * <p>
  * Works on the parts of vanilla's models by their names; a model another mod put in its place that has not got them stays as
  * that mod draws it. What was moved goes back right after the mob is drawn: vanilla never sets a villager's arms itself.
@@ -41,8 +41,8 @@ public final class FrightPose {
     /** What the server said of one mob. */
     record Told(int detonation, Fright fright) {}
 
-    /** One who hides: since when it sits (or stands up again), in ticks of its own life. */
-    private record Sat(boolean down, float since) {}
+    /** One who hides: since when it sits (or stands up again), in ticks of its own life; {@code open}: under no roof, its arms over its head. */
+    private record Sat(boolean down, float since, boolean open) {}
 
     /** Forgotten this long after the flash, s: later than any arm is down and any voice silent. */
     private static final double LIFE = 120;
@@ -133,7 +133,8 @@ public final class FrightPose {
             return;
         }
         // the server gives this pose to them alone; a player who sneaks has it too, and vanilla draws that
-        float low = e instanceof AbstractVillager ? sits(e, partial) : 0;
+        float low = e instanceof AbstractVillager || e.getPose() == Pose.SITTING || SAT.containsKey(e.getId()) ? sits(e, partial) : 0;
+        Sat sat = SAT.get(e.getId());
         if (told == null && low <= 0) return;
         Fright f = told == null ? null : told.fright;
         float now = e.tickCount + partial, up = a == null ? 0 : (float) f.raised(t), brace = 0, fear = 0;
@@ -144,6 +145,10 @@ public final class FrightPose {
             if (f == null) f = Fright.of(e.getUUID(), w.d.id());
             brace = Math.max(brace, (float) f.brace(met, low <= 0));
             if (met > 0) fear = Math.max(fear, (float) Math.exp(-met / 9));
+        }
+        if (sat != null && sat.open) {
+            brace = Math.max(brace, low);
+            if (f == null) f = Fright.of(e.getUUID(), 0);
         }
         float ring = e instanceof AbstractVillager ? strikes(e, now) : 0;
         if (up <= 0 && low <= 0 && brace <= 0 && ring <= 0) return;
@@ -185,16 +190,16 @@ public final class FrightPose {
 
     /** How low it sits, 0…1. */
     private static float sits(LivingEntity e, float partial) {
-        boolean down = e.getPose() == Pose.CROUCHING;
+        boolean open = e.getPose() == Pose.SITTING, down = open || e.getPose() == Pose.CROUCHING;
         Sat s = SAT.get(e.getId());
         float now = e.tickCount + partial;
         if (s == null) {
             if (!down) return 0;
             // one that comes into view already hidden sits already
-            SAT.put(e.getId(), s = new Sat(true, e.tickCount < 5 ? -SIT : now));
+            SAT.put(e.getId(), s = new Sat(true, e.tickCount < 5 ? -SIT : now, open));
         } else if (s.down != down) {
             float was = share(s, now);
-            SAT.put(e.getId(), s = new Sat(down, now - (down ? SIT * was : RISE * (1 - was))));
+            SAT.put(e.getId(), s = new Sat(down, now - (down ? SIT * was : RISE * (1 - was)), down ? open : s.open));
         }
         float x = share(s, now);
         if (!s.down && x <= 0) SAT.remove(e.getId());

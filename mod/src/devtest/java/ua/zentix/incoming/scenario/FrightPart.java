@@ -19,13 +19,15 @@ import java.util.Set;
  * Mobs under a nuclear flash: {@code fright <village|one|kinds|poses> <kt> [metres] [site]}, an air burst that far north of the point
  * (default 2500 m). {@code village}: a plains village of the game whose villagers all stand in its streets, sixteen of them;
  * {@code one}: a villager before a house; {@code poses}: four that stand still, seen from the front, the side and behind; {@code kinds}: one of each that covers its eyes, a cow and a zombie. The second 0 is the
- * flash, almost 4 s after the villagers come to life: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east: a burst leaves ruins, so take a new number, or restart the sandbox
+ * flash, almost 4 s after the villagers come to life: a film may begin at −3. The villagers have the same numbers in every take, so a film and its sound, taken apart, have the same gasps and starts. The place is the site's number × 1000 blocks east (a village's: 6, any other's: 1): a burst leaves ruins, so take a new number, or restart the sandbox
  * between bursts for its memory.
  */
 @SandboxPart.Here
 public final class FrightPart implements SandboxPart {
     private static final ua.zentix.incoming.IncomingConfig.Server SERVER = ua.zentix.incoming.IncomingConfig.SERVER;
     private static final int STREETS = 16, LEAD = 75;
+    /** The village with a street that is open to the north: its bell, its houses and the ball in one picture, {@code cam 4.24 1.7 45 2.0 -42}. */
+    private static final int STREET = 6;
     private static final String[] KINDS = {"wandering_trader", "witch", "villager", "piglin{IsImmuneToZombification:1b}", "vindicator", "cow", "zombie{ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",count:1}]}"};
 
     private boolean listens;
@@ -76,7 +78,7 @@ public final class FrightPart implements SandboxPart {
         listen(box);
         String what = c.args().getFirst();
         double away = c.number(2, 2500);
-        box.site(Sandbox.HOME.add(c.number(3, 1) * 1000, 0, 0));
+        box.site(Sandbox.HOME.add(c.number(3, what.equals("village") ? STREET : 1) * 1000, 0, 0));
         box.placeCamera();
         Vec3 at = box.site();
         box.onSite(() -> box.onServer(s -> build(s, at, what)), what.equals("village") ? 160 : what.equals("one") ? 100 : 40, Minecraft.getInstance().levelRenderer::hasRenderedAllSections, () -> {
@@ -124,6 +126,7 @@ public final class FrightPart implements SandboxPart {
             scale = null;
             box.onServer(s -> SERVER.scalePreset.set(was));
         }
+        if (!Double.isNaN(box.age(0)) && box.tick() % 20 == 0) stuck(box);
         if (Double.isNaN(box.age(0)) || box.tick() % 40 != 0) return;
         Vec3 at = box.site();
         box.onServer(s -> {
@@ -137,6 +140,27 @@ public final class FrightPart implements SandboxPart {
         });
     }
 
+    /** Where each stood a second ago; touched by the server alone. */
+    private final java.util.Map<Integer, Vec3> stood = new java.util.HashMap<>();
+
+    /** Who runs and has come no further within a second: where, on what, and where its way leads. */
+    private void stuck(Sandbox box) {
+        Vec3 at = box.site();
+        double age = box.age(0);
+        box.onServer(s -> {
+            ServerLevel level = s.overworld();
+            for (net.minecraft.world.entity.PathfinderMob m : level.getEntitiesOfClass(net.minecraft.world.entity.PathfinderMob.class, new AABB(BlockPos.containing(at)).inflate(96))) {
+                var g = ua.zentix.incoming.nuclear.fright.Frights.goal(m);
+                Vec3 was = stood.put(m.getId(), m.position());
+                if (g == null || was == null || !g.toString().startsWith("RUN") && !ua.zentix.incoming.nuclear.MobPanic.fleeing(m) || g.covering() || g.hiding() || g.tolling() || was.distanceTo(m.position()) > 0.7) continue;
+                var way = m.getNavigation().getPath();
+                BlockPos in = m.blockPosition();
+                ua.zentix.incoming.Incoming.LOG.info("SANDBOX stuck at {} s: {} at {} on {} in {} {}; way {}", String.format(Locale.ROOT, "%.1f", age), m.getId(), String.format(Locale.ROOT, "%.2f %.2f %.2f", m.getX() - at.x, m.getY(), m.getZ() - at.z),
+                        level.getBlockState(in.below()).getBlock(), level.getBlockState(in).getBlock(), g, way == null || way.isDone() ? "none, wants " + m.getBrain().getMemoryInternal(net.minecraft.world.entity.ai.memory.MemoryModuleType.WALK_TARGET).map(w -> w.getTarget().currentBlockPosition().toShortString()).orElse("nothing") : way.getNextNodeIndex() + "/" + way.getNodeCount() + " next " + way.getNextNodePos().toShortString() + " type " + way.getNextNode().type + " in " + level.getBlockState(way.getNextNodePos()).getBlock());
+            }
+        });
+    }
+
     private static void build(MinecraftServer s, Vec3 at, String what) {
         ServerLevel level = s.overworld();
         BlockPos o = BlockPos.containing(at);
@@ -146,6 +170,10 @@ public final class FrightPart implements SandboxPart {
         switch (what) {
             case "village" -> {
                 Sandbox.console(s, String.format(Locale.ROOT, "place structure minecraft:village_plains %d %d %d", o.getX(), o.getY(), o.getZ()));
+                // the command lays piles of hay without a word to the clients, as for a chunk nobody has yet: they would appear with the wave's ruins
+                for (BlockPos p : BlockPos.betweenClosed(o.offset(-80, 0, -80), o.offset(80, 8, 80))) {
+                    if (level.isLoaded(p) && !level.getBlockState(p).isAir()) level.getChunkSource().blockChanged(p);
+                }
                 level.getEntitiesOfClass(Villager.class, new AABB(o).inflate(96)).forEach(net.minecraft.world.entity.Entity::discard);
                 // they stroll into the camera, which has no body
                 for (String e : new String[]{"iron_golem", "cat"}) Sandbox.console(s, "kill @e[type=" + e + "]");

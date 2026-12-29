@@ -404,6 +404,77 @@ public final class FrightGameTests {
     }
 
     /**
+     * Who cannot get out of where it stands does not hop there: it crouches with its arms over its head and stays so for the wave. One stands behind the
+     * counter of a stall, on a dirt path under a roof two blocks over the counter, which vanilla's search takes for a way; one in a pen with a
+     * closed gate; one before a doorway that a shulker fills, which no search knows of; one in a pit. The one beside them, with a carpet and an open door on its
+     * way, runs to the house.
+     */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_corner", skyAccess = true, manualOnly = true)
+    public static void whoCannotLeaveCowersWhereItIs(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        // four cells of 2x2 between walls three high, each with an opening to the east
+        BlockPos[] cells = {new BlockPos(24, 12, 10), new BlockPos(24, 12, 20), new BlockPos(24, 12, 40), new BlockPos(24, 12, 50)};
+        for (BlockPos c : cells) {
+            for (BlockPos p : BlockPos.betweenClosed(c.offset(-1, 0, -1), c.offset(2, 2, 2))) {
+                if (p.getX() < c.getX() || p.getX() > c.getX() + 1 || p.getZ() < c.getZ() || p.getZ() > c.getZ() + 1) h.setBlock(p, Blocks.OBSIDIAN);
+            }
+        }
+        BlockPos stall = cells[0].offset(2, 0, 0), gate = cells[1].offset(2, 0, 0), filled = cells[2].offset(2, 0, 0);
+        h.setBlock(stall.above(), Blocks.AIR);
+        h.setBlock(stall.above(2), Blocks.AIR);
+        h.setBlock(stall.above(3), Blocks.OAK_SLAB);
+        for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.setBlock(cells[0].offset(x, -1, z), Blocks.DIRT_PATH);
+        h.setBlock(gate, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, Direction.EAST));
+        h.setBlock(gate.above(), Blocks.AIR);
+        h.setBlock(filled, Blocks.AIR);
+        h.setBlock(filled.above(), Blocks.AIR);
+        Mob shulker = h.spawn(EntityType.SHULKER, filled);
+        shulker.setNoAi(true);
+        shulker.setPersistenceRequired();
+        List<Villager> held = new ArrayList<>();
+        for (BlockPos c : cells) held.add(villager(h, c));
+        Villager free = villager(h, new BlockPos(24, 12, 32));
+        for (int z = 26; z <= 38; z++) h.setBlock(new BlockPos(30, 12, z), Blocks.GREEN_CARPET);
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        List<Mob> all = new ArrayList<>(held);
+        all.add(free);
+        all.add(shulker);
+        int[] hops = new int[held.size()];
+        long[] low = new long[held.size()];
+        double wave = d.arrivalTicks(held.getFirst().position().distanceTo(d.burst()));
+        long t0 = level.getGameTime();
+        h.startSequence().thenExecuteAfter(20, () -> {
+            for (Villager v : held) NuclearWarhead.expose(level, d, v, null);
+            NuclearWarhead.expose(level, d, free, null);
+        });
+        h.onEachTick(() -> {
+            long t = level.getGameTime() - t0;
+            for (int i = 0; i < held.size() && t < wave - 30; i++) {
+                Villager v = held.get(i);
+                if (t > 25 && !v.onGround()) hops[i]++;
+                if (low[i] == 0 && goal(v).cowering()) low[i] = t;
+                if (low[i] != 0) h.assertTrue(goal(v).cowering(), "gets up before the wave: " + i + " " + goal(v));
+                if (low[i] != 0 && t > low[i] + 2) h.assertTrue(v.getPose() == Pose.SITTING && v.onGround(), "does not crouch: " + i);
+            }
+        });
+        h.startSequence()
+                .thenExecuteAfter((int) wave - 40, () -> {
+                    Incoming.LOG.info("GameTest fright corner: low at {}, ticks off the ground {}, wave at {}, the free one {}", java.util.Arrays.toString(low), java.util.Arrays.toString(hops), Math.round(wave), goal(free));
+                    for (int i = 0; i < held.size(); i++) {
+                        h.assertTrue(low[i] != 0, "does not cower: " + i + " " + goal(held.get(i)) + " at " + h.relativePos(held.get(i).blockPosition()) + ", ticks off the ground " + hops[i]);
+                        h.assertTrue(low[i] < 260, "cowers only after " + low[i] + " ticks: " + i);
+                        // a second of trying at the most: a hop is some twelve ticks
+                        h.assertTrue(hops[i] <= 24, "hops on the spot: " + i + ", ticks off the ground " + hops[i]);
+                    }
+                    h.assertTrue(goal(free).hiding() && inside(h, free), "the free one does not hide: " + goal(free) + " at " + h.relativePos(free.blockPosition()));
+                    clean(h, all);
+                    for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.setBlock(cells[0].offset(x, -1, z), h.getBlockState(new BlockPos(24, 11, 32)));
+                })
+                .thenSucceed();
+    }
+
+    /**
      * 200 villagers in the open, ten houses, one flash: what a server tick costs from the flash on, with the switch on; the same with
      * it off is {@link #theSameVillageOnlyFleeing}. Sixty find a place, the others flee; the searches of a tick stay near their share.
      */
@@ -441,7 +512,7 @@ public final class FrightGameTests {
                 })
                 .thenExecuteAfter(300, () -> {
                     IncomingConfig.SERVER.villagersTakeCover.set(was);
-                    long hidden = all.stream().filter(v -> goal(v).hiding()).count();
+                    long hidden = all.stream().filter(v -> goal(v).hiding() && !goal(v).cowering()).count();
                     double worst = Shelters.of(level).worst() / 1e6;
                     Incoming.LOG.info("GameTest fright cost, take cover {}: {} of 200 hidden, worst tick of searches {} ms; server tick before {}, for 15 s after the flash {}",
                             on, hidden, String.format(Locale.ROOT, "%.2f", worst), spread(before.subList(40, before.size())), spread(after.subList(1, after.size())));

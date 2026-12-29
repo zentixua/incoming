@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -28,8 +29,13 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.fright.FrightGoal;
 import ua.zentix.incoming.nuclear.fright.Frights;
+import ua.zentix.incoming.nuclear.fright.Headway;
+import ua.zentix.incoming.nuclear.fright.Shelters;
+import ua.zentix.incoming.nuclear.fright.Ways;
 
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Mob panic (DESIGN-nuke §4): mobs seeing flash or caught by wave flee epicenter, then
@@ -48,7 +54,8 @@ import java.util.EnumSet;
  * search no more than once per {@link #MIN_REPATH} ticks; enclosed mobs (pen, mob farm, pond fish: path ends
  * where it stands or no place found) search less often: each search checks up to {@link #TRIES} places and a full path. Airborne
  * ground mobs (just spawned, wave-tossed) wait for ground instead of searching: a ground path from air cannot
- * be built, which does not mean a pen.
+ * be built, which does not mean a pen. Its way is searched by {@link Ways}, and who gets no further all the same ({@link Headway}) does not hop on the
+ * spot: it tries another way once, then people cower ({@link FrightGoal#cornered}) and animals stand.
  */
 public final class MobPanic {
     /** Highest-priority goal: ahead of all walking. */
@@ -66,6 +73,8 @@ public final class MobPanic {
     static final int MIN_REPATH = 20, REPATH = 40;
     /** A path moving less than this many blocks means enclosure: next search delay doubles (up to ×4). */
     private static final double STUCK = 2;
+    /** So many times it comes to a stop before it tries no other way. */
+    private static final int BALKS = 3;
 
     private MobPanic() {}
 
@@ -159,6 +168,14 @@ public final class MobPanic {
         private int repath;
         @Nullable
         private WalkTarget walking;
+        /** Its way, when the search was {@link Ways}'. */
+        @Nullable
+        private Path way;
+        private final Headway headway = new Headway();
+        /** Cells of its ways it did not get into, in this panic. */
+        private final Set<BlockPos> shut = new HashSet<>();
+        /** It gets no further: it stands and looks for another way. */
+        private boolean balked;
         /** Ticks since last path search; consecutive searches going nowhere; total searches (for tests). */
         private int sincePath, stuck, searches;
 
@@ -188,23 +205,36 @@ public final class MobPanic {
             sincePath = MIN_REPATH;
             // enclosure from previous panic does not apply to this one
             stuck = 0;
+            shut.clear();
+            balked = false;
+            headway.begin(mob, now());
         }
 
         @Override
         public void tick() {
             // else two of them stop to chat under the cloud: vanilla gives them other places to go
             if (mob instanceof Villager v) {
-                // vanilla's answer to a bell in the tick between two of ours: another place to go
-                if (walking != null && v.getBrain().hasMemoryValue(MemoryModuleType.HEARD_BELL_TIME)) v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walking);
                 FrightGoal.quiet(v, false);
+                if (ours()) keep(v);
+            }
+            if (balked) {
+                otherwise();
+                return;
+            }
+            // people crouch where they can go no further; an animal in a pen stands, its way ends there
+            if (mob.getNavigation().isDone() && !(Frights.goal(mob) instanceof FrightGoal)) headway.begin(mob, now());
+            else if (headway.none(mob, now())) {
+                Path p = mob.getNavigation().getPath();
+                if (p != null && !p.isDone()) shut.add(p.getNextNodePos());
+                halt();
+                balked = true;
+                return;
             }
             // goal ticks every other tick: count by twos
             repath -= 2;
             sincePath += 2;
             if (sincePath < MIN_REPATH) return;
             // arrived: continue immediately (no earlier than MIN_REPATH); enclosed waits its delay regardless of navigation
-            // vanilla's fright of the hurt makes a villager forget where it runs
-            if (mob instanceof Villager v && v.getBrain().hasMemoryValue(MemoryModuleType.HURT_BY) && !v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) repath = 0;
             if (repath <= 0 || stuck == 0 && !brain() && mob.getNavigation().isDone()) path();
         }
 
@@ -213,11 +243,11 @@ public final class MobPanic {
             if (brain()) {
                 Brain<?> b = mob.getBrain();
                 if (walking != null && b.getMemory(MemoryModuleType.WALK_TARGET).orElse(null) == walking) b.eraseMemory(MemoryModuleType.WALK_TARGET);
-            } else {
-                mob.getNavigation().stop();
             }
+            if (!brain() || way != null) mob.getNavigation().stop();
             if (mob instanceof Villager v) FrightGoal.calm(v);
             walking = null;
+            way = null;
             // stopped only to cover its eyes from a further flash: it runs on after that
             if (until <= now()) from = null;
         }
@@ -225,6 +255,65 @@ public final class MobPanic {
         /** Whether brain drives movement (position in memory, brain moves). */
         private boolean brain() {
             return mob.getBrain().checkMemory(MemoryModuleType.WALK_TARGET, MemoryStatus.REGISTERED);
+        }
+
+        /** Whether it is led along a way of its own, not by a place its brain walks to. */
+        private boolean ours() {
+            return Ways.walks(mob) && (!brain() || mob instanceof Villager);
+        }
+
+        /** A villager keeps its way: vanilla gives it other places to go, at a bell, when hurt, in search of a bed. */
+        private void keep(Villager v) {
+            Brain<Villager> b = v.getBrain();
+            b.eraseMemory(MemoryModuleType.WALK_TARGET);
+            if (way == null || way.isDone()) return;
+            if (mob.getNavigation().getPath() != way) mob.getNavigation().moveTo(way, speed(mob));
+            // by this memory it opens the doors on its way
+            b.setMemory(MemoryModuleType.PATH, way);
+        }
+
+        private void halt() {
+            mob.getNavigation().stop();
+            way = null;
+            walking = null;
+            if (brain()) mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+
+        /** Another way round where it came to a stop; none: people cower where they are, an animal stands. */
+        private void otherwise() {
+            Shelters all = Shelters.of((ServerLevel) mob.level());
+            if (from == null || !mob.onGround() && !mob.isInLiquid() || !all.admit(now())) return;
+            balked = false;
+            headway.begin(mob, now());
+            sincePath = 0;
+            BlockPos to = shut.size() < BALKS ? place(mob, from) : null;
+            if (to != null) {
+                searches++;
+                Path p = all.again(mob, to, range(), 1, shut);
+                if (p != null && p.getEndNode() != null && leads(p) && go(p)) return;
+            }
+            FrightGoal g = Frights.goal(mob);
+            if (g != null && g.cornered(until)) return;
+            stuck = 2;
+            repath = (REPATH << stuck) + Math.floorMod(mob.getId(), 20);
+        }
+
+        /** Whether the way leads out: to its end, or at least away from the burst; not along the fence and back. */
+        private boolean leads(Path p) {
+            BlockPos end = p.getEndNode().asBlockPos();
+            if (end.distManhattan(mob.blockPosition()) < STUCK) return false;
+            return p.canReach() || Math.hypot(end.getX() + 0.5 - from.x, end.getZ() + 0.5 - from.z) > Math.hypot(mob.getX() - from.x, mob.getZ() - from.z) + STUCK;
+        }
+
+        private double range() {
+            return mob.getAttributeValue(Attributes.FOLLOW_RANGE);
+        }
+
+        private boolean go(Path p) {
+            way = p;
+            repath = REPATH + Math.floorMod(mob.getId(), 20);
+            headway.begin(mob, now());
+            return mob.getNavigation().moveTo(p, speed(mob));
         }
 
         private void path() {
@@ -236,7 +325,11 @@ public final class MobPanic {
             boolean gone = false;
             if (to != null) {
                 float speed = speed(mob);
-                if (brain()) {
+                if (ours()) {
+                    way = Ways.find(mob, to, range(), 1, shut);
+                    gone = way != null && way.getEndNode() != null
+                            && way.getEndNode().distanceTo(mob.blockPosition()) >= STUCK && mob.getNavigation().moveTo(way, speed);
+                } else if (brain()) {
                     walking = new WalkTarget(to, speed, 1);
                     mob.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walking);
                     gone = true;

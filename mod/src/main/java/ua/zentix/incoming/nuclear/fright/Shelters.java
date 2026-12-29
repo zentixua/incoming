@@ -6,9 +6,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.ChunkPos;
@@ -64,7 +61,6 @@ public final class Shelters {
     private static final int HOUSE = 11;
     /** Farther than this from a door or a window is all the same. */
     private static final double SAFE = 4;
-    private static final AttributeModifier FAR = new AttributeModifier(Incoming.id("shelter_search"), REACH, AttributeModifier.Operation.ADD_VALUE);
 
     private final Map<BlockPos, Room> rooms = new HashMap<>();
     /** Cells promised to someone, across rooms: two beds of one house make two rooms of the same cells. */
@@ -89,7 +85,7 @@ public final class Shelters {
     }
 
     /** Whether a step fits this tick. */
-    boolean admit(long now) {
+    public boolean admit(long now) {
         if (now != tick) {
             tick = now;
             spent = 0;
@@ -114,6 +110,8 @@ public final class Shelters {
     /** One villager's search, a step a call. */
     final class Search {
         private final PathfinderMob mob;
+        /** Cells it has tried to get into in vain. */
+        private final Set<BlockPos> shut;
         @Nullable
         private List<BlockPos> places;
         private int next, looked, paths;
@@ -124,8 +122,9 @@ public final class Shelters {
         @Nullable
         private BlockPos bell;
 
-        Search(PathfinderMob mob) {
+        Search(PathfinderMob mob, Set<BlockPos> shut) {
             this.mob = mob;
+            this.shut = shut;
         }
 
         boolean done() {
@@ -174,7 +173,7 @@ public final class Shelters {
             BlockPos cell = freeCell(level, at, now);
             if (cell == null) return;
             paths++;
-            Path path = path(mob, cell, 0);
+            Path path = Ways.find(mob, cell, REACH, 0, shut);
             if (path == null || !path.canReach() || best != null && path.getNodeCount() >= best.path.getNodeCount()) return;
             if (best != null) leave(best.cell);
             taken.put(cell, mob);
@@ -191,38 +190,18 @@ public final class Shelters {
 
     /** A way anew for one already running or hiding, within the same share of a tick; {@code null}: none, ask {@link #admit} first. */
     @Nullable
-    Path again(PathfinderMob mob, BlockPos cell) {
-        return again(mob, cell, 0);
+    Path again(PathfinderMob mob, BlockPos cell, Set<BlockPos> shut) {
+        return again(mob, cell, REACH, 0, shut);
     }
 
-    /** @param near how far from {@code to} the way may end, blocks */
+    /** As {@link Ways#find}. */
     @Nullable
-    Path again(PathfinderMob mob, BlockPos to, int near) {
+    public Path again(PathfinderMob mob, BlockPos to, double range, int near, Set<BlockPos> shut) {
         long t0 = System.nanoTime();
         try {
-            return path(mob, to, near);
+            return Ways.find(mob, to, range, near, shut);
         } finally {
             charge(t0);
-        }
-    }
-
-    /** The way to a cell; a wandering trader sees 16 blocks far, too few to cross a village. */
-    @Nullable
-    private static Path path(PathfinderMob mob, BlockPos cell, int near) {
-        AttributeInstance sight = mob.getAttribute(Attributes.FOLLOW_RANGE);
-        boolean lend = sight != null && sight.getValue() < REACH && !sight.hasModifier(FAR.id());
-        if (lend) {
-            sight.addTransientModifier(FAR);
-            // nodes a search may visit: set from the attribute once, when the mob was made
-            mob.getNavigation().setMaxVisitedNodesMultiplier(REACH / 16f);
-        }
-        try {
-            return mob.getNavigation().createPath(cell, near);
-        } finally {
-            if (lend) {
-                sight.removeModifier(FAR.id());
-                mob.getNavigation().resetMaxVisitedNodesMultiplier();
-            }
         }
     }
 
@@ -331,6 +310,8 @@ public final class Shelters {
         if (door(level, p)) return false;
         BlockState s = level.getBlockState(p);
         if (!s.getFluidState().isEmpty() || top(level, p) > 0.2 || top(level, p.above()) > 0) return false;
+        // on a carpet the head is higher
+        if (top(level, p) > 0 && top(level, p.above(2)) > 0) return false;
         return top(level, p.below()) >= 0.9 && !level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.FENCES)
                 && !level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.WALLS);
     }
