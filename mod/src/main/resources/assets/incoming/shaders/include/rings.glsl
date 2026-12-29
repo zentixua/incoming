@@ -11,11 +11,21 @@ const int RINGS_STEPS = 6;
 // a sheet is followed this many half-thicknesses up and down
 const float RINGS_WIDE = 2.4;
 
-// How much of the mist stands where the noise is n once a share of it has dried: it goes first where the air was drier, so a ring tears before it melts, whole while it is
-// young: in the second half of its life
-float ringTorn(float n, float dried) {
-    float gone = 1.5 * dried * dried - 0.25;
-    return smoothstep(gone - 0.25, gone + 0.25, n) * (0.2 + 0.4 * n + 1.2 * n * n);
+// Patches of a ring from two readings of the noise, 6 and 12 of the coarsest round the circle: 0 to 1. None as wide as a quarter of the circle: by two or three broad ones an older
+// ring was a pair of clouds beside the cap
+float ringPatch(float n, float finer) {
+    return smoothstep(0.15, 0.85, 0.35 * n + 0.65 * finer);
+}
+
+// Share of the mist in a patch: a little uneven from its birth, ragged when it is old, and never gone by this alone
+float ringDense(float patchy, float uneven) {
+    return mix(1.0, 0.22 + 1.56 * patchy, 0.4 + 0.5 * uneven);
+}
+
+// What is left where a share of the mist has dried. It goes with the drying itself, sooner where the air was drier, so a ring melts from the middle round its whole circle and has
+// no cut edge inside
+float ringMelt(float patchy, float dried, float uneven) {
+    return pow(clamp(1.0 - dried, 0.0, 1.0), 1.3 * (1.5 - patchy) * (0.35 + 0.65 * uneven));
 }
 
 // Place in the noise of p from the axis: once round the ring and outward, so that patches, gaps and strokes run along the ring, as the wave left them; across it they were
@@ -24,19 +34,9 @@ vec2 ringNoise(vec2 p, vec4 own) {
     return vec2(atan(p.y, p.x + 1e-4) / 6.2831853 + own.x, length(p) * own.z + own.y);
 }
 
-// The long stretches of a ring, 0 to 1, at the angle a round it: two or three, other ones for every ring and for each use by its seed. Whole waves round the circle, so there is no seam
-float ringStretch(float a, float seed) {
-    return 0.5 + 0.25 * (sin(a + 41.0 * seed) + sin(2.0 * a + 97.0 * seed) + 0.8 * sin(3.0 * a + 173.0 * seed)) / 1.3;
-}
-
-// Share of the mist in a stretch: dense, or thinner nearly to nothing
-float ringDense(float stretch, float uneven) {
-    return mix(1.0, 0.06 + 1.6 * smoothstep(0.2, 0.8, stretch), uneven);
-}
-
-// (est.) How much farther out by its mist a place lies than by its way from the axis, where the noise is n: never nearer, or mist would stand before the front
-float ringBent(float n) {
-    return 1.0 + 0.3 * n;
+// (est.) How much farther out by its mist a place lies than by its way from the axis, by the broad noise and the finer: never nearer, or mist would stand before the front
+float ringBent(float broad, float finer) {
+    return 1.0 + 0.11 * broad + 0.12 * finer;
 }
 
 // Light l of the mist held under cap, what the picture shows of the fire beside it

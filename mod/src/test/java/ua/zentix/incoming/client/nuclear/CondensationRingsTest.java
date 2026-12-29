@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.fx.layer.RingPass;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.scene.light.Sight;
 
@@ -193,7 +194,7 @@ class CondensationRingsTest {
     @Test
     void neverOutshinesTheBall() throws IOException {
         String s = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl"));
-        GlslFunction under = GlslFunction.parse(s, "ringUnder"), torn = GlslFunction.parse(s, "ringTorn");
+        GlslFunction under = GlslFunction.parse(s, "ringUnder");
         for (double cap = 1e-3; cap < 2; cap *= 1.7) for (double l = 1e-4; l < 1e4; l *= 2.3) {
             double shown = under.call(Map.of("l", l, "cap", cap));
             assertTrue(shown <= cap && shown <= l * (1 + 1e-9), l + " under " + cap + ": " + shown);
@@ -209,39 +210,88 @@ class CondensationRingsTest {
             before = fire;
         }
         GlslFunction bent = GlslFunction.parse(s, "ringBent");
-        for (double n = 0; n <= 1; n += .1) assertTrue(bent.call(Map.of("n", n)) >= 1, "no mist before the front");
+        for (double n = 0; n <= 1; n += .1) assertTrue(bent.call(Map.of("broad", n, "finer", 1 - n)) >= 1, "no mist before the front");
         GlslFunction across = GlslFunction.parse(s, "ringAcross");
         for (double tau = 0; tau < 50; tau += .1) assertTrue(across.call(Map.of("tau", tau)) <= Math.min(tau, 1.3) + 1e-9, "the ball and the stem are seen through a sheet from its edge");
-        for (double n = 0; n <= 1; n += .1) {
-            double last = Double.MAX_VALUE, most = torn.call(Map.of("n", n, "dried", 0.0));
-            for (int i = 0; i <= 50; i++) {
-                double dried = i / 50.0, k = torn.call(Map.of("n", n, "dried", dried));
-                assertTrue(k >= 0 && k <= last + 1e-9 && (i == 0 || last - k < .2 * most), "tears smoothly");
-                last = k;
-            }
-            assertEquals(0, last, 1e-6, "all of it is torn when it has dried");
-        }
     }
 
-    /** Whole while young; later two or three dense stretches and thin ones round every ring, no two rings alike, without a seam and in no hurry. */
+    /**
+     * At no second of its life is a ring one or two clouds: the emptiest half of its circle always holds a good share of its mist, and no twelfth of it is bare while the ring stands. Long
+     * stretches of two or three to the circle left .02 of the mean over whole twelfths from 5 s on, and an old ring hung as a pair of ears beside the cap.
+     */
     @Test
-    void unevenRoundItsCircleOnlyLater() throws IOException {
+    void aRingToItsEnd() throws IOException {
         String s = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl"));
-        GlslFunction stretch = GlslFunction.parse(s, "ringStretch"), dense = GlslFunction.parse(s, "ringDense");
-        CondensationRings r = of(15, 500, 0, CLEAR);
-        assertEquals(0, r.uneven(2.5), 0); assertEquals(1, r.uneven(6), 0);
-        for (double t = 0; t < 8; t += .02) assertTrue(Math.abs(r.uneven(t + .02) - r.uneven(t)) < .02);
-        for (int k = 1; k <= 10; k++) {
-            double seed = k * .754877 % 1, low = 9, high = 0, turn = 2 * Math.PI, last = 0;
-            for (double a = 0; a < turn; a += .02) {
-                double d = dense.call(Map.of("stretch", stretch.call(Map.of("a", a, "seed", seed)), "uneven", 1.0));
-                assertEquals(1, dense.call(Map.of("stretch", .1, "uneven", 0.0)), 1e-9);
-                assertTrue(a == 0 || Math.abs(d - last) < .09, "long stretches, no tears");
-                low = Math.min(low, d); high = Math.max(high, d); last = d;
+        GlslFunction patch = GlslFunction.parse(s, "ringPatch"), dense = GlslFunction.parse(s, "ringDense"), melt = GlslFunction.parse(s, "ringMelt"), bent = GlslFunction.parse(s, "ringBent");
+        float[] red = RingPass.patches(), green = RingPass.sway();
+        int turns = 48, ways = 40, head = 4 * CondensationRings.HEAD, seen = 0;
+        for (int day = 0; day < 6; day++) {
+            CondensationRings r = of(15, 500, day * DAY, CLEAR);
+            float[] table = new float[CondensationRings.ROWS * CondensationRings.TEXELS * 4];
+            Map<Integer, Double> whole = new java.util.HashMap<>();
+            for (double t = 3; t <= 14; t += .5) {
+                int rows = r.write(t, new Vec3(0, 64, 0), 0, table, 0);
+                for (int row = 0; row < rows; row++) {
+                    int at = row * CondensationRings.TEXELS * 4;
+                    if (table[at + 3] > 1.5) continue;
+                    double[] round = new double[turns];
+                    double all = 0;
+                    for (int k = 0; k < turns; k++) {
+                        for (int w = 1; w < ways; w++) {
+                            double way = table[at + 6] * w / ways, u = (double) k / turns + table[at + 8], v = way * table[at + 10] + table[at + 9];
+                            double n = read(red, u, v), finer = read(red, 2 * u + .37, .7 * v + table[at + 8]), broad = read(green, u, v), uneven = table[at + 12];
+                            double x = Math.min(1, way * bent.call(Map.of("broad", broad, "finer", finer)) / table[at + 6]) * (CondensationRings.NODES - 1);
+                            int i = Math.min((int) x, CondensationRings.NODES - 2), node = at + head + 4 * i;
+                            double depth = table[node] + (table[node + 4] - table[node]) * (x - i), dried = table[node + 1] + (table[node + 5] - table[node + 1]) * (x - i);
+                            if (depth <= 0) continue;
+                            double p = patch.call(Map.of("n", n, "finer", finer));
+                            round[k] += depth * table[at + 4] * way * melt.call(Map.of("patchy", p, "dried", dried, "uneven", uneven)) * dense.call(Map.of("patchy", p, "uneven", uneven)) * (.85 + .3 * broad);
+                        }
+                        all += round[k];
+                    }
+                    if (all <= 0) continue;
+                    seen++;
+                    // the ring stands while it holds a third of the most it had; after that it is remains, but still of a whole circle
+                    boolean stands = all > whole.merge(Math.round(table[at + 1]), all, Math::max) / 3;
+                    // the last fiftieth is not seen
+                    if (all < .02 * whole.get(Math.round(table[at + 1]))) continue;
+                    for (int k = 0; k < turns; k++) {
+                        double half = 0, twelfth = 0;
+                        for (int q = 0; q < turns / 2; q++) half += round[(k + q) % turns];
+                        for (int q = 0; q < turns / 12; q++) twelfth += round[(k + q) % turns];
+                        assertTrue(half > (stands ? .3 : .22) * all, "half a circle holds " + half / all + " of what is left, " + all / whole.get(Math.round(table[at + 1])) + ", at " + t + " s, day " + day + ", ring " + row);
+                        assertTrue(!stands || twelfth > .3 * all / 12, "a twelfth holds " + 12 * twelfth / all + " of the mean at " + t + " s, day " + day + ", ring " + row);
+                    }
+                }
             }
-            assertTrue(low < .5 && high > 1.1, "ring " + k + ": " + low + " to " + high);
-            assertEquals(stretch.call(Map.of("a", 0.0, "seed", seed)), stretch.call(Map.of("a", turn, "seed", seed)), 1e-6);
         }
+        assertTrue(seen > 40, "rings looked at: " + seen);
+    }
+
+    private static double read(float[] noise, double u, double v) {
+        double x = u * RingPass.NOISE - .5, y = v * RingPass.NOISE - .5;
+        int i = (int) Math.floor(x), j = (int) Math.floor(y), n = RingPass.NOISE;
+        double a = x - i, b = y - j;
+        return (1 - b) * ((1 - a) * noise[Math.floorMod(j, n) * n + Math.floorMod(i, n)] + a * noise[Math.floorMod(j, n) * n + Math.floorMod(i + 1, n)])
+                + b * ((1 - a) * noise[Math.floorMod(j + 1, n) * n + Math.floorMod(i, n)] + a * noise[Math.floorMod(j + 1, n) * n + Math.floorMod(i + 1, n)]);
+    }
+
+    /** It melts with its drying and never by a step: no cut edge inside, nothing left of what has dried. */
+    @Test
+    void noCutEdgeInside() throws IOException {
+        GlslFunction melt = GlslFunction.parse(Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/rings.glsl")), "ringMelt");
+        for (double patchy = 0; patchy <= 1; patchy += .25) {
+            double last = 1;
+            for (int i = 0; i <= 50; i++) {
+                double left = melt.call(Map.of("patchy", patchy, "dried", i / 50.0, "uneven", 1.0));
+                assertTrue(left <= last + 1e-9 && last - left < .12 || i == 50, "from " + last + " to " + left);
+                last = left;
+            }
+            assertEquals(0, last, 1e-6);
+        }
+        CondensationRings r = of(15, 500, 3 * DAY, CLEAR);
+        for (CondensationRings.Mist m : r.mists) for (int i = 0; i < CondensationRings.NODES; i++) for (double t = 0; t < 12; t += .02)
+            assertTrue(Math.abs(m.dried(i, t + .02) - m.dried(i, t)) < .08, "no step in the drying: node " + i + " at " + t);
     }
 
     /** The mist takes the sun at its own height: at a low sun that is several times the ground's. */

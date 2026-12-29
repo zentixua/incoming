@@ -73,6 +73,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - `RingPass` runs after the engine, before the quads: each side of a sheet is laid into the picture at its own distance (`matterFrontSeen`). Before the open sky mist adds light and
   takes none (a sampled or guessed sky colour made it a dark dome); light of all rings is summed linear and shown once, or a seam stands where the two sides meet.
 - The fire's light on mist goes by the fire seen (`NukeBall.fire`) and under `NukeRings.shown`, a fit to night frames: at a night's exposure it clips to cream beside a dark red cap. The sun's part is apart from it.
+- Unevenness of a ring needs many patches round its circle: two or three broad ones, seen flat from the side, are two clouds beside the cap, not a ring (`aRingToItsEnd`).
 - Quads and probes do not know the rings: smoke trails of the layer lie over them.
 - Wind behind the front (`BlastPulse.friedlander`) is the Friedlander integral past the positive phase: negative-phase
   wind reverses (G&D §3.05), total impulse zero. Shock shimmer thickness: `ShockOptics.DECAY_SHARE` (presentation).

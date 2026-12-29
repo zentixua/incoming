@@ -51,7 +51,7 @@ public final class RingPass {
     @Nullable static ShaderInstance shader;
     private static final Matrix4f INVERSE = new Matrix4f();
     private static final Vector3f FORWARD = new Vector3f();
-    private static final int NOISE = 256;
+    public static final int NOISE = 256;
     private static int table = -1, noise = -1;
     private static GpuTimer GPU = new GpuTimer();
     @Nullable private static FloatBuffer rows;
@@ -126,10 +126,10 @@ public final class RingPass {
         GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
     }
 
-    /** Tears of a ring in red, its sway in green, each spread over 0..1. */
+    /** Patches of a ring in red, its sway in green, each spread over 0..1. */
     private static int noise() {
         if (noise >= 0) return noise;
-        float[] a = field(NOISE, 6, 3, 17), b = field(NOISE, 4, 2, 91);
+        float[] a = patches(), b = sway();
         FloatBuffer data = MemoryUtil.memAllocFloat(NOISE * NOISE * 2);
         for (int i = 0; i < a.length; i++) data.put(a[i]).put(b[i]);
         noise = texture(GL11.GL_LINEAR_MIPMAP_LINEAR, GL11.GL_REPEAT); unpack();
@@ -139,8 +139,13 @@ public final class RingPass {
         return noise;
     }
 
+    /** The two noises of {@link #noise}. */
+    public static float[] patches() { return field(NOISE, 6, 3, 17); }
+
+    public static float[] sway() { return field(NOISE, 4, 2, 91); }
+
     /** Noise of {@code octaves} over a square that meets itself at its edges, {@code cells} of the coarsest across it. */
-    static float[] field(int side, int cells, int octaves, long seed) {
+    public static float[] field(int side, int cells, int octaves, long seed) {
         float[] out = new float[side * side];
         float low = Float.MAX_VALUE, high = -Float.MAX_VALUE;
         for (int y = 0; y < side; y++) for (int x = 0; x < side; x++) {

@@ -119,8 +119,11 @@ public final class CondensationRings {
             return dry(grown[i][PHASES], most[i], Math.min(calm[i], 0), t - front[i] - CALM * phase[i]) * mixed;
         }
 
-        /** How much of its mist node {@code i} has lost since it was thickest, 0..1: by this it tears. */
-        double dried(int i, double t) { return most[i] <= 0 || t < peak[i] ? 0 : 1 - Math.min(1, extinction(i, t) / most[i]); }
+        /** How much of its mist node {@code i} has lost since it was thickest, 0..1: by this it melts. */
+        double dried(int i, double t) {
+            // from nothing at its thickest: a step there stood in the ring as a drawn circle
+            return most[i] <= 0 ? 0 : (1 - Math.min(1, extinction(i, t) / most[i])) * BlastWall.smooth(peak[i], peak[i] + 2 * phase[i], t);
+        }
     }
 
     final Detonation d;
@@ -260,7 +263,7 @@ public final class CondensationRings {
     }
 
     /**
-     * How far a ring has grown uneven round its circle {@code t} s after the burst, 0..1. Smooth and closed while young, as on the photograph of Dominic Yeso; then its long stretches
+     * How far a ring has grown uneven round its circle {@code t} s after the burst, 0..1. All but smooth while young, as on the photograph of Dominic Yeso; then its patches
      * part (est.), at the pace of the burst's size.
      */
     double uneven(double t) { return BlastWall.smooth(2.8, 5.2, t / ys); }

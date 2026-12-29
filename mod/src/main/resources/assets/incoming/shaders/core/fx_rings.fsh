@@ -180,15 +180,12 @@ void main() {
                     vec2 p = dir.xz * t - at.xz;
                     vec2 spot = ringNoise(p, own);
                     vec2 n = textureLod(Sampler2, spot, lod).rg;
-                    // the ring's long stretches: how dense, how far out its rim wavers, how soft it is there
-                    float a = (spot.x - own.x) * 6.2831853, dense = ringStretch(a, own.x), waver = ringStretch(a, own.y), soft = 0.8 * uneven * smoothstep(0.5, 0.85, ringStretch(a, own.x + own.y));
+                    float finer = textureLod(Sampler2, vec2(2.0 * spot.x + 0.37, 0.7 * spot.y + own.x), lod).r, patchy = ringPatch(n.r, finer);
                     // the sheet's moisture is uneven, so its rim and its hollow are no circles
-                    float way = length(p) * (ringBent(n.g) + 0.12 * uneven * waver) / body.z;
-                    vec2 node = ringNode(row, way);
-                    node = mix(node, 0.5 * (ringNode(row, way * 0.95) + ringNode(row, way * 1.1)), soft);
+                    vec2 node = ringNode(row, length(p) * ringBent(n.g, finer) / body.z);
                     if (node.r <= 0.0) continue;
                     float y = (dir.y * t - at.y - (n.g * 2.0 - 1.0) * body.y) / body.x;
-                    float mist = node.r * exp(-y * y) * ringTorn(mix(n.r, dense, 0.75 * uneven), node.g) * ringDense(dense, uneven) * (0.5 + n.g) * stride;
+                    float mist = node.r * exp(-y * y) * ringMelt(patchy, node.g, uneven) * ringDense(patchy, uneven) * (0.85 + 0.3 * n.g) * stride;
                     sum += mist;
                     mean += mist * t;
                 }
