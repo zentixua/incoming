@@ -92,11 +92,18 @@ class MatterBlocksTest {
     @Test
     void pentGasLeavesWithTheWalls() {
         List<Release> shut = new ArrayList<>(List.of(ball(0, 1, 0).vented(3000)));
-        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0, .05), out = 0, most = 0;
+        double pent = Release.indoors(shut, blocks(MatterBlocksTest::room), .5, 0, .5, 0, .05, 0), out = 0, most = 0;
         assertEquals(3000, pent); assertEquals(0, gas(shut)); assertEquals(10, shut.getFirst().amounts().soot()); assertTrue(shut.getFirst().roofed()); assertEquals(1, shut.size());
         int steps = 0;
-        for (; pent > 0 && steps < 200; steps++) { List<Release> none = new ArrayList<>(); pent = Release.indoors(none, blocks((x, y, z) -> false), .5, 0, .5, pent, .05); double now = gas(none); out += now; most = Math.max(most, now); }
+        for (; pent > 0 && steps < 200; steps++) { List<Release> none = new ArrayList<>(); pent = Release.indoors(none, blocks((x, y, z) -> false), .5, 0, .5, pent, .05, 0); double now = gas(none); out += now; most = Math.max(most, now); }
         assertTrue(most <= 151, "at once: " + most); assertTrue(steps < 160, "it ends"); assertTrue(out > .75 * 3000 && out <= 3000, "out: " + out);      // it cools meanwhile
+    }
+
+    /** An old fire's gas that waited behind walls is as old as the fire: it counted as a fresh cloud for a minute, and took the cells of what is near. */
+    @Test
+    void pentGasIsAsOldAsItsEvent() {
+        List<Release> in = new ArrayList<>(); Release.indoors(in, blocks((x, y, z) -> false), 0, .5, 0, .5, 500, .05, true, 300);
+        assertEquals(1, in.size()); assertEquals(300, in.getFirst().age()); assertTrue(in.getFirst().aside());
     }
 
     /** Through a door goes what a door lets through, the rest waits, and none is lost; a fire's gas does not notice. */
@@ -106,11 +113,11 @@ class MatterBlocksTest {
         assertEquals(2, house.opening(.5, 0, .5, 1e9));
         for (int step = 1; step <= 4; step++) {
             List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(700), ball(0, 1, 0).vented(300)));
-            pent = Release.indoors(in, house, .5, 0, .5, pent, .05); double now = gas(in);
+            pent = Release.indoors(in, house, .5, 0, .5, pent, .05, 0); double now = gas(in);
             assertTrue(now <= 2 * Release.VENT * .05 + 1e-3, "out: " + now); out += now; assertEquals(1000 * step, out + pent, 80 * step); assertEquals(10, in.getFirst().amounts().soot());
         }
         List<Release> fire = new ArrayList<>(List.of(ball(0, 1, 0).vented(1.5)));
-        assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05)); assertEquals(1.5, fire.getFirst().amounts().gas());
+        assertEquals(0, Release.indoors(fire, house, .5, 0, .5, 0, .05, 0)); assertEquals(1.5, fire.getFirst().amounts().gas());
     }
 
     /** What is walled but open to the sky, or has a wide mouth, holds nothing back; the field neither. */
@@ -122,7 +129,7 @@ class MatterBlocksTest {
         assertEquals(0, blocks(MatterBlocksTest::room).opening(.5, 0, .5, 1e9));
         for (MatterBlocks b : List.of(yard, blocks((x, y, z) -> false))) {
             List<Release> in = new ArrayList<>(List.of(ball(0, 1, 0).vented(900)));
-            assertEquals(0, Release.indoors(in, b, .5, 0, .5, 0, .05)); assertEquals(900, gas(in), 1e-3); assertEquals(1, in.size());
+            assertEquals(0, Release.indoors(in, b, .5, 0, .5, 0, .05, 0)); assertEquals(900, gas(in), 1e-3); assertEquals(1, in.size());
         }
     }
 

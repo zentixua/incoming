@@ -79,9 +79,10 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      * @param walls how many ways from the place end at a wall ({@link MatterBlocks#walls})
      * @param pent gas that waits, m³
      * @param dt   length of the step, s
+     * @param aside whether its event's matter gives way ({@link #aside}), {@code age}: how long ago that began, s ({@link #age}): the gas that waited is as old as the event
      * @return the gas that waits now
      */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt) {
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, int walls, double x, double y, double z, double pent, double dt, boolean aside, float age) {
         in.replaceAll(r -> { Release h = r.held(blocks, x, y, z); return walls < MatterBlocks.INSIDE ? h : h.roof(); });
         double fresh = 0; for (Release r : in) fresh += Math.max(r.amounts.gas(), 0);
         double old = pent > NONE ? pent * Math.min(dt / LEAVES, 1) : 0, wants = fresh + old;
@@ -93,7 +94,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         if (late > 0) {
             // so wide that the solver takes it in one part of a step (MatterEngine.parts)
             double r = Math.max(Math.cbrt(2 * late), 1.5);
-            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE).vented(late);
+            Release gas = new Release((float) x, (float) (y + 1), (float) z, Shape.ball(0, 0, 0, r), Amounts.NONE, 0, 0, ua.zentix.matter.source.Dust.EARTH, walls >= MatterBlocks.INSIDE, aside, age).vented(late);
             in.add(gas.held(blocks, x, y, z));
         }
         return fresh - now + (pent > NONE ? pent - late : 0) * Math.exp(-dt / COOLS);
@@ -109,7 +110,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     }
 
     /** The same with the walls counted now. */
-    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt); }
+    static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt, float age) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt, false, age); }
 
     /**
      * {@code all} with those that are one place in the air given as one: a ring of lobes that has not opened yet is as many times the same ball, and each asks every cell in
