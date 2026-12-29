@@ -85,7 +85,7 @@ public final class RuleGameTests {
         CommandSourceStack op = console(h, "rule_command");
 
         h.assertValueEqual(run(h, op, "incoming rule"), RuleCommand.rules().size(), "list result");
-        h.assertValueEqual(RuleCommand.rules().size(), 13, "exposed keys");
+        h.assertValueEqual(RuleCommand.rules().size(), 14, "exposed keys");
         h.assertValueEqual(run(h, op, "incoming rule world.fire false"), 1, "set result");
         h.assertValueEqual(run(h, op, "incoming rule world.fire"), 0, "read of false");
         h.assertFalse(IncomingConfig.SERVER.fire.get(), "config value");

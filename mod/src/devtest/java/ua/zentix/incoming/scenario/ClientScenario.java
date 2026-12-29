@@ -76,6 +76,10 @@ public final class ClientScenario {
             new SoakPlayer(); // a player of a server that runs for hours (tools/soak.py)
             return;
         }
+        if ("line".equals(scenario)) {
+            new LinePlayer(); // the same with a stand-in for Voxy, to measure what a line carries (tools/line.py)
+            return;
+        }
         if (scenario.startsWith("mp-")) {
             new MultiplayerScenario(scenario.endsWith("-a"), scenario.startsWith("mp-house"), Integer.getInteger("incoming.mp.burst", 0)); // your own server, without a script world (tools/mp_scenario.sh)
             return;

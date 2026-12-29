@@ -132,6 +132,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
         NeoForge.EVENT_BUS.addListener(ClientNuclear::respawned);
         NeoForge.EVENT_BUS.addListener(ClientFlights::onJoin);
@@ -159,6 +160,13 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::movement);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::hideHand);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::click);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShieldHand::draw);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeLids::glare);
+        // after the glare, which lies behind the arm
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeShieldHand::late);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.EyeShieldPose::before);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.EyeShieldPose::after);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true, ua.zentix.incoming.client.nuclear.EyeShields::pressed);
 
         ClientHooks.set(new Hooks());
     }
@@ -213,6 +221,7 @@ public final class IncomingClient {
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("concussion"), Concussion::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("flash"), Flash::render);
         e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("nuke_flash"), NukeFlash::render);
+        e.registerBelow(VanillaGuiLayers.CROSSHAIR, Incoming.id("eyelids"), ua.zentix.incoming.client.nuclear.EyeLids::render);
         e.registerAbove(VanillaGuiLayers.CROSSHAIR, Incoming.id("scope"), Designator::renderHud);
         e.registerAbove(VanillaGuiLayers.AIR_LEVEL, Incoming.id("scope_bars"), (g, delta) -> Designator.barsDrawn());
         e.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Incoming.id("strikes"), StrikesHud::render);
@@ -289,6 +298,7 @@ public final class IncomingClient {
         StrikesHud.tick();
         ClientNuclear.tick();
         BossBars.tick();
+        ua.zentix.incoming.client.hud.StyleHint.tick(mc);
     }
 
     /**
@@ -689,6 +699,11 @@ public final class IncomingClient {
         @Override
         public void voxyChunk(S2C.VoxyChunk p) {
             VoxyIngest.accept(p);
+        }
+
+        @Override
+        public void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {
+            if (!Replay.active()) context.reply(new C2S.ChunksReceived(p.id()));
         }
 
         @Override

@@ -98,9 +98,12 @@ public final class NuclearWarhead {
                 IncomingConfig.SERVER.nukeFires.get() && IncomingConfig.SERVER.nukeMaxFires.get() > 0,
                 IncomingConfig.SERVER.nukeBlackRain.get(), ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
         events.add(d, level);
+        if (!IncomingConfig.SERVER.nukeBlockDamage.get() && !IncomingConfig.SERVER.nukeFires.get()) events.spare(d.id());
         if (round != null) events.impact(d.id(), round, owner);
         // grid.enabled as the order was made (a strike without one: the config now)
         boolean grid = (round != null ? round.rules() : ua.zentix.incoming.strike.StrikeRules.live()).grid();
+        // ruins forbidden while it flew: those the players were given ahead must not fall with the wave
+        if (strikeId >= 0 && !IncomingConfig.SERVER.nukeBlockDamage.get()) PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeCancelled(java.util.List.of(strikeId)));
         PacketDistributor.sendToPlayersInDimension(level, new S2C.NukeDetonation(d, (float) Blackouts.nukeRadius(d, grid), strikeId,
                 java.util.UUID.randomUUID()));
         Orders.queue(level, new NuclearDetonationEvent(level.dimension(), d.id(), d.burst(), yieldKt, !d.surface(), owner,
@@ -208,6 +211,8 @@ public final class NuclearWarhead {
             // ago as the detonation's own strike clock says (its body had that one cause then)
             if (RadiationTicker.affectsMob(living)) RadiationTicker.addDose(living, gy, d, late
                     ? NuclearEvents.get(level).seconds(d, level) / ua.zentix.base.api.WorldClock.SECONDS_PER_TICK : 0);
+        } else if (ua.zentix.base.api.Furnishing.is(living)) {
+            return true;
         } else if (rem >= 1000) {
             StrikeOwner.hurt(living, ModDamageTypes.source(level, ModDamageTypes.RADIATION, null, attacker), Float.MAX_VALUE);
         } else if (rem >= 400) {

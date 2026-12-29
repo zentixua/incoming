@@ -131,7 +131,7 @@ final class LateExposure {
             if (u.blast() && e.isAlive() && !e.getData(ModAttachments.NUKE_SEEN).blasted(u.d().id())) {
                 e.setData(ModAttachments.NUKE_SEEN, e.getData(ModAttachments.NUKE_SEEN).withBlast(u.d().id()));
                 // a passenger is skipped by the front too (BlastFront.advance)
-                if (!e.isPassenger() && BlastBody.late(level, u.d(), e, null)) struck++;
+                if (!e.isPassenger() && (!ua.zentix.base.api.Furnishing.is(e) || ua.zentix.incoming.nuclear.NuclearEvents.breaks(level, u.d())) && BlastBody.late(level, u.d(), e, null)) struck++;
             }
             clock.end(t0);
         }

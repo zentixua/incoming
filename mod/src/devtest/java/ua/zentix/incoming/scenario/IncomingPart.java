@@ -137,6 +137,7 @@ final class IncomingPart implements SandboxPart {
                 box.onServer(s -> ua.zentix.incoming.IncomingConfig.SERVER.collapse.set(on));
             }
             case DIAG -> DiagSteps.apply(c.args().getFirst());
+            case MOMENT -> MomentTrace.run(c.args());
             case REJOIN -> {
                 rejoin = c.args().getFirst().equals("off") ? null : c.args().getFirst();
                 rejoinAt = rejoin == null ? 0 : c.number(1);
@@ -203,6 +204,7 @@ final class IncomingPart implements SandboxPart {
 
     @Override
     public void drawn(Sandbox box) {
+        MomentTrace.drawn();
         if (feedWanted && feed == null) feed = VistaFeeds.connect(Minecraft.getInstance().level, FEED_CAMERA, FEED_SCREEN);
         if (feed != null) VistaFeeds.draw(feed);
     }

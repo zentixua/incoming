@@ -89,5 +89,5 @@ Incoming добавляет удары с воздуха со взрывами, 
 
 ## Лицензия и авторы
 
-Автор — ZentixUA. [GPL-3.0-only](LICENSE). [Авторы звуков](SOUND-CREDITS.md) · [Источники текстур](tools/bake_fx/SOURCES.md).
+Автор — ZentixUA. [GPL-3.0-only](LICENSE). [Авторы звуков](SOUND-CREDITS.md) · [Источники текстур](tools/bake_fx/SOURCES.md). Рука, поднятая от ядерной вспышки, движется по записи движений людей из [100STYLE](https://doi.org/10.5281/zenodo.8127870) (Ian Mason, Sebastian Starke, Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), [с изменениями](mod/src/main/resources/assets/incoming/motion/credits.txt).
 В jar входят Jolt Physics с jolt-jni, sable-companion и FastNoiseLite Джордана Пека (MIT); текстуры огня и дыма сделаны из симуляций JangaFX под CC0.
