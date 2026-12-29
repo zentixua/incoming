@@ -39,7 +39,9 @@ import java.util.Set;
  *       who follows it with zoom);</li>
  *   <li>{@code turn <deg/s> [from s] [until s]} — the view turns at this rate from that effect second, by the effect clock, and
  *       holds from {@code until} on (camera-turn clips, a quick turn that stops; {@code turn 0} stops);</li>
- *   <li>{@code walk <m/s> [from s] [until s]} — the camera goes straight ahead the way it looks, by the effect clock ({@code walk 0} stops);</li>
+ *   <li>{@code walk <m/s> [from s] [until s]} — the camera goes straight ahead the way it looks, by the effect clock ({@code walk 0} stops);
+ *       {@code aside} as the last word: to its right;</li>
+ *   <li>{@code bob walk|<phase>|off} — the view sways as a walking player's, by the way of {@code walk} or held at a phase of the step (0–2);</li>
  *   <li>{@code film <name> <fps> <from s> <to s>} — the next effect as {@code clip.mp4} (ffmpeg), every frame at its exact second however long it
  *       takes to draw: client and server go frame by frame, sky clouds start the same;</li>
  *   <li>{@code later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>} — at that effect second of every following effect (or at
@@ -67,7 +69,7 @@ import java.util.Set;
 final class Words {
     /** What the game itself plays. */
     static final Set<String> EFFECTS = Set.of("do", "fire", "vanilla");
-    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "vanilla", "server", "size", "pause", "snap", "later", "fire");
+    static final Set<String> ALL = Set.of("do", "cam", "stance", "weather", "air", "time", "hud", "overlay", "zoom", "track", "shots", "film", "walk", "bob", "again", "clear", "reload", "wait", "house", "scenery", "turn", "trace", "pane", "mob", "graphics", "vanilla", "server", "size", "pause", "snap", "later", "fire");
 
     /**
      * {@code scenery house <variant>}: the wall scenes (tools/matter_scenes): {@code open} an open oak double door
@@ -155,7 +157,12 @@ final class Words {
                 if (c.args().size() > 1 && c.number(1) < 0) throw new IllegalArgumentException("turn start >= 0 s");
                 if (c.args().size() > 2 && c.number(2) < c.number(1)) throw new IllegalArgumentException("turn end >= its start");
             }
+            case "bob" -> {
+                c.need(1, 1);
+                if (!List.of("walk", "off").contains(c.args().getFirst())) c.number(0);
+            }
             case "walk" -> {
+                if (c.args().size() > 1 && c.args().getLast().equals("aside")) c = new Command(c.verb(), c.args().subList(0, c.args().size() - 1));
                 c.need(1, 3);
                 if (Math.abs(c.number(0)) > 50) throw new IllegalArgumentException("walk -50–50 m/s");
                 if (c.args().size() > 1 && c.number(1) < 0) throw new IllegalArgumentException("walk start >= 0 s");
@@ -164,7 +171,7 @@ final class Words {
             case "film" -> {
                 c.need(4, 4);
                 if (!c.args().getFirst().matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) throw new IllegalArgumentException("name — letters, digits, _ . - (not starting with a dot)");
-                if (c.number(1) < 1 || c.number(1) > 60) throw new IllegalArgumentException("film: 1–60 frames/s");
+                if (c.number(1) < 1 || c.number(1) > 240) throw new IllegalArgumentException("film: 1–240 frames/s");
                 if (c.number(3) <= c.number(2) || c.number(3) - c.number(2) > 600) throw new IllegalArgumentException("film <name> <fps> <from s> <to s>, at most 600 s");
             }
             case "later" -> {

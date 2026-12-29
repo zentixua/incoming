@@ -64,6 +64,36 @@ class CollapseTest {
         return w;
     }
 
+    /** Dust is of the energy a fall has and no longer than it: no more broke than the house could give by coming down, and nothing gives once its last piece lies. */
+    @Test
+    void dustIsOfTheFallAndEndsWithIt() {
+        Town house = Buildings.tower();
+        double falls = 0, broke = 0;
+        for (int x = 0; x < 7; x++) for (int y = 0; y < 38; y++) for (int z = 0; z < 7; z++) falls += house.at(x, y, z).mass() * Collapse.G * y;
+        Collapse c = new Collapse(house, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 7; x++) for (int y = 0; y < 4; y++) for (int z = 0; z < 7; z++) c.remove(x, y, z, 0, 0, 0, false);
+        c.close();
+        c.taken();
+        int moved = 0, gave = 0, k = 0;
+        for (; k < 60 * 60 && c.active(); k++) {
+            boolean moves = !c.pieces.isEmpty();
+            c.step();
+            if (moves || !c.pieces.isEmpty()) moved = k;
+            for (Collapse.Blow b : c.blows) {
+                broke += b.broke();
+                gave = k;
+            }
+            c.taken();
+        }
+        // what the pieces were told to do is over; a while later still nothing
+        for (int i = 0; i < 120; i++) c.step();
+        assertTrue(c.blows.isEmpty(), "dust after the fall");
+        assertTrue(gave > 0 && gave <= moved, gave + " of " + moved);
+        assertTrue(broke > .1 * falls && broke < falls, broke + " J of " + falls);
+        c.free();
+    }
+
     @Tag("manual")
     @Test
     void theEndOfABlockComesDown() {

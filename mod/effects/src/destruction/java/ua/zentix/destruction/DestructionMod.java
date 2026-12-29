@@ -11,6 +11,8 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
@@ -64,6 +66,13 @@ public final class DestructionMod {
         });
         bus.addListener((ChunkEvent.Load e) -> {
             if (falls != null && e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c) falls.read(l, c);
+        });
+        // last: what other mods made of them
+        bus.addListener(EventPriority.LOWEST, (BlockDropsEvent e) -> {
+            if (falls != null) falls.drops(e);
+        });
+        bus.addListener(EventPriority.LOWEST, (EntityJoinLevelEvent e) -> {
+            if (falls != null && !e.getLevel().isClientSide) falls.joins(e);
         });
         // last: a mod or a blast that ends now may still take blocks
         bus.addListener(EventPriority.LOWEST, (ServerStoppingEvent e) -> falls().finish(null));

@@ -103,6 +103,7 @@ public final class IncomingClient {
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
+        modBus.addListener(ua.zentix.incoming.client.aim.SpreadZone::registerShaders);
         modBus.addListener(FarModels::registerShaders);
         modBus.addListener(NukeRenderer::registerShaders);
         modBus.addListener(IncomingClient::reloadListeners);

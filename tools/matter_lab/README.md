@@ -52,6 +52,7 @@ tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 fram
                        # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
 tools/matter_lab/run.sh seam /tmp/s weapon=missile view=near from=.5 seconds=.3   # what the picture leaps by where two solutions hand over to the next two, beside what it moves in a frame (state=…; even=1: how even it goes between them)
 tools/matter_lab/run.sh fire /tmp/f fire=oil from=3 seconds=4          # a steady fire at 30 frames a second (fps=; or weapon=missile view=near from=.4; state=…); then `uv run tools/matter_lab/jumps.py /tmp/f`: whether the pattern changes all at once
+tools/matter_lab/run.sh town /tmp/f                                 # hearths and blasts seen in cells coarse= times wider, as a crowded sky has them (or few slots=, a real shortage); then `uv run tools/matter_lab/jumps.py patch=.25 /tmp/f`: whether a part of the smoke goes at once (hearths= strikes= every= spread= watts= from= seconds= state=)
 tools/matter_lab/run.sh check /tmp/c state=… count=1                 # texture reads a node and a pixel, on a solution's time and between two, samples (taken back, in holes, in clear air); define=A,B_.1
 tools/matter_lab/run.sh check /tmp/c state=…                         # matter with and without the detail, front volume against rays
 tools/matter_lab/run.sh fall /tmp/f                                  # every kind of matter falls through the levels: fails when 1 % is lost or made
