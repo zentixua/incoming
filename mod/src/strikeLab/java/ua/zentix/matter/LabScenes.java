@@ -416,6 +416,25 @@ final class LabScenes {
         System.exit(0);
     }
 
+    /**
+     * Walls that fall while gas is given, which the coarse bricks hear of {@code late} steps after the fine ones, as the game reads them: the gas of the rooms they open is not taken for that of the cracks the coarse cells still know. The
+     * air stays about as fast as with all told at once. log=1 step by step.
+     */
+    static void unheard(Map<String, String> set) throws Exception {
+        words(set, "late off log finest"); double[] most = new double[2], leak = new double[2]; int finest = (int) f(set, "finest", 2);
+        for (int k = 0; k < 2; k++) {
+            LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 48); MatterLab lab = new MatterLab(w, 128, new File(".")); MatterEngine e = lab.engine; e.law.finest = finest; e.eye(0, 12, -60); int late = k == 0 ? 0 : (int) f(set, "late", 6); w.hears = b -> b.get(0) > finest ? late : 0;
+            // a block of houses, solid but for flues a block wide
+            w.box(-24, 0, -24, 24, 16, 24, 1); for (int x = -22; x < 24; x += 8) for (int z = -22; z < 24; z += 8) w.box(x, 1, z, x + 1, 17, z + 1, 0);
+            for (int n = 0; n < 12; n++) {
+                if (n == 3) { for (int x = -24; x < 24; x += 16) for (int z = -24; z < 24; z += 16) { w.box(x + 1, 0, z + 1, x + 15, 16, z + 15, 0); } w.changed(0); }
+                e.step(.05f, List.of(new Release(0, 8, 0, Shape.disc(0, 0, 0, 24, 14), new Amounts(20, 0, 0, 0, 0, 0, n < 3 ? 0 : 1500, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+                most[k] = Math.max(most[k], e.topSpeed); leak[k] = Math.max(leak[k], e.worstDivergence); if (f(set, "log", 0) > 0) System.out.printf(Locale.ROOT, "%d late: %.2f s %.0f m/s, leak %.1f 1/s, bricks %s%n", late, e.time(), e.topSpeed, e.worstDivergence, Arrays.toString(e.bricksByLevel()));
+            }
+        }
+        boolean good = most[0] < 320 && most[1] < f(set, "off", 1.5f) * most[0]; System.out.printf(Locale.ROOT, "%s: %.0f m/s, leak %.1f 1/s; with all told at once %.0f and %.1f%n", good ? "unheard" : "FAILED unheard", most[1], leak[1], most[0], leak[0]); if (!good) System.exit(1);
+    }
+
     /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */
     static void hills() throws Exception {
         LabWorld w = new LabWorld(636, -64, 128, 128, -71, 97); w.hills = (x, z) -> 65 + (int) Math.round(60 * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)));

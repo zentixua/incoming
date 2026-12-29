@@ -27,8 +27,22 @@ public final class LabCells {
 
     private java.util.function.@org.jetbrains.annotations.Nullable IntBinaryOperator top;
 
+    /** The same ground with a quarter of real blocks in it, chunk sections from (x0, z0) up to (x1, z1). */
+    public static LabCells quarter(java.util.function.IntBinaryOperator top, Full blocks, int x0, int z0, int x1, int z1) {
+        LabCells c = ground(top); c.blocks = blocks; c.in = new int[] {x0, z0, x1, z1}; return c;
+    }
+
+    /** The quarter as its blocks are now: all outside it is as it was read. */
+    public LabCells again() { LabCells c = new LabCells(full); c.top = top; c.blocks = blocks; c.in = in; units.forEach((k, u) -> { if (!inner.contains(k)) c.units.put(k, u); }); return c; }
+
+    /** Those of {@link #units} that lie in the quarter. */
+    private final java.util.Set<Long> inner = new java.util.HashSet<>();
+    private @org.jetbrains.annotations.Nullable Full blocks; private int[] in = {};
+
     private GasUnit unit(int kind, int sx, int sy, int sz) {
-        if (top != null) {      // most of it is all air or all earth
+        Full full = this.full;
+        if (blocks != null && sx >= in[0] && sx < in[2] && sz >= in[1] && sz < in[3]) full = blocks;
+        else if (top != null) {      // most of it is all air or all earth
             int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE; for (int i = 0; i < 16; i++) { int h = top.applyAsInt(sx * 16 + (i & 3) * 4 + 2, sz * 16 + (i >> 2) * 4 + 2); low = Math.min(low, h); high = Math.max(high, h); }
             boolean air = high <= sy * 16; if (air || low >= sy * 16 + 16) return units.computeIfAbsent(-1L - kind - (air ? 0 : 5), k -> { short[] ids = new short[4096]; java.util.Arrays.fill(ids, air ? ShapeTable.OPEN : ShapeTable.CLOSED); return pyramid.section(ids, table, kind); });
         }
@@ -38,7 +52,7 @@ public final class LabCells {
         short[] ids = new short[4096];
         for (int i = 0; i < 4096; i++) ids[i] = full.at(sx * 16 + (i & 15), sy * 16 + (i >> 8), sz * 16 + (i >> 4 & 15)) ? ShapeTable.CLOSED : ShapeTable.OPEN;
         GasUnit u = pyramid.section(ids, table, kind);
-        units.put(key, u);
+        units.put(key, u); if (full == blocks) inner.add(key);
         return u;
     }
 
