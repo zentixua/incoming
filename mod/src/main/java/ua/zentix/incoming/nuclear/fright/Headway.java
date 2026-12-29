@@ -1,6 +1,10 @@
 package ua.zentix.incoming.nuclear.fright;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.level.pathfinder.Path;
+
+import java.util.Set;
 
 /** Whether one who runs gets on. Nobody hops on one spot under a nuclear flash: who has made no headway for a second gives that way up. */
 public final class Headway {
@@ -23,5 +27,13 @@ public final class Headway {
         if (Math.hypot(mob.getX() - x, mob.getZ() - z) > STEP) begin(mob, now);
         if (now - since < SECOND) return false;
         return now - since >= CROWD || mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob).isEmpty();
+    }
+
+    /** It came to a stop: the cell it does not get into goes to {@code shut}. One pushed off its way only has to find it again from where it is. */
+    public static void stopped(PathfinderMob mob, Set<BlockPos> shut) {
+        Path p = mob.getNavigation().getPath();
+        if (p == null || p.isDone()) return;
+        BlockPos was = p.getNodePos(Math.max(0, p.getNextNodeIndex() - 1));
+        if (was.getX() == mob.getBlockX() && was.getZ() == mob.getBlockZ()) shut.add(p.getNextNodePos());
     }
 }

@@ -93,7 +93,7 @@ public final class FrightGoal extends Goal {
     @Nullable
     private BlockPos bell, aim;
     private long out, since, waits, up, next, looks;
-    private int tries, strokes;
+    private int tries, balks, strokes;
     /** Detonations it has reacted to, the last few. */
     private final IntArrayList met = new IntArrayList();
     /** Covers its eyes in the middle of being led out: where it is led to stays. */
@@ -130,6 +130,7 @@ public final class FrightGoal extends Goal {
         this.fright = fright;
         beat = Beat.COVER;
         shut.clear();
+        balks = 0;
         balked = detour = exposed = false;
         blown = bidden = pulled = heard = false;
         bell = null;
@@ -426,7 +427,8 @@ public final class FrightGoal extends Goal {
             return;
         }
         if (stuck(now)) {
-            balked = true;
+            // a step from its place is near enough: it hides there
+            balked = mob.blockPosition().distManhattan(place.cell()) > 1;
             return;
         }
         if (astray(level, now, 0)) return;
@@ -453,7 +455,10 @@ public final class FrightGoal extends Goal {
         // tries on one spot: one stopped again and again on its way still gets on
         if (tried == null || mob.position().distanceToSqr(tried) > 4) tries = 0;
         tried = mob.position();
-        if (++tries > TRIES) balked = true;
+        if (++tries > TRIES) {
+            balked = true;
+            balks++;
+        }
         else go(Shelters.of(level).again(mob, place.cell(), shut));
     }
 
@@ -464,9 +469,9 @@ public final class FrightGoal extends Goal {
             return false;
         }
         if (!headway.none(mob, now)) return false;
-        Path p = mob.getNavigation().getPath();
-        if (p != null) shut.add(p.getNextNodePos());
+        Headway.stopped(mob, shut);
         halt();
+        balks++;
         return true;
     }
 
@@ -475,12 +480,12 @@ public final class FrightGoal extends Goal {
         assert place != null;
         Shelters all = Shelters.of(level);
         if (!mob.onGround() && !mob.isInLiquid() || !all.admit(now)) return;
-        if (shut.size() >= BALKS) {
+        if (balks > BALKS) {
             cower();
             return;
         }
         if (!detour) {
-            Path p = shut.isEmpty() ? null : all.again(mob, place.cell(), shut);
+            Path p = all.again(mob, place.cell(), shut);
             if (p != null && p.canReach()) {
                 balked = false;
                 tries = 0;

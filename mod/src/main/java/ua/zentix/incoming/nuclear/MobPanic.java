@@ -177,7 +177,7 @@ public final class MobPanic {
         /** It gets no further: it stands and looks for another way. */
         private boolean balked;
         /** Ticks since last path search; consecutive searches going nowhere; total searches (for tests). */
-        private int sincePath, stuck, searches;
+        private int sincePath, stuck, searches, balks;
 
         Flee(PathfinderMob mob) {
             this.mob = mob;
@@ -206,6 +206,7 @@ public final class MobPanic {
             // enclosure from previous panic does not apply to this one
             stuck = 0;
             shut.clear();
+            balks = 0;
             balked = false;
             headway.begin(mob, now());
         }
@@ -224,8 +225,9 @@ public final class MobPanic {
             // people crouch where they can go no further; an animal in a pen stands, its way ends there
             if (mob.getNavigation().isDone() && !(Frights.goal(mob) instanceof FrightGoal)) headway.begin(mob, now());
             else if (headway.none(mob, now())) {
-                Path p = mob.getNavigation().getPath();
-                if (p != null && !p.isDone()) shut.add(p.getNextNodePos());
+                Headway.stopped(mob, shut);
+                // one that has arrived only waits for its next way
+                if (!mob.getNavigation().isDone()) balks++;
                 halt();
                 balked = true;
                 return;
@@ -286,7 +288,7 @@ public final class MobPanic {
             balked = false;
             headway.begin(mob, now());
             sincePath = 0;
-            BlockPos to = shut.size() < BALKS ? place(mob, from) : null;
+            BlockPos to = balks <= BALKS ? place(mob, from) : null;
             if (to != null) {
                 searches++;
                 Path p = all.again(mob, to, range(), 1, shut);

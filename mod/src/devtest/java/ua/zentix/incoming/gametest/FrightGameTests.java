@@ -366,7 +366,8 @@ public final class FrightGameTests {
                     // the wave of the second one, long after the first
                     Frights.shaken(level, two[0], v);
                 })
-                .thenExecuteAfter(180, () -> h.assertTrue(MobPanic.fleeing(witch), "the witch stands after the second flash"))
+                .thenExecuteAfter(180, () -> // at the platform's wall there is nowhere to run
+                        h.assertTrue(MobPanic.fleeing(witch) || goal(witch).cowering(), "the witch stands after the second flash"))
                 .thenWaitUntil(() -> h.assertFalse(goal(v).hiding(), "still hidden"))
                 .thenExecute(() -> {
                     double wave = two[0].arrivalTicks(v.position().distanceTo(two[0].burst()));
