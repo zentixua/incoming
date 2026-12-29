@@ -302,6 +302,10 @@ public final class MatterEngine {
     public int[] bricksByLevel() { int[] n = new int[grid.deep]; for (int i = 0; i < n.length; i++) n[i] = grid.levels.get(i).size(); return n; }
     public float time() { return time; }
 
+    /** Eyes of other views, a camera's or a screen's, and when each last looked, engine time: what one of them sees stays too. */
+    private final List<float[]> others = new ArrayList<>(); private static final int OTHER = 7;
+    void looks(float x, float y, float z) { others.removeIf(o -> time - o[3] > KEEPS || o[3] > time || (o[0] - x) * (o[0] - x) + (o[1] - y) * (o[1] - y) + (o[2] - z) * (o[2] - z) < 64); if (others.size() < OTHER) others.add(new float[]{x, y, z, time}); }
+
     /** The eye chooses the finest level kept at a distance; it never changes the flow otherwise. */
     public void eye(float x, float y, float z) { eyeX = x; eyeY = y; eyeZ = z; waves.frame(); }
     void eyeAt(float[] to) { to[0] = eyeX; to[1] = eyeY; to[2] = eyeZ; }
@@ -578,7 +582,8 @@ public final class MatterEngine {
     }
 
     /** From the eye to a brick, m. */
-    private double away(Brick b) {
+    private double away(Brick b) { return away(b, eyeX, eyeY, eyeZ); }
+    private static double away(Brick b, float eyeX, float eyeY, float eyeZ) {
         float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = clamp(eyeX, b.x * s, b.x * s + s) - eyeX, y = clamp(eyeY, b.y * t, b.y * t + t) - eyeY, z = clamp(eyeZ, b.z * s, b.z * s + s) - eyeZ; return Math.sqrt(x * x + y * y + z * z);
     }
 
@@ -611,7 +616,7 @@ public final class MatterEngine {
     private int placed, born; private boolean cut;
 
     private void room(Release s) {
-        int l = placed == 0 ? born = levelFor(s) : born; counted = 0; cut = false; room(s, l); if (!cut) placed = 0; counted = -1;
+        int had = grid.refused, l = placed == 0 ? born = levelFor(s) : born; counted = 0; cut = false; room(s, l); if (looks == 0 && grid.refused != had) wants.add(s); if (!cut) placed = 0; counted = -1;
     }
 
     /** Whose matter is where. */
@@ -910,7 +915,7 @@ public final class MatterEngine {
         if (from == 0 && !again && bare()) { empty = false; given = dust = grid.leftSoot = grid.leftDust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
-            Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
+            Release s = now.get(i); if (cramped()) { cut = false; placed = 0; wants.add(s); } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             if (again) continue; given += s.amounts().soot(); dust += s.amounts().fine();
         }
         MatterCalls.mark("room");
@@ -969,15 +974,18 @@ public final class MatterEngine {
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
     }
 
-    /** Those of the step's sources whose place has a brick. What was refused one waits for the next step, when the cells have grown: without any about it a source gave nothing, and a ninth of an evening's smoke was lost so. */
+    /** Sources of the step for which some brick was refused, by themselves. */
+    private final Set<Release> wants = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** Those of the step's sources whose place has a brick, or in rock never will. What was refused one waits for the next step, when the cells have grown: without any about it a source gave nothing, and a ninth of an evening's smoke was lost so. */
     private List<Release> placed(List<Release> now) {
         List<Release> l = null; int top = grid.deep - 1; float s = MatterGrid.ACROSS[top] * 16, t = MatterGrid.UP[top] * 16;
         for (int i = 0; i < now.size(); i++) {
             Release r = now.get(i); int x = floor(r.x() / s), y = floor(r.y() / t), z = floor(r.z() / s);
-            if (grid.get(top, x, y, z) != null || blocks.solid(top, x, y, z)) { if (l != null) l.add(r); continue; }
+            if (!wants.contains(r) || grid.get(top, x, y, z) != null) { if (l != null) l.add(r); continue; }
             if (l == null) l = new ArrayList<>(now.subList(0, i)); owed.add(r); given -= r.amounts().soot(); dust -= r.amounts().fine();
         }
-        return l == null ? now : l;
+        wants.clear(); return l == null ? now : l;
     }
 
     /** Places of a fault in the world, whose engine begins at ({@code x}, {@code z}): the fastest air, the worst leak, and what was given last nearest to the fastest. {@code cells}: with the fastest cell itself, for which the card is waited for (80 ms in a frame full of its work). */
@@ -1276,7 +1284,7 @@ public final class MatterEngine {
     }
 
     private double looksAt;
-    private void thin(Brick b, int to) { if (b.thin != to) { b.thin = to; if (b.known) word(b, Brick.THIN, to); } }
+    private void thin(Brick b, int to) { if (b.thin != to && (Math.abs(b.thin - to) > 1 || to == 0 || to == Leaving.STEPS)) { b.thin = to; if (b.known) word(b, Brick.THIN, to); } }
 
     private void flags(Brick b) { word(b, 7, b.flags()); }
 
@@ -1353,7 +1361,8 @@ public final class MatterEngine {
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
-        sheer.use(); sheer.f3("EYE", eyeX, eyeY, eyeZ); sheer.f2("AIRS", air[0], air[1]); sheer.i("STAT", STAT); sheer.f("REACH", reach()); GL20C.glUniform3iv(sheer.at("PLO"), low); MatterGl.read(2, m); MatterGl.read(3, n); MatterGl.read(4, page); MatterGl.run(RAYS, 1, 1); MatterGl.mark("sheer");
+        others.removeIf(o -> time - o[3] > KEEPS || o[3] > time); int who = steps % (others.size() + 1); float[] eye = who == 0 ? new float[]{eyeX, eyeY, eyeZ} : others.get(who - 1);       // in turn
+        sheer.use(); sheer.f3("EYE", eye[0], eye[1], eye[2]); sheer.f2("AIRS", air[0], air[1]); sheer.i("STAT", STAT); sheer.f("REACH", reach()); GL20C.glUniform3iv(sheer.at("PLO"), low); MatterGl.read(2, m); MatterGl.read(3, n); MatterGl.read(4, page); MatterGl.run(RAYS, 1, 1); MatterGl.mark("sheer");
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, found);
@@ -1441,7 +1450,7 @@ public final class MatterEngine {
             b.shades = tau > (b.shades ? 5e-4f : 1e-3f);        // 1 % of the sun through the whole brick
             boolean busy = tau > law.faint || heat > law.tepid;
             // the plainest ray through it of late, and no less than its densest cell; none has met it yet: seen; past where matter is drawn nothing is
-            int ray = d.get(i + 19); b.contrast = away(b) > reach() ? 0 : ray == 0 ? b.contrast : Math.max(1 - Math.exp(-((ray & 0xffffffffL) - 1) / 65536.), b.contrast * fades); if (b.kids == 0 && b.contrast > 0) b.contrast = Math.max(b.contrast, 1 - Math.exp(-tau));
+            int ray = d.get(i + 19); b.contrast = away(b) > reach() && others.stream().allMatch(o -> away(b, o[0], o[1], o[2]) > reach()) ? 0 : ray == 0 ? b.contrast : Math.max(1 - Math.exp(-((ray & 0xffffffffL) - 1) / 65536.), b.contrast * fades); if (b.kids == 0 && b.contrast > 0) b.contrast = Math.max(b.contrast, 1 - Math.exp(-tau));
             b.empty = tau <= law.faint; if (busy) b.ahead = false;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
             whose(b); int want = levelFor(b);

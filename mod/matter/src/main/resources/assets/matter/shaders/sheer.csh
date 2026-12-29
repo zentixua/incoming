@@ -13,7 +13,7 @@ uniform int STAT;           // words of a brick (stats.csh); the last is this pa
 const int ACROSS = 64, UP = 16, MET = 64;
 void main() {
     int id = int(gl_LocalInvocationIndex + 64u * gl_WorkGroupID.x); uvec3 n = uvec3(id, TICK, 7);
-    float a = (float(id % ACROSS) + rnd(n)) * 6.2831853 / float(ACROSS), s = mix(-.45, 1., (float(id / ACROSS) + rnd(n + 11u)) / float(UP)), e = 1.57 * s * abs(s); vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e));
+    float a = (float(id % ACROSS) + rnd(n)) * 6.2831853 / float(ACROSS), s = mix(-1., 1., (float(id / ACROSS) + rnd(n + 11u)) / float(UP)), e = 1.57 * s * abs(s); vec3 d = vec3(cos(a) * cos(e), sin(e), sin(a) * cos(e));
     d += vec3(equal(d, vec3(0))) * 1e-6; float t = 0., depth = 0.; int met[MET], many = 0;
     for (int k = 0; k < 900 && t < REACH; k++) {
         vec3 p = EYE + d * t; if (p.y < WIND.y - 200. || p.y > WIND.y + 20000.) break;

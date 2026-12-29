@@ -140,7 +140,7 @@ void flux(int i, float d, out vec4 f0, out vec4 f1) {
     if (d < 0.) { f0 = -f0; f1 = -f1; }
 }
 // What eddies too small for the cells carry over the low face of cell i, from the fuller air to the emptier, as far as the lowest air is mixed (some 1.2 km by day, est.). Never more than a quarter of a cell in a step of any length;
-// d: what the wind takes over it already.
+// d: how many cells of air, or of what falls, go over it already.
 void mixed(int i, float d, float over, inout vec4 f0, inout vec4 f1) {
     Cell a = get(i - 1), b = get(i); if (b.m < 0.) return; ivec3 t = base + cellOf(i), e = E; vec2 w = vec2(texelFetch(A, t - e, 0).w, texelFetch(A, t, 0).w); if (min(w.x, w.y) <= 0.) return;
     float y = pos(bi, vec3(cellOf(i))).y - WIND.y, s = .25 * (1. - exp(-4. * MIX[br[bi].org.w] * (1. - smoothstep(900., 1500., y)) * DT / (over * over))) * max(1. - abs(d), 0.) * openAt(cellOf(i)) * min(w.x, w.y);
@@ -202,7 +202,7 @@ void main() {
             if ((falls & 2u) != 0u) { flux(i, df.y, a0, a1); f1.y = a1.y; s = a0.y + a0.z + a1.y; if (abs(s) > 1e-9) colour += a1.zw * a1.y / s; } else colour += own * f1.y;
             f1.zw = colour;
         }
-        if (MIX[L] > 0.) mixed(i, d, CELL[L][AX], f0, f1);
+        if (MIX[L] > 0.) mixed(i, max(abs(d), max(abs(df.x), abs(df.y))), CELL[L][AX], f0, f1);
     }
     uvec4 f = pack(f0, f1); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
     barrier();
@@ -214,7 +214,7 @@ void main() {
             float m = M[(i + H) * 16 + row]; uvec4 own = R[(i + H) * 16 + row]; vec4 q1 = half0(own) + half0(F[id]) - half0(F[id + 1]), q2 = half1(own) + half1(F[id]) - half1(F[id + 1]);
             q1.xyz = max(q1.xyz, 0.); q2 = max(q2, 0.); if (m < 0.) lies = 1.; bool counts = !finer(bi, c);
             if (AX == 1 && lies > 0.) {                            // on the ground what falls and what the air lays down leaves it
-                float h = CELL[L].y, s = q1.y + q1.z + q2.y; vec4 was = q1; float grains = q2.y;
+                float h = CELL[L].y, s = q1.y + q1.z + q2.y; vec4 was = q1;
                 q1.xyz *= vec3(exp(-LAID.y / h * DT * lies), fineLeft(q1.y, h, DT * lies), exp(-fall.x * lies)); q2.y *= exp(-fall.y * lies);
                 if (s > 1e-9) q2.zw *= max((q1.y + q1.z + q2.y) / s, 0.); if (counts) gone.xy = was.xy - q1.xy;
             }

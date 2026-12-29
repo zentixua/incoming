@@ -42,14 +42,14 @@ final class LabHour {
             List<Release> now = new ArrayList<>();
             for (double[] a : at) for (Emitter o : List.of(cloud, fire)) { Release q = t - a[0] > 250 ? null : Release.of(o, a[1], 0, a[2], t - a[0], t - a[0] + dt); if (q != null) now.add(o == fire ? q.aged() : q.aged((float) (t - a[0]))); }
             for (int k = 0; k < 8 && hazed < haze * haze / 2; k++, hazed++) { play = Math.max(play, t + dt); now.add(new Release(-500 - 1000 * (hazed / (int) (haze / 2)), 250, 1000 * (hazed % (int) (haze / 2) - (int) (haze / 4)), Shape.disc(0, 0, 0, 700, 250), Amounts.matter(3.3e6 / (haze * haze / 2), 5.7e6 / (haze * haze / 2), 0, 0), .6f, hazed, Dust.GREY, true).aged()); }
-            e.step(dt, now); most = Math.max(most, e.tight()); high = Math.max(high, e.totals[0] + e.totals[1]);
+            e.step(dt, now); if (!now.isEmpty()) e.gave(false); most = Math.max(most, e.tight()); high = Math.max(high, e.totals[0] + e.totals[1]);
             if (e.time() < told + tell) continue;
             told = e.time(); tell(e, most, t0); if (set.containsKey("rays")) System.out.println("  " + LabSight.of(e)); most = 0;
         }
         double left = (e.totals[0] + e.totals[1]) / high, held = (double) e.bricksInUse() / e.grid.slots; if (set.containsKey("save")) LabState.save(e, "mushroom@0:0:" + e.time(), new File(set.get("save")));
         double miss = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))), now = late(e, new ArrayList<>());
         System.out.printf(Locale.ROOT, "hour: after %.0f quiet minutes %.3f of the most matter there was is in the air (%.2f at most), %.2f of the store is held (%.2f), %.4f of all is not in the account (%.2f); a late blast has cells of %.2f m, %.2f in clean air (%.2f times at most)%n", quiet, left, STAYS, held, HOLDS, miss, LOST, now, clean, WIDER);
-        if (left > STAYS) fails.add("the old does not leave the air"); if (held > HOLDS) fails.add("the old does not leave the store"); if (!(miss <= LOST)) fails.add("the account does not close"); if (now > WIDER * clean) fails.add("the late blast has coarse cells");
+        if (left > STAYS) fails.add("the old does not leave the air"); if (held > HOLDS) fails.add("the old does not leave the store"); if (!(miss <= LOST)) fails.add("the account does not close"); if (!(now > 0 && now <= WIDER * clean)) fails.add("the late blast has coarse cells");
         System.out.println("hour: " + (fails.isEmpty() ? "holds" : "FAILS: " + String.join(", ", fails))); e.close(); return fails.isEmpty();
     }
 
@@ -62,7 +62,7 @@ final class LabHour {
     /** A blast 60 m before the eye, in the cells of the setting: the width of the cells its matter is in after a second, by what each holds, m. */
     private static double late(MatterEngine e, List<Release> now) {
         e.law.finest = 0; e.eye(0, 6, 60); double begun = e.time();
-        while (e.time() < begun + 1) { now.clear(); double t = e.time() - begun; Release r = Release.of(LATE, 0, 0, 0, t, t + .1); if (r != null) now.add(r.aged((float) t)); e.step(.1f, now); }
+        while (e.time() < begun + 1) { now.clear(); double t = e.time() - begun; Release r = Release.of(LATE, 0, 0, 0, t, t + .1); if (r != null) now.add(r.aged((float) t)); e.step(.1f, now); if (!now.isEmpty()) e.gave(false); }
         double sum = 0, wide = 0; for (Brick b : e.grid.at) if (b != null && b.kids < 8) { double h = MatterGrid.ACROSS[b.level], x = (b.x + .5) * 16 * h, z = (b.z + .5) * 16 * h; if (Math.max(Math.abs(x), Math.abs(z)) > 24 + 8 * h) continue; double m = b.soot + b.dust; sum += m; wide += m * h; }
         return wide / Math.max(sum, 1e-9);
     }

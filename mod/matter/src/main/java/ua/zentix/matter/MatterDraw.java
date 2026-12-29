@@ -77,6 +77,7 @@ final class MatterDraw {
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
             if (e == null || e.bricksInUse() == 0 || e.preparing() && !e.seen()) return;
+            if (!f.own()) e.looks((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
             int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
             if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
             Matrix4f rays = new Matrix4f(f.camera()).invert();

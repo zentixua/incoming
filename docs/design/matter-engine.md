@@ -108,7 +108,7 @@ closed function of that time and of what the cell holds, so two steps take what 
 
 - **Born** is what the sources gave to open air. A source whose place was refused a brick waits for the next step (`MatterEngine.placed`): given into no brick it was lost, a ninth to a quarter of an evening's smoke. `soot given=`, what was asked for, is more
   only where there is no air.
-- **Settled.** Coarse dust and grains fall at their speeds. Fine dust is grains of 3, 15 and 40 µm; by Stokes' law with slip and drag they fall at .0008, .018 and .12 m/s, and take .71, .21 and .08 of the light. The large go first and what is left falls slower, so
+- **Settled.** Coarse dust and grains fall at their speeds. Fine dust is grains of 3, 15 and 40 µm; by Stokes' law with slip and drag they fall at .0007, .018 and .12 m/s, and take .71, .21 and .08 of the light. The large go first and what is left falls slower, so
   the speed follows the density, .0137 m/s fresh and .0007 at last: one number a cell for the sizes, as one-moment schemes of weather models have it (Kessler 1969). Beside separate sizes the settled share is less than .08 off within an hour. So settling
   alone never clears the air: seven tenths of what fine dust hides would hang for a day.
 - **Laid down.** Beside its fall the moving air lays fine dust down at .002 m/s and soot at .001 (est.: no primary source was read for these two). In the open that is little within an hour.
@@ -116,7 +116,7 @@ closed function of that time and of what the cell holds, so two steps take what 
   mixed air, 900 to 1500 m (est.). In cells of 64 m no eddy was left, and an evening's haze stayed as deep as it came for as long as it was watched. One cloud in the wind (`run.sh puff`) is 101 m wide and 56 deep after 240 s; plumes over open land have 121 and 53
   there (Briggs 1973). Cells of 1 m and less hold all the eddies, so near the eye nothing changes.
 - **Dispersed.** What is no longer seen goes into the world's own haze, a third of it in 24 s at most (`PASSES`, est., not physical: too slow for an eye coming nearer to see it go). Seen or not is asked of the whole way of a ray, never of a cell, for a thin sheet shows along its
-  length: 1024 rays a step go from the eye all round through the finest cells (`sheer.csh`), with the world's air before what is far, and each brick has the plainest of the last seconds. Under a contrast of .02 (Koschmieder 1924) all of it goes, over .05 (the WMO's
+  length: 1024 rays a step go from the eye all round, the eyes of other views in turn, through the finest cells (`sheer.csh`), with the world's air before what is far, and each brick has the plainest of the last seconds. Under a contrast of .02 (Koschmieder 1924) all of it goes, over .05 (the WMO's
   for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
   beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`).
 
