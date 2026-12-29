@@ -74,10 +74,13 @@ public final class BlockWriter {
      * @return what {@code change} did: whether it changed the block
      */
     public static boolean logged(ServerLevel level, BlockPos at, Supplier<Cause> cause, BooleanSupplier change) {
+        // before it goes: a chest that is gone has spilled
+        return logged(level, at, held(level, at), cause, change);
+    }
+
+    private static boolean logged(ServerLevel level, BlockPos at, @Nullable CompoundTag held, Supplier<Cause> cause, BooleanSupplier change) {
         if (LOGS.isEmpty()) return change.getAsBoolean();
         BlockState was = level.getBlockState(at);
-        // before it goes: a chest that is gone has spilled
-        CompoundTag held = was.hasBlockEntity() ? held(level.getBlockEntity(at)) : null;
         if (!change.getAsBoolean()) return false;
         BlockState now = level.getBlockState(at);
         if (now != was) {
@@ -88,9 +91,12 @@ public final class BlockWriter {
         return true;
     }
 
-    private static @Nullable CompoundTag held(@Nullable BlockEntity inside) {
+    /** What a block keeps, for {@link Portion#add(BlockPos, BlockState, BlockState, CompoundTag)}; null: nothing, or nobody keeps a log. */
+    public static @Nullable CompoundTag held(ServerLevel level, BlockPos at) {
+        if (LOGS.isEmpty() || !level.getBlockState(at).hasBlockEntity()) return null;
+        BlockEntity inside = level.getBlockEntity(at);
         try {
-            return inside == null ? null : inside.saveWithoutMetadata(inside.getLevel().registryAccess());
+            return inside == null ? null : inside.saveWithoutMetadata(level.registryAccess());
         } catch (RuntimeException e) {
             // another mod's block that cannot save itself: the game leaves it out of the chunk too, and a log must not stop a fall
             return null;
@@ -145,8 +151,15 @@ public final class BlockWriter {
     public static final class Portion {
         private final List<BlockPos> at = new ArrayList<>();
         private final List<BlockState> was = new ArrayList<>(), to = new ArrayList<>();
+        private final List<CompoundTag> held = new ArrayList<>();
 
         public Portion add(BlockPos place, BlockState was, BlockState to) {
+            return add(place, was, to, null);
+        }
+
+        /** @param held for the {@link #log}s, what the block kept before the caller took something out of it ({@link BlockWriter#held}); null: what it keeps when it is written */
+        public Portion add(BlockPos place, BlockState was, BlockState to, @Nullable CompoundTag held) {
+            this.held.add(held);
             at.add(place.immutable());
             this.was.add(was);
             this.to.add(to);
@@ -180,7 +193,8 @@ public final class BlockWriter {
             if (!was.is(portion.to.get(i).getBlock())) Pois.known(level, p, was);
             if (!was.is(portion.was.get(i).getBlock())) continue;
             BlockState to = portion.to.get(i);
-            if (logged(level, p, () -> cause, () -> level.setBlock(p, to, FLAGS))) {
+            CompoundTag held = portion.held.get(i);
+            if (logged(level, p, held == null ? held(level, p) : held, () -> cause, () -> level.setBlock(p, to, FLAGS))) {
                 Shots.changed(level, p);
                 done.add(p);
             }

@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -57,7 +58,7 @@ public final class LedgerGameTests {
         private static final int WIDE = 11, HIGH = 24;
         private static final BlockPos FOOT = new BlockPos(26, 11, 26);
 
-        /** A missile at the foot of a tower: every block of it that went or came is in the log, under its owner's name, and a rollback puts all of them back, the chest with its things. */
+        /** A missile at the foot of a tower: every block of it that went or came is in the log, under its owner's name, and a rollback puts all of them back, the chests with their things. */
         static void tower(GameTestHelper h) {
             StrikeGameTests.gameSpeed(h);
             ServerLevel level = h.getLevel();
@@ -68,6 +69,9 @@ public final class LedgerGameTests {
             BlockPos chest = FOOT.offset(5, 8, 5);
             h.setBlock(chest, Blocks.CHEST);
             ((ChestBlockEntity) level.getBlockEntity(h.absolutePos(chest))).setItem(0, new ItemStack(Items.DIAMOND, 5));
+            BlockPos unopened = FOOT.offset(6, 12, 5);
+            h.setBlock(unopened, Blocks.CHEST);
+            ((ChestBlockEntity) level.getBlockEntity(h.absolutePos(unopened))).setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 7);
             Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
 
             UUID owner = OwnerGameTests.elsewhere(h, UUID.randomUUID(), "owner_ledger").getUUID();
@@ -95,6 +99,7 @@ public final class LedgerGameTests {
                         Incoming.LOG.info("LEDGER {} blocks of the tower changed, {} records, {} not put back", gone, records.size(), left);
                         h.assertTrue(left == 0, left + " of " + gone + " blocks are not put back by " + records.size() + " records: " + first);
                         h.assertTrue(level.getBlockEntity(h.absolutePos(chest)) instanceof ChestBlockEntity c && c.countItem(Items.DIAMOND) == 5, "the chest is back without its things");
+                        h.assertTrue(level.getBlockEntity(h.absolutePos(unopened)) instanceof ChestBlockEntity c && BuiltInLootTables.SIMPLE_DUNGEON.equals(c.getLootTable()), "the chest nobody has opened is back without its loot");
                     }).thenSucceed();
         }
 

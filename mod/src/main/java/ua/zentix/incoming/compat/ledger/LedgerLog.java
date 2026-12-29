@@ -24,7 +24,7 @@ import ua.zentix.incoming.Incoming;
  * Installed from {@code Incoming} only when Neo-Ledger is loaded: no other class names its API.
  */
 public final class LedgerLog implements BlockWriter.Log {
-    private boolean broken;
+    private boolean broken, told;
 
     private LedgerLog() {}
 
@@ -37,10 +37,14 @@ public final class LedgerLog implements BlockWriter.Log {
         if (broken) return;
         try {
             Ledger.getApi().logAction(action(level, at, was, now, held, cause));
-        } catch (LinkageError | RuntimeException e) {
+        } catch (LinkageError e) {
             // another version of it: the world's change goes on, only the log is without it
             broken = true;
-            Incoming.LOG.warn("Neo-Ledger does not take our block changes, its log stays without them", e);
+            Incoming.LOG.warn("This Neo-Ledger has another API, its log stays without our block changes", e);
+        } catch (RuntimeException e) {
+            // one block of it; told once, for a fall has thousands
+            if (!told) Incoming.LOG.warn("Neo-Ledger did not take {} at {}", was, at.toShortString(), e);
+            told = true;
         }
     }
 

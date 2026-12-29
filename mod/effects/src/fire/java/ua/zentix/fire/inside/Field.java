@@ -678,8 +678,9 @@ public final class Field implements Place, Fire.Told {
                 good.add(p.asLong());
                 Consequences.of(cause).weakened(level, p, 0, cause);
                 BlockState now = level.getBlockState(p);
+                var held = BlockWriter.held(level, p);
                 if (now.hasBlockEntity()) Unopened.falls(level, p);
-                portion.add(p, now, now.getFluidState().createLegacyBlock());
+                portion.add(p, now, now.getFluidState().createLegacyBlock(), held);
             }
             for (BlockPos p : all) if (!good.contains(p.asLong())) refused.add(p.asLong());
             writer.wake(writer.set(portion));
