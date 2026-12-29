@@ -24,6 +24,8 @@ final class Givers {
 
     /** A cloud is fresh so long after its event began, s ({@link Release#age}: a cloud that rises or drifts is a new giver every few seconds, and by its own beginning a minute's fire stayed fresh for two); it is near the eye within so many m. */
     static final float FRESH = 60; private static final float NEAR = 600;
+    /** Farther off it is near all the same if its cloud will take so much of the view, in radians (est.): a great burst two kilometres off fills it, and in the cells an evening's smoke had left it had no cap. */
+    private static final float BIG = .2f;
     /** With a fresh cloud near, what is so many times farther off than it, and no nearer than so many m, gives way unless it is fresh too (est.). What a front lifted
      * gives way beside the eye as well: it lies over the whole land, and a strike in the dust of a burst had cells fifteen times wider than its own. */
     private static final float AFAR = 4, LEAST = 300;
@@ -107,9 +109,9 @@ final class Givers {
 
     /** Looks from the eye: from now on old matter gives way if a fresh cloud is near and there is such matter far behind it, or a front's anywhere. It goes on so till {@link #yielded}. */
     void look(float x, float y, float z) {
-        eyeX = x; eyeY = y; eyeZ = z; float d = NEAR; near = false;
-        for (Giver g : others) if (fresh(g) && g.front == null) { float o = (float) Math.sqrt(square(g.x - x, g.y - y, g.z - z)); if (o < d) { d = o; near = true; } }
-        if (near) begin(d); if (!yields()) return;
+        eyeX = x; eyeY = y; eyeZ = z; float d = Float.MAX_VALUE;
+        for (Giver g : others) if (fresh(g) && g.front == null) { float o = (float) Math.sqrt(square(g.x - x, g.y - y, g.z - z)); boolean big = g.r > BIG * o; if (big && o >= NEAR) o = Math.max(o - g.r, 0); if (big || o < NEAR) d = Math.min(d, o); }
+        near = d < Float.MAX_VALUE; if (near) begin(d); if (!yields()) return;
         fresh.clear(); beside.clear(); rest.clear();
         for (Giver g : others) (fresh(g) ? fresh : g.front == null && far(g) < reach + AROUND ? beside : rest).add(g);
     }

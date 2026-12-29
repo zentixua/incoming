@@ -217,7 +217,15 @@ public final class MatterEngine {
     private boolean began;
     boolean great() { return began && grid.deep > MatterGrid.SHALLOW; }
 
-    private void deepen() { int was = grid.deep; if (grid.deepen(vast) && grid.deep != was) constants(); }
+    private void deepen() { int was = grid.deep; if (grid.deepen(vast || wide >= grid.slots * WIDE, vast) && grid.deep != was) constants(); }
+
+    /**
+     * Bricks that hold smoke in the coarsest cells there are. It drifts for hours; with the usual levels it had nowhere to go from cells of 64 m: after an hour of play it held the whole store, every blast was born in such cells or
+     * refused, and a great burst found no room for its levels and had no cap.
+     */
+    private int wide;
+    /** From this share of the slots on the coarser levels come. Their bricks must find room among the last slots, which are the coarse levels' alone ({@link MatterGrid}): asked for when the store was full of such smoke they could not be made. */
+    private static final double WIDE = 1 / 16.;
 
     /** Levels the picture knows of: it looks for matter from the coarsest down, so it hears of new ones only as their pages come ({@link #settle}). */
     private int drawn = MatterGrid.SHALLOW;
@@ -328,12 +336,11 @@ public final class MatterEngine {
     /** How much coarser than the setting's all cells are kept for the card's time ({@link MatterCost#coarser}). */
     float cells = 1;
     private boolean handed;
-    /** A share of the slots that an old burst's fewest bricks leave no room to hold in reserve: with it the strike's cells grew without end, for the old have no more to give. */
-    static final double TAKES = .12;
+    /** A share of the slots that an old burst's fewest bricks leave no room to hold in reserve: with it the strike's cells grew without end, for the old have no more to give. What stays is what the coarse levels keep for themselves
+     * ({@link MatterGrid}) and a little: by .12 a tenth of the store lay idle, and a strike kept for good the cells its first seconds had asked for. */
+    static final double TAKES = .18;
     /** So few slots count as free once a place was refused: the cells grow by a thirtieth a step till none is. */
-    private static final double DENIED = .08;
-    /** Readings after which a brick told to go is no more counted on: finer ones lie beside it. */
-    private static final int STUCK = 40;
+    static final double DENIED = .08;
     /** Whose cells give way and how much, for a kept state. */
     void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); }
     void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); }
@@ -382,10 +389,13 @@ public final class MatterEngine {
     static float tight(float tight, float free, float leaving, int used, int few) {
         float soon = free + .5f * leaving;
         if (soon < .2f) return Math.min(tight * (free < .08f ? 1.12f : 1 + .3f * (.2f - soon)), 64);
-        if (tight > 1) return free > .26f ? Math.max(tight * (1 - .1f * (free - .26f)), 1) : tight;
+        if (tight > 1) return free > .26f ? Math.max(tight * Math.max(1 - BACK * (free - .26f), .95f), 1) : tight;
         if (used < few) return Math.max(tight * .97f, .4f);
         return used > 1.75f * few ? Math.min(tight * 1.03f, 1) : tight;
     }
+
+    /** Cells come back by this times what is free too much, a twentieth a step at most: as fast as they grow for what is short. */
+    private static final float BACK = .3f;
 
     public float tight() { return tight; }
     int byBrick() { return touch.byBrick(); }
@@ -1354,7 +1364,7 @@ public final class MatterEngine {
             if (grid.at[b.slot] == b) now.add(b);
         }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
-        List<Brick> gone = new ArrayList<>(), empty = new ArrayList<>(), finer = new ArrayList<>(), even = new ArrayList<>(); Set<Brick> going = new HashSet<>(); int yields = 0, yieldsFar = 0;
+        List<Brick> gone = new ArrayList<>(), empty = new ArrayList<>(), finer = new ArrayList<>(), even = new ArrayList<>(); Set<Brick> going = new HashSet<>();
         for (Brick b : now) {
             int i = b.slot * STAT;
             float tau = (d.get(i) & 0xffffffffL) / 1e5f, heat = (d.get(i + 1) & 0xffffffffL) / 1e4f, fine = (d.get(i + 3) & 0xffffffffL) / 1e5f;
@@ -1382,12 +1392,13 @@ public final class MatterEngine {
             b.sides = busy && want <= b.level && b.smooth < 8 ? sides & 63 : 0;
             if (b.idle > 0) empty.add(b); else if (!fed && b.smooth > 0 && b.level < grid.deep - 1) (want > b.level ? finer : even).add(b);
             if (want > b.level && !fed) going.add(b);
-            if (want > b.level && b.far) { if (b.smooth < STUCK) yieldsFar++; } else if (want > b.level && b.aside) yields++;
         }
+        wide = 0; if (grid.deep == MatterGrid.SHALLOW) for (Brick b : now) if (b.level == grid.deep - 1 && b.kids == 0 && !b.empty) wide++;
         // what matter beside is about to enter stays. Dropped, it was made again at the next step from the coarser cells, over and over, and those that
         // began together did so together: a cloud lost its detail for a step, all at once, every sixth step. Where bricks are short the budget makes the cells coarser,
         // and a brick finer than is asked for there goes and is not asked for again (below)
-        yielding = yields; yieldingFar = yieldsFar; for (Brick b : now) b.claimed = false;
+        going = grid.going(going); yielding = yieldingFar = 0; for (Brick b : going) if (b.far) yieldingFar++; else if (b.aside) yielding++;
+        for (Brick b : now) b.claimed = false;
         for (Brick b : now) for (int k = 0; k < 6; k++) if ((b.sides >> k & 1) != 0) { Brick q = b.near[MatterGrid.FACES[k]]; if (q != null && levelFor(q) <= q.level) q.claimed = true; }
         for (Brick b : now) b.kept();
         finer.addAll(even); finer.sort(java.util.Comparator.comparingInt(b -> -b.grain));     // those already seen as their parents first

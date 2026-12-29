@@ -24,6 +24,10 @@ The engine: `matter.md`. Lab: skill `smoke-lab`.
   one it lies in, else it asks for a parent that is never made and is refused in silence. An old stem keeps its cells only close round itself (`MatterEngine.STEM`): the air beside it held the bricks a strike
   needs, and the strike lay as a heap. The lab's flat known land has fewer old bricks than the game: a strike there is tried with some 60 more held.
   Check: the lab's `mushroom` with `states=119`, then `state=… strikes=120/shahed/0/4930`, beside `burst=0 strikes=1/…`.
+- The coarser levels (cells of 128 to 512 m) come for a cloud kilometres high, and once a sixteenth of the store is smoke in the coarsest cells there are (`MatterEngine.WIDE`, `MatterGrid.deepen`): with eight levels an evening's haze held the whole store in cells of 64 m,
+  every blast was born in such cells, and a nuke found no slots for its levels and had no cap. They need slots for parents, so they come early, out of the coarse levels' own last slots; neighbours on every side only a great cloud asks for, and only where there is room. Check: `run.sh hour`.
+- What is told to go counts as room only where nothing that stays holds it (`MatterGrid.going`): most of an old mushroom's bricks are held by finer ones beside them, and while they were waited for the strike's cells grew. Beside such a cloud a strike has some 180 of 448 bricks: enough for cells of 2 m at 70 m, not of 1 m.
+- A great burst far off is as near as a strike beside the eye if it fills the view (`Givers.BIG`): old smoke gives way to it too.
 - A launch's cloud (`Event.fades`) covers half the view for minutes and is looked at for seconds. Alone in the air it leaves up to `LEFT` of the bricks unused from `FED` to `FED + YIELDS` s after it was last fed
   (`MatterEngine.resting`): slowly, or the cells are seen to grow. Any other matter ends that at once, and what is made for an expected burst comes out of the unused ones first.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left

@@ -71,6 +71,17 @@ class GiversTest {
         of.pass(61, 0, 0); of.look(0, 2, 0); assertFalse(of.near()); assertTrue(of.yields(), "till it has its own cells again"); of.yielded(); assertFalse(of.far(1990, 60, 0, 64, 64));
     }
 
+    /** A great burst two kilometres off fills the view: the smoke an evening left beyond it gives way as it does for a strike beside the eye. A strike as far off, or the same burst from the next town, is small, and nothing changes for it. */
+    @Test
+    void oldSmokeGivesWayToAGreatBurstFarOff() {
+        for (double[] at : new double[][]{{2250, 260, 1}, {2250, 6, 0}, {9000, 260, 0}}) {
+            Givers of = new Givers(); of.add(ball(-12000, 300, 40, false)); of.add(ball(40, 2, 3, false)); of.pass(600, 0, 0); of.add(ball(-12000, 300, 40, false)); of.pass(90, 0, 0);
+            of.add(ball(at[0], 100, at[1], false)); of.look(0, 2, 0); boolean big = at[2] > 0; String what = at[1] + " m at " + at[0];
+            assertTrue(of.yields() == big, what); if (!big) continue;
+            assertTrue(of.far(-12050, 300, 0, 64, 64), "the old smoke"); assertFalse(of.far((float) at[0] - 64, 400, 0, 128, 128), "the burst's own cloud");
+        }
+    }
+
     /** The dust of a burst's wave lies about the eye too: a strike two minutes later stood in it as a lump. */
     @Test
     void aFrontsOldDustGivesWayBesideTheEye() {

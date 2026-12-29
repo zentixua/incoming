@@ -12,7 +12,7 @@ import java.util.List;
  * level L+1 exists too. Knows nothing of GL.
  */
 final class MatterGrid {
-    /** Levels in use: {@link #SHALLOW}, and all where an event's cloud is kilometres high ({@link #deepen}). */
+    /** Levels in use: {@link #SHALLOW}, and all where an event's cloud is kilometres high or the store needs wider cells ({@link #deepen}). */
     static final int LEVELS = 11, SHALLOW = 8, SIDE = 16, WORDS = 48;
     int deep = SHALLOW;
     /** Cell sizes, m: across and up. Above 8 m the cells are flat: smoke is wider than it is tall. */
@@ -33,6 +33,8 @@ final class MatterGrid {
     final boolean[] dirty;
     boolean changed;
     private final MatterBlocks blocks;
+    /** A cloud kilometres high is in the air: its coarse bricks have neighbours on every side ({@link #beside}). */
+    private boolean great;
     /**
      * Places whose brick was found full of blocks ({@link MatterBlocks#solid} answers only for the deep), by level: none is made there. Their
      * blocks stay asked, so a dug one is named by {@link MatterBlocks#reread} and {@link #opened}: from then on it may be made, with the blocks already read.
@@ -144,7 +146,7 @@ final class MatterGrid {
      * event's coarsest levels do without, to save the bricks; round a detonation's cloud their cells are wider than the cloud, and the haze was a plate in the sky.
      */
     private boolean beside(int level, int x, int y, int z, Brick parent) {
-        if (level >= 4 && deep == SHALLOW) return true;
+        if (level >= 4 && !great) return true;
         for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
             if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
             int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
@@ -185,27 +187,33 @@ final class MatterGrid {
     }
 
     /**
-     * All levels from now on, or the first {@link #SHALLOW} again: the coarser ones cost every step their passes and change what the pressure finds, so no other
-     * event has them. The bricks there are get parents at once; the way back is open only while there are none. False: not now.
+     * All levels from now on, or the first {@link #SHALLOW} again: the coarser ones cost every step their passes and change what the pressure finds, so they come for a cloud kilometres high ({@code great}) or when much is asked for in wider
+     * cells than there are ({@link MatterEngine#wide}). The bricks there are get parents at once; the way back is open only while there are none. False: not now.
      */
-    boolean deepen(boolean all) {
-        int to = all ? LEVELS : SHALLOW, was = deep; if (to == deep) return true;
-        if (!all) { if (freeCount < slots) return false; deep = to; return true; }
-        List<Brick> roots = List.copyOf(levels.get(deep - 1)); 
+    boolean deepen(boolean all, boolean great) {
+        int to = all ? LEVELS : SHALLOW, was = deep; if (all) this.great |= great; if (to == deep) return true;
+        if (!all) { if (freeCount < slots) return false; deep = to; this.great = false; return true; }
+        List<Brick> roots = List.copyOf(levels.get(deep - 1));
         // all or none, so what a parent may be refused for is asked before the first is made
         for (Brick b : roots) for (int l = was, x = b.x, y = b.y, z = b.z; l < to; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (solid(l, x, y, z)) return false; }
-        List<LongOpenHashSet> met = new ArrayList<>(); for (int l = 0; l < to; l++) met.add(new LongOpenHashSet());
-        int need = 0; for (Brick b : roots) { int py = ratioUp(was - 1) == 2 ? b.y >> 1 : b.y; need += need(was, b.x >> 1, py, b.z >> 1, to, met) + around(was - 1, b.x, b.y, b.z, to, met); }
-        if (freeCount < need) return false;
-        deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
-        for (int l = 4; l < was; l++) for (Brick b : List.copyOf(levels.get(l))) if (b.parent != null) beside(l, b.x, b.y, b.z, b.parent);
-        return true;
+        boolean sides = this.great && need(roots, to, true) <= freeCount;      // the old smoke's neighbours only where there is room: without them the great cloud got no levels at all, and lost its cap
+        if (!sides && need(roots, to, false) > freeCount) return false;
+        boolean now = this.great; this.great = sides; deep = to; for (Brick b : roots) under(b, make_(was, b.x >> 1, ratioUp(was - 1) == 2 ? b.y >> 1 : b.y, b.z >> 1));
+        if (sides) for (int l = 4; l < was; l++) for (Brick b : List.copyOf(levels.get(l))) if (b.parent != null) beside(l, b.x, b.y, b.z, b.parent);
+        this.great = now; return true;
+    }
+
+    /** Bricks that levels up to {@code to} over these take, with neighbours on every side or without. */
+    private int need(List<Brick> roots, int to, boolean sides) {
+        int was = deep, need = 0; List<LongOpenHashSet> met = new ArrayList<>(); for (int l = 0; l < to; l++) met.add(new LongOpenHashSet()); boolean now = great; great = sides;
+        for (Brick b : roots) { int py = ratioUp(was - 1) == 2 ? b.y >> 1 : b.y; need += need(was, b.x >> 1, py, b.z >> 1, to, met) + (sides ? around(was - 1, b.x, b.y, b.z, to, met) : 0); }
+        great = now; return need;
     }
 
     /** Bricks that {@link #make_} would make for this place with levels up to {@code to}, those already {@code met} left out. */
     private int need(int level, int x, int y, int z, int to, List<LongOpenHashSet> met) {
         if (get(level, x, y, z) != null || solid(level, x, y, z) || !met.get(level).add(key(x, y, z))) return 0;
-        return level + 1 < to ? 1 + need(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1, to, met) + around(level, x, y, z, to, met) : 1;
+        return level + 1 < to ? 1 + need(level + 1, x >> 1, ratioUp(level) == 2 ? y >> 1 : y, z >> 1, to, met) + (great ? around(level, x, y, z, to, met) : 0) : 1;
     }
 
     /** The same for the coarser neighbours that {@link #beside} asks for. */
@@ -227,10 +235,20 @@ final class MatterGrid {
     }
 
     /** Whether nothing finer lies in it or right beside it. */
-    boolean loose(Brick b) {
-        if (b.kids > 0) return false;
-        for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && touches(k, b)) return false; }
+    boolean loose(Brick b) { return loose(b, java.util.Set.of()); }
+
+    /** The same once those of {@code gone} are away. */
+    private boolean loose(Brick b, java.util.Set<Brick> gone) {
+        if (b.kids > 0) { if (gone.isEmpty()) return false; for (Brick k : b.child) if (k != null && !gone.contains(k)) return false; }
+        for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && !gone.contains(k) && touches(k, b)) return false; }
         return true;
+    }
+
+    /** Of the bricks told to go those that can: nothing that stays lies in them or holds them from beside. The rest are no bricks to count on, however long they are waited for. */
+    java.util.Set<Brick> going(java.util.Collection<Brick> told) {
+        List<Brick> l = new ArrayList<>(told); l.sort(java.util.Comparator.comparingInt(b -> b.level)); java.util.Set<Brick> go = new java.util.HashSet<>();
+        for (Brick b : l) if (loose(b, go)) go.add(b);
+        return go;
     }
 
     /** Place in {@link Brick#near} of the neighbour on each side, in the order of {@link Brick#sides}. */
@@ -261,7 +279,7 @@ final class MatterGrid {
         boolean[] used = new boolean[slots];
         for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
         Arrays.fill(at, null); fresh.clear(); gone.clear(); forget();
-        deep = SHALLOW; for (Brick b : bricks) if (b.level >= SHALLOW) deep = LEVELS;
+        deep = SHALLOW; for (Brick b : bricks) if (b.level >= SHALLOW) deep = LEVELS; great = deep == LEVELS;
         for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
         for (Brick b : bricks) {
             for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);

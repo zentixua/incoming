@@ -113,6 +113,19 @@ class MatterBudgetTest {
         }
     }
 
+    /** Beside an old cloud that can give no more: in its first seconds a strike asks for far more than there is, then for less. Its cells are no coarser than the slots left to it ask for, and come back with it: they stayed as they were at their worst. */
+    @Test
+    void cellsFollowWhatTheOldCloudLeaves() {
+        int slots = 448, old = 237, last = 28; ArrayDeque<Double> told = new ArrayDeque<>(); float tight = 1; double used = 60;
+        for (int i = 0; i < 180; i++) {
+            double need = i < 60 ? 2200 : 900, own = need / Math.pow(tight, 2), room = slots - old - last; boolean refused = own > room; double wanted = Math.min(own, room);
+            told.add(wanted); double due = told.size() > LAG ? told.remove() : used; used = wanted > used ? wanted : Math.max(Math.min(used, due), wanted);
+            double free = (slots - old - used) / slots + MatterEngine.TAKES; if (refused) free = Math.min(free, MatterEngine.DENIED);
+            tight = MatterEngine.tight(tight, (float) free, (float) ((used - wanted) / slots), (int) (used + old), 102);
+            if (i > 160) assertTrue(tight < 1.05 * Math.sqrt(900 / room), i + ": " + tight + ", enough " + Math.sqrt(900 / room));
+        }
+    }
+
     /** A step prepared in a frame of a second, after which the clock is set back: it still ends in its own time. All smoke stood still for good. */
     @Test
     void aLongFrameWhileAStepIsPreparedDoesNotStopIt() {
