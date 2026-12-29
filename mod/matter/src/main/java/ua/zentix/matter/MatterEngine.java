@@ -66,7 +66,7 @@ public final class MatterEngine {
     final MatterGrid grid;
     final MatterBlocks blocks;
     final int ax, ay, az;
-    private final MatterGl.Program wake, still, wave, hurl, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, filled, stats, sheer;
+    private final MatterGl.Program wake, still, wave, hurl, push, advU, advM, srcM, curl, force, weigh, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer;
     /** Draws the moving bodies over the openness; brings what is left in them out. */
     final MatterGl.Program solid, out;
     private final MatterGl.Program[] all;
@@ -124,6 +124,10 @@ public final class MatterEngine {
     private static final int RAYS = 16; private static final double KEEPS = 2;
     /** Bytes of {@link #lifted}. */
     private static final int ACCOUNT = 18 * 4;
+    /** On the card, what the blocks leave of the faces on the sides of each brick ({@code ends.csh}), and its bytes a brick. */
+    private final int kept; private static final int KEPT = 6 * 256;
+    /** Bricks whose openness was sent since {@link #agree}, and whether some came or went. */
+    private final List<Brick> sent = new ArrayList<>(); private boolean turned;
     /** On the card, the account since the air was clean, each term two words of one number in 2⁻¹³ m²: {@code account.glsl}. */
     private final int lifted;
     /** How often the air was clean before the matter now in it, and before that of the last reading. */
@@ -179,8 +183,8 @@ public final class MatterEngine {
         grid = new MatterGrid(ax * ay * az, blocks); shown = new boolean[grid.slots];
         wake = MatterGl.program("wake"); still = MatterGl.program("still"); wave = MatterGl.program("wave"); push = MatterGl.program("push"); hurl = MatterGl.program("hurl"); advU = MatterGl.program("adv_u"); advM = MatterGl.program("adv_m"); srcM = MatterGl.program("src_m"); weigh = MatterGl.program("weigh"); curl = MatterGl.program("curl");
         force = MatterGl.program("force"); restrict = MatterGl.program("restrict"); apron = MatterGl.program("apron"); pInit = MatterGl.program("p_init");
-        parted = MatterGl.program("parted"); smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); filled = MatterGl.program("filled"); stats = MatterGl.program("stats"); sheer = MatterGl.program("sheer");
-        all = new MatterGl.Program[]{wake, still, wave, hurl, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, parted, smooth, project, birth, filled, stats, sheer};
+        parted = MatterGl.program("parted"); smooth = MatterGl.program("smooth"); project = MatterGl.program("project"); birth = MatterGl.program("birth"); filled = MatterGl.program("filled"); ends = MatterGl.program("ends"); stats = MatterGl.program("stats"); sheer = MatterGl.program("sheer");
+        all = new MatterGl.Program[]{wake, still, wave, hurl, push, advU, advM, srcM, weigh, curl, force, restrict, apron, pInit, parted, smooth, project, birth, filled, ends, stats, sheer};
         solid = MatterGl.program("solid"); out = MatterGl.program("out"); for (String o : AMONG) among.put(MatterGl.program(o), MatterGl.program(o, SOLID));
         int x = ax * PAD, y = ay * PAD, z = az * PAD;
         u = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); u1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); phi = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
@@ -195,7 +199,7 @@ public final class MatterEngine {
         edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
-        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); clean();
+        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean();
         constants();
         picture = new MatterPicture(this); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
@@ -212,7 +216,7 @@ public final class MatterEngine {
         MatterGl.check("the volumes of " + slots + " bricks"); return !more;
     }
 
-    private static final String[] PROGRAMS = {"wake", "still", "wave", "hurl", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "filled", "stats", "sheer", "solid", "out"};
+    private static final String[] PROGRAMS = {"wake", "still", "wave", "hurl", "push", "adv_u", "adv_m", "src_m", "weigh", "curl", "force", "restrict", "apron", "p_init", "parted", "smooth", "project", "birth", "filled", "ends", "stats", "sheer", "solid", "out"};
     /** Of these, what the bodies change; and the word that turns it on. */
     private static final String[] AMONG = {"adv_m", "adv_u", "force", "restrict", "apron", "parted", "project", "stats"};
     private static final String SOLID = "SOLID_1";
@@ -299,7 +303,7 @@ public final class MatterEngine {
     /** Frees everything on the GPU, and lets go of the blocks it asked for: another engine may go on with the same provider. */
     public void close() {
         grid.release();
-        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
+        MatterGl.free(u, u1, phi, p, a, page, m, m1, n, n1); MatterGl.freeBuffers(bricks, lists, sources, sums, spare, edges, live, found, lifted, kept); touch.close(); waves.close(); bodies.close(); picture.close(); costs.close();
         for (Reading r : readings) r.answer.free();
         stream.close();
     }
@@ -1043,8 +1047,18 @@ public final class MatterEngine {
         if (bodies.on()) MatterStream.after();       // the openness was drawn into: its new bricks are written after that
         blocks.reread((l, x, y, z) -> { Brick b = grid.get(l, x, y, z); if (b != null) { open(b); changed.add(b); } else grid.opened(l, x, y, z); }, this::enough); MatterCalls.mark("reread");
         if (total == 0) { changed.clear(); return; }
-        watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits)); MatterCalls.mark("sources");
+        agree(); watch("bricks", m, n); fill(); watch("filled", m, n); now = placed(now); frame(dt); upload(shut.isEmpty() && rooms.isEmpty() && beyond.isEmpty() ? now : closed(now, shut, this::waits)); MatterCalls.mark("sources");
         lately.addLast(now); if (lately.size() > 16) lately.removeFirst();
+    }
+
+    /** Gives the faces on the sides of the bricks one openness wherever bricks came or went or blocks were read ({@code ends.csh}), the coarsest first. */
+    private void agree() {
+        if (!turned && sent.isEmpty()) return; turned = false; int[] now = sent.stream().filter(b -> grid.at[b.slot] == b).distinct().mapToInt(b -> b.slot).toArray(); sent.clear();
+        send(spare, now, now.length); buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, kept); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
+        ends.use(); MatterGl.write(0, a, GL11C.GL_RGBA8); MatterGl.write(1, bodies.taken, GL11C.GL_RGBA8); MatterGl.write(2, u, MatterGl.RGBA16F);
+        ends.i("WHAT", 0); ends.i("OFS", 0); MatterGl.run(now.length * 6, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); ends.i("WHAT", 1);
+        for (int l = grid.deep - 1; l >= 0; l--) if (count[l] > 0) { ends.i("OFS", offset[l]); MatterGl.run(count[l] * 6, 1, 1); MatterGl.barrier(); }
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); MatterGl.mark("ends");
     }
 
     /** Sources of the step for which some brick was refused, by themselves. */
@@ -1270,7 +1284,7 @@ public final class MatterEngine {
     /** Brings the GPU's records, pages and lists up to the grid and fills the bricks made since the last step. */
     private void settle() {
         if (!grid.changed) { drawn(); return; }
-        leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
+        turned = true; leave(); MatterStream.after(); int many = 0, words = MatterGrid.WORDS * 4; for (int s = 0; s < grid.slots; s++) if (grid.dirty[s] && grid.at[s] != null) many++;
         ByteBuffer b = stream.room(Math.max(many, 1) * words); IntBuffer records = b.asIntBuffer(); int at = 0;
         for (int s = 0; s < grid.slots; s++) {
             if (!grid.dirty[s] || grid.at[s] == null) continue;
@@ -1352,7 +1366,7 @@ public final class MatterEngine {
     }
 
     private void cells(Brick b, ByteBuffer of) {
-        stream.room(of.capacity()).put(0, of, 0, of.capacity()); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
+        sent.add(b); stream.room(of.capacity()).put(0, of, 0, of.capacity()); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, a);
         stream.image(GL12C.GL_TEXTURE_3D, 0, b.slot % ax * PAD, b.slot / ax % ay * PAD, b.slot / (ax * ay) * PAD, PAD, PAD, PAD, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE); MatterCalls.mark("send");
     }
 

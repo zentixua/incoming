@@ -29,7 +29,7 @@ final class LabScenes {
     static float f(Map<String, String> s, String k, float d) { return s.containsKey(k) ? Float.parseFloat(s.get(k)) : d; }
 
     /** Words that said what is the game's to say, or that a scene never had: silently without effect they were taken for a result. */
-    private static void words(Map<String, String> set, String of) {
+    static void words(Map<String, String> set, String of) {
         java.util.Set<String> all = new java.util.TreeSet<>(LabStrikes.WORDS); all.addAll(List.of(of.split(" "))); all.addAll(List.of("define", "count"));
         for (String k : set.keySet()) if (!all.contains(k)) throw new IllegalArgumentException("no word " + k + "=; steps, seeds and cells are the game's to say (Matter, Struck). There are " + all);
     }
