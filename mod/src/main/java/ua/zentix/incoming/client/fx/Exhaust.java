@@ -537,10 +537,10 @@ public final class Exhaust {
     static final int SPENT_SMOKE_TICKS = 70;
     /**
      * Smoke of the hot nozzle insulation smouldering on a falling spent booster, extinction per second, m²/s (est.: a light grey
-     * line about a metre wide behind a ~20 m/s fall, centre opacity ~0.5), and its colour on screen. No fire: thrust decayed to
+     * line behind a ~25 m/s fall, centre opacity ~0.5 where it is narrowest), and its colour on screen. No fire: thrust decayed to
      * zero before separation ({@code ThrustCurve}).
      */
-    static final double SPENT_SMOKE_PER_S = 25;
+    static final double SPENT_SMOKE_PER_S = 12;
     static final float[] SPENT_SMOKE = {0.60f, 0.58f, 0.55f};
 
     /**
@@ -551,20 +551,40 @@ public final class Exhaust {
     public static void spent(SpentBoosterEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
         if (e.age() >= SPENT_SMOKE_TICKS || e.landed()) return;
-        Vec3 p = e.position();
+        // where the frame of this moment draws it: the tick has moved it one ahead
+        Vec3 p = new Vec3(e.xo, e.yo, e.zo);
+        boolean first = !SPENT.containsKey(e);
         Shed s = shed(SPENT, e, level, p, SPENT_SMOKE, e.getUUID().getLeastSignificantBits());
+        if (first) {
+            var booster = new java.lang.ref.WeakReference<>(e);
+            s.smoke.from(() -> {
+                SpentBoosterEntity b = booster.get();
+                if (b == null || b.isRemoved() || b.age() >= SPENT_SMOKE_TICKS || b.landed()) return null;
+                Vec3 at = b.getPosition(net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+                return new double[]{at.x, at.y, at.z};
+            });
+        }
         double dt = SmokeClock.seconds(0) - s.fed;
-        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * Math.min(dt, 2 * PUFF_S), 0.3);
+        if (dt >= PUFF_S) feed(s, p, SPENT_SMOKE_PER_S * smoulder(e.age() / (double) SPENT_SMOKE_TICKS) * Math.min(dt, 2 * PUFF_S), 0.3);
+    }
+
+    /** Smoke of a spent booster at share {@code x} of its smoking: it comes on over the first fifth, as the gas in the case stops blowing it away, and dies out over the last half (est.). */
+    static double smoulder(double x) {
+        double in = Math.clamp(5 * x, 0, 1), out = Math.clamp(2 - 2 * x, 0, 1);
+        return in * in * (3 - 2 * in) * out * out * (3 - 2 * out);
     }
 
     // ---------------------------------------------------------------- shared
+
+    /** A shed trail's smoke or dust comes in over this many seconds ({@link Puffs#rising}; est.: between two puffs and the thing's own gap). */
+    static final double SHED_RISE = 2.5 * PUFF_S;
 
     /** The trail of {@code key} (made at its first call, at p, in colour {@code rgb}). */
     private static <K> Shed shed(Map<K, Shed> trails, K key, ClientLevel level, Vec3 p, float[] rgb, long seed) {
         Shed s = trails.get(key);
         if (s == null || s.smoke.forgotten()) {
             double now = SmokeClock.seconds(0);
-            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed), now, p);
+            s = new Shed(new Puffs(FarBlasts.air(level, p), rgb[0], rgb[1], rgb[2], seed).rising(SHED_RISE), now, p);
             trails.put(key, s);
             ThinSmoke.add(s.smoke);
         }

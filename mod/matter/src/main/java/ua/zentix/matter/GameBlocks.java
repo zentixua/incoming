@@ -120,11 +120,11 @@ final class GameBlocks implements WorldBlocks {
     private int stood;
 
     /** Bricks are made for an event to come over ground of that height. */
-    @Override public void expects(double ground) { stood = (int) Math.round(ground); }
+    @Override public void expects(double ground) { if (!Double.isNaN(ground)) stood = (int) Math.round(ground); }
 
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
     @Override public void stands(double x, double y, double z, double ground) {
-        frame++; stood = (int) Math.round(ground);
+        frame++; expects(ground);
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
         if (over > 2) { roofed = true; if (roofs.size() < 256) roofs.add(new double[] {x, z}); } deep |= over > DUG / 2;
     }
