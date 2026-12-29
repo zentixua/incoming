@@ -259,11 +259,27 @@ public final class FarBlasts {
     private record Fog(Event e) implements ThinSmoke.Source {
         @Override
         public boolean draw(double seconds, ThinSmoke.Strips out) {
-            // the smoke clock may already have advanced when the event was born: only its tick fraction is taken
-            double t = BlastTime.seconds(BlastTime.ticks(), e.born, 20 * (seconds - SmokeClock.seconds(0)));
+            double t = age(seconds);
             if (ended() || t >= e.model.condensationSeconds()) return false;
-            if (visible(e.model.condensation(), e.model.condensation(), e.hidden > 0 ? LIFT + e.hidden : 0) > 0) e.model.fog(t, e.x, e.y, e.z, out);
+            if (inView()) e.model.fog(t, e.x, e.y, e.z, out);
             return true;
+        }
+
+        @Override
+        public boolean lines(double seconds, ThinSmoke.Lines out) {
+            double t = age(seconds);
+            if (ended() || t >= e.model.condensationSeconds()) return false;
+            if (inView()) e.model.fog(t, e.x, e.y, e.z, out);
+            return true;
+        }
+
+        /** The smoke clock may already have advanced when the event was born: only its tick fraction is taken. */
+        private double age(double seconds) {
+            return BlastTime.seconds(BlastTime.ticks(), e.born, 20 * (seconds - SmokeClock.seconds(0)));
+        }
+
+        private boolean inView() {
+            return visible(e.model.condensation(), e.model.condensation(), e.hidden > 0 ? LIFT + e.hidden : 0) > 0;
         }
 
         @Override

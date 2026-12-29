@@ -29,7 +29,10 @@ class TubePriceTest {
             salvo.sample(salvo.window);
             for (int round = 0; round < 3; round++) for (boolean tube : new boolean[]{false, true}) {
                 SmokeTubes.on = tube;
+                salvo.raid.look(StandSalvo.EYE, StandSalvo.LOOK.subtract(StandSalvo.EYE).toVector3f(), 70, 2560, 1600);
                 say("100 Shaheds' boosters", tube, round, salvo.raid, n -> salvo.frame(salvo.window, new long[2]));
+                salvo.raid.look(new net.minecraft.world.phys.Vec3(790, 82, 335), new Vector3f(.8f, .15f, .3f), 70, 2560, 1600);
+                say("the same, among them", tube, round, salvo.raid, n -> salvo.frame(salvo.window - 200, new long[2]));
             }
         } finally {
             SmokeTubes.on = true;
@@ -42,6 +45,7 @@ class TubePriceTest {
         long[] ns = new long[120];
         for (int k = 0; k < ns.length; k++) {
             long t = System.nanoTime();
+            SmokeTubes.begin();
             frame.draw(k);
             ns[k] = System.nanoTime() - t;
         }

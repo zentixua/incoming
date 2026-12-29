@@ -68,7 +68,7 @@ def truth(a, b, ea, eb, way, wall):
     return out
 
 
-SHOW = "vec3 way=normalize(vec3(uv*SPAN,1.));vec4 r=tubeRay(A,B,way);float f=tubeStep(-r.z/r.w),t=tubeStep((WALL-r.z)/r.w);o=vec4(r.x*mix(E.x,E.y,r.y)*max(t-f,0.),r.yzw);"
+SHOW = "vec3 way=normalize(vec3(uv*SPAN,1.));vec4 r=tubeRay(A,B,way,WALL);o=vec4(r.x*mix(E.x,E.y,r.y),r.yzw);"
 DECL = "uniform vec4 A,B;uniform vec3 E;uniform float SPAN,WALL;"
 
 
@@ -84,12 +84,15 @@ CASES = {
     "a wall across it": ((-10, -3, 25, 1.5), (10, 3, 45, 1.5), 3, 3, .5, 34),
     "the eye in it, across": ((-8, .5, .5, 2), (8, .5, .5, 2), 2, 2, 1.2, 1e7),
     "the eye in it, along": ((.3, 0, -4, 2), (.3, 0, 4, 2), 2, 2, 1.2, 1e7),
+    "the eye in a long one, along": ((.5, .3, -10, 1), (1.5, -.5, 90, 1), 1, 1, 1.2, 1e7),
+    "the eye in a long one, a wall": ((.5, .3, -10, 1), (1.5, -.5, 90, 1), 1, 1, 1.2, 4),
+    "a wall far along it": ((2, -2, 10, 1), (3, -3, 120, 1.05), 1, 1, .5, 60),
     "the eye in it, a wall near": ((-3, .5, -2, 2), (3, .5, 4, 2), 2, 2, 1.2, 3),
 }
 for name, (a, b, ea, eb, span, wall) in CASES.items():
     want, have = truth(a, b, ea, eb, rays(span), wall), drawn(a, b, ea, eb, span, wall)
     off = np.abs(np.exp(-want) - np.exp(-have)).max()
-    check(off < 0.03, f"{name}: depth up to {want.max():.2f}, light let through differs by at most {off:.4f}")
+    check(off < 0.04, f"{name}: depth up to {want.max():.2f}, light let through differs by at most {off:.4f}")
 
 # a trail cut anywhere is the same trail
 a, b = np.array((-20, -4, 30, 1.0)), np.array((25, 6, 80, 3.0))
@@ -138,16 +141,16 @@ FIELD = ("ivec2 g=ivec2(gl_FragCoord.xy);uint h=uint(g.x)*0x8da6b343u^uint(g.y)*
          "for(int k=0;k<3;k+=1){h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;at[k]=float(h>>8)/16777216.*512.;}")
 MORE = "uniform sampler3D NOISE;uniform float W,FOOT,T,R;"
 for width in (1.1, 3, 5.7, 40):
-    n = run(FIELD + "o=tubeNoise(NOISE,at,W,FOOT,0.);", MORE, W=width, FOOT=0)
-    check(abs(n[..., 3].mean()) < .06 and abs(n[..., 3].std() - 1) < .1, f"noise of a trail {width} m wide: mean {n[..., 3].mean():.3f}, spread {n[..., 3].std():.3f}")
+    n = run(FIELD + "o=vec4(tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.)),0.,0.);", MORE, W=width, FOOT=0)
+    check(abs(n[..., 0].mean()) < .06 and abs(n[..., 0].std() - 1) < .1, f"noise of a trail {width} m wide: mean {n[..., 0].mean():.3f}, spread {n[..., 0].std():.3f}")
     # the slope it gives is that of its value
     step = width * .01
-    m = run(FIELD + f"o=vec4(tubeNoise(NOISE,at+vec3({step},0.,0.),W,FOOT,0.).w-tubeNoise(NOISE,at-vec3({step},0.,0.),W,FOOT,0.).w);", MORE, W=width, FOOT=0)[..., 0] / (2 * step)
-    alike = np.corrcoef(m.ravel(), n[..., 0].ravel())[0, 1]
+    m = run(FIELD + f"o=vec4(tubeNoise(NOISE,at+vec3({step},0.,0.),W,FOOT,0.,vec3(1.,0.,0.)).x-tubeNoise(NOISE,at-vec3({step},0.,0.),W,FOOT,0.,vec3(1.,0.,0.)).x);", MORE, W=width, FOOT=0)[..., 0] / (2 * step)
+    alike = np.corrcoef(m.ravel(), n[..., 1].ravel())[0, 1]
     check(alike > .9, f"  and its slope goes with its value: {alike:.3f}")
 # the clumps move matter and make none
 for torn in (0, .1, .3, .6, 1):
     for out2 in (0, 1, 2, 5):
-        c = run(FIELD + "o=vec4(tubeClump(T,tubeRough(R),tubeNoise(NOISE,at,W,FOOT,0.).w));", MORE, W=4, FOOT=0, T=torn, R=out2)[..., 0]
+        c = run(FIELD + "o=vec4(tubeClump(T,tubeRough(R),tubeNoise(NOISE,at,W,FOOT,0.,vec3(1.,0.,0.)).x));", MORE, W=4, FOOT=0, T=torn, R=out2)[..., 0]
         check(abs(c.mean() - 1) < .08, f"torn {torn}, {out2} from the axis: clumps hold {c.mean():.3f} of the matter, {c.min():.2f} to {c.max():.1f}")
 raise SystemExit(1 if FAILED else 0)

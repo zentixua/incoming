@@ -162,6 +162,11 @@ public final class CloudModel extends Fireball {
         condensationModel().draw(t, x, y, z, ballX(t), ballHeight(t), ballZ(t), ballRadius(t), out);
     }
 
+    /** The same as lines. */
+    public void fog(double t, double x, double y, double z, ThinSmoke.Lines out) {
+        condensationModel().lines(t, x, y, z, ballX(t), ballHeight(t), ballZ(t), ballRadius(t), out);
+    }
+
     private Condensation condensationModel() {
         if (condensation == null) condensation = new Condensation(source.chargeKg(), source.surface(), air.humidity());
         return condensation;

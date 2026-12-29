@@ -20,11 +20,30 @@ float tubeBack(float p) {
     return log(p / (1.0 - p)) * 0.58754407;
 }
 
-// The line's matter as the ray from the eye along `way` (unit) meets it. a, b: the line's ends from the eye; sigma at each. Out: x: matter over
+const float TUBE_PAST = 2.5;
+// mean of tubeStep over places spread evenly up to x (its integral)
+float tubeEven(float x) {
+    return max(x, 0.0) + log(1.0 + exp(-1.702 * abs(x))) * 0.58754407;
+}
+
+// The line's matter as the ray from the eye along `way` (unit) meets it before the world, `world` along it. a, b: the line's ends from the eye; sigma at each. Out: x: matter over
 // the ray per unit of the line's extinction per metre, 1; y: the mean place along the line, 0…1; z: the mean distance along the ray; w: the
 // spread of that distance.
-vec4 tubeRay(vec4 a, vec4 b, vec3 way) {
-    float za = dot(a.xyz, way), zb = dot(b.xyz, way);
+vec4 tubeRay(vec4 a, vec4 b, vec3 way, float world) {
+    float za = dot(a.xyz, way), zb = dot(b.xyz, way), rise = zb - za;
+    // only what lies up to TUBE_PAST sigmas behind the eye and behind the world's face counts: of the rest nothing is seen, and the less there is of it the
+    // better a mean and a spread stand for the matter's places
+    float past = TUBE_PAST * max(a.w, b.w), per = 0.0;
+    if (abs(rise) > 1e-3) per = 1.0 / rise;
+    float c0 = (-past - za) * per, c1 = (world + past - za) * per;
+    float q0 = clamp(min(c0, c1), 0.0, 1.0), q1 = clamp(max(c0, c1), 0.0, 1.0);
+    if (abs(rise) < 1e-3) { q0 = 0.0; q1 = 1.0; }
+    if (q1 - q0 < 1e-5) return vec4(0.0, q0, world, 1.0);
+    vec4 line = b - a;
+    b = a + line * q1;
+    a += line * q0;
+    za = dot(a.xyz, way);
+    zb = dot(b.xyz, way);
     vec3 pa = a.xyz - way * za, u = b.xyz - way * zb - pa;
     float seen = length(u);
     float near = clamp(-dot(pa, u) / max(seen * seen, 1e-12), 0.0, 1.0);
@@ -40,7 +59,15 @@ vec4 tubeRay(vec4 a, vec4 b, vec3 way) {
     float spread = clamp(1.0 + (x0 * f0 - x1 * f1) / held - mean * mean, 0.0, 0.25 * span * span);
     float q = clamp((mean - x0) / span, 0.0, 1.0), lean = (zb - za) / span;
     float depth = length(b.xyz - a.xyz) * 0.39894228 / (sigma * sigma * span) * exp(-0.5 * h2) * share;
-    return vec4(depth, q, mix(za, zb, q), sqrt(sigma * sigma + spread * lean * lean));
+    float at = mix(za, zb, q), wide = sqrt(sigma * sigma + spread * lean * lean);
+    // the share of it before the world and not behind the eye: matter as the bell lies about its mean; along the ray, where the line runs with it, evenly
+    float bell = tubeStep((world - at) / wide) - tubeStep(-at / wide), even = bell, long_ = abs(zb - za) / sigma;
+    if (long_ > 1.0) {
+        float lo = min(za, zb) / sigma, hi = max(za, zb) / sigma, far = min(world / sigma, hi + 20.0);
+        even = (tubeEven(far - lo) - tubeEven(far - hi) - tubeEven(-lo) + tubeEven(-hi)) / long_;
+    }
+    depth *= max(mix(bell, even, smoothstep(0.6, 0.95, 12.0 * spread / (span * span))), 0.0);
+    return vec4(depth, mix(q0, q1, q), at, wide);
 }
 
 // Depth from a place in the tube, c from its axis in sigmas, to the open along d (unit): f the part of d across the axis, to the unit
@@ -69,14 +96,14 @@ float tubeClump(float torn, float rough, float n) {
 }
 
 // The noise of a trail `width` m wide at a place: lumps as wide as the trail and finer, their lengths fixed powers of two that come and
-// go with the width, so nothing slides as it grows. Out: xyz the slope, w the value (spread 1). foot: metres a pixel covers there.
+// go with the width, so nothing slides as it grows. Out: the value (spread 1), and its rise a metre toward `sun`. foot: metres a pixel covers there.
 const float TUBE_CELLS = 8.0;       // lattice cells along the noise volume's edge (TubeNoise)
 const float TUBE_SPREADS = 4.6, TUBE_SLOPE = 18.7;   // what its bytes reach: spreads of the value, and of the value per cell (TubeNoise, and what reading between texels takes)
 const float TUBE_FINER = 0.55;      // a length's weight over the one twice as long
-vec4 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age) {
+vec2 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age, vec3 sun) {
     float level = log2(max(width, 0.05) * 0.8), base = floor(level), late = level - base;
     float span = exp2(base + 1.0), power = 0.0, fall = pow(TUBE_FINER, late);
-    vec4 sum = vec4(0.0);
+    vec2 sum = vec2(0.0);
     for (int i = 0; i < 4; i++) {
         float weight = fall, own = base + 1.0 - float(i);
         if (i == 0) weight = late;
@@ -87,7 +114,7 @@ vec4 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age) {
             // each length drifts its own way as the smoke ages: together they boil
             vec3 way = fract(own * vec3(0.37, 0.61, 0.83)) - 0.5;
             vec4 s = textureLod(noise, at / (span * TUBE_CELLS) + way * (0.02 * age) + way.zxy, 0.0) * 2.0 - 1.0;
-            sum += seen * vec4(s.xyz * TUBE_SLOPE / span, s.w * TUBE_SPREADS);
+            sum += seen * vec2(s.w * TUBE_SPREADS, dot(s.xyz, sun) * TUBE_SLOPE / span);
         }
         power += weight * weight;
         span *= 0.5;

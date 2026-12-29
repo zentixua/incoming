@@ -475,10 +475,10 @@ const int TUBE_NODES = 4;
 // matter is taken at a few places that hold an equal share each, near to far, each with its own clump, shade and light: the law of the
 // matter engine's picture (matter/march.csh), with what the engine reads from its cells worked out from the line
 vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
-    vec4 ray = tubeRay(tubeA, tubeB, way);
+    vec4 ray = tubeRay(tubeA, tubeB, way, world);
     at = ray.z;
     float from = tubeStep(-ray.z / ray.w), to = tubeStep((world - ray.z) / ray.w), ext = mix(tubeAt.w, tubeOn.w, ray.y);
-    float depth = ray.x * ext * max(to - from, 0.0);
+    float depth = ray.x * ext;
     if (depth < 0.0012) return vec4(0.0);
     vec3 line = tubeB.xyz - tubeA.xyz;
     float len = max(length(line), 1e-4);
@@ -496,44 +496,40 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         phase[o] = mix((1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * ct, 1.5), 0.91 / pow(1.09 + 0.6 * ct, 1.5), 0.4) * 0.25;
         g *= 0.5;
     }
-    vec3 al = tubeAlbedo, soft = al / (1.25 - 0.25 * al), light = vec3(0.0);
-    vec3 ground = (TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC) * vec3(0.20, 0.19, 0.14), last = (TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC) * vec3(0.030, 0.024, 0.017);
+    // what of each light the matter seen has, summed up over its places: the sun's beam, the open sky's, the sunlit ground's, all of it
+    float gives = dot(tubeAlbedo, vec3(0.3333333)), kept = gives;
+    for (int o = 0; o < 4; o++) {
+        phase[o] *= kept;
+        kept *= 0.78 * gives;
+    }
+    // a low sun leaves the half of the sky behind it bright and the other dim, and smoke in its own shade looks at the dim one
     float dim = 0.6 * clamp(1.2 - 2.0 * TubeSun.y, 0.0, 1.0) * smoothstep(0.0, 0.05, TubeSun.y) * TubeSunC.g / (TubeSunC.g + TubeSkyC.g + 1e-4);
-    float through = 1.0, seenAt = 0.0;
+    vec4 sum = vec4(0.0);
+    float through = 1.0;
     for (int i = 0; i < TUBE_NODES; i++) {
         if (i >= nodes) break;
         float s = ray.z + ray.w * tubeBack(clamp(from + (to - from) * (float(i) + 0.5) / float(nodes), 1e-4, 0.9999));
         vec3 x = way * s - tubeA.xyz;
         float run = dot(x, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
         vec3 c = (x - axis * run) / sigma;
-        float out2 = dot(c, c), centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
-        vec4 noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, pixel * s, tubeLook.z);
-        vec3 rim = (x - axis * (len * q)) / sigma;
-        float rough = tubeRough(dot(rim, rim)), part = depth / float(nodes) * tubeClump(torn, rough, noise.w);
-        // the lump's own shade: more or less matter on the way to the sun, over a third of the trail's width
-        float near = 0.2 * width, held = min(centre * 0.39894228 / sigma * exp(-0.5 * out2) * near, 1.5);
-        float more = rough * dot(noise.xyz, TubeSun) * near * held, pit = max(-noise.w, 0.0) * 0.5 * held;
+        float out2 = dot(c, c), beyond = (run - len * q) / sigma, centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
+        vec2 noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, pixel * s, tubeLook.z, TubeSun);
+        float rough = tubeRough(out2 + beyond * beyond), cover = through * (1.0 - exp(-depth / float(nodes) * tubeClump(torn, rough, noise.x)));
+        // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
+        float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = rough * noise.y * 0.2 * width * held, pit = max(-noise.x, 0.0) * 0.5 * held;
         more *= 1.2 / (1.2 + abs(more));
-        float sun = tubeOut(c, centre, sunSide, sunF), up = tubeOut(c, centre, upSide, upF), down = tubeOut(c, centre, -upSide, upF);
+        float sun = tubeOut(c, centre, sunSide, sunF);
         sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
-        float open = (0.28 * exp(-0.42 * up) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
-        vec3 beam = vec3(0.0), kept = al;
-        float share = 1.0, ex = 1.0;
-        for (int o = 0; o < 4; o++) {
-            beam += share * kept * phase[o] * exp(-ex * sun);
-            share *= 0.78;
-            ex *= 0.4;
-            kept *= al;
-        }
-        vec3 sky = TubeSkyC * open * (1.0 - dim * (1.0 - exp(-sun)));
-        vec3 lit = tubeSky * (beam * 1.7 * TubeSunC + soft * 1.35 * (sky + ground * exp(-0.42 * down) + last)) + soft * tubeGlow;
-        float cover = through * (1.0 - exp(-part));
-        light += cover * lit;
-        seenAt += cover * s;
+        float open = (0.28 * exp(-0.42 * tubeOut(c, centre, upSide, upF)) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
+        sum += cover * vec4(dot(phase, exp(-sun * vec4(1.0, 0.4, 0.16, 0.064))), open * (1.0 - dim * (1.0 - exp(-sun))),
+                exp(-0.42 * tubeOut(c, centre, -upSide, upF)), s);
         through -= cover;
     }
     float cover = 1.0 - through;
-    at = seenAt / max(cover, 1e-5);
+    at = sum.w / max(cover, 1e-5);
+    vec3 soft = tubeAlbedo / (1.25 - 0.25 * tubeAlbedo), below = TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC;
+    vec3 light = tubeSky * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
+            + vec3(0.030, 0.024, 0.017) * cover))) + soft * tubeGlow * cover;
     return vec4(tubeShown(light * tubeVeil.a + tubeVeil.rgb * cover, cover), cover);
 }
 

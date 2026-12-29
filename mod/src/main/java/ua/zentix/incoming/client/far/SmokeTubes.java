@@ -1,7 +1,13 @@
 package ua.zentix.incoming.client.far;
 
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.layer.FxQuads;
+import ua.zentix.incoming.client.fx.plume.TrailModel;
+import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
+import ua.zentix.scene.light.Sight;
 
 /**
  * Thin smoke as volume: a trail's pieces to the layer ({@link FxQuads#tube}, {@code tube.glsl}), each a line of smoke spread by a Gaussian to all
@@ -48,7 +54,7 @@ public final class SmokeTubes {
     /** Depth under which a tube's rim is left out: under a step of an 8-bit frame. */
     static final double RIM = .003;
     /** A piece no longer than this many times its distance from the eye lies on the screen as one square. */
-    private static final double SPAN = 1.5;
+    private static final double SPAN = 3;
     /** Most cuts in half of one piece. */
     private static final int CUTS = 6;
     private static final Node[] CUT = new Node[CUTS + 1];
@@ -63,6 +69,69 @@ public final class SmokeTubes {
     static void begin() {
         pieces = 0;
         fill = 0;
+    }
+
+    /**
+     * A node of smoke of width sigma and extinction e per metre as the frame draws it: no narrower than a spot of {@link Sight#MIN_PIXELS}, its depth less by as
+     * much, as every body under a pixel; it goes out over the last doubling of its depth over the least an eye tells ({@link TrailModel#THRESHOLD}); torn by its depth.
+     * {@code alone}: the share of a long trail's depth it has across, being short.
+     */
+    static void look(FarView view, Node n, double sigma, double e, double alone) {
+        double d = Math.sqrt(n.x * n.x + n.y * n.y + n.z * n.z), tau = sigma > 0 ? e / (ROOT * sigma) * alone : 0;
+        double drawn = Math.max(sigma, Sight.MIN_PIXELS * view.pixel() * d / (2 * FarSprites.HALF_DEPTH));
+        double x = Math.clamp((tau - TrailModel.THRESHOLD) / TrailModel.THRESHOLD, 0, 1);
+        n.sigma = drawn;
+        n.extinction = e * x * x * (3 - 2 * x);
+        n.torn = TrailModel.torn(tau);
+    }
+
+    private static final double ROOT = Math.sqrt(2 * Math.PI);
+
+    /** The frame's thin smoke ({@link ThinSmoke}) as tubes. */
+    static void collect(FarView view, FxQuads out) {
+        double seconds = SmokeClock.seconds(view.partial());
+        THIN.view = view;
+        THIN.out = out;
+        ThinSmoke.each(s -> {
+            THIN.seed = SmokeRibbons.noiseSeed(s.seed());
+            return s.lines(seconds, THIN);
+        });
+        THIN.view = null;
+        THIN.out = null;
+    }
+
+    private static final Thin THIN = new Thin();
+
+    /** Lines in the world to tubes from the eye. */
+    static final class Thin implements ThinSmoke.Lines {
+        private final ThinSmoke.End a = new ThinSmoke.End(), b = new ThinSmoke.End();
+        private final Node na = new Node(), nb = new Node();
+        FarView view;
+        FxQuads out;
+        int seed;
+
+        @Override
+        public ThinSmoke.End end(boolean first) { return first ? a : b; }
+
+        @Override
+        public void line() {
+            // a ball or a scrap shorter than it is wide holds less across than a trail of the same matter per metre
+            double l = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z)), w = ROOT * .5 * (a.sigma + b.sigma);
+            double alone = l < .5 * w ? l / Math.sqrt(l * l + w * w) : 1;
+            node(na, a, alone);
+            node(nb, b, alone);
+            piece(view, out, na, nb, seed);
+        }
+
+        private void node(Node n, ThinSmoke.End e, double alone) {
+            Vec3 eye = view.camera();
+            n.x = e.x - eye.x; n.y = e.y - eye.y; n.z = e.z - eye.z;
+            n.bornX = e.bornX; n.bornY = e.bornY; n.bornZ = e.bornZ;
+            n.age = e.age;
+            n.r = e.r; n.g = e.g; n.b = e.b;
+            n.light = LightTexture.FULL_SKY;
+            look(view, n, e.sigma, e.extinction, alone);
+        }
     }
 
     /** The piece a–b of trail {@code seed} (0…255) to the frame. */
@@ -83,8 +152,8 @@ public final class SmokeTubes {
         double mx = .5 * (a.x + b.x), my = .5 * (a.y + b.y), mz = .5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz), round = .5 * len + r;
         if (d > 1.001 * round && FarFlightView.beside(view, mx, my, mz, d, round)) return;
         double near = FarSprites.distance(a.x, a.y, a.z, dx, dy, dz);
-        // a long piece by the eye: in halves, which hold what it holds
-        if (depth < CUTS && len > SPAN * Math.max(near, 2 * r)) {
+        // a long piece beside the eye: in halves, which hold what it holds. One with the eye in it takes the whole screen in any case, so it stays one
+        if (depth < CUTS && near > r && len > SPAN * near) {
             Node m = CUT[depth].between(a, b, .5);
             cut(view, out, a, m, seed, depth + 1);
             m = CUT[depth].between(a, b, .5);
@@ -97,7 +166,8 @@ public final class SmokeTubes {
         pieces++;
         fill += area;
         FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
-        out.tube((float) Math.max(Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z)), seed, a, b, q);
+        // sorted by its middle, a short one by its far end: a flame at the end of its smoke stands before it
+        out.tube((float) (.5 * (la + lb) + Math.min(.5 * Math.abs(la - lb), 2 * sigma)), seed, a, b, q);
         out.part(was);
     }
 

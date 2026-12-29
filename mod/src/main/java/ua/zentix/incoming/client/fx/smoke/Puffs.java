@@ -230,6 +230,54 @@ public final class Puffs implements ThinSmoke.Source {
         return !puffs.isEmpty() || !closed;
     }
 
+    @Override
+    public boolean lines(double now, ThinSmoke.Lines out) {
+        if (gone) return false;
+        if (Double.isNaN(lastFed) && Double.isNaN(firstDrawn)) firstDrawn = now;
+        if (now - (Double.isNaN(lastFed) ? firstDrawn : lastFed) > QUIET) closed = true;
+        int was = puffs.size();
+        puffs.removeIf(p -> now - p.born >= p.life || !Double.isNaN(p.until) && now >= p.until);
+        counted(puffs.size() - was);
+        Puff head = head(now);
+        if (head != null) puffs.add(head);
+        nodes(now);
+        double k = SmokeOptics.dustK(dustR, dustG, dustB);
+        float dr = ThinSmoke.gives(dustR), dg = ThinSmoke.gives(dustG), db = ThinSmoke.gives(dustB);
+        for (int i = 0, n = puffs.size(); i < n; i++) {
+            if (!keep[i]) continue;
+            int j = ahead[i];
+            if (j >= 0) {
+                end(out, i, true, k, dr, dg, db, now);
+                end(out, j, false, k, dr, dg, db, now);
+                out.line();
+            } else if (behind[i] < 0 && now - puffs.get(i).born >= rise) {
+                // alone; the first of a trail still coming in is the beginning of a line, not a ball
+                Puff p = puffs.get(i);
+                int o = 7 * i;
+                double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+                ThinSmoke.ball(out, at[o], at[o + 1], at[o + 2], sigma(i), all, now - p.born, mix(dr, share), mix(dg, share), mix(db, share), p.x, p.y + CHAIN_FLOW * p.born, p.z);
+            }
+        }
+        if (head != null) puffs.removeLast();
+        return !puffs.isEmpty() || !closed;
+    }
+
+    /**
+     * Node i as a line's end: its matter over its share of the axis, half of either line it bounds. Its place in the noise is where it was born, and on with the
+     * gas that leaves the thing: a thing at rest sheds a column, not one spot.
+     */
+    private void end(ThinSmoke.Lines out, int i, boolean first, double k, float dr, float dg, float db, double now) {
+        Puff p = puffs.get(i);
+        int o = 7 * i;
+        double soot = CloudModel.SOOT_K * at[o + 5], dust = k * at[o + 6], all = soot + dust, share = all > 0 ? soot / all : 0;
+        out.end(first).at(at[o], at[o + 1], at[o + 2], sigma(i), all / Math.max(inner(i), 1e-3), now - p.born).born(p.x, p.y + CHAIN_FLOW * p.born, p.z)
+                .gives(mix(dr, share), mix(dg, share), mix(db, share));
+    }
+
+    private static float mix(float dust, double soot) {
+        return (float) (dust + (ThinSmoke.SOOT - dust) * soot);
+    }
+
     /** The node of trail 0 at the thing itself, holding nothing yet ({@link #from}); null: none. */
     private Puff head(double now) {
         double[] at = closed ? null : thing.get(), last = chains.get(0);
@@ -278,6 +326,13 @@ public final class Puffs implements ThinSmoke.Source {
      * their ends, so each node holds half of each piece and end it bounds, and the trail its puffs' mass.
      */
     private void strips(double now, ThinSmoke.Strips out) {
+        nodes(now);
+        int n = puffs.size();
+        lay(now, n, out);
+    }
+
+    /** Each live puff's place now, its neighbours in its trail and the nodes that are drawn. */
+    private void nodes(double now) {
         int n = puffs.size();
         if (ahead.length < n) {
             at = new double[7 * 2 * n];
@@ -317,6 +372,9 @@ public final class Puffs implements ThinSmoke.Source {
             else ahead[i] = -1;
         }
         keepNodes(n);
+    }
+
+    private void lay(double now, int n, ThinSmoke.Strips out) {
         for (int i = 0; i < n; i++) if (keep[i]) axis[i] = share(i);
         for (int i = 0; i < n; i++) {
             if (!keep[i]) continue;

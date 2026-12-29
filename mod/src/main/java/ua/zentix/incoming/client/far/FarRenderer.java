@@ -64,7 +64,9 @@ public final class FarRenderer {
             return;
         }
         // every thin smoke source's strips to the ribbons
-        SmokeRibbons.collect(view, SPRITES);
+        SmokeTubes.begin();
+        if (SmokeTubes.on) SmokeTubes.collect(view, out);
+        else SmokeRibbons.collect(view, SPRITES);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {
             FarBlasts.collect(view, SPRITES, lights);
             FarFlightView.collect(view, SPRITES, lights);

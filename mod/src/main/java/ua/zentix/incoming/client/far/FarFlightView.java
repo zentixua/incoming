@@ -830,7 +830,6 @@ public final class FarFlightView {
             lawAir = air;
         }
         boolean tubes = SmokeTubes.on && out.quads() != null;
-        if (tubes) SmokeTubes.begin();
         frame++;
         seen = view;
         points = 0;
