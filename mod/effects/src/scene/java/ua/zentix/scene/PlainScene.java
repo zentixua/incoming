@@ -137,7 +137,7 @@ final class PlainScene implements Surroundings, Scene.Host {
             FxViews.resumePrimary(); fog.take();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             FxViews.resumePrimary();
-            boolean wants = matter.wants(); SeeThrough.drew(wants);
+            matter.drawn(); boolean wants = matter.wants(); SeeThrough.drew(wants);
             try { if (wants) draw(e); } finally { SeeThrough.endFrame(); LodDepth.endFrame(); LateWeather.draw(e); }
         }
     }
