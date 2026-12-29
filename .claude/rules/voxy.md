@@ -77,7 +77,9 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
   `PUMP_BYTES` per task, marks a batch every 64 KiB (`S2C.LodBatchFinished`); cumulative acks (`C2S.LodBatchReceived`)
   are handled on the network thread, so a freed window sends at once.
 - Window = BDP + `TARGET_NANOS` 100 ms (LEDBAT's largest target), BBR-style: max delivery rate over 1–2 min × min
-  mark-to-ack over 9–10, a 1.25/0.75 probe round in eight, ≤ one batch over in-flight (RFC 6817), 128 KiB–2.5 MiB. Never
+  mark-to-ack over 9–10, a 1.25/0.75 probe round in eight, ≤ one batch over in-flight (RFC 6817), 128 KiB–2.5 MiB. What is in flight is
+  counted at the wire (`ChunkLine.wire`, times `WIRE_RATIO`): chunks pack from five to forty times, and in section bytes the best packed ones set the rate and the window stood at
+  its ceiling, 2 s of ruins at 2 Mbit/s. Far chunks stop while whole chunks the player holds wait for the line (`ChunkLine.owes`, `work.md`). Never
   size by the delay itself: LSS's queue and LTE jitter inflate it (ruins got 6 % / 16 % of the line,
   `VoxyLodsSharedLineTest`). Own queue on slow lines: 88–222 ms at 4.5–0.6 MB/s
   (`slowerLinesKeepTheLineFullWithAShortQueue`). With `tcp_notsent_lowat` (netcup Crafty) the socket holds ≤ 47 KB, the
