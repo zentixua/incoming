@@ -20,3 +20,4 @@ Pull request 1369, task `nuke-sound`. Never merged. In-game scenes of the Minecr
 
 ## The port
 `game_*`: takes from the running game at `6e028763` of #1369 (flash at about 2 s), spectrograms beside `main` in `port.png`. The renderer is the CPU's; takes in which the client stalled for half a second were taken again.
+The field, the village and the mine in cinema style were taken again after `main` came in (29.12, evening); in the village the panes now rattle.
