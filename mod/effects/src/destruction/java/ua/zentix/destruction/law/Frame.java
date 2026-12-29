@@ -141,12 +141,14 @@ public final class Frame {
         private static final int LARGE = 2000;
         /** An island is at least so thick somewhere, blocks: thinner land in the air is looked at as what is built, and {@link #island} finds its ground. */
         private static final int THICK = 4;
+        /** Land that goes down only beside itself, a cave's roof or an overhang, is so broad at its own height, blocks; stone in a wall beside a pillar of stone is not (est.). */
+        private static final int BROAD = 256;
         private static final byte NONE = 0, LAND = 1, FLOATS = 2, VAST = 3;
         private final Cells c;
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
         private final LongOpenHashSet cut;
         private final int deep, large;
-        private final Long2ByteOpenHashMap known = new Long2ByteOpenHashMap();
+        private final Long2ByteOpenHashMap known = new Long2ByteOpenHashMap(), wide = new Long2ByteOpenHashMap();
         /** The run of a column asked for last: top and bottom of what is natural there, and whether it goes down to the land. */
         private final Long2ObjectOpenHashMap<int[]> runs = new Long2ObjectOpenHashMap<>();
 
@@ -165,6 +167,7 @@ public final class Frame {
             c = cells;
             this.cut = cut;
             known.defaultReturnValue((byte) -1);
+            wide.defaultReturnValue((byte) -1);
         }
 
         boolean is(int x, int y, int z) {
@@ -180,6 +183,29 @@ public final class Frame {
         byte what(int x, int y, int z) {
             if (c.loosened(x, y, z) || !land(c, x, y, z) || !cut.isEmpty() && cut.contains(key(x, y, z))) return NONE;
             if (deep(x, y, z)) return LAND;
+            byte is = joined(x, y, z);
+            return is == LAND && !broad(x, y, z) ? NONE : is;
+        }
+
+        /** Whether the land goes on from here, sideways or up, over so many blocks. What is narrower is held by the land beside it as a part of it, and may lose it. */
+        private boolean broad(int x, int y, int z) {
+            byte was = wide.get(key(x, y, z));
+            if (was >= 0) return was != 0;
+            LongOpenHashSet seen = new LongOpenHashSet();
+            LongArrayList q = new LongArrayList();
+            q.add(key(x, y, z));
+            seen.add(key(x, y, z));
+            for (int k = 0; k < q.size() && q.size() < BROAD; k++) for (int[] o : SIDE) {
+                int nx = x(q.getLong(k)) + o[0], ny = y(q.getLong(k)) + o[1], nz = z(q.getLong(k)) + o[2];
+                if (ny >= y && land(c, nx, ny, nz) && seen.add(key(nx, ny, nz))) q.add(key(nx, ny, nz));
+            }
+            byte is = (byte) (q.size() < BROAD ? 0 : 1);
+            // those higher up may have less round them
+            for (int k = 0; k < q.size(); k++) if (y(q.getLong(k)) == y) wide.put(q.getLong(k), is);
+            return is != 0;
+        }
+
+        private byte joined(int x, int y, int z) {
             byte was = known.get(key(x, y, z));
             if (was >= 0) return was;
             // from here through land, sides and up and down, until it is deep somewhere

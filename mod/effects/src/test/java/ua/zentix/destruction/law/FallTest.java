@@ -1,6 +1,7 @@
 package ua.zentix.destruction.law;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -365,6 +366,19 @@ class FallTest {
     void aStoneRoofIsNotTheGround() {
         Town t = new Town().box(3, 0, 3, 4, 6, 4, Stuffs.LOG).box(0, 7, 0, 7, 9, 7, Stuffs.ROCK);
         assertTrue(go("stone roof on a stalk", t, box(t, 3, 2, 3, 4, 3, 4)).fell.size() > 150);
+    }
+
+    /** Stone in a wall is no land for the pillar of stone beside it: neither over cobbles nor over an opening. The roof of a cave is, and so is a pillar down to the soil. */
+    @Test
+    void stoneBesideAPillarOfStoneIsNoGround() {
+        // a plinth of masonry three thick, a pillar of rock through it down to the soil, rock on top all along
+        Town t = new Town().box(0, 0, 0, 12, 9, 2, Stuffs.MASONRY).box(5, 0, 0, 7, 9, 2, Stuffs.ROCK).box(1, 10, 0, 11, 12, 2, Stuffs.ROCK).box(9, 6, 0, 10, 9, 2, Stuff.AIR);
+        Frame.Ground g = new Frame.Ground(t);
+        assertTrue(g.is(6, 11, 1), "over the pillar");
+        for (int x : new int[]{2, 3, 9, 10}) for (int y = 11; y <= 12; y++) assertFalse(g.is(x, y, 1), "beside it at " + x + " " + y);
+        Town cave = new Town().box(-20, -9, -20, 20, -4, 20, Stuff.AIR);
+        Frame.Ground land = new Frame.Ground(cave);
+        assertTrue(land.is(0, -1, 0) && land.is(0, -2, 0), "the roof of a cave");
     }
 
     /** Leaves laid corner to corner go with their trunk. */
