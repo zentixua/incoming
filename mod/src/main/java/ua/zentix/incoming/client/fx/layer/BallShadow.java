@@ -125,11 +125,15 @@ final class BallShadow {
         boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
         if (BallTimes.way == BallTimes.Way.NO_READING) return;
         long from = BallTimes.now();
+        CardNames.open("land read");
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
+        CardNames.close();
         BallTimes.took(BallTimes.LAND, from);
         FrameChain.mark("light: reading land");
         from = BallTimes.now();
+        CardNames.open("blocks read");
         if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
+        CardNames.close();
         BallTimes.took(BallTimes.SOLIDS, from);
     }
 
@@ -146,7 +150,9 @@ final class BallShadow {
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) if (f.balls.getColumn(i, c).w > 0) balls++;
         long from = BallTimes.now();
+        CardNames.open("bodies");
         counted = bodies(level, eye, partial);
+        CardNames.close();
         BallTimes.took(BallTimes.BODIES, from); from = BallTimes.now();
         FrameChain.mark("light: bodies");
         int timed = FxViews.secondary() ? -1 : BallTimes.RAYS.begin();
@@ -181,13 +187,17 @@ final class BallShadow {
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[i]);
             RenderSystem.viewport(0, 0, i == 2 ? 4 : targets.w, i == 2 ? 4 : targets.h);
             a.safeGetUniform("BallCount").set((float) balls, i == 2 ? 1f : 0f, i == 2 ? 0f : past, rested ? RAY[targets.frame & 7] : targets.frame & 3);
+            CardNames.open(i == 2 ? "rays, the eye's" : "rays");
             NukePass.quad(a, false);
+            CardNames.close();
         }
         alone = one;
         targets.when = one ? now : 0; targets.eye = eye; targets.ball = ball; targets.radius = c.w; targets.frame++;
         new Matrix4f(inverse).invert(targets.before);
         // the mean of all the eye's rays, for one read a pixel
+        CardNames.open("mean of the eye's rays");
         if (way != BallTimes.Way.NO_MEAN) { GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D); }
+        CardNames.close();
         Solids.unbind();
         BallTimes.RAYS.end(timed);
         FrameChain.mark("light: rays");
@@ -197,7 +207,9 @@ final class BallShadow {
         RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, targets.picture[0]); RenderSystem.setShaderTexture(5, bodies);
         view(b, f, inverse, forward);
         b.safeGetUniform("BallBodies").set((float) counted, one ? 1f : 0f, 0f, 0f);
+        CardNames.open("filter");
         if (way != BallTimes.Way.NO_FILTER) NukePass.quad(b, false);
+        CardNames.close();
         BallTimes.SOFT.end(timed);
         FrameChain.mark("light: filter");
         BallTimes.took(BallTimes.CALLS, from);

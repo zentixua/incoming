@@ -203,7 +203,9 @@ public final class NukePass {
         b.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w); b.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z);
         b.safeGetUniform("PallSunLight").set(f.sunLight.x, f.sunLight.y, f.sunLight.z); b.safeGetUniform("PallSkyLight").set(f.skyLight.x, f.skyLight.y, f.skyLight.z);
         int part = FxViews.secondary() ? -1 : BallTimes.BALL.begin();
+        CardNames.open("itself");
         quad(b, true);
+        CardNames.close();
         BallTimes.BALL.end(part);
         FrameChain.mark("ball");
 
@@ -223,7 +225,12 @@ public final class NukePass {
         }
         // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
         part = FxViews.secondary() ? -1 : BallTimes.FRAME.begin();
-        boolean lit = f.ballsLit && targets.copied(), open = lit && mc.level != null && OpenAir.update(mc.level, eye);
+        CardNames.open("copy of the frame");
+        boolean lit = f.ballsLit && targets.copied();
+        CardNames.close();
+        CardNames.open("air read");
+        boolean open = lit && mc.level != null && OpenAir.update(mc.level, eye);
+        CardNames.close();
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.setShaderTexture(0, targets.picture); RenderSystem.setShaderTexture(1, scene);
@@ -238,7 +245,9 @@ public final class NukePass {
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
         BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
+        CardNames.open("composite");
         quad(c, false);
+        CardNames.close();
         BallTimes.FRAME.end(part);
         mc.gameRenderer.lightTexture().turnOffLightLayer();
         forHand = lit && !FxViews.secondary() && !ShaderPack.on() ? f : null;
@@ -257,7 +266,10 @@ public final class NukePass {
         int unit = GlStateManager._getActiveTexture();
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int timed = BallTimes.HAND.begin();
-        if (!targets.copied()) return;
+        CardNames.open("hand, copy of the frame");
+        boolean copied = targets.copied();
+        CardNames.close();
+        if (!copied) return;
         new Matrix4f(projection).mul(modelView).invert(INVERSE);
         RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend();
         RenderSystem.setShaderTexture(1, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId()); RenderSystem.setShaderTexture(9, targets.copy);
@@ -276,7 +288,7 @@ public final class NukePass {
         if (targets.bare < 0) targets.bare = GlStateManager.glGenFramebuffers();
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.bare);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, Minecraft.getInstance().getMainRenderTarget().getColorTextureId(), 0);
-        if (GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE) quad(s, false);
+        if (GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE) { CardNames.open("hand"); quad(s, false); CardNames.close(); }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before);
         PallAir.unbind(); GlStateManager._activeTexture(unit);
         RenderSystem.depthMask(true); RenderSystem.enableDepthTest(); RenderSystem.defaultBlendFunc();

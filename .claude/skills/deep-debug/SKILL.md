@@ -52,7 +52,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
   Works in the cloud and on the laptop's card, Photon and Voxy included. On the card take first, stop the game, then ask (both do not fit its memory);
   a city at 1920x1080: up to 0.8 GB a frame, 30-50 s an answer. On the CPU an answer takes minutes: a small window (`--size 640x360`).
   More (steps of a compute shader): RenderDoc's Python API, `run`.
-- **A costly pass, before it is made faster:** ask the card what holds it (Nsight's GPU Trace, the laptop only; the passes of the matter engine have names).
+- **A costly pass, before it is made faster:** ask the card what holds it (Nsight's GPU Trace, the laptop only; the passes of the matter engine and of a nuclear ball's light have names).
   ```sh
   export INCOMING_JAVA_WRAP="$(tools/nsight.sh wrap)" INCOMING_CLIENT_JVM=-Dmatter.names=true   # before the start of dev_client.sh
   tools/dev_client.sh cmd 'tick freeze'      # at the second in question: take twice, traces of a frozen frame differ by up to 10 %
