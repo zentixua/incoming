@@ -38,9 +38,6 @@ vec4 roll(vec3 x, int i) {
     // and as a ball sinks flat, its lower side comes up faster than its middle: without it what was there stayed behind as a tail
     v = v * to.y + q * to.xzx * (r < 1. ? 1. : 1. / (r * sqrt(r))); return vec4(v, min(ROLLS * DT * to.y / at.w, 1.) * max(1. - smoothstep(2., 4., r), stem));
 }
-// presentation: weight of the dust a great burst's wave raised, m2/s2 by its extinction: near a kilogram on a square metre of ten to fifteen depths outweighs the air by .65 (est.), taken threefold. Without it the whirls carried
-// the layer up for as long as they turned, to twice the crest in fifteen seconds, and it hid the stem; the reference's stays under the eye. The cloud and its stem have a law of their own (roll)
-const float HEAVY = 2.;
 const float RUBS = .05;                     // a street's own drag: its walls with what stands out of them (est.)
 void main() {
     cell(); if (none() || covered()) return; h = CELL[br[bi].org.w]; ivec3 t = tex(bi, c); vec4 u = texelFetch(U, t, 0), a4 = whole(bi, t, texelFetch(A, t, 0)); vec3 f = vec3(0); if (FORCE.x > 0.) f = conf(c);
@@ -54,7 +51,6 @@ void main() {
             // air full of grains falls as they do: the more they outweigh it, the closer to free fall
             vec4 s1 = texelFetch(S, t - e, 0); float load = LOAD * .5 * (s2.y + texelFetch(S2, t - e, 0).y);
             u.y += DT * (.5 * (s.w + s1.w - FORCE.y * (s.y + s.z + s1.y + s1.z)) - 9.81 * load / (1. + load));
-            float laden = ROLL[0].w > 0. ? .5 * HEAVY * (s.y + s.z + s1.y + s1.z) : 0.; for (int j = 0; j < 8 && ROLL[j].w > 0.; j += 2) laden *= smoothstep(.5, 1.5, length(x.xz - ROLL[j].xz) / ROLL[j].w); u.y -= DT * laden;
         }
         vec3 turn, air = mean(x, h, MIXES), w = air + gust(x, h.x, turn);
         // the air that is mixed has the new wind now, not as slowly as air returns to it

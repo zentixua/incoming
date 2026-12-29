@@ -8,6 +8,7 @@
 // Then the wind behind the front carries what it raised on and churns it. The times are parts of what its wind blows there, by a film's wave of dust followed picture by picture: ahead to .4, up to .45,
 // after that the dust goes on at a third of the edge's throw and turns over as it goes
 layout(rgba16f, binding = 0) uniform image3D O;
+layout(binding = 2) uniform sampler3D S;
 const float HOLDS = 17., SWELLS = 2.;   // presentation: how fast the air takes the wind's speed, in parts of that time; how much of the swell goes up and not aside
 // presentation: the wall stands at its crest and does not grow over it, as the film's does: air that still rises there is stopped so fast, for so long. Left to itself
 // the thrown air carried the dust to twice the crest within two seconds, and a wave that passes under an eye hid all it saw
@@ -22,9 +23,9 @@ vec3 slope(int seed, vec3 p) {
 }
 // The same, and w: the noise less its mean
 vec4 noised(int seed, vec3 p) {
-    vec3 i = floor(p), f = p - i, w = f * f * (3. - 2. * f); float v = 0.;
-    for (int n = 0; n < 8; n++) { vec3 a = mix(1. - w, w, vec3(oct(n))); v += a.x * a.y * a.z * uhash(seed, ivec3(i) + oct(n)); }
-    return vec4(slope(seed, p), v - .5);
+    vec3 i = floor(p), f = p - i, w = f * f * (3. - 2. * f), d = 6. * f * (1. - f); vec4 v = vec4(0, 0, 0, -.5);
+    for (int n = 0; n < 8; n++) { vec3 o = vec3(oct(n)), a = mix(1. - w, w, o), b = (2. * o - 1.) * d; v += vec4(b.x * a.y * a.z, a.x * b.y * a.z, a.x * a.y * b.z, a.x * a.y * a.z) * uhash(seed, ivec3(i) + oct(n)); }
+    return v;
 }
 // Whirls about 1 strong, most of them nearly as wide as the crest is high: they turn whole billows over, where smaller ones only smear them. Without a source of their own, or the pressure would undo them
 vec3 eddies(vec3 x, float top, float cell) {
@@ -46,7 +47,7 @@ vec3 rolls(vec2 q, float r, float gone, float at, float top, float cell) {
             v += (k == 0 ? LESS : 1.) * told * part * (-a * one.w * turn * r / (many * w) + vec3(dir.x, 0, dir.y) * OVER * two.w * turn + vec3(0, up / thin * (dot(one.xy, a.xz) - OVER * two.z / LONG), 0));
         }
     }
-    return 2. * v;
+    return 2. * smoothstep(3., 5., r / (WIDE * top)) * v;
 }
 // The wind of a pressure wave (Friedlander's), in parts of its speed at the front, from when it has the air
 float blows(float s) { float x = s / BLOWS; return max(1. - x, 0.) * exp(-FADES * x) * smoothstep(0., .12, s); }
@@ -60,12 +61,22 @@ float beside(int a) {
     for (int n = 0; n < 4; n++) { int b = bi; ivec3 f = c; f[a] -= n & 1; f[o] += n >> 1; if (find(b, f) && !finer(b, f)) all_ += vec2(texelFetch(U, tex(b, f), 0)[o], 1); }
     return all_.x / max(all_.y, 1.);
 }
+// presentation: the weight of the dust such a front raised, m/s2 by its extinction: near a kilogram on a square metre of ten to fifteen depths outweighs the air by .65 (est.), taken threefold; no more than free fall. Without it
+// the whirls carried the layer up for as long as they turned, to twice the crest in ten seconds, and it hid the stem. It counts so many seconds after the front, till the whirls are spent, up to four crests high and
+// farther than so many crests from the burst: the cloud and its stem have a law of their own (force.csh)
+const float HEAVY = 2.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
 const float STOPS = 12., STANDS = 2., HELD = .3;      // HELD: the share of it that holds what goes up over all ridges as long as the wind blows
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
+    float laden = 0.; if (only < 0 || only == 1) { vec4 s0 = texelFetch(S, t, 0), s1 = texelFetch(S, t - ivec3(0, 1, 0), 0); laden = .5 * HEAVY * (s0.y + s0.z + s1.y + s1.z); laden /= 1. + laden / 9.81; }
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
+        float since = WAGE[k].y - cs.x;
+        if (laden > .001 && open.y > 0. && since > 0. && since < LADEN.y && r > OFF.x * th.z) {
+            int n; float high = over(x.y, ground(k, q, n).x) / th.z; if (!any_) { u = imageLoad(O, t); any_ = true; }
+            u.y -= DT * laden * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., high));
+        }
         // the wind comes evenly, for so does the pressure that makes it; the throw and the whirls later in places. Age now and at the end of the step this speed is for, in parts of the time it blows
         if (WAGE[k].y < cs.x - .01 * h.x) continue;      // it is farther than half a cell away, at 50 m/s and more
         vec2 even = (WAGE[k].xy - cs.x) / cs.y, side = vec2(.5 * h.x, 0);
