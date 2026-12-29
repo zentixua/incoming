@@ -65,8 +65,14 @@ public final class Falls {
     public void joins(EntityJoinLevelEvent e) {
         // by its own class: an item another mod has made something more of is its own
         if (writes == null || e.getLevel() != writes.level || e.getEntity().getClass() != ItemEntity.class || leavings(writes.level).laying()) return;
+        ItemEntity i = (ItemEntity) e.getEntity();
+        // somebody's own, or marked by a mod: it is not one of many
+        if (i.getOwner() != null || !i.getPersistentData().isEmpty()) return;
+        ItemStack all = i.getItem().copy();
+        // whoever still holds it must not find the things in it a second time
+        i.discard();
         e.setCanceled(true);
-        leavings(writes.level).lay(((ItemEntity) e.getEntity()).getItem().copy(), e.getEntity().position());
+        leavings(writes.level).lay(all, i.position());
     }
 
     private record Left(ServerLevel level, LevelChunk chunk) {}

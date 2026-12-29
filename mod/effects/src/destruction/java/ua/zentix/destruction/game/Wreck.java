@@ -505,7 +505,7 @@ public final class Wreck {
             Crafts.Blow b = aboard.peek();
             int n = Math.min(32, b.broken().size());
             List<BlockPos> some = b.broken().subList(0, n);
-            writer.brokenOn(b.id(), b.seen(), some);
+            falls.gather(this, () -> writer.brokenOn(b.id(), b.seen(), some));
             some.clear();
             if (b.broken().isEmpty()) aboard.poll();
             count(t);
@@ -630,8 +630,10 @@ public final class Wreck {
      */
     private void spill(BlockState s, BlockPos p) {
         if (!writer.may(p)) return;
-        if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
-        falls.gather(this, () -> Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY));
+        falls.gather(this, () -> {
+            if (Unopened.falls(level, p) || !level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) return;
+            Block.dropResources(s, level, p, level.getBlockEntity(p), cause.player(level), ItemStack.EMPTY);
+        });
     }
 
     /** Bits of a block: some leave an item. */
@@ -649,9 +651,9 @@ public final class Wreck {
         return level.random.nextDouble() < share * Math.min(1, PLENTY / all);
     }
 
-    /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: with something inside or a name of its own always. */
+    /** What a block that this fall let go gives of itself, a torch, a carpet, a chest: a thing with an inside gives all of it, for some keep there what they hold. */
     void left(BlockState s, List<ItemStack> things, Vec3 at) {
-        boolean leaves = leaves(s, 1);
+        boolean leaves = s.hasBlockEntity() || leaves(s, 1);
         for (ItemStack i : things) if (leaves || !i.getComponentsPatch().isEmpty()) falls.leavings(level).lay(i, at);
     }
 

@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Leavings {
     /** A heap takes what falls within a square of this many blocks, as a power of two. */
-    private static final int WIDE = 4;
+    private static final int WIDE = 5;
     /** Ticks: a heap older than this is laid anew when it grows, or what comes late would vanish with its first thing. */
     private static final int YOUNG = 1200;
 
@@ -38,7 +38,7 @@ final class Leavings {
         Place k = new Place(ItemStack.hashItemAndComponents(s), (int) Math.floor(at.x) >> WIDE, (int) Math.floor(at.z) >> WIDE);
         while (!s.isEmpty()) {
             ItemEntity e = heaps.get(k);
-            boolean grows = e != null && e.isAlive() && ItemStack.isSameItemSameComponents(e.getItem(), s) && e.getItem().getCount() < e.getItem().getMaxStackSize();
+            boolean grows = e != null && safe(e, at) && ItemStack.isSameItemSameComponents(e.getItem(), s) && e.getItem().getCount() < e.getItem().getMaxStackSize();
             ItemStack all = grows ? e.getItem().copy() : s.split(s.getMaxStackSize());
             if (grows) {
                 ItemStack more = s.split(all.getMaxStackSize() - all.getCount());
@@ -52,21 +52,25 @@ final class Leavings {
             ItemEntity heap = grows ? new ItemEntity(level, e.getX(), e.getY(), e.getZ(), all, 0, 0, 0) : new ItemEntity(level, at.x, at.y, at.z, all);
             heap.setDefaultPickUpDelay();
             laying = true;
+            boolean lies;
             try {
-                level.addFreshEntity(heap);
+                lies = level.addFreshEntity(heap);
             } finally {
                 laying = false;
             }
-            heaps.put(k, heap);
+            // one that another mod took for itself is no heap of the world's
+            if (lies) heaps.put(k, heap);
+            else heaps.remove(k);
         }
+    }
+
+    /** Whether what is laid on the heap can be had again: it has not burnt, nor been carried off. */
+    private static boolean safe(ItemEntity e, Vec3 at) {
+        return e.isAlive() && !e.isOnFire() && !e.isInLava() && Math.abs(e.getX() - at.x) <= 1 << WIDE && Math.abs(e.getZ() - at.z) <= 1 << WIDE && e.getY() >= e.level().getMinBuildHeight();
     }
 
     /** Forgets heaps that are gone or full. */
     void tidy() {
         heaps.values().removeIf(e -> !e.isAlive() || e.getItem().getCount() >= e.getItem().getMaxStackSize());
-    }
-
-    boolean empty() {
-        return heaps.isEmpty();
     }
 }
