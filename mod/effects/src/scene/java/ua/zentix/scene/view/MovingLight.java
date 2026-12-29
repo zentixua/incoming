@@ -138,7 +138,7 @@ public final class MovingLight {
                     upload.put(n++, (byte) sky);
                     upload.put(n++, (byte) Math.min(block, 255));
                     upload.put(n++, (byte) OpenAir.stored(tx + i, ty + j, tz + k, 2));
-                    upload.put(n++, (byte) 0);
+                    upload.put(n++, (byte) OpenAir.stored(tx + i, ty + j, tz + k, 3));
                 }
             }
         }

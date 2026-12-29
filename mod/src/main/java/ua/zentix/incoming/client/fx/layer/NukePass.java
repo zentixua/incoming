@@ -202,7 +202,10 @@ public final class NukePass {
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
         PallAir.bind(c, open); SceneDepth.bindSee(c);
+        // Minecraft's light map, unit 2
+        mc.gameRenderer.lightTexture().turnOnLightLayer();
         quad(c, false);
+        mc.gameRenderer.lightTexture().turnOffLightLayer();
         RenderSystem.enableDepthTest(); GPU.end(timing);
         return true;
     }
