@@ -159,4 +159,18 @@ class OpenAirTest {
         assertEquals(254, OpenAir.late(false, 255), "told from open ground");
         assertEquals(0, OpenAir.late(false, 0), "rock, and a room that was dark");
     }
+
+    /** A cell buried keeps its light for a moment, however often its section is read, and no longer: a room roofed over was lit by the next flash for good. */
+    @Test
+    void whatABuriedCellKeepsEnds() {
+        long began = 5_000_000_000L;
+        int light = 255, stood = 0;
+        for (long at = 0; at < 3 * OpenAir.KEEPS; at += OpenAir.KEEPS / 10) {
+            // read again ten times a second: the engine has said 0 since the first time
+            stood = OpenAir.late(false, OpenAir.had(light, stood, OpenAir.keeps(began, began + at)));
+            light = 0;
+            assertEquals(at < OpenAir.KEEPS ? 254 : 0, stood, "after " + at / 1e9 + " s");
+        }
+        assertFalse(OpenAir.keeps(0, 1), "nothing was buried");
+    }
 }

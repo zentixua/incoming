@@ -63,6 +63,7 @@ class NukeLightSourceTest {
         assertTrue(fx.contains("NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)"), "film body must cancel frame exposure once");
         String composite = Files.readString(ROOT.resolve(SHADER + "core/fx_nuke.fsh"));
         assertTrue(composite.contains("flashOpening(nukeOpen(air))"), "torch-lit walls must use independent skylight");
+        assertTrue(composite.contains("max(cell.r, cell.a * step(cell.a, 0.998))"), "a wall behind fresh rubble keeps the light it was drawn in");
     }
 
     @Test
