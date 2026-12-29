@@ -1,7 +1,7 @@
 package ua.zentix.incoming.nuclear.model;
 
 /**
- * One conventional air front at a body, in SI units, independent of Minecraft. The incident field is shared by
+ * One air front at a body, conventional or nuclear ({@code Detonation.shock}), in SI units, independent of Minecraft. The incident field is shared by
  * hearing, head motion and local litter; a wall reflection is an additional load, never a second free-air wind.
  *
  * @param arrivalSeconds time since detonation, s (ChemicalFront, including fractional game ticks)

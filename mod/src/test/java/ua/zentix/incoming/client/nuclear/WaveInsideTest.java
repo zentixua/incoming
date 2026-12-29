@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.fx.Concussion;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
 
 import java.util.ArrayDeque;
@@ -80,6 +81,13 @@ class WaveInsideTest {
         }
         World room = house(0);
         for (double x = 11.31; x < 19.7; x += 0.2) assertEquals(0, room.open(x, GROUND + 0.9, 11.31), "a sealed room, also at its walls");
+        // slabs let the sky's light into their own cell, not under it
+        World slabs = house(0);
+        for (int x = 11; x < 20; x++) for (int z = 11; z < 20; z++) {
+            slabs.solid[x][GROUND + 2][z] = false;
+            slabs.light[x][GROUND + 2][z] = 15;
+        }
+        assertTrue(slabs.open(15.5, GROUND + 1.62, 15.5) < 0.01, "under a roof of slabs " + slabs.open(15.5, GROUND + 1.62, 15.5));
         assertEquals(0, new World().fill(10, 8, 10, 30, 10, 12, false).lit().open(20.5, 8.9, 11.5), "a sealed mine 20 blocks down");
         // the same mine with its shaft open to the sky at one end
         World shaft = new World().fill(10, 8, 10, 30, 10, 12, false).fill(10, 8, 10, 10, GROUND, 10, false).lit();
@@ -104,12 +112,14 @@ class WaveInsideTest {
     }
 
     @Test
-    void theSameShareForTheJoltTheStunTheWindAndTheEars() {
+    void theShareCutsPressureImpulseAndWindAndAMineHasNoJoltLeanNorStun() {
         Vec3 burst = new Vec3(0, 180, 0), body = new Vec3(1500, 65, 0);
         Detonation d = new Detonation(1, burst, 64, 15, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
         double now = d.arrivalTicks(body.distanceTo(burst));
         ShockAtBody open = d.shock(body, 1), half = d.shock(body, 0.5), mine = d.shock(body, 0);
         assertEquals(1000 * d.overpressureKpa(body), open.pressurePa(), 1e-6);
+        assertEquals(open.pressurePa() * d.positivePhaseSeconds(body) / Math.E, open.impulsePaSeconds(), 1e-6);
+        assertEquals(now, 20 * open.arrivalSeconds(), 1e-9);
         assertEquals(open.pressurePa() / 2, half.pressurePa(), 1e-6);
         assertEquals(open.impulsePaSeconds() / 2, half.impulsePaSeconds(), 1e-6);
         assertEquals(open.arrivalSeconds(), mine.arrivalSeconds(), "the front comes when it comes");
@@ -119,5 +129,7 @@ class WaveInsideTest {
         Concussion.reset();
         assertEquals(0, CameraShake.tremor(mine, now, 7), "no jolt in the mine");
         assertEquals(0, Concussion.front(mine, 0, now), "nor a grey blurred screen");
+        double[] tilt = CameraShake.sway(mine.pressurePa(), mine.dynamicPressurePa(), 1, 2, mine.positiveSeconds(), 0, body.subtract(burst), 0, false).body();
+        assertEquals(0, BodySway.peak(tilt, 0), "nor a lean");
     }
 }

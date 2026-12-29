@@ -140,7 +140,7 @@ public final class NearLitter {
     }
 
     /** The part of the front's dynamic pressure that blows along the ground at {@code body}: all of it where the front stands upright. */
-    static double along(Detonation d, Vec3 body) {
+    public static double along(Detonation d, Vec3 body) {
         double full = BlastModel.dynamicPressureKpa(d.overpressureKpa(body));
         return full > 0 ? Math.min(1, d.dynamicPressureKpa(body) / full) : 0;
     }

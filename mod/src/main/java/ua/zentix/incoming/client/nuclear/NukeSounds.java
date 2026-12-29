@@ -21,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.fx.CameraShake;
+import ua.zentix.incoming.client.fx.NearLitter;
 import ua.zentix.incoming.client.fx.Concussion;
 import ua.zentix.scene.sound.AmbientLoop;
 import ua.zentix.scene.sound.Quarters;
@@ -557,7 +558,7 @@ public final class NukeSounds {
             bodyPsi = open * d.psi(body);
             CameraShake.tremor(shock, a.ticks(0), d.seed());
             NukeDust.tear(a, body, shock, open);
-            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)), open);
+            sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)), shock);
             Concussion.front(shock, Math.toRadians(swayPeak), a.ticks(0));
             if (IncomingConfig.CLIENT.nukeTinnitus.get() && open > 0) hurtEars(shock.pressurePa(), shock.positiveSeconds(), path(body, body.distanceTo(d.burst())));
         }
@@ -585,14 +586,14 @@ public final class NukeSounds {
          * along ground). Bodies carried entirely by wind (riding, swimming, flying)
          * do not sway; server computes throw. No lean while jumping until standing ({@link CameraShake#standing}).
          */
-        private void sway(LocalPlayer p, Vec3 body, double phase, double open) {
+        private void sway(LocalPlayer p, Vec3 body, double phase, ShockAtBody shock) {
             if (CameraShake.carried(p)) return;
             Vec3 b = d.burst();
-            swayOpen = open * SoundFilters.openRays(body, Math.atan2(b.z - body.z, b.x - body.x));
+            swayOpen = SoundFilters.openRays(body, Math.atan2(b.z - body.z, b.x - body.x));
             // front crossed body between previous/current tick: jolt starts at arrival
             double late = a.ticks(0) - d.arrivalTicks(body.distanceTo(b));
-            double[] tilt = CameraShake.sway(1000 * d.overpressureKpa(body), 1000 * d.dynamicPressureKpa(body), swayOpen, phase / 20,
-                    d.positivePhaseSeconds(body), late, body.subtract(b), p.getYRot(), false).body();
+            double[] tilt = CameraShake.sway(shock.pressurePa(), shock.dynamicPressurePa() * NearLitter.along(d, body), swayOpen, phase / 20,
+                    shock.positiveSeconds(), late, body.subtract(b), p.getYRot(), false).body();
             swayPeak = Math.toDegrees(BodySway.peak(tilt, 0));
             swayRate = tilt.length < 2 ? 0 : Math.toDegrees(tilt[1]) * BodySway.RATE;
         }
