@@ -143,10 +143,10 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      */
     Release along(MatterBlocks blocks, double dt, double windX, double windZ, double stable) {
         double u = Math.max(Math.hypot(windX, windZ), .5), x = u * dt, r = shape.radius(), flux = Math.max(amounts.heat(), 0) / dt / Math.PI;
-        Amounts left = new Amounts(amounts.soot(), amounts.fine(), amounts.coarse(), amounts.mist(), amounts.grains(), amounts.heat(), 0, 0, 0, 0, 0); Release here = new Release(this.x, y, z, shape, left, uneven, seed, dust, roofed, aside); if (roofed || 2 * r >= x) return here;
+        Amounts left = new Amounts(amounts.soot(), amounts.fine(), amounts.coarse(), amounts.mist(), amounts.grains(), amounts.heat(), 0, 0, 0, 0, 0); Release here = new Release(this.x, y, z, shape, left, uneven, seed, dust, roofed, aside, age); if (roofed || 2 * r >= x) return here;
         double up = Math.min(1.6 * Math.cbrt(flux) * Math.pow(x, 2 / 3.) / u, 2.6 * Math.cbrt(flux / (u * stable))), wide = Math.max(r, .3 * up), ax = x * windX / u, az = x * windZ / u;
         if (!blocks.open(this.x, y + .5, z, this.x, y + up, z) || !blocks.open(this.x, y + .5, z, this.x + ax, y + up, z + az)) return here;
-        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), ax, Math.max(up, shape.ay()), az, wide), left, uneven, seed, dust, false, aside);
+        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), ax, Math.max(up, shape.ay()), az, wide), left, uneven, seed, dust, false, aside, age);
     }
 
     /**
