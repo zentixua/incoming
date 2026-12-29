@@ -640,7 +640,8 @@ public final class Matter {
         float[] all = {};
         for (Event s : of) {
             if (s.thin == null || s.age(t, now) + STEP <= 0) continue;
-            float[] one = s.thin.apply(s.age(t, now)).clone(); for (int i = 0; i < one.length; i += 6) { one[i] += (float) (s.at.x - originX); one[i + 1] += (float) (s.at.z - originZ); one[i + 2] += (float) s.at.y; one[i + 3] += (float) s.at.y; }
+            float[] of6 = s.thin.apply(s.age(t, now)), one = new float[of6.length / 6 * MatterEngine.THIN];
+            for (int i = 0, k = 0; i < of6.length; i += 6, k += MatterEngine.THIN) { System.arraycopy(of6, i, one, k, 6); one[k] += (float) (s.at.x - originX); one[k + 1] += (float) (s.at.z - originZ); one[k + 2] += (float) s.at.y; one[k + 3] += (float) s.at.y; one[k + 6] = (float) s.age(t, now); }
             int n = all.length; all = Arrays.copyOf(all, n + one.length); System.arraycopy(one, 0, all, n, one.length);
         }
         return all;
@@ -909,13 +910,15 @@ public final class Matter {
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
+                // a burst begins with a whole step: begun in the middle of one, beside other smoke, its first gas came over the step's whole length, threw half as hard, and a Grad lay as a heap
+                double reached = until; if (s.sudden && s.given == 0) until = Math.max(until, step);
                 double x = s.at.x - originX, z = s.at.z - originZ; List<Release> of = new ArrayList<>();
                 for (Emitter e : s.source.emitters()) {
                     Release r = s.burning == null ? Release.of(e, x, s.at.y, z, s.given, until) : Release.of(e, x, s.at.y, z, ahead(s.burning, s.given, s.age(now, now)), ahead(s.burning, until, s.age(now, now)), until - s.given);
                     if (r == null) continue;
-                        if (s.aside) r = r.giving(); of.add(s.steady || age > Givers.FRESH ? r.aged() : r);
+                        if (s.aside) r = r.giving(); of.add(s.steady ? r.aged() : r.aged((float) age));
                 }
-                if (s.wave != null) engine.wave(s.wave, until, step);
+                if (s.wave != null) engine.wave(s.wave, reached, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
                 if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 if (!of.isEmpty() || s.wave != null) engine.gave(s.fades);

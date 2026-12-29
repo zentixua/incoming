@@ -35,7 +35,7 @@ final class LabMushroom {
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "state", "states", "where", "since", "cost",
-            "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
+            "late", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
             "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
@@ -52,12 +52,12 @@ final class LabMushroom {
         float end = LabScenes.f(set, "end", 120); Detonated of = burst(set); Detonation d = of.d(); Ground earth = of.earth(); double kt = d.yieldKt(), hob = d.hobMetres(), r = FireballModel.maxRadius(kt, d.surface()); float size = d.scale(); boolean surface = d.surface();
         double top = (hob + CloudModel.stabilizedTop(kt)) * size, x = d.burst().x, z = d.burst().z; int base = (int) Math.round(d.groundY());
         // from which side it is seen, as the sandbox's `cam` has it: 0 the south, 90 the west
-        double side = Math.toRadians(LabScenes.f(set, "azimuth", 180)); float east = (float) -Math.sin(side), south = (float) Math.cos(side), far = LabScenes.f(set, "dist", (float) (top * LabScenes.f(set, "far", 1.6f)));
+        double side = Math.toRadians(LabScenes.f(set, "azimuth", 180)); float east = (float) -Math.sin(side), south = (float) Math.cos(side), far = LabScenes.f(set, "late", "dist", (float) (top * LabScenes.f(set, "far", 1.6f)));
         Vec3 eye = new Vec3(x + far * east, base + LabScenes.f(set, "stand", 30), z + far * south);
         if (set.containsKey("eyes")) { String[] at = set.get("eyes").split(":"); eye = new Vec3(Double.parseDouble(at[0]), Double.parseDouble(at[1]), Double.parseDouble(at[2])); }
         // a state keeps the origin it was made with, as the game does while there is matter, and the engine's time of its burst
         int ox = Matter.origin(eye.x), oz = Matter.origin(eye.z); double burst = 0;
-        if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
+        if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); burst += LabScenes.f(set, "late", 0); }
         float X = (float) (x - ox), Z = (float) (z - oz);
 
         for (String k : new String[]{"opens", "breaks", "apart", "last"}) if (set.containsKey(k) && !set.containsKey("quarter")) throw new IllegalArgumentException(k + "= is of a quarter=");
@@ -174,7 +174,7 @@ final class LabMushroom {
     static void storm(File out, Map<String, String> set) throws Exception {
         float size = LabScenes.f(set, "size", .1f), dt = LabScenes.f(set, "dt", .1f), end = LabScenes.f(set, "end", 30), x = LabScenes.f(set, "x", 700.5f); int base = 65; double relief = LabScenes.f(set, "relief", 0);
         LabWorld w = new LabWorld((int) x - 64, -64, 128, 128, base - 16 - (int) (2 * relief), base + 32); w.ground = Ground.TOWN.dust; w.hills = (a, b) -> base + (int) Math.round(relief * (Math.sin(a / 170.) * Math.cos(b / 130.) + .3 * Math.sin(a / 23. + b / 31.))); MatterLab lab = new MatterLab(w, (int) LabScenes.f(set, "slots", 448), out); MatterEngine e = lab.engine;
-        e.law.ground = base; e.law.windX = LabScenes.f(set, "wind", 5); e.law.finest = (int) LabScenes.f(set, "finest", 2); e.vast = true; float far = LabScenes.f(set, "dist", 350); e.eye(x, base + 30, -far);
+        e.law.ground = base; e.law.windX = LabScenes.f(set, "wind", 5); e.law.finest = (int) LabScenes.f(set, "finest", 2); e.vast = true; float far = LabScenes.f(set, "late", "dist", 350); e.eye(x, base + 30, -far);
         Detonation d = new Detonation(1, new Vec3(x, base, 0), base, LabScenes.f(set, "kt", 15), true, 0, 0, e.law.windX, 20_000, 0, size, true, 1, 6000, true);
         List<Float> states = new ArrayList<>(); for (String i : set.getOrDefault("states", "").split(":")) if (!i.isEmpty()) states.add(Float.parseFloat(i));
         if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));

@@ -278,8 +278,11 @@ public final class MatterEngine {
         double left = mayFar(others + more, (int) slots); far = giving(far, old - yieldingFar, old, left, WIDEST);
         if (givers.yields() && !givers.near() && far * dear < 1.02f) { givers.yielded(); far = 1; }
         // the others' cells are as if what gives way were not there, while it still can
-        double gives = gives(aside, more, may) + gone(far, old, old - yieldingFar); if (gives == more + old) gives -= grid.readyAside();
-        tight = tight(tight, (float) ((grid.freeSlots() - held + ready + gives) / slots + (givers.yields() ? TAKES : 0)), (float) (leaving / slots), used, few);
+        double gives = gives(aside, more, may) + gone(old, old - yieldingFar); if (gives == more + old) gives -= grid.readyAside();
+        double free = (grid.freeSlots() - held + ready + gives) / slots + (givers.yields() ? TAKES : 0);
+        // a place that was refused says more than any count: a Shahed's cloud kept half a metre in the lowest sixteen, had no slot above them, and showed the border as a straight cut
+        if (denied > 0) free = Math.min(free, DENIED); denied = 0;
+        tight = tight(tight, (float) free, (float) (leaving / slots), used, few);
     }
 
     /** When something last gave matter whose cloud fades ({@link Matter.Event#fades}), and anything else, s. */
@@ -306,7 +309,7 @@ public final class MatterEngine {
     /** Of its bricks, those as good as free for the others: all, while its cells can still grow. */
     static double gives(float aside, int more, double may) { return aside < COARSEST ? more : Math.max(more - may, 0) / 2; }
     /** The same where {@code soon} are left once those told to go are gone. */
-    static double gone(float far, int more, double soon) { return far < WIDEST ? more : more - soon; }
+    static double gone(int more, double soon) { return more - soon; }
     static final double ASIDE = .4, LEAST = .04;
     /** Between the shares of free bricks at which {@link #tight} tightens and lets go. */
     private static final double RESERVE = .23;
@@ -327,6 +330,8 @@ public final class MatterEngine {
     private boolean handed;
     /** A share of the slots that an old burst's fewest bricks leave no room to hold in reserve: with it the strike's cells grew without end, for the old have no more to give. */
     static final double TAKES = .12;
+    /** So few slots count as free once a place was refused: the cells grow by a thirtieth a step till none is. */
+    private static final double DENIED = .08;
     /** Readings after which a brick told to go is no more counted on: finer ones lie beside it. */
     private static final int STUCK = 40;
     /** Whose cells give way and how much, for a kept state. */
@@ -388,10 +393,11 @@ public final class MatterEngine {
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
     public float[] whole = {};
     /**
-     * Upright columns too thin for the cells that the eye's distance asks for: x, z, foot, top, radius and the widest cells for them, m; six numbers each. A stem two cells wide is a
+     * Upright columns too thin for the cells that the eye's distance asks for: x, z, foot, top, radius and the widest cells for them, m, and how long ago their event began, s; {@link #THIN} numbers each. A stem two cells wide is a
      * chain of lumps with holes between. They keep them while the rest is up to {@link #SPARED} times coarser: when bricks run short the mist and dust about it give way first.
      */
     public float[] thin = {};
+    static final int THIN = 7;
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
@@ -498,9 +504,10 @@ public final class MatterEngine {
     /** The widest cells for a box, by the thin columns that meet it. The stem of an old burst keeps those it had when something fresh began ({@link #gaze}): it asked for its finest again, and took all the slots there were. */
     private float widest(float x, float y, float z, float s, float t, float slack, int way) {
         float cell = Float.MAX_VALUE;
-        for (int i = 0; i < thin.length; i += 6) {
-            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (way == 2 ? STEM : 1);
-            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), (way == 2 ? Math.max(tight, Math.min(far, stood)) : tight) / SPARED) / slack);
+        for (int i = 0; i < thin.length; i += THIN) {
+            boolean old = way == 2 || givers.yields() && thin[i + 6] > Givers.FRESH;      // a small fresh cloud beside an old stem does not bring the whole stem back
+            float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), (old ? Math.max(tight, Math.min(far, stood)) : tight) / SPARED) / slack);
         }
         return cell;
     }
@@ -622,7 +629,7 @@ public final class MatterEngine {
         for (int x = floor(x0 / s); x <= floor(x1 / s); x++) for (int y = floor(y0 / t); y <= floor(y1 / t); y++) for (int z = floor(z0 / s); z <= floor(z1 / s); z++) {
             if (cut || round != null && !meets(x * s, y * t, z * s, s, t, round)) continue;
             if (counted >= 0) { if (counted++ < placed) continue; if (counted - 1 > placed && (counted & 7) == 0 && enough()) { placed = counted - 1; cut = true; continue; } }
-            int before = grid.births; Brick b = grid.make(level, x, y, z); aside(before);
+            int before = grid.births, had = grid.refused; Brick b = grid.make(level, x, y, z); aside(before); if (b == null) denied(had, level, x, y, z);
             if (looks != 0) for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) grid.fresh.get(i).ahead = true;
             for (; b != null; b = b.parent) { if (b.born > before && (b.parent == null || !b.parent.shades)) b.grain = 0; b.idle = Math.min(b.idle, -6); b.smooth = -20; b.ahead &= looks != 0; }
         }
@@ -630,6 +637,9 @@ public final class MatterEngine {
 
     /** The way of the place beside {@code b}: a strike's bricks do not hand their right on to the old haze round them. */
     private int way(Brick b, int l, int x, int y, int z) { if (!givers.yields()) return b.way(); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; return givers.far(x * s, y * t, z * s, s, t) ? 2 : b.way() == 2 ? 0 : b.way(); }
+    /** Places found no slot since the last {@link #budget}, but for those of matter that gives way. */
+    private int denied;
+    private void denied(int before, int l, int x, int y, int z) { float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; if (looks == 0 && grid.refused != before && !givers.far(x * s, y * t, z * s, s, t) && !givers.aside(x * s, y * t, z * s, s, t)) denied++; }
     /** The bricks made since {@code before} births learn whose they are. */
     private void aside(int before) { for (int i = grid.fresh.size() - 1; i >= 0 && grid.fresh.get(i).born > before; i--) { Brick b = grid.fresh.get(i); whose(b); } }
 
@@ -773,14 +783,16 @@ public final class MatterEngine {
         work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
         double hard = crossed * dt / CROSSES;   // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
-        MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         if (bare() && gaveOther < time - dt) gaveOther = -1e9; if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
+        // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a strike's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
+        for (Release r : now) if (r.age() < Givers.FRESH) givers.add(r); gaze();
+        MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze();
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
-        int n = (int) Math.clamp(Math.ceil(hard), 1, most());
+        credit = Math.min(credit + WORK, PARTS * grid.slots); int n = (int) Math.clamp(Math.ceil(hard), 1, most()); credit = Math.max(credit - n * (grid.slots - grid.freeSlots()), 0);
         List<Release> given = Release.joined(share(now, of, n, owed)); float d = dt / n;
         for (int i = 0; i < n; i++) {
             // of the step after this one only its likely length is known
@@ -801,7 +813,9 @@ public final class MatterEngine {
     boolean violent(double dt) { return parts * dt > most(); }
 
     /** Parts a step may be cut into: fewer the more bricks each of them works on. */
-    private int most() { return Math.clamp(WORK / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
+    private int most() { return (int) Math.clamp(credit / Math.max(grid.slots - grid.freeSlots(), 1), 1, PARTS); }
+    /** Bricks that may be solved now: {@link #WORK} more each step, so a lone burst beside a great cloud has all its parts, and a raid as many as before in the mean. With two parts of six it threw a sixth as hard. */
+    private double credit;
 
     /** Sources the next step can still take beside what is owed. */
     int places() { return MOST - owed.size(); }
@@ -1387,7 +1401,7 @@ public final class MatterEngine {
                     int x = b.x + (n == 0 ? e : 0), y = b.y + (n == 1 ? e : 0), z = b.z + (n == 2 ? e : 0);
                     // no finer than is asked for there: such a brick would go again
                     int l = b.level; for (; l < grid.deep - 1 && grid.get(l, x, y, z) == null && levelFor(l, x, y, z, 1, way(b, l, x, y, z)) > l; l++) { y = MatterGrid.ratioUp(l) == 2 ? y >> 1 : y; x >>= 1; z >>= 1; }
-                    { int before = grid.births; Brick q = grid.make(l, x, y, z); aside(before); if (q != null && q.idle > 0) q.idle = 0; }
+                    { int before = grid.births, had = grid.refused; Brick q = grid.make(l, x, y, z); aside(before); if (q == null) denied(had, l, x, y, z); if (q != null && q.idle > 0) q.idle = 0; }
                 }
             if (b.leaves(patience)) gone.add(b);
         }

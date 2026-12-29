@@ -115,4 +115,23 @@ class GiversTest {
         for (int s = 0; s < 61; s++) { of.pass(1, 0, 0); of.add(ball(100, 2, 3, false).aged()); of.look(0, 2, 0); assertFalse(of.far(98, 2, 0, 8, 8), "the fire"); }
         assertFalse(of.near());
     }
+
+    /** What burns for a minute drifts with the wind and is a new cloud every few metres: it is fresh by its event's beginning, or a tank's fire by the crater held a mushroom in fine cells for two minutes. */
+    @Test
+    void aDriftingFireIsFreshByItsEventsBeginning() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 5000, 0, 0, 3000, 80); of.pass(60, 0, 0);
+        for (int s = 0; s < 60; s++) { of.add(ball(5000, 2, 3, false).aged(s)); of.pass(1, 10, 0); }
+        of.pass(1, 10, 0); of.add(ball(-60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        for (int x = 5000; x < 5600; x += 50) assertTrue(of.far(x, 0, 0, 8, 8), "at " + x);
+        assertFalse(of.far(-62, 2, 0, 8, 8));
+    }
+
+    /** A strike that falls into the smoke of an old fire takes its own cells where it is born: merged with the fire's source it once began in cells of eight metres, lost its throw and lay as a heap. */
+    @Test
+    void aStrikeBesideAnOldFireIsBornInItsOwnCells() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 5000, 0, 0, 3000, 80); of.pass(120, 0, 0);
+        of.add(ball(7, 2, 3, true)); of.pass(1, 0, 0);
+        of.add(ball(0, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        for (int x = -4; x < 4; x += 4) assertFalse(of.far(x, 0, 0, 8, 8), "at " + x);
+    }
 }

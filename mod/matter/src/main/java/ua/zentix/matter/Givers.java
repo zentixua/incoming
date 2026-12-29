@@ -20,9 +20,9 @@ final class Givers {
     /** The ground's height over a front's reach differs from that under its middle by so much of the reach, and by so much at most, m (est.). */
     private static final float SLOPE = .25f, HILLS = 100;
 
-    private static final class Giver { float x, y, z, r, begun, given, tall; boolean old; Object front; }
+    private static final class Giver { float x, y, z, r, begun, given, tall, until; Object front; }
 
-    /** A cloud is fresh so long after its event began, s ({@link Release#old}: a cloud that rises or drifts is a new giver every few seconds); it is near the eye within so many m. */
+    /** A cloud is fresh so long after its event began, s ({@link Release#age}: a cloud that rises or drifts is a new giver every few seconds, and by its own beginning a minute's fire stayed fresh for two); it is near the eye within so many m. */
     static final float FRESH = 60; private static final float NEAR = 600;
     /** With a fresh cloud near, what is so many times farther off than it, and no nearer than so many m, gives way unless it is fresh too (est.). What a front lifted
      * gives way beside the eye as well: it lies over the whole land, and a strike in the dust of a burst had cells fifteen times wider than its own. */
@@ -37,10 +37,11 @@ final class Givers {
     void add(Release s) {
         float r = GROWS * (float) Math.cbrt(s.volume()) * .6f, x = s.x() + mid(s.shape().ax(), s), y = s.y() + mid(s.shape().ay(), s), z = s.z() + mid(s.shape().az(), s);
         List<Giver> of = s.aside() ? asides : others;
-        for (Giver g : of) if (square(g.x - x, g.y - y, g.z - z) < ONE * ONE) {
-            g.r = Math.max(g.r, r); g.given = time; if (!s.old() && !fresh(g)) { g.old = false; g.begun = time; } return;
-        }
-        Giver g = new Giver(); g.x = x; g.y = y; g.z = z; g.r = r; g.old = s.old(); g.begun = g.given = time; of.add(g); crowd(of);
+        for (Giver g : of) { float off = square(g.x - x, g.y - y, g.z - z); if (off < ONE * ONE) {
+            // it covers all it gave: a strike seven metres from an old fire was no fresh matter by its own place, was born in the cells of the old dust, sixteen times its own, and lost its throw
+            g.r = Math.max(g.r, (float) Math.sqrt(off) + r); g.given = time; float until = time + FRESH - s.age(); if (until > time && !fresh(g)) g.begun = time; g.until = Math.max(g.until, until); return;
+        } }
+        Giver g = new Giver(); g.x = x; g.y = y; g.z = z; g.r = r; g.begun = g.given = time; g.until = time + FRESH - s.age(); of.add(g); crowd(of);
     }
 
     private static float mid(double along, Release s) { return s.shape().kind() == ua.zentix.matter.source.Shape.Kind.COLUMN ? (float) along / 2 : 0; }
@@ -65,8 +66,8 @@ final class Givers {
     /** The dust a front has lifted so far: a disc round ({@code x}, {@code z}) as wide as its {@code reach}, {@code top} high over the ground at {@code y}. */
     void front(Object front, float x, float y, float z, float reach, float top) {
         if (!(reach > 0)) return;
-        Giver g = null; for (Giver o : others) if (o.front == front) g = o; if (g == null) for (Giver o : others) if (o.front == KEPT) { g = o; g.front = front; break; }
-        if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = g.given = time; others.add(g); crowd(others); }
+        Giver g = null; for (Giver o : others) if (o.front == front) g = o; if (g == null) for (Giver o : others) if (o.front == KEPT && Math.abs(o.r - reach - flat(o.x - x, o.z - z)) < .25f * o.r) { g = o; g.front = front; break; }
+        if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = g.given = time; g.until = time + FRESH; others.add(g); crowd(others); }
         float hills = Math.min(SLOPE * reach, HILLS); g.y = y - hills; g.tall = top + 2 * hills; g.given = time;
         g.r = reach + flat(g.x - x, g.z - z);       // what it lifted first has gone with the wind since
     }
@@ -82,15 +83,15 @@ final class Givers {
 
     @Override public String toString() { return asides.size() + " of " + (asides.size() + others.size()); }
 
-    /** All that is known, for a kept state ({@code LabState}); a front is known again by where it began. */
+    /** All that is known, for a kept state ({@code LabState}); a front is known again by how far it has come. */
     void write(java.io.DataOutput o) throws java.io.IOException {
         o.writeFloat(time); o.writeFloat(reach); o.writeInt(asides.size()); o.writeInt(others.size());
-        for (List<Giver> of : List.of(asides, others)) for (Giver g : of) { for (float v : new float[]{g.x, g.y, g.z, g.r, g.begun, g.given, g.tall}) o.writeFloat(v); o.writeBoolean(g.old); o.writeBoolean(g.front != null); }
+        for (List<Giver> of : List.of(asides, others)) for (Giver g : of) { for (float v : new float[]{g.x, g.y, g.z, g.r, g.begun, g.given, g.tall, g.until}) o.writeFloat(v); o.writeBoolean(g.front != null); }
     }
     void read(java.io.DataInput i) throws java.io.IOException {
         clear(); time = i.readFloat(); reach = i.readFloat(); int[] n = {i.readInt(), i.readInt()};
         for (int k = 0; k < 2; k++) for (int j = 0; j < n[k]; j++) {
-            Giver g = new Giver(); g.x = i.readFloat(); g.y = i.readFloat(); g.z = i.readFloat(); g.r = i.readFloat(); g.begun = i.readFloat(); g.given = i.readFloat(); g.tall = i.readFloat(); g.old = i.readBoolean(); g.front = i.readBoolean() ? KEPT : null; (k == 0 ? asides : others).add(g);
+            Giver g = new Giver(); g.x = i.readFloat(); g.y = i.readFloat(); g.z = i.readFloat(); g.r = i.readFloat(); g.begun = i.readFloat(); g.given = i.readFloat(); g.tall = i.readFloat(); g.until = i.readFloat(); g.front = i.readBoolean() ? KEPT : null; (k == 0 ? asides : others).add(g);
         }
     }
     private static final Object KEPT = new Object();
@@ -125,7 +126,7 @@ final class Givers {
     /** From the eye to the edge of a cloud, m. */
     private float far(Giver g) { return (float) Math.sqrt(square(g.x - eyeX, g.y - eyeY, g.z - eyeZ)) - g.r; }
 
-    private boolean fresh(Giver g) { return !g.old && time - g.begun < FRESH; }
+    private boolean fresh(Giver g) { return time < g.until; }
 
     /** Whether matter in the box gives way for being old and far off, or a front's, while something fresh stands near. */
     boolean far(float x, float y, float z, float s, float t) {
