@@ -5,7 +5,8 @@
 
 // The four by four texels of fx_nuke_shadow that hold all the places of the disc, laid together where they lie on one surface, and the shadows of mobs and
 // players (client/fx/layer/BallShadow): boxes, whose cover of the disc is counted and not sampled. Texel t is frame pixel 2t.
-// Most of a view is wholly lit or wholly dark: where the texels round one all say the same there is nothing to lay together. Of one ball the alpha says so: 1, one answer all round here.
+// Most of a view is wholly lit or wholly dark: where the texels round one all say the same there is nothing to lay together. Of one ball the alpha says so: 1, one answer all round here, and
+// where there are bodies one face: their shadows are not in what is laid together, and a lit edge before one would give its light to the ground behind.
 
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
@@ -79,6 +80,8 @@ void main() {
     }
     vec4 own = texelFetch(Sampler2, cell, 0);
     bool even = BallBodies.y > 0.5;
+    // one over the distance at the texels right, up and between, which the composite mixes with this one, and at those across from them
+    vec3 ahead = vec3(here), behind = vec3(here);
     if (even) {
         own = own.rrrr;
         // one of each of the sixteen places, or the only one that sees past an edge would be missed at some texels and counted at others, and dots stood along the edge; of the ring
@@ -87,7 +90,13 @@ void main() {
             ivec2 o = ivec2(i & 3, i >> 2) - 1;
             if (o.x == 2 && (o.y & 1) == 0) o.x = -2;
             if (o.y == 2 && (i & 1) == 1) o.y = -2;
-            if (abs(texelFetch(Sampler2, clamp(cell + o, ivec2(0), last), 0).r - own.r) > 0.001) {
+            vec2 kept = texelFetch(Sampler2, clamp(cell + o, ivec2(0), last), 0).rg;
+            if (max(abs(o.x), abs(o.y)) == 1 && o.x * o.y >= 0) {
+                int k = abs(o.x) + 2 * abs(o.y) - 1;
+                if (o.x + o.y > 0) ahead[k] = 1.0 / shadeFar(kept.g);
+                else behind[k] = 1.0 / shadeFar(kept.g);
+            }
+            if (abs(kept.r - own.r) > 0.001) {
                 even = false;
                 break;
             }
@@ -130,6 +139,7 @@ void main() {
     fragColor = shadeKept(seen) * asked;
     if (BallBodies.y > 0.5) {
         fragColor.a = 0.0;
-        if (even && !crossed) fragColor.a = 1.0;
+        vec3 off = abs(1.0 / ahead - 1.0 / max(2.0 * here - behind, vec3(1e-9)));
+        if (even && !crossed && (BallBodies.x < 0.5 || max(max(off.x, off.y), off.z) < near)) fragColor.a = 1.0;
     }
 }
