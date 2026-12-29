@@ -376,6 +376,9 @@ class FallTest {
         Frame.Ground g = new Frame.Ground(t);
         assertTrue(g.is(6, 11, 1), "over the pillar");
         for (int x : new int[]{2, 3, 9, 10}) for (int y = 11; y <= 12; y++) assertFalse(g.is(x, y, 1), "beside it at " + x + " " + y);
+        // however high such a wall is
+        Town wall = new Town().box(0, 0, 0, 16, 2, 2, Stuffs.MASONRY).box(0, 0, 0, 0, 2, 2, Stuffs.ROCK).box(0, 3, 0, 16, 20, 2, Stuffs.ROCK);
+        assertFalse(new Frame.Ground(wall).is(12, 6, 1), "a high wall beside a pillar");
         Town cave = new Town().box(-20, -9, -20, 20, -4, 20, Stuff.AIR);
         Frame.Ground land = new Frame.Ground(cave);
         assertTrue(land.is(0, -1, 0) && land.is(0, -2, 0), "the roof of a cave");

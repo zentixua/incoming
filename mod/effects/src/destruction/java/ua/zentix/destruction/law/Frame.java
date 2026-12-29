@@ -90,8 +90,8 @@ public final class Frame {
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final boolean[] here, fixed, touched, torn;
-    /** Of {@link Ground#VAST} land, which may be an island; and what {@link #hangs} found to have lost its hold. */
-    private final boolean[] vast, lost;
+    /** What {@link #hangs} found to have lost its hold. */
+    private final boolean[] lost;
     /** Why a block is {@link #fixed}. */
     private final byte[] why;
     private static final byte GROUND = 1, ENDS = 2, HUNG = 3;
@@ -141,8 +141,10 @@ public final class Frame {
         private static final int LARGE = 2000;
         /** An island is at least so thick somewhere, blocks: thinner land in the air is looked at as what is built, and {@link #island} finds its ground. */
         private static final int THICK = 4;
-        /** Land that goes down only beside itself, a cave's roof or an overhang, is so broad at its own height, blocks; stone in a wall beside a pillar of stone is not (est.). */
+        /** Land that goes down only beside itself, a cave's roof or an overhang, is so broad at its own height, blocks, where built things touch it: stone in a wall beside a pillar of stone is not (est.). */
         private static final int BROAD = 256;
+        /** Built things touch it if there is one from below or a side for so many blocks of its breadth: the trees of a hill are fewer (est.). */
+        private static final int TOUCHED = 4;
         private static final byte NONE = 0, LAND = 1, FLOATS = 2, VAST = 3;
         private final Cells c;
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
@@ -184,25 +186,43 @@ public final class Frame {
             if (c.loosened(x, y, z) || !land(c, x, y, z) || !cut.isEmpty() && cut.contains(key(x, y, z))) return NONE;
             if (deep(x, y, z)) return LAND;
             byte is = joined(x, y, z);
-            return is == LAND && !broad(x, y, z) ? NONE : is;
+            return is == LAND && !own(x, y, z) ? NONE : is;
         }
 
-        /** Whether the land goes on from here, sideways or up, over so many blocks. What is narrower is held by the land beside it as a part of it, and may lose it. */
-        private boolean broad(int x, int y, int z) {
+        /** Whether the land goes on from here, sideways or up, over so many blocks, or stands among nothing built. What is narrower is held by the land beside it as a part of it, and may lose it. */
+        private boolean own(int x, int y, int z) {
             byte was = wide.get(key(x, y, z));
             if (was >= 0) return was != 0;
             LongOpenHashSet seen = new LongOpenHashSet();
             LongArrayList q = new LongArrayList();
             q.add(key(x, y, z));
             seen.add(key(x, y, z));
-            for (int k = 0; k < q.size() && q.size() < BROAD; k++) for (int[] o : SIDE) {
-                int nx = x(q.getLong(k)) + o[0], ny = y(q.getLong(k)) + o[1], nz = z(q.getLong(k)) + o[2];
-                if (ny >= y && land(c, nx, ny, nz) && seen.add(key(nx, ny, nz))) q.add(key(nx, ny, nz));
+            // by its columns: a wall is not the broader for its height
+            LongOpenHashSet columns = new LongOpenHashSet();
+            columns.add(key(x, 0, z));
+            int built = 0;
+            for (int k = 0; k < q.size() && columns.size() < BROAD && q.size() < LARGE; k++) {
+                int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k));
+                // its lowest layers are natural and no land by themselves
+                if (cy == y && !deep(cx, cy, cz) && built(cx, runs.get(key(cx, 0, cz))[1] - 1, cz)) built++;
+                for (int[] o : SIDE) {
+                    int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
+                    if (o[1] == 0 && cy == y && built(nx, ny, nz)) built++;
+                    if (ny >= y && land(c, nx, ny, nz) && seen.add(key(nx, ny, nz))) {
+                        q.add(key(nx, ny, nz));
+                        columns.add(key(nx, 0, nz));
+                    }
+                }
             }
-            byte is = (byte) (q.size() < BROAD ? 0 : 1);
+            byte is = (byte) (columns.size() < BROAD && built * TOUCHED >= columns.size() ? 0 : 1);
             // those higher up may have less round them
             for (int k = 0; k < q.size(); k++) if (y(q.getLong(k)) == y) wide.put(q.getLong(k), is);
             return is != 0;
+        }
+
+        private boolean built(int x, int y, int z) {
+            Stuff s = c.at(x, y, z);
+            return s.form() == Stuff.Form.PLATE && !s.natural();
         }
 
         private byte joined(int x, int y, int z) {
@@ -492,17 +512,28 @@ public final class Frame {
      * hung there, and holds itself and what lies on it. Empty: everything stands.
      */
     public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, @Nullable Consumer<String> tells) {
+        IntArrayList at = new IntArrayList();
+        // leaves held nothing: what stands beside those that went has lost no hold
+        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
+            at.add(x[i]);
+            at.add(y[i]);
+            at.add(z[i]);
+        }
+        return hangs(now, was, kept, at.toIntArray(), tells);
+    }
+
+    /** The same beside any places a fall has emptied, {@code x, y, z} each. */
+    public static LongOpenHashSet hangs(Cells now, Cells was, Kept kept, int[] at, @Nullable Consumer<String> tells) {
         LongOpenHashSet all = new LongOpenHashSet();
         Ground land = new Ground(now, NOTHING, BOTTOM, WIDE), old = new Ground(was, NOTHING, BOTTOM, WIDE);
         Looked no = (px, py, pz) -> false;
         Hold hold = new Hold(now, land::lies, no), held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, no);
-        // leaves held nothing: what stands beside those that went has lost no hold
-        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) for (int k = 0; k < 18; k++) {
+        for (int i = 0; i < at.length; i += 3) for (int k = 0; k < 18; k++) {
             int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
-            LongOpenHashSet more = hold.lost(x[i] + o[0], y[i] + o[1], z[i] + o[2]);
+            LongOpenHashSet more = hold.lost(at[i] + o[0], at[i + 1] + o[1], at[i + 2] + o[2]);
             if (more == null) continue;
             if (!hung(more, old, held, kept)) all.addAll(more);
-            else if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + x[i] + " " + y[i] + " " + z[i] + ": left");
+            else if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + at[i] + " " + at[i + 1] + " " + at[i + 2] + ": left");
         }
         return all;
     }
@@ -514,30 +545,6 @@ public final class Frame {
             if (kept.at(x, y, z) && (old.what(x, y, z) == Ground.FLOATS || !was.stands(x, y, z))) return true;
         }
         return false;
-    }
-
-    /** What hangs beside places a fall emptied that was cut short with its server ({@code x, y, z} each); {@code hung}: what is known to have hung before it, {@link #hung()}. */
-    public static LongOpenHashSet hangs(Cells now, int[] holes, Kept hung) {
-        LongOpenHashSet all = new LongOpenHashSet();
-        Ground land = new Ground(now, NOTHING, BOTTOM, WIDE);
-        Hold hold = new Hold(now, (px, py, pz) -> land.lies(px, py, pz) || hung.at(px, py, pz), (px, py, pz) -> false);
-        for (int i = 0; i < holes.length; i += 3) for (int k = 0; k < 18; k++) {
-            int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
-            LongOpenHashSet more = hold.lost(holes[i] + o[0], holes[i + 1] + o[1], holes[i + 2] + o[2]);
-            if (more != null) all.addAll(more);
-        }
-        return all;
-    }
-
-    /** Places held for having hung there before the event, or that may have, being of a large island: x, y, z each. */
-    public int[] hung() {
-        IntArrayList all = new IntArrayList();
-        for (int i = 0; i < n; i++) if (here[i] && fixed[i] && (why[i] == HUNG || vast[i])) {
-            all.add(x[i]);
-            all.add(y[i]);
-            all.add(z[i]);
-        }
-        return all.toIntArray();
     }
 
     /** Places of {@link #hangs}, for {@link #around}: {@code to} takes x, y, z of each. */
@@ -594,7 +601,6 @@ public final class Frame {
         why = new byte[n];
         touched = new boolean[n];
         torn = new boolean[n];
-        vast = new boolean[n];
         lost = new boolean[n];
         left = new double[n];
         push = new double[n];
@@ -615,7 +621,6 @@ public final class Frame {
             grid[id(x[i], y[i], z[i])] = i;
             torn[i] = cells.loosened(x[i], y[i], z[i]);
             byte is = ground.what(x[i], y[i], z[i]);
-            vast[i] = is == Ground.VAST;
             lost[i] = !ground.cut.isEmpty() && ground.cut.contains(Ground.key(x[i], y[i], z[i]));
             if (is != Ground.NONE) fix(i, is == Ground.FLOATS ? HUNG : GROUND);
         }
@@ -989,7 +994,8 @@ public final class Frame {
             left[i] = old.left[j];
             push[i] = Math.max(old.push[j], old.felt[j]);
             askew[i] = old.askew[j];
-            far[i] = old.far[j];
+            // what was ground had no way to go: how far it is now is how far it always was
+            far[i] = old.fixed[j] ? Math.max(far[i], old.far[j]) : old.far[j];
             touched[i] |= old.touched[j];
             if (by != null && old.by != null) by[i] = old.by[j];
             // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond

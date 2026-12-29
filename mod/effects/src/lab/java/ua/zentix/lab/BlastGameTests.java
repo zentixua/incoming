@@ -934,6 +934,15 @@ public final class BlastGameTests {
         fill(level, green.offset(-4, 0, -4), green.offset(4, 3, 4), Blocks.GLASS);
         fill(level, green.offset(-3, 0, -3), green.offset(3, 3, 3), Blocks.AIR);
         fill(level, green.offset(-4, 4, -4), green.offset(4, 4, 4), Blocks.STONE_BRICKS);
+        // lamps on posts with chains between them, and one on an arm with a chain under it
+        BlockPos lamps = green.offset(0, 6, 8);
+        for (int k = -7; k <= 7; k += 7) level.setBlock(lamps.offset(k, 0, 0), Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (int k = -7; k <= 0; k += 7) fill(level, lamps.offset(k, -6, 0), lamps.offset(k, -1, 0), Blocks.STONE_BRICKS);
+        fill(level, lamps.offset(10, -6, 0), lamps.offset(10, 0, 0), Blocks.STONE_BRICKS);
+        fill(level, lamps.offset(8, 0, 0), lamps.offset(9, 0, 0), Blocks.STONE_BRICKS);
+        fill(level, lamps.offset(-6, 0, 0), lamps.offset(-1, 0, 0), Blocks.CHAIN);
+        fill(level, lamps.offset(1, 0, 0), lamps.offset(6, 0, 0), Blocks.CHAIN);
+        fill(level, lamps.offset(7, -4, 0), lamps.offset(7, -1, 0), Blocks.CHAIN);
         // two storeys, each on glass alone
         BlockPos tower = o.offset(0, 0, -34);
         for (int k = 0; k < 2; k++) {
@@ -960,8 +969,16 @@ public final class BlastGameTests {
             told.append("greenhouse: ").append(glass).append(" glass, ").append(roof).append(" of 81 of the roof up; ");
             int floors = count(level, tower.offset(-3, 3, -3), tower.offset(3, 3, 3), Blocks.STONE_BRICKS) + count(level, tower.offset(-3, 7, -3), tower.offset(3, 7, 3), Blocks.STONE_BRICKS);
             told.append("tower: ").append(floors).append(" of 98 of its floors up; ");
+            boolean[] lit = new boolean[3];
+            for (int k = 0; k < 3; k++) lit[k] = level.getBlockState(lamps.offset(7 * k - 7, 0, 0)).is(Blocks.SEA_LANTERN);
+            int links = 0;
+            if (!lit[0] && !lit[1]) links += count(level, lamps.offset(-6, 0, 0), lamps.offset(-1, 0, 0), Blocks.CHAIN);
+            if (!lit[1] && !lit[2]) links += count(level, lamps.offset(1, 0, 0), lamps.offset(6, 0, 0), Blocks.CHAIN);
+            if (!lit[2]) links += count(level, lamps.offset(7, -4, 0), lamps.offset(7, -1, 0), Blocks.CHAIN);
+            told.append("lamps left: ").append(java.util.Arrays.toString(lit)).append(", ").append(links).append(" links hang; ");
             claim = null;
             System.out.println("LAB glass, 100 kg: " + told);
+            test.assertTrue(links == 0 && !lit[1] && !(lit[0] && lit[2]), "chains hang without their lamps, or no lamp went: " + told);
             test.assertTrue(glass < 60 && roof == 0 && floors == 0, "a roof hangs without its glass: " + told);
             test.assertTrue(left[2] == 30, "claimed glass went: " + told);
             test.assertTrue(left[3] < 10 && left[4] < 30, "windows stand: " + told);

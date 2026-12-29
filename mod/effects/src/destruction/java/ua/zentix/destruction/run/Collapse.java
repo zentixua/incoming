@@ -92,8 +92,8 @@ public final class Collapse {
     private Cells before;
     /** The world when the fall began: what hung in the air then hangs on. */
     private final Cells first;
-    /** Since the last {@link #taken}: x, y, z of places a new look holds for having hung before the event ({@link Frame#hung}). */
-    public int[] hung = {};
+    /** Of a fall that goes on after its server went down: what stood in the places it had changed, air where only its rubble lies. */
+    private final Long2ObjectOpenHashMap<Stuff> stood = new Long2ObjectOpenHashMap<>();
     /** Cells that changed: EMPTY or number of the block that lies there now. */
     private final Changed now = new Changed();
     /** Knocked out since the last close: the frame still has to see them standing. */
@@ -141,7 +141,11 @@ public final class Collapse {
      * {@code most}: pieces at once, above it breaks give fewer and larger ones.
      */
     public Collapse(Cells before, int x0, int y0, int z0, int reach, int most, long seed) {
-        this.before = first = before;
+        this.before = before;
+        first = (x, y, z) -> {
+            Stuff s = stood.isEmpty() ? null : stood.get(key(x, y, z));
+            return s != null ? s : before.at(x, y, z);
+        };
         this.x0 = x0;
         this.y0 = y0;
         this.z0 = z0;
@@ -389,7 +393,11 @@ public final class Collapse {
 
     private LongOpenHashSet hangs() {
         // what others built since stands or falls with what it is joined to
-        return frame.hangs(this::at, first, (x, y, z) -> now.get(x, y, z) == Changed.NONE && first.at(x, y, z).equals(before.at(x, y, z)), why);
+        return frame.hangs(this::at, first, this::kept, why);
+    }
+
+    private boolean kept(int x, int y, int z) {
+        return now.get(x, y, z) == Changed.NONE && !stood.containsKey(key(x, y, z)) && first.at(x, y, z).equals(before.at(x, y, z));
     }
 
     private boolean hangsFresh() {
@@ -397,11 +405,21 @@ public final class Collapse {
         return false;
     }
 
-    /** A fall was cut short with its server: these places ({@code x, y, z} each) are empty by it, and what hangs beside them comes down. */
-    public void resume(int[] holes, Frame.Kept hung) {
-        LongOpenHashSet more = Frame.hangs(this::at, holes, hung);
-        if (more.isEmpty()) return;
-        cut.addAll(more);
+    /**
+     * A fall was cut short with its server: these places ({@code x, y, z} each) it had changed, {@code was} stood there before. The building is looked at as it stood then, or
+     * what is left of it would be taken for how it always was; and what hangs comes down.
+     */
+    public void resume(int[] at, Stuff[] was) {
+        for (int i = 0; i < was.length; i++) {
+            int x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2];
+            stood.put(key(x, y, z), was[i]);
+            pending.putIfAbsent(key(x, y, z), was[i]);
+            if (was[i].form() == Stuff.Form.VOID) continue;
+            px.add(x);
+            py.add(y);
+            pz.add(z);
+        }
+        cut.addAll(Frame.hangs(this::at, first, this::kept, at, why));
         tore = due = true;
     }
 
@@ -537,7 +555,6 @@ public final class Collapse {
             cut = new LongOpenHashSet();
             if (why != null) frame.tells();
             if (old != null) frame.inherit(old);
-            hung = frame.hung();
             // rubble that the frame counts as a part now is no loose rubble any more
             for (int i = rubble.size() - 1; i >= 0; i--) {
                 int b = rubble.getInt(i);
@@ -598,7 +615,6 @@ public final class Collapse {
     /** Empties the lists of changes. */
     public void taken() {
         left.clear();
-        hung = new int[0];
         leftX.clear();
         leftY.clear();
         leftZ.clear();

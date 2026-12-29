@@ -2,7 +2,7 @@ package ua.zentix.destruction.game;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
@@ -55,13 +56,10 @@ public final class Aloft {
     private List<One> left = List.of();
     /** And the run they flew in. */
     private long from;
-    /** By fall: places it has emptied here. Whoever was held by them may still stand when the server goes down, and comes down after it is up again. */
-    private final Int2ObjectOpenHashMap<LongOpenHashSet> holes = new Int2ObjectOpenHashMap<>();
+    /** By fall: places it has changed here, and what stood there before it, air where only its rubble lies. Whoever was held by them may still stand when the server goes down, and comes down after it is up again. */
+    private final Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<BlockState>> holes = new Int2ObjectOpenHashMap<>();
     /** Those of a fall that an earlier run did not end. */
-    private long[] cut = {};
-    /** By fall: places that hung in the air before it, and those of a fall an earlier run did not end. */
-    private final Int2ObjectOpenHashMap<LongOpenHashSet> hung = new Int2ObjectOpenHashMap<>();
-    private long[] hangs = {};
+    private Long2ObjectOpenHashMap<BlockState> cut = new Long2ObjectOpenHashMap<>();
     /** What the world allowed the last fall here. */
     private WorldRules rules = WorldRules.ALL;
 
@@ -78,28 +76,15 @@ public final class Aloft {
         c.setUnsaved(true);
     }
 
-    static void hole(ServerLevel level, long run, int fall, long at, WorldRules rules) {
+    static void hole(ServerLevel level, long run, int fall, long at, BlockState was, WorldRules rules) {
         LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
         if (c == null) return;
         Aloft a = c.getData(TYPE);
         a.run = run;
         a.rules = rules;
-        a.holes.computeIfAbsent(fall, k -> new LongOpenHashSet()).add(at);
+        // rubble that leaves it later is not what stood there
+        a.holes.computeIfAbsent(fall, k -> new Long2ObjectOpenHashMap<>()).putIfAbsent(at, was);
         c.setUnsaved(true);
-    }
-
-    static void hangs(ServerLevel level, long run, int fall, long at) {
-        LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
-        if (c == null) return;
-        Aloft a = c.getData(TYPE);
-        a.run = run;
-        a.hung.computeIfAbsent(fall, k -> new LongOpenHashSet()).add(at);
-        c.setUnsaved(true);
-    }
-
-    /** Of a chunk just read: what hung in the air before a fall that an earlier run did not end. */
-    static long[] hung(LevelChunk c) {
-        return c.hasData(TYPE) ? c.getData(TYPE).hangs : new long[0];
     }
 
     /** The fall has ended. */
@@ -107,16 +92,16 @@ public final class Aloft {
         LevelChunk c = level.getChunkSource().getChunkNow(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
         if (c == null || !c.hasData(TYPE)) return;
         Aloft a = c.getData(TYPE);
-        if (a.holes.remove(fall) == null & a.hung.remove(fall) == null) return;
+        if (a.holes.remove(fall) == null) return;
         a.tidy(c);
     }
 
     private boolean waits() {
-        return !left.isEmpty() || cut.length > 0 || hangs.length > 0;
+        return !left.isEmpty() || !cut.isEmpty();
     }
 
     private void tidy(LevelChunk c) {
-        if (now.isEmpty() && holes.isEmpty() && hung.isEmpty() && !waits()) c.removeData(TYPE);
+        if (now.isEmpty() && holes.isEmpty() && !waits()) c.removeData(TYPE);
         c.setUnsaved(true);
     }
 
@@ -129,17 +114,12 @@ public final class Aloft {
         return c.hasData(TYPE) ? c.getData(TYPE).rules : WorldRules.ALL;
     }
 
-    /** Places an earlier run emptied and did not see to the end; asked once. */
-    static int[] cut(LevelChunk c) {
-        if (!c.hasData(TYPE)) return new int[0];
+    /** Places an earlier run emptied and did not see to the end, and what stood there; asked once. */
+    static Long2ObjectOpenHashMap<BlockState> cut(LevelChunk c) {
+        if (!c.hasData(TYPE)) return new Long2ObjectOpenHashMap<>();
         Aloft a = c.getData(TYPE);
-        int[] at = new int[a.cut.length * 3];
-        for (int i = 0; i < a.cut.length; i++) {
-            at[i * 3] = BlockPos.getX(a.cut[i]);
-            at[i * 3 + 1] = BlockPos.getY(a.cut[i]);
-            at[i * 3 + 2] = BlockPos.getZ(a.cut[i]);
-        }
-        a.cut = a.hangs = new long[0];
+        Long2ObjectOpenHashMap<BlockState> at = a.cut;
+        a.cut = new Long2ObjectOpenHashMap<>();
         a.tidy(c);
         return at;
     }
@@ -158,7 +138,7 @@ public final class Aloft {
         Aloft a = c.getData(TYPE);
         if (a.waits() && a.from == run) {
             a.left = List.of();
-            a.cut = a.hangs = new long[0];
+            a.cut = new Long2ObjectOpenHashMap<>();
             a.tidy(c);
         }
         return a.waits();
@@ -178,6 +158,8 @@ public final class Aloft {
             List<BlockPos> set = p == null ? List.of() : writer.set(new BlockWriter.Portion().add(p, level.getBlockState(p), o.is));
             if (set.isEmpty()) Block.popResource(level, o.at, new ItemStack(o.is.getBlock()));
             done.addAll(set);
+            // rubble of that fall, no part of what is left of the building
+            if (!a.cut.isEmpty()) for (BlockPos q : set) a.cut.putIfAbsent(q.asLong(), Blocks.AIR.defaultBlockState());
         }
         writer.wake(done);
         return all.size();
@@ -214,8 +196,9 @@ public final class Aloft {
             Aloft a = new Aloft();
             a.from = tag.getLong("run");
             a.left = new ArrayList<>();
-            a.cut = tag.getLongArray("holes");
-            a.hangs = tag.getLongArray("hung");
+            long[] holes = tag.getLongArray("holes");
+            int[] were = tag.getIntArray("were");
+            for (int i = 0; i < holes.length; i++) a.cut.put(holes[i], i < were.length && were[i] >= 0 && were[i] < looks.size() ? looks.get(were[i]) : Blocks.AIR.defaultBlockState());
             if (tag.contains("rules")) a.rules = WorldRules.of(tag.getInt("rules"));
             // a block of a mod that is gone reads as air
             for (int i = 0; i < at.length && i < is.length; i++)
@@ -227,11 +210,9 @@ public final class Aloft {
         public @Nullable CompoundTag write(Aloft a, HolderLookup.Provider provider) {
             List<One> all = new ArrayList<>(a.left);
             all.addAll(a.now.values());
-            LongOpenHashSet holes = new LongOpenHashSet(a.cut);
-            for (LongOpenHashSet h : a.holes.values()) holes.addAll(h);
-            LongOpenHashSet hung = new LongOpenHashSet(a.hangs);
-            for (LongOpenHashSet h : a.hung.values()) hung.addAll(h);
-            if (all.isEmpty() && holes.isEmpty() && hung.isEmpty()) return null;
+            Long2ObjectOpenHashMap<BlockState> holes = new Long2ObjectOpenHashMap<>(a.cut);
+            for (var h : a.holes.values()) h.forEach(holes::putIfAbsent);
+            if (all.isEmpty() && holes.isEmpty()) return null;
             Map<BlockState, Integer> looks = new LinkedHashMap<>();
             long[] at = new long[all.size()];
             int[] is = new int[at.length];
@@ -239,6 +220,9 @@ public final class Aloft {
                 at[i] = all.get(i).at.asLong();
                 is[i] = looks.computeIfAbsent(all.get(i).is, k -> looks.size());
             }
+            long[] empty = holes.keySet().toLongArray();
+            int[] were = new int[empty.length];
+            for (int i = 0; i < empty.length; i++) were[i] = looks.computeIfAbsent(holes.get(empty[i]), k -> looks.size());
             ListTag names = new ListTag();
             looks.keySet().forEach(s -> names.add(NbtUtils.writeBlockState(s)));
             CompoundTag tag = new CompoundTag();
@@ -247,9 +231,9 @@ public final class Aloft {
             tag.putIntArray("is", is);
             // what an earlier run left stays its own until it lies: this one lays it at once
             tag.putLong("run", a.waits() ? a.from : a.run);
-            if (!hung.isEmpty()) tag.putLongArray("hung", hung.toLongArray());
             if (!holes.isEmpty()) {
-                tag.putLongArray("holes", holes.toLongArray());
+                tag.putLongArray("holes", empty);
+                tag.putIntArray("were", were);
                 tag.putInt("rules", a.rules.bits());
             }
             return tag;

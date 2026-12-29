@@ -294,8 +294,8 @@ public final class Panes {
     }
 
     /**
-     * Whether something round the glass is joined to nothing that goes down past it: a roof on glass walls. A quick look, for almost every window sits in
-     * a wall that does.
+     * Whether something round the glass is joined to nothing that goes down to the ground: a roof on glass walls, a chain between two lamps. A quick look, for almost every
+     * window sits in a wall that does.
      */
     private static boolean rests(Cells cells, Removals r) {
         LongOpenHashSet glass = new LongOpenHashSet(), stands = new LongOpenHashSet(), seen = new LongOpenHashSet();
@@ -312,7 +312,7 @@ public final class Panes {
             int low = lows[i];
             for (Direction d : Direction.values()) {
                 long from = BlockPos.offset(BlockPos.asLong(r.x[i], r.y[i], r.z[i]), d);
-                if (glass.contains(from) || !solid(cells, from)) continue;
+                if (glass.contains(from) || !bears(cells, from)) continue;
                 seen.clear();
                 way.clear();
                 seen.add(from);
@@ -321,11 +321,11 @@ public final class Panes {
                 while (!way.isEmpty() && !down) {
                     long p = way.removeLong(way.size() - 1);
                     // unknown is land that goes on
-                    down = BlockPos.getY(p) < low || stands.contains(p) || cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) == Stuff.UNKNOWN;
+                    down = BlockPos.getY(p) < low && ground(cells, p) || stands.contains(p) || cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) == Stuff.UNKNOWN;
                     // down last, so taken first
                     for (Direction n : DOWN_LAST) {
                         long q = BlockPos.offset(p, n);
-                        if (!glass.contains(q) && !seen.contains(q) && solid(cells, q)) {
+                        if (!glass.contains(q) && !seen.contains(q) && bears(cells, q)) {
                             seen.add(q);
                             way.add(q);
                         }
@@ -340,8 +340,16 @@ public final class Panes {
 
     private static final Direction[] DOWN_LAST = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};
 
-    private static boolean solid(Cells cells, long p) {
-        return cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)).solid();
+    /** What the law of support lets fall: chains, bars and fences too. A torch or a carpet drops by the game's own rule. */
+    private static boolean bears(Cells cells, long p) {
+        Stuff s = cells.at(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p));
+        return s.solid() || s.form() == Stuff.Form.LOOSE && s.hold().weight() > 0;
+    }
+
+    /** What only hangs down past the glass does not stand. */
+    private static boolean ground(Cells cells, long p) {
+        int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
+        return cells.at(x, y, z).natural() && cells.at(x, y - 1, z).natural() && cells.at(x, y - 2, z).natural();
     }
 
     /** Glass that held something: the destruction takes it and what falls. */

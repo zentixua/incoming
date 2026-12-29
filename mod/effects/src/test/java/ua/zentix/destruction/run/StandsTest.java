@@ -127,23 +127,30 @@ class StandsTest {
         }
     }
 
-    /** The same after a crash: what the look knew is saved, and the next server leaves the island where it is. */
+    /** The world as a crash left it, by what stood in the places the fall had changed: the look knows an island from a rock that has lost its foot. */
     @Test
-    void aLargeIslandHangsOnAfterACrash() {
-        Town t = new Town().box(0, 40, 0, 26, 45, 26, Stuffs.SOIL);
-        t.ground = Stuff.AIR;
-        Collapse c = new Collapse(t, 0, 40, 0, 48, 3000, 1);
-        c.open();
-        for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) for (int y = 40; y < 46; y++) c.remove(x, y, z, 0, 0, 0, true);
-        c.close();
-        c.step();
-        Set<Long> hung = new HashSet<>();
-        for (int i = 0; i < c.hung.length; i += 3) hung.add(Town.key(c.hung[i], c.hung[i + 1], c.hung[i + 2]));
-        Collapse next = new Collapse(c::at, 0, 40, 0, 48, 3000, 2);
-        next.resume(new int[]{6, 42, 3, 3, 42, 6}, (x, y, z) -> hung.contains(Town.key(x, y, z)));
-        assertFalse(next.active(), "the island falls");
-        next.free();
-        c.free();
+    void anIslandHangsOnAfterACrashAndARockWithoutItsFootDoesNot() {
+        for (boolean rock : new boolean[]{false, true}) {
+            Town t = new Town().box(0, 10, 0, 17, 25, 17, rock ? Stuffs.ROCK : Stuffs.SOIL);
+            if (!rock) t.ground = Stuff.AIR;
+            // a corner of the island, the whole foot of the rock
+            int wide = rock ? 18 : 6, low = rock ? 0 : 10, high = rock ? 9 : 25, n = 0;
+            int[] at = new int[wide * wide * (high - low + 1) * 3];
+            Stuff[] was = new Stuff[at.length / 3];
+            for (int x = 0; x < wide; x++) for (int z = 0; z < wide; z++) for (int y = low; y <= high; y++) {
+                at[n * 3] = x;
+                at[n * 3 + 1] = y;
+                at[n * 3 + 2] = z;
+                was[n++] = rock ? Stuffs.CONCRETE : Stuffs.SOIL;
+                t.set(x, y, z, Stuff.AIR);
+            }
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 2);
+            c.resume(at, was);
+            run(c);
+            if (rock) assertTrue(c.count > 5000, c.count + " blocks of the rock came down");
+            else assertEquals(0, c.count, "blocks of the island fell");
+            c.free();
+        }
     }
 
     /** A second charge on the top of a rock that has just lost its foot does not make it an island. */
@@ -230,6 +237,42 @@ class StandsTest {
         c.free();
     }
 
+    /** A building that has lost too much of its foot comes down after a crash too: what is left is measured by how it stood before, not by how the crash left it. */
+    @Test
+    void aHalfFelledBuildingGoesOnFalling() {
+        Town t = new Town().box(0, 0, 0, 20, 30, 20, Stuffs.BRICK);
+        for (int y = 0; y < 30; y += 5) t.box(1, y, 1, 19, y + 3, 19, Stuff.AIR);
+        int[] holes = new int[3 * 2000];
+        Stuff[] was = new Stuff[2000];
+        int n = 0;
+        // three corners of the foot are gone, and the walls between them
+        for (int x = 0; x <= 20; x++) for (int z = 0; z <= 20; z++) for (int y = 0; y < 3; y++) if (t.at(x, y, z).solid() && (x > 2 || z > 2)) {
+            holes[n * 3] = x;
+            holes[n * 3 + 1] = y;
+            holes[n * 3 + 2] = z;
+            was[n++] = t.at(x, y, z);
+        }
+        int alone = 0;
+        for (boolean crash : new boolean[]{false, true}) {
+            Town w = new Town().box(0, 0, 0, 20, 30, 20, Stuffs.BRICK);
+            for (int y = 0; y < 30; y += 5) w.box(1, y, 1, 19, y + 3, 19, Stuff.AIR);
+            if (crash) for (int i = 0; i < n; i++) w.set(holes[i * 3], holes[i * 3 + 1], holes[i * 3 + 2], Stuff.AIR);
+            Collapse c = new Collapse(w, 0, 0, 0, 48, 3000, 1);
+            if (crash) c.resume(java.util.Arrays.copyOf(holes, n * 3), java.util.Arrays.copyOf(was, n));
+            else {
+                c.open();
+                for (int i = 0; i < n; i++) c.remove(holes[i * 3], holes[i * 3 + 1], holes[i * 3 + 2], 0, 0, 0, true);
+                c.close();
+            }
+            run(c);
+            int fell = crash ? c.count : c.count - n;
+            if (crash) assertTrue(fell > 1000 && Math.abs(fell - alone) < alone / 5, fell + " blocks come down after a crash, " + alone + " without one");
+            alone = fell;
+            assertEquals(0, hangs(c::at, 50, 40), "in the air");
+            c.free();
+        }
+    }
+
     /** Chains go with what they hang on: in the hall that falls, down to its ground, beside a wall, and under the far end of a deck that only the question at the end finds; one that hung on nothing hangs on. */
     @Test
     void chainsGoWithWhatTheyHangOn() {
@@ -285,17 +328,26 @@ class StandsTest {
         c.taken();
     }
 
-    /** A server that went down before the rest of a house had lost its hold finds it hanging, and the holes beside it say that it did not hang before. */
+    /** A server that went down before the rest of a house had lost its hold finds it hanging, and what stood in the holes beside it says that it did not hang before. */
     @Test
     void aFallCutShortGoesOn() {
         Town t = new Town().box(0, 10, 0, 13, 30, 13, Stuffs.BRICK).box(20, 10, 0, 28, 10, 8, Stuffs.BRICK).box(-20, 10, 0, -8, 16, 12, Stuffs.SOIL);
         Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
-        // the island is known to have hung: the fall had a hole in it
-        c.resume(new int[]{3, 9, 3, 13, 9, 13, -8, 9, 5}, (x, y, z) -> x == -14 && y == 13 && z == 6);
-        assertTrue(c.active());
+        int[] at = new int[10 * 3 + 3];
+        Stuff[] was = new Stuff[11];
+        for (int y = 0; y < 10; y++) {
+            at[y * 3] = at[y * 3 + 2] = 3;
+            at[y * 3 + 1] = y;
+            was[y] = Stuffs.BRICK;
+        }
+        at[30] = -7;
+        at[31] = 12;
+        at[32] = 5;
+        was[10] = Stuffs.SOIL;
+        c.resume(at, was);
         run(c);
         assertTrue(c.count >= 21 * 14 * 14, c.count + " of the house came down");
-        assertTrue(c.at(24, 10, 4).solid() && c.at(-14, 13, 6).solid(), "a floor beside no hole, an island");
+        assertTrue(c.at(24, 10, 4).solid() && c.at(-14, 13, 6).solid(), "a floor beside no hole, an island with one");
         c.free();
     }
 }

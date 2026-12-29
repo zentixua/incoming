@@ -1,6 +1,5 @@
 package ua.zentix.destruction.game;
 
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -82,20 +81,14 @@ public final class Falls {
 
     /** Chunks read with blocks that an earlier run left in the air. */
     private final List<Left> left = new ArrayList<>();
-    /** What hung in the air before falls that an earlier run did not end. */
-    private final Map<ServerLevel, LongOpenHashSet> hung = new HashMap<>();
 
     /** A chunk has been read. */
     public void read(ServerLevel level, LevelChunk c) {
-        if (!Aloft.waits(c, run)) return;
-        // for all chunks of the place, whichever is asked first
-        for (long at : Aloft.hung(c)) hung.computeIfAbsent(level, k -> new LongOpenHashSet()).add(at);
-        left.add(new Left(level, c));
+        if (Aloft.waits(c, run)) left.add(new Left(level, c));
     }
 
     public void forget(ServerLevel level) {
         leavings.remove(level);
-        hung.remove(level);
         left.removeIf(l -> l.level == level);
     }
 
@@ -118,8 +111,18 @@ public final class Falls {
             if ((l.level.getServer().getTickCount() + i) % EVERY != 0 || !seen(l.level, p)) continue;
             left.remove(i);
             Cause on = Cause.of(Base.id("fall"), null, null, Aloft.rules(l.chunk));
-            int[] holes = Aloft.cut(l.chunk);
-            if (holes.length > 0) at(l.level, new BlockPos(holes[0], holes[1], holes[2]), on).resume(holes, new LongOpenHashSet(hung.getOrDefault(l.level, new LongOpenHashSet())));
+            var holes = Aloft.cut(l.chunk);
+            if (holes.isEmpty()) return;
+            Wreck w = at(l.level, p.getMiddleBlockPosition(BlockPos.getY(holes.keySet().iterator().nextLong())), on);
+            // those it sees with the building round them go on with it: a building is judged by all it has lost. The rest have a fall of their own
+            for (int k = left.size() - 1; k >= 0; k--) {
+                Left m = left.get(k);
+                ChunkPos q = m.chunk.getPos();
+                if (m.level != l.level || !w.sees(q) || Aloft.flies(m.chunk) || !Aloft.rules(m.chunk).equals(on.may()) || l.level.getChunkSource().getChunkNow(q.x, q.z) != m.chunk || !seen(l.level, q)) continue;
+                left.remove(k);
+                holes.putAll(Aloft.cut(m.chunk));
+            }
+            w.resume(holes);
             return;
         }
     }
