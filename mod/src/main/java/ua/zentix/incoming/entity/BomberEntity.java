@@ -104,11 +104,12 @@ public class BomberEntity extends StrikeProjectile {
     /**
      * Past its in-world egress the departing B-2 stays off-world: crossing another player's ticking chunks it would
      * re-enter, park again on its next tick ({@link #departed}) and respawn on clients every tick, flickering over
-     * that player's area. Off-world, players see and hear it as a far flight ({@code FarFlights}).
+     * that player's area. Off-world, players see and hear it as a far flight ({@code FarFlights}). For the first ticks after a drop
+     * off-world it stays there with its bomb ({@link Release#TOGETHER}).
      */
     @Override
     public boolean canMaterialize(ServerLevel level) {
-        return !departed() && super.canMaterialize(level);
+        return !departed() && !(released && phaseAge() < Release.TOGETHER) && super.canMaterialize(level);
     }
 
     /** Released (or recalled) and past the in-world egress: the B-2 only leaves now, off-world. */

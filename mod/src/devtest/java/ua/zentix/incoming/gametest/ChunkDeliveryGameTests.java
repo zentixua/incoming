@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
+import ua.zentix.incoming.compat.FarPicture;
 import ua.zentix.incoming.work.ChunkDelivery;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
@@ -287,16 +288,30 @@ public final class ChunkDeliveryGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line", skyAccess = true, manualOnly = true)
     public static void aFullLineGetsItsChunksLater(GameTestHelper h) {
-        fullLine(h, false);
+        fullLine(h, Leaves.NOT);
     }
 
     /** Who leaves while chunks are owed to them gets those into their far picture: it passed them over while they held them, and would show whole houses for good. */
     @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line_left", skyAccess = true, manualOnly = true)
     public static void chunksLeftBehindInDebtGoToTheFarPicture(GameTestHelper h) {
-        fullLine(h, true);
+        fullLine(h, Leaves.ON_FOOT);
     }
 
-    private static void fullLine(GameTestHelper h, boolean leaves) {
+    /** The same for who left the server with the debt and logs in again elsewhere: their Voxy has kept the houses whole, and is known to the server some ticks after the login. */
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line_login", skyAccess = true, manualOnly = true)
+    public static void chunksOwedAtLogoutGoToTheFarPictureAfterLogin(GameTestHelper h) {
+        fullLine(h, Leaves.LOGIN);
+    }
+
+    /** And for who comes back from another world by a respawn, asked for between two ticks, to another place than the ruins. */
+    @GameTest(template = "range", timeoutTicks = 300, batch = "nuke_delivery_line_respawn", skyAccess = true, manualOnly = true)
+    public static void chunksOwedGoToTheFarPictureAfterARespawnFromAnotherWorld(GameTestHelper h) {
+        fullLine(h, Leaves.RESPAWN);
+    }
+
+    private enum Leaves { NOT, ON_FOOT, LOGIN, RESPAWN }
+
+    private static void fullLine(GameTestHelper h, Leaves leaves) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = h.getLevel();
         List<LevelChunk> chunks = new ArrayList<>();
@@ -336,7 +351,17 @@ public final class ChunkDeliveryGameTests {
             fast.applied = level.getGameTime();
         });
         java.util.Set<ChunkPos> far = new java.util.HashSet<>();
-        if (leaves) {
+        var server = level.getServer();
+        UUID id = slow.player.getUUID();
+        var elsewhere = net.minecraft.server.level.ChunkTrackingView.of(new ChunkPos(chunks.get(0).getPos().x + 100, 0), 8);
+        BlockPos beside = chunks.get(0).getPos().getMiddleBlockPosition(y);
+        // in the list of its world, as a real player: Voxy's chunks go to those there
+        List<net.minecraft.server.level.ServerPlayer> here = new ArrayList<>();
+        StrikeGameTests.afterTest(h, () -> {
+            here.forEach(level.players()::remove);
+            FarPicture.forget(server, id);
+        });
+        if (leaves == Leaves.ON_FOOT) {
             ua.zentix.incoming.compat.DhUpdates.testSink(level, (world, copy) -> far.add(copy.getPos()));
             StrikeGameTests.afterTest(h, () -> ua.zentix.incoming.compat.DhUpdates.testSink(level, null));
         }
@@ -346,10 +371,43 @@ public final class ChunkDeliveryGameTests {
             held[0] = chunks.stream().mapToInt(c -> count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class)).sum();
             h.assertTrue(held[0] == 1, "went into a full line: " + held[0] + " chunks");
             h.assertTrue(marks.size() == 1 && ua.zentix.incoming.net.ChunkLine.owes(channel), "marks " + marks);
-            if (leaves) {
-                far.clear();
-                slow.player.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(new ChunkPos(chunks.get(0).getPos().x + 100, 0), 8));
-                return;
+            switch (leaves) {
+                case ON_FOOT -> {
+                    far.clear();
+                    slow.player.setChunkTrackingView(elsewhere);
+                    return;
+                }
+                case LOGIN -> {
+                    byId.remove(id);
+                    h.runAfterDelay(5, () -> {
+                        FakePlayer again = new FakePlayer(level, slow.player.getGameProfile());
+                        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+                        EmbeddedChannel wire = new EmbeddedChannel(connection);
+                        StrikeGameTests.afterTest(h, wire::finishAndReleaseAll);
+                        again.connection = new Recorder(again, connection);
+                        again.setPos(beside.getCenter());
+                        again.setChunkTrackingView(elsewhere);
+                        byId.put(id, again);
+                        level.players().add(again);
+                        here.add(again);
+                        h.runAfterDelay(10, () -> FarPicture.has(again));
+                    });
+                    return;
+                }
+                case RESPAWN -> {
+                    slow.player.setServerLevel(server.getLevel(net.minecraft.world.level.Level.NETHER));
+                    FarPicture.has(slow.player);
+                    h.runAfterDelay(5, () -> betweenTicks(() -> {
+                        slow.player.setServerLevel(level);
+                        slow.player.setPos(beside.getCenter());
+                        slow.player.setChunkTrackingView(elsewhere);
+                        level.players().add(slow.player);
+                        here.add(slow.player);
+                        net.neoforged.neoforge.event.EventHooks.firePlayerRespawnEvent(slow.player, false);
+                    }));
+                    return;
+                }
+                case NOT -> { }
             }
             // meanwhile the world goes on
             for (LevelChunk c : chunks) level.setBlock(c.getPos().getBlockAt(8, y, 8), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
@@ -364,7 +422,11 @@ public final class ChunkDeliveryGameTests {
         });
         h.succeedWhen(() -> {
             h.assertTrue(held[0] > 0, "not yet");
-            if (leaves) {
+            if (leaves == Leaves.LOGIN || leaves == Leaves.RESPAWN) {
+                for (LevelChunk c : chunks) h.assertTrue(count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1 || FarPicture.got(server, id, c.getPos().toLong()), "whole in the far picture for good: " + c.getPos());
+                return;
+            }
+            if (leaves == Leaves.ON_FOOT) {
                 for (LevelChunk c : chunks) h.assertTrue(count(slow.got(c.getPos()), ClientboundLevelChunkWithLightPacket.class) == 1 || far.contains(c.getPos()), "neither sent nor marked: " + c.getPos());
                 h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
                 return;
@@ -379,6 +441,19 @@ public final class ChunkDeliveryGameTests {
             }
             h.assertFalse(ua.zentix.incoming.net.ChunkLine.owes(channel), "far chunks still wait");
         });
+    }
+
+    /** After the end of this tick, before the next one: where a client's packets are handled. */
+    private static void betweenTicks(Runnable r) {
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        java.util.function.Consumer<net.neoforged.neoforge.event.tick.ServerTickEvent.Post> once = new java.util.function.Consumer<>() {
+            @Override
+            public void accept(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
+                bus.unregister(this);
+                r.run();
+            }
+        };
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, once);
     }
 
     private enum Pace { BUDGET, LIMIT, LATE }

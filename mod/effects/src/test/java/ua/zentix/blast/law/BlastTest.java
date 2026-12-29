@@ -402,6 +402,17 @@ class BlastTest {
         }
     }
 
+    /** Through a roof of thin blocks the hole goes further than the charge digs in soil, and what stays of the charge goes after it into the room. */
+    @Test
+    void aChargeInAThickRoofGoesIntoTheRoomItOpens() {
+        for (int thick : new int[]{4, 7}) {
+            Yard t = new Yard().box(-20, -20, -20, 20, -1, 20, Stuffs.CONCRETE).box(-3, -thick - 4, -3, 3, -thick - 1, 3, Stuff.AIR);
+            Blast b = new Blast();
+            b.run(t, .5, .05, .5, 50, 0, -1, 0, 1, Blast.CRATER);
+            assertTrue(b.inside != null, thick + " blocks of concrete are open, and nothing goes into the room");
+        }
+    }
+
     /** A bomb in rock goes into the bunker it breaks through to, whole walls in it included, and into none further off. */
     @Test
     void bombGoesIntoABunkerNearIt() {
