@@ -24,6 +24,13 @@ public final class FlashLaw {
 
     // ---------------------------------------------------------------- whose the track is
 
+    /** The flash the eyes are at, of {@code all}, the oldest first: of the event that goes on now ({@link #scene}) the strongest, if no wave is waited for the strongest of all. Null: none. */
+    public static Seen lead(List<Seen> all) {
+        Seen now = scene(all), best = null;
+        for (Seen s : all) if ((now == null || !s.met && Math.abs(s.age - now.age) <= SceneClock.ONE) && (best == null || s.felt > best.felt)) best = s;
+        return best;
+    }
+
     /** One flash whose wave may still come: its detonation, s since it, the light that met the eye. */
     public record Seen(int id, double age, double felt, boolean met) {}
 
@@ -120,9 +127,9 @@ public final class FlashLaw {
 
     // ---------------------------------------------------------------- the blow at the flash
 
-    /** Strength of a flash's blow, 0..1. {@code power}: of the scene; {@code felt}: of this flash's own light; {@code alone}: no flash's scene goes on already. */
-    public static double blow(double power, double felt, boolean alone) {
-        return alone ? power : SceneClock.EXPECTED * smooth(SceneClock.FELT, SceneClock.WHOLE, felt);
+    /** Strength of a flash's blow, 0..1. {@code ears}: of the scene; {@code light}: this flash's own, as it struck them; {@code gap}: s since the flash whose scene goes on already, infinite: none. */
+    public static double blow(double ears, double light, double gap) {
+        return Double.isInfinite(gap) ? ears : SceneClock.fresh(gap) * SceneClock.felt(light);
     }
 
     /**

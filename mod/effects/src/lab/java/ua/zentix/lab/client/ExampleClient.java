@@ -68,7 +68,7 @@ public final class ExampleClient {
     private static void smoke(Running.Shown<Example.Smoulder> b, double seconds) {
         double joules = b.state().watts() * seconds;
         Scene.add(ua.zentix.matter.source.Cause.FIRE, MatterSource.of(Emitter.steady(Amounts.heat(joules * .7).plus(Amounts.matter(0, joules / 15e6 * .02 * 4500, 0, 0)), 0, seconds,
-                Shape.disc(0, 0, 0, 1, .8), Dust.GREY, .5, b.id())), b.at(), b.at().y, b.id());
+                Shape.disc(0, 0, 0, 1, .8), Dust.GREY, .5, b.id())), b.at(), b.at().y, b.id()).piece();
     }
 
     /** A stand-in for a flame: two crossed blades over each fire, to see its place in the frame. */
