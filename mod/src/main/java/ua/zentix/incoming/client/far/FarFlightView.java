@@ -415,6 +415,12 @@ public final class FarFlightView {
         return body * smooth((cells - FEW) / (MANY - FEW));
     }
 
+    /**
+     * How torn the smoke left to the tube is where the volume has the share {@code engine} of it: the two are one trail, and what is thinned for the other goes in
+     * lumps with gaps between them, not as a smooth body that ends beside a torn one.
+     */
+    static double handed(double engine) { return smooth(engine / .6); }
+
     static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
 
     private static double smooth(double x) { x = Math.clamp(x, 0, 1); return x * x * (3 - 2 * x); }
@@ -738,9 +744,9 @@ public final class FarFlightView {
                             POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
                     if (SmokeTubes.on) {
-                        node(HEAD + j, ci, NOZZLE[0], NOZZLE[1], NOZZLE[2], 0);
+                        node(HEAD + j, POINTS.engine[ci], NOZZLE[0], NOZZLE[1], NOZZLE[2], 0);
                         EOWNER[HEAD + j] = f.owner;
-                        if (DRAWN[ANCHOR[ci]] == frame) tube(out, ANCHOR[ci], HEAD + j);
+                        if (DRAWN[ANCHOR[ci]] == frame) tube(out.quads(), NODES[ANCHOR[ci]], NODES[HEAD + j], ANCHOR[ci]);
                     } else if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
                 }
             }
@@ -865,14 +871,14 @@ public final class FarFlightView {
             END[i].atY = trail.atY[i];
             END[i].atZ = trail.atZ[i];
             EOWNER[i] = trail.owner[i];
-            if (tubes) node(i, i, trail.x[i], trail.y[i], trail.z[i], age);
+            if (tubes) node(i, trail.engine[i], trail.x[i], trail.y[i], trail.z[i], age);
             points++;
             long p = trail.prev[i];
             int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
                 if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || tubes || wide(END[ANCHOR[pi]], END[i]))) {
                     if (tubes) {
-                        extend(out, ANCHOR[pi], i);
+                        extend(ANCHOR[pi], i);
                         ANCHOR[i] = i;
                         continue;
                     }
@@ -1159,8 +1165,8 @@ public final class FarFlightView {
 
     private static final SmokeTubes.Node[] NODES = new SmokeTubes.Node[ENDS];
 
-    /** End {@code slot} as a tube's ({@link SmokeTubes}), its matter born at (x, y, z), {@code ticks} old. */
-    private static void node(int slot, int point, double x, double y, double z, double ticks) {
+    /** End {@code slot} as a tube's ({@link SmokeTubes}), its matter born at (x, y, z), {@code ticks} old; {@code engine}: the volume's share of the trail there. */
+    private static void node(int slot, double engine, double x, double y, double z, double ticks) {
         SmokeTubes.Node n = NODES[slot];
         if (n == null) NODES[slot] = n = new SmokeTubes.Node();
         FarSprites.End e = END[slot];
@@ -1172,7 +1178,7 @@ public final class FarFlightView {
         n.bornZ = z;
         n.sigma = e.sigma;
         n.extinction = e.tau * Math.sqrt(2 * Math.PI) * e.sigma;
-        n.torn = e.sparse;
+        n.torn = Math.max(e.sparse, handed(engine));
         n.age = ticks / 20;
         n.light = e.light;
         // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them
@@ -1186,6 +1192,10 @@ public final class FarFlightView {
     private static final int[] RUN = new int[ENDS], RUN_PREV = new int[ENDS], RUN_AT = new int[ENDS];
     private static int[] runEnds = new int[64];
     private static int openRuns;
+    /** The frame's runs, from and to, and at each node where the run into it starts and the one out of it ends (−1: none). */
+    private static int[] laidA = new int[64], laidB = new int[64];
+    private static int laidRuns;
+    private static final int[] INTO = new int[ENDS], OUT_OF = new int[ENDS];
     /** False: every node starts a piece of its own (the check that runs look the same). */
     static boolean runs = true;
 
@@ -1193,12 +1203,12 @@ public final class FarFlightView {
      * The trail goes on from node a to node b. Pieces overlap by the width of their smoke, so the longer they are the less of the screen is drawn twice: a
      * piece takes in the next one while the nodes between lie on it to a share of the trail's width that no eye tells ({@link #straight}).
      */
-    private static void extend(SmokeRibbons.Out out, int a, int b) {
+    private static void extend(int a, int b) {
         boolean open = RUN_AT[a] == frame;
         if (open && runs && straight(a, b)) {
             RUN[b] = RUN[a];
         } else {
-            if (open) tube(out, RUN[a], a);
+            if (open) lay(RUN[a], a);
             RUN[b] = a;
         }
         RUN_AT[a] = 0;
@@ -1208,15 +1218,94 @@ public final class FarFlightView {
         runEnds[openRuns++] = b;
     }
 
-    /** The runs nothing goes on from. */
+    private static void lay(int a, int b) {
+        if (laidRuns == laidA.length) {
+            laidA = Arrays.copyOf(laidA, 2 * laidRuns);
+            laidB = Arrays.copyOf(laidB, 2 * laidRuns);
+        }
+        laidA[laidRuns] = a;
+        laidB[laidRuns++] = b;
+    }
+
+    /** The runs nothing goes on from, then all of them into the frame, each knowing its neighbours. */
     private static void finishRuns(SmokeRibbons.Out out) {
         for (int k = 0; k < openRuns; k++) {
             int b = runEnds[k];
             if (RUN_AT[b] != frame) continue;
             RUN_AT[b] = 0;
-            tube(out, RUN[b], b);
+            lay(RUN[b], b);
         }
         openRuns = 0;
+        for (int k = 0; k < laidRuns; k++) INTO[laidA[k]] = OUT_OF[laidB[k]] = -1;
+        for (int k = 0; k < laidRuns; k++) {
+            INTO[laidB[k]] = laidA[k];
+            OUT_OF[laidA[k]] = laidB[k];
+        }
+        for (int k = 0; k < laidRuns; k++) curve(out.quads(), laidA[k], laidB[k]);
+        laidRuns = 0;
+    }
+
+    /**
+     * Turn at a node past which its runs are laid along a curve, rad. The smoke rounds a corner by its own width: two runs that meet at this angle draw a bend with
+     * a radius of three widths of the trail, sharper ones a corner. And no piece of a curve is shorter than this many sigmas: it would only lie over its neighbours.
+     */
+    static final double CORNER = Math.toRadians(20);
+    private static final double CURVE_PIECE = 1.5;
+    private static final int CURVE_MOST = 8;
+    private static final double[] WAY_A = new double[3], WAY_B = new double[3];
+    private static final SmokeTubes.Node CURVE_A = new SmokeTubes.Node(), CURVE_B = new SmokeTubes.Node();
+
+    /**
+     * The run a–b into the frame. Where the trail turns at its ends it follows a curve that leaves each node the way the next run arrives there (Hermite, the
+     * tangent through the neighbours): straight runs that meet at an angle showed a far column as a zigzag.
+     */
+    private static void curve(SmokeTubes.Out out, int a, int b) {
+        SmokeTubes.Node p = NODES[a], q = NODES[b];
+        double x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, l = Math.sqrt(x * x + y * y + z * z), turn = 2 * Math.max(way(INTO[a], a, b, l, WAY_A), way(a, b, OUT_OF[b], l, WAY_B));
+        // a turn too small for the screen has no corner
+        int n = turn > CORNER && l > 2 * seen.pixel() * Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
+                ? (int) Math.clamp(Math.min(Math.ceil(2 * turn / CORNER), l / (CURVE_PIECE * Math.max(p.sigma, q.sigma))), 1, CURVE_MOST) : 1;
+        if (n == 1) {
+            tube(out, p, q, a);
+            return;
+        }
+        SmokeTubes.Node from = CURVE_A.copy(p), to = CURVE_B;
+        for (int k = 1; k <= n; k++) {
+            double t = (double) k / n, u = 1 - t, h1 = u * u * (1 + 2 * t), h2 = t * t * (3 - 2 * t), h3 = t * u * u, h4 = -t * t * u;
+            to.between(p, q, t);
+            to.x = h1 * p.x + h2 * q.x + h3 * WAY_A[0] + h4 * WAY_B[0];
+            to.y = h1 * p.y + h2 * q.y + h3 * WAY_A[1] + h4 * WAY_B[1];
+            to.z = h1 * p.z + h2 * q.z + h3 * WAY_A[2] + h4 * WAY_B[2];
+            tube(out, from, to, a);
+            from.copy(to);
+        }
+    }
+
+    /**
+     * The trail's way at the middle one of three nodes in a row, l long, into {@code out}: half between the runs that meet there (−1: no run there, the way of the one
+     * there is). Returns how far it is from the run's own, as it is or as the eye sees it, whichever is more. A hairpin has no way: its runs stay straight.
+     */
+    private static double way(int before, int at, int after, double l, double[] out) {
+        SmokeTubes.Node m = NODES[at], b = before < 0 ? m : NODES[before], c = after < 0 ? m : NODES[after];
+        double ix = m.x - b.x, iy = m.y - b.y, iz = m.z - b.z, ox = c.x - m.x, oy = c.y - m.y, oz = c.z - m.z, i = Math.sqrt(ix * ix + iy * iy + iz * iz), o = Math.sqrt(ox * ox + oy * oy + oz * oz);
+        if (!(i > 0) || !(o > 0) || ix * ox + iy * oy + iz * oz < -.5 * i * o) {
+            // the run's own way
+            boolean in = !(o > 0) || i > 0 && Math.abs(i - l) < Math.abs(o - l);
+            double k = l / Math.max(in ? i : o, 1e-9);
+            out[0] = k * (in ? ix : ox); out[1] = k * (in ? iy : oy); out[2] = k * (in ? iz : oz);
+            return 0;
+        }
+        double x = ix / i + ox / o, y = iy / i + oy / o, z = iz / i + oz / o, w = l / Math.sqrt(x * x + y * y + z * z);
+        out[0] = w * x; out[1] = w * y; out[2] = w * z;
+        double turn = Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (i * o), -1, 1));
+        // the same across the ray to the node
+        double d2 = m.x * m.x + m.y * m.y + m.z * m.z, ir = (ix * m.x + iy * m.y + iz * m.z) / d2, or = (ox * m.x + oy * m.y + oz * m.z) / d2;
+        ix -= ir * m.x; iy -= ir * m.y; iz -= ir * m.z;
+        ox -= or * m.x; oy -= or * m.y; oz -= or * m.z;
+        double si = Math.sqrt(ix * ix + iy * iy + iz * iz), so = Math.sqrt(ox * ox + oy * oy + oz * oz);
+        // runs along the ray itself lie in one round spot
+        if (si > .2 * i && so > .2 * o) turn = Math.max(turn, Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (si * so), -1, 1)));
+        return .5 * turn;
     }
 
     /** Whether the nodes from the start of a's run to a lie on the line from there to b: their place, width and matter. */
@@ -1244,8 +1333,8 @@ public final class FarFlightView {
     private static final double RUN_OFF = .2, RUN_WIDER = .08, RUN_DENSER = .15;
     private static final int RUN_MOST = 12;
 
-    private static void tube(SmokeRibbons.Out out, int a, int b) {
-        SmokeTubes.piece(seen, out.quads(), NODES[a], NODES[b], SmokeRibbons.noiseSeed(EOWNER[a]));
+    private static void tube(SmokeTubes.Out out, SmokeTubes.Node p, SmokeTubes.Node q, int a) {
+        SmokeTubes.piece(seen, out, p, q, SmokeRibbons.noiseSeed(EOWNER[a]));
     }
 
     /** End slot's colour per opacity and the air's share to the eye ({@link #end}), once a piece that may draw takes it. */

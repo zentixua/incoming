@@ -516,7 +516,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         vec3 c = (x - axis * run) / sigma;
         float out2 = dot(c, c), beyond = (run - len * q) / sigma, centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
         vec3 noise = vec3(0.0);
-        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.14 * slant * width, tubeLook.z, TubeSun);
+        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width, tubeLook.z, TubeSun);
         float detail = noise.z * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * detail;
         float part = tubeEvened(depth / float(nodes), tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
