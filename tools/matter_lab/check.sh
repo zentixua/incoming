@@ -30,6 +30,6 @@ lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 
 lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink
 lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
-lab town town                             # a burning town in cells as coarse as a crowded sky has them (tight=64): no part of the smoke goes at once (21 levels when lumps turned at one pace)
-uv run jumps.py patch=10 "$out/town" || { echo "FAILED: jumps of the town"; failed=1; }
+lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
+uv run jumps.py patch=.25 "$out/town" || { echo "FAILED: jumps of the town"; failed=1; }
 exit $failed

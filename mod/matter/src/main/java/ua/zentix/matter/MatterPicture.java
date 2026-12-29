@@ -337,14 +337,28 @@ public final class MatterPicture {
 
     /**
      * So many times longer both pairs live where cells are seen under {@code angle}. A lump turns within a seventh of a turn, and it is six cells wide: where bricks had run short and cells were tens of metres wide the whole
-     * view was one lump, and a cloud lost a part of itself within .2 s, every second and a half. An eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov, as in {@code coords.csh}), so the flow leaves the lumps of such cells whole for as long.
+     * view was one lump, and a cloud lost a part of itself within .2 s, every second and a half. An eddy of twice the size turns 2^(2/3) times slower and lives as much longer (Kolmogorov, as in {@code coords.csh}), so the flow leaves the lumps of such cells whole for as long. The pair that stands in has as wide lumps, and would bring the beat back.
      */
     static double calmer(double angle) { return Math.max(Math.pow(angle / SMALL, 2 / 3.), 1); }
+
+    /**
+     * The angle, rad, under which the cells that hold matter are seen in the mean, each brick by its share of the view. No more than {@code asked}, for beside the eye the finest cells are wide too; often less where bricks are short: far matter has the widest cells there are, and
+     * a great cloud keeps finer ones for its stem and cap ({@link MatterEngine#thin}), whose lumps would be drawn out by a longer life.
+     */
+    static double seen(Brick[] bricks, double asked, float eyeX, float eyeY, float eyeZ) {
+        double sum = 0, all = 0; if (asked <= SMALL) return asked;
+        for (Brick b : bricks) {
+            if (b == null || b.empty || b.kids > 0) continue; double cell = MatterGrid.ACROSS[b.level], s = 16 * cell, t = 16 * MatterGrid.UP[b.level], x = (b.x + .5) * s - eyeX, y = (b.y + .5) * t - eyeY, z = (b.z + .5) * s - eyeZ;
+            double far = Math.max(Math.sqrt(x * x + y * y + z * z), s / 2), part = s * t / (far * far), dx = Math.max(Math.abs(x) - s / 2, 0), dy = Math.max(Math.abs(y) - t / 2, 0), dz = Math.max(Math.abs(z) - s / 2, 0);
+            sum += part * Math.min(cell / Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz), 1e-3), asked); all += part;      // from its nearest place, as its level was asked for
+        }
+        return all > 0 ? sum / all : asked;
+    }
 
     /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
     void carry(float dt, float whole, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("GREAT", e.great() ? 1 : 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
-        int[] first = new int[2], piece = new int[2]; double calmer = calmer((double) e.law.angle * e.tight());
+        int[] first = new int[2], piece = new int[2]; double calmer = calmer(seen(e.grid.at, (double) e.law.angle * e.tight(), e.eyeX, e.eyeY, e.eyeZ)); coords.f("LEAD", (float) (.5 * LONG * calmer));
         for (int i = 0; i < 2; i++) {
             Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
             if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }

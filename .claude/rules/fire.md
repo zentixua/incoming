@@ -58,7 +58,7 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   with the later extensions switched off (`MESA_EXTENSION_OVERRIDE`), `tools/sandbox.sh start`.
 - What water ends looks wet (`Looks.wet`), so the client gives steam and a hiss only there (`Seen.quenched`): a flame that burns out leaves none.
 - `Hearths` joins burning blocks into sources of smoke, light, embers (`Ember`, a particle of ours without a registry entry) and sound; in a town they grow until 48 are enough.
-  A piece of smoke is told of `MatterSource.AHEAD` before it begins, as every source that goes on in pieces: the solver runs ahead of the clock, and only in a live game (the lab waits for each step).
+  A piece of smoke is told of `MatterSource.AHEAD` before it begins: the solver runs ahead of the clock, and only in a live game (the lab waits for each step). Told of late, the fire gives nothing for a step, then twice as much.
   On blocks a source shines from each side its flames are on, in the air there and with its whole strength (the game takes the strongest light, not the sum): a lamp in the middle of a wall
   lights neither the room nor the yard. In smoke it is one light, for smoke takes 64 in all. The game's light loses one a block,
   and a lamp stands halfway up its wall: grass at the foot of a tall house on fire is dimmer than beside glowstone. That is the game's limit, not a fault of the lamps.

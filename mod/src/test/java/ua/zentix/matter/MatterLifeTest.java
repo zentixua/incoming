@@ -31,6 +31,18 @@ class MatterLifeTest {
         for (double a = .001; a < 1; a *= 1.02) { double one = MatterPicture.calmer(a), next = MatterPicture.calmer(1.02 * a); assertTrue(next >= one && next < 1.02 * one, "at " + a); }
     }
 
+    private static Brick brick(int level, int x) { Brick b = new Brick(x, level, x, 0, 0, 1); b.empty = false; return b; }
+
+    /** It goes by the cells there are: smoke a kilometre off, or a stem that keeps its fine cells while all else is short, is not held for the asked ones. */
+    @Test
+    void thePaceGoesByTheCellsSeen() {
+        double asked = 64 * MatterSettings.MEDIUM.angle();
+        assertEquals(asked, MatterPicture.seen(new Brick[]{brick(7, 0), null}, asked, 512, 128, 512), 1e-6, "around the eye");
+        assertTrue(MatterPicture.seen(new Brick[]{brick(7, 5)}, asked, 0, 0, 0) < .02, "far off"); assertTrue(MatterPicture.seen(new Brick[]{brick(2, 12)}, asked, 0, 0, 0) < .01, "fine cells");
+        Brick clear = brick(7, 0); clear.empty = true; assertTrue(MatterPicture.seen(new Brick[]{clear, brick(2, 12)}, asked, 0, 0, 0) < .01, "clear air has no lumps");
+        assertEquals(.011, MatterPicture.seen(new Brick[]{brick(7, 0)}, .011, 0, 0, 0), 1e-9, "enough bricks: as ever");
+    }
+
     private static double part(double x) { return Math.clamp(x, 0, 1); }
 
     /** Frames at 60 a second see each solution {@code late} steps after its time, as the game shows it. The most of a turn one frame made; {@code life} by the time. */

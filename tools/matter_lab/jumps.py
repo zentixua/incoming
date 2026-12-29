@@ -8,7 +8,8 @@ goes from frame to frame, a share of its mean; .03 in smoke whose pattern keeps 
 
 uv run tools/matter_lab/jumps.py DIR...   frames f000.png on; the peak and the frames over 1.35.
 hold=.115   first: fails when a film is less even than that, or a frame is over 1.35; the first four frames, before the picture has a past, are left out.
-patch=10    first: fails instead when the mean of some patch of 24 pixels changes by more levels in ten frames: a part of a slow cloud that goes or comes at once and stays so, which no frame by itself shows. By the scene: a plume's own way moves patches too.
+patch=.25   first: fails instead when more than this share, %, of the picture's patches of 24 pixels changes by over 6 levels in ten frames: parts of a slow cloud that go or come at once and stay so, which no frame by itself shows. By the
+scene: a plume's own way moves patches too.
 """
 import glob
 import sys
@@ -31,11 +32,12 @@ for d in dirs:
     print(f"  there and back: median {np.median(b):.3f} % of the smoke, highest " + ", ".join(f"{b[i]:.2f} at {i + 1}" for i in np.argsort(-b)[:6]))
     n, h, w = f.shape[0], f.shape[1] // 24, f.shape[2] // 24
     m = f[4:, : h * 24, : w * 24].reshape(n - 4, h, 24, w, 24).mean((2, 4))
-    went = np.abs(m[10:] - m[:-10]).max((1, 2)) if n > 14 else np.zeros(1)
-    print(f"  a patch in ten frames: median {np.median(went):.1f} levels, most {went.max():.1f} from {int(went.argmax()) + 4}")
+    went = np.abs(m[10:] - m[:-10]) if n > 14 else np.full((1, 1, 1), np.inf)  # too short to tell: no pass
+    share = (went > 6).mean() * 100
+    print(f"  patches in ten frames: {share:.2f} % by over 6 levels, most {went.max():.1f} from {int(went.max((1, 2)).argmax()) + 4}")
     if patch:
-        bad += went.max() > patch
-        print(f"  {'OK' if went.max() <= patch else 'JUMPS'}: a patch by {went.max():.1f} (up to {patch})")
+        bad += share > patch
+        print(f"  {'OK' if share <= patch else 'JUMPS'}: {share:.2f} % of the patches (up to {patch})")
     if hold:
         q = a[4:]
         even, high = np.abs(np.diff(q)).mean() / q.mean(), r[4:].max()

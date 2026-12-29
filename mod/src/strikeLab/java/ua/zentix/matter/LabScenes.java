@@ -692,7 +692,7 @@ final class LabScenes {
     /**
      * A town that burns under a crowded sky: {@code hearths=} fires, given piece by piece as the game's are, and {@code strikes=} blasts of {@code kg=} among them, one {@code every=} s. {@code coarse=64}: the cells are so many times wider than the setting's, as where bricks run
      * short; {@code coarse=1 slots=128}: they really do. A film from {@code from=} on, 30 frames a second; {@code states=1} keeps the matter there, {@code state=} goes on from it with the same words.
-     * No part of the smoke may go or come at once: {@code tools/matter_lab/jumps.py patch=10}.
+     * No part of the smoke may go or come at once: {@code tools/matter_lab/jumps.py patch=.25}.
      */
     static void town(File out, Map<String, String> set) throws Exception {
         words(set, "slots width coarse from seconds hearths strikes every spread watts eye state states");
