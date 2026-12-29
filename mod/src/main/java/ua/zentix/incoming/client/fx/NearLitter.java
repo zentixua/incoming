@@ -141,6 +141,11 @@ public final class NearLitter {
                 BlastModel.windSpeed(kpa), 0);
     }
 
+    /** Whether a piece is held up by the strong lift of what is torn off crowns: a crown's own, and all that a wind of seconds takes along. */
+    static boolean lofted(boolean crown, boolean carried) {
+        return crown || carried;
+    }
+
     /** The part of the front's dynamic pressure that blows along the ground at {@code body}: all of it where the front stands upright. */
     static double along(Detonation d, Vec3 body) {
         double full = BlastModel.dynamicPressureKpa(d.overpressureKpa(body));
@@ -267,7 +272,7 @@ public final class NearLitter {
                         // in a lasting wind the ground's own eddies would let it touch the turf within a tick and stay there: it is lofted as what is torn off
                         // crowns is, and goes past the player (presentation)
                         if (Fragments.torn(level, c.torn, from0, c.kind, x + (rnd.nextDouble() - 0.5) * STEP, y, z + (rnd.nextDouble() - 0.5) * STEP,
-                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, crown || gust != null)) born++;
+                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, lofted(crown, gust != null))) born++;
                     }
                 }
             }

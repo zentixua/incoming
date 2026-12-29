@@ -506,6 +506,12 @@ class CameraShakeTest {
         CameraShake.reset();
         CameraShake.tremor(35_000, 300, 0, 7);
         assertEquals(CameraShake.GENTLE * offsets(0.5, 0, 0, 0, 0, 1)[0], offsets(0.5, 0, 0, 0, 0, CameraShake.GENTLE)[0], 1e-9);
+        // and a nuclear front among many bombs does not let them shake more there
+        for (int i = 0; i < 6; i++) CameraShake.tremor(60_000, 300, 0, 7);
+        double bombs = offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0];
+        Vec3 body = new Vec3(0, 65.6, 1000);
+        CameraShake.tremor(burst(15), body, burst(15).arrivalTicks(body.distanceTo(BURST)));
+        assertEquals(bombs, offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0], 1e-9);
         CameraShake.reset();
     }
 

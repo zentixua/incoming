@@ -111,9 +111,9 @@ public final class CameraShake {
             return 1 + (HEAVY_WIDE - 1) * heavy;
         }
 
-        /** Widening of the cap this one brings, over 1, at {@code s} seconds. */
-        double opens(double s) {
-            return (wide() - 1) * fade(s) * Math.min(1, s / CAP_OPENS_S);
+        /** Widening of the cap this one brings, over 1, at {@code s} seconds, for a shake setting {@code k}. */
+        double opens(double s, double k) {
+            return (wide() - 1) * fade(s) * Math.min(1, s / CAP_OPENS_S) * spared(k);
         }
 
         /** Whoever turns the shake down is spared a nuclear front's jolt more than in proportion, down to nothing in the gentle style. */
@@ -232,7 +232,7 @@ public final class CameraShake {
             double[] one = r.at(s, k);
             yaw += one[0];
             pitch += one[1];
-            opens = Math.max(opens, r.opens(s));
+            opens = Math.max(opens, r.opens(s, k));
         }
         double most = 1 + opens;
         yaw = Mth.clamp(yaw, -TREMOR_YAW * most, TREMOR_YAW * most);

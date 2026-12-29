@@ -143,6 +143,15 @@ class NearLitterTest {
         double wind = d.blastWind(new net.minecraft.world.phys.Vec3(0, 65.6, 5500)), falls = NearLitter.terminal(Fragments.Kind.LEAF);
         assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_MAX) / 2 < falls, "the ground's eddies: " + wind + " m/s against " + falls);
         assertTrue(wind * (Fragments.LIFT_MIN + Fragments.LIFT_EDGE) / 2 > 2 * falls, "crown pieces' lift");
+        assertTrue(NearLitter.lofted(false, true) && NearLitter.lofted(true, false) && !NearLitter.lofted(false, false));
+    }
+
+    /** Under an airburst the front stands upright far out (Mach stem), where the straight line from the burst still slants: the litter goes by the front. */
+    @Test
+    void airburstFrontBlowsAlongTheGround() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 2064, 0), 64, 100, false, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        assertEquals(1, NearLitter.along(d, new net.minecraft.world.phys.Vec3(0, 65.6, 6000)), 0.01);
+        assertTrue(NearLitter.along(d, new net.minecraft.world.phys.Vec3(0, 65.6, 300)) < 0.2, "below the burst it comes from above");
     }
 
     /** A nuclear front tears grass off round the player by the same law: nothing far away, from about 1 psi more and more, without a step. */
