@@ -1,0 +1,261 @@
+package ua.zentix.incoming.client.nuclear;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.sound.ClientSounds;
+import ua.zentix.incoming.nuclear.model.GroundTremor;
+import ua.zentix.incoming.registry.ModSounds;
+import ua.zentix.scene.sound.AmbientLoop;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * The sound of the ground before a nuclear wave and, in a mine, under it: a dull push, a rumble that grows until the front, panes and dishes of the houses round, the grit of a mine's
+ * ceiling. When and how strongly the ground moves is {@link GroundTremble#now} alone, as the style shows it; how that sounds is {@link TremorLaw}. One rumble, however many
+ * bursts. The body carries it: stopped ears dull it no more than the wave itself; what rattles and patters is heard through the air like everything else.
+ */
+final class TremorSounds {
+    private static final float SLEW = .25f;
+    /** Ticks a clock may stand before the ground falls silent (a held or paused show). */
+    private static final int STILL = 5;
+    /** The body of the rumble is higher than what one hears of its lowest part from everywhere. */
+    private static final double LOW = .74;
+
+    private static final FlashSounds.Loop UNDER = loop(ModSounds.NUKE_TREMBLE_LOW::get, SoundSource.MASTER, 0, true);
+    private static final FlashSounds.Loop[] BODY = {loop(ModSounds.NUKE_TREMBLE::get, SoundSource.MASTER, 0, true), loop(ModSounds.NUKE_TREMBLE::get, SoundSource.MASTER, 1, true)};
+    private static final FlashSounds.Loop[] LOOSE = {loop(ModSounds.NUKE_RATTLE::get, SoundSource.BLOCKS, 0, false), loop(ModSounds.NUKE_RATTLE::get, SoundSource.BLOCKS, 1, false)};
+
+    /** Age of each burst at the last tick, s, by its number. */
+    private static final Map<Integer, Double> AGES = new HashMap<>();
+    private static final RandomSource RANDOM = RandomSource.create();
+    /** Ground speed still ringing, m/s; how loose the ceiling still is, 0..1. */
+    private static double rings, loose;
+    private static int still;
+    private static double clock;
+
+    private TremorSounds() {}
+
+    private static FlashSounds.Loop loop(java.util.function.Supplier<SoundEvent> event, SoundSource source, int side, boolean carried) {
+        return new FlashSounds.Loop(() -> {
+            AmbientLoop l = new AmbientLoop(event.get(), source, 1, ua.zentix.scene.sound.Quarters.seed(2, side), SLEW);
+            if (carried) FlashSounds.whole(l);
+            return l;
+        });
+    }
+
+    static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) return;
+        Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
+        double strong = 0, shaking = 0, panes = 0, low = 1, body = 1, covered = 0, shown = 0, open = -1;
+        boolean mine = false, any = false;
+        AGES.keySet().removeIf(id -> ClientNuclear.detonations().stream().noneMatch(a -> a.d.id() == id));
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
+            GroundTremble.Now now = a.tremble.now();
+            if (now == null) continue;
+            if (open < 0) open = WaveInside.open(ear);
+            any = true;
+            GroundTremor g = now.tremor();
+            double t = now.age(), last = AGES.getOrDefault(a.d.id(), Double.NaN), until = g.frontAt() - t;
+            shown += t;
+            AGES.put(a.d.id(), t);
+            strong = Math.hypot(strong, TremorLaw.heard(g, t, open));
+            shaking = Math.max(shaking, Math.max(now.first(), now.wave()));
+            panes = Math.max(panes, until > 0 ? now.panes() : 0);
+            mine |= now.depth() > 0;
+            low = Math.min(low, TremorLaw.breath(until, open, TremorLaw.BREATH_LOW));
+            body = Math.min(body, TremorLaw.breath(until, open, TremorLaw.BREATH_BODY));
+            if (until <= 0) covered = open;
+            if (TremorLaw.passes(last, t, g.firstAt())) push(ModSounds.NUKE_PUSH.get(), ear, -1, TremorLaw.push(g.firstMps()));
+            if (TremorLaw.passes(last, t, g.frontAt())) push(ModSounds.NUKE_PUSH_OVER.get(), ear, 1, TremorLaw.over(g.frontMps(), open));
+        }
+        if (!any && rings == 0 && loose == 0 && FALLING.isEmpty()) {
+            homes.clear();
+            scanned = 0;
+            clock = 0;
+            silent();
+            return;
+        }
+        still = any && shown == clock ? still + 1 : 0;
+        clock = shown;
+        if (still > STILL) {
+            silent();
+            return;
+        }
+        if (open < 0) open = WaveInside.open(ear);
+        rings = Math.max(strong, TremorLaw.rings(rings, .05, covered));
+        if (rings < 1e-5) rings = 0;
+        double v = TremorLaw.volume(rings, open);
+        UNDER.play(ear, ear.add(0, -10, 0), LOW * v * low, 1, 1);
+        Vec3 left = new Vec3(mc.gameRenderer.getMainCamera().getLeftVector());
+        for (int side = 0; side < 2; side++) BODY[side].play(ear, ear.add(left.scale(side == 0 ? 10 : -10)), v * body, 1, 1);
+        rattle(level, ear, any && !mine ? panes : 0, any && !mine);
+        loose = Math.max(mine ? shaking : 0, loose * Math.exp(-.05 / TremorLaw.LOOSE));
+        if (loose < .004) loose = 0;
+        if (loose > 0 || !FALLING.isEmpty()) crumbs(level, ear);
+        if (ClientNuclear.DIAG && level.getGameTime() % 10 == 0) Incoming.LOG.info("tremorSounds,{}", describe());
+    }
+
+    private static void push(SoundEvent event, Vec3 ear, int from, double volume) {
+        if (volume < .01) return;
+        SoundInstance s = new SimpleSoundInstance(event.getLocation(), SoundSource.MASTER, (float) volume, 1, RandomSource.create(0), false, 0, SoundInstance.Attenuation.NONE, ear.x, ear.y + 3 * from, ear.z, false);
+        FlashSounds.whole(s);
+        ClientSounds.start(s);
+    }
+
+    private static void silent() {
+        UNDER.stop();
+        for (int side = 0; side < 2; side++) {
+            BODY[side].stop();
+            LOOSE[side].stop();
+        }
+    }
+
+    static void reset() {
+        silent();
+        AGES.clear();
+        homes.clear();
+        FALLING.clear();
+        LANDED.clear();
+        scanned = still = 0;
+        rings = loose = clock = 0;
+    }
+
+    // ---------------------------------------------------------------- what is loose in the houses round
+
+    /** Panes and doors are looked for so far round the ear, blocks; cells a tick: the whole of it in half a second, once for a wave. */
+    private static final int ACROSS = 16, UP = 7, SCAN = 1600;
+    /** Volume beside a pane at full strength, and the distance at which half of it is left, blocks. */
+    private static final double RATTLE = .5, HALF = 7;
+    private static final List<Vec3> homes = new ArrayList<>();
+    @Nullable private static Vec3 from;
+    private static int scanned;
+
+    private static void rattle(ClientLevel level, Vec3 ear, double panes, boolean may) {
+        if (may && (from == null || scanned == 0 || from.distanceTo(ear) > ACROSS / 2.0)) {
+            from = ear;
+            scanned = 0;
+            homes.clear();
+        }
+        int wide = 2 * ACROSS + 1, high = 2 * UP + 1, all = wide * wide * high;
+        if (may && from != null) {
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < SCAN && scanned < all; i++, scanned++) {
+                m.set(Mth.floor(from.x) - ACROSS + scanned % wide, Mth.floor(from.y) - UP + scanned / (wide * wide), Mth.floor(from.z) - ACROSS + scanned / wide % wide);
+                LevelChunk c = level.getChunkSource().getChunkNow(m.getX() >> 4, m.getZ() >> 4);
+                if (c != null && loose(c.getBlockState(m))) homes.add(Vec3.atCenterOf(m));
+            }
+        }
+        // the nearest, and the nearest of those on another side
+        Vec3 near = nearest(ear, null), other = near == null ? null : nearest(ear, near);
+        Vec3[] at = {near, other};
+        for (int i = 0; i < 2; i++) {
+            Vec3 p = at[i];
+            if (p == null) LOOSE[i].stop();
+            else LOOSE[i].play(ear, p, RATTLE * panes / (1 + p.distanceTo(ear) / HALF), 1, 1);
+        }
+    }
+
+    private static boolean loose(BlockState s) {
+        return !s.isAir() && (s.is(Tags.Blocks.GLASS_PANES) || s.is(Tags.Blocks.GLASS_BLOCKS) || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.FLOWER_POTS));
+    }
+
+    @Nullable
+    private static Vec3 nearest(Vec3 ear, @Nullable Vec3 but) {
+        Vec3 best = null;
+        for (Vec3 p : homes) {
+            if (but != null && p.subtract(ear).normalize().dot(but.subtract(ear).normalize()) > .5) continue;
+            if (best == null || p.distanceToSqr(ear) < best.distanceToSqr(ear)) best = p;
+        }
+        return best;
+    }
+
+    // ---------------------------------------------------------------- the ceiling of a mine
+
+    /** A crumb falls so far round the ear, blocks; at once so many are heard. */
+    private static final double ROOM = 6;
+    private static final int VOICES = 14;
+    private static final float CRUMB = .9f;
+    private static final int LOOKS = 8;
+
+    /** Crumbs that have come loose and are still falling: where they land, and in how many ticks. */
+    private record Falling(Vec3 at, int due, float volume) {}
+
+    private static final List<Falling> FALLING = new ArrayList<>();
+    private static final List<SoundInstance> LANDED = new ArrayList<>();
+    private static int ticks;
+
+    private static void crumbs(ClientLevel level, Vec3 ear) {
+        ticks++;
+        Minecraft mc = Minecraft.getInstance();
+        LANDED.removeIf(s -> !mc.getSoundManager().isActive(s));
+        double due = TremorLaw.CRUMBS * loose / 20;
+        for (int n = (int) due + (RANDOM.nextDouble() < due - (int) due ? 1 : 0); n > 0; n--) {
+            // a gallery is narrow: most columns round the ear are rock
+            Vec3 under = null;
+            for (int i = 0; i < LOOKS && under == null; i++) under = room(level, ear);
+            Falling f = under == null ? null : crumb(level, under);
+            if (f != null) FALLING.add(f);
+        }
+        for (var it = FALLING.iterator(); it.hasNext(); ) {
+            Falling f = it.next();
+            if (ticks < f.due) continue;
+            it.remove();
+            if (LANDED.size() >= VOICES) continue;
+            SoundInstance s = new SimpleSoundInstance(ModSounds.NUKE_CRUMBS.get(), SoundSource.BLOCKS, f.volume, .9f + .2f * RANDOM.nextFloat(), RandomSource.create(RANDOM.nextLong()), f.at.x, f.at.y, f.at.z);
+            mc.getSoundManager().play(s);
+            LANDED.add(s);
+        }
+    }
+
+    /** A place in the dark air near the ear, at its height; null: rock there, or the sky. */
+    @Nullable
+    private static Vec3 room(ClientLevel level, Vec3 ear) {
+        Vec3 p = ear.add(ROOM * (2 * RANDOM.nextDouble() - 1), 0, ROOM * (2 * RANDOM.nextDouble() - 1));
+        BlockPos b = BlockPos.containing(p);
+        LevelChunk c = level.getChunkSource().getChunkNow(b.getX() >> 4, b.getZ() >> 4);
+        return c == null || !c.getBlockState(b).isAir() || level.getBrightness(LightLayer.SKY, b) > 0 ? null : p;
+    }
+
+    /** One crumb off the ceiling over {@code p}, if it is loose enough ({@link GroundTremble#looseness}: earth and rock, nothing built), down to the floor under it. */
+    @Nullable
+    private static Falling crumb(ClientLevel level, Vec3 p) {
+        BlockPos.MutableBlockPos m = BlockPos.containing(p).mutable();
+        LevelChunk c = level.getChunkSource().getChunkNow(m.getX() >> 4, m.getZ() >> 4);
+        if (c == null) return null;
+        int up = 0, down = 0;
+        while (up < 8 && c.getBlockState(m.move(0, 1, 0)).isAir()) up++;
+        // rock gives fewer, but it gives
+        if (up == 8 || RANDOM.nextDouble() >= Math.sqrt(GroundTremble.looseness(c.getBlockState(m)))) return null;
+        m.setY(Mth.floor(p.y));
+        while (down < 8 && c.getBlockState(m.move(0, -1, 0)).isAir()) down++;
+        double fall = up + down + 1;
+        float v = CRUMB * (float) Math.pow(10, -14 * Math.pow(RANDOM.nextDouble(), .7) / 20);
+        return new Falling(new Vec3(p.x, m.getY() + 1, p.z), ticks + (int) Math.round(20 * Math.sqrt(2 * fall / 9.8)), v);
+    }
+
+    static String describe() {
+        return String.format(Locale.ROOT, "ground %.4f m/s under %.2f body %.2f %.2f rattle %.2f %.2f of %d loose %.2f falling %d landed %d", rings, UNDER.volume(), BODY[0].volume(), BODY[1].volume(), LOOSE[0].volume(), LOOSE[1].volume(), homes.size(),
+                loose, FALLING.size(), LANDED.size());
+    }
+}

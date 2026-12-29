@@ -57,6 +57,7 @@ from scipy.signal import butter, lfilter, resample_poly, sosfiltfilt, welch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import freesound  # noqa: E402
+import nuke_ground  # noqa: E402
 import nuke_scene  # noqa: E402
 import synth_mod_sounds as syn  # noqa: E402
 
@@ -168,6 +169,20 @@ SOURCES = {
     573936: ("TRP", "Fridge hum whirl stops loud clunk bang", CC0, "573/573936_97550"),
     139970: ("jessepash", "Switch.Big.Power.wav", CC0, "139/139970_968325"),
     262509: ("OBXJohn", "Gym Lights Powering Up", CC0, "262/262509_3719168"),
+    # the ground before a nuclear wave (tools/nuke_ground.py): rumble, pushes, what rattles in houses, grit in a mine
+    222521: ("uagadugu", "Cracking Earthquake (cracking soil, cracking stone)", CC0, "222/222521_255863"),
+    203281: ("metrostock99", "EARTHQUAKE OR DISTANT SPACE SHUTTLE RUMBLE.WAV", CC0, "203/203281_1256155"),
+    717845: ("TRP", "230405 Thunder DRY rolling distant low rumbles, roof, EM272s, Toronto 7am", CC0, "717/717845_97550"),
+    855092: ("Sadiquecat", "Stereo earthy shake noise", CC0, "855/855092_5287430"),
+    149966: ("NenadSimic", "Muffled Distant Explosion", CC0, "149/149966_2514850"),
+    320788: ("Kostrava", "distant explosions", CC0, "320/320788_1134415"),
+    232244: ("nick121087", "Cup shelf rattling", CC0, "232/232244_3840537"),
+    329555: ("LudwigMueller", "FXLM cups dishes shelf kitchen close rattling shaking tinkling earthquake dishes vari XY.wav", CC0, "329/329555_1442200"),
+    616614: ("TRP", "120807 Wind, window rattles, little gusts, distant siren, Aarhus.wav", CC0, "616/616614_97550"),
+    521956: ("Kastenfrosch", "Stone Crumble 2", CC0, "521/521956_311243"),
+    391919: ("Trancox", "PiedraDesmoronandose.wav", CC0, "391/391919_7066974"),
+    426174: ("NeoSpica", "Soil Slide", CC0, "426/426174_7704891"),
+    575449: ("TRP", "Badlands, small rocks, dropping tumbling down hill, ALBERTA, 100315.mp3", CC0, "575/575449_97550"),
     # nuclear flash and its wave (tools/nuke_scene.py): the track, then the blow, the push of air and what falls
     486551: ("musicace17", "Huge Cinematic Explosion.wav", CC0, "486/486551_4291285"),
     524307: ("Bertsz", "Earthquake in cave", CC0, "524/524307_6714882"),
@@ -611,6 +626,8 @@ def noise_loop(sigs, seconds):
 # ---------------------------------------------------------------- writing
 
 EVENTS = {}  # event name → (subtitle, [files])
+# strength of the ground's files, dBFS: the rumble is long and even, a push has its height
+TREMBLE_DB, PUSH_DB = -15, -13
 PRELOAD = set()  # events decoded on resource load rather than first playback
 WRITING = True  # whether to write current section files (python3 build_sounds.py <sections> writes only those)
 
@@ -1418,13 +1435,27 @@ def scene():
 
 
 def front():
-    """The nuclear wave at the listener (client/nuclear/FrontLaw): near, far, and the dull roll it is from very far, two sides each; the ground before it."""
+    """The nuclear wave at the listener (client/nuclear/FrontLaw): near, far, and the dull roll it is from very far, two sides each."""
     for name, x in zip(("near", "far", "dull"), nuke_scene.fronts(src)):
         variants(f"nuke.front_{name}", "subtitles.incoming.nuke.blast", f"nuke_front_{name}", [x[:, 0], x[:, 1]])
         PRELOAD.add(f"nuke.front_{name}")
-    x = nuke_scene.shudder(syn.rng)
-    write("nuke_shudder", x * 0.5 / np.max(np.abs(x)), "nuke.shudder")
-    PRELOAD.add("nuke.shudder")
+
+
+NATIVE |= {"ground"}
+
+
+def ground():
+    """The ground before that wave (client/nuclear/TremorSounds): its rumble (loops), the two pushes, what rattles in the houses round, the grit of a mine's ceiling."""
+    low, body = nuke_ground.tremble(src, rng)
+    # one scale for the three of them: led together, they are one rumble
+    write("nuke_tremble_low", limit(low * nuke_ground.db(TREMBLE_DB), 0.95), "nuke.tremble_low")
+    variants("nuke.tremble", None, "nuke_tremble", [limit(x * nuke_ground.db(TREMBLE_DB - 3), 0.95) for x in body])
+    write("nuke_push", limit(nuke_ground.push(src, False) * nuke_ground.db(PUSH_DB), 0.95), "nuke.push")
+    write("nuke_push_over", limit(nuke_ground.push(src, True) * nuke_ground.db(PUSH_DB), 0.95), "nuke.push_over")
+    variants("nuke.rattle", None, "nuke_rattle", [limit(x * nuke_ground.db(-18), 0.95) for x in nuke_ground.rattle(src, rng)])
+    # each at one height: how strong a crumb falls the client says
+    variants("nuke.crumbs", None, "nuke_crumbs", [x * 0.7 / np.max(np.abs(x)) for x in nuke_ground.crumbs(src, rng)])
+    PRELOAD.update(["nuke.tremble_low", "nuke.tremble", "nuke.push", "nuke.push_over", "nuke.rattle", "nuke.crumbs"])
 
 
 def thunder():
@@ -1554,7 +1585,7 @@ ORDER = ["drone.engine", "drone.engine.far", "shahed_238.engine", "shahed_238.en
          "rocket.incoming", "loiter.engine",
          "loiter.engine.far", "loiter.dive", "loiter.launch", "grid.fail", "grid.spark", "grid.hum", "grid.power_down",
          "grid.power_up", "sonic.crack", "sonic.boom",
-         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt", "nuke.front_near", "nuke.front_far", "nuke.front_dull", "nuke.shudder", "nuke.thunder"]
+         "nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt", "nuke.front_near", "nuke.front_far", "nuke.front_dull", "nuke.tremble_low", "nuke.tremble", "nuke.push", "nuke.push_over", "nuke.rattle", "nuke.crumbs", "nuke.thunder"]
 
 
 # Villagers frightened by a nuclear flash: the game's own files by reference, nothing is built or copied.
@@ -1667,7 +1698,7 @@ def resink():
 if __name__ == "__main__":
     PARTS = (drone, shahed_238, missile, kh_101, launch, bomber, blasts, fire, rumble, bunker, sirens, nuke, ringing, after, misc, sam, landing, rocket, loiter, grid,
              sonic)
-    PARTS += (scene, front, thunder)
+    PARTS += (scene, front, ground, thunder)
     args = sys.argv[1:]
     if args == ["--measure"]:
         measure()
