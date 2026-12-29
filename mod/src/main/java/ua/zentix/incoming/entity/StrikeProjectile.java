@@ -1859,7 +1859,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         double v2 = step.lengthSqr();
         if (v2 < 1e-6 || flightPhase().onLauncher()) return;
         Vec3 at = position(), seen = ClientHooks.get().drawnFlight(getUUID());
-        double ahead = seen == null ? 0 : Math.clamp(seen.subtract(at).dot(step) / v2, -1, ArrivalQueue.MAX_DEBT);
+        double ahead = seen == null ? 0 : Math.clamp(seen.subtract(at).dot(step) / v2, -ArrivalQueue.BACK, ArrivalQueue.MAX_DEBT);
         arrivals.join(new ArrivalQueue.Sample(at.x, at.y, at.z, getYRot(), getXRot()), step, ahead);
         Vec3 on = at.add(step.scale(ahead));
         Vec3 off = seen == null ? Vec3.ZERO : seen.subtract(on);

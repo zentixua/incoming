@@ -133,6 +133,9 @@ paths:
   turns from south.
 - What comes to a client in mid-flight (from a far flight, into view) goes on from where the far view drew it (`StrikeProjectile.comeInFlight`,
   `ArrivalQueue.join`): the server's first position is the place it came at once more, so without it the entity stands two ticks. `ComeInFlightTest`.
+- The other way a far flight goes on by the entity's clock (`FlightTrack.inStep`), some three ticks behind the packets, and comes up to them by 5 % of its speed: drawn where
+  the packet says it jumped by those ticks. The first packet goes in the tick the client loses the entity (`FarFlights.onStopTracking`), not at the next period: nothing was drawn
+  till then. `LeaveFlightTest`; in the game `diag flown=1` and `tools/flown.py`.
 - What a carrier releases in flight (B-2's bomb, spent booster) is shown on the carrier's clock and passes to its own (`Release`): a client learns of a new
   entity at once but shows the carrier `LAG` ticks behind, so without it the bomb stands tens of blocks ahead of the nose. A new release from a moving
   carrier sends its `Release` as entity data (defined last: recordings name entity data by order). An entity and a far flight are shown by clocks some

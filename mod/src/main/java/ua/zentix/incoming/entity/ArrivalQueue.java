@@ -32,6 +32,8 @@ import java.util.ArrayDeque;
 public final class ArrivalQueue {
     static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
     static final double JUMP = 64;
+    /** Ticks behind the place it came at from which a projectile may go on ({@link #join}): one that was an entity a moment ago is drawn by that one's clock still. */
+    static final int BACK = 4;
     /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
     static final double LAG = 2;
     /**
@@ -112,13 +114,12 @@ public final class ArrivalQueue {
      */
     void join(Sample at, Vec3 step, double ahead) {
         queue.clear();
-        before = new Sample(at.x() - step.x, at.y() - step.y, at.z() - step.z, at.yRot(), at.xRot());
+        for (int k = BACK; k > 0; k--) queue.add(before = new Sample(at.x() - k * step.x, at.y() - k * step.y, at.z() - k * step.z, at.yRot(), at.xRot()));
         last = at;
-        queue.add(before);
         queue.add(last);
-        first = -1;
+        first = -BACK;
         received = 1;
-        shown = Math.clamp(ahead, -1, MAX_DEBT);
+        shown = Math.clamp(ahead, -BACK, MAX_DEBT);
         joined = at;
     }
 
