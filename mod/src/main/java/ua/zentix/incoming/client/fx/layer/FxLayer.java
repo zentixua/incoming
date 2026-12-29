@@ -379,6 +379,7 @@ public final class FxLayer {
             s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
             sun(s, level, view.partial());
+            if (QUADS.tubes() > 0) TubePass.light(s, level, view, FOG);
             // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
             // (WorldLight.open)
             Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
@@ -402,7 +403,9 @@ public final class FxLayer {
             RenderSystem.disableCull();
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             // soft smoke with no detail finer than two pixels at half resolution, the rest in order at full (HalfPass)
-            if (QUADS.prepare()) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
+            boolean quads = QUADS.prepare();
+            if (quads) TubePass.bind(s);
+            if (quads) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             LayerTimes.mark(LayerTimes.Pass.QUADS);
             if (drained) LayerTimes.parts(QUADS, s);

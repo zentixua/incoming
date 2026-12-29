@@ -826,6 +826,12 @@ public final class FarSprites implements SmokeRibbons.Out {
         }
     }
 
+    /** The frame's quads, for smoke tubes. */
+    @Override
+    public FxQuads quads() {
+        return out;
+    }
+
     /** A capsule's node keeps {@code share} of its depth. */
     private static void leave(End n, double air, double share) {
         n.share = (float) layer(air, n.tau, share);

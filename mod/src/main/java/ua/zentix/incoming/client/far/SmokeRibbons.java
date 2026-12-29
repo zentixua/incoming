@@ -26,6 +26,12 @@ public final class SmokeRibbons {
 
         /** A trail piece as a smoke strip ({@link FarSprites#ribbon}); joint — across at a in, at b out. */
         boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint);
+
+        /** Where tubes go ({@link SmokeTubes}); null: ribbons only (tests, a plan). */
+        @Nullable
+        default ua.zentix.incoming.client.fx.layer.FxQuads quads() {
+            return null;
+        }
     }
 
     /**

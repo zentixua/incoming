@@ -4,6 +4,7 @@
 #moj_import <incoming:bloom.glsl>
 #moj_import <incoming:see.glsl>
 #moj_import <incoming:matter_front.glsl>
+#moj_import <incoming:tube.glsl>
 
 // Effects layer (client/fx/layer). Blending ONE, ONE_MINUS_SRC_ALPHA: colour — light already multiplied by
 // opacity, alpha — how much of what lies behind the particle is covered (sparks and halos: 0 — light adds up).
@@ -449,6 +450,93 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
     return (1.0 - r * r) * e / (1.0 - r * r * e * e);
 }
 
+// Smoke tube (FxQuads.tube, tube.glsl): its line from the eye with sigma at each end; the place in the noise at a, m, with the extinction per metre there; the
+// way to the place at b, with b's; torn at a and b, age, s; what its smoke gives back; light of fires and lamps on it; light of the air before
+// it, and how much of the tube's own that air leaves; the share of the open sky's light that reaches the place
+flat in vec4 tubeA;
+flat in vec4 tubeB;
+flat in vec4 tubeAt;
+flat in vec4 tubeOn;
+flat in vec3 tubeLook;
+flat in vec3 tubeAlbedo;
+flat in vec3 tubeGlow;
+flat in vec4 tubeVeil;
+flat in float tubeSky;
+uniform sampler3D TubeNoise;
+// toward the sun; its beam and the light of the sky, linear, as the matter engine has them (TubeLight); FxPixel: angle of a frame pixel
+uniform vec3 TubeSun;
+uniform vec3 TubeSunC;
+uniform vec3 TubeSkyC;
+uniform float FxPixel;
+const float TUBE_MODE = 52.0 / 127.0;
+const int TUBE_NODES = 4;
+
+// The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
+// matter is taken at a few places that hold an equal share each, near to far, each with its own clump, shade and light: the law of the
+// matter engine's picture (matter/march.csh), with what the engine reads from its cells worked out from the line
+vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
+    vec4 ray = tubeRay(tubeA, tubeB, way);
+    at = ray.z;
+    float from = tubeStep(-ray.z / ray.w), to = tubeStep((world - ray.z) / ray.w), ext = mix(tubeAt.w, tubeOn.w, ray.y);
+    float depth = ray.x * ext * max(to - from, 0.0);
+    if (depth < 0.0012) return vec4(0.0);
+    vec3 line = tubeB.xyz - tubeA.xyz;
+    float len = max(length(line), 1e-4);
+    vec3 axis = line / len, sunSide = TubeSun - axis * dot(TubeSun, axis), upSide = vec3(0.0, 1.0, 0.0) - axis * axis.y;
+    float sunF = length(sunSide), upF = length(upSide);
+    sunSide /= max(sunF, 1e-4);
+    upSide /= max(upF, 1e-4);
+    float torn = mix(tubeLook.x, tubeLook.y, ray.y);
+    int nodes = TUBE_NODES;
+    if (mix(tubeA.w, tubeB.w, ray.y) < 0.6 * pixel * ray.z) nodes = 1;
+    // how the smoke throws the sun's light on: forward and a little back, wider with each bounce
+    float ct = dot(way, TubeSun), g = 0.62;
+    vec4 phase = vec4(0.0);
+    for (int o = 0; o < 4; o++) {
+        phase[o] = mix((1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * ct, 1.5), 0.91 / pow(1.09 + 0.6 * ct, 1.5), 0.4) * 0.25;
+        g *= 0.5;
+    }
+    vec3 al = tubeAlbedo, soft = al / (1.25 - 0.25 * al), light = vec3(0.0);
+    vec3 ground = (TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC) * vec3(0.20, 0.19, 0.14), last = (TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC) * vec3(0.030, 0.024, 0.017);
+    float dim = 0.6 * clamp(1.2 - 2.0 * TubeSun.y, 0.0, 1.0) * smoothstep(0.0, 0.05, TubeSun.y) * TubeSunC.g / (TubeSunC.g + TubeSkyC.g + 1e-4);
+    float through = 1.0, seenAt = 0.0;
+    for (int i = 0; i < TUBE_NODES; i++) {
+        if (i >= nodes) break;
+        float s = ray.z + ray.w * tubeBack(clamp(from + (to - from) * (float(i) + 0.5) / float(nodes), 1e-4, 0.9999));
+        vec3 x = way * s - tubeA.xyz;
+        float run = dot(x, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
+        vec3 c = (x - axis * run) / sigma;
+        float out2 = dot(c, c), centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
+        vec4 noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, pixel * s, tubeLook.z);
+        vec3 rim = (x - axis * (len * q)) / sigma;
+        float rough = tubeRough(dot(rim, rim)), part = depth / float(nodes) * tubeClump(torn, rough, noise.w);
+        // the lump's own shade: more or less matter on the way to the sun, over a third of the trail's width
+        float near = 0.2 * width, held = min(centre * 0.39894228 / sigma * exp(-0.5 * out2) * near, 1.5);
+        float more = rough * dot(noise.xyz, TubeSun) * near * held, pit = max(-noise.w, 0.0) * 0.5 * held;
+        more *= 1.2 / (1.2 + abs(more));
+        float sun = tubeOut(c, centre, sunSide, sunF), up = tubeOut(c, centre, upSide, upF), down = tubeOut(c, centre, -upSide, upF);
+        sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
+        float open = (0.28 * exp(-0.42 * up) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
+        vec3 beam = vec3(0.0), kept = al;
+        float share = 1.0, ex = 1.0;
+        for (int o = 0; o < 4; o++) {
+            beam += share * kept * phase[o] * exp(-ex * sun);
+            share *= 0.78;
+            ex *= 0.4;
+            kept *= al;
+        }
+        vec3 sky = TubeSkyC * open * (1.0 - dim * (1.0 - exp(-sun)));
+        vec3 lit = tubeSky * (beam * 1.7 * TubeSunC + soft * 1.35 * (sky + ground * exp(-0.42 * down) + last)) + soft * tubeGlow;
+        float cover = through * (1.0 - exp(-part));
+        light += cover * lit;
+        seenAt += cover * s;
+        through -= cover;
+    }
+    float cover = 1.0 - through;
+    at = seenAt / max(cover, 1e-5);
+    return vec4(tubeShown(light * tubeVeil.a + tubeVeil.rgb * cover, cover), cover);
+}
+
 // Emission of fragment c (screen values) in linear light × the overexposure gain the screen clipped, no brighter than the white point
 // (BLOOM_WHITE): for particles and fire frames (cover) the colour is multiplied by opacity — the light of the colour by the same share; for cores and
 // torches the colour is the light itself on top
@@ -495,8 +583,24 @@ void main() {
     }
     float lod = 0.0, soft = 0.0;
     vec4 tex;
+    // where the fragment's matter lies from the eye, and that along the view axis: the square's, but a tube's own
+    vec3 placeAt = eyeAt;
+    float viewAt = viewDistance;
+    bool isTube = abs(nearest - TUBE_MODE) < 0.004;
     vec3 lit = vec3(0.0);    // light on the fireball frame's own soot: no light of its own
-    if (emitSpot > 0.5) {
+    if (isTube) {
+        float ahead = length(eyeAt), slant = ahead / max(viewDistance, 1e-4), world = 1e7, at = 0.0;
+        vec3 way = eyeAt / ahead;
+        if (FxScene > 0.5) {
+            world = pallScene(texture(Sampler1, gl_FragCoord.xy * FxGlowPass.y / ScreenSize).r);
+            if (pallHand(world)) discard;
+            world *= slant;
+        }
+        tex = tubeSmoke(way, world, FxPixel * FxGlowPass.y, at);
+        if (tex.a < 0.001) discard;
+        placeAt = way * at;
+        viewAt = at / slant;
+    } else if (emitSpot > 0.5) {
         // the spot — always by formula: sampling at pixel middles carries the same energy at any shift (FxBloomTest)
         vec2 local = ((texCoord0 - FxGlow.xy) / (FxGlow.zw - FxGlow.xy) * 2.0 - 1.0) * (64.0 / 63.0);
         tex = vec4(glowAlpha(length(local)));
@@ -580,10 +684,10 @@ void main() {
         color.rgb = vec3(0.0);
     }
     if (MatterFrontOn > 0.0) {
-        float eyeWay = length(eyeAt);
+        float eyeWay = length(placeAt);
         vec4 matter = vec4(0.0);
         if (FxScene > 0.5) {
-            float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewDistance, 1e-3);
+            float world = pallScene(texture(Sampler1, frag / ScreenSize).r) * eyeWay / max(viewAt, 1e-3);
             matter = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, clouds, frag / ScreenSize, eyeWay, min(world, 15600.0));
         } else {
             matter = matterFront(MatterFront, frag / ScreenSize, eyeWay);
@@ -593,7 +697,7 @@ void main() {
         // A flare in the eye shines before such a ball, and only the matter before the ball dims it: the ball's own fire is the engine's too, and dimmed by that the flare lay
         // only in the ring round the fire, a disc within a disc. Short of the face by the front volume's slice, which holds that fire
         if (closed > 0.0 && FxScene > 0.5) {
-            vec3 way = eyeAt / max(eyeWay, 1e-3);
+            vec3 way = placeAt / max(eyeWay, 1e-3);
             float face = eyeWay;
             for (int k = 0; k < 4; k++) {
                 vec3 c = cross(NukeAt[k].xyz, way);
@@ -614,20 +718,21 @@ void main() {
         // invalid distance (NaN, behind the eye) — there is no world behind the pixel, as for the sky
         float scene = pallScene(texture(Sampler1, frag / ScreenSize).r);
         if (veil) seen *= veilBefore(scene, vertexColor.a);
+        else if (isTube) seen *= 1.0;
         else if (softness > 0.0) seen *= clamp((scene - viewDistance) / softness, 0.0, 1.0);
         // half-resolution target: without hardware depth, what lies behind the world is hidden by its distance (glare
         // in the eye has its probe instead, softness below zero, and is never cut by depth)
         else if (FxHalf > 0.5 && softness == 0.0 && nearest < 0.25 && scene < viewDistance) discard;
         // glow pass without hardware depth: what lies behind the world neither glows nor dims (for the layer, the frame's depth cuts it)
-        if (FxGlowPass.x > 0.5 && scene < viewDistance * 0.999 - 0.05) discard;
+        if (FxGlowPass.x > 0.5 && !isTube && scene < viewDistance * 0.999 - 0.05) discard;
     }
     // right at the camera the square does not cut the screen with the near-plane edge: it melts from 0.3 m over 1.2 m (the veil's
     // own mesh lies at the eye on purpose: its matter starts there)
-    if (!veil) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);
+    if (!veil && !isTube) seen *= clamp((viewDistance - 0.3) / 1.2, 0.0, 1.0);
     // Minecraft fog dims a particle rather than painting it its own colour: the world behind it is in fog anyway, and an opaque spot of the fog's
     // colour at the draw edge would cover the bands of plume trails and the distant picture of explosions, which particles replace there
     // a ribbon's fog byte is its smoke's two-stream parameter (ribbonSun): ribbons take no Minecraft fog
-    if (!veil && abs(nearest - RIBBON_MODE) >= 0.004) seen *= 1.0 - fog * FxFogColor.a;
+    if (!veil && !isTube && abs(nearest - RIBBON_MODE) >= 0.004) seen *= 1.0 - fog * FxFogColor.a;
     fragColor = color * seen * ColorModulator;
     // a see-through surface between the eye and this fragment (glass, ice, a portal, water seen from below): the fragment
     // reaches the eye as the world behind the surface does, under the surface's own light (see.glsl); a halo behind it
@@ -635,7 +740,7 @@ void main() {
     float through = 1.0;
     if (FxSee > 0.5) {
         vec2 at = frag / ScreenSize;
-        if (seeBehind(viewDistance, texture(Sampler1, at).g)) {
+        if (seeBehind(viewAt, texture(Sampler1, at).g)) {
             vec4 g = texture(FxGlass, at);
             through = g.a;
             if (FxGlowPass.x < 0.5) fragColor.rgb = seeThrough(fragColor.rgb, fragColor.a, g);

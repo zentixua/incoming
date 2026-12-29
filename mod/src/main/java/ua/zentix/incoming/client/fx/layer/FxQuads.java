@@ -9,6 +9,7 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
+import ua.zentix.incoming.client.far.SmokeTubes;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.FxViews;
@@ -107,7 +108,7 @@ public final class FxQuads {
     public void begin(Vector3f left, Vector3f up) {
         this.left = left;
         this.up = up;
-        n = 0;
+        n = tubeCount = 0;
         nearest = opacity = emit = 0;
         ribbonLook = ribbonTau = 0;
         veiling = false;
@@ -242,6 +243,52 @@ public final class FxQuads {
         ribbonLook = Math.round(Mth.clamp(sparse, 0, 1) * 255) | (t & 0xFFFF) << 8 | (seed & 255) << 24;
     }
 
+    /** Texture mode byte of a smoke tube ({@link #tube}; {@code fx.fsh} {@code TUBE_MODE}). */
+    public static final byte TUBE = 52;
+    private float[] tubes = new float[64 * 4 * TubePass.TEXELS];
+    private int tubeCount;
+
+    /** The frame's tubes. */
+    public int tubes() { return tubeCount; }
+
+    /** The numbers of the frame's tubes ({@link TubePass#TEXELS} × 4 each, as {@code fx.vsh} reads them). */
+    float[] tubeNumbers() { return tubes; }
+
+    /**
+     * A piece of thin smoke ({@code tube.glsl}): the line a–b spread by a Gaussian, within the figure of four corners {@code q} (x, y, z from the eye), sorted at
+     * {@code key}. Its numbers go to the shader by its own number in the vertex; {@code seed}, 0…255, names its trail ({@link #trailKey}).
+     */
+    public void tube(float key, int seed, SmokeTubes.Node a, SmokeTubes.Node b, double[] q) {
+        int n = 4 * TubePass.TEXELS, o = tubeCount * n;
+        if (o + n > tubes.length) tubes = Arrays.copyOf(tubes, 2 * tubes.length);
+        float[] t = tubes;
+        t[o] = (float) a.x; t[o + 1] = (float) a.y; t[o + 2] = (float) a.z; t[o + 3] = (float) a.sigma;
+        t[o + 4] = (float) b.x; t[o + 5] = (float) b.y; t[o + 6] = (float) b.z; t[o + 7] = (float) b.sigma;
+        // the noise repeats: a place far from the world's middle keeps its millimetres
+        t[o + 8] = wrapped(a.bornX); t[o + 9] = wrapped(a.bornY); t[o + 10] = wrapped(a.bornZ); t[o + 11] = (float) a.extinction;
+        t[o + 12] = (float) (b.bornX - a.bornX); t[o + 13] = (float) (b.bornY - a.bornY); t[o + 14] = (float) (b.bornZ - a.bornZ); t[o + 15] = (float) b.extinction;
+        t[o + 16] = (float) a.torn; t[o + 17] = (float) b.torn; t[o + 18] = (float) (.5 * (a.age + b.age));
+        t[o + 19] = tint(a.r + b.r) | tint(a.g + b.g) << 8 | tint(a.b + b.b) << 16;
+        byte was = nearest, had = opacity;
+        nearest = TUBE;
+        opacity = 0;
+        ribbonLook = (seed & 255) << 24;
+        quad(key);
+        for (int i = 0; i < 4; i++) vertex((float) q[3 * i], (float) q[3 * i + 1], (float) q[3 * i + 2], tubeCount, 0, 1, 1, 1, 1, 0, 1, a.light, 0);
+        nearest = was;
+        opacity = had;
+        ribbonLook = 0;
+        tubeCount++;
+    }
+
+    /** A place in the noise, whose lengths are powers of two up to {@code WRAP}, m. */
+    private static float wrapped(double at) { return (float) (at - Math.floor(at / WRAP) * WRAP); }
+
+    private static final double WRAP = 4096;
+
+    /** The mean of two shares given as their sum, in a byte. */
+    private static int tint(float sum) { return Math.clamp(Math.round(sum * 127.5f), 0, 255); }
+
     /** Look bytes of a ribbon's next vertices ({@link #ribbon}): x break-up, y–z age ticks, w seed; its centre depth code. Of a fireball x: the share melted. */
     private int ribbonLook;
     private byte ribbonTau;
@@ -343,7 +390,7 @@ public final class FxQuads {
         MemoryUtil.memPutByte(p + 34, opacity);
         boolean ribbon = nearest == RIBBON;
         MemoryUtil.memPutByte(p + 35, ribbon ? ribbonTau : emit);
-        MemoryUtil.memPutInt(p + 36, ribbon || nearest == FIREBALL ? ribbonLook : 0);
+        MemoryUtil.memPutInt(p + 36, ribbon || nearest == TUBE || nearest == FIREBALL ? ribbonLook : 0);
         if (emit != 0 && !ribbon) {
             glows = true;
             emits[n - 1] = true;
@@ -523,6 +570,7 @@ public final class FxQuads {
         }
         com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
         vb.bind();
+        TubePass.upload(tubes, tubeCount);
         vb.upload(new MeshData(result, new MeshData.DrawState(FORMAT, n * 4, n * 6, VertexFormat.Mode.QUADS, VertexFormat.IndexType.least(n * 4))));
         return true;
     }
@@ -677,9 +725,10 @@ public final class FxQuads {
             // and ribbons (smoke strips, their end discs and veils): a wide strip runs its noise on four times the fragments at full
             // resolution
             boolean soft = part == Part.VEIL.ordinal() || part == Part.GLARE.ordinal() || part == Part.RIBBONS.ordinal();
-            if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal(), px, py, wide);
+            boolean tube = MemoryUtil.memGetByte(q + 33) == TUBE;
+            if (soft && !behind) soft = wideOnScreen(part == Part.RIBBONS.ordinal() && !tube, px, py, wide);
             half[k] = soft;
-            trail[k] = part == Part.RIBBONS.ordinal() && MemoryUtil.memGetByte(q + 33) == RIBBON ? trailKey(q) : 0;
+            trail[k] = tube || part == Part.RIBBONS.ordinal() && MemoryUtil.memGetByte(q + 33) == RIBBON ? trailKey(q) : 0;
         }
     }
 

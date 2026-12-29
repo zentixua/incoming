@@ -1,0 +1,167 @@
+package ua.zentix.incoming.client.far;
+
+import org.joml.Vector3f;
+import ua.zentix.incoming.client.fx.layer.FxQuads;
+
+/**
+ * Thin smoke as volume: a trail's pieces to the layer ({@link FxQuads#tube}, {@code tube.glsl}), each a line of smoke spread by a Gaussian to all
+ * sides. A piece needs nothing of its neighbours: the depths of pieces that share a node add up to the trail's wherever the eye is, so a
+ * piece is only cut where a square could not hold it on the screen ({@link #piece}).
+ */
+public final class SmokeTubes {
+    private SmokeTubes() {}
+
+    /** Development only, until the ribbon goes: trails as tubes, else as ribbons. */
+    public static boolean on = !"ribbon".equals(System.getProperty("incoming.trail"));
+    /** Development only: the engine takes no part of a trail, as where it cannot run. */
+    public static boolean alone;
+
+    /** An end of a piece. */
+    public static final class Node {
+        /** Place from the eye, m; where its matter was born in the world, m (its place in the clumps' noise). */
+        public double x, y, z, bornX, bornY, bornZ;
+        /** Width of the spread, m; extinction per metre of the line, m; how far it is torn, 0…1; age, s. */
+        public double sigma, extinction, torn, age;
+        /** What its smoke gives back of the light it meets, linear. */
+        public float r, g, b;
+        /** World light there, packed. */
+        public int light;
+
+        Node copy(Node o) {
+            x = o.x; y = o.y; z = o.z; bornX = o.bornX; bornY = o.bornY; bornZ = o.bornZ;
+            sigma = o.sigma; extinction = o.extinction; torn = o.torn; age = o.age;
+            r = o.r; g = o.g; b = o.b; light = o.light;
+            return this;
+        }
+
+        Node between(Node p, Node q, double t) {
+            double s = 1 - t;
+            copy(t < .5 ? p : q);
+            x = s * p.x + t * q.x; y = s * p.y + t * q.y; z = s * p.z + t * q.z;
+            bornX = s * p.bornX + t * q.bornX; bornY = s * p.bornY + t * q.bornY; bornZ = s * p.bornZ + t * q.bornZ;
+            sigma = s * p.sigma + t * q.sigma; extinction = s * p.extinction + t * q.extinction; torn = s * p.torn + t * q.torn; age = s * p.age + t * q.age;
+            r = (float) (s * p.r + t * q.r); g = (float) (s * p.g + t * q.g); b = (float) (s * p.b + t * q.b);
+            return this;
+        }
+    }
+
+    /** Depth under which a tube's rim is left out: half a step of an 8-bit frame. */
+    static final double RIM = .002;
+    /** A piece no longer than this many times its distance from the eye lies on the screen as one square. */
+    private static final double SPAN = 1.5;
+    /** Most cuts in half of one piece. */
+    private static final int CUTS = 6;
+    private static final Node[] CUT = new Node[CUTS + 1];
+    static {
+        for (int i = 0; i < CUT.length; i++) CUT[i] = new Node();
+    }
+
+    /** Last frame's pieces, and the screens their squares cover. */
+    static int pieces;
+    static double fill;
+
+    static void begin() {
+        pieces = 0;
+        fill = 0;
+    }
+
+    /** The piece a–b of trail {@code seed} (0…255) to the frame. */
+    static void piece(FarView view, FxQuads out, Node a, Node b, int seed) {
+        cut(view, out, a, b, seed, 0);
+    }
+
+    private static void cut(FarView view, FxQuads out, Node a, Node b, int seed, int depth) {
+        if (!(a.extinction + b.extinction > 0) || !(a.sigma > 0) || !(b.sigma > 0)) return;
+        double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double sigma = Math.min(a.sigma, b.sigma), e = Math.max(a.extinction, b.extinction);
+        // seen along itself a piece holds the most: all its matter over its section
+        double k = edge(Math.min(e / (Math.sqrt(2 * Math.PI) * sigma) * Math.max(1, len / (Math.sqrt(2 * Math.PI) * sigma)), e * len / (2 * Math.PI * sigma * sigma)));
+        if (k <= 0) return;
+        double ra = k * a.sigma, rb = k * b.sigma, r = Math.max(ra, rb);
+        double mx = .5 * (a.x + b.x), my = .5 * (a.y + b.y), mz = .5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz), round = .5 * len + r;
+        if (d > 1.001 * round && FarFlightView.beside(view, mx, my, mz, d, round)) return;
+        double near = FarSprites.distance(a.x, a.y, a.z, dx, dy, dz);
+        // a long piece by the eye: in halves, which hold what it holds
+        if (depth < CUTS && len > SPAN * Math.max(near, 2 * r)) {
+            Node m = CUT[depth].between(a, b, .5);
+            cut(view, out, a, m, seed, depth + 1);
+            m = CUT[depth].between(a, b, .5);
+            cut(view, out, m, b, seed, depth + 1);
+            return;
+        }
+        double[] q = CORNERS;
+        double area = square(view, a, b, ra, rb, near, q);
+        if (!(area > 0)) return;
+        pieces++;
+        fill += area;
+        FxQuads.Part was = out.part(FxQuads.Part.RIBBONS);
+        out.tube((float) Math.max(Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z)), seed, a, b, q);
+        out.part(was);
+    }
+
+    /** Half-width in sigmas at which a tube of centre depth tau ends for the eye. */
+    static double edge(double tau) {
+        return tau > RIM ? Math.sqrt(2 * Math.log(tau / RIM)) : 0;
+    }
+
+    /** {@link #square}'s corners, x y z from the eye. */
+    private static final double[] CORNERS = new double[12];
+    /** A square that reaches past this angle from its middle ray is the whole screen instead: tangent 3. */
+    private static final double WIDEST = Math.atan(3);
+
+    /**
+     * A flat figure of four corners before the piece that covers it on the screen: the piece's two ends are balls of radii ra and rb, and the figure is
+     * bounded by the two lines that touch both and by a line past either. It stands at the near side of the smoke, so that the frame's depth cuts no
+     * smoke that is before the world. With the eye in the smoke or right at it: the whole screen. Returns the share of the screen it takes; 0: it is not on it.
+     */
+    static double square(FarView view, Node a, Node b, double ra, double rb, double near, double[] q) {
+        double da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), db = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z), r = Math.max(ra, rb);
+        if (near > 1.02 * r && da > ra && db > rb) {
+            double wx = a.x / da + b.x / db, wy = a.y / da + b.y / db, wz = a.z / da + b.z / db, w = Math.sqrt(wx * wx + wy * wy + wz * wz);
+            wx /= w; wy /= w; wz /= w;
+            double ca = (a.x * wx + a.y * wy + a.z * wz) / da, cb = (b.x * wx + b.y * wy + b.z * wz) / db;
+            double ta = Math.acos(Math.clamp(ca, -1, 1)), tb = Math.acos(Math.clamp(cb, -1, 1)), aa = Math.asin(ra / da), ab = Math.asin(rb / db);
+            if (w > .2 && ta + aa < WIDEST && tb + ab < WIDEST) {
+                // on the plane square to the middle ray, at distance 1: the ends stand on one line through the middle, on either side
+                double pa = -Math.tan(ta), pb = Math.tan(tb), oa = Math.tan(ta + aa) + pa, ob = Math.tan(tb + ab) - pb, l = pb - pa;
+                double ux = b.x / (db * cb) - a.x / (da * ca), uy = b.y / (db * cb) - a.y / (da * ca), uz = b.z / (db * cb) - a.z / (da * ca), u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+                if (u > 1e-7) {
+                    ux /= u; uy /= u; uz /= u;
+                } else {
+                    // end-on: any way across
+                    boolean up = Math.abs(wy) < .9;
+                    ux = up ? -wy * wx : 1 - wx * wx; uy = up ? 1 - wy * wy : -wx * wy; uz = up ? -wy * wz : -wx * wz;
+                    u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+                    ux /= u; uy /= u; uz /= u;
+                }
+                double vx = wy * uz - wz * uy, vy = wz * ux - wx * uz, vz = wx * uy - wy * ux;
+                double from = Math.min(pa - oa, pb - ob), to = Math.max(pb + ob, pa + oa), ha, hb, sin = l > 0 ? (oa - ob) / l : 2;
+                if (Math.abs(sin) < .95) {
+                    double cos = Math.sqrt(1 - sin * sin);
+                    ha = (oa - (from - pa) * sin) / cos;
+                    hb = (oa - (to - pa) * sin) / cos;
+                } else ha = hb = Math.max(oa, ob);
+                double at = Math.clamp(near - r, Math.min(NEAREST, near), view.far());
+                corner(q, 0, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, -ha);
+                corner(q, 1, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, ha);
+                corner(q, 2, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, hb);
+                corner(q, 3, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, -hb);
+                return SmokeRibbons.polygonFill(view, q);
+            }
+        }
+        Vector3f f = view.forward(), l = view.left(), u = view.up();
+        if (Math.max(a.x * f.x + a.y * f.y + a.z * f.z + ra, b.x * f.x + b.y * f.y + b.z * f.z + rb) < 0) return 0;
+        double t = Math.tan(Math.min(view.edge(), 1.45)) * 1.2;
+        for (int i = 0; i < 4; i++) corner(q, i, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, i < 2 ? -t : t, i == 1 || i == 2 ? t : -t);
+        return 1;
+    }
+
+    /** The nearest a square stands, m: before the hand, past the near plane. */
+    private static final double NEAREST = .1;
+
+    private static void corner(double[] q, int i, double at, double wx, double wy, double wz, double ux, double uy, double uz, double vx, double vy, double vz, double s, double t) {
+        q[3 * i] = at * (wx + ux * s + vx * t);
+        q[3 * i + 1] = at * (wy + uy * s + vy * t);
+        q[3 * i + 2] = at * (wz + uz * s + vz * t);
+    }
+}

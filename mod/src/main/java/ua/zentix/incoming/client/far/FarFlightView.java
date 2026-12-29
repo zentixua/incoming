@@ -407,7 +407,7 @@ public final class FarFlightView {
      * that is behind it through.
      */
     private static double share(Trail style, double speed, double[] p) {
-        if (cell == Double.POSITIVE_INFINITY) return 0;
+        if (cell == Double.POSITIVE_INFINITY || SmokeTubes.alone) return 0;
         double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
         TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
         double body = body(WIDE[1]); if (body == 0) return 0;
@@ -737,7 +737,11 @@ public final class FarFlightView {
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
                             POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
-                    if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
+                    if (SmokeTubes.on) {
+                        node(HEAD + j, ci, NOZZLE[0], NOZZLE[1], NOZZLE[2], 0);
+                        EOWNER[HEAD + j] = f.owner;
+                        if (DRAWN[ANCHOR[ci]] == frame) tube(out, ANCHOR[ci], HEAD + j);
+                    } else if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
                 }
             }
             // entity present: its model draws body, PlumeRenderer plume jet; plume light here
@@ -825,6 +829,8 @@ public final class FarFlightView {
             lawTrail = trail;
             lawAir = air;
         }
+        boolean tubes = SmokeTubes.on && out.quads() != null;
+        if (tubes) SmokeTubes.begin();
         frame++;
         seen = view;
         points = 0;
@@ -860,11 +866,17 @@ public final class FarFlightView {
             END[i].atY = trail.atY[i];
             END[i].atZ = trail.atZ[i];
             EOWNER[i] = trail.owner[i];
+            if (tubes) node(i, i, trail.x[i], trail.y[i], trail.z[i], age);
             points++;
             long p = trail.prev[i];
             int pi = trail.holds(p) ? TrailPoints.index(p) : -1;
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
-                if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || wide(END[ANCHOR[pi]], END[i]))) {
+                if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || tubes || wide(END[ANCHOR[pi]], END[i]))) {
+                    if (tubes) {
+                        tube(out, ANCHOR[pi], i);
+                        ANCHOR[i] = i;
+                        continue;
+                    }
                     if (START[ANCHOR[pi]] == frame) {
                         END[ANCHOR[pi]].tip = true;
                         cap(out, ANCHOR[pi], i, true);
@@ -1143,6 +1155,35 @@ public final class FarFlightView {
         end.albedo = (float) ((1 - fw) * look[6] / (1 - fw * look[6]));
         DRAWN[slot] = frame;
         if (!cull) optics(slot);
+    }
+
+    private static final SmokeTubes.Node[] NODES = new SmokeTubes.Node[ENDS];
+
+    /** End {@code slot} as a tube's ({@link SmokeTubes}), its matter born at (x, y, z), {@code ticks} old. */
+    private static void node(int slot, int point, double x, double y, double z, double ticks) {
+        SmokeTubes.Node n = NODES[slot];
+        if (n == null) NODES[slot] = n = new SmokeTubes.Node();
+        FarSprites.End e = END[slot];
+        n.x = e.x;
+        n.y = e.y;
+        n.z = e.z;
+        n.bornX = x;
+        n.bornY = y;
+        n.bornZ = z;
+        n.sigma = e.sigma;
+        n.extinction = e.tau * Math.sqrt(2 * Math.PI) * e.sigma;
+        n.torn = e.sparse;
+        n.age = ticks / 20;
+        n.light = e.light;
+        // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them
+        double soot = Math.clamp((1 - OPT_ALBEDO[slot]) / (1 - ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_W), 0, 1);
+        n.r = (float) (.93 + (.17 - .93) * soot);
+        n.g = (float) (.93 + (.16 - .93) * soot);
+        n.b = (float) (.93 + (.155 - .93) * soot);
+    }
+
+    private static void tube(SmokeRibbons.Out out, int a, int b) {
+        SmokeTubes.piece(seen, out.quads(), NODES[a], NODES[b], SmokeRibbons.noiseSeed(EOWNER[a]));
     }
 
     /** End slot's colour per opacity and the air's share to the eye ({@link #end}), once a piece that may draw takes it. */
