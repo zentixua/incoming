@@ -74,6 +74,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_STRIKE = register("nuke.strike");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_HUM = register("nuke.hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_ROAR = register("nuke.roar");
+    /** Thin voices that tear off the ring as hearing returns, and their echo. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_MELT = register("nuke.melt");
     /** The nuclear wave near, far and from very far ({@code client/nuclear/FrontLaw}), and the ground just before it. */
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_NEAR = register("nuke.front_near");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_FAR = register("nuke.front_far");

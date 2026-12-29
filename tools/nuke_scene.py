@@ -7,7 +7,7 @@ Every sound is made for the two sides of the head: two files that never repeat e
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, uniform_filter1d
-from scipy.signal import butter, sosfilt, sosfiltfilt
+from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
 
 SR = 44100
 EDGES = np.geomspace(24, 13500, 13)
@@ -131,6 +131,7 @@ def track(src):
         s = texture(src, LAYERS["stopped"], side, n)
         # heavy and restless below, as blood and pressure are
         x = sum(s[i] * db(lv + life(n, 1.6, 88 + side) * (1 - i / 11)) for i, lv in enumerate(STOPPED))
+        x = without(x, STILL)
         first = x[:len(blow)] * np.sqrt(1 - end) * np.sqrt(1 - smooth(3.6, 4.6, t))
         strikes.append(blow + first)
         u = np.linspace(0, 1, k)
@@ -141,8 +142,84 @@ def track(src):
         a, b = texture(src, LAYERS["back"], side, n), texture(src, LAYERS["roar"], side, n)
         turn = smooth(1.85, 2.75, t)
         x = sum((a[i] * np.sqrt(1 - turn) + b[i] * np.sqrt(turn)) * db(np.interp(t, BACK_AT, lv)) for i, lv in enumerate(table(BACK)))
+        x = opening(without(x, STEADY, t, 2.65, 4.15), t)
         backs.append(x * np.sqrt(smooth(0, 0.9, t)) * np.clip((n / SR - t) / 0.5, 0, 1))
     return strikes, ears, backs
+
+
+# faint steady notes of the recordings under returning hearing: between the ring and the roar they were remains of a melody
+STEADY = (220, 293, 312, 586, 627, 659, 756, 917, 1170, 1394, 1512, 2282, 2349)
+# and those under the stopped ears
+STILL = (*STEADY, 401, 960, 999)
+
+
+def without(x, notes, t=None, a=0.0, b=0.0):
+    """Steady notes taken out; with `t` they come back from a to b s, under the roar."""
+    y = x
+    for f in notes:
+        y = sosfiltfilt(butter(2, [f * .965, f * 1.035], "bandstop", fs=SR, output="sos"), y)
+    return y if t is None else y + (x - y) * smooth(a, b, t)
+
+
+def opening(x, t):
+    """The roar grows out of the ring: at first low and dull, it opens from below while the ring melts."""
+    out, rest = np.zeros_like(x), x
+    for top, down, a, b in [(160, 6, .95, 4.65), (600, 12, 1.55, 5.45), (2200, 17, 2.15, 6.35), (None, 24, 2.95, 7.15)]:
+        band = rest if top is None else sosfiltfilt(butter(2, top, fs=SR, output="sos"), rest)
+        out += band * db(-down * (1 - smooth(a, b, t)))
+        rest = rest - band
+    return out
+
+
+# thin voices that tear off the ring: pitch, Hz, and level, dBFS, by seconds after a flash whose hearing returns at 4.85 s; how much each scrapes; its side
+RING = ([(2.4, 4752), (3.6, 4744), (4.4, 4770), (5.4, 4735), (6.6, 4668), (7.6, 4692), (9, 4722), (11, 4748), (14, 4755)],
+        [(2.4, -80), (3.4, -43), (4.4, -40.5), (9, -41.5), (11, -46), (14, -80)], 0, 0.0)
+TORN = [
+    ([(5.0, 3585), (5.7, 3570), (6.3, 3530), (6.7, 3440), (6.95, 3330), (7.3, 3312), (9.2, 3290)], [(5, -80), (5.5, -54), (6.0, -42), (6.5, -40), (7.2, -42), (8, -48), (9.2, -80)], .5, -.45),
+    ([(5.9, 3345), (6.6, 3330), (7.2, 3300), (9, 3284)], [(5.9, -80), (6.4, -52), (7.0, -43), (7.6, -46), (9, -80)], .6, .35),
+    ([(6.6, 4085), (7.2, 4100), (7.6, 4030), (7.9, 3900), (8.3, 3860), (8.65, 3700), (9.6, 3680)], [(6.6, -80), (7.0, -48), (7.4, -41), (8, -44), (8.5, -45), (9, -52), (9.6, -80)], .55, .5),
+    ([(6.2, 4420), (6.9, 4395), (7.3, 4310), (8.4, 4290)], [(6.2, -80), (6.8, -56), (7.2, -46), (7.6, -51), (8.4, -80)], .7, -.3),
+    ([(6.8, 5990), (7.3, 5930), (7.7, 5960), (8.4, 5880)], [(6.8, -80), (7.1, -52), (7.4, -47.5), (7.8, -53), (8.4, -80)], 1., .15),
+    ([(6.8, 2925), (7.6, 2895), (8.6, 2880)], [(6.8, -80), (7.3, -56), (7.9, -58), (8.6, -80)], .7, -.6),
+    # whispers before it, one here, one there
+    ([(4.6, 3680), (5.2, 3665)], [(4.6, -80), (4.8, -57), (5.0, -59), (5.2, -80)], .6, .6),
+    ([(4.8, 4405), (5.4, 4412)], [(4.8, -80), (5, -60), (5.2, -62), (5.4, -80)], .6, -.6),
+    ([(4.9, 5850), (5.6, 5800)], [(4.9, -80), (5.1, -59), (5.4, -62), (5.6, -80)], .8, -.2),
+    ([(5.5, 5160), (6.3, 5130)], [(5.5, -80), (5.8, -61), (6, -62), (6.3, -80)], .8, .4),
+]
+MELT_FROM, MELT_TO = 4.5, 11.5  # the piece kept, s after that flash
+
+
+def melt():
+    """The ring melts, all synthesis: voices slide off it in steps, and a long echo keeps every pitch they have passed. The ring itself is not in it (the client
+    leads the one loop of it, FlashLaw.ringLeft, ringBends), only its echo."""
+    n = int(16 * SR)
+    t = np.arange(n) / SR
+    dry, all_ = np.zeros((n, 2)), np.zeros((n, 2))
+
+    def slow(seed, s):
+        r = np.random.default_rng(seed)
+        k = int(n / SR * 100) + 4
+        q = gaussian_filter1d(r.standard_normal(k), 100 * s)
+        return np.interp(t, np.arange(k) / 100, q / q.std())
+
+    for i, (pitch, level, scrape, pan) in enumerate([RING, *TORN]):
+        q, v = zip(*pitch)
+        f = PchipInterpolator(q, v)(np.clip(t, q[0], q[-1])) + (2 if i == 0 else 13 if scrape < .9 else 45) * slow(200 + i, .10 if scrape < .9 else .02)
+        q, v = zip(*level)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR + i) * db(np.interp(t, q, v)) * ((t > q[0]) & (t < q[-1]))
+        if scrape:
+            y *= 1 - scrape * .6 + scrape * .6 * np.clip(.6 + .7 * slow(300 + i, .03), 0, 2)
+        y = y[:, None] * np.array([np.cos(np.pi / 4 * (1 + pan)), np.sin(np.pi / 4 * (1 + pan))])
+        all_ += y
+        if i:
+            dry += y
+    u = np.arange(int(4.5 * SR)) / SR
+    echo = np.stack([fftconvolve(all_[:, c] + .5 * all_[:, 1 - c], np.random.default_rng(60 + c).standard_normal(len(u)) * 10 ** (-3 * u / 3.6) * np.clip(u / .05, 0, 1))[:n] for c in (0, 1)], 1)
+    echo *= 1.05 * all_.std() / echo.std()
+    x = (dry + echo) * (1 - smooth(9, 11.5, t))[:, None]
+    x = x[int(MELT_FROM * SR):int(MELT_TO * SR)]
+    return x * smooth(0, .4, np.arange(len(x)) / SR)[:, None]
 
 
 # ---------------------------------------------------------------- the wave

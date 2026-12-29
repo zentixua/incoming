@@ -96,6 +96,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | A nuke's ruins block by block; an old world, a clean installation | `tools/nuke_survey.py`; `tools/old_world.py`, `tools/clean_install.py` | header; `release` |
 | Make textures, models, interface, sounds | `tools/gen_*.py`, `tools/build_sounds.py`; never edited by hand | `tools.md` |
 | Film: clips, page media, guide pictures, trailer; check a clip before it is shown | `tools/clips/`, `tools/media/`, `tools/guide_images.sh`, `tools/trailer/`; `tools/clip_check.py` | their README, `trailer.md`, `rigs.md` |
+| Scenes and films on a rented card, several at once, when the laptop is busy or off | skill `rented-gpu` with `tools/rented_box.sh`; not for FPS | header |
 | A long or heavy job, the card's queue (laptop) | `tools/laptop_job.sh`, `tools/gpu_lease.sh` | `rigs.md` |
 | Wait for a PR's checks; check these instructions after a change | `tools/pr_ci.sh`; `tools/check_knowledge.py` | `tools.md` |
 | Publish a version, on Artem's word | the release workflow | `release` |
