@@ -27,4 +27,14 @@ class ShiftsTest {
         int more = 0; while (shifts.of(Shifts.RAYS) == 0) { shifts.pass(.05); more++; }
         assertTrue(more <= 8); assertEquals((k + more) * .05, shifts.of(Shifts.RAYS), 1e-4);
     }
+
+    /** A lagging card answers no reading for long: the rays wait, the matter's own laws do not. */
+    @Test
+    void whatIsPutOffHoldsNobodyBack() {
+        Shifts shifts = new Shifts(); double time = 0, last = 0;
+        for (int k = 0; k < 400; k++) {
+            shifts.pass(.05); time += .05; if (shifts.of(Shifts.RAYS) > 0) shifts.later(Shifts.RAYS);
+            if (shifts.of(1) > 0) { assertTrue(time - last < 1.5 * Shifts.EVERY, "at " + time + " after " + (time - last)); last = time; }
+        }
+    }
 }

@@ -122,8 +122,6 @@ public final class MatterEngine {
     final float[] air = {4.9e-5f, 1 / 1200f};
     /** Groups of 64 rays from the eye for each twentieth of a second ({@code sheer.csh}), and the time, s, for which what one of them met is remembered (est.): every place is met by some within it. */
     private static final int RAYS = 16; private static final double KEEPS = 2;
-    /** Turns of the rays, for whose eye it is. */
-    private int gazes;
     /** Bytes of {@link #lifted}. */
     private static final int ACCOUNT = 18 * 4;
     /** On the card, the account since the air was clean, each term two words of one number in 2⁻¹³ m²: {@code account.glsl}. */
@@ -1389,9 +1387,13 @@ public final class MatterEngine {
         GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, found);
         MatterGl.Program stats = now(this.stats); stats.use(); stats.f("NEXT", next); if (bodies.on()) stats.f("LIMIT", limit); stats.f("FALL", law.drop); stats.f4("EPS", law.faint, law.tepid, 2, 0); MatterGl.read(0, u); MatterGl.read(2, m); MatterGl.read(4, n); over(stats, 8);
-        // eight steps' rays at once: a card goes through them side by side, in about the time of one step's
-        float since = shifts.of(Shifts.RAYS); if (since > 0 && !ask) shifts.later(Shifts.RAYS); boolean looks = since > 0 && ask; others.removeIf(o -> time - o[3] > KEEPS || o[3] > time); int who = looks ? gazes++ % (others.size() + 1) : 0; float[] eye = who == 0 ? new float[]{eyeX, eyeY, eyeZ} : others.get(who - 1);       // in turn
-        if (looks) { sheer.use(); sheer.f3("EYE", eye[0], eye[1], eye[2]); sheer.f2("AIRS", air[0], air[1]); sheer.i("STAT", STAT); sheer.f("REACH", reach()); GL20C.glUniform3iv(sheer.at("PLO"), low); MatterGl.read(2, m); MatterGl.read(3, n); MatterGl.read(4, page); MatterGl.run(Math.clamp(Math.round(RAYS * since * 20), RAYS, 8 * RAYS), 1, 1); MatterGl.mark("sheer"); }
+        // eight steps' rays at once, shared by all eyes: a card goes through them side by side, in about the time of one step's
+        float since = shifts.of(Shifts.RAYS); if (since > 0 && !ask) shifts.later(Shifts.RAYS); boolean looks = since > 0 && ask; others.removeIf(o -> time - o[3] > KEEPS || o[3] > time);
+        if (looks) {
+            sheer.use(); sheer.f2("AIRS", air[0], air[1]); sheer.i("STAT", STAT); sheer.f("REACH", reach()); GL20C.glUniform3iv(sheer.at("PLO"), low); MatterGl.read(2, m); MatterGl.read(3, n); MatterGl.read(4, page); int rays = Math.clamp(Math.round(RAYS * since * 20), RAYS, 8 * RAYS);
+            for (int who = 0; who <= others.size(); who++) { float[] eye = who == 0 ? new float[]{eyeX, eyeY, eyeZ} : others.get(who - 1); sheer.f3("EYE", eye[0], eye[1], eye[2]); MatterGl.run(Math.ceilDiv(rays, others.size() + 1), 1, 1); }
+            MatterGl.mark("sheer");
+        }
         org.lwjgl.opengl.GL42C.glMemoryBarrier(org.lwjgl.opengl.GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         if (!ask) return;
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL15C.glBindBuffer(org.lwjgl.opengl.GL21C.GL_PIXEL_UNPACK_BUFFER, found);

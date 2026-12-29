@@ -32,6 +32,6 @@ final class Shifts {
     /** For how many seconds it goes in this step; 0: another time. */
     float of(int law) { return now[law]; }
 
-    /** It could not go in this step after all. */
-    void later(int law) { since[law] += now[law]; now[law] = 0; }
+    /** It could not go in this step after all: it comes a little later, and the others keep their turns meanwhile. */
+    void later(int law) { since[law] += now[law]; now[law] = 0; waits[law] = since[law] + EVERY / MANY; }
 }
