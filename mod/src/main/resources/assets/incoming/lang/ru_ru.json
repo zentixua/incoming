@@ -378,7 +378,7 @@
   "incoming.config.flash_deafness": "Глухота от вспышки",
   "incoming.config.flash_deafness.tooltip": "От ядерной вспышки до появления огненного шара почти ничего не слышно и звенит в ушах.",
   "incoming.config.mushroom_roar": "Рёв облака",
-  "incoming.config.mushroom_roar.tooltip": "Растущее облако ядерного удара ревёт, а в последние секунды перед ударной волной стихает.",
+  "incoming.config.mushroom_roar.tooltip": "Когда слух после ядерной вспышки возвращается, растущее облако ревёт и стихает секунд за двадцать или когда ударит волна.",
   "incoming.config.wide_haze": "Широкая дымка",
   "incoming.config.wide_haze.tooltip": "Вокруг ядерного удара расходится широкая дымка.",
   "incoming.config.flash_hand": "Рука перед глазами",

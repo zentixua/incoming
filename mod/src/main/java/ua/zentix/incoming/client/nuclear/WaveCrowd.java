@@ -9,11 +9,11 @@ final class WaveCrowd {
     private static final double FALL = 80;
     /** The common volume comes back by at most this share a tick (it gives way at once). */
     private static final double BACK = 0.02;
-    /** Waves that came this close together, ticks, are one burst of cracks: after this many, no more of the three-sided ones. */
-    private static final int CRACKS = 3;
+    /** From so many loud waves at once on a new one is heard from overhead only, by one voice of each recording instead of two. */
+    private static final int LOUD = 3;
     /** Sum of squares of the waves' volumes now, and the common factor. */
     private static double sum, factor = 1;
-    /** Waves of late however weak, falling with the sum: each holds up to nine channels. */
+    /** Waves of late however weak, falling with the sum: each holds up to six channels. */
     private static double count;
     private static final int MANY = 5;
     /** At most so many returned thunders within {@link #ROLL_TICKS}. */
@@ -44,9 +44,9 @@ final class WaveCrowd {
         return factor;
     }
 
-    /** Whether so many loud waves sound already that a new one brings its crack from one side only. */
+    /** Whether so many waves sound already that a new one comes from overhead only. */
     static boolean dense() {
-        return sum > CRACKS || count > MANY;
+        return sum > LOUD || count > MANY;
     }
 
     /** Whether one more thunder may come back; it is counted. */

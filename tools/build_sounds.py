@@ -1425,7 +1425,7 @@ def front():
 
 
 def thunder():
-    """The thunder that comes back after a far nuclear wave (client/nuclear/WaveShape.back), from hills and layers of the air: it swells for four seconds,
+    """The thunder that comes back after a far nuclear wave (client/nuclear/FrontLaw.back), from hills and layers of the air: it swells for four seconds,
     rolls unevenly and dies over some twenty. Its rise, its rolls and its end are as in the one test film that kept its own sound; the recordings are other
     thunder, evened out, two takes for two sides of the sky that never roll together."""
     peal, near = src(243782), src(267551)

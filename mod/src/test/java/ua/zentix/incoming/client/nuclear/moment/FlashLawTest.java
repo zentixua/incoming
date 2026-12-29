@@ -154,6 +154,27 @@ class FlashLawTest {
         assertEquals(Double.POSITIVE_INFINITY, FlashLaw.returns(Double.NaN, 9));
     }
 
+    private static FlashLaw.Seen seen(int id, double age, double felt, boolean met) { return new FlashLaw.Seen(id, age, felt, met); }
+
+    /** The track goes over to a second burst that comes while the first one's wave is still on its way, and to no other. */
+    @Test
+    void theTrackIsOfTheYoungestEvent() {
+        assertEquals(null, FlashLaw.scene(List.of()));
+        assertEquals(1, FlashLaw.scene(List.of(seen(1, 15, 1, false))).id());
+        assertEquals(2, FlashLaw.scene(List.of(seen(1, 15.1, 1, false), seen(2, .1, 1, false))).id());
+        assertEquals(1, FlashLaw.scene(List.of(seen(1, 2, 1, false), seen(2, .1, 1, false))).id(), "a salvo is one event");
+        assertEquals(1, FlashLaw.scene(List.of(seen(1, 15, 1, false), seen(2, .1, .2, false))).id(), "a weak far flash takes nothing over");
+        assertEquals(2, FlashLaw.scene(List.of(seen(1, 25, 1, true), seen(2, 10, .4, false))).id(), "after its wave the first has no scene");
+        assertEquals(null, FlashLaw.scene(List.of(seen(1, 25, 1, true), seen(2, 3, .01, false))));
+    }
+
+    /** What is over keeps its pitch: the ring does not begin its slide again. */
+    @Test
+    void theRingSlidesOnce() {
+        assertTrue(FlashLaw.ringPitch(0) > 1.1);
+        assertEquals(1, FlashLaw.ringPitch(2.84), .005);
+    }
+
     /** One ring: it is gone soon after the first sight, or goes whole into a near wave. */
     @Test
     void theRingIsOne() {

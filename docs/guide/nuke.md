@@ -158,8 +158,8 @@ flash and stays away for some minutes; a jukebox plays on.
 
 The wave itself is the same in every style, and in the open the strongest sound of all: for a second the ground trembles very low, then one hard, heavy blow,
 the push of air with dust and stones in it, and a long fall into the rumble of the mushroom. A larger burst pushes longer. The farther you are, the duller it
-is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style it is softer, closes no ears
-and leaves no ringing.
+is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style, or with
+**Hearing damage** off, it is softer, closes no ears and leaves no ringing.
 
 ## What happens
 

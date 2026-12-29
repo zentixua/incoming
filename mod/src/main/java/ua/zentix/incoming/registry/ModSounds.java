@@ -66,11 +66,11 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_GLASS = register("nuke.glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_TINNITUS = register("nuke.tinnitus");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_RAIN = register("nuke.rain");
-    // Aftermath: distant crack, burning-city rumble, wind into the fire, ruin collapses.
+    // Aftermath: burning-city rumble, wind into the fire, ruin collapses.
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE = register("nuke.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE_WIND = register("nuke.fire_wind");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_COLLAPSE = register("nuke.collapse");
-    // A flash before its wave (client/nuclear/FlashSounds): the blow, the hum in stopped ears, the cloud's roar and the fire in it; the thunder that comes back after a far wave.
+    // A flash before its wave (client/nuclear/FlashSounds): the blow, the stopped ears, returning hearing with the cloud's roar.
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_STRIKE = register("nuke.strike");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_HUM = register("nuke.hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_ROAR = register("nuke.roar");
@@ -79,6 +79,7 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_FAR = register("nuke.front_far");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_DULL = register("nuke.front_dull");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_SHUDDER = register("nuke.shudder");
+    /** What comes back after a far wave. */
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_THUNDER = register("nuke.thunder");
     public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK = register("geiger.click");
 

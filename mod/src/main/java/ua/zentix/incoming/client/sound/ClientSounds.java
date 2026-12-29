@@ -89,12 +89,12 @@ public final class ClientSounds {
 
             @Override
             public float gain(boolean before) {
-                return Math.min(FlashSounds.gain(before), Deafness.gain());
+                return Math.min(FlashSounds.gain(), Deafness.gain());
             }
 
             @Override
             public float highs(boolean before) {
-                return Math.min(FlashSounds.highs(before), Deafness.highs());
+                return Math.min(FlashSounds.highs(), Deafness.highs());
             }
         });
     }

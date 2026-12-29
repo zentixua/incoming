@@ -179,25 +179,6 @@ def lock_beep():
 
 # ---------------------------------------------------------------- nuclear strike
 
-def nuke_crack(dur=6.5):
-    """Front arrival nearby: Friedlander impact, clang, huge bass; deliberately overloaded (clipping)."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    s = np.maximum(t - 0.05, 0)
-    on = t >= 0.05
-    slam = on * np.minimum(1, s / 0.002) * (1 - s / 0.35) * np.exp(-s / 0.35)
-    body = on * np.sin(2 * np.pi * (32 * np.minimum(s, 2.5) - 6 * np.minimum(s, 2.5) ** 2)) * np.exp(-s / 0.8)
-    rumble = F(rng.standard_normal(n), lo=18, hi=160) * np.exp(-s / 1.4) * on
-    front = F(rng.standard_normal(n), lo=300, hi=11000) * np.exp(-s / 0.03) * on
-    clang = on * sum(a * np.sin(2 * np.pi * fr * s) * np.exp(-s / (0.3 * (300 / fr) ** 0.4))
-                     for fr, a in [(287, 1), (461, 0.8), (733, 0.7), (1170, 0.5), (1690, 0.4), (2410, 0.3)])
-    debris = F(rng.standard_normal(n), lo=800, hi=6000) * (rng.random(n) < 0.015) * np.exp(-s / 1.2) * on
-    x = 2.5 * slam + 1.4 * body + 0.9 * rumble / np.std(rumble) + 0.8 * front / np.std(front) \
-        + 0.35 * clang + 0.2 * debris / np.std(debris)
-    x = F(np.clip(3 * x / np.max(np.abs(x)), -1, 1), hi=8000)  # treble cut: Vorbis overshoots at the clipping step
-    return norm(reverb(x, t60=2.4, mix=0.3, hi=3500), -11, 0.6)
-
-
 def nuke_boom_far(dur=14.0):
     """Distant detonation: muffled impact, then long rolling thunder (terrain reflections)."""
     n = int(dur * SR)
@@ -250,32 +231,6 @@ def unit(x):
     return x / max(np.std(x), 1e-9)
 
 
-def nuke_push(dur=22.0, tau=7.0):
-    """The deep push behind a nuclear front: at once a heavy thud sinking from 46 to 24 Hz, then rolling lows (20–130 Hz) that fade by e in
-tau s, the rolls slower and farther apart as they thin out. Fades over its last third to nothing."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    thud = np.sin(2 * np.pi * np.cumsum(24 + 22 * np.exp(-t / 0.35)) / SR) * np.exp(-t / 0.7)
-    deep = unit(F(rng.standard_normal(n), lo=24, hi=60)) * env_noise(n, 1.1, 0.35)
-    body = unit(F(rng.standard_normal(n), lo=45, hi=130, bells=[(80, 4, 0.6)])) * env_noise(n, 1.6, 0.45)
-    # lows a small speaker still gives; they go first
-    chest = unit(F(rng.standard_normal(n), lo=90, hi=260)) * env_noise(n, 2.5, 0.4)
-    x = 2.0 * thud + (deep + 0.85 * body * (0.35 + 0.65 * np.exp(-t / 5)) + 0.5 * chest * np.exp(-t / 2.2)) * (0.75 + 0.25 * np.exp(-t / 1.1))
-    x *= np.minimum(1, t / 0.006) * np.exp(-t / tau)
-    return x * np.cos(np.pi / 2 * np.clip((t - dur * 0.62) / (dur * 0.38), 0, 1)) ** 2
-
-
-def nuke_rush(dur=4.0):
-    """Air rushing past behind a nuclear front: lows swell first over half a second and go last, highs come last and leave first; torn by gusts,
-no tone in it. The game leads it over the head."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    low = unit(F(rng.standard_normal(n), lo=45, hi=220)) * env_noise(n, 5, 0.35) * swell(t, (0, 0.45), 1.5, 3.7)
-    mid = unit(F(rng.standard_normal(n), lo=220, hi=1100, bells=[(420, 4, 0.8)])) * env_noise(n, 9, 0.45) * swell(t, (0.02, 0.6), 1.3, 3.0)
-    high = unit(F(rng.standard_normal(n), lo=1300, hi=5500)) * env_noise(n, 14, 0.5) * swell(t, (0.25, 0.85), 1.0, 2.1)
-    return 1.0 * low + 1.0 * mid + 0.32 * high
-
-
 def black_rain(dur=7.0):
     """Heavy, fat drops: impact, bubble "plop" (rising tone), muffled slap; small drops and rustling in the background."""
     n = int(dur * SR)
@@ -296,25 +251,6 @@ def black_rain(dur=7.0):
 
 
 # ---------------------------------------------------------------- after the impact: distant bang, burning city
-
-def nuke_crack_far(dur=4.0, t_plus=1.2, pa=345.0):
-    """Nuclear detonation front impact kilometers away: recording for when the game cannot play the model-generated track
-(base/api/sound/BlastPulse: its pressure and phase are at the listener; here they are typical values). Weak shock wave:
-one pressure jump pa, smooth positive-phase decay t_plus and rarefaction (Friedlander pulse); no N-wave tail shock,
-which develops only beyond a hundred kilometers. Front rise time 0.17/pa s (wave itself maintains steepness, per sonic-boom
-measurements); hearing does not detect below 20 Hz, so a second-order Butterworth cut, causal: nothing before the front."""
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    theta = max(0.5 / SR, 0.17 / pa / (2 * np.arctanh(0.8)))
-    s = t - (4 * theta + 0.002)
-    x = 0.5 * (1 + np.tanh(s / theta)) * (1 - np.maximum(s, 0) / t_plus) * np.exp(-np.maximum(s, 0) / t_plus)
-    k = np.tan(np.pi * 20 / SR)
-    q = np.sqrt(0.5)
-    a0 = 1 + k / q + k * k
-    x = lfilter(np.array([1, -2, 1]) / a0, [1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0], x)
-    x *= np.clip((dur - t) / (dur / 4), 0, 1)
-    return 0.98 * x / np.max(np.abs(x))
-
 
 def nuke_collapse(dur=4.5):
     """Collapse in ruins: cracking support, cascade of heavy masonry and beam impacts, a shower of small debris

@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear.moment;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * How loud the sounds of a flash's scene are (presentation, not physical), without Minecraft. When they come and go is {@link SceneClock}'s; here is what one weight of it does to
@@ -21,6 +22,24 @@ public final class FlashLaw {
     /** Highs left of it besides. */
     public static float highs(double cutOff) { return left(DEEP_HIGHS * Math.pow(cutOff, .8)); }
 
+    // ---------------------------------------------------------------- whose the track is
+
+    /** One flash whose wave may still come: its detonation, s since it, the light that met the eye. */
+    public record Seen(int id, double age, double felt, boolean met) {}
+
+    /**
+     * The flash the track is of now, of {@code all}, the oldest first: the youngest that is an event of its own ({@link SceneClock#ONE}) and not much weaker
+     * than the one before it. Null: none waits for its wave.
+     */
+    public static Seen scene(List<Seen> all) {
+        Seen now = null;
+        for (Seen s : all) {
+            if (s.met || s.felt < SceneClock.FELT) continue;
+            if (now == null || now.age - s.age > SceneClock.ONE && s.felt >= .5 * now.felt) now = s;
+        }
+        return now;
+    }
+
     // ---------------------------------------------------------------- the track and the wave
 
     /** The breath the track draws before a wave that finds it still sounding: from and to these seconds before it; and its depth, dB, before a near wave and a far one. */
@@ -36,6 +55,8 @@ public final class FlashLaw {
     static final double COMES = 1.15;
     /** But not before the blow is over and the ears have been stopped for a moment, s; and not for a wave closer than {@link #WORTH} after it. */
     static final double BLOWN = 2.6, WORTH = 1;
+    /** A return missed by more than this, s, is left out: a show joined in its middle. A hitch of the game is shorter. */
+    public static final double LATE = 4;
     /** Up to here, s, the recording of one flash serves the next one too: later its roar already falls. */
     public static final double ROARS = 12;
 

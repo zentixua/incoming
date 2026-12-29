@@ -422,7 +422,7 @@ public final class IncomingConfig {
                     .translation("incoming.config.flash_strike").define("flash_strike", by.flashStrike()), true);
             flashDeafness = part(b.comment("Set by the style (atmosphere). Deafness and ringing ears from a nuclear flash until the fireball is revealed.")
                     .translation("incoming.config.flash_deafness").define("flash_deafness", by.flashDeafness()), true);
-            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, then a hush before the blast wave.")
+            mushroomRoar = part(b.comment("Set by the style (atmosphere). The roar of the rising mushroom cloud, until it dies away or the blast wave strikes.")
                     .translation("incoming.config.mushroom_roar").define("mushroom_roar", by.mushroomRoar()), true);
             wideHaze = part(b.comment("Set by the style (atmosphere). A wide haze round a nuclear blast.")
                     .translation("incoming.config.wide_haze").define("wide_haze", by.wideHaze()), false);

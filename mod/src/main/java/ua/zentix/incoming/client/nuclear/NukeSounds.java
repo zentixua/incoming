@@ -179,13 +179,12 @@ public final class NukeSounds {
         static final double WIND_PHASES = 5;
         /** Do not start quieter sounds. */
         private static final float AUDIBLE = 0.005f;
-        /**
-         * Front-hit recording pitch: native speed, shift no greater than ±25 % ({@code SHIFT_MAX} in sound build,
-         * {@code NukeTonesTest}); three nearby hits use different pitches so one recording's copies do not form a comb.
-         */
+        /** Pitch of what the hills send back: native speed (no shift over ±25 %, {@code SHIFT_MAX} in the sound build, {@code NukeTonesTest}). */
         static final float BOOM_TONE = 1;
         /** Volume of the front at full pressure: its files are pressed to their ceiling, two sides of them meet at each ear. */
-        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18, GENTLE = 0.67;
+        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18;
+        /** Volume left of it for a player who wants the ears spared (hearing damage off: the style SOFT). */
+        private static final double GENTLE = 0.67;
         /** The two sides of the front stand so far from the burst's direction, rad: a wave this size has no edge. */
         private static final double FRONT_AT = Math.toRadians(70);
         /** The thunder that comes back stands to both sides of it, rad. */
@@ -217,7 +216,7 @@ public final class NukeSounds {
         private double swayPeak, swayOpen = -1;
         /** Immediate post-front lean rate, front jolt, °/s (scenario line). */
         private double swayRate;
-        /** The thunder still to come back after the front ({@link WaveShape#back}); null: none. */
+        /** The thunder still to come back after the front ({@link FrontLaw#back}); null: none. */
         @Nullable
         private Thunder thunder;
 
@@ -453,6 +452,7 @@ public final class NukeSounds {
             shots.clear();
             // front has not been here: eye-local dust waits for new meeting
             psi = 0;
+            shook = false;
             thunder = null;
             calm();
             if (echoes != null) {
@@ -484,7 +484,7 @@ public final class NukeSounds {
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.pressureHighs(path);
-            v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.atmosphere.get() == ua.zentix.incoming.Atmosphere.SOFT ? GENTLE : 1));
+            v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.nukeTinnitus.get() ? 1 : GENTLE));
             heard = v;
             boolean dense = WaveCrowd.dense();
             WaveCrowd.add(v);
@@ -527,7 +527,10 @@ public final class NukeSounds {
             if (shook || wait > FrontLaw.SHUDDER || wait < FrontLaw.SHUDDER - 0.4 || d.arrivalTicks(dist) < 20 * FrontLaw.SHUDDER_LEAST) return;
             shook = true;
             double v = GROUND * FrontLaw.shudder(d.psi(ear));
-            if (v >= AUDIBLE) ClientSounds.start(new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6));
+            if (v < AUDIBLE) return;
+            WaveVoice voice = new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6);
+            shots.add(voice);
+            ClientSounds.start(voice);
         }
 
         /** One side of one recording of the front; null: it has no share in this wave. */

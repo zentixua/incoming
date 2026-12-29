@@ -18,8 +18,8 @@ class FlashSoundsTest {
         FlashSounds.whole(s);
         assertEquals(1f, FlashSounds.gain(s));
         assertEquals(1f, FlashSounds.highs(s));
-        assertEquals(1f, FlashSounds.gain(false));
-        assertEquals(1f, FlashSounds.highs(true));
+        assertEquals(1f, FlashSounds.gain());
+        assertEquals(1f, FlashSounds.highs());
         assertEquals(0f, FlashSounds.ringing());
         assertFalse(FlashSounds.own(s));
         FlashSounds.reset();
