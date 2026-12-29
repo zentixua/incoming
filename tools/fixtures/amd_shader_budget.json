@@ -82,8 +82,8 @@
   },
   "fx_rings": {
    "code_vert": 476,
-   "code_frag": 29928,
-   "memory_mb": 76,
+   "code_frag": 28772,
+   "memory_mb": 75,
    "scratch": 0
   },
   "fx_water": {
