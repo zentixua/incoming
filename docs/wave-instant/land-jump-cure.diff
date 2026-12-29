@@ -1,0 +1,14 @@
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/composite.csh b/mod/matter/src/main/resources/assets/matter/shaders/composite.csh
+index 0c71437a7..cac11ad81 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/composite.csh
++++ b/mod/matter/src/main/resources/assets/matter/shaders/composite.csh
+@@ -120,7 +120,8 @@ uniform vec3 SUNC, SKYC;                                     // march.csh
+ float roofed(vec3 at, out float amid, out vec3 hue) {
+     float hid = 0.; amid = 0.; vec3 all = vec3(0);
+     for (int o = 0; o < 2; o++) if (SHARE[o] > 0. && AT[4 * o + 3].w > 0.) for (int i = 0; i < 5; i++) {
+-        int k = 4 * o + 3; vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
++        int k = 4 * o + 3; { int f = 4 * o + 2; vec3 r = at - AT[f].xyz; if (AT[f].w > 0. && ON[f] >= 1. && max(abs(dot(r, SU[o])), abs(dot(r, SV[o]))) < .9 * AT[f].w) k = f; }
++        vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
+         h /= AT[k].w; if (max(abs(h.x), abs(h.y)) > .99) continue;
+         vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
+         vec4 m = textureLod(SHADOW, uv, 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.;

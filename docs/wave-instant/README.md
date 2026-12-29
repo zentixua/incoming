@@ -11,3 +11,12 @@ processor). Never merge this branch: it only holds the proof of the pull request
 
 The sound is the game's own of `main`, one take for each scene, laid under both films by the onset of the front: the processor draws slower than
 real time, so sound and picture cannot be taken together.
+
+## Second round
+
+- `second-far-*`, `second-near-*`: build `d4a4501e`, with the concussion of the picture at 6 psi. The near film's dark edges stand still on the
+  screen, so `track.py` finds no shift in it: judge it by eye.
+- `dust-edge-turned.jpg`: the straight edge in the dust, one frozen moment, the view turned 30° to the left, straight on, 30° to the right: it moves
+  against the turn, so it stands in the world.
+- `land-jump-compared.jpg`: the far scene at -.08, +.25, +.5, +.63 and +.83 s of the front. Top: the build as it is; middle: the haze on surfaces switched off;
+  bottom: `land-jump-cure.diff`, a trial that is not in the pull request.
