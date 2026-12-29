@@ -73,7 +73,7 @@ const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
 // By the eye, wholly up to 1 m and no more from ALONE on, that light goes by those lumps alone that are seen whole, not much wider than they are far. Inside the dust one sees 1 to 4 m: a lump of 8 to 32 m is wider than
 // the whole picture, and by such lumps it was one even sheet for as long as one of them stood round the eye, and leapt to a dark fold in a frame as the next flew past.
 // NEARBY: strength of lumps 16, 8, 4 and 2 m wide, wide ones to narrow ones as in the detail (width to the .42); those 16 times narrower have .312 of it. BACK, BRIGHTEST: logarithm of the light of a mean place and of the
-// brightest back, a ninth part of it: the dust is as light in the mean as by all its lumps.
+// brightest back, a ninth part of it: by them the dust inside is about as light as by all its lumps (street of 15 kt, 8.6 to 21 s).
 const float ALONE = 5., BACK = -.089, BRIGHTEST = .04;
 const vec4 NEARBY = vec4(3.234, 2.417, 1.807, 1.351);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
@@ -420,7 +420,8 @@ void main() {
                 if (s < ALONE && vast_ < 1.) {
                     vec3 x = EYE + d * s + c0.xyz; READ(2);
                     float n = dot(NEARBY * clamp(s / vec4(16, 8, 4, 2) - .6, 0., 1.), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64) + dot(.312 * NEARBY * clamp(s / vec4(1, .5, .25, .125) - .6, 0., 1.), textureLod(NOISE, x * .25 + .548, 0.) - .64);
-                    fold = mix(exp(min(k * n + BACK, BRIGHTEST)), fold, max(smoothstep(1., ALONE, s), vast_));
+                    // the wave's dust alone, or a fire's light on smoke by the eye would go by these lumps too; and nothing is left of it where the detail ends (k), or calm dust would have an edge there
+                    fold = mix(fold, exp(min(k * n + BACK * min(5. * k, 1.), BRIGHTEST)), (1. - smoothstep(1., ALONE, s)) * (1. - vast_) * brown(a));
                 }
 #endif
             }
