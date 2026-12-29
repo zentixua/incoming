@@ -50,6 +50,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
   quiet-night audibility (`HearingModel.audibleRangeM`, capped), whichever is farther.
 
 ## Launch site (`LaunchSite`)
+- A guided weapon without a rack (Kh-101) is air-launched: always from afar, no site search; an ordered place only gives its side and entry line.
 - A launcher near the player or at a firing post (`LaunchSite.Post`): `/incoming salvo … from x z` (operator) or the
   remote map (`C2S.Fire.from`: `NuclearKeys.trusted`, `launchSiteProblem`; absent with linked launchers).
 - The Shahed/missile sector must be clear from every rack slot until fuze arming under `LaunchProfile.boost` (shared

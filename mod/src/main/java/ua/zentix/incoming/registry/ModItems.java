@@ -31,10 +31,14 @@ public final class ModItems {
     // Munitions: launch consumes from the shooter's inventory (strike.Munitions); weapon's munition comes from its spec (WeaponSpec.munition)
     public static final DeferredItem<MunitionItem> SHAHED = REGISTER.registerItem("shahed",
             MunitionItem::new, new Item.Properties().stacksTo(16));
+    public static final DeferredItem<MunitionItem> SHAHED_238 = REGISTER.registerItem("shahed_238",
+            MunitionItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
     public static final DeferredItem<MunitionItem> LANCET = REGISTER.registerItem("lancet",
             MunitionItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<MunitionItem> CRUISE_MISSILE = REGISTER.registerItem("cruise_missile",
             MunitionItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
+    public static final DeferredItem<MunitionItem> KH_101 = REGISTER.registerItem("kh_101",
+            MunitionItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
     public static final DeferredItem<MunitionItem> GRAD_ROCKETS = REGISTER.registerItem("grad_rockets",
             MunitionItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<MunitionItem> BUNKER_BUSTER = REGISTER.registerItem("bunker_buster",

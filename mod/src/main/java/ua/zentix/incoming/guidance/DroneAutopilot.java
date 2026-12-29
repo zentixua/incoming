@@ -15,7 +15,7 @@ import ua.zentix.incoming.strike.WeaponSpec;
  * blocks or closer to them ({@code DroneDiveTest}). Launcher start, target, and flight step belong to the entity;
  * here only control commands ({@link Craft}).
  */
-public final class DroneAutopilot {
+public class DroneAutopilot implements Pilot {
     /** Cruise at least this many blocks above target. */
     private static final double ABOVE_TARGET = 30;
     /** At least this many blocks above terrain ahead. */
@@ -75,6 +75,7 @@ public final class DroneAutopilot {
      * and a copy without them flies another approach than the one it is on. Sensor readings (relief, the sightline's
      * recheck wait) are measured again by the copy.
      */
+    @Override
     public void save(CompoundTag tag) {
         tag.putDouble("cruise_alt", cruiseAlt);
         Autopilot.saveApproach(tag, reapproach, sight);
@@ -82,6 +83,7 @@ public final class DroneAutopilot {
         if (obstacleTop != Double.NEGATIVE_INFINITY) tag.putDouble("obstacle_top", obstacleTop);
     }
 
+    @Override
     public void load(CompoundTag tag) {
         cruiseAlt = tag.getDouble("cruise_alt");
         Autopilot.loadApproach(tag, reapproach, sight);
@@ -121,6 +123,7 @@ public final class DroneAutopilot {
      * @param nav heading destination: waypoint or target
      * @param finalLeg route complete: final leg toward target
      */
+    @Override
     public void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg) {
         Bearing b = Bearing.of(c.position(), aim);
         Bearing n = Bearing.of(c.position(), nav);
@@ -131,7 +134,7 @@ public final class DroneAutopilot {
         if (ph == FlightPhase.CLIMB) {
             // Propeller at full RPM; speed after booster falls toward cruise.
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
+            double terrain = terrain(c, aim, nav, turn, finalLeg);
             c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), h, h.cruise());
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
@@ -158,7 +161,7 @@ public final class DroneAutopilot {
 
         if (c.phase() == FlightPhase.CRUISE) {
             c.throttle(air, air.cruiseSpeed());
-            double terrain = relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
+            double terrain = terrain(c, aim, nav, turn, finalLeg);
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
             // A cancelled dive levels out within its dive envelope (FlightController.flown): at the cruise load a
             // steep nose keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
@@ -168,6 +171,21 @@ public final class DroneAutopilot {
             c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive(), overObstacle);
         }
         Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
+    }
+
+    @Override
+    public Pilot overLevelGround() {
+        return new DroneAutopilot(air) {
+            @Override
+            double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
+                return aim.y;
+            }
+        };
+    }
+
+    /** Terrain height to account for now ({@link Autopilot.ReliefSensor}); a forecast flies over level ground ({@link MissileForecast}). */
+    double terrain(Craft c, Vec3 aim, Vec3 nav, Autopilot.Turn turn, boolean finalLeg) {
+        return relief.reliefAhead(c, nav, turn, air, reapproach.extending(), finalLeg);
     }
 
     /**
