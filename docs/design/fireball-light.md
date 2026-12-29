@@ -265,6 +265,12 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   (16 of 64: up to a fifth of the beam); asking the rest only where neighbours disagree saved nothing, for in a town by so wide a ball nearly all is half shade.
 - **Half of them rest.** From 40 FPS up, and once the ball changes slowly, every second square of eight texels carries its mean over without a ray (`BallShadow.rests`): as long a memory of half as many
   answers. What the frame before did not show is asked at once, and no place rests twice running, whatever squares it crosses in a turn. The rays' order (`ballFirst`) spreads each frame's sixteen over the disc and goes round among groups, or a wide edge would pulse as a whole.
+- **What others do.** Ours is their common shape: one ray a texel, reuse in space and time, steps over empty land by a pyramid of its highest points
+  ([Tevs, Ihrke, Seidel 2008](https://pure.mpg.de/pubman/item/item_1325622_5/component/file_3590464/i3d08.pdf); the same idea in a sparse grid:
+  [HDDA](https://history.siggraph.org/learning/hierarchical-digital-differential-analyzer-for-efficient-ray-marching-in-openvdb-by-museth); in a game of voxels:
+  [Teardown](https://juandiegomontoya.github.io/teardown_breakdown.html), one jittered ray and the frame before). A denoiser of the shelf costs what our filter does or more
+  ([SIGMA](https://github.com/NVIDIA-RTX/NRD), .40 ms on an RTX 4080 at 1440p). Not taken yet, the next step if the rays are still dear: squares sorted before the rays, rays only where the answer is open
+  ([AMD's classifier](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/classifier/)).
 - **One answer all round** is not laid together: the filter passes it on and says so in its alpha, and the composite reads one texel there for eight.
 - **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
   they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is

@@ -44,7 +44,7 @@ void main() {
     n *= inversesqrt(max(dot(n, n), 1e-20));
     n = mix(n, -n, step(0.0, dot(n, p)));
     vec4 seen = vec4(1.0);
-    if (BallShade.x > 0.5) seen = texelFetch(Sampler6, ivec2(0), 2);
+    if (BallShade.x > 0.5) seen = texelFetch(Sampler6, ivec2(0), 3);
     vec3 added = ballLight(p, n, seen, flashOpening(nukeOpen(vec3(0.0))), BallShade.x * BallShade.y);
     vec3 world = texelFetch(Sampler9, full, 0).rgb, open = PallOpenSky * faceShade(PallFaceShade, n);
     vec3 over = world / max(open, vec3(1e-3));

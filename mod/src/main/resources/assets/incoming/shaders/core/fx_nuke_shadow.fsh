@@ -21,7 +21,7 @@ uniform mat4 PallBalls;
 uniform vec4 BallUnder;
 // balls that cast shadows; 1: what the eye itself sees of them; 1 and more: one ray a frame, and the mean of so many frames less one; the frame's number, 0 to 3
 uniform vec4 BallCount;
-// 1: squares rest in turn; which of them this frame, 0 or 1
+// 1: squares rest in turn (2, to measure: all, always); which of them this frame, 0 or 1
 uniform vec2 BallRest;
 
 out vec4 fragColor;
@@ -68,7 +68,7 @@ void main() {
         ivec2 square = cell >> 3;
         // carried before the face is asked for: far off that alone reads the distance dozens of times. Never twice running (alpha 0: carried): in a turn a place goes from square to square,
         // and at eight texels a frame it came to each as that one rested, without a new ray as long as the turn went on
-        if (BallRest.x > 0.5 && ((square.x + square.y + int(BallRest.y)) & 1) == 0 && was.w > 0.5 && (was.y > 3.5 || was.z > 0.5)) {
+        if ((BallRest.x > 1.5 || BallRest.x > 0.5 && ((square.x + square.y + int(BallRest.y)) & 1) == 0 && was.w > 0.5) && (was.y > 3.5 || was.z > 0.5)) {
             fragColor = vec4(shadeKept(vec4(was.x)).x * (1.0 - was.z), shadeNear(far0), floor(was.y + 0.5) / 255.0, 0.0);
             return;
         }
@@ -84,12 +84,19 @@ void main() {
         p += n * (0.02 + z * wide + 2.0 * z * z / (max(dot(near.xyz / near.w, PallForward), 1e-3) * 16777216.0));
     }
     int balls = int(BallCount.x), rays = 4;
-    if (balls == 2) rays = 2;
-    if (balls > 2) rays = 1;
+    if (balls == 2 && !eye) rays = 2;
+    if (balls > 2 && !eye) rays = 1;
     int turn = ballTurn(cell), now = ballFirst(turn) + int(BallCount.w);
     // what is left of the pulse goes round among neighbouring groups of sixteen, so that no larger patch has it; not before a mean is long enough to hold it, or the groups show as dots
     if (was.y > 5.5) now += (cell.x >> 2) + 2 * (cell.y >> 2);
     now &= 3;
+    // The one ray asked, chosen before the loop: a card runs neighbours in step, and each has a number of its own here. A loop over all four that skipped three had them wait for each other through
+    // four rays in turn, near the price of asking all
+    int first = 0, end = rays;
+    if (one) first = now;
+    // the eye's picture has a texel for each of the 64
+    if (eye) first = (cell.x >> 2) + 2 * (cell.y >> 2);
+    if (one || eye) end = first + 1;
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
         if (b.w <= 0.0) continue;
@@ -102,13 +109,12 @@ void main() {
             continue;
         }
         float sum = 0.0;
-        for (int k = 0; k < rays; k++) {
-            if (one && k != now) continue;
+        for (int k = first; k < end; k++) {
             vec3 q = ballPlace(turn, k, float(rays), b, BallUnder[i], p) - p;
             float far = length(q);
             sum += ballRay(p, q / far, far - b.w, fract(0.618034 * float(turn + 16 * k) + 0.5));
         }
-        if (one) seen[i] = sum;
+        if (one || eye) seen[i] = sum;
         else seen[i] = sum / float(rays);
         // what the eye sees is read as it is
         if (!eye) seen[i] = shadeKept(vec4(seen[i])).x;

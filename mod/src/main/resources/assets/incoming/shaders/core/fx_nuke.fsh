@@ -74,7 +74,7 @@ vec4 ballShades(ivec2 full, ivec2 size, vec3 p, vec3 n) {
 // What the eye itself sees of the balls: for the hand and the veil in the eye. The coarsest level of a small picture, the mean of all its rays
 vec4 ballEye() {
     if (BallShade.x < 0.5) return vec4(1.0);
-    return texelFetch(Sampler6, ivec2(0), 2);
+    return texelFetch(Sampler6, ivec2(0), 3);
 }
 
 // Burning-city surface flame at eye-relative p, dist to it, pixel width there (blocks): where burning, noise patches (houses, yards) at map-cell
