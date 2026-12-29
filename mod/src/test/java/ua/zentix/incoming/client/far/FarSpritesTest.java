@@ -47,6 +47,20 @@ class FarSpritesTest {
         return Math.sqrt(Math.PI / (4 * coverage));
     }
 
+    /**
+     * A tile laid before the entity's body covers all of it by one share: by the distance the shader softens it with it stands before the body's nearest
+     * point by more than that softness. Measured at the body's middle, its nearer half cut the tile away and left an outline and a wing.
+     */
+    @Test
+    void tileBeforeItsBodyIsNotCutByIt() {
+        for (double size : new double[] {2, 6.2, 52}) {
+            for (double d = 2 * ua.zentix.incoming.client.render.FarModels.TILE_RADIUS * size + 1; d < 400; d += 7) {
+                double radius = ua.zentix.incoming.client.render.FarModels.TILE_RADIUS * size, shown = d * FarSprites.nearer(d, radius), body = d - size / 2;
+                assertTrue((body - shown) / FarSprites.soft(size, radius, radius) >= 1, size + " blocks long at " + d);
+            }
+        }
+    }
+
     @Test
     void factorsMatchTextures() throws IOException {
         assertEquals(FarSprites.DISC, factor(coverage("textures/far/disc.png")), 0.02, "circle");
