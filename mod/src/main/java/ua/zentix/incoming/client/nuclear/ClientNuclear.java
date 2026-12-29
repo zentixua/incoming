@@ -661,6 +661,7 @@ public final class ClientNuclear {
         if (!e.getOldPlayer().isDeadOrDying()) return;
         Deafness.reset();
         FlashSounds.reset();
+        TremorSounds.reset();
         CameraShake.reset();
         NukeFlash.respawned();
         NukeLight.reset();
@@ -777,6 +778,7 @@ public final class ClientNuclear {
     /** Stop all detonation sounds (detonations disappear or are replaced). */
     private static void stopAll() {
         FlashSounds.reset();
+        TremorSounds.reset();
         for (Active a : DETONATIONS.values()) a.sounds.stop();
     }
 
@@ -930,6 +932,7 @@ public final class ClientNuclear {
         EyeShields.tick(mc, level);
         Deafness.tick(level);
         FlashSounds.tick();
+        TremorSounds.tick();
         NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on

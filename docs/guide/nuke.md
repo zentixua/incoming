@@ -84,8 +84,12 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **Keep away from walls and windows.** The wave hurts mostly by throwing you against something hard and with glass
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
-- **You hear the wave as it passes.** It comes at its own speed, after the flash: the ground trembles very low for a second, then one heavy blow, the push of
+- **You hear the wave as it passes.** It comes at its own speed, after the flash and after the ground (below): then one heavy blow, the push of
   air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
+- **The ground comes first.** A burst on the ground sends a push through it faster than sound goes through the air: a dull thud under your feet, under a second after the flash at 1.5 km,
+  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
+- **In a mine only the ground is heard.** Neither the blow nor the wind of the wave comes down there: a push from below (if the burst touched the ground), grit pattering from a ceiling of earth or rock, a second
+  and heavier push as the wave passes overhead, and the last crumbs. Near a cave mouth the wave is heard the weaker, the farther you stand from daylight.
 - **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
   world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
   a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
@@ -156,7 +160,7 @@ wind, the rain and the voices around you do not. If the wave is far, there is qu
 **Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it. In both, the game's music breaks off at the
 flash and stays away for some minutes; a jukebox plays on.
 
-The wave itself is the same in every style, and in the open the strongest sound of all: for a second the ground trembles very low, then one hard, heavy blow,
+The blow of the wave is the same in every style, and in the open the strongest sound of all: the ground rumbles as it nears, falls quiet for a moment, then one hard, heavy blow,
 the push of air with dust and stones in it, and a long fall into the rumble of the mushroom. A larger burst pushes longer. The farther you are, the duller it
 is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style, or with
 **Hearing damage** off, it is softer, closes no ears and leaves no ringing.

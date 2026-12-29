@@ -436,7 +436,7 @@ public final class FlashSounds {
     private interface Inner {}
 
     /** One loop of the scene, whatever the number of flashes: started when it has something to say, let go when it has not. */
-    private static final class Loop {
+    static final class Loop {
         private final Supplier<AmbientLoop> made;
         @Nullable
         private AmbientLoop sound;

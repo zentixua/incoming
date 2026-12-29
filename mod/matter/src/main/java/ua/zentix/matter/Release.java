@@ -45,6 +45,12 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust, roofed, aside, age);
     }
 
+    /** The same without its gas and its push: it waited until they were gone. */
+    Release spent() { Amounts a = amounts; return new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), 0, 0, 0, 0, 0), uneven, seed, dust, roofed, aside, age); }
+
+    /** What {@code more} gives, given here too. */
+    Release with(Release more) { return new Release(x, y, z, shape, amounts.plus(more.amounts), uneven, seed, dust, roofed, aside, age); }
+
     Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true, aside, age); }
 
     Release giving() { return aside ? this : new Release(x, y, z, shape, amounts, uneven, seed, dust, roofed, true, age); }
