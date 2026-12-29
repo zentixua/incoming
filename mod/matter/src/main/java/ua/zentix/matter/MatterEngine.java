@@ -888,8 +888,7 @@ public final class MatterEngine {
     private void fill() {
         if (changed.isEmpty()) return;
         // the changed bricks first, then those beside them, which take what comes over the edge
-        java.util.Set<Brick> near = new java.util.LinkedHashSet<>(changed); for (Brick b : changed) for (int i = 0; i < 27; i++) { Brick n = grid.get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1); if (n != null) near.add(n); }
-        int[] list = near.stream().mapToInt(b -> b.slot).toArray(); int own = (int) near.stream().limit(changed.size()).filter(changed::contains).count(); changed.clear();
+        changed.removeIf(b -> grid.at[b.slot] != b); int own = (int) changed.stream().distinct().count(); int[] list = grid.round(changed).stream().mapToInt(b -> b.slot).toArray(); changed.clear(); if (own == 0) return;
         send(spare, list, list.length); buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); MatterGl.read(1, a); MatterGl.read(2, phi);
         MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, phi, MatterGl.RGBA16F); MatterGl.write(3, u, MatterGl.RGBA16F);
         for (int w = 0; w < 3; w++) { filled.i("WHAT", w); MatterGl.run(w == 0 ? own * 8 : w == 1 ? list.length * 8 : own * 27, 1, 1); MatterGl.barrier(); }
