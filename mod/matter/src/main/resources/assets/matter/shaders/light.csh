@@ -125,7 +125,7 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .8;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air); by that the wave stood by night as a black slab on the bright ground
-const float BALLLIT = .28;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
+const float BALLLIT = 1.6;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 // presentation: the light of a core within a rolled cap falls to the eye evenly, from NEAR to none at SPENT of its radii, after it is held back. Held back to its fourth root and cut off where the cloud's own smoke ends it lay
 // by night as an even orange cone under the cap with a level edge across the stem, as a lampshade.
