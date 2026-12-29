@@ -45,7 +45,12 @@ public final class Cleared {
     /** The client's level the word belongs to; weak, so a closed world is not kept. */
     private static volatile Told told = new Told(new WeakReference<>(null), NEVER);
 
-    private record Told(WeakReference<Level> level, long at) {}
+    record Told(WeakReference<Level> level, long at) {
+        /** Seconds from {@code at} to {@code now}, game ticks. */
+        static double ago(long now, long at) {
+            return at == NEVER || at - now > BEHIND ? Double.POSITIVE_INFINITY : Math.max(0, now - at) / 20.;
+        }
+    }
 
     private Cleared() {}
 
@@ -103,12 +108,7 @@ public final class Cleared {
 
     public static double ago(Level level) {
         Told t = told;
-        return t.level.get() == level && level != null ? ago(level.getGameTime(), t.at) : Double.POSITIVE_INFINITY;
-    }
-
-    /** Seconds from {@code at} to {@code now}, game ticks. */
-    public static double ago(long now, long at) {
-        return at == NEVER || at - now > BEHIND ? Double.POSITIVE_INFINITY : Math.max(0, now - at) / 20.;
+        return t.level.get() == level && level != null ? Told.ago(level.getGameTime(), t.at) : Double.POSITIVE_INFINITY;
     }
 
     /** @param now it happens now, or is told to who has come since */
