@@ -15,6 +15,7 @@ case "${1:-lab}" in
     for j in "${jobs_[@]}"; do wait "$j" || { echo "FAILED: a run did not end ($out)"; exit 1; }; done
     bad=0; for f in "$out"/clean/*; do for r in nan big; do cmp "$f" "$out/$r/$(basename "$f")" || bad=1; done; done
     grep -h "unwritten:\|^\[rubbish\].*began" "$out"/{nan,big}.log | sort | uniq -c
+    for r in nan big; do grep -q "unwritten: [1-9][0-9]* bricks" "$out/$r.log" && grep -q "rubbish\] [1-9][0-9]* textures" "$out/$r.log" || { echo "FAILED: nothing began as rubbish ($out/$r.log)"; exit 1; }; done
     [ $bad = 0 ] && echo "nothing unwritten is read" || { echo "FAILED: something is read that nobody wrote ($out)"; exit 1; } ;;
   *) sed -n 2,6p "${BASH_SOURCE[0]}"; exit 64 ;;
 esac

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
+ * On the real pictures, so it takes over a second, in CI too: a new picture is where the fault would come back.
  * No block of 8 x 8 texels of the sheet, in any of its copies, is all zero: NVIDIA's 595.84 shows the colour of another clear there, a white rectangle round every fireball ({@link NoZeros}).
  */
 class FxAtlasZerosTest {
@@ -35,7 +36,8 @@ class FxAtlasZerosTest {
         });
         int[][] sheets = FxAtlas.sheets(jar), was = new int[sheets.length][];
         for (int l = 0; l < sheets.length; l++) was[l] = sheets[l].clone();
-        assertTrue(empty(was[0], FxAtlas.WIDTH) > 30_000, "the pictures as they are have plenty: " + empty(was[0], FxAtlas.WIDTH));
+        int plenty = empty(was[0], FxAtlas.WIDTH), all = FxAtlas.WIDTH * FxAtlas.HEIGHT / (NoZeros.BLOCK * NoZeros.BLOCK);
+        assertTrue(plenty > all / 4 && plenty < all / 2, "the pictures are there and have plenty: " + plenty + " of " + all);
         FxAtlas.noZeros(sheets);
         for (int l = 0; l < sheets.length; l++) {
             assertEquals(0, empty(sheets[l], FxAtlas.WIDTH >> l), "copy " + l);
