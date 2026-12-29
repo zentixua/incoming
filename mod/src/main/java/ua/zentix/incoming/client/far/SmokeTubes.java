@@ -45,8 +45,8 @@ public final class SmokeTubes {
         }
     }
 
-    /** Depth under which a tube's rim is left out: half a step of an 8-bit frame. */
-    static final double RIM = .002;
+    /** Depth under which a tube's rim is left out: under a step of an 8-bit frame. */
+    static final double RIM = .003;
     /** A piece no longer than this many times its distance from the eye lies on the screen as one square. */
     private static final double SPAN = 1.5;
     /** Most cuts in half of one piece. */
@@ -74,8 +74,10 @@ public final class SmokeTubes {
         if (!(a.extinction + b.extinction > 0) || !(a.sigma > 0) || !(b.sigma > 0)) return;
         double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double sigma = Math.min(a.sigma, b.sigma), e = Math.max(a.extinction, b.extinction);
-        // seen along itself a piece holds the most: all its matter over its section
-        double k = edge(Math.min(e / (Math.sqrt(2 * Math.PI) * sigma) * Math.max(1, len / (Math.sqrt(2 * Math.PI) * sigma)), e * len / (2 * Math.PI * sigma * sigma)));
+        // its depth across the middle as it is seen: the more it lies along the ray, the more of its matter the ray meets
+        double la = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), lb = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
+        double cx = a.y * b.z - a.z * b.y, cy = a.z * b.x - a.x * b.z, cz = a.x * b.y - a.y * b.x, seen = Math.sqrt(cx * cx + cy * cy + cz * cz) / Math.max(Math.max(la, lb), 1e-6);
+        double k = edge(e * len / (Math.sqrt(2 * Math.PI) * sigma * Math.sqrt(seen * seen + 2 * Math.PI * sigma * sigma)));
         if (k <= 0) return;
         double ra = k * a.sigma, rb = k * b.sigma, r = Math.max(ra, rb);
         double mx = .5 * (a.x + b.x), my = .5 * (a.y + b.y), mz = .5 * (a.z + b.z), d = Math.sqrt(mx * mx + my * my + mz * mz), round = .5 * len + r;

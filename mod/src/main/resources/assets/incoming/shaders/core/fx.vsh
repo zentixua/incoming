@@ -236,6 +236,7 @@ void main() {
         seen = texelFetch(Sampler4, ivec2(i % w, i / w), 0).r;
     }
     vertexColor = vec4(Color.rgb * light.rgb, Color.a) * seen;
+    if (abs(Normal.y - TUBE_MODE) < 0.004) vertexColor = Color;    // a tube works its light out itself
     // true distance along the view axis — the point moved nearer is taken back
     viewDistance = -view.z / unfold;
     softness = float(max(UV1.x, 0)) / 16.0;

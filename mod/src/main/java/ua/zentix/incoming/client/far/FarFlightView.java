@@ -873,7 +873,7 @@ public final class FarFlightView {
             if (pi >= 0 && DRAWN[pi] == frame && DRAWN[ANCHOR[pi]] == frame) {
                 if (anchor(trail, pi, i, LOOK[4]) && (trail.last[i] || tubes || wide(END[ANCHOR[pi]], END[i]))) {
                     if (tubes) {
-                        tube(out, ANCHOR[pi], i);
+                        extend(out, ANCHOR[pi], i);
                         ANCHOR[i] = i;
                         continue;
                     }
@@ -897,6 +897,7 @@ public final class FarFlightView {
                 START[i] = frame;
             }
         }
+        if (tubes) finishRuns(out);
         flush(out);
     }
 
@@ -1181,6 +1182,63 @@ public final class FarFlightView {
         n.g = (float) (.93 + (.16 - .93) * soot);
         n.b = (float) (.93 + (.155 - .93) * soot);
     }
+
+    /** The straight run of trail ({@link #extend}) that ends at a node: where it starts, the node before, in the frame {@code RUN_AT}. */
+    private static final int[] RUN = new int[ENDS], RUN_PREV = new int[ENDS], RUN_AT = new int[ENDS];
+    private static int[] runs = new int[64];
+    private static int openRuns;
+
+    /**
+     * The trail goes on from node a to node b. Pieces overlap by the width of their smoke, so the longer they are the less of the screen is drawn twice: a
+     * piece takes in the next one while the nodes between lie on it to a share of the trail's width that no eye tells ({@link #straight}).
+     */
+    private static void extend(SmokeRibbons.Out out, int a, int b) {
+        boolean open = RUN_AT[a] == frame;
+        if (open && straight(a, b)) {
+            RUN[b] = RUN[a];
+        } else {
+            if (open) tube(out, RUN[a], a);
+            RUN[b] = a;
+        }
+        RUN_AT[a] = 0;
+        RUN_PREV[b] = a;
+        RUN_AT[b] = frame;
+        if (openRuns == runs.length) runs = Arrays.copyOf(runs, 2 * runs.length);
+        runs[openRuns++] = b;
+    }
+
+    /** The runs nothing goes on from. */
+    private static void finishRuns(SmokeRibbons.Out out) {
+        for (int k = 0; k < openRuns; k++) {
+            int b = runs[k];
+            if (RUN_AT[b] != frame) continue;
+            RUN_AT[b] = 0;
+            tube(out, RUN[b], b);
+        }
+        openRuns = 0;
+    }
+
+    /** Whether the nodes from the start of a's run to a lie on the line from there to b: their place, width and matter. */
+    private static boolean straight(int a, int b) {
+        SmokeTubes.Node s = NODES[RUN[a]], e = NODES[b];
+        double dx = e.x - s.x, dy = e.y - s.y, dz = e.z - s.z, l2 = dx * dx + dy * dy + dz * dz;
+        if (!(l2 > 0)) return false;
+        for (int m = a, n = 0; m != RUN[a]; m = RUN_PREV[m], n++) {
+            if (n == RUN_MOST) return false;
+            SmokeTubes.Node p = NODES[m];
+            double px = p.x - s.x, py = p.y - s.y, pz = p.z - s.z, t = (px * dx + py * dy + pz * dz) / l2;
+            if (t <= 0 || t >= 1) return false;
+            double off = sq(px - t * dx) + sq(py - t * dy) + sq(pz - t * dz), pixel = seen.pixel() * Math.sqrt(sq(p.x) + sq(p.y) + sq(p.z));
+            if (off > Math.max(sq(RUN_OFF * p.sigma), sq(.3 * pixel))) return false;
+            if (Math.abs(s.sigma + t * (e.sigma - s.sigma) - p.sigma) > RUN_WIDER * p.sigma) return false;
+            if (Math.abs(s.extinction + t * (e.extinction - s.extinction) - p.extinction) > RUN_DENSER * p.extinction) return false;
+        }
+        return true;
+    }
+
+    /** How far off a run's line its nodes may lie, in sigmas of the trail there, and in shares of its width and matter; most nodes in one. */
+    private static final double RUN_OFF = .15, RUN_WIDER = .05, RUN_DENSER = .08;
+    private static final int RUN_MOST = 12;
 
     private static void tube(SmokeRibbons.Out out, int a, int b) {
         SmokeTubes.piece(seen, out.quads(), NODES[a], NODES[b], SmokeRibbons.noiseSeed(EOWNER[a]));
