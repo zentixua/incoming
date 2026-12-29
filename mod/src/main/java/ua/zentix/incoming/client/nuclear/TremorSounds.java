@@ -35,6 +35,8 @@ import java.util.Map;
  */
 final class TremorSounds {
     private static final float SLEW = .25f;
+    /** The ground is the player's own: a camera farther from its eye than this (a missile's, another's) hears none, blocks. */
+    private static final double OWN = 6;
     /** Ticks a clock may stand before the ground falls silent (a held or paused show). */
     private static final int STILL = 5;
     /** The body of the rumble is higher than what one hears of its lowest part from everywhere. */
@@ -49,6 +51,8 @@ final class TremorSounds {
     private static final RandomSource RANDOM = RandomSource.create();
     /** Ground speed still ringing, m/s; how loose the ceiling still is, 0..1. */
     private static double rings, loose;
+    /** How much of the ground comes to the body, followed. */
+    private static double feels;
     private static int still;
     private static double clock;
 
@@ -70,8 +74,10 @@ final class TremorSounds {
         double strong = 0, shaking = 0, panes = 0, low = 1, body = 1, covered = 0, shown = 0, open = -1;
         boolean mine = false, any = false;
         AGES.keySet().removeIf(id -> ClientNuclear.detonations().stream().noneMatch(a -> a.d.id() == id));
+        boolean own = mc.player != null && mc.player.getEyePosition().distanceTo(ear) < OWN;
+        double touch = own ? TremorLaw.touch(height(level, mc.player.position())) : 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            GroundTremble.Now now = a.tremble.now();
+            GroundTremble.Now now = own ? a.tremble.now() : null;
             if (now == null) continue;
             if (open < 0) open = WaveInside.open(ear);
             any = true;
@@ -86,8 +92,8 @@ final class TremorSounds {
             low = Math.min(low, TremorLaw.breath(until, open, TremorLaw.BREATH_LOW));
             body = Math.min(body, TremorLaw.breath(until, open, TremorLaw.BREATH_BODY));
             if (until <= 0) covered = open;
-            if (TremorLaw.passes(last, t, g.firstAt())) push(ModSounds.NUKE_PUSH.get(), ear, -1, TremorLaw.push(g.firstMps()));
-            if (TremorLaw.passes(last, t, g.frontAt())) push(ModSounds.NUKE_PUSH_OVER.get(), ear, 1, TremorLaw.over(g.frontMps(), open));
+            if (TremorLaw.passes(last, t, g.firstAt())) push(ModSounds.NUKE_PUSH.get(), ear, -1, touch * TremorLaw.push(g.firstMps()));
+            if (TremorLaw.passes(last, t, g.frontAt())) push(ModSounds.NUKE_PUSH_OVER.get(), ear, 1, touch * TremorLaw.over(g.frontMps(), open));
         }
         if (!any && rings == 0 && loose == 0 && FALLING.isEmpty()) {
             homes.clear();
@@ -105,7 +111,8 @@ final class TremorSounds {
         if (open < 0) open = WaveInside.open(ear);
         rings = Math.max(strong, TremorLaw.rings(rings, .05, covered));
         if (rings < 1e-5) rings = 0;
-        double v = TremorLaw.volume(rings, open);
+        feels += .2 * (touch - feels);
+        double v = feels * TremorLaw.volume(rings, open);
         UNDER.play(ear, ear.add(0, -10, 0), LOW * v * low, 1, 1);
         Vec3 left = new Vec3(mc.gameRenderer.getMainCamera().getLeftVector());
         for (int side = 0; side < 2; side++) BODY[side].play(ear, ear.add(left.scale(side == 0 ? 10 : -10)), v * body, 1, 1);
@@ -114,6 +121,15 @@ final class TremorSounds {
         if (loose < .004) loose = 0;
         if (loose > 0 || !FALLING.isEmpty()) crumbs(level, ear);
         if (ClientNuclear.DIAG && level.getGameTime() % 10 == 0) Incoming.LOG.info("tremorSounds,{}", describe());
+    }
+
+    /** Height of the feet over the world's own ground, blocks; a craft's deck in the air is none. */
+    private static double height(ClientLevel level, Vec3 feet) {
+        LevelChunk c = level.getChunkSource().getChunkNow(Mth.floor(feet.x) >> 4, Mth.floor(feet.z) >> 4);
+        if (c == null) return 0;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(Mth.floor(feet.x), Mth.floor(feet.y), Mth.floor(feet.z));
+        for (int i = 0; i <= TremorLaw.OFF_GROUND; i++, m.move(0, -1, 0)) if (!c.getBlockState(m).isAir()) return Math.max(0, feet.y - m.getY() - 1);
+        return TremorLaw.OFF_GROUND;
     }
 
     private static void push(SoundEvent event, Vec3 ear, int from, double volume) {
@@ -138,34 +154,50 @@ final class TremorSounds {
         FALLING.clear();
         LANDED.clear();
         scanned = still = 0;
-        rings = loose = clock = 0;
+        rings = loose = clock = feels = 0;
     }
 
     // ---------------------------------------------------------------- what is loose in the houses round
 
     /** Panes and doors are looked for so far round the ear, blocks; cells a tick: the whole of it in half a second, once for a wave. */
-    private static final int ACROSS = 16, UP = 7, SCAN = 1600;
+    private static final int ACROSS = 16, UP = 7, SCAN = 1600, CELLS = (2 * ACROSS + 1) * (2 * ACROSS + 1) * (2 * UP + 1);
     /** Volume beside a pane at full strength, and the distance at which half of it is left, blocks. */
     private static final double RATTLE = .5, HALF = 7;
-    private static final List<Vec3> homes = new ArrayList<>();
+    /** So many are enough to have the nearest among them, near enough. */
+    private static final int MANY = 300;
+    /** What was found, and what the search now going on has found: the old stands until the new is whole. */
+    private static List<Vec3> homes = new ArrayList<>(), found = new ArrayList<>();
     @Nullable private static Vec3 from;
     private static int scanned;
 
     private static void rattle(ClientLevel level, Vec3 ear, double panes, boolean may) {
         if (may && (from == null || scanned == 0 || from.distanceTo(ear) > ACROSS / 2.0)) {
-            from = ear;
-            scanned = 0;
-            homes.clear();
-        }
-        int wide = 2 * ACROSS + 1, high = 2 * UP + 1, all = wide * wide * high;
-        if (may && from != null) {
-            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-            for (int i = 0; i < SCAN && scanned < all; i++, scanned++) {
-                m.set(Mth.floor(from.x) - ACROSS + scanned % wide, Mth.floor(from.y) - UP + scanned / (wide * wide), Mth.floor(from.z) - ACROSS + scanned / wide % wide);
-                LevelChunk c = level.getChunkSource().getChunkNow(m.getX() >> 4, m.getZ() >> 4);
-                if (c != null && loose(c.getBlockState(m))) homes.add(Vec3.atCenterOf(m));
+            // a search once begun is finished: who flies on would never see its end
+            if (from == null || scanned == 0 || scanned >= CELLS) {
+                from = ear;
+                scanned = 0;
+                found = new ArrayList<>();
             }
         }
+        int wide = 2 * ACROSS + 1;
+        if (may && from != null && scanned < CELLS) {
+            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < SCAN && scanned < CELLS; i++, scanned++) {
+                m.set(Mth.floor(from.x) - ACROSS + scanned % wide, Mth.floor(from.y) - UP + scanned / (wide * wide), Mth.floor(from.z) - ACROSS + scanned / wide % wide);
+                LevelChunk c = level.getChunkSource().getChunkNow(m.getX() >> 4, m.getZ() >> 4);
+                if (c != null && found.size() < MANY && loose(c.getBlockState(m))) found.add(Vec3.atCenterOf(m));
+            }
+            if (scanned >= CELLS) homes = found;
+        }
+        if (panes <= 0) {
+            for (FlashSounds.Loop l : LOOSE) l.stop();
+            return;
+        }
+        // a window that is gone rattles no more
+        homes.removeIf(p -> {
+            LevelChunk c = level.getChunkSource().getChunkNow(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4);
+            return c == null || !loose(c.getBlockState(BlockPos.containing(p)));
+        });
         // the nearest, and the nearest of those on another side
         Vec3 near = nearest(ear, null), other = near == null ? null : nearest(ear, near);
         Vec3[] at = {near, other};
@@ -182,9 +214,9 @@ final class TremorSounds {
 
     @Nullable
     private static Vec3 nearest(Vec3 ear, @Nullable Vec3 but) {
-        Vec3 best = null;
+        Vec3 best = null, side = but == null ? null : but.subtract(ear).normalize();
         for (Vec3 p : homes) {
-            if (but != null && p.subtract(ear).normalize().dot(but.subtract(ear).normalize()) > .5) continue;
+            if (side != null && p.subtract(ear).normalize().dot(side) > .5) continue;
             if (best == null || p.distanceToSqr(ear) < best.distanceToSqr(ear)) best = p;
         }
         return best;

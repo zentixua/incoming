@@ -46,12 +46,13 @@ class TremorLawTest {
 
     @Test
     void aMineHearsItGrowToTheEndAndRingOn() {
+        GroundTremor deep = GroundTremor.of(15, 0, 1500, 3.6, 20, true, 5.27, 390, 1);
         double last = 0;
-        for (double t = NEAR.frontAt() - 2.5; t < NEAR.frontAt(); t += .05) {
-            assertTrue(body(NEAR, t, 0) >= last);
-            last = body(NEAR, t, 0);
+        for (double t = deep.frontAt() - 2.5; t < deep.frontAt(); t += .05) {
+            assertTrue(body(deep, t, 0) >= last);
+            last = body(deep, t, 0);
         }
-        assertTrue(TremorLaw.heard(NEAR, NEAR.frontAt() + .1, 0) > 0);
+        assertTrue(TremorLaw.heard(deep, deep.frontAt() + .1, 0) > 0);
         assertEquals(0, TremorLaw.heard(NEAR, NEAR.frontAt() + .1, 1), "in the open the blow is over it");
         assertTrue(TremorLaw.rings(1, 1, 0) > 100 * TremorLaw.rings(1, 1, 1));
     }
@@ -64,6 +65,24 @@ class TremorLawTest {
         assertEquals(0, TremorLaw.over(deep.frontMps(), 1), "in the open the blow is all that is heard");
         assertTrue(TremorLaw.volume(NEAR.shown(.5).frontMps(), 1) < .3 * TremorLaw.volume(NEAR.shown(2.2).frontMps(), 1), "gentle is softer");
         assertEquals(0, TremorLaw.volume(NEAR.shown(0).frontMps(), 1));
+    }
+
+    /** What the ground still gives back at the front does not swell up beside the blow. */
+    @Test
+    void theBreathIsHeldPastTheFront() {
+        double rings = TremorLaw.heard(NEAR, NEAR.frontAt() - .01, 1), before = body(NEAR, NEAR.frontAt() - .01, 1);
+        for (double t = .05; t < 1; t += .05) {
+            rings = TremorLaw.rings(rings, .05, 1);
+            assertTrue(TremorLaw.volume(rings, 1) * TremorLaw.breath(-t, 1, TremorLaw.BREATH_BODY) <= before);
+        }
+        assertEquals(1, TremorLaw.breath(-.05, 0, TremorLaw.BREATH_BODY), "no breath in a mine");
+    }
+
+    @Test
+    void whoFliesFeelsNothing() {
+        assertEquals(1, TremorLaw.touch(0));
+        assertEquals(1, TremorLaw.touch(1.3), "a jump");
+        assertEquals(0, TremorLaw.touch(TremorLaw.OFF_GROUND));
     }
 
     @Test

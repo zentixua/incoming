@@ -464,7 +464,7 @@ public final class IncomingConfig {
             mobFlashVoices = part(b.comment("Set by the style (atmosphere). Villagers and other mobs gasp at a nuclear flash and call out in fright in its first seconds, a few again when the blast wave comes.")
                     .translation("incoming.config.mob_flash_voices").define("mob_flash_voices", by.mobFlashVoices()), true);
             groundTremor = b.comment("Set by the style (atmosphere). How strongly the ground trembles before a nuclear blast wave comes, against life (1; 0: off): the view, dust trickling",
-                            "from roofs and mine ceilings, hopping pebbles. The shake of the view also follows camera_shake.")
+                            "from roofs and mine ceilings, hopping pebbles, the rumble you hear. The shake of the view also follows camera_shake.")
                     .translation("incoming.config.ground_tremor").defineInRange("ground_tremor", by.groundTremor(), 0.0, 3.0);
             soundMuffling = b.comment("Strike sounds lose high tones with distance and are muffled behind hills and walls, with or without Sound Physics Remastered;",
                             "inside the nuclear dust pall, distant sounds are muffled too.")

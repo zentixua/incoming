@@ -46,7 +46,13 @@ final class TremorLaw {
     /** Volume of the rumble at a ground speed, 0..1. */
     static double volume(double mps, double open) { return Math.min(1, mps / FULL * (CLOSE + (1 - CLOSE) * open)); }
 
-    /** Volume of the straight push, 0..1: it comes from the side, in a mine as above. */
+    /** From this height over the ground the body feels less of it, and from this one nothing, blocks: a jump is not cut out of it. */
+    static final double NEAR_GROUND = 2.5, OFF_GROUND = 9;
+
+    /** How much of the ground comes to a body {@code height} blocks over it. */
+    static double touch(double height) { return 1 - WaveShape.smooth((height - NEAR_GROUND) / (OFF_GROUND - NEAR_GROUND)); }
+
+    /** Volume of the straight push, 0..1: in a mine as above. */
     static double push(double mps) { return Math.min(1, mps / PUSH_FULL); }
 
     /** Volume of the wave overhead, 0..1: nothing in the open, where its blow is all that is heard; in a mine the loudest there is. */
@@ -54,6 +60,7 @@ final class TremorLaw {
 
     /** What the breath before the front leaves, {@code until} s before it, of a part that sinks by {@code depth} dB. */
     static double breath(double until, double open, double depth) {
-        return until < 0 ? 1 : Math.pow(10, -depth * open * (1 - WaveShape.smooth((until - BREATH_TO) / (BREATH_FROM - BREATH_TO))) / 20);
+        // held until the blow of the air is over all of it
+        return until < -4 * COVERED ? 1 : Math.pow(10, -depth * open * (1 - WaveShape.smooth((until - BREATH_TO) / (BREATH_FROM - BREATH_TO))) / 20);
     }
 }

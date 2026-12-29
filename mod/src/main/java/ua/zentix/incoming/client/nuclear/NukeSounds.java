@@ -484,7 +484,7 @@ public final class NukeSounds {
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.pressureHighs(path);
             v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.nukeTinnitus.get() ? 1 : GENTLE));
-            // the voices themselves follow the place (WaveVoice): who walks out of a mine hears the wave outside
+            // the voices and the echoes themselves follow the place: who walks out of a mine hears the wave outside
             float in = (float) (v * WaveInside.open(ear));
             heard = in;
             boolean dense = WaveCrowd.dense();
@@ -514,7 +514,7 @@ public final class NukeSounds {
                     }
                 }
             }
-            if (echoes != null) echoes.arrive(ear, in, BOOM_TONE);
+            if (echoes != null) echoes.arrive(ear, v, BOOM_TONE);
             if (windPeak / WIND_FULL >= AUDIBLE && mc.options.getSoundSourceVolume(SoundSource.MASTER) > 0) {
                 for (int i = 0; i < wind.length; i++) wind[i] = new AmbientLoop(ModSounds.NUKE_WIND.get(), SoundSource.MASTER, WIND_TONES[i], d.seed() + i, 1);
                 wind(ear, 0);
