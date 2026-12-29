@@ -157,9 +157,9 @@ public final class CloudModel extends Fireball {
         return condensationModel().life;
     }
 
-    /** The fog at age t round the explosion point at (x, y, z) ({@link Condensation#draw}): none inside the hot ball. */
-    public void fog(double t, double x, double y, double z, ThinSmoke.Strips out) {
-        condensationModel().draw(t, x, y, z, ballX(t), ballHeight(t), ballZ(t), ballRadius(t), out);
+    /** The fog at age t round the explosion point at (x, y, z) ({@link Condensation#lines}): none inside the hot ball. */
+    public void fog(double t, double x, double y, double z, ThinSmoke.Lines out) {
+        condensationModel().lines(t, x, y, z, ballX(t), ballHeight(t), ballZ(t), ballRadius(t), out);
     }
 
     private Condensation condensationModel() {

@@ -70,9 +70,9 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 - What a moving thing sheds is a trail of `fx/smoke/Puffs` (`ThinSmoke.Source`): each puff a `Thermal` of its own heat, life by thickness across
   (`CloudModel.SEEN`); thermals of one buoyancy and radius within √2 share one calculation (`Puffs.thermal`, ~2.7 ms
   each).
-- The trail is strip pieces between chain neighbours (matter per metre
-  = each puff's mass over its share of the axis, placed along by path and `CHAIN_FLOW`), drawn as a ribbon
-  (`client-ribbons.md`). A run ends as a tube does; a puff fades over its last `END_FADE` of life (a dense strip's end was cut at depth 3 every
+- The trail is lines between chain neighbours (matter per metre
+  = each puff's mass over its share of the axis, placed along by path and `CHAIN_FLOW`;
+  `client-tubes.md`). A puff fades over its last `END_FADE` of life (a dense trail's end was cut at depth 3 every
   0.1 s). A clod's and a booster's puffs come in over `Exhaust.SHED_RISE` (`Puffs.rising`): whole at birth, the first stood as a
   black ball and the trail grew by bars. All trails hold at most `TRAIL_PUFFS`; a strike's burning drops one source (100 strikes: 34 000 pieces,
   35 ms → 2 845, 2.4–3.7 ms). Trails: burning debris (`Exhaust.debris`: a tree's face `FirePlume.BLOCK_WATTS` per
@@ -131,7 +131,7 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
   with condensation heat; no RH = 0.3 threshold or static hemisphere. Negative phase continues Friedlander (b = 1) to
   8 t₊, smooth end, rarefaction at most half an atmosphere (est., unverified approximation for TNT). Outer reach at
   20 kPa is a conservative shown area: equilibrium saturation without droplet growth time gives no reliable far edge,
-  especially at RH = 1. It follows the pressure and is not carried by the air, so it is no engine matter: a ribbon ball of `ThinSmoke.fog` a
+  especially at RH = 1. It follows the pressure and is not carried by the air, so it is no engine matter: a `ThinSmoke.ball` a
   direction, holding its shells' water, left out where the hot products are. The nuclear Wilson
   cloud does not use this.
 

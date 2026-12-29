@@ -49,7 +49,7 @@ import java.util.WeakHashMap;
 
 /**
  * Engines in flight: plume (drawn by {@link ua.zentix.incoming.client.render.StrikeProjectileRenderer} from
- * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a ribbon along path
+ * {@link #plume}), fire and flashes on ignition and launch rail exit, sparks. Engine smoke is not drawn as particles: the trail is a tube of smoke along path
  * points at every width ({@code client.far.FarFlightView}, law — {@link TrailModel}); the launch cloud is the
  * matter engine's ({@code MatterGame.jet}: products while the jet strikes the ground, and dust it lifts).
  */
@@ -140,7 +140,7 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- Shahed
 
-    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a ribbon only. */
+    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a trail only. */
     private static void drone(ClientLevel level, DroneEntity e, State s) {
         booster(level, e, s);
     }
@@ -159,7 +159,7 @@ public final class Exhaust {
     /**
      * Grad rocket. Tube ignition (3 ticks): the jet exits the rear of the tube — the motor's start burst ({@link #burst}; smoke and dust
      * from its ground impingement below the pack form the launch cloud). Launch rail exit: a smaller burst and sparks at the front end.
-     * Trail — ribbon ({@code FarFlightView}).
+     * Trail ({@code FarFlightView}).
      */
     private static void rocket(ClientLevel level, RocketEntity e, State s) {
         FlightPhase ph = e.flightPhase();
@@ -247,10 +247,10 @@ public final class Exhaust {
         }
     }
 
-    // ---------------------------------------------------------------- bomb (B-2 contrails as ribbons)
+    // ---------------------------------------------------------------- bomb (B-2 contrails as trails)
 
     /**
-     * Bomb: flow separation at the tail (ribbon); near sound speed in humid air — vapour collar ({@link VapourCollar});
+     * Bomb: flow separation at the tail (trail); near sound speed in humid air — vapour collar ({@link VapourCollar});
      * ground entry dust — model cloud ({@link BlastEffects#bunkerImpact}).
      */
     private static void bomb(ClientLevel level, BunkerBusterEntity e, State s) {
@@ -299,7 +299,7 @@ public final class Exhaust {
      * motor lights there ({@code InterceptorSpec.ejectTicks}) with its start burst ({@link #burst}); on the way up the side jets near the
      * nose that tip it over blow their puffs ({@link #jetPuff}, the server's {@code Interceptor.jet}); its flame in flight is the physical
      * plume alone ({@code InterceptorRenderer}). Smoke follows the law, as for projectiles: launch cloud while the jet strikes the ground,
-     * and ribbon trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
+     * and trail ({@code FarFlightView} along the missile path, {@code ClientWeaponSpec.INTERCEPTOR}).
      */
     public static void interceptor(InterceptorEntity e) {
         if (!(e.level() instanceof ClientLevel level)) return;
@@ -427,7 +427,7 @@ public final class Exhaust {
     private static final double[] BB = new double[4];
 
     /**
-     * Burning debris flame lights surrounding smoke, particles and ribbons ({@link FxLights}): visible flame sphere
+     * Burning debris flame lights surrounding smoke, particles and trails ({@link FxLights}): visible flame sphere
      * ({@link FirePlume#flameLight}) with radius half the Heskestad flame height, using frame eye adaptation.
      */
     public static void lights(FarView view, FxLights lights) {

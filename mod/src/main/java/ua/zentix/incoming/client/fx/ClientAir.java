@@ -7,7 +7,7 @@ import ua.zentix.base.api.LocalWind;
 
 /**
  * Current client world air ({@link Air#of(net.minecraft.world.level.Level)} — the same as on the server): world wind by
- * game time, stability class by sun, wind and rain, humidity. Once per tick: particle smoke, trail ribbons and volume
+ * game time, stability class by sun, wind and rain, humidity. Once per tick: particle smoke, trails and volume
  * billows all take it from here.
  */
 public final class ClientAir {

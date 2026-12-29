@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ThinSmokeTest {
     private static ThinSmoke.Source source(boolean draws, boolean ended) {
         return new ThinSmoke.Source() {
-            @Override public boolean draw(double seconds, ThinSmoke.Strips out) { return draws; }
+            @Override public boolean lines(double seconds, ThinSmoke.Lines out) { return draws; }
             @Override public boolean ended() { return ended; }
             @Override public long seed() { return 0; }
         };
@@ -19,7 +19,7 @@ class ThinSmokeTest {
         ThinSmoke.reset();
         try {
             ThinSmoke.add(source(false, false)); ThinSmoke.add(source(true, true)); ThinSmoke.add(source(true, false));
-            ThinSmoke.each(s -> s.draw(0, null));
+            ThinSmoke.each(s -> s.lines(0, null));
             assertEquals(2, ThinSmoke.sources());
             ThinSmoke.tick();
             assertEquals(1, ThinSmoke.sources(), "without frames too");

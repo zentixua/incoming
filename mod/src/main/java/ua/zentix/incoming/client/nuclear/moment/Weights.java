@@ -21,9 +21,9 @@ public record Weights(double power, double eyesShut, double glare, double armUp,
     /** Nothing is asked. */
     public boolean quiet() { return power <= 0 && eyesShut <= 0 && glare <= 0 && armUp <= 0 && armHeld <= 0 && cutOff <= 0 && roar <= 0 && hush <= 0; }
 
-    /** This, no further from {@code from} than {@code most} in each weight: a cut of the camera or a step out of cover moves the scene quickly, not at once. */
+    /** This, no further from {@code from} than {@code most} in each weight: a cut of the camera or a step out of cover moves the scene quickly, not at once; a flash's {@code power} alone does begin at once. */
     public Weights near(Weights from, double most) {
-        return new Weights(near(power, from.power, most), near(eyesShut, from.eyesShut, most), near(glare, from.glare, most), near(armUp, from.armUp, most), near(armHeld, from.armHeld, most), near(cutOff, from.cutOff, most),
+        return new Weights(Math.max(power, from.power - most), near(eyesShut, from.eyesShut, most), near(glare, from.glare, most), near(armUp, from.armUp, most), near(armHeld, from.armHeld, most), near(cutOff, from.cutOff, most),
                 near(roar, from.roar, most), near(hush, from.hush, most), letGo, gone, reveal);
     }
 

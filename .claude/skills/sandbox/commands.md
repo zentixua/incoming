@@ -34,15 +34,16 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
   4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at once at the side-street crossings, none in the marker
-  street: the eye inside a B-2 ×12 salvo's dust; the shot log's `veil set` lists the veil Gaussians, from which the
-  law's transmittance to each marker follows.
+  street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
-  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
-  `moment page|settings|all` opens the settings; `moment take <n>`: one recording of the arm for every flash; `moment world`: the wave at the default world's speed, not the real one.
+  beside the wave met, and each weight a take can be checked against; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
+  angles with the length of the running `audio.wav`.
+  `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment page|settings|all` opens the settings; `moment world`: the wave at the
+  default world's speed, not the real one; `moment take <n>`: one recording of the arm for every flash; `moment music` starts the game's own music.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -77,7 +78,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   approach packets, no siren or boost sound; `flash` adds the unchanged 15 kt airburst for the first head.
   `--cam '2000 2 0 800'` frames the ground observer; capture 28–33 s (the burst at about 30), day/night, with WAV.
 - Camera and view: `cam <distance> [height] [azimuth] [gaze]` relative to the point (azimuth like player yaw: 0 south,
-  90 west); `track on` follows a `launch`/`flight` projectile; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
+  90 west); `track on` follows a `launch`/`flight` projectile with the look, `track beside <x> <y> <z>` flies along that far off it; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
   `time day|night`; `stance stand|fly` (standing creative player without flight, or spectator, the default; check
   body/neck lean with `cam … 1.62 …`, then `wait 10` to land; in flight only impact tremor shows); `weather
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,

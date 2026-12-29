@@ -1,12 +1,15 @@
 package ua.zentix.incoming.scenario;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
+import ua.zentix.incoming.entity.StrikeProjectile;
+import ua.zentix.incoming.strike.StrikeWorld;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -34,7 +37,7 @@ final class FlownTrace {
             // after the paths' own tick
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ClientTickEvent.Post.class, e -> tick());
         }
-        write(yes ? "tick,id,weapon,by,x0,y0,z0,x1,y1,z1,speed,px0,py0,pz0,px1,py1,pz1,phase\n" : LINES.toString(), !yes);
+        write(yes ? "tick,id,weapon,by,x0,y0,z0,x1,y1,z1,speed,px0,py0,pz0,px1,py1,pz1,phase,yaw,roll0,roll1,server_roll\n" : LINES.toString(), !yes);
         LINES.setLength(0);
     }
 
@@ -71,7 +74,24 @@ final class FlownTrace {
         String path = at(from) + at(to), drawn = e == null ? path : at(new double[]{e.xo, e.yo, e.zo}) + at(new double[]{e.getX(), e.getY(), e.getZ()});
         LINES.append(now).append(',').append(t.id).append(',').append(t.weapon == null ? "sam" : t.weapon.getSerializedName()).append(t.bomber ? "-carrier" : "")
                 .append(',').append(e != null ? "entity" : known ? "far" : "none").append(drawn).append(String.format(Locale.ROOT, ",%.3f", t.velocity(now).length()))
-                .append(path).append(',').append(t.phase(now)).append('\n');
+                .append(path).append(',').append(t.phase(now)).append(bank(t, e, now)).append('\n');
+    }
+
+    /** Heading, the bank this tick's frames go from and to, and the bank the server has now (NaN: it is not there), degrees. */
+    private static String bank(FlightTrack t, Entity e, long now) {
+        float[] from = new float[3], to = new float[3];
+        t.angles(now - 1, from);
+        t.angles(now, to);
+        if (e instanceof StrikeProjectile p) {
+            from[2] = p.roll(0);
+            to[2] = p.roll(1);
+        }
+        float server = Float.NaN;
+        var host = Minecraft.getInstance().getSingleplayerServer();
+        ServerLevel level = host == null ? null : host.getLevel(Minecraft.getInstance().level.dimension());
+        // read beside the server's own tick: a trace, one tick either way
+        if (level != null) for (StrikeProjectile p : StrikeWorld.projectiles(level)) if (p.getUUID().equals(t.id)) server = p.roll();
+        return String.format(Locale.ROOT, ",%.2f,%.2f,%.2f,%.2f", to[0], from[2], to[2], server);
     }
 
     private static String at(double[] p) {

@@ -30,6 +30,7 @@ import ua.zentix.incoming.client.matter.source.NuclearHaze;
 import ua.zentix.matter.source.Shape;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
+import ua.zentix.incoming.client.nuclear.NukeBall;
 import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.IcbmArrival;
@@ -86,6 +87,18 @@ public final class MatterGame {
     private static final List<Haze> HAZE = new ArrayList<>();
     /** All that detonations gave. */
     private static final List<Matter.Event> DETONATED = new ArrayList<>();
+    /** The clouds of detonations something may still come of, by the detonation. */
+    private static final Map<Integer, Matter.Event> CLOUDS = new HashMap<>();
+
+    /** Share of detonation {@code id}'s cloud in the picture ({@link Matter.Event#seen}). */
+    public static double cloud(int id) { Matter.Event e = CLOUDS.get(id); return e == null ? 1 : e.seen(); }
+
+    /** Whether some detonation's cloud is still on its way through its past, with no ball any more that fills its place. */
+    static boolean empty() {
+        if (MATTER.failed()) return false;
+        for (ClientNuclear.Active a : ClientNuclear.detonations()) if (CLOUDS.get(a.d.id()) instanceof Matter.Event e && e.late() && !NukeBall.fills(a.d, ClientNuclear.age(a.d.id()))) return true;
+        return false;
+    }
 
     /** An event at {@code at} over ground of height {@code ground}, {@code late} ticks old already. */
     private static Matter.Event add(MatterSource s, Vec3 at, double ground, long late, long seed) { return add(s, at, ground, late, seed, false); }
@@ -202,6 +215,7 @@ public final class MatterGame {
         Detonated of = new Detonated(d, a.overWater(), a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z)), a.cap());
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
         Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
+        CLOUDS.put(d.id(), given.cloud().relieves(() -> NukeBall.fills(d, ClientNuclear.age(d.id()))));
         HAZE.add(new Haze(d.id(), given.wave())); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires()));
         if (MATTER.failed()) return;
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -310,7 +324,7 @@ public final class MatterGame {
             var tracks = ClientNuclear.approaches(); double now = tracks.time(1); COMING.keySet().removeIf(p -> tracks.entries().stream().noneMatch(e -> e.head() && e.path == p));
             for (var e : tracks.entries()) if (e.head()) MATTER.expect(COMING.computeIfAbsent(e.path, p -> coming(level, p.geometry())), Math.max(e.path.end() - now, 0) / 20);
         } else COMING.clear();
-        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
+        MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> !h.event.live()); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
     }

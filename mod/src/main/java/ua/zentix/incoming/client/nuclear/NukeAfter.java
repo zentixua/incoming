@@ -55,7 +55,9 @@ final class NukeAfter {
      * fire: recordings play at their own speed, shifted no more than ±25 % ({@code SHIFT_MAX} in sound building, {@code NukeTonesTest}).
      */
     static final float[] ROAR_TONES = {0.9f, 0.97f, 1.04f, 1.11f};
-    static final float WIND_TONE = 1;
+    static final float[] WIND_TONES = {0.93f, 1.09f};
+    /** The two halves of the wind stand to either side of the way it blows, rad: one loop from one point sat in the middle of the head and told its ten seconds each time. */
+    private static final double WIND_AT = Math.toRadians(50);
     /** Wind into fire: sink strength ∑ s / d from fires within {@link #WIND_RANGE}; full at 5000 fires 100 blocks away. */
     private static final double WIND_RANGE = 1500, WIND_REF = 5000 / 100.0, WIND_VOLUME = 0.3;
     /** Model points per ring: this many blocks apart around the circumference. */
@@ -77,10 +79,9 @@ final class NukeAfter {
     private List<FireField.Secondary> secondaries = List.of();
     private int nextSecondary = -1;
     private final AmbientLoop[] roar = new AmbientLoop[QUADRANTS];
-    @Nullable
-    private AmbientLoop wind;
+    private final AmbientLoop[] wind = new AmbientLoop[2];
     /** Ticks before retrying a loop start (directional roar, wind last). */
-    private final int[] retry = new int[QUADRANTS + 1];
+    private final int[] retry = new int[QUADRANTS + 2];
     private final float[] roarVolume = new float[QUADRANTS];
     private final double[] roarDistance = new double[QUADRANTS];
     private final FireRoar fire = new FireRoar();
@@ -286,7 +287,12 @@ final class NukeAfter {
             Vec3 toward = ear.add(Math.cos(az) * 10, 0, Math.sin(az) * 10);
             roar[q] = loop(q, roar[q], ambient, ear, toward, roarVolume[q], roarDistance[q], ModSounds.NUKE_FIRE.get(), ROAR_TONES[q], d.seed() + q);
         }
-        wind = loop(QUADRANTS, wind, ambient, ear, windToward, windVolume, windDistance, ModSounds.NUKE_FIRE_WIND.get(), WIND_TONE, d.seed() ^ 0x3D);
+        double open = windVolume > 0 ? WaveInside.open(ear) : 1;
+        for (int i = 0; i < wind.length; i++) {
+            Vec3 at = ear.add(WaveShape.beside(windToward.subtract(ear), i == 0 ? WIND_AT : -WIND_AT).scale(10));
+            // two halves by power; no wind blows in a mine
+            wind[i] = loop(QUADRANTS + i, wind[i], ambient, ear, at, (float) (windVolume * open * Math.sqrt(0.5)), windDistance, ModSounds.NUKE_FIRE_WIND.get(), WIND_TONES[i], d.seed() ^ (0x3D + i));
+        }
     }
 
     /** One loop: maintain if playing; otherwise start if there is something to play and it is allowed. */
@@ -352,7 +358,7 @@ final class NukeAfter {
     /** Loops fade (detonation removed, fire ended). */
     void end() {
         for (AmbientLoop l : roar) if (l != null) l.end();
-        if (wind != null) wind.end();
+        for (AmbientLoop w : wind) if (w != null) w.end();
     }
 
     String describe() {

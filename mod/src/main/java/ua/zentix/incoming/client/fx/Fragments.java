@@ -52,6 +52,17 @@ public final class Fragments {
     private static final int SHRINK = 15;
     /** A piece resting on the ground for this many ticks disappears. */
     private static final int REST = 20;
+    /**
+     * Presentation: a piece that comes at the eye would cover the picture for a frame or two and read as a black flash. In its flight it is drawn
+     * smaller and smaller from {@link #NEAR_FROM} of its own lengths before the eye to nothing at {@link #NEAR_GONE}, so that none is taller on screen
+     * than {@link #LARGEST} of the picture's height (at 70° of view).
+     */
+    static final double NEAR_FROM = 6, NEAR_GONE = 1.5, LARGEST = 0.14;
+    /** What lies still is no such danger: rubble at the feet is seen whole. It takes its size back within this many ticks, up to this share of the height. */
+    private static final int LIES = 10;
+    static final double LARGEST_LYING = 0.5;
+    /** Height of the picture a block before the eye, blocks, at 70° of view. */
+    private static final double HIGH = 2 * Math.tan(Math.toRadians(35));
     /** Gravitational acceleration, blocks per tick² (9.81 m/s²; block — metre, tick — 1/20 s). */
     public static final double G = 9.81 / 400;
     /** Ground-level air density, kg/m³. */
@@ -206,6 +217,12 @@ public final class Fragments {
      */
     public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                                float size, double terminalMps, Wind wind, int delay, boolean edge) {
+        return torn(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, delay, edge, LIFE_MAX);
+    }
+
+    /** Same, and the piece begins to go after {@code most} ticks of flight at the latest, whether or not it has settled. */
+    static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
+                        float size, double terminalMps, Wind wind, int delay, boolean edge, int most) {
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.shouldSpawnTerrainParticles()) return false;
         if (rehearsing) {
             Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
@@ -226,7 +243,7 @@ public final class Fragments {
         double d = eye.distanceToSqr(x, y, z);
         if (!LIVE.admit(d, cap(), tick, f -> eye.distanceToSqr(f.x(), f.y(), f.z()))) return false;
         int wait = Mth.clamp(delay, 0, DELAY_MAX);
-        int life = kind == Kind.LEAF ? LIFE_MAX : LIFE_SHORT - 40 + RANDOM.nextInt(41);
+        int life = Math.min(most + SHRINK, kind == Kind.LEAF ? LIFE_MAX : LIFE_SHORT - 40 + RANDOM.nextInt(41));
         Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, wait, life, edge);
         LIVE.add(f, d, tick);
         Minecraft.getInstance().particleEngine.add(f);
@@ -266,6 +283,17 @@ public final class Fragments {
     private static int cap() {
         ParticleStatus s = Minecraft.getInstance().options.particles().get();
         return s == ParticleStatus.ALL ? CAP : s == ParticleStatus.DECREASED ? CAP / 2 : CAP / 4;
+    }
+
+    /** Share of its size a flying piece {@code across} blocks long is drawn with, {@code away} blocks from the eye ({@link #NEAR_FROM}). */
+    static double before(double away, double across) {
+        double x = Mth.clamp((away / Math.max(across, 1e-6) - NEAR_GONE) / (NEAR_FROM - NEAR_GONE), 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    /** The same share of a piece that came to rest. */
+    static double lying(double away, double across) {
+        return Math.min(1, LARGEST_LYING * HIGH * away / Math.max(across, 1e-6));
     }
 
     /**
@@ -337,6 +365,11 @@ public final class Fragments {
     private static final class Fragment extends Particle {
         /** Body face axes: normal, first and second face axes (body axis index), normal sign; a × b = normal. */
         private static final int[][] FACES = {{0, 1, 2, 1}, {0, 2, 1, -1}, {1, 2, 0, 1}, {1, 0, 2, -1}, {2, 0, 1, 1}, {2, 1, 0, -1}};
+        /** Its longest line, blocks. */
+        private double across() {
+            return 2 * Math.sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+        }
+
         private static final Quaternionf TURN = new Quaternionf();
         private static final Vector3f[] AXES = {new Vector3f(), new Vector3f(), new Vector3f()};
         private static final double[] AIR_NOW = new double[3], VEL = new double[3];
@@ -528,6 +561,10 @@ public final class Fragments {
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),
                     pz = (float) (Mth.lerp(partial, zo, z) - cam.z);
+            double away = Math.sqrt(px * px + py * py + pz * pz), across = across();
+            float clear = (float) before(away, across);
+            shrink *= rest == 0 ? clear : Mth.lerp(Math.min(1, (rest - 1 + partial) / LIES), clear, (float) lying(away, across));
+            if (shrink <= 0 && !unseen) return;
             TURN.identity().rotateAxis(Mth.lerp(partial, angleO, angle), ax, ay, az);
             for (int i = 0; i < 3; i++) TURN.transform(AXES[i].set(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0));
             int light = getLightColor(partial);
