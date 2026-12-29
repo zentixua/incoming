@@ -84,7 +84,10 @@ void main() {
     int balls = int(BallCount.x), rays = 4;
     if (balls == 2) rays = 2;
     if (balls > 2) rays = 1;
-    int turn = ballTurn(cell), now = ballFirst(turn, cell >> 2) + int(BallCount.w) & 3;
+    int turn = ballTurn(cell), now = ballFirst(turn) + int(BallCount.w);
+    // what is left of the pulse goes round among neighbouring groups of sixteen, so that no larger patch has it; not before a mean is long enough to hold it, or the groups show as dots
+    if (was.y > 5.5) now += (cell.x >> 2) + 2 * (cell.y >> 2);
+    now &= 3;
     for (int i = 0; i < 4; i++) {
         vec4 b = PallBalls[i];
         if (b.w <= 0.0) continue;

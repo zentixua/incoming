@@ -81,16 +81,13 @@ void main() {
     bool even = BallBodies.y > 0.5;
     if (even) {
         own = own.rrrr;
-        // the eight beside it, and of the ring round those one on every side: an edge comes in over a side
-        for (int i = 0; i < 6; i++) {
-            ivec2 o = ivec2(1, 2);
-            if (i == 1) o = ivec2(2, -1);
-            if (i == 2) o = ivec2(1, -1);
-            if (i == 3) o = ivec2(1, 1);
-            if (i == 4) o = ivec2(1, 0);
-            if (i == 5) o = ivec2(0, 1);
-            float a = texelFetch(Sampler2, clamp(cell + o, ivec2(0), last), 0).r, b = texelFetch(Sampler2, clamp(cell - o, ivec2(0), last), 0).r;
-            if (max(abs(a - own.r), abs(b - own.r)) > 0.001) {
+        // one of each of the sixteen places, or the only one that sees past an edge would be missed at some texels and counted at others, and dots stood along the edge; of the ring
+        // round the nearest now one side and now the other, as an edge comes in over a side
+        for (int i = 0; i < 16; i++) {
+            ivec2 o = ivec2(i & 3, i >> 2) - 1;
+            if (o.x == 2 && (o.y & 1) == 0) o.x = -2;
+            if (o.y == 2 && (i & 1) == 1) o.y = -2;
+            if (abs(texelFetch(Sampler2, clamp(cell + o, ivec2(0), last), 0).r - own.r) > 0.001) {
                 even = false;
                 break;
             }

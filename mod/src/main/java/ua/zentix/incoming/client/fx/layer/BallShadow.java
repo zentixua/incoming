@@ -173,7 +173,7 @@ final class BallShadow {
         f.balls.getColumn(0, c);
         Vec3 ball = eye.add(c.x, c.y, c.z);
         boolean fast = way == BallTimes.Way.EACH || way == BallTimes.Way.RESTED, known = one && targets.when != 0 && (fast || now - targets.when < PAST);
-        double by = known ? (ball.distanceTo(targets.ball) + Math.abs(c.w - targets.radius)) / c.w : 0, dt = fast ? .01 : (now - targets.when) / 1e9;
+        double by = known ? (ball.distanceTo(targets.ball) + Math.abs(c.w - targets.radius)) / c.w : 0, dt = fast ? 1 / 60. : (now - targets.when) / 1e9;
         boolean rested = known && way != BallTimes.Way.EACH && rests(by, dt);
         float past = !one ? 0 : !known ? 1 : 1 + (rested ? frames(2 * by, 2 * dt) : frames(by, dt));
         a.safeGetUniform("BallRest").set(rested ? 1f : 0f, targets.frame & 1);

@@ -9,7 +9,7 @@ import java.util.Locale;
 public final class BallTimes {
     private BallTimes() {}
 
-    /** What {@code tools/dev_client.sh variants} leaves out or does otherwise, to find what a part really costs: the shipped way; then all four rays of a texel every frame, as it was before, and on top of it each of the others. OPEN is the shipped way with all air outdoors; EACH and RESTED, for pictures, are as at 100 frames a second however slow these come: a ray of every texel every frame, and with squares resting. */
+    /** What {@code tools/dev_client.sh variants} leaves out or does otherwise, to find what a part really costs: the shipped way; then all four rays of a texel every frame, as it was before, and on top of it each of the others. OPEN is the shipped way with all air outdoors; EACH and RESTED, for pictures, are as at 60 frames a second however slow these come: a ray of every texel every frame, and with squares resting. */
     public enum Way { SHIPPED, AT_ONCE, NO_RAYS, ONE_STEP, NO_MEAN, BODIES_KEPT, NO_FILTER, NO_READING, OFF, OPEN, EACH, RESTED }
 
     /** Set by the dev client alone. */
