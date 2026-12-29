@@ -31,7 +31,9 @@ const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
-const vec2 LID = vec2(.95, 1.5);
+const vec2 LID = vec2(.85, 1.35);
+// presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
+const float LEAST = .12, CALM = .6;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
 float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction: near a kilogram on a square metre of ten to fifteen depths outweighs the air by .65 (est.), taken threefold; no more than free fall. Without it
@@ -74,7 +76,7 @@ void main() {
         if (s <= 0.) continue;
         float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at);
         if (stirs > 0. && lid > 0.) {
-            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
+            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
         }
         // what still rises over the top of the mass is stopped

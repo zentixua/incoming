@@ -87,6 +87,8 @@ final class LabMushroom {
             if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
             if (LabScenes.f(set, "where", 0) > 1 && n % 5 == 0) bricks(e, X, Z, base);
             // the dust by its age since the front, on the way to the eye: the front's place and pace there are the wave's own
+            // what stands round the eye, by height: extinction, 1/m
+            if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0) round(e, base);
             if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0 && play.matter.engine.running() instanceof double[] f) { System.out.printf(Locale.ROOT, "front %.0f m out at %.2f s, %.0f m/s%n", f[0], t, f[1]); LabScenes.ages(e, X, Z, Math.atan2(east, south), base, f[1], f[0] / f[1]); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f, rolls %.2f, %.0fs", e.tight(), e.rolled(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
@@ -114,6 +116,17 @@ final class LabMushroom {
     private static float[] aim(String[] cam, float X, float Z, float dx, float dz) {
         double turn = cam.length > 2 ? Math.toRadians(Float.parseFloat(cam[2])) : 0, c = Math.cos(turn), s = Math.sin(turn);
         return new float[]{(float) (X + dx - dx * c + dz * s), (float) (Z + dz - dz * c - dx * s)};
+    }
+
+    /** The dust within 25 m of the eye by height over the ground: its mean extinction, 1/m, and the share of places with next to none. */
+    private static void round(MatterEngine e, int base) {
+        var m = volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD; float[] eye = new float[3]; e.eyeAt(eye); double[] ends = {0, 1, 2, 4, 8, 12, 16, 20, 25, 30, 40}, d = new double[10], v = new double[10], none = new double[10];
+        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 8) continue;
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, 2 * b.y + y / 8, 2 * b.z + z / 8) != null) continue;
+                double Y = (b.y * 16 + y + .5) * h - base; if (Math.hypot((b.x * 16 + x + .5) * g - eye[0], (b.z * 16 + z + .5) * g - eye[2]) > 25 || Y < 0) continue; int k = 0; while (k < 10 && Y >= ends[k + 1]) if (++k == 10) break; if (k == 10) continue;
+                int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double a = m.get(i + 1) + m.get(i + 2), w = g * g * h; d[k] += a * w; v[k] += w; if (a < .02) none[k] += w; } }
+        StringBuilder s = new StringBuilder("round the eye, 1/m (clear, %):"); for (int k = 0; k < 10; k++) s.append(String.format(Locale.ROOT, " %.0f m %.2f (%.0f)", ends[k], d[k] / Math.max(v[k], 1e-9), 100 * none[k] / Math.max(v[k], 1e-9))); System.out.println(s);
     }
 
     /** Where the bricks are: by level, how far from the burst and from the eye, how high. */

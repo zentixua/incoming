@@ -363,7 +363,7 @@ final class Waves {
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
-        waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
+        waves.removeIf(w -> { boolean over = w.ageAt(from) > Math.max(w.law.end(), w.quiet); if (over) { taken[w.layer] = false; w.over = true; } return over; });
         return room(waves, e, from, until, ground, enough);
     }
 

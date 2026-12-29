@@ -52,9 +52,10 @@ float given(int b, vec3 x, vec3 h) {
     }
     return w;
 }
-// presentation: in the roll of a front that throws the lumps are its dust: they go wholly with their air, up the face, over the crest and down behind it, however fast its shear, and come back to no bulk's way. By the law of calmer smoke they
+// presentation: in the roll of a front that throws the lumps are its dust: they go with their air, up the face, over the crest and down behind it, and come back to no bulk's way. By the law of calmer smoke they
 // ran on over the crest with the front, a pattern that slides over the dust. 1 there, less from TURNED.x throws on, 0 from TURNED.y.
-const vec2 TURNED = vec2(1.6, 3.);
+// SHEARED: 1/s, the fastest shear they follow there: in the small cells by the eye it is faster, and who stood in the mass saw them combed out into hair
+const vec2 TURNED = vec2(1., 2.2); const float SHEARED = 12.;
 float inRoll(vec3 x) {
     float w = 0.;
     for (int k = 0; k < WAVES; k++) {
@@ -117,7 +118,7 @@ void main() {
     mat3 d; for (int i = 0; i < 3; i++) { vec3 e = vec3(0); e[i] = 1.; d[i] = (velAt(U, bi, c + e) - velAt(U, bi, c - e)) / (2. * h[i]); }
     b = bi; p = c; v = velAt(U, bi, p) * DT; v = velAt(U, bi, p - .5 * v / h) * DT; p -= clamp(v / h, -14., 14.);
     // presentation: a lump goes with the gas as far as it lives through it, and with the large motion for the rest: fast shear drew it out into strokes
-    float rolls = inRoll(here), fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, max(min(1., TEAR / max(fast, 1e-3)), rolls)), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
+    float rolls = inRoll(here), fast = sqrt(dot(d[0], d[0]) + dot(d[1], d[1]) + dot(d[2], d[2])); vec3 go = mix(bulk, v, min(1., mix(TEAR, SHEARED, rolls) / max(fast, 1e-3))), pg = c - clamp(go / h, -14., 14.); int bg = bi; vec2 out_ = vec2(0), wide_ = vec2(widthOf(h.x));
     if (locate(bg, pg)) {
         deep(bg, pg); vec2 had = widths(widthAt(bg, pg)); if (AGAIN.x == 0) wide_.x = had.x; if (AGAIN.y == 0) wide_.y = had.y;
         // presentation: from four places a cell away, their mean: neighbours even out, so a lump goes where its gas goes and is not drawn out into a stroke
