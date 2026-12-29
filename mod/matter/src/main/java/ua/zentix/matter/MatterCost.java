@@ -36,6 +36,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     double coarser = CELLS > 0 ? CELLS : 1, last;
     /** How much coarser than all other matter's the cells of what gives way are for its time on the card ({@link Matter.Event#aside}); its share of the bricks, and how much larger its cells can still get. */
     double aside = 1; double asides, spare = MOST;
+    /** The engine is short of bricks: their number is the store's, whatever cells are asked for here. */
+    boolean scarce;
     /** Of the last measured frame, ms, without what the card waited for the render thread. */
     double alone;
     /** Checks: cells this many times the setting's whatever they cost, {@code -Dmatter.cells=1}: what a frame costs with fine ones, and how they look. */
@@ -118,6 +120,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     private static final double GROWS = 1.4, LEAPS = 2, CRAWLS = 66;
     /** The frame a budget is meant for, ms, and the longest that tells how fast the game runs: a longer one is a pause. */
     private static final double SIXTY = 1000 / 60., PAUSE = 100;
+    /** A frame, ms, at which a game runs smoothly, 50 a second: the picture and the steps give up nothing of theirs there. */
+    private static final double STEADY = 20;
     /** The least share of its rays the picture keeps: half as many pixels each way. With fewer the lumps by the eye go. */
     static final double FEWEST = .25;
 
@@ -131,12 +135,14 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     private static double ours(double ms, double step, double frame, double budget) { double all = allowed(frame, budget); return Math.max(all - (ms - step), STEPS * all); }
 
     /**
-     * Whether every step is a tenth of a second long, as in calm smoke, and none half of that for a burst's first seconds: a step costs the same however long it is, so there are half as many to pay for. It comes after the
-     * cells, which are the first to give way, once they are as large as they get and the steps still take too much. In a long battle that is so for good: smoke lies over kilometres, the bricks are short whatever a cell's
-     * size, and a card on which a step takes 33 ms spent two thirds of all its time on twenty of them a second. The cells come back first, and short steps once there is room for twice as many.
+     * Whether every step is a tenth of a second long, as in calm smoke, and none half of that for a burst's first seconds: a step costs the same however long it is, so there are half as many to pay for. The cells give way
+     * first; this comes once they are as large as they get, or at once where the bricks are {@code scarce}: there {@link MatterEngine#tight} sizes the cells so that all bricks but a reserve are used, and gives back whatever
+     * the cells give up here. So it is in a long battle, whose smoke lies over kilometres: cells four times as large had the same 350 bricks, and a card on which a step takes 33 ms spent two thirds of its time on twenty of them a
+     * second. Fewer bricks would pay as well, but by the look of every cloud. A game that has its frames ({@link #STEADY}) keeps short steps, and gets them back where it still would have them, or once the cells are back and there is room for twice as many steps.
      */
-    static boolean rare(boolean was, double coarser, double ms, double step, double frame, double budget) {
-        double may = ours(ms, step, frame, budget); return was ? coarser > 1 || 2 * step > .85 * may : coarser >= MOST && step > may;
+    static boolean rare(boolean was, boolean scarce, double coarser, double ms, double step, double frame, double budget) {
+        double may = ours(ms, step, frame, budget); if (!was) return (scarce || coarser >= MOST) && step > may && frame > STEADY;
+        double part = step / frame, then = part < .45 ? frame * (1 - part) / (1 - 2 * part) : PAUSE; return then > .85 * STEADY && (coarser > 1 || 2 * step > .85 * may);
     }
 
     /**
@@ -153,16 +159,16 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     /**
      * The share of its rays the picture has after the same window: what the steps leave of the time allowed, and never less than their share leaves. It gives way first by its rays, for that is seen least: smoke is soft, its
      * past goes on, and neither its shape nor its light goes by them; longer steps of a ray eat thin smoke, and a light that comes late makes it flicker. Fewer at once, more again slowly and only with room to spare.
-     * A game that has its 60 frames a second lacks nothing, whatever the picture takes: there it gives up none.
+     * A game that has its frames ({@link #STEADY}) lacks nothing, whatever the picture takes: there it gives up none.
      */
     static double rays(double share, double ms, double step, double frame, double budget) {
-        double all = allowed(frame, budget), picture = ms - step, may = Math.max(Math.max(all - step, (1 - STEPS) * all), picture + SIXTY - frame);
+        double all = allowed(frame, budget), picture = ms - step, may = Math.max(Math.max(all - step, (1 - STEPS) * all), picture + STEADY - frame);
         return Math.clamp(picture > may ? share * Math.max(may / picture, 1 / (frame > CRAWLS ? LEAPS : GROWS)) : picture < .85 * may ? share * 1.04 : share, FEWEST, 1);
     }
 
     private void weigh(double ms, double step, double frame) {
         if (watch.state() == GpuWatch.State.FLOOR) { if (CELLS <= 0) { coarser = MOST; rare = RARE || !EXACT; } if (RAYS <= 0) rays = FEWEST; return; }
-        if (CELLS <= 0 && !RARE && !EXACT) rare = rare(rare, coarser, ms, step, frame, around.settings().budget());
+        if (CELLS <= 0 && !RARE && !EXACT) rare = rare(rare, scarce, coarser, ms, step, frame, around.settings().budget());
         if (RAYS <= 0) rays = rays(rays, ms, step, frame, around.settings().budget());
         double[] to = next(coarser, aside, asides, spare, ms, step, frame, around.settings().budget()); if (CELLS <= 0) { coarser = to[0]; aside = to[1]; }
     }
