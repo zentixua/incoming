@@ -932,6 +932,10 @@ public final class Wreck {
             holes.add(ChunkPos.asLong(p));
             Aloft.hole(level, falls.run, id, p.asLong(), cause.may());
         }
+        for (long p : hung) {
+            holes.add(ChunkPos.asLong(BlockPos.of(p)));
+            Aloft.hangs(level, falls.run, id, p);
+        }
         orders.add(() -> run.resume(at, (x, y, z) -> hung.contains(BlockPos.asLong(x, y, z))));
     }
 

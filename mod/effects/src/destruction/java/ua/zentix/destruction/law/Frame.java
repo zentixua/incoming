@@ -89,6 +89,8 @@ public final class Frame {
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final boolean[] here, fixed, touched, torn;
+    /** Of {@link Ground#VAST} land, which may be an island; and what {@link #hangs} found to have lost its hold. */
+    private final boolean[] vast, lost;
     /** Why a block is {@link #fixed}. */
     private final byte[] why;
     private static final byte GROUND = 1, ENDS = 2, HUNG = 3;
@@ -498,10 +500,10 @@ public final class Frame {
         return all;
     }
 
-    /** Places held for having hung there before the event: x, y, z each. */
+    /** Places held for having hung there before the event, or that may have, being of a large island: x, y, z each. */
     public int[] hung() {
         IntArrayList all = new IntArrayList();
-        for (int i = 0; i < n; i++) if (here[i] && fixed[i] && why[i] == HUNG) {
+        for (int i = 0; i < n; i++) if (here[i] && fixed[i] && (why[i] == HUNG || vast[i])) {
             all.add(x[i]);
             all.add(y[i]);
             all.add(z[i]);
@@ -563,6 +565,8 @@ public final class Frame {
         why = new byte[n];
         touched = new boolean[n];
         torn = new boolean[n];
+        vast = new boolean[n];
+        lost = new boolean[n];
         left = new double[n];
         push = new double[n];
         felt = new double[n];
@@ -582,6 +586,8 @@ public final class Frame {
             grid[id(x[i], y[i], z[i])] = i;
             torn[i] = cells.loosened(x[i], y[i], z[i]);
             byte is = ground.what(x[i], y[i], z[i]);
+            vast[i] = is == Ground.VAST;
+            lost[i] = !ground.cut.isEmpty() && ground.cut.contains(Ground.key(x[i], y[i], z[i]));
             if (is != Ground.NONE) fix(i, is == Ground.FLOATS ? HUNG : GROUND);
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
@@ -959,7 +965,7 @@ public final class Frame {
             if (by != null && old.by != null) by[i] = old.by[j];
             // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond
             // and what was ground is so only while it is joined to the land; an island is one for good
-            fixed[i] = !torn[i] && (why[i] == ENDS || old.fixed[j] && (old.why[j] == HUNG || why[i] == GROUND || old.why[j] == GROUND && why[i] == HUNG));
+            fixed[i] = !torn[i] && !lost[i] && (why[i] == ENDS || old.fixed[j] && (old.why[j] == HUNG || why[i] == GROUND || old.why[j] == GROUND && why[i] == HUNG));
             if (fixed[i] && why[i] != ENDS) why[i] = old.why[j] == ENDS ? GROUND : old.why[j];
         }
         // a part cut off since the former look did not hang when that began

@@ -127,6 +127,44 @@ class StandsTest {
         }
     }
 
+    /** The same after a crash: what the look knew is saved, and the next server leaves the island where it is. */
+    @Test
+    void aLargeIslandHangsOnAfterACrash() {
+        Town t = new Town().box(0, 40, 0, 26, 45, 26, Stuffs.SOIL);
+        t.ground = Stuff.AIR;
+        Collapse c = new Collapse(t, 0, 40, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 7; x++) for (int z = 0; z < 7; z++) for (int y = 40; y < 46; y++) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        c.step();
+        Set<Long> hung = new HashSet<>();
+        for (int i = 0; i < c.hung.length; i += 3) hung.add(Town.key(c.hung[i], c.hung[i + 1], c.hung[i + 2]));
+        Collapse next = new Collapse(c::at, 0, 40, 0, 48, 3000, 2);
+        next.resume(new int[]{6, 42, 3, 3, 42, 6}, (x, y, z) -> hung.contains(Town.key(x, y, z)));
+        assertFalse(next.active(), "the island falls");
+        next.free();
+        c.free();
+    }
+
+    /** A second charge on the top of a rock that has just lost its foot does not make it an island. */
+    @Test
+    void aSecondHitDoesNotHoldWhatTheFirstCutOff() {
+        Town t = new Town().box(0, 0, 0, 5, 20, 5, Stuffs.ROCK);
+        t.ground = Stuffs.ROCK;
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) for (int y = 0; y < 4; y++) c.remove(x, y, z, 0, 0, 0, x > 0);
+        c.close();
+        for (int k = 0; k < 6; k++) c.step();
+        c.open();
+        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) c.remove(x, 20, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count > 600, c.count + " blocks came down");
+        assertEquals(0, hangs(c::at, 50, 40), "in the air");
+        c.free();
+    }
+
     /** A spire of rock higher than any mass that is asked what it lies on comes down when its foot goes. */
     @Test
     void aSpireWithoutItsFootComesDown() {
