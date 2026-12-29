@@ -68,7 +68,7 @@ public final class Frame {
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
     /**
-     * Glass, doors, carpets, fences ({@link #slight}) bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its
+     * Glass, doors, carpets ({@link #slight}) bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its
      * windows is the house it was, a tower on a glazed ground floor too. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}.
      */
     private static final double IDLE = .001;
@@ -701,8 +701,9 @@ public final class Frame {
         return stuff[i].form() == Stuff.Form.PANE;
     }
 
+    /** A pane, a door, a carpet, a torch; a fence is a post of its own. */
     private boolean slight(int i) {
-        return pane(i) || stuff[i].form() == Stuff.Form.LOOSE;
+        return pane(i) || stuff[i].form() == Stuff.Form.LOOSE && stuff[i].hold().weight() == 0;
     }
 
     /** Load on the block from the one over it. */
