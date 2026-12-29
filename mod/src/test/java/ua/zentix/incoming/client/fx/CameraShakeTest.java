@@ -448,7 +448,8 @@ class CameraShakeTest {
         int hit = src.indexOf("private void hit(LocalPlayer p, Vec3 body) {");
         assertTrue(hit > 0 && src.substring(hit, src.indexOf("\n        }", hit)).contains("CameraShake.tremor(d, body, a.ticks(0));"), "jolt");
         assertTrue(src.substring(hit, src.indexOf("\n        }", hit)).contains("NukeDust.tear(a, body);"), "litter");
-        assertTrue(src.substring(hit, src.indexOf("\n        }", hit)).contains("Concussion.front(d, body, Math.toRadians(swayPeak), a.ticks(0));"), "concussion");
+        int leaned = src.indexOf(" sway(p, body,", hit), stunned = src.indexOf("Concussion.front(d, body, Math.toRadians(swayPeak), a.ticks(0));", hit);
+        assertTrue(leaned > 0 && stunned > leaned && stunned < src.indexOf("\n        }", hit), "concussion, after the lean it counts in");
     }
 
     /** Over pressure and impulse the law has no step; a wave that pushes for seconds throws slower and wider and spends itself sooner, an ordinary bomb's front does not. */

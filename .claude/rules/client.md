@@ -67,7 +67,7 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   far-flight packet can precede the explosion by ticks.
 - Zoom mods (Ok Zoomer) change FOV at the `GameRenderer.getFov` return: the target frame takes angular size from the
   frame matrix (`ScreenProjection.rect`); `ComputeFov`/`options.fov` miss zoom.
-- Concussion and camera litter run only with `blast_effects`; `BlastHit.feel`: an air-defense burst reaches the body
+- Concussion and camera litter of a conventional front run only with `blast_effects` (a nuclear one has both always, `NukeSounds…hit`); `BlastHit.feel`: an air-defense burst reaches the body
   even with it off. Litter fragments are drawn
   larger but fly as the law's body (fall speed passed apart from size).
 - The projectile camera's viewpoint outside the projectile is a client `Marker`, never added to the world. Binocular
