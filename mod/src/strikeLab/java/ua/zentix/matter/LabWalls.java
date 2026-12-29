@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * What of an explosion's smoke and dust gets out of a cave, a house or a tunnel, kg by the engine's own sums: with all shut nothing may, with an opening what goes through it.
  * {@code place=cave|house|tunnel|stairs}, {@code rock=} blocks over or round it, {@code size=} of the room, {@code hole=} its opening (0: shut), {@code tnt=} blocks of it, {@code coarse=} how many times wider
- * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside.
+ * the cells are than the setting's, as in crowded air, {@code eye=} m off, {@code shift=} where it stands among the bricks, {@code deep=} how far the ground stands off whole coarse cells, {@code end=}, {@code fire=} W of a fire in place of the blast, {@code crowd=} old clouds in the air before it; {@code limit=} share of all matter that may be outside.
  */
 final class LabWalls {
     private LabWalls() {}
@@ -59,7 +59,10 @@ final class LabWalls {
             }, Dust.EARTH, .5, c)));
             play.at(born, () -> play.matter.add(old, there, g, born, 7).steady());
         }
-        play.at(first, () -> play.matter.add(source, at, floor, first, 5).sudden()); int walls = w.walls(at.x, at.y, at.z);
+        // fire=watts: the house burns instead, a breath of smoke a second from its floor
+        double watts = LabScenes.f(set, "fire", 0);
+        if (watts > 0) for (int c = 0; c < end; c++) { double born = first + c; play.at(born, () -> play.matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(watts, 2e-6, 1.5, 1, 7), at, floor, born, 7).steady()); }
+        else play.at(first, () -> play.matter.add(source, at, floor, first, 5).sudden()); int walls = w.walls(at.x, at.y, at.z);
         // later the cells grow (grow=s:times), the player walks off (away=s:m) or an opening comes (opens=s:blocks); the blocks of a brick are known so many steps after it is made (late=)
         if (set.containsKey("grow")) { String[] p = set.get("grow").split(":"); play.at(Double.parseDouble(p[0]), () -> play.air.settings = new MatterSettings(m.bricks(), 1, m.angle() * Float.parseFloat(p[1]), m.budget())); }
         if (set.containsKey("away")) { String[] p = set.get("away").split(":"); play.at(Double.parseDouble(p[0]), () -> play.eye = new Vec3(shift, g + 3, shift - Double.parseDouble(p[1]))); }
