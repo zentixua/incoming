@@ -215,7 +215,7 @@ public final class FlightTrack implements Acoustics.Path {
     /**
      * Sample s at tick agrees with a flight from the point at tick from ({@link #BRIDGE_ERROR}): a data gap there is a stall,
      * bridged by the same straight line as any interval between packets. A restart there would cut a trail into separate
-     * ribbons whose ends lie with no taper and whose path length misses the gap, shifting the bends past it.
+     * trails whose ends lie with no taper and whose path length misses the gap, shifting the bends past it.
      */
     private boolean flewThrough(long from, long tick, Sample s) {
         int i = (int) (from % CAPACITY);

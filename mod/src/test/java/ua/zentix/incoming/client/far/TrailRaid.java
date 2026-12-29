@@ -98,7 +98,7 @@ final class TrailRaid implements AutoCloseable {
     void sample(long horizon) {
         for (FarFlightView.Far far : fars) {
             FarFlightView.sample(far, Math.min(far.track.lastTick(), horizon), points);
-            // a path that ended: its ribbons end at its last points and taper there, as the client tick closes them
+            // a path that ended: its trails end at their last points, as the client tick closes them
             if (far.track.lastTick() < horizon) for (long c : far.chain) points.finish(c);
         }
         points.expire(horizon);
@@ -107,11 +107,11 @@ final class TrailRaid implements AutoCloseable {
     /** One frame's trails at time {@code t} (ticks) into fresh quads; nanoseconds collectTrails took. */
     long frame(double t) {
         quads.begin(view.left(), view.up());
-        sprites.begin(view, quads, null, view.sun().w());
+        sprites.begin(view, quads, null);
+        SmokeTubes.begin();
         long t0 = System.nanoTime();
-        FarFlightView.collectTrails(view, sprites, t, points, air);
+        FarFlightView.collectTrails(view, quads, t, points, air);
         long ns = System.nanoTime() - t0;
-        SmokeRibbons.flush();
         return ns;
     }
 
@@ -122,7 +122,7 @@ final class TrailRaid implements AutoCloseable {
         return n;
     }
 
-    /** The frame's quads' bytes (64-bit FNV over every vertex). */
+    /** The frame's quads' bytes and its tubes' numbers (64-bit FNV). */
     long fingerprint() throws Exception {
         Field stage = FxQuads.class.getDeclaredField("stage");
         stage.setAccessible(true);
@@ -131,6 +131,11 @@ final class TrailRaid implements AutoCloseable {
             h ^= MemoryUtil.memGetByte(data + k) & 0xff;
             h *= 0x100000001b3L;
         }
+        // a tube's vertices hold only its number: what it is lies beside them
+        Field numbers = FxQuads.class.getDeclaredField("tubes");
+        numbers.setAccessible(true);
+        float[] tubes = (float[]) numbers.get(quads);
+        for (int k = 0, n = quads.tubes() * 20; k < n; k++) h = (h ^ Float.floatToRawIntBits(tubes[k])) * 0x100000001b3L;
         return h ^ quads.size();
     }
 
