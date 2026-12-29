@@ -493,8 +493,12 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     // presentation: smoke comes out of the flame smooth, its lumps grow with it; a trail one sees through has fewer and softer ones than a dense one
     float wide = mix(tubeA.w, tubeB.w, ray.y), thick = 0.39894228 * ext / max(wide, 1e-4), body = smoothstep(0.2, 1.6, thick);
     float lumps = smoothstep(0.0, 1.0, tubeLook.z) * mix(0.45, 1.0, body);
+    // a column of great depth is one lit body, with its lumps as a soft relief upon it: at full strength they lay on it as pebbles
+    float calm = 1.0 - 0.55 * smoothstep(3.0, 9.0, thick);
+    // presentation: a column with the sun straight along it leans out of its own shade sooner than a straight line would
+    float beam = 1.0 - 0.7 * smoothstep(3.0, 9.0, thick) * (1.0 - smoothstep(0.1, 0.7, sunF));
     // a ray aslant goes by several lumps on its way across, and evens out what is shorter: else they show pressed together along the trail, as teeth
-    float across = max(length(cross(way, axis)), 0.05), slant = min(sqrt(1.0 - min(across * across, 1.0)) / across, 3.0), blur = pixel * min(1.0 / across, 3.2);
+    float across = max(length(cross(way, axis)), 0.12), slant = sqrt(1.0 - min(across * across, 1.0)) / across, blur = pixel / across, lean = min(slant, 3.0);
     int nodes = TUBE_NODES;
     if (tubeLook.w <= 0.0 || mix(tubeA.w, tubeB.w, ray.y) < 0.6 * pixel * ray.z) nodes = 1;
     // how the smoke throws the sun's light on: forward and a little back, wider with each bounce
@@ -527,13 +531,15 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         vec3 c = (x - axis * run) / sigma;
         float out2 = dot(c, c), beyond = (run - len * q) / sigma, centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
         vec3 noise = vec3(0.0);
-        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn) + 0.15 * (1.0 - body) * (1.0 - torn) * width, tubeLook.z, TubeSun);
-        float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + 1.0 * slant)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * slant) * lumps * detail;
+        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn * (1.0 - smoothstep(1.5, 4.0, slant))) + 0.15 * (1.0 - body) * (1.0 - torn) * width, tubeLook.z, TubeSun);
+        float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + lean)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * lean) * lumps * detail;
         float part = tubeEvened(layer, tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
         float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = 1.3 * rough * noise.y * 0.25 * width * held, pit = 0.8 * max(-noise.x, 0.0) * detail * held;
         more *= 1.2 / (1.2 + abs(more));
-        float sun = tubeOut(c, centre, sunSide, sunF);
+        more *= calm;
+        pit *= calm;
+        float sun = tubeOut(c, centre, sunSide, sunF) * beam;
         sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
         float open = (0.28 * exp(-0.42 * tubeOut(c, centre, upSide, upF)) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
         sum += cover * vec4(dot(phase, exp(-sun * vec4(1.0, 0.4, 0.16, 0.064))), open * (1.0 - dim * (1.0 - exp(-sun))),

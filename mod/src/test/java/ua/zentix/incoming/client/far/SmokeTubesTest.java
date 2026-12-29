@@ -97,7 +97,7 @@ class SmokeTubesTest {
             SmokeTubes.begin();
             SmokeTubes.piece(v, out, node(v, a, sigma, 3), node(v, b, sigma, 3), 1);
             for (TubeLaw.Piece p : out.pieces) {
-                double near = FarSprites.distance(p.a()[0], p.a()[1], p.a()[2], p.b()[0] - p.a()[0], p.b()[1] - p.a()[1], p.b()[2] - p.a()[2]), most = Math.min(Math.max(near - 1.5 * sigma, .7), v.far()) + 1e-6;
+                double near = FarSprites.distance(p.a()[0], p.a()[1], p.a()[2], p.b()[0] - p.a()[0], p.b()[1] - p.a()[1], p.b()[2] - p.a()[2]), most = Math.min(Math.max(near - 1.5 * sigma, 1), v.far()) + 1e-6;
                 for (int k = 0; k < 4; k++) assertTrue(Math.sqrt(p.q()[3 * k] * p.q()[3 * k] + p.q()[3 * k + 1] * p.q()[3 * k + 1] + p.q()[3 * k + 2] * p.q()[3 * k + 2]) <= most, "piece " + n + " corner " + k + ": " + new Vec3(p.q()[3 * k], p.q()[3 * k + 1], p.q()[3 * k + 2]).length() + " m, its smoke from " + near + ", sigma " + sigma);
                 wide++;
             }

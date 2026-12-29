@@ -417,10 +417,10 @@ public final class FarFlightView {
 
     /**
      * How torn the smoke left to the tube is where the volume has the share {@code engine} of it: the two are one trail, and what is thinned for the other goes in
-     * lumps with gaps between them, not as a smooth body that ends beside a torn one. Where the rest, of depth {@code left} across, is dense all the same (an ICBM's
-     * column), it stays whole.
+     * lumps with gaps between them, not as a smooth body that ends beside a torn one. A trail so dense that its rest, of depth {@code left} across, is as
+     * thick as others' whole (an ICBM's column) stays whole.
      */
-    static double handed(double engine, double left) { return smooth(engine / .6) * (1 - smooth((left - 1) / 2)); }
+    static double handed(double engine, double left) { return smooth(engine / .6) * (1 - smooth((left / Math.max(1 - engine, .05) - 7) / 7)); }
 
     static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
 

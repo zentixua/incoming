@@ -288,7 +288,7 @@ public final class FxQuads implements SmokeTubes.Out {
         tubeCount++;
     }
 
-    /** How far tube {@code i} of the frame has clumps and shades of its own, and how much of its smoke is left; with none its square shrinks to a point. */
+    /** How far tube {@code i} of the frame has clumps and shades of its own, and how much of its smoke is left; with none its square leaves the frame. */
     @Override
     public void tubeDetail(int i, float share, float left) {
         int o = i * 4 * TubePass.TEXELS + 17;
@@ -298,7 +298,8 @@ public final class FxQuads implements SmokeTubes.Out {
         tubes[o - 2] *= left;
         if (left <= 0) {
             long q = stage + (long) tubeQuad[i] * QUAD;
-            for (int k = 1; k < 4; k++) MemoryUtil.memCopy(q, q + (long) k * VERTEX, 12);
+            // at the eye itself, before the near plane: it covers no pixel and no tile
+            for (int k = 0; k < 4; k++) MemoryUtil.memSet(q + (long) k * VERTEX, 0, 12);
         }
     }
 

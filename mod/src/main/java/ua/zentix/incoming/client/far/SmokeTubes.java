@@ -276,7 +276,8 @@ public final class SmokeTubes {
                     ha = (oa - (from - pa) * sin) / cos;
                     hb = (oa - (to - pa) * sin) / cos;
                 } else ha = hb = Math.max(oa, ob);
-                double at = Math.clamp(near - r, Math.min(NEAREST, near), view.far());
+                // no part of a wide figure, which is nearer in its middle than at its corners, may come before the near plane
+                double wide = Math.max(Math.max(-from, to), Math.max(ha, hb)), at = Math.clamp(near - r, NEAREST * Math.sqrt(1 + 2 * wide * wide), Math.max(view.far(), 2));
                 near(q, 0, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, -ha);
                 near(q, 1, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, ha);
                 near(q, 2, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, hb);
