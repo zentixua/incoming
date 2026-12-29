@@ -77,7 +77,9 @@ class MatterGridTest {
      * great burst when it was full, they had none, and the burst had no cap. */
     @Test
     void aStoreOfOldSmokeGetsWiderLevels() {
-        MatterGrid late = grid(448, 64); for (int i = 0; late.freeSlots() > 30; i++) late.make(7, i % 20, 1, i / 20); assertFalse(late.deepen(true, true), "too late");
+        MatterGrid late = grid(448, 64); for (int i = 0; i < 448; i++) late.make(7, i % 20, 1, i / 20); assertTrue(late.freeSlots() < 5); assertFalse(late.deepen(true, true), "too late");
+        List<Brick> full = List.copyOf(late.levels.get(7)); late.settle(); int[] rounds = {0}; assertTrue(late.hand(() -> { rounds[0]++; for (Brick b : late.gone) assertNotNull(b.parent, "it has nobody to give to"); for (Brick b : late.gone) assertFalse(late.fresh.contains(b.parent), "a parent the card does not know yet"); late.settle(); }, b -> b.x));
+        assertEquals(MatterGrid.LEVELS, late.deep); assertTrue(rounds[0] > 1); for (Brick b : full) assertNotNull(b.parent); for (int l = 7; l < 10; l++) for (Brick b : late.levels.get(l)) assertNotNull(b.parent, "level " + l); assertTrue(late.freeSlots() > 30, late.freeSlots() + " free");
         MatterGrid g = grid(448, 64); for (int i = 0; i < 28; i++) assertNotNull(g.make(7, i % 7, 1, i / 7)); g.settle();
         for (int i = 0; g.freeSlots() > 448 / 16 + 4; i++) g.make(0, 4 * i, 8, 0);
         List<Brick> old = List.copyOf(g.levels.get(7)); assertTrue(g.deepen(true, false), g.freeSlots() + " free"); assertEquals(MatterGrid.LEVELS, g.deep); for (Brick b : old) assertNotNull(b.parent);

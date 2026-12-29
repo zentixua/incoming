@@ -217,7 +217,12 @@ public final class MatterEngine {
     private boolean began;
     boolean great() { return began && grid.deep > MatterGrid.SHALLOW; }
 
-    private void deepen() { int was = grid.deep; if (grid.deepen(vast || wide >= grid.slots * WIDE, vast) && grid.deep != was) constants(); }
+    private void deepen() {
+        int was = grid.deep; boolean all = vast || wide >= grid.slots * WIDE; grid.deepen(all, vast);
+        // too full for that: the farthest smoke goes to the wider cells within this step
+        if (all && grid.deep == was && was == MatterGrid.SHALLOW) grid.hand(() -> { if (grid.deep != was) constants(); buffers(); settle(); }, b -> -away(b));
+        if (grid.deep != was) constants();
+    }
 
     /**
      * Bricks that hold smoke in the coarsest cells there are. It drifts for hours; with the usual levels it had nowhere to go from cells of 64 m: after an hour of play it held the whole store, every blast was born in such cells or
@@ -539,6 +544,11 @@ public final class MatterEngine {
     private int levelFor(int level, int x, int y, int z, float slack, int way) {
         float s = MatterGrid.ACROSS[level] * 16, t = MatterGrid.UP[level] * 16;
         return levelFor(clamp(eyeX, x * s, x * s + s), clamp(eyeY, y * t, y * t + t), clamp(eyeZ, z * s, z * s + s), slack, grain((x + .5f) * s, (y + .5f) * t, (z + .5f) * s, slack), widest(x * s, y * t, z * s, s, t, slack, way), tight(way));
+    }
+
+    /** From the eye to a brick, m. */
+    private double away(Brick b) {
+        float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = clamp(eyeX, b.x * s, b.x * s + s) - eyeX, y = clamp(eyeY, b.y * t, b.y * t + t) - eyeY, z = clamp(eyeZ, b.z * s, b.z * s + s) - eyeZ; return Math.sqrt(x * x + y * y + z * z);
     }
 
     private static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -866,7 +876,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from, boolean again) {
-        if (from == 0 && !again && bare()) { empty = false; given = dust = 0; clouds++; lately.clear(); clean(); }
+        if (from == 0 && !again && bare()) { empty = false; given = dust = grid.leftSoot = grid.leftDust = 0; clouds++; lately.clear(); clean(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             Release s = now.get(i); if (cramped()) { cut = false; placed = 0; } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
@@ -1361,7 +1371,7 @@ public final class MatterEngine {
         for (Brick b : of) if (b != null) {
             int i = b.slot * STAT; double cell = MatterGrid.ACROSS[b.level] * MatterGrid.ACROSS[b.level] * MatterGrid.UP[b.level]; height += sum(d, i + 15) * cell;
             for (int k = 0; k < 4; k++) totals[k] += sum(d, i + 7 + 2 * k) * cell;
-            if (grid.at[b.slot] == b) now.add(b);
+            b.soot = sum(d, i + 7) * cell; b.dust = sum(d, i + 9) * cell; if (grid.at[b.slot] == b) now.add(b);
         }
         now.sort(java.util.Comparator.comparingInt(b -> -b.level));
         List<Brick> gone = new ArrayList<>(), empty = new ArrayList<>(), finer = new ArrayList<>(), even = new ArrayList<>(); Set<Brick> going = new HashSet<>();

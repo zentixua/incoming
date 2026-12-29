@@ -104,6 +104,9 @@ final class MatterGrid {
     /** One slot of so many is for the coarse levels alone. */
     private static final int KEPT = 16;
 
+    /** Soot and fine dust, m², too thin to be seen that went with the coarsest bricks since the air was clean: they have no parent to take it. */
+    double leftSoot, leftDust;
+
     /** Bricks that would go soon by themselves, those missed least first; they go at once where new matter finds no slot. */
     private final java.util.ArrayDeque<Brick> spare = new java.util.ArrayDeque<>();
 
@@ -165,8 +168,8 @@ final class MatterGrid {
             if (parent == null) return null;
         }
         if (parent != null && !beside(level, x, y, z, parent)) return null;
-        // the last slots are the coarse levels': matter that finds no brick at all would be lost
-        if (freeCount <= (level < 4 ? slots / KEPT : 0)) { refused++; return null; }
+        // the last slots are the coarse levels': matter that finds no brick at all would be lost. Of those the very last are the wider levels' that are not there yet: with none a full store cannot begin to hand over to them
+        if (freeCount <= (level < 4 ? slots / KEPT : deep == SHALLOW ? LEVELS - SHALLOW + 1 : 0)) { refused++; return null; }
         b = new Brick(free[--freeCount], level, x, y, z, ++births);
         at[b.slot] = b;
         if (parent != null) under(b, parent);
@@ -202,6 +205,33 @@ final class MatterGrid {
         if (sides) for (int l = 4; l < was; l++) for (Brick b : List.copyOf(levels.get(l))) if (b.parent != null) beside(l, b.x, b.y, b.z, b.parent);
         this.great = now; return true;
     }
+
+    /**
+     * The same where the store is too full for all the parents at once: they are made in what slots there are, their bricks that nothing finer holds give them all they have and go, and the next parents have those slots. {@code settle} brings the card
+     * up to each round. The bricks that {@code last} says least of go first. False: not even so.
+     */
+    boolean hand(Runnable settle, java.util.function.ToDoubleFunction<Brick> last) {
+        int was = deep; if (was == LEVELS) return true;
+        java.util.Map<Long, List<Brick>> by = new java.util.LinkedHashMap<>(); List<Brick> roots = new ArrayList<>(levels.get(was - 1)); roots.sort(java.util.Comparator.comparingDouble(last));
+        for (Brick b : roots) { for (int l = was, x = b.x, y = b.y, z = b.z; l < LEVELS; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (solid(l, x, y, z)) return false; } by.computeIfAbsent(key(b.x >> 1, over(b), b.z >> 1), k -> new ArrayList<>()).add(b); }
+        List<List<Brick>> groups = new ArrayList<>(by.values()); groups.sort(java.util.Comparator.comparingLong(g -> -g.stream().filter(this::loose).count()));      // those that give most room first
+        // all or none here too
+        List<LongOpenHashSet> met = new ArrayList<>(); for (int l = 0; l < LEVELS; l++) met.add(new LongOpenHashSet()); boolean now = great; great = false; int room = freeCount;
+        for (List<Brick> g : groups) { Brick b = g.getFirst(); room -= need(was, b.x >> 1, over(b), b.z >> 1, LEVELS, met); if (room < 0) { great = now; return false; } room += (int) g.stream().filter(this::loose).count(); }
+        deep = LEVELS; java.util.ArrayDeque<List<Brick>> left = new java.util.ArrayDeque<>(groups); List<Brick> held = new ArrayList<>();
+        while (true) {
+            while (!left.isEmpty()) {
+                Brick b = left.peek().getFirst(); met.forEach(LongOpenHashSet::clear); if (need(was, b.x >> 1, over(b), b.z >> 1, LEVELS, met) > freeCount) break;
+                Brick over = make_(was, b.x >> 1, over(b), b.z >> 1); for (Brick k : left.poll()) { under(k, over); held.add(k); }
+            }
+            settle.run(); if (left.isEmpty()) break;
+            int had = freeCount; held.sort(java.util.Comparator.comparingDouble(last)); held.removeIf(k -> { if (freeCount >= slots / 4 || !loose(k)) return false; drop(k); return true; });
+            if (freeCount == had) break;      // the count above rules it out; one left without a parent is a root as before
+        }
+        great = now; return true;
+    }
+
+    private static int over(Brick b) { return ratioUp(b.level) == 2 ? b.y >> 1 : b.y; }
 
     /** Bricks that levels up to {@code to} over these take, with neighbours on every side or without. */
     private int need(List<Brick> roots, int to, boolean sides) {
@@ -263,6 +293,7 @@ final class MatterGrid {
     void drop(Brick b) {
         if (b.kids > 0) throw new IllegalStateException("a brick with children");
         for (int i = 0; i < 27; i++) if (i != 13 && b.near[i] != null) { b.near[i].near[26 - i] = null; dirty[b.near[i].slot] = true; }
+        if (b.parent == null) { leftSoot += b.soot; leftDust += b.dust; }
         if (b.parent != null) { b.parent.child[b.octant] = null; b.parent.kids--; dirty[b.parent.slot] = true; if (b.idle <= 0) b.parent.idle = Math.min(b.parent.idle, 0); }      // it takes the matter: a room its averages leave out is news to it
         byPlace.get(b.level).remove(key(b.x, b.y, b.z)); levels.get(b.level).remove(b); if (!fresh.remove(b)) gone.add(b);
         at[b.slot] = null; free[freeCount++] = b.slot; changed = true;

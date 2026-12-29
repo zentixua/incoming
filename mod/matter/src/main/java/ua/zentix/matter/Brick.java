@@ -29,6 +29,8 @@ final class Brick {
     boolean claimed;
     /** It held no matter at the last reading. Never so before the first. */
     boolean empty;
+    /** Soot and fine dust in its own cells at the last reading, m². */
+    double soot, dust;
     /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
     java.nio.ByteBuffer cells;
