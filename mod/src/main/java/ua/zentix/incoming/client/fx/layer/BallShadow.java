@@ -105,10 +105,13 @@ final class BallShadow {
     static void prepare(ClientLevel level, Vec3 eye, boolean lit, boolean blocks) {
         // another view reads the player's maps: they are the world's
         long now = System.nanoTime(), owed = FxViews.secondary() || lastFrame == 0 ? 0 : (long) (OWED * Math.min(now - lastFrame, 1_000_000_000L));
-        if (!FxViews.secondary()) lastFrame = now;
+        if (!FxViews.secondary()) { lastFrame = now; BallTimes.frame(); }
         boolean read = !FxViews.secondary() && (lit || !ClientNuclear.approaches().entries().isEmpty()) && on();
+        long from = BallTimes.now();
         if (read) BallGround.update(level, eye, Math.max(lit ? SHINES : FLIES, owed));
+        BallTimes.took(BallTimes.LAND, from); from = BallTimes.now();
         if ((lit || read) && !blocks && on()) Solids.update(level, eye, Math.max(lit ? Solids.FILL_NANOS : FLIES, owed));
+        BallTimes.took(BallTimes.SOLIDS, from);
     }
 
     /** The frame's shadows; false: none, the light goes by the open sky alone. The caller puts its framebuffer and viewport back. */
@@ -123,7 +126,10 @@ final class BallShadow {
         int balls = 0;
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) if (f.balls.getColumn(i, c).w > 0) balls++;
+        long from = BallTimes.now();
         counted = bodies(level, eye, partial);
+        BallTimes.took(BallTimes.BODIES, from); from = BallTimes.now();
+        int timed = FxViews.secondary() ? -1 : BallTimes.RAYS.begin();
         RenderSystem.disableBlend();
 
         RenderSystem.setShaderTexture(1, scene);
@@ -144,12 +150,16 @@ final class BallShadow {
         // the mean of all the eye's rays, for one read a pixel
         GlStateManager._bindTexture(targets.picture[2]); GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
         Solids.unbind();
+        BallTimes.RAYS.end(timed);
+        timed = FxViews.secondary() ? -1 : BallTimes.SOFT.begin();
 
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, targets.buffer[1]);
         RenderSystem.setShaderTexture(1, scene); RenderSystem.setShaderTexture(2, targets.picture[0]); RenderSystem.setShaderTexture(5, bodies);
         view(b, f, inverse, forward);
         b.safeGetUniform("BallBodies").set((float) counted, 0f, 0f, 0f);
         NukePass.quad(b, false);
+        BallTimes.SOFT.end(timed);
+        BallTimes.took(BallTimes.CALLS, from);
         return drawn = !rehearsal;
     }
 

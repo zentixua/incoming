@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.fx.layer.BallTimes;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 
 import java.io.IOException;
@@ -110,6 +111,7 @@ final class DevTake {
     private void zero(Minecraft mc, long now, double age) {
         zero = now - (long) (age * 1e9);
         if (filmFps > 0) rate(mc, filmRate);
+        else BallTimes.start(zero);
     }
 
     private static @Nullable ClientNuclear.Active newest() {
@@ -157,6 +159,7 @@ final class DevTake {
 
     private boolean end(String result) {
         if (result.startsWith("error") && filmFps > 0) rate(Minecraft.getInstance(), 20);
+        BallTimes.stop();
         cap(IDLE_FPS);
         answer.accept(result);
         return true;
@@ -196,6 +199,7 @@ final class DevTake {
         for (int k = 0; k < secs; k++) s.append(String.format(Locale.ROOT, " %3d-%-3d %4d %11.0f %16.0f%n", k, k + 1, fps[k], worst[k], tick[k]));
         s.append(String.format(Locale.ROOT, "longest frame %.0f ms, over 50 ms %d, over 100 ms %d; server tick p95 %.0f ms, longest %.0f ms",
                 Arrays.stream(worst).max().orElse(0), over50, over100, m == 0 ? 0 : lengths[(int) (m * 0.95)], m == 0 ? 0 : lengths[m - 1]));
+        s.append('\n').append(BallTimes.stop());
         return s.toString();
     }
 }

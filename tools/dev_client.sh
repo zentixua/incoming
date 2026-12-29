@@ -22,7 +22,8 @@
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
 #   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile]
 #                         run the command and count: FPS, longest frame and tick by second from the flash (a nuke) or the
-#                         command, uncapped. --profile: then what the render and server threads did, long frames apart
+#                         command, uncapped; for a nuke also what its light on the world costs by pass, on the card and on the
+#                         processor. --profile: then what the render and server threads did, long frames apart
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
