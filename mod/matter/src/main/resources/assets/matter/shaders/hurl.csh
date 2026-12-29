@@ -31,8 +31,8 @@ const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
-const vec2 LID = vec2(1., 1.5);
-// How open the four sides of a cell are, and so how freely the air there gives way as over open ground: beside walls it had only slits to leave by and shot out of a yard at 420 m/s, of 240 in the open
+const vec2 LID = vec2(.95, 1.5);
+// How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
 float roomy(ivec3 t, vec4 open) { float f = dot(vec4(open.xz, texelFetch(A, t + ivec3(1, 0, 0), 0).x, texelFetch(A, t + ivec3(0, 0, 1), 0).z), vec4(.25)); f *= f; return f * f; }
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction: near a kilogram on a square metre of ten to fifteen depths outweighs the air by .65 (est.), taken threefold; no more than free fall. Without it
 // the whirls carried the layer up for as long as they turned, to twice the crest in ten seconds, and it hid the stem. It counts so many seconds after the front, till the whirls are spent, up to four crests high and
@@ -58,23 +58,23 @@ void main() {
         vec2 e = vec2(.5 * h.x, 0), lo = vec2(course(k, length(q - e.xy)).x, course(k, length(q - e.yx)).x), hi = vec2(course(k, length(q + e.xy)).x, course(k, length(q + e.yx)).x);
         lo = (WAGE[k].yy - lo) / one - wait; hi = (WAGE[k].yy - hi) / one - wait;
         // a cell wider than a part of the roll holds its mean
-        float told = 1. - smoothstep(.5, 1.5, h.y / th.z); if (told > 0. && min(min(lo.x, lo.y), min(hi.x, hi.y)) < LAST / pace) {
+        float told = 1. - smoothstep(.5, 1.5, h.y / th.z), room = roomy(t, open); if (told > 0. && min(min(lo.x, lo.y), min(hi.x, hi.y)) < LAST / pace) {
             float V = th.x * told, up_ = th.y * told, a = y / th.z, b = h.y / th.z; vec4 now;     // at the low x, low y, low z side
             now.x = rolled(lo.x * pace, a, high).x * dir.x * V; now.z = rolled(lo.y * pace, a, high).x * dir.y * V; vec2 mid = rolled(s * pace, a - .5 * b, high); now.y = mid.y * up_;
             // where the air of each side was a step ago, and the roll there: what the air now has over that is not the roll's
             vec3 was; float runs = dot(u.xz, dir) * step_ * (cs.x - course(k, max(r - th.z, 1.)).x) / th.z, down = u.y * DT / th.z;
             was.x = rolled((lo.x - step_ + runs) * pace, a - down, high).x * dir.x * V; was.z = rolled((lo.y - step_ + runs) * pace, a - down, high).x * dir.y * V; was.y = rolled((s - step_ + runs) * pace, a - .5 * b - down, high).y * up_;
-            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.) * exp(-DIES * step_); }
+            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = mix(u[i], now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.) * exp(-DIES * step_), room); }
             // the roll's air has sources and sinks, for the pressure of its front is not told: just what its sides differ by goes in and comes out, or the engine's pressure would undo it
             if (only < 0) {
                 vec3 far_ = vec3(rolled(hi.x * pace, a, high).x * dir.x * V, rolled(s * pace, a + .5 * b, high).y * up_, rolled(hi.y * pace, a, high).x * dir.y * V);
-                u.w += roomy(t, open) * dot((far_ - now.xyz) / h, vec3(1));
+                u.w += room * dot((far_ - now.xyz) / h, vec3(1));
             }
         }
         if (s <= 0.) continue;
-        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / max(high, 1.));
+        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at);
         if (stirs > 0. && lid > 0.) {
-            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
+            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
         }
         // what still rises over the top of the mass is stopped

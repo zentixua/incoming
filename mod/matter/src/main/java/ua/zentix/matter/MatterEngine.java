@@ -340,6 +340,8 @@ public final class MatterEngine {
     }
 
     public float tight() { return tight; }
+    /** How much wider the cells of the fronts' rolls are than they would be with bricks for all of them. */
+    public float rolled() { return waves.wider(); }
     int byBrick() { return touch.byBrick(); }
 
     /** Round clouds that keep their shape: middle, radius and the finest cells for them, m; five numbers each. */
@@ -351,8 +353,11 @@ public final class MatterEngine {
     public float[] thin = {};
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
-    /** The roll of a front ({@link Waves#widest}) gives way with it, up to so many times: wider it is no roll, and it is a second long at any place. */
-    private static final float ROLLED = 2;
+    /**
+     * The rolls of fronts ({@link Waves#widest}) have at most this share of all bricks, however many run: past it their cells grow, and only then. By the need of all others they lost their shape while the cloud's own
+     * bricks were few; without a bound they took all there were, and the cloud was left in cells of hundreds of metres. Their parents up to cells of a crest count too.
+     */
+    static final double ROLLS = .32;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */
@@ -458,7 +463,7 @@ public final class MatterEngine {
         }
         // the roll of a front keeps cells it can turn in, as wide as the setting gives them there: when bricks run short what lies still pays first
         float dx = Math.max(Math.max(x - eyeX, eyeX - x - s), 0), dz = Math.max(Math.max(z - eyeZ, eyeZ - z - s), 0), away = (float) Math.hypot(dx, dz), roll = waves.widest(x, y, z, s, away, law.angle * away);
-        if (roll < cell) { cell = Math.min(cell, roll * Math.clamp(tight / SPARED, 1, ROLLED) / slack); }
+        if (roll < cell) { cell = Math.min(cell, roll / slack); }
         return cell;
     }
 
@@ -733,7 +738,7 @@ public final class MatterEngine {
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         MatterCalls.mark(null); now = now.stream().map(r -> r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
-        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); waves.rolls(time, end, blocks);
+        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); waves.rolls(time, end, blocks, law.angle, eyeX, eyeZ, ROLLS * grid.slots);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
