@@ -40,6 +40,9 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
   waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
+- `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
+  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
+  `moment page|settings|all` opens the settings; `moment take <n>`: one recording of the arm for every flash; `moment world`: the wave at the default world's speed, not the real one.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -79,6 +82,8 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   distance, last and distant explosions, ear sound with pressure/echo/hearing, fires, `describe` lines of the same
   classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
+- `folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]`: another player before the camera, of this client alone, facing the point (`folk off`); `act <second>
+  attack|use|slot|screen|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).

@@ -152,6 +152,34 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Reentry glow head via `FarSprites.light`, world light via `HeatPass.Frame.light`. Softness must stay positive (zero
   skips the depth sample: a halo over Iris masonry).
 
+## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
+- Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
+  - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.7 a slit), `glare` (the eyes still overwhelmed: overexposed and golden), `armUp` (it hides the ball), `armHeld` (how far the arm may go), `letGo`, `gone` (s from the flash: it begins to come down, it is out of the picture), `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
+    a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
+  - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
+- `SceneClock` is the law, pure: a new phase or number goes there and into `SceneClockTest`. A near wave drops hush, roar, deafness, arm, in that order; all is 0 at the wave,
+  which `FrontMeeting` judges. A second flash is weaker for minutes; a salvo is one row.
+- Taken once a frame from the light sampled for the camera (`NukeLight.camera`): no ray of its own; a tick reads the last frame's. Nothing is made while there is no nuke.
+- The style's switches are plain settings: `IncomingConfig.CLIENT.flashDeafness.get()` and the like (`settings.md`). The task that brings an effect turns the last word of its
+  `part(…, false)` in `IncomingConfig` to `true`: the screens show it from then on.
+- Check a take by `fx 'moment cinema'`: the weights of every frame, `fx/out/moment.csv` (skill `sandbox`).
+
+## Players shield their eyes (`EyeShield*`)
+- Raising and holding are motion capture (`EyeShieldTakes`: recordings of real people baked by `tools/bake_flash_arm.py`, credit in `assets/incoming/motion/credits.txt`), played at
+  their own speed. A new variant is another recording, never a number or a sine.
+- The slow way down is ours, its rhythm measured on footage (`EyeShieldTakes.lower`, `SINKS`): the hand stays a visor, the ball is met under it at the first sight and never hidden
+  again, then it sinks forward and down. No capture has it: people taken off a set drop the arm at once.
+- When it goes up, lets go and is gone says the clock (`armHeld`, `letGo`, `gone`); `EyeShieldPlan` makes one movement of a salvo and serves the own hand and the bodies alike.
+- `EyeShield` is who makes it, `EyeShields` the state per player, which arm and take, and what interrupts it; `EyeShieldHand` the own arm with the held item, turned after the ball's
+  place on the screen; `EyeLids` the lids (over the hand) and the glare (under it, `AFTER_LEVEL`);
+  `EyeShieldBody` and `EyeShieldPose` the body. Each client decides for every player it draws, no packet. It only looks: no input is held back.
+- Under a shader pack `EyeShieldHand.draw` only remembers the arm; `late` draws it in `AFTER_LEVEL`, after the pack's picture and our glare, by the game's own light and shaders: the
+  same arm under any pack. Inside the pack's hand pass it is lit by the pack's sun, black against the ball. The game's own hand stays the pack's.
+- One take for every flash while you look at it: `fx 'moment take <n>'` (1, 7, 13, 19 the main arm; 0, 6 the other; -1 any).
+- The body's numbers were found by search against the head's box, a change goes by `EyeShieldBodyTest`; the vanilla arm has no elbow, so it goes across the face from
+  its shoulder, whose sleeve touches the torso all the time, and the head bows to it.
+- One player model draws the body and the bare hand: the pose goes in only between `RenderPlayerEvent.Pre` and `Post`, and `Post` puts back what vanilla's `setupAnim` never resets.
+
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
   Not covered: quad daylight, vanilla hand; no ball shadows (screen-space ones move with view). Blindness never dims it.

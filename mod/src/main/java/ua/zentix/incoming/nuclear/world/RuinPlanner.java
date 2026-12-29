@@ -312,6 +312,7 @@ public final class RuinPlanner {
      * light shadow from detonation heightmaps ({@link RuinContext.Grid#lit}).
      */
     static RuinPlan finish(RuinContext.Grid g, Collapse c) {
+        if (untouched(g)) return RuinPlan.EMPTY;
         Detonation d = g.ctx().d;
         ChunkShot shot = g.at(0, 0);
         Sections s = new Sections(shot, g.view());
@@ -339,6 +340,7 @@ public final class RuinPlanner {
      * loaded later gets full ruins, same ground if wave collapsed nothing.
      */
     static RuinPlan scorch(RuinContext.Grid g) {
+        if (untouched(g)) return RuinPlan.EMPTY;
         Sections s = new Sections(g.at(0, 0), g.view());
         return s.finish(g.ctx(), new long[0], groundPass(g, s, false));
     }
@@ -352,11 +354,15 @@ public final class RuinPlanner {
      * replacement adds only wave changes beyond layer.
      */
     static RuinPlan flash(RuinContext.Grid g) {
+        if (untouched(g)) return RuinPlan.EMPTY;
         Sections s = new Sections(g.at(0, 0), g.view());
         RuinPlan plan = s.finish(g.ctx(), new long[0], groundPass(g, s, true));
         if (plan != RuinPlan.EMPTY) plan.flash(FlashFaces.chars(g, s));
         return plan;
     }
+
+    /** Neither ruins nor fires in this world: the light leaves no trace either, or it would still burn lawns and crops, melt snow and mark walls. */
+    private static boolean untouched(RuinContext.Grid g) { return g.ctx().spared || !g.blockDamage() && !g.fires(); }
 
     /** Chunk ground without ruins ({@link #scorch}, {@link #flash}): light, pressure (except {@code flash}), snow; biome tiers. */
     @Nullable

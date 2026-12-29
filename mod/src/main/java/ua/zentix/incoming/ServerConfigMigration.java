@@ -31,7 +31,7 @@ public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSp
 
     @Override
     public boolean isCorrect(UnmodifiableCommentedConfig config) {
-        return !config.contains(OLD) && !config.contains(OLD_RESTORE) && !oldWaveDefault(config) && delegate.isCorrect(config);
+        return !config.contains(OLD) && !config.contains(OLD_RESTORE) && !oldWaveDefault(config) && delegate.isCorrect(config) && IncomingConfig.SERVER.leaves.isCorrect(config);
     }
 
     private boolean oldWaveDefault(UnmodifiableCommentedConfig config) {
@@ -61,7 +61,10 @@ public record ServerConfigMigration(ModConfigSpec delegate) implements IConfigSp
             ConfigMigration.tell(WAVE, config.get(WAVE), WAVE, IncomingConfig.GAME_WAVE_SPEED);
             config.set(WAVE, IncomingConfig.GAME_WAVE_SPEED);
         }
+        // named after the switches it governs: those a world had before it, and those set by hand in the file, stay
+        IncomingConfig.SERVER.leaves.complete(config);
         correctRest(config);
+        IncomingConfig.SERVER.leaves.name(config);
     }
 
     @Override

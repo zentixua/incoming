@@ -168,7 +168,7 @@ public final class FragmentStrike implements UnitQueue.Job {
         double reach = model.reach(), r2 = reach * reach;
         List<Body> out = new ArrayList<>();
         for (Entity e : level.getAllEntities()) {
-            if (!(e instanceof LivingEntity le) || !le.isAlive() || le.isSpectator()) continue;
+            if (!(e instanceof LivingEntity le) || !le.isAlive() || le.isSpectator() || !blockRule && ua.zentix.base.api.Furnishing.is(le)) continue;
             double d2 = le.getBoundingBox().distanceToSqr(centre);
             if (d2 > r2) continue;
             out.add(new Body(le, le.getBoundingBox(), Math.sqrt(d2)));

@@ -44,7 +44,7 @@ public final class NukeFires implements Consequences {
     static Cause cause(ServerLevel level, Detonation d) {
         NuclearEvents.Impact impact = NuclearEvents.get(level).impact(d.id());
         UUID event = UUID.nameUUIDFromBytes((level.dimension().location() + " " + d.id() + " " + d.seed()).getBytes(StandardCharsets.UTF_8));
-        boolean blocks = IncomingConfig.SERVER.nukeBlockDamage.get();
+        boolean blocks = NuclearEvents.breaks(level, d);
         return new Cause(event, ORIGIN, Optional.ofNullable(impact).flatMap(NuclearEvents.Impact::owner).orElse(null), null,
                 new WorldRules(blocks, blocks, true, true, blocks));
     }
