@@ -52,6 +52,12 @@ public record Cause(UUID event, ResourceLocation origin, @Nullable UUID player, 
         return new Cause(UUID.randomUUID(), origin, player == null ? null : player.getUUID(), by, may);
     }
 
+    /** In a few words, for a log: whose wiring, what did it, who is answerable. */
+    public String brief(ServerLevel level) {
+        Player who = player(level);
+        return origin + (by == null ? "" : " by " + BuiltInRegistries.ENTITY_TYPE.getKey(by)) + (player == null ? "" : " of " + (who == null ? player : who.getScoreboardName()));
+    }
+
     /** The player, if in this world now. */
     public @Nullable Player player(ServerLevel level) {
         return player == null ? null : level.getPlayerByUUID(player);
