@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -74,6 +75,8 @@ public final class Wreck {
      * a player gets all of a house, and a tower does not bury the server in items.
      */
     private static final int PLENTY = 512;
+    /** {@code -Dzentix.falls.why=true}: the log tells of every part of a building that is let go, by what, and which event came before it. */
+    private static final boolean WHY = Boolean.getBoolean("zentix.falls.why");
     private static final byte[] NOTHING = {0};
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
@@ -147,6 +150,10 @@ public final class Wreck {
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
     long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
     int late, ticks, moved, most;
+    /** {@link #moved} when it last came to rest. */
+    private int rested;
+    /** {@link #again} was asked for. */
+    private boolean beside;
 
     Wreck(Falls falls, int id, ServerLevel level, BlockPos centre, Cause cause) {
         this.falls = falls;
@@ -161,6 +168,7 @@ public final class Wreck {
         if (Physics.ready()) {
             run = new Collapse(shot, centre.getX(), centre.getY(), centre.getZ(), REACH, PIECES, id * 31L + centre.asLong());
             run.falls = cause.may().falls();
+            if (WHY) run.why = s -> DestructionMod.LOG.info("Fall {} at {}, {} s: {}", id, centre.toShortString(), String.format(Locale.ROOT, "%.2f", run.time), s);
             track = new Track(run, b -> Block.getId(look(b)));
         } else {
             run = null;
@@ -200,6 +208,23 @@ public final class Wreck {
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
         if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
+    }
+
+    /** Whether the places the two look at meet. */
+    boolean meets(Wreck w) {
+        return w != this && w.level == level && Math.abs(w.centre.getX() - centre.getX()) < 2 * SEEN && Math.abs(w.centre.getZ() - centre.getZ()) < 2 * SEEN;
+    }
+
+    /** It has come to rest, and has changed the world since it last had. */
+    boolean rested() {
+        if (idle != 1 || moved == rested) return false;
+        rested = moved;
+        return true;
+    }
+
+    /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. It looks again when it rests itself: a long look would hold up what is in the air. */
+    void again() {
+        beside = run != null;
     }
 
     /** Whether one of its events was within this many blocks of a place. */
@@ -288,6 +313,12 @@ public final class Wreck {
             unclosed();
         }
         boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        if (!busy && beside) {
+            beside = false;
+            busy = old = true;
+            shotAt = ticks - FRESH;
+            orders.add(run::again);
+        }
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;

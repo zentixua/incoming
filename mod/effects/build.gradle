@@ -133,6 +133,9 @@ neoForge {
             gameDirectory = project.file('run/server')
             systemProperty 'lab.bench', System.getenv('LAB_BENCH') ?: '0'
             systemProperty 'lab.hits', System.getenv('LAB_HITS') ?: '0'
+            // dynamite in a city: lab/City.java
+            ['city', 'cellar', 'heaps'].each { if (System.getenv("LAB_${it.toUpperCase()}")) systemProperty "lab.$it", System.getenv("LAB_${it.toUpperCase()}") }
+            if (System.getenv('LAB_WHY')) systemProperty 'zentix.falls.why', 'true'
             systemProperty 'lab.fires', System.getenv('LAB_FIRES') ?: ''
             // huge falls and what they leave: lab/Heavy.java
             systemProperty 'lab.heavy', System.getenv('LAB_HEAVY') ?: ''
@@ -192,7 +195,7 @@ tasks.matching { it.name in ['runPartsTest', 'runPartsServer'] }.configureEach {
 // a new world each time, as in mod/build.gradle
 tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
 // the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
-if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('LAB_CITY')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
     doFirst {
         project.delete(project.file('run/server/world'))
         project.file('run/server').mkdirs()
