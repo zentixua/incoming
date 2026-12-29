@@ -42,7 +42,7 @@ import java.util.Locale;
  * pieces); water — nothing. Canopy and material above the blast see the airborne wave — full dynamic pressure, rather than
  * its ground-aligned fraction.
  * <p>
- * A nuclear front ({@link #front(Detonation, Vec3, Vec3, Fragments.Wind, double)}) tears the same matter off by the same law; its wind blows for
+ * A nuclear front ({@link #front(Detonation, Vec3, Vec3, ShockAtBody, Fragments.Wind, double)}) tears the same matter off by the same law; its wind blows for
  * seconds, so what it tore flies on with that wind past the player instead of settling where it was.
  */
 public final class NearLitter {
@@ -124,21 +124,14 @@ public final class NearLitter {
     }
 
     /**
-     * Front of the nuclear burst {@code d} passed the body at {@code body}: litter around the eye at {@code eye}, if it is at the body, carried by
+     * Front of the nuclear burst {@code d} passed the body at {@code body} as {@code shock}: litter around the eye at {@code eye}, if it is at the body, carried by
      * the wave's wind {@code gust}, which starts at {@code speed}, blocks per tick.
      */
-    public static void front(Detonation d, Vec3 eye, Vec3 body, Fragments.Wind gust, double speed) {
+    public static void front(Detonation d, Vec3 eye, Vec3 body, ShockAtBody shock, Fragments.Wind gust, double speed) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(speed > 0) || eye.distanceTo(body) > CAMERA_AT_BODY) return;
         Vec3 burst = d.burst();
-        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed, along(d, body), blows(d, body)), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
-    }
-
-    /** The front of {@code d} at {@code slant} blocks from the burst, beside {@code body}: a few metres nearer or farther change its arrival, hardly its force. */
-    static ShockAtBody nuclear(Detonation d, Vec3 body, double slant) {
-        double kpa = d.overpressureKpa(body), phase = d.positivePhaseSeconds(body);
-        return new ShockAtBody(d.arrivalTicks(slant) / 20, 1000 * kpa, phase, 1000 * kpa * phase / Math.E, 1000 * BlastModel.dynamicPressureKpa(kpa),
-                BlastModel.windSpeed(kpa), 0);
+        scatter(level, r -> shock.arriving(d.arrivalTicks(r) / 20), new Gust(gust, speed, along(d, body), blows(d, body)), burst, eye, shock.arrivalSeconds(), RandomSource.create(d.seed() ^ 0x5EEDL));
     }
 
     /** Whether a piece is held up by the strong lift of what is torn off crowns: a crown's own, and all that a wind of seconds takes along. */

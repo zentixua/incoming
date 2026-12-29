@@ -147,8 +147,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 ## Sound and arrival
 - The camera hears the burst, the body takes hearing, jolt and tilt: `FrontMeeting` meets the front twice: camera (`arrive`)
   and body (`hit`); a camera within one tick's front path meets with the body (else the ear hit muffles its own sounds).
-  Meet only when crossed this tick (`passed`): teleporting behind the front must not replay. Through another entity
-  `LocalPlayer` stays put. Body effects belong in `hit`.
+  Meet only when crossed this tick (`passed`): a teleport must not replay. Through another entity `LocalPlayer` stays
+  put. Body effects belong in `hit`, on its one `ShockAtBody`: `WaveInside` cut it by skylight.
 - `S2C.NukeApproach`: active paths + epoch, one-tick interpolation, no extrapolation; a stalled server pauses upstream.
   `NukeDetonation.strikeId` consumes its head; the wake (≤ `WAKE`) survives warning removal. Legacy packets keep
   location matching. Clear, dimension change and replay reset arrival state.

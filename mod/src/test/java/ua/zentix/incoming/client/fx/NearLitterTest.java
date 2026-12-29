@@ -181,11 +181,11 @@ class NearLitterTest {
         double leaf = NearLitter.terminal(Fragments.Kind.LEAF), last = 1;
         for (double m = 2000; m < 14_000; m += 50) {
             var body = new net.minecraft.world.phys.Vec3(0, 65.6, m);
-            double share = LocalLitter.lift(NearLitter.nuclear(d, body, m), DustModel.Surface.COVERED, 1, leaf).releaseShare();
+            double share = LocalLitter.lift(d.shock(body, 1), DustModel.Surface.COVERED, 1, leaf).releaseShare();
             assertTrue(share <= last + 1e-9 && last - share < 0.1, "step at " + m + " m: " + last + " → " + share);
             last = share;
         }
         assertEquals(0, last, "far away the grass stays");
-        assertTrue(LocalLitter.lift(NearLitter.nuclear(d, new net.minecraft.world.phys.Vec3(0, 65.6, 5500), 5500), DustModel.Surface.COVERED, 1, leaf).releaseShare() > 0.1);
+        assertTrue(LocalLitter.lift(d.shock(new net.minecraft.world.phys.Vec3(0, 65.6, 5500), 1), DustModel.Surface.COVERED, 1, leaf).releaseShare() > 0.1);
     }
 }

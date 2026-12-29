@@ -29,6 +29,11 @@ public record ShockAtBody(double arrivalSeconds, double pressurePa, double posit
                 windMetresPerSecond, backed ? 1000 * BlastInjury.reflectedKpa(pressurePa / 1000) : 0);
     }
 
+    /** The same front a few metres nearer or farther: its arrival changes, hardly its force. */
+    public ShockAtBody arriving(double seconds) {
+        return new ShockAtBody(seconds, pressurePa, positiveSeconds, impulsePaSeconds, dynamicPressurePa, windMetresPerSecond, reflectedPressurePa);
+    }
+
     /** Whether the front has reached this body at elapsed seconds since detonation. */
     public boolean arrived(double elapsedSeconds) {
         return pressurePa > 0 && elapsedSeconds >= arrivalSeconds;

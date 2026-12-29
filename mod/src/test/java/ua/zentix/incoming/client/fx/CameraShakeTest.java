@@ -410,7 +410,7 @@ class CameraShakeTest {
         Vec3 body = new Vec3(0, 65.6, m);
         double now = d.arrivalTicks(body.distanceTo(BURST)), tp = d.positivePhaseSeconds(body);
         if (lean) CameraShake.sway(1000 * d.overpressureKpa(body), 1000 * d.dynamicPressureKpa(body), 1, tp * d.scale(), tp, 0, body.subtract(BURST), 180, false);
-        if (jolt) CameraShake.tremor(d, body, now);
+        if (jolt) CameraShake.tremor(d.shock(body, 1), now, d.seed());
         double most = 0, fast = 0, yaw = 0, pitch = 0;
         for (int tick = 0; tick < 20; tick++) {
             for (int f = 0; f < 10; f++) {
@@ -434,7 +434,7 @@ class CameraShakeTest {
             Detonation d = burst(c[0]);
             Vec3 body = new Vec3(0, 65.6, c[1]);
             double arrival = d.arrivalTicks(body.distanceTo(BURST)), late = Math.ceil(arrival) - arrival;
-            assertTrue(CameraShake.tremor(d, body, Math.ceil(arrival)) > 0.5, c[0] + " kt at " + c[1] + " m");
+            assertTrue(CameraShake.tremor(d.shock(body, 1), Math.ceil(arrival), d.seed()) > 0.5, c[0] + " kt at " + c[1] + " m");
             assertEquals(0, Math.hypot(CameraShake.tremorAt(-late)[0], CameraShake.tremorAt(-late)[1]), 1e-9, "starts from rest");
             assertTrue(Math.abs(CameraShake.tremorAt(1 - late)[0]) > 1, "one tick after the front: " + CameraShake.tremorAt(1 - late)[0] + "°");
         }
@@ -446,10 +446,11 @@ class CameraShakeTest {
     void nuclearFrontAtTheBodyReachesTheShake() throws java.io.IOException {
         String src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeSounds.java"));
         int hit = src.indexOf("private void hit(LocalPlayer p, Vec3 body) {");
-        assertTrue(hit > 0 && src.substring(hit, src.indexOf("\n        }", hit)).contains("CameraShake.tremor(d, body, a.ticks(0));"), "jolt");
-        assertTrue(src.substring(hit, src.indexOf("\n        }", hit)).contains("NukeDust.tear(a, body);"), "litter");
-        int leaned = src.indexOf(" sway(p, body,", hit), stunned = src.indexOf("Concussion.front(d, body, Math.toRadians(swayPeak), a.ticks(0));", hit);
+        assertTrue(hit > 0 && src.substring(hit, src.indexOf("\n        }", hit)).contains("CameraShake.tremor(shock, a.ticks(0), d.seed());"), "jolt");
+        assertTrue(src.substring(hit, src.indexOf("\n        }", hit)).contains("NukeDust.tear(a, body, shock, open);"), "litter");
+        int leaned = src.indexOf(" sway(p, body,", hit), stunned = src.indexOf("Concussion.front(shock, Math.toRadians(swayPeak), a.ticks(0));", hit);
         assertTrue(leaned > 0 && stunned > leaned && stunned < src.indexOf("\n        }", hit), "concussion, after the lean it counts in");
+        assertTrue(src.indexOf("ShockAtBody shock = d.shock(body, open);", hit) > 0 && src.indexOf("hurtEars(shock.pressurePa(), shock.positiveSeconds(),", hit) > 0, "one pressure for all, the ears too");
     }
 
     /** Over pressure and impulse the law has no step; a wave that pushes for seconds throws slower and wider and spends itself sooner, an ordinary bomb's front does not. */
@@ -512,7 +513,7 @@ class CameraShakeTest {
         for (int i = 0; i < 6; i++) CameraShake.tremor(60_000, 300, 0, 7);
         double bombs = offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0];
         Vec3 body = new Vec3(0, 65.6, 1000);
-        CameraShake.tremor(burst(15), body, burst(15).arrivalTicks(body.distanceTo(BURST)));
+        CameraShake.tremor(burst(15).shock(body, 1), burst(15).arrivalTicks(body.distanceTo(BURST)), 7);
         assertEquals(bombs, offsets(0.6, 0, 0, 0, 0, CameraShake.GENTLE)[0], 1e-9);
         CameraShake.reset();
     }
