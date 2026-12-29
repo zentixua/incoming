@@ -132,7 +132,6 @@ public final class BlastClient {
         MatterSource source = wet ? WaterBlast.of(shot, -s.high(), s.water(), WaterBlast.LOWER, few, seed)
                 : LandBlast.of(shot, place(s, liquid ? Soil.WATER : soil(under, of), few), seed);
         if (Scene.soaked(Minecraft.getInstance().level, at)) source = source.soaked();
-        source = Swept.by(Minecraft.getInstance().level, source, from, Math.round(age * 20));
         Matter.Event cloud = Scene.add(wet ? Cause.WATER : Cause.STRIKE, source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {

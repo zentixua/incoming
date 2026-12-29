@@ -59,7 +59,7 @@ How to run: skill `client-runs`; scene words: skill `sandbox`; the card, jobs, i
 - llvmpipe and GPU pictures match (blast frames mean |Δ| 4–7 of 255, as between two GPU runs), but llvmpipe `nuke …
   near` frames lag the GPU's front by 80–90 m and llvmpipe sound takes of `real missile` are 5–11 dB louder at 2–6 s:
   prefer the GPU when they differ. fps and GPU times on llvmpipe are not frame costs (`tools/dev_client.sh probe` on
-  the laptop's card).
+  a card).
 - A sky-only mask frame (same camera and time, `blast drone`) differs from the nuke frame beyond render distance and
   where vanilla clouds drift (client ticks): the sandbox `options.txt` keeps
   `renderClouds:"false"` (`client_options`).
@@ -86,5 +86,5 @@ How to run: skill `client-runs`; scene words: skill `sandbox`; the card, jobs, i
   (`gametest.md`, optional mods); `tools/sandbox.sh check` catches it.
 - Server ruins and client matter accumulate with each nuclear take: the default heap runs out on the second one
   (`INCOMING_SOFT_HEAP=4g`, restart between nuclear takes). A cold Mesa cache (`~/.cache/incoming-mesa-shaders`,
-  shared by every tree) compiles the nuclear volume shaders for 140 s (laptop) or 74 s (netcup) before `ready`.
+  shared by every tree) compiles the nuclear volume shaders for 1-2 minutes before `ready`.
 - A stray client that is not yours is reported to the lead, never killed (`tools/stray_clients.sh` only reports).

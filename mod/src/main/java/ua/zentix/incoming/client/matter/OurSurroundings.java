@@ -72,8 +72,14 @@ final class OurSurroundings extends OurLand implements Surroundings {
         Minecraft.getInstance().gui.getChat().addMessage(said(why).withStyle(ChatFormatting.YELLOW));
     }
 
+    @Override
+    public void back() {
+        off = null;
+        MatterGame.back();
+    }
+
     static MutableComponent said(Failure why) {
-        String line = switch (why) { case NO_GL -> "no_gl"; case STALLED -> "gpu_off"; case BROKEN -> "failed"; };
+        String line = switch (why) { case NO_GL -> "no_gl"; case STALLED -> "gpu_off"; case RESTS -> "gpu_rests"; case BROKEN -> "failed"; };
         return Component.translatable("incoming.matter." + line, Component.translatable("incoming.matter.what"));
     }
 }

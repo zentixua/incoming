@@ -15,14 +15,20 @@
 #                         the world, HUD hidden (F1). --sound: OpenAL Soft's wave driver writes mod/run/client/audio.wav
 #                         (about 0.7 GB an hour), else no sound. --sodium, --photon, --voxy: the mod with Sodium alone, or with
 #                         Sodium, Iris and Photon, or with Voxy, without Create and Sable, 2560x1600: for speed and the look
-#                         beside them; the card alone (laptop_job.sh --gpu, balanced power), at rest 30 FPS so that the laptop
-#                         stays quiet; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
+#                         beside them; the card alone (on Artem's laptop through its queue), at rest 30 FPS; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
 #                         player's; --debug: with one, for hot swap there too
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
 #   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile]
 #                         run the command and count: FPS, longest frame and tick by second from the flash (a nuke) or the
-#                         command, uncapped. --profile: then what the render and server threads did, long frames apart
+#                         command, uncapped; for a nuke also what its light on the world costs by pass, on the card and on the
+#                         processor. --profile: then what the render and server threads did, long frames apart
+#   tools/dev_client.sh variants '<command>' [--age 5] [--each 4] [--live]
+#                         a nuclear burst held at that age, its light on the world drawn in several ways in turn (without rays, without the
+#                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute,
+#                         and a picture of each: mod/run/client/shots/way_*.png
+#                         --live: the burst goes on, the ways in turns of .3 s for --each s from that age (--age 0 --each 9)
+#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), off, … shipped
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
@@ -170,6 +176,15 @@ probe() {
   jfr="${csv%.csv}.jfr"
   "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" 2>/dev/null
+}
+
+variants() {
+  local cmd=$1 age=5 each=4 verb=variants; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in --age) age=$2; shift ;; --each) each=$2; shift ;; --live) verb=live ;; *) echo "unknown parameter: $1" >&2; exit 2 ;; esac; shift
+  done
+  hand "$verb $age $each $cmd" 900 || return 1
+  echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view")"
 }
 
 film() {
@@ -361,6 +376,9 @@ case "$c" in
   keep) need_running; keep ;;
   again) need_running; again ;;
   probe) need_running; [ $# -ge 1 ] || { echo "probe '<command>'" >&2; exit 2; }; probe "$@" ;;
+  variants) need_running; [ $# -ge 1 ] || { echo "variants '<command>'" >&2; exit 2; }; variants "$@" ;;
+  way) need_running; hand "way ${1:-shipped}" ;;
+  gap) need_running; [ $# -eq 1 ] || { echo "gap '<way> <seconds> <name> <command>' (tools/ball_gap.sh does it whole)" >&2; exit 2; }; hand "gap $1" 900 ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
   ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;

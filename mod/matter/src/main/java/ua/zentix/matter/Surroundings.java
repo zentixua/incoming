@@ -78,9 +78,12 @@ public interface Surroundings extends Land {
     /** Something of the engine's own: its figures each second, its clock standing or jumping, no room left, a new beginning. The text begins with what the numbers are. */
     default void told(String what, double a, double b, String text) {}
 
-    /** The engine is off until the game restarts; the log says why. */
+    /** The engine is off until the game restarts, or {@link Failure#RESTS} for a while; the log says why. */
     default void off(Failure why) {}
 
-    /** Why the engine cannot go on: no OpenGL 4.3; a frame came near the driver's reset; an error. */
-    enum Failure { NO_GL, STALLED, BROKEN }
+    /** It takes sources again after {@link Failure#RESTS}: what its user still knows to be there is to be told of anew. */
+    default void back() {}
+
+    /** Why the engine cannot go on: no OpenGL 4.3; a frame came near the driver's reset, too often; one did, and the engine comes back by itself; an error. */
+    enum Failure { NO_GL, STALLED, RESTS, BROKEN }
 }

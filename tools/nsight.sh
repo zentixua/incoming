@@ -5,7 +5,7 @@
 #   tools/nsight.sh take <new folder>        a trace of the running client's next two frames, and its table as `show` prints it
 #   tools/nsight.sh show <folder>            each pass: its time and how busy each part of the card was, in % of the most it can do
 #
-# Needs an NVIDIA card (the laptop's), Nsight's package unpacked in its home once its user has agreed to NVIDIA's licence, and the driver's counters open to the user
+# Needs an NVIDIA card, Nsight's package unpacked in its home once its user has agreed to NVIDIA's licence, and the driver's counters open to the user
 # (https://developer.nvidia.com/ERR_NVGPUCTRPERM).
 # The client has a network of its own, as under renderdoc.sh: no servers, no hot swap.
 # INCOMING_NSIGHT_HOME: where it lives (~/.cache/incoming-nsight).

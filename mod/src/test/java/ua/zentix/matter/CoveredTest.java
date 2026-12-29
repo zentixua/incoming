@@ -51,7 +51,7 @@ class CoveredTest {
     /** What a charge's wave takes off the ground round it, m² of the map's cells. */
     private static double lifted(MatterBlocks b, double from, float side) {
         double[] r = {0, 60}, none = {0, 0}, one = {1, 1}; Front law = new Front(r, none, one, one, List.of(Dust.EARTH), new double[][]{one}, new double[][]{none}, new double[][]{none}, none, 1); double sum = 0;
-        for (float x = -side; x < side; x++) for (float z = -side; z < side; z++) sum += Waves.patch(b, law, .5f, from, .5f, x + .5f, z + .5f, 1, Math.hypot(x, z)).fine();
+        for (float x = -side; x < side; x++) for (float z = -side; z < side; z++) sum += Waves.patch(b, law, .5f, from, .5f, null, x + .5f, z + .5f, 1, Math.hypot(x, z)).fine();
         return sum;
     }
 

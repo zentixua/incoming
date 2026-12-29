@@ -8,7 +8,7 @@ import java.util.Locale;
  * half-second windows; this answers a single frame that is already an order of magnitude past any budget, before it can reach the driver's limit:
  * <ul>
  *     <li>{@link #FLOOR_MS}: the pass drops to its coarsest until {@link #CALM} frames in a row were short, twice as many after each time it happens again: a machine busy for a moment is no weak card;</li>
- *     <li>{@link #OFF_MS}, half the driver's limit: the pass is turned off for the session (one chat line).</li>
+ *     <li>{@link #OFF_MS}, half the driver's limit: the pass is turned off (one chat line).</li>
  * </ul>
  * A software renderer (llvmpipe in the cloud) has no driver timeout and takes seconds per frame by design, so it is not watched. No world or
  * OpenGL: unit test.
@@ -62,6 +62,12 @@ public final class GpuWatch {
         state = next;
         cause = ms;
         return state;
+    }
+
+    /** The pass that was off begins again: at the floor, until twice as many calm frames as before. */
+    public void back() {
+        if (state != State.OFF) return;
+        state = State.FLOOR; calm = 0; wait = Math.min(2 * wait, 1 << 20);
     }
 
     public State state() {
