@@ -277,39 +277,42 @@ public final class RedstoneGameTests {
     }
 
     /**
-     * The same with Create's funnels beside a SAM on its alarm: a missile thrown into one goes in, into one the player locks it does not.
+     * The same with Create's funnels: a missile thrown into one goes in while the SAM tracks, into one the player locks it does not.
      * Every kind of funnel is asked for its lock, the belt's too, and one put there during the alarm.
      */
-    @GameTest(template = "range", timeoutTicks = 100, batch = "redstone_sam_funnel", skyAccess = true, manualOnly = true)
+    @GameTest(template = "runway", timeoutTicks = 600, batch = "redstone_sam_funnel", skyAccess = true, manualOnly = true)
     public static void funnelFeedsTheSamDuringTheAlarm(GameTestHelper h) {
         if (!net.neoforged.fml.ModList.get().isLoaded("create")) {
             h.succeed();
             return;
         }
-        BlockPos at = new BlockPos(32, 5, 32), feeds = at.east(), locked = at.west();
-        SamBlockEntity sam = SamGameTests.sam(h, at, null, 0);
+        SamGameTests.air(h, 1, 600);
+        BlockPos at = SamGameTests.SAM, feeds = at.east(), locked = at.west();
+        SamBlockEntity sam = SamGameTests.sam(h, at, UUID.randomUUID(), 0);
         h.setBlock(feeds, funnel("andesite_funnel", Direction.EAST));
         h.setBlock(locked, funnel("brass_funnel", Direction.WEST));
         h.setBlock(locked.above(), Blocks.REDSTONE_BLOCK);
+        h.setBlock(at.north(), funnel("andesite_belt_funnel", null));
+        Vec3 antenna = Vec3.atCenterOf(h.absolutePos(at)).add(0, 1, 0);
+        double z = InterceptorSpec.SAM.engageRange() + 100;
         h.startSequence()
+                .thenExecute(() -> SamGameTests.virtualDrone(h, antenna.add(0, 150, z), antenna.add(9000, 150, z), null))
+                .thenWaitUntil(() -> h.assertTrue(sam.alarm(), "the SAM does not track"))
                 .thenExecute(() -> {
-                    ServerLevel level = h.getLevel();
-                    BlockPos sat = h.absolutePos(at);
-                    level.setBlockAndUpdate(sat, level.getBlockState(sat).setValue(SamBlock.ALARM, true));
                     h.setBlock(at.south(), funnel("brass_funnel", Direction.SOUTH));
-                    h.setBlock(at.north(), funnel("andesite_belt_funnel", null));
                     // each is made to read the signal again
-                    level.updateNeighborsAt(sat, level.getBlockState(sat).getBlock());
+                    BlockPos sat = h.absolutePos(at);
+                    h.getLevel().updateNeighborsAt(sat, h.getLevel().getBlockState(sat).getBlock());
                 })
                 // the funnel answers a signal a tick or two later
                 .thenExecuteFor(6, () -> h.assertBlockProperty(at, SamBlock.ALARM, true))
                 .thenExecute(() -> {
                     for (BlockPos p : new BlockPos[]{feeds, at.south(), at.north()}) h.assertBlockProperty(p, BlockStateProperties.POWERED, false);
                     h.assertBlockProperty(locked, BlockStateProperties.POWERED, true);
-                    int before = sam.comparator();
+                    int before = sam.stockCount();
                     h.assertTrue(into(h, locked) == 1, "a funnel the player locked took the missile");
                     h.assertTrue(into(h, feeds) == 0, "the funnel beside a SAM on its alarm did not take the missile");
-                    h.assertTrue(sam.comparator() > before, "the missile did not come into the magazine");
+                    h.assertTrue(sam.stockCount() == before + 1, "the missile did not come into the magazine");
                 })
                 .thenSucceed();
     }
