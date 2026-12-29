@@ -215,8 +215,8 @@ final class MatterGrid {
     }
 
     /**
-     * Those of the bricks that are still there, each once, then the bricks beside them. One named earlier in a step may have gone since and its slot be another's: with such a list was longer than there are slots, and the
-     * card took none of it (GL_INVALID_VALUE, 136 bricks of 128).
+     * Those of the bricks that are still there, each once, then the bricks beside them. One named earlier in a step may have gone since and its slot be another's:
+     * listed with those there can be more bricks than slots, and the card refuses the whole list (GL_INVALID_VALUE).
      */
     java.util.LinkedHashSet<Brick> round(java.util.Collection<Brick> named) {
         java.util.LinkedHashSet<Brick> all = new java.util.LinkedHashSet<>(named); all.removeIf(b -> at[b.slot] != b);

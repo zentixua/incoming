@@ -60,6 +60,7 @@ final class LabMushroom {
         if (set.containsKey("state")) { String[] kept = LabState.head(new File(set.get("state"))).scene().split("@"); if (kept.length < 2) throw new IllegalArgumentException("this state is of the lab before it ran the game's code: make it anew"); kept = kept[1].split(":"); ox = Integer.parseInt(kept[0]); oz = Integer.parseInt(kept[1]); burst = Double.parseDouble(kept[2]); }
         float X = (float) (x - ox), Z = (float) (z - oz);
 
+        for (String k : new String[]{"opens", "breaks", "apart", "last"}) if (set.containsKey(k) && !set.containsKey("quarter")) throw new IllegalArgumentException(k + "= is of a quarter=");
         LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone(); if (set.containsKey("opens")) { world.solid(); world.quarter(); }
         int apart = (int) LabScenes.f(set, "apart", 0), each = (int) LabScenes.f(set, "last", 0); if (apart + each > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> each * Math.max(b.get(0) - 2, 0) + late.nextInt(apart + 1); }
         MatterLab lab = new MatterLab(world, (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
@@ -79,7 +80,7 @@ final class LabMushroom {
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().steady(); fed += 2; }
-            if (LabScenes.f(set, "opens", 99) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
+            if (set.containsKey("opens") && LabScenes.f(set, "opens", 0) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
             if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }

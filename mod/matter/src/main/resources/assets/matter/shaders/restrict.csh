@@ -43,7 +43,7 @@ void main() {
         if (!any_) return;
         if (b >= 0) { float v = 0., all_ = 0.; for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++) { ivec3 g = k + ivec3(x, y, z); float o = texelFetch(A, tex(b, g), 0).w; v += o * texelFetch(T, tex(b, g), 0).w; if ((int(o * 255. + .5) & 1) == 1) all_ += o; }
             // the same gas: a hole of a block is far less air than the least a coarse cell can tell. But one that has not heard yet of the walls that fell in it, for coarse bricks are read last, takes no more than its air would hold of the
-            // fine cells': the gas of a whole room in the crack it knew had a pressure of 18 000, and the finer cells began from that. So much more air than two of its bytes tell apart is another reading, not a rounding
+            // fine cells': the gas of a whole room in the crack it knew had a pressure from which the finer cells began, and it drove jets. So much more air than two of its bytes tell apart is another reading, not a rounding
             float m = float(n.x * n.y * n.z); s.w = op.w > 0. ? v / max(m * op.w, all_ - m * TOLD) : 0.; }
         imageStore(O, tex(bi, c), unrounded(s, tex(bi, c)));
     }

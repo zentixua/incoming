@@ -432,7 +432,7 @@ final class LabScenes {
                 most[k] = Math.max(most[k], e.topSpeed); leak[k] = Math.max(leak[k], e.worstDivergence); if (f(set, "log", 0) > 0) System.out.printf(Locale.ROOT, "%d late: %.2f s %.0f m/s, leak %.1f 1/s, bricks %s%n", late, e.time(), e.topSpeed, e.worstDivergence, Arrays.toString(e.bricksByLevel()));
             }
         }
-        boolean good = most[1] < f(set, "off", 1.5f) * most[0]; System.out.printf(Locale.ROOT, "%s: %.0f m/s, leak %.1f 1/s; with all told at once %.0f and %.1f%n", good ? "unheard" : "FAILED unheard", most[1], leak[1], most[0], leak[0]); if (!good) System.exit(1);
+        boolean good = most[0] < 320 && most[1] < f(set, "off", 1.5f) * most[0]; System.out.printf(Locale.ROOT, "%s: %.0f m/s, leak %.1f 1/s; with all told at once %.0f and %.1f%n", good ? "unheard" : "FAILED unheard", most[1], leak[1], most[0], leak[0]); if (!good) System.exit(1);
     }
 
     /** Wind over hills in coarse cells, whose faces are open to cells that hold hardly any air or none: as much comes out of each as goes in. */
