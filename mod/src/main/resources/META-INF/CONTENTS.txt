@@ -16,6 +16,8 @@ Native code
 Binary data
   assets/incoming/textures/fx/nukeball.bin   3D texture of the fireball's surface, made in Blender by tools/bake_fx. Little-endian:
                    int32 width, int32 frames, a float32 for each frame, then uint16 texels. Read as numbers, never run.
+  assets/incoming/motion/flash_arm.bin       the motion of an arm raised against a nuclear flash, made from the motion capture 100STYLE
+                   (CC BY 4.0, authors in credits.txt beside it) by tools/bake_flash_arm.py. Read as numbers, never run.
 
 What the mod does outside the game's own data
   Network          opens no connections; its own packets go through the game's connection between server and players

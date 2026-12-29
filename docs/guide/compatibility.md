@@ -3,6 +3,7 @@
 English · [Русский](ru/compatibility.md)
 
 Incoming needs **Minecraft 1.21.1, NeoForge 21.1.264+ and Java 21**. It works without any of the mods below.
+The smoke and dust of strikes and the mushroom cloud also need a graphics card with OpenGL 4.3 ([details](settings.md#your-settings)).
 On a server, install the same Incoming version for everyone: the server refuses a player whose version differs and
 names both versions.
 
@@ -52,3 +53,7 @@ sounds from its processing. Setup details are in the [integration reference](../
 If you prefer another mod's blast effects, turn off **Incoming's blast effects** in Incoming's settings.
 This hides Incoming's conventional blast picture and sound; it does not guarantee that another mod will replace them.
 Damage still happens, and SAM and nuclear effects remain visible.
+
+**Explosion Overhaul: A new level of destruction** (versions 0.x): beside it a missile still blows its crater, but fires
+lit by strikes go out without burning anything, and a nuclear blast leaves the blocks standing. Turning off
+`enableAsyncCrater` in `config/explosionoverhaul/explosionoverhaul-common.toml` brings both back. Checked with 0.2.3.0.

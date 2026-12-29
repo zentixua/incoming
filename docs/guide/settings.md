@@ -39,7 +39,7 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Setting | Default | What it does |
 |---|---|---|
 | Camera shake | 1 | how hard blast waves jolt and lean the view; 0: no shake; also scaled by the vanilla Distortion Effects |
-| Flash brightness | 1 | 0: no on-screen flash from explosions; with the vanilla Hide Lightning Flashes on, the flash stays dim |
+| Flash brightness | 1 | 0: no on-screen flash from explosions, and no blind spots after a nuclear one; with the vanilla Hide Lightning Flashes on, the flash stays dim |
 | Concussion on screen | 1 | how strongly a blast wave that stuns you blurs, greys and darkens the picture for one to three seconds; 0: off; also scaled by the vanilla Distortion Effects; hidden with F1, like the game's own screen overlays |
 | Show strikes in flight | on | list of your projectiles and marks in the world |
 | Projectile camera on launch | off | the camera shows every launch by itself |
@@ -51,11 +51,13 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Frightened voices | on | villagers and other mobs gasp and call out at a nuclear flash; the Friendly Creatures volume slider applies; the style sets it: off in Gentle |
 | Incoming's blast effects | on | the flash, fireball, smoke, dust, debris, blast wave, sound, echo, jolt and hearing loss of strike blasts, and the bunker bomb's impact, ground tremor, gas vent and collapse; off hides these effects but does not make another mod replace them; only your picture and sound change, destruction and damage are the server's; air defense hits and nuclear blasts stay |
 | Muffle distant and hidden strikes | on | distant strikes lose high tones, hidden ones sound muffled, and inside the dust pall all distant sounds are muffled |
+| Prepare map terrain in advance | on | with Distant Horizons, the terrain around you is made ready while a designator is in your inventory or once you have opened the map in this world, so the map opens at once |
 | Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the map hint the first time you hold a designator; clear the list to see them again |
 
-The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest for the rest of the session. At one second or more they turn off until you restart the game.
+The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fireballs, light, debris and sound but no smoke or dust, and only thin trails are drawn. The flames on burning blocks need OpenGL 4.4; without it the burning blocks nearest to you show the game's own fire. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest until 600 frames in a row take under 50 ms each (after each repeat, twice as many). At one second or more they turn off until you restart the game.
 
-The mod's sounds follow the Ambient/Environment volume slider.
+Most of the mod's sounds follow the Ambient/Environment volume slider. The nuclear blast wave, the wind after it, the ringing in
+your ears and the siren of a detected nuclear launch follow only Master Volume; black rain follows Weather.
 
 ## Keys
 
@@ -80,7 +82,7 @@ Operators can also read and change some of these world rules in the game with
 |---|---|---|
 | `launch.designator_for_everyone` | on | the designator works for all players, not only operators; a permission mod can override it per player ([permissions](packs.md#permissions)) |
 | `launch.max_salvo`, `max_spread` | 30, 150 | largest salvo and spread |
-| `launch.max_active_per_player` | 0 | rejects a new order when the player already has this many active rounds; counts flight, rounds on launchers, unfired salvo rounds and nuclear orders waiting for a second key. One accepted salvo can exceed the limit; operators are exempt; 0: no limit |
+| `launch.max_active_per_player` | 0 | rejects a new order when the player already has this many active rounds; counts flight, rounds on launchers, unfired salvo rounds, nuclear orders waiting for a second key and ICBMs in preparation. One accepted salvo can exceed the limit; operators are exempt; 0: no limit |
 | `launch.sight_rules` | on | [spotting](rules.md#spotting): strike only spotted targets |
 | `world.early_warning` | on | an early-warning network exists: sirens, target banners and nuclear launch notices. Off: only the owner gets flight data/countdowns; other players rely on sight, sound or their SAM radar. Legacy `world.siren` migrates automatically; an explicit new key takes precedence |
 | `world.aftermath` | FULL | what strikes leave: [the choice](#four-choices) over the switches of ruins, fires, blackout and radiation below; it follows them when you change one here |

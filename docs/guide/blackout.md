@@ -20,8 +20,8 @@ Ingredients: 3 lightning rods, 2 copper ingots, 1 redstone block and 3 iron ingo
 - After a nuclear strike, power comes back by what the blast did to each district, in hours of the world's day
   (50 seconds each in a vanilla world; with the day cycle stopped, at the pace the day last ran). The repair clock runs
   in real time through the strike's first 20 minutes; see [time after the strike](nuke.md#time-after-the-strike):
-  - where nothing broke (below 1 psi), the grid only tripped: power returns within 2 to 24 hours, the far edge first;
-  - where lines are down (1 to 5 psi), crews rebuild them: 2 to 14 days, longest next to the destroyed zone;
+  - where nothing broke (below 1 psi), the grid only tripped: power returns within about 2 to 24 hours, the far edge first (a district can be a quarter sooner or later);
+  - where lines are down (1 to 5 psi), crews rebuild them: about 2 to 14 days with the same spread, longest next to the destroyed zone;
   - where the grid is destroyed (5 psi and more), power never comes back by itself. Only fires, torches and the lamps
     you place yourself give light there. For a 250 kt ground burst that is about 3 km around ground zero, with
     lines down to about 9 km.
