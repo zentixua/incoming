@@ -376,7 +376,8 @@ public final class Blasts {
         World world = world(level, g, BlockPos.containing(at));
         if (Water.in(world::stuff, at.x, at.y, at.z)) Bodies.swimmers(level, w.author, world::stuff, kg, BlockWriter.of(level, w.cause));
         if (blast.out > .1) {
-            boolean face = w.order != null && w.order.what.into() != null;
+            // in the ground, however deep; what a wall loses is no crater
+            boolean face = w.order != null && w.order.what.into() == Direction.DOWN;
             seen = seen.of(blast.out, w.breaks && blast.contact.size > 0 ? face ? 1 : Blast.dug(blast.out, seen.high()) : 0, seen.water() > 0 ? 1 : blast.wave.away());
             if (w.order == null || w.order.what.shown()) g.shown.add(w.cause, at, seen, false);
             heat(level, at, seen, w.cause);
