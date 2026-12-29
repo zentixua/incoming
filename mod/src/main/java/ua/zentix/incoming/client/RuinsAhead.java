@@ -36,7 +36,6 @@ import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -114,8 +113,6 @@ public final class RuinsAhead {
         private boolean arrived;
         /** What the eye is shown of the wave's work. */
         private int stage = STANDS;
-        /** What the server said last of this chunk where the eye is not shown it ({@link #late}). */
-        private @Nullable Said doubt;
         /** {@link WaveFalls} shows its ruins at their moment; when they come before that they wait. */
         private boolean awaited;
         /** By section, the cells whose block a piece takes; null: no pieces are cut here. */
@@ -159,11 +156,23 @@ public final class RuinsAhead {
         }
     }
 
-    /** A whole chunk as the server sent it, and the blocks it changed there since. */
-    private record Said(ClientboundLevelChunkWithLightPacket chunk, Map<BlockPos, BlockState> since) {}
+    /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since. It holds from the tick {@code from} on, or once {@code owed}. */
+    private static final class Said {
+        final ClientLevel level;
+        final ClientboundLevelChunkWithLightPacket chunk;
+        final Map<BlockPos, BlockState> since = new LinkedHashMap<>();
+        final long from;
+        boolean owed;
 
-    /** Said by the server and never taken back by ruins: read again before the next frame, the way any chunk is. */
-    private static final Map<ChunkPos, Said> UNSAID = new HashMap<>();
+        Said(ClientLevel level, ClientboundLevelChunkWithLightPacket chunk, long from) {
+            this.level = level;
+            this.chunk = chunk;
+            this.from = from;
+        }
+    }
+
+    /** By chunk, and not with its twin: a twin goes with its strike or the renderer, this only with the chunk itself. */
+    private static final Long2ObjectOpenHashMap<Said> HIDDEN = new Long2ObjectOpenHashMap<>();
 
     /** The houses stand; what falls is gone; the ruins with all that is new. */
     private static final int STANDS = 0, BARE = 1, WHOLE = 2;
@@ -301,7 +310,8 @@ public final class RuinsAhead {
 
     /** A chunk whose ruins came and were kept from the eye, or which is between the blow and the front, is forgotten: nobody will draw it at its moment. */
     private static void repay(Twin t) {
-        unsaid(t);
+        Said said = HIDDEN.get(t.chunk.getPos().toLong());
+        if (said != null) said.owed = true;
         for (long s : t.owed) dirty(s);
         t.owed.clear();
         if (t.stage == BARE || t.arrived && t.stage != WHOLE) for (int i = 0; i < t.sections.length; i++) {
@@ -356,11 +366,11 @@ public final class RuinsAhead {
             // ruins that came before the first frame of this world are dropped here, and the server would not send them again
             boolean came = !GOT.isEmpty();
             clear();
-            UNSAID.clear();
             world = level;
             if (level != null && came) login();
         }
-        if (level != null && !UNSAID.isEmpty()) heard(level);
+        if (level == null) HIDDEN.clear();
+        else if (!HIDDEN.isEmpty()) heard(level);
         if (level == null || builder == null) return;
         long now = System.nanoTime();
         frameTime = Math.min(now - last, 1_000_000_000L);
@@ -683,11 +693,6 @@ public final class RuinsAhead {
             }
             LevelChunk live = live(level, t);
             if (live == null) continue;
-            if (t.doubt != null && looked > t.due + TRUTH) {
-                t.arrived = true;
-                unsaid(t);
-                continue;
-            }
             if (t.stage != STANDS) continue;
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
@@ -809,12 +814,10 @@ public final class RuinsAhead {
      * @return true: it was such a one, and not the ruins
      */
     public static boolean late(LevelChunk chunk, @Nullable ClientboundLevelChunkWithLightPacket packet) {
-        UNSAID.remove(chunk.getPos());
+        anew(chunk.getPos());
         Twin t = twin(chunk.getPos().x, chunk.getPos().z);
-        if (t == null) return false;
-        t.doubt = null;
-        if (packet == null || t.stage == STANDS || t.arrived || world == null || world.getGameTime() > t.due + TRUTH || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
-        t.doubt = new Said(packet, new LinkedHashMap<>());
+        if (t == null || packet == null || t.stage == STANDS || t.arrived || world == null || world.getGameTime() > t.due + TRUTH || !stands(chunk.getSections(), t.chunk.getSections(), t.gone)) return false;
+        HIDDEN.put(chunk.getPos().toLong(), new Said(world, packet, t.due + TRUTH + 1));
         if (t.stage == BARE) fell(chunk.getSections(), t.chunk.getSections(), t.gone);
         else for (int i = 0; i < t.sections.length; i++) {
             LevelChunkSection then = t.chunk.getSection(i);
@@ -825,21 +828,33 @@ public final class RuinsAhead {
         return true;
     }
 
-    /** No ruins came for these, as on a claim, or nobody waits for them any more: what the server said holds, rather than stand unseen. */
-    private static void heard(ClientLevel level) {
-        var all = Map.copyOf(UNSAID);
-        UNSAID.clear();
-        var from = Minecraft.getInstance().getConnection();
-        if (from != null) all.forEach((at, said) -> {
-            if (level.getChunkSource().getChunk(at.x, at.z, false) == null) return;
-            from.handleLevelChunkWithLight(said.chunk);
-            said.since.forEach((pos, state) -> level.setServerVerifiedBlockState(pos, state, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE));
-        });
+    /** The chunk came whole once more, or left: what was said of it before counts no more. */
+    public static void anew(ChunkPos at) {
+        HIDDEN.remove(at.toLong());
     }
 
-    private static void unsaid(Twin t) {
-        if (t.doubt != null) UNSAID.put(t.chunk.getPos(), t.doubt);
-        t.doubt = null;
+    /** The server told of one block, be it what stands there already. */
+    public static void told(BlockPos pos, BlockState state) {
+        Said said = HIDDEN.isEmpty() ? null : HIDDEN.get(ChunkPos.asLong(pos));
+        if (said == null) return;
+        said.since.remove(pos);
+        said.since.put(pos.immutable(), state);
+    }
+
+    /** No ruins came for these, as on a claim, or nobody waits for them any more: what the server said holds, rather than stand unseen. It is read again as any chunk is. */
+    private static void heard(ClientLevel level) {
+        List<Said> all = new ArrayList<>();
+        HIDDEN.values().removeIf(said -> {
+            if (said.level == level && !said.owed && level.getGameTime() < said.from) return false;
+            if (said.level == level) all.add(said);
+            return true;
+        });
+        var from = Minecraft.getInstance().getConnection();
+        if (from != null) for (Said said : all) {
+            if (level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
+            from.handleLevelChunkWithLight(said.chunk);
+            said.since.forEach((pos, state) -> level.setServerVerifiedBlockState(pos, state, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE));
+        }
     }
 
     /** What pieces take leaves these sections. */
@@ -1009,7 +1024,6 @@ public final class RuinsAhead {
         Twin own = twin(cx, cz);
         if (own != null) {
             own.stale = true;
-            if (own.doubt != null && world != null) own.doubt.since.put(pos.immutable(), world.getBlockState(pos));
             backAgain(own, pos);
         }
         for (int x = pos.getX() - 1 >> 4; x <= pos.getX() + 1 >> 4; x++) for (int z = pos.getZ() - 1 >> 4; z <= pos.getZ() + 1 >> 4; z++) {

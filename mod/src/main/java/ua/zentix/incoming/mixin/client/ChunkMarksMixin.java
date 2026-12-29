@@ -94,13 +94,14 @@ public abstract class ChunkMarksMixin {
             incoming$changed = before.changed(held);
             if (!late) RuinsAhead.arrived(held);
             VoxyIngest.changed(held, incoming$changed);
-        }
+        } else RuinsAhead.anew(new ChunkPos(x, z));
         incoming$reading = null;
     }
 
     @Inject(method = "handleForgetLevelChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;drop(Lnet/minecraft/world/level/ChunkPos;)V"))
     private void incoming$leaving(ClientboundForgetLevelChunkPacket packet, CallbackInfo ci) {
         VoxyIngest.leaving(level, packet.pos());
+        RuinsAhead.anew(packet.pos());
     }
 
     @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",

@@ -457,6 +457,7 @@ public final class Sweep {
         GL20C.glUniform1i(at(p, "most"), DRAWN);
         GL20C.glUniform1i(at(p, "mostClear"), sheer);
         GL20C.glUniform1i(at(p, "all"), sun ? 1 : 0);
+        GL20C.glUniform1i(at(p, "ours"), program == null ? 0 : 1);
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
         for (int i = 0; i < 5; i++) GL20C.glUniform4f(at(p, "view[" + i + "]"), planes[i].x, planes[i].y, planes[i].z, planes[i].w);

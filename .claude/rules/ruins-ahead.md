@@ -24,8 +24,8 @@ paths:
     the ruins, they ended the building ahead.
   - **Late news.** The server goes on with a chunk until its wave is there (flash, lamps of the blackout) and may hold a whole one back, so houses can arrive after the client's blow. `RuinsAhead.late`
     and `backAgain` take them out before anything is compared or drawn; else they stood again among their own rubble for a second. What the
-    server said is kept beside the twin and read again (`heard`) when no ruins follow, as on a claim, or the twin is dropped: the client must not hide for good what the server has.
-    The log counts them; `falls late` in the lab forces that order, `falls late forget` drops the twins in the middle of it.
+    server said is kept by chunk (`HIDDEN`, with every block it tells of since) and read again (`heard`) when no ruins follow, as on a claim, or the twin is dropped: the client must not hide for good what the server has.
+    The log counts them; `falls late` in the lab forces that order, `falls late forget` starts the renderer anew in the middle of it.
   - The colours a chunk gets with its ruins are the twin's. With those it had before the flash every section with grass or leaves was "repainted", and nothing built ahead was shown there.
   - Charred faces are part of a section's mesh: with the flash's marks what they touch is built again (`marked`). The clean one stays in the store till then: a house that stands on for want of a
     picture is worse than a clean wall. Of two builds the one begun later wins (`Source.order`).

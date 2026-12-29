@@ -177,13 +177,15 @@ final class StreetPart implements SandboxPart {
         }
         if (forget && given >= 8) {
             forget = false;
-            ua.zentix.incoming.client.RuinsAhead.clear();
-            look = 2;
+            // of every hidden chunk the server takes one block away, unseen, and the renderer begins anew
+            for (ChunkPos at : SAID) mc.level.setServerVerifiedBlockState(LATE.get(at).walls.keySet().iterator().next(), Blocks.AIR.defaultBlockState(), 19);
+            mc.levelRenderer.allChanged();
+            look = 3;
         } else if (look > 0 && --look == 0) {
             for (var one : LATE.entrySet()) {
                 var walls = one.getValue().walls;
                 if (Math.floorMod(one.getKey().z, 2) != 0 || !SAID.contains(one.getKey())) continue;
-                Incoming.LOG.info("STREET late: forgotten, chunk {}: of {} blocks of its walls {} stand", one.getKey(), walls.size(), walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) == w.getValue()).count());
+                Incoming.LOG.info("STREET late: forgotten, chunk {}: of {} blocks of its walls {} stand, one was taken away", one.getKey(), walls.size(), walls.entrySet().stream().filter(w -> mc.level.getBlockState(w.getKey()) == w.getValue()).count());
             }
             LATE.clear();
         }
@@ -270,7 +272,7 @@ final class StreetPart implements SandboxPart {
                         listens = true;
                         LATE.clear();
                         SAID.clear();
-                        // falls late forget: the strike is forgotten in the middle, and what the server said must be seen
+                        // falls late forget: the renderer begins anew in the middle, and what the server said must be seen
                         forget = c.args().contains("forget");
                         given = back = blocks = hang = 0;
                         ChunkPos at = eye;
