@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.destruction.api.Distances;
 import ua.zentix.incoming.Incoming;
@@ -78,9 +79,7 @@ final class FarAhead {
             RuinPlan plan = plans.get(key);
             if (plan == null || had(key)) continue;
             ChunkPos at = new ChunkPos(key);
-            LevelChunk held = level.getChunkSource().getChunkNow(at.x, at.z);
-            // loaded only in part: the world will change it, and not from the disk
-            if (held == null && FarLods.inWorld(level, key)) continue;
+            LevelChunk held = standing(level, key);
             asked.add(key);
             rest.left.remove(key);
             askedHigh += AheadRest.high(plan);
@@ -107,6 +106,11 @@ final class FarAhead {
                 if (e != null) Incoming.LOG.warn("Ruins ahead: far chunk {} not prepared", at, e);
             });
         }
+    }
+
+    /** The chunk where the world has it, also one a player has just left: some rings round a view stay in memory, whole, for as long as the view does, and the disk may not know them yet. */
+    static @Nullable LevelChunk standing(ServerLevel level, long chunk) {
+        return FarLods.inMemory(level, chunk);
     }
 
     /** The strike will not come as planned: the far picture gets the land as it stands. */
