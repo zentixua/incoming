@@ -949,6 +949,36 @@ public final class RuinsAhead {
         return true;
     }
 
+    /** Of a chunk that came too late to be built ahead: it becomes the ruins the far picture has, or those that came for it and are not cut yet. Whether they hold is asked of the server ({@link #ask}). */
+    static boolean take(ClientLevel level, LevelChunk live, S2C.RuinAhead packet, int strike, List<LodSections.Section> sections) {
+        ChunkPos at = live.getPos();
+        if (builder == null) return false;
+        if (!knows(at.x, at.z, strike)) put(level, new Got(packet, sections, System.nanoTime()));
+        Twin t = of(at.x, at.z, strike);
+        if (t == null || !houses(live.getSections(), t.chunk.getSections())) return false;
+        t.arrived = false;
+        for (int i = 0; i < t.sections.length; i++) {
+            LevelChunkSection then = t.chunk.getSection(i);
+            if (same(live.getSection(i), then)) continue;
+            live.getSections()[i] = WaveFalls.ruined(then, then.getBiomes());
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) dirty(SectionPos.asLong(at.x + dx, live.getMinSection() + i + dy, at.z + dz));
+        }
+        whole(t);
+        return true;
+    }
+
+    /** Fewer blocks than this that the ruins lack are no house (est.): the chunk came with its ruins, a little other than foreseen. */
+    private static final int HOUSE = 100;
+
+    static boolean houses(LevelChunkSection[] live, LevelChunkSection[] ruin) {
+        int still = 0;
+        for (int i = 0; i < live.length; i++) {
+            if (live[i].hasOnlyAir() || changed(live[i], ruin[i]) == 0) continue;
+            for (int c = 0; c < 4096; c++) if (!live[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir() && ruin[i].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir() && ++still >= HOUSE) return true;
+        }
+        return false;
+    }
+
     /** The front has passed: the chunk's ruins are in the client's world, and are seen. */
     static void whole(int x, int z, int strike) {
         Twin t = of(x, z, strike);

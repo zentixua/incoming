@@ -31,7 +31,9 @@ paths:
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
   no throw upward and faster than free fall (presentation). Cut and dropped like a low house it hung in the air for seconds as a swarm of blocks.
-- **The rim of what the client holds** (a chunk with a neighbour missing, `WaveFalls.rim`) is drawn by Voxy though the chunk is here: it changes both ways, else half a house stood a second too long. What comes for it meanwhile (the flash scorches it) waits for the wave (`WaveFalls.foretold`).
+- **Who draws a chunk at its blow gets its ruins, wherever the player has gone meanwhile.** On the rim of what the client holds (a neighbour missing, `WaveFalls.rim`) and behind a player who left, that is Voxy, though the pieces were cut for the game's chunk: `edge` looks ten times a second, and
+  Voxy's hand-over goes before the next cut. A chunk that came too late for its own ruins becomes at the blow those its pieces were cut for (`take`), and the server is asked. Pieces in the air are never replaced. What comes for a rim chunk meanwhile (the flash scorches it) waits for the wave (`WaveFalls.foretold`).
+  Check: `falls whole` before and after a strike with a jump in between (`server execute as @a at @s run tp @s ~ ~ ~-300`): 0 chunks.
 - **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
   by a second far ones break by themselves long before the wave.
 - **What is new comes with the front** (`Bare`). Pieces cover what goes; felled trunks, heaps, torn turf are new, and nothing covers them. So a chunk changes twice: with the blow it loses what the

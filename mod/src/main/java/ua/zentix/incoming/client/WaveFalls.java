@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
@@ -186,6 +187,7 @@ public final class WaveFalls {
 
         void until(Runnable cut) {
             try {
+                handOver();
                 cut.run();
             } finally {
                 done();
@@ -221,8 +223,8 @@ public final class WaveFalls {
     /** So long after a burst chunks may still come, s. */
     private static final double OPEN = 20;
 
-    /** One chunk: its pieces, and what it is changed to: far away for Voxy, near by the sections that change, at the rim of what the client holds both. {@code print}: of the ruins it was made from. */
-    private record Part(int strike, int x, int z, int print, @Nullable Cut cut, byte @Nullable [] far, @Nullable Ruins near, List<Land> down) {
+    /** One chunk: its pieces, and what it is changed to: far away for Voxy, near by the sections that change; of those the far picture's kind too: a move may leave them to Voxy. {@code rim}: Voxy draws it though the client holds it. {@code print}: of the ruins it was made from. */
+    private record Part(int strike, int x, int z, int print, @Nullable Cut cut, byte[] far, @Nullable Ruins near, List<Land> down, boolean rim) {
         long key() {
             return ChunkPos.asLong(x, z);
         }
@@ -244,6 +246,8 @@ public final class WaveFalls {
         boolean blown;
         /** Voxy was given a picture of it, and it was the one without what is new; written by the cutting thread, {@code given} last. */
         volatile boolean two, given;
+        /** Voxy draws it: far away, on the edge of what the client holds, or behind a player who has left it ({@link #edge}); and it was asked to change its picture. */
+        boolean voxy, asked;
         /** What its pieces have the colours of now. */
         Object @Nullable [] colours;
 
@@ -251,6 +255,7 @@ public final class WaveFalls {
             this.part = part;
             this.batch = batch;
             this.distance = distance;
+            voxy = part.rim;
             if (part.near != null) colours = part.near.colours;
         }
     }
@@ -270,6 +275,9 @@ public final class WaveFalls {
         /** Chunks whose heights were read, and those the card has them of a cut for. */
         final Set<Long> land = ConcurrentHashMap.newKeySet();
         final LongOpenHashSet cuts = new LongOpenHashSet();
+        /** Chunks the client was given when their pieces were cut already, for the far picture or before it left them, with their ruins as the game keeps them ({@link #take}). */
+        final Map<Long, CompletableFuture<List<LodSections.Section>>> come = new HashMap<>();
+        double edged;
         /** Chunks that change on their own at their moment. */
         final List<Standing> waiting = new ArrayList<>();
         /** While the missile flies: far chunks Voxy was not given yet, the nearest to the burst first. */
@@ -327,6 +335,12 @@ public final class WaveFalls {
                 if (law != null) sweep.burst(law);
             }
             return sweep;
+        }
+
+        void come(Standing s) {
+            var biomes = world.registryAccess().registryOrThrow(Registries.BIOME);
+            byte[] far = s.part.far;
+            come.computeIfAbsent(s.part.key(), k -> CompletableFuture.supplyAsync(() -> LodSections.read(inflate(far), biomes), net.minecraft.Util.backgroundExecutor()));
         }
 
         /** Other ruins came for this chunk: the older ones are not shown. */
@@ -525,6 +539,12 @@ public final class WaveFalls {
                     if (p.cut != null) p.cut.drop();
                     continue;
                 }
+                // its pieces are in the air: others would begin anew, and none would leave its house to stand
+                Standing old = e.standing.get(p.key());
+                if (e.d != null && old != null && old.batch != null && seconds(e, partial) >= old.breaks) {
+                    if (p.cut != null) p.cut.drop();
+                    continue;
+                }
                 e.retire(p.key());
                 double away = p.cut == null ? distance(e, p.x, p.z) : p.cut.near();
                 // too late: the wave's own chunk is about to come or came
@@ -534,12 +554,14 @@ public final class WaveFalls {
                 e.standing.put(p.key(), s);
                 if (e.d != null) time(e, s);
                 if (p.near != null) join(level, p);
-                if (e.d == null && p.far != null) e.next.add(s);
+                if (e.d == null && s.voxy) e.next.add(s);
+                if (p.near == null && level.getChunkSource().getChunk(p.x, p.z, false) != null) e.come(s);
                 if (e.d != null || p.near != null) e.waiting.add(s);
                 e.came = System.nanoTime();
                 if (late) e.late++;
             }
             reclaim(e, partial);
+            edge(level, e);
             if (e.d == null) {
                 ahead(level, e, (e.at.when() - level.getGameTime() - partial) / 20);
                 continue;
@@ -555,6 +577,8 @@ public final class WaveFalls {
             idle = VOXY_IDLE - Math.max(0, VoxyIngest.taskCount());
             dye(level, e);
             e.waiting.removeIf(s -> due(level, e, s, now));
+            if (watched != null) watch(level, e, now);
+            e.come.keySet().removeIf(key -> take(level, e, e.standing.get(key.longValue()), now));
             if (!keep && now > OPEN && e.waiting.isEmpty() && e.held.isEmpty() && e.passing.isEmpty() && e.cut.isEmpty() && (e.sweep == null || e.sweep.batches().stream().allMatch(b -> now > b.to() + Sweep.LASTS))) {
                 leave(e);
                 all.remove();
@@ -563,11 +587,18 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, came standing after the blow {} chunks and {} blocks, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
         }
     }
 
     /** What is wanted before the next strike, a little a frame; as a rule all of it was made as the game loaded ({@link #load}). */
+    /** What Voxy waits for goes before the next cut: after a jump hundreds of chunks are to be cut, and a house stood among its pieces meanwhile. */
+    private static final ConcurrentLinkedQueue<Runnable> FIRST = new ConcurrentLinkedQueue<>();
+
+    private static void handOver() {
+        for (Runnable r; (r = FIRST.poll()) != null; ) r.run();
+    }
+
     private static void warm() {
         if (!wanted()) return;
         // a missile on its way, or a burst: that one's own frame has enough to do
@@ -607,13 +638,51 @@ public final class WaveFalls {
     private static void reclaim(Event e, float partial) {
         if (e.sweep == null || System.nanoTime() - e.reclaimed < 500_000_000L) return;
         e.reclaimed = System.nanoTime();
-        for (Standing s : List.copyOf(e.waiting)) if (s.batch != null && !s.blown && s.part.near != null && s.part.far == null && world.getChunkSource().getChunk(s.part.x, s.part.z, false) == null) {
+        for (Standing s : List.copyOf(e.waiting)) if (s.batch != null && !s.blown && s.part.near != null && !s.voxy && world.getChunkSource().getChunk(s.part.x, s.part.z, false) == null) {
             e.retire(s.part.key());
             // the far picture's may have come already
             e.prints.remove(s.part.key(), s.part.print);
         }
         double now = e.d == null || keep ? Double.NEGATIVE_INFINITY : seconds(e, partial);
         e.sweep.reclaim(now);
+    }
+
+    /**
+     * Who draws a chunk may change while the player moves. What the game no longer draws, for a neighbour or the chunk itself is gone, Voxy does, and it must have the ruins by the blow, or the
+     * house stands whole among its pieces. The client has them: nothing is asked of the server.
+     */
+    private static void edge(ClientLevel level, Event e) {
+        double at = System.nanoTime() / 1e9;
+        if (at - e.edged < .1) return;
+        e.edged = at;
+        if (VoxyCells.engine(level) == null) return;
+        for (Standing s : e.waiting) {
+            if (s.voxy || s.blown || s.part.near == null || !rim(level, s.part.x, s.part.z)) continue;
+            s.voxy = true;
+            e.rim++;
+            if (e.d == null) e.next.add(s);
+        }
+    }
+
+    /** The game has just made this chunk of the client's. */
+    public static void comes(int x, int z) {
+        for (Event e : EVENTS.values()) {
+            Standing s = e.standing.get(ChunkPos.asLong(x, z));
+            if (s != null) e.come(s);
+        }
+    }
+
+    /**
+     * A chunk that came to the client so late that nothing of its own is ready: the pieces there are fly in its place, and if its houses stand at their blow it becomes the ruins these were cut
+     * for. The server's, which come with the front, take their place.
+     */
+    private static boolean take(ClientLevel level, Event e, @Nullable Standing s, double now) {
+        if (s == null) return true;
+        if (now < s.breaks) return false;
+        Part p = s.part;
+        LevelChunk chunk = level.getChunkSource().getChunk(p.x, p.z, false);
+        if (chunk != null && RuinsAhead.take(level, chunk, new S2C.RuinAhead(e.at, -1, false, level.dimension().location(), p.x, p.z, new byte[0], S2C.RuinAhead.Coming.NONE), p.strike, e.come.get(p.key()).join())) unhoused(chunk);
+        return true;
     }
 
     private static double distance(Event e, int x, int z) {
@@ -712,9 +781,10 @@ public final class WaveFalls {
      */
     private static void first(ClientLevel level, Event e, Standing s) {
         Part p = s.part;
+        s.asked = true;
         e.owed.remove(p.key());
         Object voxy = away(p.x, p.z) < pixels ? VoxyCells.engine(level) : null;
-        CUTTER.execute(() -> {
+        FIRST.add(() -> {
             byte[] bare = null;
             if (voxy != null && VoxyCells.enter(voxy)) try {
                 bare = bare(level, VoxyCells.of(voxy, 0), p);
@@ -727,6 +797,7 @@ public final class WaveFalls {
             VoxyIngest.accept(new S2C.VoxyChunk(level.dimension().location(), p.x, p.z, bare != null ? bare : inflate(p.far)));
             s.given = true;
         });
+        CUTTER.execute(WaveFalls::handOver);
     }
 
     /** A chunk of the far picture less what falls, and without what is new; null: it has only one picture. */
@@ -810,8 +881,21 @@ public final class WaveFalls {
             }
             return true;
         }
-        if (s.blown) return now >= s.passed && whole(level, s.part);
+        if (s.blown) {
+            if (now < s.passed) return false;
+            if (s.voxy && s.asked && !s.given) return false;
+            whole(level, s.part);
+            // a square held back has its second picture by itself
+            if (s.voxy && s.two && !VoxyHold.holds(VoxyHold.square(s.part.x, s.part.z)) && !e.passing.contains(VoxyHold.square(s.part.x, s.part.z))) ruins(level, e, s.part);
+            return true;
+        }
         double left = s.breaks - now;
+        // Voxy needs a moment for its mesh: the pieces stand in the place of the house till then, as they do far away
+        if (s.voxy && !s.asked && s.part.near != null && left <= FAR_LEAD) {
+            e.foretold.add(s.part.key());
+            first(level, e, s);
+            if (s.batch != null) s.batch.shown = true;
+        }
         boolean far = s.part.near == null && s.batch != null, early = far && left <= FAR_EARLY && idle > 0;
         if (!early && left > (s.batch == null ? 0 : far ? FAR_LEAD : NEAR_LEAD)) return false;
         if (far) idle -= 4;
@@ -826,7 +910,13 @@ public final class WaveFalls {
         } else {
             LevelChunk chunk = level.getChunkSource().getChunk(s.part.x, s.part.z, false);
             // it is no longer here, or was sent anew and is not foreseen: as if there were no pieces
-            if (!RuinsAhead.knows(s.part.x, s.part.z, s.part.strike) || chunk == null) return true;
+            if (!RuinsAhead.knows(s.part.x, s.part.z, s.part.strike) || chunk == null) {
+                if (!s.voxy) return true;
+                // the player has left it: only Voxy shows it
+                s.blown = true;
+                if (s.batch != null) s.batch.shown = true;
+                return false;
+            }
             long began = System.nanoTime();
             dye(level, s);
             s.blown = RuinsAhead.blow(level, s.part.x, s.part.z, s.part.strike);
@@ -848,7 +938,7 @@ public final class WaveFalls {
     /** Pieces were cut before the flash: a crown it had turned brown was green again as it began to fall. */
     private static void dye(ClientLevel level, Standing s) {
         // what Voxy draws it learns with the ruins only
-        if (s.batch == null || s.colours == null || s.part.near == null || s.part.far != null) return;
+        if (s.batch == null || s.colours == null || s.part.near == null || s.voxy) return;
         LevelChunk chunk = level.getChunkSource().getChunk(s.part.x, s.part.z, false);
         if (chunk == null) return;
         Object[] now = colours(chunk);
@@ -976,7 +1066,7 @@ public final class WaveFalls {
                     } finally {
                         VoxyCells.leave(voxy);
                     }
-                    of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, p.sections(), null, down));
+                    of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, p.sections(), null, down, true));
                 }));
                 continue;
             }
@@ -1034,7 +1124,7 @@ public final class WaveFalls {
                     cells.flat = g.flat();
                     return Cut.of(cells, p.of().burst(), 1 << g.grain());
                 });
-                of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, rim ? deflate(p.sections()) : null, to, down));
+                of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, deflate(p.sections()), to, down, rim));
             } catch (RuntimeException ex) {
                 Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
             }
@@ -1312,6 +1402,24 @@ public final class WaveFalls {
             for (Standing s : e.next) if (s.part.near == null) e.waiting.add(s);
             e.next.clear();
             e.waiting.removeIf(s -> change(level, e, s) || s.part.near != null && whole(level, s.part));
+        }
+    }
+
+    /** For the lab ({@code falls whole}): chunks whose pieces fly, and those of them in which the house is still seen; null: not counted. */
+    public static int @Nullable [] watched;
+    private static final Set<Long> WATCHED = new HashSet<>();
+
+    /** Each chunk once, a tenth of a second after its blow: whoever draws it, the game or Voxy, must have its ruins. */
+    private static void watch(ClientLevel level, Event e, double now) {
+        for (Standing s : e.standing.values()) {
+            if (s.batch == null || s.batch.gone || now < s.breaks + .1 || now > s.breaks + 2 || !WATCHED.add(s.part.key() ^ (long) e.at.strike() << 48)) continue;
+            LevelChunk live = level.getChunkSource().getChunk(s.part.x, s.part.z, false);
+            boolean voxy = rim(level, s.part.x, s.part.z), knows = RuinsAhead.knows(s.part.x, s.part.z, s.part.strike);
+            boolean whole = voxy ? !s.given && VoxyCells.engine(level) != null : !knows || RuinsAhead.houses(live.getSections(), RuinsAhead.twin(s.part.x, s.part.z).chunk.getSections());
+            watched[0]++;
+            if (!whole) continue;
+            watched[1]++;
+            Incoming.LOG.info("Wave falls: the house of {} {} still stands, drawn by {}", s.part.x, s.part.z, voxy ? "Voxy" : "the game");
         }
     }
 

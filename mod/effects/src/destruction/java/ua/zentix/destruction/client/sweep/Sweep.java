@@ -192,12 +192,15 @@ public final class Sweep {
         final Room places;
         int id, room;
 
-        Store(int most, int each, int use) {
+        final String name;
+
+        Store(String name, int most, int each, int use) {
+            this.name = name;
             this.most = most;
             this.each = each;
             this.use = use;
             places = new Room(most);
-            id = store((long) (room = most / 16) * each, use);
+            id = named(name, store((long) (room = most / 16) * each, use));
         }
 
         /** Some hundred thousand numbers a call: a copy inside one store may not overlap, so what is moved takes a way round. */
@@ -222,7 +225,7 @@ public final class Sweep {
 
         void hold(int count) {
             if (count <= room) return;
-            int now = store((long) Math.min(most, Math.max(count, room * 2)) * each, use);
+            int now = named(name, store((long) Math.min(most, Math.max(count, room * 2)) * each, use));
             GL15C.glBindBuffer(GL31C.GL_COPY_READ_BUFFER, id);
             GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, now);
             GL31C.glCopyBufferSubData(GL31C.GL_COPY_READ_BUFFER, GL31C.GL_COPY_WRITE_BUFFER, 0, 0, (long) room * each);
@@ -248,11 +251,11 @@ public final class Sweep {
 
     private static boolean stores() {
         if (faceStore != null) return false;
-        faceStore = new Store(FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
-        pieceStore = new Store(PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW);
-        slabStore = new Store(SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW);
-        boxStore = new Store(BOXES, 32, GL15C.GL_STATIC_DRAW);
-        poseStore = new Store(PIECES, 48, GL15C.GL_DYNAMIC_COPY);
+        faceStore = new Store("faces", FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
+        pieceStore = new Store("pieces", PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW);
+        slabStore = new Store("slabs", SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW);
+        boxStore = new Store("boxes", BOXES, 32, GL15C.GL_STATIC_DRAW);
+        poseStore = new Store("poses", PIECES, 48, GL15C.GL_DYNAMIC_COPY);
         return true;
     }
 
@@ -320,6 +323,12 @@ public final class Sweep {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b);
         GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, bytes, use);
         return b;
+    }
+
+    /** So that a driver's own words of where a buffer lies tell whose it is. */
+    private static int named(String name, int buffer) {
+        GL43C.glObjectLabel(GL43C.GL_BUFFER, buffer, "Incoming pieces: " + name);
+        return buffer;
     }
 
     private static void put(int store, long at, float[] data) {
@@ -608,6 +617,7 @@ public final class Sweep {
                 indices = GL15C.glGenBuffers();
                 GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, indices);
                 GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, i.flip(), GL15C.GL_STATIC_DRAW);
+                named("indices", indices);
                 MemoryUtil.memFree(i);
                 what = "indices";
             } else if (array == 0) {
@@ -627,7 +637,7 @@ public final class Sweep {
         words = format.getVertexSize() / 4;
         // face.csh writes corners of this many
         if (words != (pack ? 13 : 8)) throw new IllegalStateException("a corner has " + words + " words");
-        cornerStore = store(corners(), GL15C.GL_DYNAMIC_COPY);
+        cornerStore = named("corners", store(corners(), GL15C.GL_DYNAMIC_COPY));
         drawStore = store(CALLS * 4, GL15C.GL_DYNAMIC_COPY);
         array = GL30C.glGenVertexArrays();
         GlStateManager._glBindVertexArray(array);
