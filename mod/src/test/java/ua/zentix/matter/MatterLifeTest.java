@@ -61,7 +61,7 @@ class MatterLifeTest {
     /** Whenever a solution comes, up to a step late, no frame turns more than an even turn does. */
     @Test
     void aSolutionThatComesLateLeapsNowhere() {
-        for (double dt : new double[]{.05, 1 / 15., .1}) for (double life : new double[]{.4, 1, 3.2}) for (double late = 0; late <= 1; late += .25) {
+        for (double dt : new double[]{.05, 1 / 15., .1, .25, .4}) for (double life : new double[]{.4, 1, 3.2, 32}) for (double late = 0; late <= 1; late += .25) {
             double even = 1 / 60. / Math.max(life / 2 - dt, 2 * dt); assertEquals(even, most(late, x -> life, () -> dt), .02 * even + 1e-6, "step " + dt + ", life " + life + ", late " + late);
         }
     }
