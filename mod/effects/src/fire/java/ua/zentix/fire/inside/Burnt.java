@@ -65,9 +65,11 @@ public final class Burnt {
 
         @Override
         public @Nullable CompoundTag write(Burnt b, HolderLookup.Provider provider) {
-            if (b.read == null && b.cells.isEmpty()) return null;
             DynamicOps<Tag> ops = provider.createSerializationContext(NbtOps.INSTANCE);
-            List<Cell.Saved> cells = b.read != null ? b.read.cells : b.cells.values().stream().map(Cell::saved).toList();
+            List<Cell.Saved> cells = b.read != null ? b.read.cells : b.cells.values().stream()
+                    // fuel put out where the chunk could not be changed just then
+                    .filter(c -> c.stuff != Stuff.POOL || c.stage() == Cell.Stage.BURNS).map(Cell::saved).toList();
+            if (cells.isEmpty()) return null;
             List<Cause> from = b.read != null ? b.read.causes : b.causes, causes = new ArrayList<>();
             int[] a = new int[cells.size() * 3];
             int i = 0;

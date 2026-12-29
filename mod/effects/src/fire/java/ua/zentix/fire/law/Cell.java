@@ -43,6 +43,14 @@ public final class Cell {
         this.alive = alive;
     }
 
+    /** It goes out, and is warm no more: nothing of it can light again by itself. What has charred stays so. */
+    public void out() {
+        if (stage != Stage.BURNT) stage = Stage.WHOLE;
+        heat = in = 0;
+        ember = Math.min(ember, .25);
+        near = null;
+    }
+
     /** The same fire on a block that came to lie elsewhere. */
     Cell at(int x, int y, int z) {
         Cell c = new Cell(x, y, z, stuff, false);
