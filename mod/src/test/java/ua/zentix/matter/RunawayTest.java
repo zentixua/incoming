@@ -54,6 +54,15 @@ class RunawayTest {
         assertEquals(Runaway.LONG, at, .06);
     }
 
+    /** The axis of a great cloud is faster than sound by its own law, that of 25 kt ten seconds after the burst is not; a ball in its first tenths widens faster than both. */
+    @Test
+    void aGreatCloudIsAsFastAsItsLaw() {
+        assertEquals(322 * 1.1, MatterEngine.asks(new float[] {21, 104, -9, 321}), 27);
+        double great = MatterEngine.asks(new float[] {18, 134, -29, 1019}); assertTrue(great > 415 && great < 520, "300 kt: " + great);
+        assertTrue(MatterEngine.asks(new float[] {409, 68, 409, 272}) > 617, "25 kt in its first tenths");
+        assertEquals(0, MatterEngine.asks(new float[] {0, -3, 0, 100}), "it sinks"); assertEquals(0, MatterEngine.asks(new float[0]));
+    }
+
     @Test
     void aRaidOfManyBlastsIsNone() {
         Runaway r = new Runaway();

@@ -23,6 +23,8 @@ import java.util.Random;
 /**
  * An evening of play in one run: a quarter of real houses that strikes break, fires in it, great bursts kilometres off, and leaps of the clock in which strikes go on coming. Fails where the air runs away ({@link Runaway}).
  * {@code every=} s a strike, {@code hearths=} fires, {@code nukes=second:kt:metres,...}, {@code gaps=second:length:strikes,...}, {@code end=}; {@code haze=20}: so many km of old smoke hang down the wind; {@code state=} goes on in the old smoke of {@code run.sh hour … save=}; {@code tell=} m/s from which on a step says where the air is fastest.
+ * The ground: {@code side= tall=} a quarter of houses on a plain; {@code relief= city=} hills with houses by their heights alone; {@code caves=} hills of real blocks, hollow for that share. What the bricks know of it: {@code late=1 mixed=} half of them stay guessed for up to
+ * so many steps after they are asked for, {@code coarser=} so many a level, {@code chunky=1} by one height a chunk, {@code over=} m too high; {@code apart= last=} when they hear of a change. {@code look=} s: the cells that leak most then, or what every level knows {@code at=x:y:z,...}. {@code most=}: fails past that speed, m/s.
  * With {@code LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"} and {@code frame=} s the steps are as long as a slow client's.
  */
 final class LabRaid {
@@ -31,7 +33,7 @@ final class LabRaid {
     private static final List<String> WEAPONS = List.of("shahed", "grad", "grad", "missile", "shahed", "grad", "buster");
 
     static void run(File out, Map<String, String> set) throws Exception {
-        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed");
+        LabScenes.words(set, "every hearths nukes gaps end state tell slots seed side tall apart last wind from watts frame states angle breaks haze relief city near kg look at late coarser moves caves over cx cz chunky windz mixed most");
         float side = LabScenes.f(set, "side", 192), end = LabScenes.f(set, "end", 20), every = LabScenes.f(set, "every", 1), tell = LabScenes.f(set, "tell", 250), frame = LabScenes.f(set, "frame", 0); boolean exact = Boolean.getBoolean("matter.exact"), breaks = LabScenes.f(set, "breaks", 1) > 0;
         LabWorld land = new LabWorld(-64, -64, 128, 128, -16, 32); land.game = true; land.hills = (x, z) -> 0; Random r = new Random((long) LabScenes.f(set, "seed", 5));
         float relief = LabScenes.f(set, "relief", 0), city = LabScenes.f(set, "city", 0); LabWorld w = land;
@@ -70,7 +72,7 @@ final class LabRaid {
             if (e.fault != null) { faults++; System.out.println(e.fault + "; " + e.where(0, 0, true)); e.fault = null; }
             if (state < states.length && t >= Double.parseDouble(states[state])) LabState.save(e, "mushroom@0:0:0", new File(out, "raid-" + states[state++] + ".state"));
         }
-        System.out.printf(Locale.ROOT, "raid: %s: told %d times, fastest %.0f m/s, %d strikes, %d steps, %.0f s%n", faults == 0 ? "holds" : "FAILS, the air runs away", faults, most, n[0], e.steps, (System.nanoTime() - t0) / 1e9); if (faults > 0) System.exit(1);
+        boolean good = faults == 0 && most <= LabScenes.f(set, "most", Float.POSITIVE_INFINITY); System.out.printf(Locale.ROOT, "raid: %s: told %d times, fastest %.0f m/s, %d strikes, %d steps, %.0f s%n", good ? "holds" : "FAILS, the air runs away", faults, most, n[0], e.steps, (System.nanoTime() - t0) / 1e9); if (!good) System.exit(1);
     }
 
     /** Hills of real blocks {@code side} m across with houses on them and, under them and out to their slopes, caves: a share {@code hollow} of the ground. */

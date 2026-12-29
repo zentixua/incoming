@@ -535,6 +535,19 @@ public final class MatterEngine {
     /** presentation: this share of the height: its lumps are two and a half times as long as wide; at .75 longer than on film. */
     private static final float DRAWN = .62f;
 
+    /** Fastest air, m/s, that the law of the clouds which rise as one ring has asked for of late: as fast as that it is no fault ({@link Runaway}). */
+    private double lawful;
+
+    /**
+     * What {@code roll} of force.csh asks of the air of such clouds at most, m/s, by their {@link #rolls}: on the axis two and a half times the rise, over it what is drawn in from behind, and the widening of a ball still young. The rise of 300 kt
+     * is 134 m/s ten seconds after the burst, its axis so 415: faster than sound, and no fault. A tenth more for its lobes and the rounding (est.).
+     */
+    static double asks(float[] rolls) {
+        double most = 0;
+        for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) { double rise = rolls[4 * i + 1]; if (rise > 0) most = Math.max(most, rise * (2.5 + Math.min(4.8, Math.max(320 / rise - 2.5, .6))) + Math.max(Math.max(rolls[4 * i], rolls[4 * i + 2]), 0)); }
+        return 1.1 * most;
+    }
+
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
         java.util.Arrays.fill(roll, 0);
@@ -927,6 +940,7 @@ public final class MatterEngine {
         MatterCalls.mark(null); boolean far = dt > ALONG; now = now.stream().map(r -> far ? r.along(blocks, dt, law.windX, law.windZ, law.stable) : r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze();
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
+        lawful = Math.max(asks(rolls), lawful * Math.exp(-dt));       // what it set going goes on for a second or so (est.)
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
         hard = Math.max(hard, bodies.parts(grid, time, dt)); parts = hard / dt;
@@ -1592,7 +1606,7 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven || vast && topSpeed < Runaway.SOUND, totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now

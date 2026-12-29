@@ -162,7 +162,7 @@ final class LabWorld implements WorldBlocks {
         if (hills != null && level < MatterGrid.SHALLOW && far != null) {
             if (quarter) asked.add(java.util.List.of(level, bx, by, bz));
             // the game reads the coarse ones last
-            if (late > 0 && since.computeIfAbsent(java.util.List.of(level, bx, by, bz), k -> step + (coarser > 0 ? coarser * Math.max(level - 2, 0) : 0) + (mixed > 0 && (k.hashCode() * 0x9E3779B9 >>> 30) < 2 ? (k.hashCode() * 0x85EBCA77 >>> 8) % mixed : 0)) + late > step) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> over + (int) height(x + .5f, z + .5f) : chunky ? (x, z) -> over + hills.applyAsInt(x | 15, z | 15) : hills, null, out); return false; }
+            if (late > 0 && since.computeIfAbsent(java.util.List.of(level, bx, by, bz), k -> step + (coarser > 0 ? coarser * Math.max(level - 2, 0) : 0) + (mixed > 0 && (k.hashCode() * 0x9E3779B9 >>> 30) < 2 ? (k.hashCode() * 0x85EBCA77 >>> 8) % mixed : 0)) + late > step) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> over + (int) height((chunky ? x | 15 : x) + .5f, (chunky ? z | 15 : z) + .5f) : chunky ? (x, z) -> over + hills.applyAsInt(x | 15, z | 15) : hills, null, out); return false; }
             out.put(0, far.brick(level, bx, by, bz)); return true; }
         if (hills != null) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> (int) height(x + .5f, z + .5f) : hills, null, out); return true; }
         if (level >= MatterGrid.SHALLOW) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return true; }        // as the game: by the surface
