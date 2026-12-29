@@ -12,8 +12,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarBlasts;
+import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastLitter;
+import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
@@ -38,6 +41,9 @@ import java.util.Locale;
  * ({@link DustModel.Surface#COVERED}: holds up to 3 m/s), hard ({@link DustModel.Surface#HARD}: no
  * pieces); water — nothing. Canopy and material above the blast see the airborne wave — full dynamic pressure, rather than
  * its ground-aligned fraction.
+ * <p>
+ * A nuclear front ({@link #front(Detonation, Vec3, Vec3, Fragments.Wind, double)}) tears the same matter off by the same law; its wind blows for
+ * seconds, so what it tore flies on with that wind past the player instead of settling where it was.
  */
 public final class NearLitter {
     /** Reach from the camera, m: foreground (beyond it — {@link FrontLitter} samples). */
@@ -59,6 +65,8 @@ public final class NearLitter {
     static final double MIN_KICK_MPS = 0.2;
     /** Launch elevation relative to ground, tangent (19–35°): presentation, speed magnitude from the model ({@link FrontLitter#launch}). */
     static final double LIFT_MIN = 0.35, LIFT_MAX = 0.7;
+    /** The same for what a nuclear wave's wind takes along (6–22°): it goes past the player, low over the ground. */
+    static final double GUST_LIFT_MIN = 0.1, GUST_LIFT_MAX = 0.4;
     /** Grit density, kg/m³ (dry soil clod). */
     static final double GRAIN_DENSITY = 1600;
     /**
@@ -114,6 +122,27 @@ public final class NearLitter {
         if (level == null || s.underground() || eye.distanceTo(body) > CAMERA_AT_BODY) return;
         spawn(level, s.chargeKg(), s.surface(), blast, eye, bodyArrival, RandomSource.create(seed ^ 0x5EEDL));
     }
+
+    /**
+     * Front of the nuclear burst {@code d} passed the body at {@code body}: litter around the eye at {@code eye}, if it is at the body, carried by
+     * the wave's wind {@code gust}, which starts at {@code speed}, blocks per tick.
+     */
+    public static void front(Detonation d, Vec3 eye, Vec3 body, Fragments.Wind gust, double speed) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !(speed > 0) || eye.distanceTo(body) > CAMERA_AT_BODY) return;
+        Vec3 burst = d.burst();
+        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
+    }
+
+    /** The front of {@code d} at {@code slant} blocks from the burst, beside {@code body}: a few metres nearer or farther change its arrival, hardly its force. */
+    static ShockAtBody nuclear(Detonation d, Vec3 body, double slant) {
+        double kpa = d.overpressureKpa(body), phase = d.positivePhaseSeconds(body);
+        return new ShockAtBody(d.arrivalTicks(slant) / 20, 1000 * kpa, phase, 1000 * kpa * phase / Math.E, 1000 * BlastModel.dynamicPressureKpa(kpa),
+                BlastModel.windSpeed(kpa), 0);
+    }
+
+    /** Wind that goes on behind the front, and its first speed, blocks per tick. */
+    private record Gust(Fragments.Wind wind, double speed) {}
 
     /** Camera counts as at the body within this distance in blocks (third-person view — up to 4 blocks behind the head). */
     static final double CAMERA_AT_BODY = 6;
@@ -173,6 +202,11 @@ public final class NearLitter {
      */
     static void spawn(ClientLevel level, double charge, boolean surface, Vec3 blast, Vec3 eye, double bodyArrival, RandomSource rnd) {
         if (!(charge > 0) || !visible(charge, surface, Math.max(0.5, eye.distanceTo(blast) - REACH))) return;
+        scatter(level, r -> ShockAtBody.chemical(charge, surface, r), null, blast, eye, bodyArrival, rnd);
+    }
+
+    /** Litter by the front {@code front} (of the distance from {@code blast}); {@code gust} — the wind behind it that carries it on; null: only the kick of a short phase. */
+    private static void scatter(ClientLevel level, java.util.function.DoubleFunction<ShockAtBody> front, @Nullable Gust gust, Vec3 blast, Vec3 eye, double bodyArrival, RandomSource rnd) {
         int budget = Fragments.share(MAX), born = 0;
         java.util.Map<Integer, ShockAtBody> shocks = new java.util.HashMap<>();
         java.util.Map<Long, LocalLitter.Lift> lifts = new java.util.HashMap<>();
@@ -205,7 +239,7 @@ public final class NearLitter {
                 // a thousand sites per blast): ShockAtBody depends only on distance, tuft and grit on material, rather than size
                 int ri = (int) Math.round(slant / SLANT_STEP), ai = (int) Math.round(along / ALONG_STEP);
                 long key = ((long) ri << 16) | ((long) ai << 8) | ((long) surfaceIndex(c.surface) << 1) | (c.kind == Fragments.Kind.LEAF ? 1 : 0);
-                ShockAtBody shock = shocks.computeIfAbsent(ri, k -> ShockAtBody.chemical(charge, surface, k * SLANT_STEP));
+                ShockAtBody shock = shocks.computeIfAbsent(ri, k -> front.apply(k * SLANT_STEP));
                 LocalLitter.Lift lift = lifts.computeIfAbsent(key, k -> LocalLitter.lift(shock, c.surface, ai * ALONG_STEP, terminal(c.kind)));
                 int delay = Math.max(0, (int) Math.ceil(20 * (shock.arrivalSeconds() - bodyArrival)));
                 if (delay > Fragments.DELAY_MAX) continue;
@@ -213,18 +247,19 @@ public final class NearLitter {
                 // pieces: detachment fraction × sample per site area (fractional part selected randomly)
                 double want = lift.releaseShare() * PER_M2 * STEP * STEP;
                 int n = (int) want + (rnd.nextDouble() < want - (int) want ? 1 : 0);
-                if (c.pieces && pieces(lift)) {
+                if (c.pieces && (gust == null ? pieces(lift) : lift.releaseShare() > 0)) {
                     // model launch (its upward fraction is near-ground turbulence, 0.1) rotated up to 19–35° from the ground, same speed
                     // magnitude: presentation (as for FrontLitter), “hopping” makes detachment visible nearby
-                    double speed = Math.hypot(lift.horizontalMps(), lift.verticalMps()) / 20;
+                    double speed = gust == null ? Math.hypot(lift.horizontalMps(), lift.verticalMps()) / 20 : gust.speed;
+                    double flat = gust == null ? LIFT_MIN : GUST_LIFT_MIN, steep = gust == null ? LIFT_MAX : GUST_LIFT_MAX;
                     BlockPos from0 = new BlockPos(bx, c.torn == plant ? top + 1 : top, bz);
                     for (int k = 0; k < n && born < budget; k++) {
-                        double[] kick = FrontLitter.launch(speed, LIFT_MIN + (LIFT_MAX - LIFT_MIN) * rnd.nextDouble());
+                        double[] kick = FrontLitter.launch(speed, flat + (steep - flat) * rnd.nextDouble());
                         float size = c.kind == Fragments.Kind.LEAF ? CLUMP_MIN + (CLUMP_MAX - CLUMP_MIN) * rnd.nextFloat()
                                 : GRAIN_MIN + (GRAIN_MAX - GRAIN_MIN) * rnd.nextFloat();
                         // drawn larger, flies and settles as the law's real body
                         if (Fragments.torn(level, c.torn, from0, c.kind, x + (rnd.nextDouble() - 0.5) * STEP, y, z + (rnd.nextDouble() - 0.5) * STEP,
-                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), AIR, delay, crown)) born++;
+                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, crown)) born++;
                     }
                 }
             }

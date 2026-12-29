@@ -135,4 +135,19 @@ class NearLitterTest {
         double drawn = Fragments.terminal(Fragments.Kind.CHUNK, NearLitter.GRAIN_DENSITY, NearLitter.GRAIN_MIN);
         assertTrue(drawn > 4 * NearLitter.terminal(Fragments.Kind.CHUNK), "the drawn lump would fall many times faster: " + drawn);
     }
+
+    /** A nuclear front tears grass off round the player by the same law: nothing far away, from about 1 psi more and more, without a step. */
+    @Test
+    void nuclearFrontTearsByTheSameLaw() {
+        var d = new ua.zentix.incoming.nuclear.Detonation(1, new net.minecraft.world.phys.Vec3(0, 64, 0), 64, 100, true, 0, 0f, 6.7f, 20_000, 7, 1f, true, 1f);
+        double leaf = NearLitter.terminal(Fragments.Kind.LEAF), last = 1;
+        for (double m = 2000; m < 14_000; m += 50) {
+            var body = new net.minecraft.world.phys.Vec3(0, 65.6, m);
+            double share = LocalLitter.lift(NearLitter.nuclear(d, body, m), DustModel.Surface.COVERED, 1, leaf).releaseShare();
+            assertTrue(share <= last + 1e-9 && last - share < 0.1, "step at " + m + " m: " + last + " → " + share);
+            last = share;
+        }
+        assertEquals(0, last, "far away the grass stays");
+        assertTrue(LocalLitter.lift(NearLitter.nuclear(d, new net.minecraft.world.phys.Vec3(0, 65.6, 5500), 5500), DustModel.Surface.COVERED, 1, leaf).releaseShare() > 0.1);
+    }
 }

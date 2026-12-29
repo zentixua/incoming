@@ -11,6 +11,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.fx.Fragments;
+import ua.zentix.incoming.client.fx.NearLitter;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.matter.MatterGame;
@@ -236,6 +237,12 @@ public final class NukeDust {
     /** Whether the wave carries litter {@code above} blocks over the ground it tore it from, in a lofted layer {@code layer} blocks high: none flies past a viewer high in the air or over the wall. */
     static boolean reaches(double above, double layer) {
         return above <= Math.max(LOW * layer, TOSSED);
+    }
+
+    /** The front passed the player's body: what lies and grows around the camera goes off with it at once, by the law of any blast's front ({@link NearLitter}). */
+    static void tear(ClientNuclear.Active a, Vec3 body) {
+        BlastGust wind = BlastGust.at(a, body);
+        NearLitter.front(a.d, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), body, wind, wind.speed(wind.arrival + 0.01));
     }
 
     /**
