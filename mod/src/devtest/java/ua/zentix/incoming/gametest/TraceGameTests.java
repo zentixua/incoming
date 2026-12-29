@@ -33,10 +33,7 @@ public final class TraceGameTests {
     /** A Shahed ordered onto a brick house: order, launch, flight, blast and fall stand in the recording in that order. */
     @GameTest(template = "range", timeoutTicks = 12000, batch = "trace", skyAccess = true, manualOnly = true)
     public static void aStrikeIsToldFromOrderToTheLastBlock(GameTestHelper h) {
-        for (BlockPos r : BlockPos.betweenClosed(28, 12, 28, 35, 20, 35)) {
-            boolean side = r.getX() == 28 || r.getX() == 35 || r.getZ() == 28 || r.getZ() == 35;
-            h.getLevel().setBlock(h.absolutePos(r), (side || r.getY() % 4 == 0 ? Blocks.BRICKS : Blocks.AIR).defaultBlockState(), Block.UPDATE_ALL);
-        }
+        for (BlockPos r : house()) if (brick(r)) h.getLevel().setBlock(h.absolutePos(r), Blocks.BRICKS.defaultBlockState(), Block.UPDATE_ALL);
         Recording recording = new Recording();
         recording.enable("zentix.Event");
         recording.start();
@@ -56,9 +53,18 @@ public final class TraceGameTests {
         }).thenSucceed();
     }
 
-    /** The Shahed has been there: some of the roof is gone. */
+    /** Wide enough for the Shahed's miss, some metres either way: it hits the roof or a wall. */
+    private static Iterable<BlockPos> house() {
+        return BlockPos.betweenClosed(20, 12, 20, 43, 20, 43);
+    }
+
+    private static boolean brick(BlockPos r) {
+        return r.getX() == 20 || r.getX() == 43 || r.getZ() == 20 || r.getZ() == 43 || r.getY() % 4 == 0;
+    }
+
+    /** The Shahed has been there. */
     private static boolean broken(GameTestHelper h) {
-        for (BlockPos r : BlockPos.betweenClosed(28, 20, 28, 35, 20, 35)) if (!h.getBlockState(r).is(Blocks.BRICKS)) return true;
+        for (BlockPos r : house()) if (brick(r) && !h.getBlockState(r).is(Blocks.BRICKS)) return true;
         return false;
     }
 
