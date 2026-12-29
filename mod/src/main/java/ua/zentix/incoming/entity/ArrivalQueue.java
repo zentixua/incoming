@@ -26,7 +26,8 @@ import java.util.ArrayDeque;
  * position after a quiet spell longer than {@link #MAX_PREDICT} restarts the rate, and the clock too where the projectile
  * stood through it (a round on its launcher: the server sends a still entity's position every 60 ticks).
  * <p>
- * What a carrier released in flight starts on the carrier's clock and passes to its own ({@link #release}).
+ * A projectile the client gets in mid-flight goes on from where it was seen ({@link #join}); what a carrier released in flight starts on the
+ * carrier's clock and passes to its own ({@link #release}).
  */
 public final class ArrivalQueue {
     static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
@@ -72,6 +73,9 @@ public final class ArrivalQueue {
     private ArrivalQueue carrier;
     @Nullable
     private Sample release;
+    /** Come in flight ({@link #join}), its first position yet to come: where it came; null — no longer. */
+    @Nullable
+    private Sample joined;
     /** The carrier's last received position at the release: its server tick there. */
     private long left;
     /** Released in a replay, whose positions are those a client drew ({@link #recorded}). */
@@ -99,6 +103,23 @@ public final class ArrivalQueue {
     /** Whether it is on its last leg, down to where it bursts: over some two seconds the clock then gains its lag. */
     public void diving(boolean yes) {
         lag = yes ? DIVE_LAG : LAG;
+    }
+
+    /**
+     * The client gets a projectile that is already flying (from a far flight, or into its view) at {@code at}, {@code step} blocks a tick: that place is server
+     * tick 0, and the clock starts {@code ahead} ticks from it, where the projectile was drawn till now, and goes on at once by prediction.
+     * Without it the projectile stood till its second position, which comes one or two ticks later: the server first sends the place it came at once more.
+     */
+    void join(Sample at, Vec3 step, double ahead) {
+        queue.clear();
+        before = new Sample(at.x() - step.x, at.y() - step.y, at.z() - step.z, at.yRot(), at.xRot());
+        last = at;
+        queue.add(before);
+        queue.add(last);
+        first = -1;
+        received = 1;
+        shown = Math.clamp(ahead, -1, MAX_DEBT);
+        joined = at;
     }
 
     /**
@@ -188,6 +209,14 @@ public final class ArrivalQueue {
     /** A position packet arrived. */
     public void add(Sample s) {
         if (release != null) began(s);
+        if (joined != null) {
+            boolean again = distance(s, joined) < Release.SAME_PLACE;
+            joined = null;
+            if (again) {
+                arrived++;
+                return;
+            }
+        }
         if (last != null && distance(s, last) > JUMP) {
             queue.clear();
             carrier = null;
