@@ -87,5 +87,6 @@ tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near pla
                        # the render thread's time by part of the pass, while the card also draws the picture 4 times more a frame, as under a
                        # shader pack: a part that waits for the card grows with `busy`, the others do not (on a CPU renderer all of them are work). The lines PLAY `a frame` and `by pass` include the extra pictures
                         # its line "step's part of the frame": how even the frames are that share a step
+tools/matter_lab/run.sh bench /tmp/b state=/tmp/s/strike-1.0.state view=near frames=0 warm=9 steps=16   # the step by pass; warm= steps before that are not counted: a program is compiled at its first run, and the slow laws come every eighth step (Shifts)
 tools/matter_lab/bench.sh /tmp/states /tmp/b                 # a GPU: what a frame of the game costs, near, inside, far, raid; the step by pass
 ```
