@@ -48,7 +48,7 @@ final class PlainScene implements Surroundings, Scene.Host {
      * still until it is made up for.
      */
     private long ticks;
-    @Override public double now(float partial) { return (ticks + partial) / 20.; }
+    @Override public double now(float partial) { return (ticks + (double) partial) / 20.; }
     @Override public Wind wind(ClientLevel level, double ago) {
         var w = ua.zentix.base.api.Wind.at(level.getGameTime() - Math.round(ago * 20)).low();
         return new Wind(w.x() * w.speed(), w.z() * w.speed());

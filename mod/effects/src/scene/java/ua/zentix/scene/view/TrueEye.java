@@ -27,7 +27,10 @@ public record TrueEye(Vec3 at, Matrix4f camera) {
 
     /** From the camera to the eye; a view without a centre (orthographic) has it at the camera. */
     public static Vector3f offset(Matrix4fc projection, Matrix4fc modelView, Vector3f to) {
-        new Matrix4f(projection).mul(modelView).perspectiveOrigin(to);
+        Matrix4f m = new Matrix4f(projection).mul(modelView);
+        // all rays side by side: by rounding there would be a centre, anywhere
+        if (Math.abs(m.m03()) + Math.abs(m.m13()) + Math.abs(m.m23()) < 1e-6f) return to.zero();
+        m.perspectiveOrigin(to);
         return to.isFinite() ? to : to.zero();
     }
 }

@@ -51,7 +51,9 @@ class TrueEyeTest {
 
     @Test
     void aViewWithoutACentreHasItAtTheCamera() {
-        Vector3f o = TrueEye.offset(new Matrix4f().ortho(-10, 10, -6, 6, .05f, 1024), new Matrix4f().rotateX(.2f), new Vector3f(1, 2, 3));
-        assertEquals(0, o.length());
+        for (int i = 0; i < 200; i++) {
+            Vector3f o = TrueEye.offset(new Matrix4f().ortho(-10, 10, -6, 6, .05f, 1024), new Matrix4f().rotateX(i * .013f).rotateY(i * .37f), new Vector3f(1, 2, 3));
+            assertEquals(0, o.length());
+        }
     }
 }

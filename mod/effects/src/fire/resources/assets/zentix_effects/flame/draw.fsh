@@ -1,6 +1,6 @@
 #version 430
 // Burning gas seen from the camera: thin and bright where it meets the air, duller and folded inside.
-layout(binding=0) uniform sampler3D V; layout(binding=1) uniform sampler3D S; layout(binding=2) uniform sampler2D D; layout(binding=3) uniform sampler3D A; layout(binding=4) uniform sampler3D NO; layout(binding=5) uniform sampler3D V0; layout(binding=6) uniform sampler3D S0; // V0, S0: a step before V, S
+layout(binding=0) uniform sampler3D V; layout(binding=1) uniform sampler3D S; layout(binding=2) uniform sampler2D D; layout(binding=3) uniform sampler3D A; layout(binding=4) uniform sampler3D NO; layout(binding=5) uniform sampler3D S0; // S0: S a step before
 uniform mat4 I, M; uniform vec3 lo, size, org, from, upto; uniform float t, h, since, left; out vec4 o;
 // OwnLight: what this frame's flames are to the smoke, in two layers, the nearer first: light and cover; metres and cover of the one, of the other
 layout(binding=0, rgba8) uniform coherent image2D NEARER; layout(binding=1, rgba8) uniform coherent image2D FURTHER; layout(binding=2, rgba16f) uniform coherent image2D WHERE;
@@ -29,8 +29,8 @@ void main(){
       float w4=4.*h; ivec3 k8=k3>>1; if(texelFetch(A,k8,1).r<.5){ w4=8.*h; k3=k8; }
       vec3 w=((vec3(k3)+step(0.,d))*w4-p)*inv; x+=STEP*max(0.,ceil(min(w.x,min(w.y,w.z))/STEP)-1.); continue; }
     // between two steps the one before carried on and the one after carried back, each by its share: from one alone the gas comes to another place than the next step has it, and leaps there
-    float on=since/(since+left); vec3 v=mix(texture(V0,p/size).xyz,texture(V,p/size).xyz,on);
-    float r=mix(texture(S0,(p-v*since)/size).r,texture(S,(p+v*left)/size).r,on); if(r<=.005){ x+=STEP; continue; }
+    vec3 v=texture(V,p/size).xyz; float on=since/(since+left);
+    float r=on<.01?texture(S0,p/size).r:mix(texture(S0,(p-v*since)/size).r,texture(S,(p+v*left)/size).r,on); if(r<=.005){ x+=STEP; continue; }
     r=flame(p,v,r); if(r<=.03) continue;
     float hot=clamp(r*.9+(texture(NO,(p+org-vec3(0,t*4.5,0))/vec3(1.6,2.8,1.6)).r-.5)*.7,0.,1.), thick; vec3 em;
     em=mix(mix(vec3(1.,.085,.003),vec3(1.,.22,.014),smoothstep(.10,.42,hot)),vec3(1.,.44,.06),smoothstep(.42,.95,hot))*mix(.22,1.,hot*hot)*GLOWS; thick=smoothstep(.03,.30,r)*THICK*(.12+1.1*hot*hot);

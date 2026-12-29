@@ -59,11 +59,10 @@ final class Flow {
 
     /** Corner and size in blocks; cells in a metre; size in cells. */
     final int x0, y0, z0, bx, by, bz, fine, nx, ny, nz;
-    /** Speed; reaction and heat; pressure. After a step the second of speed and of heat is the step before: the picture lies between the two. */
+    /** Speed; reaction and heat; pressure. After a step the second of heat is the step before: the picture lies between the two. */
     private final int[] v, s, x;
     /** Round: divergence, and which sides of a cell are solid. */
-    private final int blocks, round;
-    private int curl;
+    private final int blocks, curl, round;
     /** Tiles of {@link #TILE} cells: how many each way, on the card those that are solved, and a map of where flames are for the picture (look.glsl). */
     static final int TILE = 8;
     private final int tx, ty, tz, solved, map;
@@ -109,7 +108,7 @@ final class Flow {
             int[] a = {Math.max(x0, from.x0), Math.max(y0, from.y0), Math.max(z0, from.z0)};
             int[] n = {Math.min(x0 + bx, from.x0 + from.bx) - a[0], Math.min(y0 + by, from.y0 + from.by) - a[1], Math.min(z0 + bz, from.z0 + from.bz) - a[2]};
             if (n[0] > 0 && n[1] > 0 && n[2] > 0) {
-                for (int[] k : new int[][] {{from.v[0], v[0]}, {from.s[0], s[0]}, {from.v[1], v[1]}, {from.s[1], s[1]}}) {
+                for (int[] k : new int[][] {{from.v[0], v[0]}, {from.s[0], s[0]}, {from.s[1], s[1]}}) {
                     GL43.glCopyImageSubData(k[0], GL12.GL_TEXTURE_3D, 0, (a[0] - from.x0) * fine, (a[1] - from.y0) * fine, (a[2] - from.z0) * fine,
                             k[1], GL12.GL_TEXTURE_3D, 0, (a[0] - x0) * fine, (a[1] - y0) * fine, (a[2] - z0) * fine, n[0] * fine, n[1] * fine, n[2] * fine);
                 }
@@ -182,7 +181,7 @@ final class Flow {
             GlStateManager._glUseProgram(p);
             GL20.glUniform3f(name(p, "wind"), (float) windX, 0, (float) windZ);
             for (int i = 0; i < 2; i++) dispatch(p, 0, 0, gone, GL30.GL_RGBA16F, v[i], GL30.GL_RG16F, s[i]);
-            // the curl's volume is by turns that of speed
+            GL20.glUniform3f(name(p, "wind"), 0, 0, 0);
             dispatch(p, 0, 0, gone, GL30.GL_RGBA16F, curl, GL30.GL_RG16F, round);
             GlStateManager._glUseProgram(STEP[EMPTY]);
             dispatch(STEP[EMPTY], 0, 0, gone, GL30.GL_R16F, x[0], GL30.GL_R16F, x[1]);
@@ -301,11 +300,8 @@ final class Flow {
                     swap(f.x);
                 }
                 default -> {
-                    // not over the speed of the step before: the curl has done its work
-                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.curl, GL30.GL_RG16F, f.s[0]);
-                    int spare = f.v[0];
-                    f.v[0] = f.curl;
-                    f.curl = spare;
+                    f.dispatch(STEP[part], dt, time, f.many, GL30.GL_RGBA16F, f.v[1], GL30.GL_RG16F, f.s[0]);
+                    swap(f.v);
                 }
             }
         }
@@ -346,8 +342,7 @@ final class Flow {
         read(1, s[0]);
         read(3, map);
         read(4, noise);
-        read(5, v[1]);
-        read(6, s[1]);
+        read(5, s[1]);
         GlStateManager._activeTexture(GL13.GL_TEXTURE2);
         GlStateManager._bindTexture(behind);
         GlStateManager._glUseProgram(draw);
@@ -405,7 +400,7 @@ final class Flow {
     }
 
     private static void apart() {
-        for (int i = 6; i >= 0; i--) read(i, 0);
+        for (int i = 5; i >= 0; i--) read(i, 0);
         GlStateManager._glUseProgram(0);
     }
 
