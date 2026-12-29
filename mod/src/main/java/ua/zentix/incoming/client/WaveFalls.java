@@ -496,6 +496,7 @@ public final class WaveFalls {
         if (level != world) {
             if (world != null && !keep) clear();
             world = level;
+            signs = 0;
             if (EVENTS.isEmpty()) Sweep.expect(false);
         }
         if (level == null) {
@@ -571,7 +572,7 @@ public final class WaveFalls {
         if (!wanted()) return;
         // a missile on its way, or a burst: that one's own frame has enough to do
         signs = EVENTS.isEmpty() && !ClientNuclear.warnings().iterator().hasNext() ? 0 : signs + 1;
-        if (signs == SIGNS) Sweep.expect(true);
+        if (signs >= SIGNS) Sweep.expect(true);
         Sweep.warm();
         if (rehearsed) return;
         rehearsed = true;

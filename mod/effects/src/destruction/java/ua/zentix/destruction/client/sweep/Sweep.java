@@ -514,11 +514,16 @@ public final class Sweep {
     public static void load(boolean packs) {
         if (!able()) return;
         loading = true;
-        map();
-        while (make());
+        try {
+            map();
+            while (make());
+        } catch (RuntimeException | LinkageError e) {
+            // the game would not start for it
+            off(e);
+        }
         if (packs && !broken) try {
             if (FACE_PROGRAMS[1] == 0) FACE_PROGRAMS[1] = program("face", true);
-        } catch (IllegalStateException e) {
+        } catch (RuntimeException e) {
             // without a pack all goes on; with one it is tried again, and then there are no pieces
             Base.LOG.warn("Pieces under a shader pack will be missing", e);
         }
@@ -590,6 +595,7 @@ public final class Sweep {
     private static boolean make() {
         if (broken) return false;
         if (programs(pack)) return true;
+        if (broken) return false;
         long began = System.nanoTime();
         String what;
         try {
@@ -688,8 +694,8 @@ public final class Sweep {
         return all;
     }
 
-    /** The programs of the world the way of drawing was tried with, in the picture and in a pack's shadow map. */
-    private static final List<Set<ShaderInstance>> TRIED = List.of(Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>()));
+    /** The programs of the world the way of drawing was tried with: in the picture, in a pack's shadow map, among far terrain. */
+    private static final List<Set<ShaderInstance>> TRIED = List.of(Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>()));
 
     /**
      * No wave is there: a draw of nothing, once with each program of the world, for a driver finishes a program at its first draw and holds the frame for it. A pack changed or resources read
@@ -698,7 +704,7 @@ public final class Sweep {
     public static void rehearse(Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun, boolean seen) {
         if (!able() || !SWEEPS.isEmpty() || Own.spare == null || array == 0 || pack != ShaderPack.on()) return;
         ShaderInstance with = pack || program == null ? GameRenderer.getRendertypeCutoutMippedShader() : program;
-        if (with == null || !TRIED.get(sun ? 1 : 0).add(with)) return;
+        if (with == null || !TRIED.get(sun ? 1 : seen && LodTarget.projection() != null ? 2 : 0).add(with)) return;
         loading = !seen;
         long began = System.nanoTime();
         Sweep s = new Sweep(BlockPos.containing(eye));
