@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class FarRecorder {
     /** Bytes in memory on the way into the recording, a paused one's too, and packed bytes in it (Flashback holds five minutes of it in memory). Past either it takes no more. */
-    private static final long MOST = 192L << 20, MOST_WRITTEN = 384L << 20;
+    private static final long MOST = 192L << 20, MOST_WRITTEN = 256L << 20;
     /** Client ticks in which a chunk Voxy never saw arrives whole: its empty sections are not air that was there. */
     private static final int ARRIVES = 100;
     private static final int KNOWN = -1, RUINS = -2;
