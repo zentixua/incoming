@@ -77,7 +77,7 @@ once, they left the smoke up to .7 s behind. The burst's own steps find them the
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
-different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
+different length. What a strike puts into the air lives in real time however slow the game is, so a frame takes the steps that are due (at most three), and where they are late one step makes up for all of it: up to .4 s long (.25 where the frames share its works), as far as the fastest air crosses two of its cells (`Matter.longer`); it costs what a short one does. Only what is over 1 s and a frame and a half late, or, while something young bursts, .3 s and a frame where the card already makes the frames slow, is let go. After a frame of over 2 s (a hidden window, a stall) the matter comes up to the clock as a joiner's past does, in sight, up to 600 s of it (`Matter.STALL`), and a moment whose gas or
 speed would cross more than six of its own cells (none counted under .7 m) is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
 height at seconds 20 and 30 are within a few percent (measured in the lab with the step held), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (long steps from second 2 against from second 4); a step costs the same.

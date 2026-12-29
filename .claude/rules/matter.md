@@ -64,6 +64,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   same age (`engine.wave(handle, until, dt)`).
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
+- Smoke is as old as the clock says at any frame rate: a step that takes several slow frames to prepare is as long as the time it owes (`Matter.longer`), never a tenth of a second all the same: at 15 frames a second that made 37 s of smoke of 109, and dust stood for minutes where nothing fell any more. Held by `PairsTest` (`smokeIsAsOldAsTheClockSays…`).
 - What is known to come is prepared by the same works that prepare every step, never in a state of its own that asks for an empty sky: a step (with no matter in the air, a tick) goes through what the
   events of `Matter.expect(events, in)` give in their first half second, makes the bricks not there yet and keeps the rest (`MatterEngine.look`, `LOOKS` ms). So there is nothing to cancel or to take over: another place or another
   burst is asked for from the next step on, and what is asked for no more goes as any empty brick does. The cells grow for it as they would for the burst, before the flash instead of after it. While steps go on a brick costs the card
