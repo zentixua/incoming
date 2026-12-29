@@ -57,4 +57,34 @@ class GiversTest {
         of.pass(10, 5, 0); of.front(front, 0, 0, 0, 120, 6);
         assertFalse(of.aside(-118, 0, -4, 8, 8), "the front runs on while the first dust goes with the wind");
     }
+
+    /** A strike beside the eye minutes after a burst: the burst's smoke far off gives way, never the strike's, a house's that burns nearby, or a burst's in its first minute. */
+    @Test
+    void oldSmokeFarOffGivesWayToAFreshStrikeNearby() {
+        Givers of = new Givers(); of.add(ball(2000, 60, 60, false)); of.add(ball(120, 2, 3, false)); of.pass(30, 0, 0);
+        of.add(ball(60, 0, 3, false)); of.look(0, 2, 0);
+        assertFalse(of.yields(), "the burst is still young"); of.pass(1, 0, 0);
+        of.pass(89, 0, 0); of.look(0, 2, 0); assertFalse(of.yields(), "nothing fresh is near");
+        of.add(ball(-60, 0, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        assertTrue(of.far(1990, 60, 0, 64, 64), "the burst's smoke"); assertTrue(of.aside(1990, 60, 0, 64, 64) || of.far(1990, 60, 0, 64, 64));
+        assertFalse(of.far(118, 2, 0, 8, 8), "a house nearby"); assertFalse(of.far(-64, 40, 0, 8, 8), "the strike's column");
+        of.pass(61, 0, 0); of.look(0, 2, 0); assertFalse(of.near()); assertTrue(of.yields(), "till it has its own cells again"); of.yielded(); assertFalse(of.far(1990, 60, 0, 64, 64));
+    }
+
+    /** The dust of a burst's wave lies about the eye too: a strike two minutes later stood in it as a lump. */
+    @Test
+    void aFrontsOldDustGivesWayBesideTheEye() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 2000, 0, 0, 3000, 80); of.add(ball(-120, 2, 3, false)); of.pass(120, 0, 0); of.front(wave, 2000, 0, 0, 6000, 80);
+        of.look(0, 2, 0); assertFalse(of.yields(), "nothing fresh"); of.add(ball(60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        assertTrue(of.far(0, 2, 40, 16, 16), "the wave's dust"); assertFalse(of.far(58, 2, 0, 8, 8), "the strike"); assertFalse(of.far(-122, 2, 0, 8, 8), "a house in the dust");
+    }
+
+    /** A burst's fires came as hundreds of new clouds every minute: they were all fresh, and they crowded out the front that lifted the dust. */
+    @Test
+    void aBurstsFiresAreNotFreshAndLeaveItsFront() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 5000, 0, 0, 100, 80); of.pass(120, 0, 0);
+        for (int i = 0; i < 600; i++) of.add(ball(4000 + 10 * i, 2, 3, false).aged());
+        of.front(wave, 5000, 0, 0, 4500, 80); of.add(ball(60, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
+        assertTrue(of.far(5000, 2, 0, 64, 64), "the fires"); assertTrue(of.far(600, 2, 0, 16, 16), "the wave's dust"); assertFalse(of.far(58, 2, 0, 8, 8), "the strike");
+    }
 }

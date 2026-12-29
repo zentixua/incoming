@@ -84,7 +84,7 @@ final class LabWorld implements WorldBlocks {
 
     @Override
     public boolean solid(int level, int bx, int by, int bz) {
-        if (game) return level >= MatterGrid.SHALLOW ? (by + 1) * MatterGrid.UP[level] * 16 <= BOTTOM : deep(level, bx, bz, (int) ((by + 1) * MatterGrid.UP[level] * 16));
+        if (game) return level >= MatterGrid.SHALLOW ? GameBlocks.buried((int) ((by + 1) * MatterGrid.UP[level] * 16), BOTTOM, floor + 16) : deep(level, bx, bz, (int) ((by + 1) * MatterGrid.UP[level] * 16));
         return (by + 1) * MatterGrid.UP[level] * 16 <= floor;
     }
 

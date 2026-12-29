@@ -253,7 +253,7 @@ public final class MatterGame {
         MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
                 OurLand.ground(material), 0, motor.exitRadius(), 3);
         // the part in the air stays the trail's
-        add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
+        add(new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3).fades();
     }
 
     /**
@@ -267,7 +267,7 @@ public final class MatterGame {
                 Ground.STONE, -1e6, radius, seed, jet.y < 0 && y > ground ? (y - ground) / -jet.y : Double.MAX_VALUE);
         List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
                 .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
-        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside().steady();
+        if (!air.isEmpty()) add(new MatterSource(air, null), at, ground, late, seed).aside().fades().steady();
     }
 
     /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */

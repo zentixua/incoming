@@ -89,6 +89,14 @@ The engine is a product of its own inside this repository; Incoming is its first
   of cells over 1 m may look full over a closed room, so it is never dropped for that. A new brick count is taken when the air is clean.
 - Matter that gives way (`Event.aside`, an engine's trail) has the bricks the others leave (`MatterEngine.may`) and cells of its own coarseness: the others' cells are kept as if it
   were not there, whatever hangs in the air (`MatterBudgetTest`), and it pays for the card's time first, unless the others' part is over the budget by itself (`MatterCost.next`, `MatterCostTest`). A source that does not know its ground says NaN: a made-up height buries what stands where no chunk is loaded. Whose a brick is, `Givers` tells by the nearest source's cloud, which rises, and by how far a front has run, never the bricks by each other: a launch's few passed their right on along the whole trail.
+- What is old and far off gives way to a fresh strike near the eye (`Givers.look`, `far`; `MatterEngine.gaze`): from the strike's first step it carries the coarser cells that the shortage of bricks
+  and the card's time had put on the whole view, and all else has the setting's cells again (`aStrikeAfterABurstHasItsOwnCells`). It comes back to its own cells once nothing near is fresh.
+  Not by age alone: old smoke near the eye keeps its cells; only what a front lifted gives way there too, for it lies over the whole land (a strike 2 minutes after 15 kt had cells 15 times wider than its own).
+- A burst comes whole in its first step. Where a great cloud holds many bricks a step has few parts (`MatterEngine.most`), and what needs more is born in as much more room (`Release.roomier`), never bit by bit:
+  the air round it took its throw and it lay as a heap, with fine cells too. Only a layer on the ground owes the rest (`share`). Bricks kilometres wide are not made in rock (`GameBlocks.buried`).
+  Check: the lab's `mushroom` with `states=119`, then `state=… strikes=120/shahed/0/4930`, beside `burst=0 strikes=1/…`.
+- A launch's cloud (`Event.fades`) covers half the view for minutes and is looked at for seconds. Alone in the air it leaves up to `LEFT` of the bricks unused from `FED` to `FED + YIELDS` s after it was last fed
+  (`MatterEngine.resting`): slowly, or the cells are seen to grow. Any other matter ends that at once, and what is made for an expected burst comes out of the unused ones first.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
   out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
 - Programs are compiled one a client tick from world entry and outlive the engine (`MatterGl.program`): never compile on a blast's frame.

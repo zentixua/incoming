@@ -44,6 +44,9 @@ final class Brick {
     boolean full;
     /** Its matter gives way to all other ({@link Givers}). */
     boolean aside;
+    /** And that for being old and far ({@link Givers#far}). */
+    boolean far;
+    int way() { return far ? 2 : aside ? 1 : 0; }
     /** Made for what is to come ({@link MatterEngine#ahead}): no step has asked for it yet, and no matter has come. */
     boolean ahead;
 

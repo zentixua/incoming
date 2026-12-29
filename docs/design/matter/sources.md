@@ -79,7 +79,7 @@ dust and the grains it belongs to.
 
 `MatterGame` turns the game's events into sources: strikes (with the weapon's speed for its fuel), water strikes, buried bombs, bomb entries, vents,
 collapses, fires one second at a time (they follow extinguishing and power), and the share of a launch the ground takes. A motor's trail in the air
-is the engine's too where it is a few cells wide and has a body, in bricks and card time that give way to every other cloud; a thinner or fainter one stays the ribbon. An event met
+is the engine's too where it is a few cells wide and has a body, in bricks and card time that give way to every other cloud; a thinner or fainter one stays the ribbon. A launch's cloud left alone in the air gives up nearly half of its bricks within its first minute (`MatterEngine.resting`). An event met
 up to 2 s late gives at once what it has missed. An older one plays its past unseen, its first 90 s in the steps and cells of a live client where the card can keep up, the rest on coarse ones. The past waits until the
 ground of every cloud on the server's list is there (up to 5 s): a cloud that came after it would give only what is left of it. A fire found
 burning gives its last minute (est.) the same way; since when a substation burns comes with its chunk (`S2C.SubstationFire`).

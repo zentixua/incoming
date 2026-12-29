@@ -62,17 +62,17 @@ final class LabState {
     static void load(MatterEngine e, File from) throws IOException {
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ALIGNMENT, 1);
         try (DataInputStream i = new DataInputStream(new GZIPInputStream(new FileInputStream(from), 1 << 16))) {
-            i.readUTF(); int slots = i.readInt(), deep = slots < 0 ? MatterGrid.LEVELS : MatterGrid.SHALLOW; if (Math.abs(slots) != e.grid.slots) throw new IOException("made with another number of slots");
+            i.readUTF(); int slots = i.readInt(), deep = slots < 0 ? MatterGrid.LEVELS : MatterGrid.SHALLOW; int had = Math.abs(slots); if (had > e.grid.slots) throw new IOException("made with more slots");      // more slots only make the volumes deeper
             e.time = i.readFloat(); i.readInt();
             for (int k = 0; k < 3 * deep; k++) e.low[k] = i.readInt();
             java.util.List<Brick> all = new java.util.ArrayList<>();
-            for (int s = 0; s < e.grid.slots; s++) {
+            for (int s = 0; s < had; s++) {
                 if (!i.readBoolean()) continue;
                 Brick b = new Brick(s, i.readInt(), i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.idle = i.readInt(); b.smooth = i.readInt(); all.add(b);
             }
             e.restore(all);
-            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, e.grid.slots * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
-            for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(e, p.texture); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
+            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, had * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
+            for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(e, p.texture); if (p.texture != e.page) s[2] = (had + 63) / 64 * (s[2] / ((e.grid.slots + 63) / 64)); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
             for (Brick b : all) { b.walls = true; e.open(b); }
             e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);
             // states of an older lab end here
