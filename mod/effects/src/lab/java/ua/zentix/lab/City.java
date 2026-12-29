@@ -206,6 +206,7 @@ public final class City {
         if (tick % 100 == 0) items = Math.max(items, l.getEntities(EntityType.ITEM, e -> true).stream().mapToInt(e -> 1).sum());
         if (tick < ms.length && (tick < from + 200 || Destruction.falls(l, o, 200) || falling > 0)) return;
         print(l);
+        if (jdk.jfr.FlightRecorder.isInitialized()) jdk.jfr.FlightRecorder.getFlightRecorder().getRecordings().forEach(jdk.jfr.Recording::stop);
         Runtime.getRuntime().halt(0);
     }
 

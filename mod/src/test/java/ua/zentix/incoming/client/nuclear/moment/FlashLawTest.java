@@ -72,9 +72,10 @@ class FlashLawTest {
 
     @Test
     void aSecondFlashStrikesLess() {
-        assertEquals(1, FlashLaw.blow(1, 1, true));
-        assertEquals(SceneClock.EXPECTED, FlashLaw.blow(1, 1, false));
-        assertEquals(0, FlashLaw.blow(1, 0, false));
+        assertEquals(1, FlashLaw.blow(1, 1, Double.POSITIVE_INFINITY));
+        for (double gap : new double[]{0, 3, 10, 20}) assertEquals(SceneClock.EXPECTED, FlashLaw.blow(1, 1, gap), 1e-9);
+        assertEquals(1, FlashLaw.blow(1, 1, 30), "the next strike, though the wave of the last is still on its way");
+        assertEquals(0, FlashLaw.blow(1, 0, 3));
     }
 
     /** A flash long after another begins whole too, whatever the frame rate: the blow is taken from its first frame. */
@@ -212,5 +213,16 @@ class FlashLawTest {
             held = h;
         }
         assertEquals(1, last);
+    }
+
+    /** The eyes are at the flash whose scene goes on: not at the first one of two for as long as its wave is on the way. */
+    @Test
+    void theEyesAreAtTheFlashThatIsNow() {
+        assertEquals(null, FlashLaw.lead(List.of()));
+        assertEquals(1, FlashLaw.lead(List.of(seen(1, 3, 1, false))).id());
+        assertEquals(2, FlashLaw.lead(List.of(seen(1, 15, 1, false), seen(2, .1, 1, false))).id());
+        assertEquals(3, FlashLaw.lead(List.of(seen(1, 2, .7, false), seen(2, 1.5, .8, false), seen(3, .1, 1, false))).id(), "the strongest of a salvo");
+        assertEquals(1, FlashLaw.lead(List.of(seen(1, 20, 1, true))).id());
+        assertEquals(1, FlashLaw.lead(List.of(seen(1, 1, 0, false))).id());
     }
 }
