@@ -90,6 +90,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
+| Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
 | Several players, joining and leaving | `tools/mp_scenario.sh` | `client-runs` |

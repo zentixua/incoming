@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Is anything read from the card's memory that nobody wrote? Another driver hands out other memory, so a clean picture here says nothing about there: rubbish.c gives every new texture and buffer rubbish instead.
 #   tools/gl_rubbish/run.sh lab [out]                  the smoke engine: a strike without and with rubbish (NaN, 1000), new bricks too, is the same to the byte; a minute
-#   source tools/gl_rubbish/run.sh game 1000 [zeros]   the game: sets the shell up, then tools/sandbox.sh start, shot … as ever, and look; zeros: uploads lose their blocks of zeros too, as NVIDIA's 595.84 does
+#   source tools/gl_rubbish/run.sh game 1000 [zeros]   the game: sets the shell up, then tools/sandbox.sh start, shot … as ever, and look; zeros (GL_RUBBISH "": this alone): as NVIDIA's 595.84, a clear of
+#                                                      some channels alone spoils the empty parts of every texture; "[rubbish] FAULT" in logs/client.out names it
 # To find which memory it is: GL_RUBBISH_SAYS=1 numbers them all in the log, GL_RUBBISH_ONLY=from:to dirties only those.
 rubbish_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd); rubbish_so="$rubbish_root/mod/build/librubbish.so"
 mkdir -p "$rubbish_root/mod/build"; gcc -shared -fPIC -O1 -o "$rubbish_so" "$rubbish_root/tools/gl_rubbish/rubbish.c" -ldl || { echo "no compiler" >&2; return 1 2>/dev/null || exit 1; }
 case "${1:-lab}" in
-  game) export GL_RUBBISH=${2:-1000} GL_LOSES=${3:-} JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dorg.lwjgl.opengl.libname=$rubbish_so" ;;
+  game) export GL_RUBBISH=${2-1000} GL_LOSES=${3:-} JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dorg.lwjgl.opengl.libname=$rubbish_so" ;;
   lab)
     set -euo pipefail; out=$(realpath -m "${2:-$(mktemp -d)}"); mkdir -p "$out"; cd "$rubbish_root"
     [ -n "${NOBUILD:-}" ] || (cd mod && ./gradlew --daemon -q matterLabClasspath devtestClasses strikeLabClasses)
@@ -15,5 +16,5 @@ case "${1:-lab}" in
     bad=0; for f in "$out"/clean/*; do for r in nan big; do cmp "$f" "$out/$r/$(basename "$f")" || bad=1; done; done
     grep -h "unwritten:\|^\[rubbish\].*began" "$out"/{nan,big}.log | sort | uniq -c
     [ $bad = 0 ] && echo "nothing unwritten is read" || { echo "FAILED: something is read that nobody wrote ($out)"; exit 1; } ;;
-  *) sed -n 2,6p "${BASH_SOURCE[0]}"; exit 64 ;;
+  *) sed -n 2,7p "${BASH_SOURCE[0]}"; exit 64 ;;
 esac

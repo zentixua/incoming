@@ -54,6 +54,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+- `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish, or behaves as NVIDIA 595.84 does after a clear of some channels alone. `lab`: a strike with and without is the same to
+  the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
