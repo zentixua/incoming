@@ -240,16 +240,18 @@ final class Flames {
         TrueEye from = TrueEye.of(e);
         Vec3 eye = from.at();
         Matrix4f m = from.camera();
-        // the far ones first: a near flame is thin and lets them through
-        seen.sort(Comparator.comparingDouble((Blaze b) -> -b.distance(eye)));
+        // the near ones first: a flame lets others through where it is thin, and where it does not they are not looked for
+        seen.sort(Comparator.comparingDouble((Blaze b) -> b.distance(eye)));
         int behind = OwnLight.begin(view);
         RenderSystem.enableBlend();
         GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE);
         RenderSystem.enableDepthTest();
-        // the depth is written by the shader, which has looked at what stands there
-        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+        // the depth is written by the shader, which has looked at what stands there, and by the nearest box alone
+        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(true);
         RenderSystem.disableCull();
+        RenderSystem.colorMask(false, false, false, false);
+        int x0 = view.width(), y0 = view.height(), x1 = 0, y1 = 0;
         for (Blaze b : seen) {
             // a small flame far away does not ask every pixel of the screen
             int[] part = part(b.flow.part().move(eye.reverse()), m, view.width(), view.height());
@@ -257,10 +259,24 @@ final class Flames {
             RenderSystem.enableScissor(part[0], part[1], part[2], part[3]);
             OwnLight.next();
             b.flow.draw(m, eye.x, eye.y, eye.z, behind, pace.before(), pace.since(), pace.left());
+            x0 = Math.min(x0, part[0]);
+            y0 = Math.min(y0, part[1]);
+            x1 = Math.max(x1, part[0] + part[2]);
+            y1 = Math.max(y1, part[1] + part[3]);
         }
+        RenderSystem.colorMask(true, true, true, true);
+        RenderSystem.depthMask(false);
+        if (x1 > x0) {
+            RenderSystem.enableScissor(x0, y0, x1 - x0, y1 - y0);
+            OwnLight.next();
+            // before a flame at the very eye too, whose depth is there by now
+            RenderSystem.depthFunc(GL11.GL_ALWAYS);
+            Flow.lay();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+        }
+        RenderSystem.depthMask(true);
         RenderSystem.disableScissor();
         OwnLight.end(view);
-        RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
