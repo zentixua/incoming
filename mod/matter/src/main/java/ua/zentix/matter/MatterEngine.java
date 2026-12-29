@@ -737,10 +737,10 @@ public final class MatterEngine {
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
-    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed); }
+    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed, null); }
 
-    /** The same of a burst under ground or a roof at height {@code y}: it lifts only what its air reaches ({@link MatterBlocks#blown}). */
-    Object wave(ua.zentix.matter.source.Front law, float x, double y, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed, y); }
+    /** The same of a burst under ground or a roof at height {@code y}: it lifts only what its air reaches ({@link MatterBlocks#blown}). {@code share}: of what lies on the ground once. */
+    Object wave(ua.zentix.matter.source.Front law, float x, double y, float z, double age, long seed, Swept.@org.jetbrains.annotations.Nullable Share share) { Waves.Wave w = waves.add(law, x, z, time, age, .6f, seed, y); w.share = share; return w; }
 
     /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
     public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }

@@ -114,6 +114,8 @@ public final class Matter {
         /** Age at which it could have begun, but a step already had enough to do; NaN: it did not wait. */
         private double due = Double.NaN;
         private @Nullable Object wave;
+        /** What its wave took of the dust that lies on the ground once. */
+        private Swept.@Nullable Share took;
         private @Nullable BooleanSupplier stands;
         /** The clock at its first step, and how late that came, s, at most 1; 0 where a past ran unseen. */
         private double begun, lag;
@@ -313,6 +315,8 @@ public final class Matter {
     public record Seen(float shown, int front, int picture, int others) {}
 
     private final List<Event> events = new ArrayList<>();
+    /** What the waves of this world have taken; it outlives the engine. */
+    private final Swept swept = new Swept();
     @Nullable MatterEngine engine;
     /** The setting's when the engine was made; a new one is taken when the air is clean. */
     private int bricks, room;        // as the settings ask, and as many as the card has memory for: asked before the first volume of an engine is made, and again once all of it was freed (0)
@@ -393,14 +397,20 @@ public final class Matter {
     private boolean placed;
 
     /** Another world, or none: nothing carries over. */
-    public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; free("reset"); }
+    public void reset() { drop(e -> true); leave(b -> true); shown = 1; world = null; swept.forget(); free("reset"); }
 
     /** Begins anew at the present age of every event, as for a joiner: the air's clock has jumped, what hung in the air has moved on unseen. */
     public void again() {
         if (engine != null && around.watched()) around.told("begins anew", events.size(), engine.bricksInUse(), "events, bricks let go");
         if (engine != null) { engine.close(); engine = null; }
-        anew(); idle = true; past = false; for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; }
+        anew(); idle = true; past = false; retell();
     }
+
+    /** Every event begins anew, and what its wave took lies there again until then. */
+    private void retell() { for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; if (s.took != null) s.took.back(); s.took = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; } }
+
+    /** For its wave, whose event was {@code age} s old at {@code t} of the air's clock; null: it takes nothing that lies there once. */
+    private Swept.@Nullable Share takes(Event s, Front wave, double age, double t) { return wave.sweeps() ? s.took = swept.share(t - age, originX, originZ) : null; }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
     private void anew() { leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
@@ -558,7 +568,7 @@ public final class Matter {
     }
 
     /** The player is in another world, null: in none; the old one's matter stays there. */
-    private void leave(@Nullable ClientLevel to) { free("another world"); world = to; barred = false; }
+    private void leave(@Nullable ClientLevel to) { free("another world"); swept.forget(); world = to; barred = false; }
 
     /** Time of the matter as the frame shows it, s: the air's clock, which stands still with the world. */
     double shownAt() { return start + engine.picture.at(); }
@@ -741,7 +751,7 @@ public final class Matter {
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
-        engine.close(); engine = null; anew(); begun.afresh(); for (Event s : events) { s.given = s.due = Double.NaN; s.wave = null; s.pent = 0; s.counted = Double.NaN; s.roomed = 0; }
+        engine.close(); engine = null; anew(); begun.afresh(); retell();
     }
 
     /** The clock when the unseen past began, and the engine's time then; {@code rough}: fine steps were given up for it; {@code caught}: it is as old as the world. */
@@ -970,7 +980,7 @@ public final class Matter {
         }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
-        double now = around.now(partial);
+        double now = around.now(partial); swept.at(now);
         // a joiner's events come over many ticks: one that should have given its matter before the unseen past has got to begins that past again
         if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
             LOG.info("[matter] the past of a cloud begins again at {} s of it: an older event has come", Math.round((engine.end() - pastFrom) * 10) / 10.); afresh();
@@ -1069,11 +1079,11 @@ public final class Matter {
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
                     MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands"); room(s, age, t); MatterCalls.mark("rooms");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
-                    if (wave != null && met >= wave.end()) { wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
-                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && met >= wave.end()) { if (wave.sweeps() && (s.wide || !inside(s, age, t))) takes(s, wave, age, t).unseen(wave, s.at.x - originX, from(s, age, t), s.at.z - originZ); wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
+                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed, takes(s, wave, age, t));
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
-                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), from(s, age, t), (float) (s.at.z - originZ), 0, s.seed);
+                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), from(s, age, t), (float) (s.at.z - originZ), 0, s.seed, takes(s, s.source.wave(), age, t));
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
