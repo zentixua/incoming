@@ -1154,7 +1154,7 @@ public final class MatterEngine {
         // only the widest bricks have an outer border
         stray.use(); stray.i("AX", axes[k]); stray.i("SEED", steps * 3 + k);
         for (int l = 0; l < grid.deep; l++) if (count[l] > 0 && grid.levels.get(l).stream().anyMatch(b -> b.parent == null)) { stray.i("OFS", offset[l]); MatterGl.run(count[l], 1, 1); }
-        MatterGl.barrier(); MatterGl.mark("stray");
+        MatterGl.barrier(); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); MatterGl.mark("stray");
         watch("xyz".substring(axes[k], axes[k] + 1), matter[k + 1], more[k + 1]);
         if (k == 2 && bodies.on()) { bodies.out(m1, n1, u1); watch("out", m1, n1); }
     }
