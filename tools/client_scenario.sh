@@ -9,7 +9,7 @@
 #   commands              INCOMING_COMMANDS='…;wait:nuke;shot:x' (CommandPlan), as tools/prod_client.py plays them on a player's pack
 #   viewfx, matter-blocks camera feeds beside the main view; gas cells of blocks for the matter engine: cost and changes
 # Vanilla: on a shared GPU slot when one is free, else on the CPU (tools/soft_gl.sh). shaders (Photon), dh, voxy, lss, vista and
-# gpu: on the GPU alone, under the lease.
+# gpu: on the GPU alone, under the lease; without nested KWin on what the machine has.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUN="$ROOT/mod/run/scenario"
@@ -67,8 +67,9 @@ for opt in "${@:2}"; do
   esac
 done
 INCOMING_BESIDE=$(IFS=,; echo "${BESIDE[*]}"); export INCOMING_BESIDE
-# (INCOMING_CPU_ONLY=1, a machine without a GPU: on the CPU all the same, seconds a frame)
-[ -z "${INCOMING_CPU_ONLY:-}" ] && [ -n "$INCOMING_BESIDE" ] && GPU=1
+source "$ROOT/tools/soft_gl.sh"
+[ -z "$INCOMING_BESIDE" ] || GPU=1
+by_lease || GPU=
 # an exclusive client never starts beside Artem's game (nested_kwin.sh checks again at admission); a refused run keeps the
 # previous run's frames
 if [ -n "$GPU" ]; then
@@ -82,7 +83,6 @@ if [ -z "$GPU" ]; then
   # Gradle only writes the launch script and exits, outside the client's memory ceiling; then the client alone runs in a
   # laptop_job --soft unit (idle CPU, ceiling, everything stopped with it), on a shared GPU slot if one is free, else on
   # the CPU (vanilla_display). Inside such a unit already (someone wrapped this script), the preparation shares its ceiling.
-  source "$ROOT/tools/soft_gl.sh"
   # inside a --soft unit its admission already counted this client
   [ -n "${INCOMING_SOFT_UNIT:-}" ] || soft_mem_ok || exit 75
   soft_gl_env

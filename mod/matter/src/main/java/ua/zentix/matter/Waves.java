@@ -1,5 +1,6 @@
 package ua.zentix.matter;
 
+import org.lwjgl.opengl.ARBClearTexture;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL20C;
@@ -180,6 +181,7 @@ final class Waves {
 
     /** Reads the wave's next piece. */
     private void read(Wave w, MatterBlocks ground) {
+        if (w.read == 0) blank(w, ground.height(w.x, w.z));
         int at = w.read++; Piece p = w.pieces.get(at); int side = w.piece; float[] m = new float[side * side * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
@@ -191,6 +193,17 @@ final class Waves {
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
         }
         upload(w.side == LARGE ? large : map, p.i, p.j, side, side, w.side == LARGE ? w.layer - MOST : w.layer, m);
+    }
+
+    /**
+     * A wave's map before its first piece: bare ground as high as under the burst. Pieces come as the front does, but a cell astride the front asks for the ground at its far corners too ({@code swept}, wake.csh), and found there
+     * what an earlier wave had left in the layer, or what the card's memory held before the engine was made.
+     */
+    private void blank(Wave w, float height) {
+        int t = w.side == LARGE ? large : map, layer = w.side == LARGE ? w.layer - MOST : w.layer;
+        if (org.lwjgl.opengl.GL.getCapabilities().glClearTexSubImage != 0) { ARBClearTexture.glClearTexSubImage(t, 0, 0, 0, layer, w.side, w.side, 1, GL11C.GL_RGBA, GL11C.GL_FLOAT, new float[]{height, 0, 0, 0}); return; }
+        float[] row = new float[w.side * w.piece * 4]; for (int i = 0; i < row.length; i += 4) row[i] = height;
+        for (int j = 0; j < w.side; j += w.piece) upload(t, 0, j, w.side, w.piece, layer, row);
     }
 
     /** Blocks between the points a cell of the map is asked at, a house's half (est.), and the most of them along its side. */
