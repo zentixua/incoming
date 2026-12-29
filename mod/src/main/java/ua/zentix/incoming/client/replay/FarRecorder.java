@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.replay;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import me.cortex.voxy.common.voxelization.VoxelizedSection;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.WorldSection;
@@ -30,7 +31,9 @@ public final class FarRecorder {
     private static final long MOST = 192L << 20;
     /** Client ticks in which a chunk Voxy never saw arrives whole: its empty sections are not air that was there. */
     private static final int ARRIVES = 100;
-    private static final int KNOWN = -1;
+    private static final int KNOWN = -1, RUINS = -2;
+    /** What Voxy fills a section with that it does not have: air in daylight. */
+    private static final long NOTHING = 15L << 56;
 
     private static final class Scratch {
         final long[] before = new long[FarPast.VOXELS], after = new long[FarPast.VOXELS];
@@ -51,6 +54,7 @@ public final class FarRecorder {
     /** What the recording last says of a section, as a hash. */
     private final Long2LongOpenHashMap last = new Long2LongOpenHashMap();
     private final Long2IntOpenHashMap seen = new Long2IntOpenHashMap();
+    private final LongOpenHashSet struck = new LongOpenHashSet();
     private List<FarPast.Change> waiting = new ArrayList<>();
     private long bytes;
     private int ticks;
@@ -111,14 +115,13 @@ public final class FarRecorder {
     }
 
     private void changing(VoxelizedSection s) {
-        boolean known = known(s.x, s.z);
+        int known = known(s.x, s.z);
         Scratch scratch = SCRATCH.get();
         long[] before = scratch.before;
         WorldSection held = engine.acquireIfExists(0, s.x >> 1, s.y >> 1, s.z >> 1);
         if (held == null) {
-            if (!known) return;
-            // Voxy's own filling of what it does not have: air in daylight
-            Arrays.fill(before, 15L << 56);
+            if (known >= 0) return;
+            Arrays.fill(before, NOTHING);
         } else {
             try {
                 long[] all = held._unsafeGetRawDataArray();
@@ -128,7 +131,7 @@ public final class FarRecorder {
                 held.release();
             }
         }
-        if (Arrays.equals(before, 0, FarPast.VOXELS, s.section, 0, FarPast.VOXELS) || !known && air(before)) return;
+        if (Arrays.equals(before, 0, FarPast.VOXELS, s.section, 0, FarPast.VOXELS) || arrives(known, before, s) || sameAir(before, s)) return;
         long[] after = scratch.after;
         System.arraycopy(s.section, 0, after, 0, FarPast.VOXELS);
         long key = FarPast.key(s.x, s.y, s.z), was = hash(before);
@@ -146,12 +149,24 @@ public final class FarRecorder {
         }
     }
 
-    /** Whether Voxy had this chunk before it began to be written just now. Its coarsest level has a voxel for each section. */
-    private synchronized boolean known(int x, int z) {
+    /** The mod is about to give Voxy a chunk struck far away. */
+    static void struck(int x, int z) {
+        FarRecorder r = now;
+        if (r == null) return;
+        synchronized (r) {
+            r.struck.add(ChunkPos.asLong(x, z));
+        }
+    }
+
+    /**
+     * {@link #KNOWN}: Voxy had this chunk before it began to be written just now (its coarsest level has a voxel for each section). {@link #RUINS}: it did not, and gets it already
+     * struck: there was nothing to see before the strike, and nothing is what the replay shows. Else the tick it began to arrive at.
+     */
+    private synchronized int known(int x, int z) {
         long chunk = ChunkPos.asLong(x, z);
         int since = seen.getOrDefault(chunk, Integer.MIN_VALUE);
         if (since == Integer.MIN_VALUE) {
-            since = ticks;
+            since = struck.contains(chunk) ? RUINS : ticks;
             for (int y = bottom >> 5; y <= top - 1 >> 5 && since != KNOWN; y++) {
                 WorldSection coarse = engine.acquireIfExists(WorldEngine.MAX_LOD_LAYER, x >> 5, y, z >> 5);
                 if (coarse == null) continue;
@@ -164,11 +179,25 @@ public final class FarRecorder {
             }
             seen.put(chunk, since);
         }
-        return since == KNOWN || ticks - since > ARRIVES;
+        return since >= 0 && ticks - since > ARRIVES ? KNOWN : since;
     }
 
-    private static boolean air(long[] voxels) {
-        for (long v : voxels) if (!Mapper.isAir(v)) return false;
+    /**
+     * Land Voxy did not have, not land that changed: it shows from the recording's beginning. A chunk new to it, and the depths of one it had from the surface down only (a far ruin comes
+     * without what lies whole under it). Ruins falling into air fill no section by half.
+     */
+    private static boolean arrives(int known, long[] before, VoxelizedSection after) {
+        if (known == RUINS) return false;
+        long first = before[0];
+        if (known == KNOWN && first != NOTHING) return false;
+        for (long v : before) if (known == KNOWN ? v != first : !Mapper.isAir(v)) return false;
+        return known != KNOWN || after.lvl0NonAirCount > FarPast.VOXELS / 2;
+    }
+
+    /** Empty before and after, and lit alike by lamps: only what Voxy was told of the sky there differs, and nobody sees it. */
+    private static boolean sameAir(long[] before, VoxelizedSection after) {
+        if (after.lvl0NonAirCount != 0) return false;
+        for (int i = 0; i < FarPast.VOXELS; i++) if (!Mapper.isAir(before[i]) || (before[i] ^ after.section[i]) >>> 60 != 0) return false;
         return true;
     }
 

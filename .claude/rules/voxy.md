@@ -48,7 +48,7 @@ Distant-terrain source stack, DH and the `DhUpdates`/`FarLods`/`FrontLods` chang
 ## Changes to Voxy players (`compat/VoxyLods`, `client/VoxyIngest`)
 - Voxy is client-only, so changed chunks go as `S2C.VoxyChunk` to Voxy players (`C2S.LodMods`) within
   `FarLods.FAR_CHUNKS`, except those viewing the chunk; the client calls static `VoxelIngestService.rawIngest` via
-  `MethodHandle` on the network thread (as LSS does); not during Flashback replay.
+  `MethodHandle` on the network thread (as LSS does); not during Flashback replay, whose far land is the recorded one (`replay.md`).
 - We supply light (null = black LODs): loaded chunks from the light engine (missing sky layer above terrain = 15),
   copies from `compat/CopyLight` over their own blocks (disk light keeps a dark district lit); copy engine light layers
   (`getData` fills a uniform one).

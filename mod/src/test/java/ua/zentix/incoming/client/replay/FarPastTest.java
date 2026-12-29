@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -66,8 +67,8 @@ class FarPastTest {
     }
 
     @Test
-    void theLandIsWholeBeforeTheBurstAndRuinedAfterIt() {
-        FarPast past = new FarPast();
+    void theLandIsWholeBeforeTheBurstAndRuinedAfterIt(@TempDir Path temp) {
+        FarPast past = new FarPast(new FarFile(temp.resolve("past.tmp")));
         past.add(100, 0, action(1, change(1, HOUSE, RUINS), change(2, HOUSE, RUINS)));
         past.add(140, 0, action(1, change(1, 0, CLEARED)));
         for (int tick : new int[]{0, 99, 5000, 100, 139, 140, 99, 0}) {
@@ -82,8 +83,8 @@ class FarPastTest {
     }
 
     @Test
-    void ofTwoRecordingsJoinedTheSecondBeginsWithItsOwnLand() {
-        FarPast past = new FarPast();
+    void ofTwoRecordingsJoinedTheSecondBeginsWithItsOwnLand(@TempDir Path temp) {
+        FarPast past = new FarPast(new FarFile(temp.resolve("past.tmp")));
         past.add(100, 0, action(1, change(1, HOUSE, RUINS)));
         // built anew between the recordings, struck again
         past.add(700, 600, action(2, change(1, HOUSE, CLEARED)));
@@ -102,13 +103,31 @@ class FarPastTest {
             segment(zip, "a", 0, null);
             segment(zip, "b", 1, action(1, change(1, HOUSE, RUINS)));
         }
-        var recorded = new RecordedBursts();
+        var recorded = new RecordedBursts(temp);
         assertNull(recorded.far(0), "not before it is read");
         recorded.read(archive, id);
         FarPast past = recorded.far(1);
         assertNotNull(past);
         assertEquals(HOUSE, shown(past, 1, 4));
         assertEquals(RUINS, shown(past, 1, 5));
+    }
+
+    /** What a replay wrote over a section comes back whole, longer or shorter than before; nothing of it is left on the disk. */
+    @Test
+    void theReplaysFileKeepsTheLastOfEach(@TempDir Path temp) throws IOException {
+        Path at = temp.resolve("replay/copy.tmp");
+        FarFile file = new FarFile(at);
+        Random random = new Random(3);
+        byte[][] kept = new byte[20][];
+        FarFile.Piece[] pieces = new FarFile.Piece[kept.length];
+        for (int i = 0; i < 400; i++) {
+            int of = random.nextInt(kept.length);
+            random.nextBytes(kept[of] = new byte[random.nextInt(2000)]);
+            pieces[of] = file.put(kept[of], pieces[of]);
+        }
+        for (int i = 0; i < kept.length; i++) assertArrayEquals(kept[i], file.read(pieces[i]));
+        file.close();
+        assertFalse(Files.exists(at));
     }
 
     /** An older recording has no such story: nothing is given to Voxy. */
@@ -121,7 +140,7 @@ class FarPastTest {
             zip.write(("{\"uuid\":\"" + id + "\",\"chunks\":{\"a\":{\"duration\":3}}}").getBytes(StandardCharsets.UTF_8));
             segment(zip, "a", 0, null);
         }
-        var recorded = new RecordedBursts();
+        var recorded = new RecordedBursts(temp);
         recorded.read(archive, id);
         assertNull(recorded.far(1));
     }

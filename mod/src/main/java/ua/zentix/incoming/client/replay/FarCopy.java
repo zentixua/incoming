@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.replay;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import me.cortex.voxy.client.VoxyClientInstance;
 import me.cortex.voxy.common.config.section.SectionStorage;
 import me.cortex.voxy.common.util.MemoryBuffer;
 import me.cortex.voxy.common.world.SaveLoadSystem3;
@@ -13,40 +14,50 @@ import ua.zentix.incoming.Incoming;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 /**
- * The player's Voxy database as a replay sees it: read from the disk, written in memory only. A replay opens the very database the player goes on playing with, so nothing it does to
- * the far land may reach it; what was written lies over it and is thrown away with the replay's world.
+ * The player's Voxy database as a replay sees it: read, never written. A replay opens the very database the player goes on playing with, so nothing it does to
+ * the far land may reach it; what was written lies over it in a file of the replay's temporary world ({@link FarFile}).
  */
 public final class FarCopy extends SectionStorage {
+    /** Each dimension has a database, and one left idle is opened again. */
+    private static final AtomicInteger COPIES = new AtomicInteger();
     private final SectionStorage own;
-    private final Map<Long, byte[]> sections = new ConcurrentHashMap<>();
+    private final Map<Long, FarFile.Piece> sections = new ConcurrentHashMap<>();
     private final Map<Integer, byte[]> names = new ConcurrentHashMap<>();
 
-    FarCopy(SectionStorage own) {
+    private final FarFile file;
+
+    FarCopy(SectionStorage own, FarFile file) {
         this.own = own;
+        this.file = file;
     }
 
-    /** What Voxy opened at {@code base} ({@code mixin/voxy/VoxyClientInstanceMixin}): in a replay its copy, unless the replay has a database of its own in its temporary world. */
-    public static Object over(Object storage, Path base) {
+    /** What Voxy opened for {@code instance} ({@code mixin/voxy/VoxyClientInstanceMixin}): in a replay its copy, unless the replay has a database of its own in its temporary world. */
+    public static Object over(Object storage, Object instance) {
         if (!Replay.active()) return storage;
+        Path base = ((VoxyClientInstance) instance).getStorageBasePath();
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
-        if (server == null || base.toAbsolutePath().normalize().startsWith(server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize())) return storage;
+        if (server == null) return storage;
+        Path replay = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        if (base.toAbsolutePath().normalize().startsWith(replay)) return storage;
         Incoming.LOG.info("Replay: Voxy's far land at {} is only read", base);
-        return new FarCopy((SectionStorage) storage);
+        return new FarCopy((SectionStorage) storage, new FarFile(replay.resolve("incoming_far_copy_" + COPIES.incrementAndGet() + ".tmp")));
     }
 
     @Override
     public int loadSection(WorldSection into) {
-        byte[] kept = sections.get(into.key);
+        FarFile.Piece kept = sections.get(into.key);
         if (kept == null) return own.loadSection(into);
-        ByteBuffer packed = ByteBuffer.wrap(kept);
+        ByteBuffer packed = ByteBuffer.wrap(file.read(kept));
         MemoryBuffer data = new MemoryBuffer(packed.getInt());
         Inflater inflater = new Inflater();
         try {
@@ -71,7 +82,8 @@ public final class FarCopy extends SectionStorage {
             deflater.setInput(data);
             deflater.finish();
             while (!deflater.finished()) deflater.deflate(out);
-            sections.put(section.key, java.util.Arrays.copyOf(out.array(), out.position()));
+            byte[] bytes = Arrays.copyOf(out.array(), out.position());
+            sections.put(section.key, file.put(bytes, sections.get(section.key)));
         } finally {
             deflater.end();
         }
@@ -104,10 +116,9 @@ public final class FarCopy extends SectionStorage {
 
     @Override
     public void close() {
-        long bytes = 0;
-        for (byte[] b : sections.values()) bytes += b.length;
-        Incoming.LOG.info("Replay: {} far sections ({} KB) forgotten, the database is as it was", sections.size(), bytes >> 10);
+        Incoming.LOG.info("Replay: {} far sections ({} KB) forgotten, the database is as it was", sections.size(), file.bytes() >> 10);
         sections.clear();
+        file.close();
         own.close();
     }
 }

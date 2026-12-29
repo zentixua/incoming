@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.WorldSection;
+import me.cortex.voxy.common.world.other.Mapper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
@@ -40,9 +41,9 @@ import java.util.function.BooleanSupplier;
  * {@code SCENARIO far-land ok|FAIL}, frames {@code far_<name>.png}, the video's in {@code <game folder>/far_export/}.
  */
 final class FarLandCheck {
-    private static final double KT = Double.parseDouble(System.getProperty("incoming.farland.kt", "15"));
+    private static final int KT = Integer.getInteger("incoming.farland.kt", 15);
     private static final int AFTER = Integer.getInteger("incoming.farland.after", 2400);
-    private static final int AWAY = 900, AROUND = 640;
+    private static final int AWAY = 900, AROUND = 240;
     /** Ticks a step may take. */
     private static final int PATIENCE = 12_000;
 
@@ -89,10 +90,13 @@ final class FarLandCheck {
         run(() -> {
             before = sums();
             tickBefore = written();
-            command(String.format(Locale.ROOT, "incoming nuke now at %d 80 %d %s ground", x, z, KT));
+            command(String.format(Locale.ROOT, "incoming nuke now at %d 80 %d %d ground", x, z, KT));
         });
+        // nobody looks at the strike itself, and without a card its smoke takes seconds a frame
+        run(() -> Minecraft.getInstance().noRender = true);
         pause(AFTER);
         quiet();
+        run(() -> Minecraft.getInstance().noRender = false);
         run(() -> {
             after = sums();
             tickAfter = written();
@@ -103,6 +107,7 @@ final class FarLandCheck {
         pause(40);
         run(() -> {
             started = System.currentTimeMillis();
+            save();
             Minecraft mc = Minecraft.getInstance();
             mc.tell(() -> {
                 mc.level.disconnect();
@@ -236,7 +241,7 @@ final class FarLandCheck {
 
     // ---- Voxy
 
-    /** Every section of every level around the strike, by its key, as a hash of its voxels. */
+    /** Every section of every level around the strike, by its key, as a hash of its voxels; the sky's light in empty air left out ({@code FarRecorder.sameAir}). */
     private Long2LongOpenHashMap sums() {
         Long2LongOpenHashMap out = new Long2LongOpenHashMap();
         WorldEngine engine = engine();
@@ -249,7 +254,7 @@ final class FarLandCheck {
                         if (s == null) continue;
                         try {
                             long h = s.getNonEmptyChildren();
-                            for (long v : s._unsafeGetRawDataArray()) h = (Long.rotateLeft(h, 23) ^ v) * 0x9E3779B97F4A7C15L;
+                            for (long v : s._unsafeGetRawDataArray()) h = (Long.rotateLeft(h, 23) ^ (Mapper.isAir(v) ? v & 0xFL << 60 : v)) * 0x9E3779B97F4A7C15L;
                             out.put(s.key, h);
                         } finally {
                             s.release();
@@ -345,6 +350,17 @@ final class FarLandCheck {
             var f = recorder.getClass().getDeclaredField("writtenTicks");
             f.setAccessible(true);
             return f.getInt(recorder);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Ends the recording and writes it without asking for a name; the setting is not saved. */
+    private static void save() {
+        try {
+            Object config = call("com.moulberry.flashback.Flashback", "getConfig"), controls = config.getClass().getField("recordingControls").get(config);
+            controls.getClass().getField("quicksave").setBoolean(controls, true);
+            call("com.moulberry.flashback.Flashback", "finishRecordingReplay");
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

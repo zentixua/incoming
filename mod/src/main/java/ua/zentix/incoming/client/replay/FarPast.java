@@ -142,12 +142,12 @@ final class FarPast {
         for (int n = b.readVarInt(); n > 0; n--) into.put(b.readVarInt(), b.readUtf());
     }
 
-    /** One action read: the sections stay packed until they are wanted. */
-    private record Frame(Names names, byte[] bytes, int from, int length) {
-        long[][] states() {
+    /** One action read: the sections stay packed, in the file, until they are wanted. */
+    private record Frame(Names names, FarFile.Piece packed, int length) {
+        long[][] states(byte[] bytes) {
             Inflater inflater = new Inflater();
             try {
-                inflater.setInput(bytes, from, bytes.length - from);
+                inflater.setInput(bytes);
                 byte[] raw = new byte[length];
                 for (int n = 0; n < length; ) {
                     int got = inflater.inflate(raw, n, length - n);
@@ -172,7 +172,12 @@ final class FarPast {
     private final Map<Long, Integer> began = new HashMap<>();
     private final List<Frame> frames = new ArrayList<>();
     private final Map<String, Land> lands = new HashMap<>();
+    private final FarFile file;
     private long bytes;
+
+    FarPast(FarFile file) {
+        this.file = file;
+    }
 
     /** The land of one dimension. */
     final class Land {
@@ -260,7 +265,9 @@ final class FarPast {
             land.changed.add(at);
         }
         int length = b.readVarInt();
-        frames.add(new Frame(names, action, b.readerIndex(), length));
+        byte[] packed = new byte[b.readableBytes()];
+        b.readBytes(packed);
+        frames.add(new Frame(names, file.put(packed, null), length));
         bytes += action.length;
     }
 
@@ -274,7 +281,8 @@ final class FarPast {
 
     /** All sections of a frame, and what their numbers mean. */
     long[][] read(int frame) {
-        return frames.get(frame).states();
+        Frame f = frames.get(frame);
+        return f.states(file.read(f.packed));
     }
 
     Names names(int frame) {
@@ -283,6 +291,10 @@ final class FarPast {
 
     boolean isEmpty() {
         return lands.isEmpty();
+    }
+
+    void close() {
+        file.close();
     }
 
     @Override

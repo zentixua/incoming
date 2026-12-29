@@ -22,6 +22,11 @@ public final class FarLand {
         else FarRecorder.tick(level);
     }
 
+    /** A chunk struck far away goes to Voxy now; any thread. */
+    public static void struck(int x, int z) {
+        if (on) FarRecorder.struck(x, z);
+    }
+
     public static void reset() {
         if (!on) return;
         FarRecorder.reset();

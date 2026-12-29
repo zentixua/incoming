@@ -40,12 +40,17 @@ final class RecordedBursts implements AutoCloseable {
     private volatile long initialTime = Long.MIN_VALUE;
     private Thread reader;
     /** Filled by the reader, given away whole. */
-    private final FarPast far = new FarPast();
+    private final FarPast far;
     private final java.util.concurrent.CountDownLatch read = new java.util.concurrent.CountDownLatch(1);
     private volatile boolean whole;
 
-    static RecordedBursts open(Path archive, UUID recording) {
-        var index = new RecordedBursts();
+    /** {@code temporary}: a folder that goes with the replay. */
+    RecordedBursts(Path temporary) {
+        far = new FarPast(new FarFile(temporary.resolve("incoming_far_past.tmp")));
+    }
+
+    static RecordedBursts open(Path archive, UUID recording, Path temporary) {
+        var index = new RecordedBursts(temporary);
         index.reader = Thread.ofVirtual().name("Incoming replay clock index").start(() -> index.read(archive, recording));
         return index;
     }
@@ -101,6 +106,7 @@ final class RecordedBursts implements AutoCloseable {
     @Override
     public void close() {
         if (reader != null) reader.interrupt();
+        far.close();
     }
 
     private void scan(DataInputStream in, int start) throws IOException {

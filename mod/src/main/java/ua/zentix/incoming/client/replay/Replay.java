@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.replay;
 
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
@@ -74,8 +75,9 @@ public final class Replay {
     private static void openClock() {
         if (opened) return;
         opened = true;
-        var recording = FlashbackReplay.recording(Minecraft.getInstance().getSingleplayerServer());
-        if (recording != null) births = RecordedBursts.open(recording.path(), recording.id());
+        var server = Minecraft.getInstance().getSingleplayerServer();
+        var recording = FlashbackReplay.recording(server);
+        if (recording != null) births = RecordedBursts.open(recording.path(), recording.id(), server.getWorldPath(LevelResource.ROOT));
     }
 
     /** What the opened recording says of the far land; null while it is read (waited for up to {@code seconds}) or where it says nothing. */
