@@ -34,7 +34,7 @@ final class MatterGrid {
     boolean changed;
     private final MatterBlocks blocks;
     /** A cloud kilometres high is in the air: its coarse bricks have neighbours on every side ({@link #beside}). */
-    private boolean great;
+    boolean great;
     /**
      * Places whose brick was found full of blocks ({@link MatterBlocks#solid} answers only for the deep), by level: none is made there. Their
      * blocks stay asked, so a dug one is named by {@link MatterBlocks#reread} and {@link #opened}: from then on it may be made, with the blocks already read.
@@ -149,7 +149,7 @@ final class MatterGrid {
      * event's coarsest levels do without, to save the bricks; round a detonation's cloud their cells are wider than the cloud, and the haze was a plate in the sky.
      */
     private boolean beside(int level, int x, int y, int z, Brick parent) {
-        if (level >= 4 && !great) return true;
+        if (level >= 4 && (deep == SHALLOW || !great)) return true;
         for (int a = 0; a < 3; a++) for (int e = -1; e <= 1; e += 2) {
             if (!(a == 1 && ratioUp(level) == 1) && ((a == 0 ? x : a == 1 ? y : z) & 1) != (e < 0 ? 0 : 1)) continue;
             int nx = parent.x + (a == 0 ? e : 0), ny = parent.y + (a == 1 ? e : 0), nz = parent.z + (a == 2 ? e : 0);
@@ -231,6 +231,13 @@ final class MatterGrid {
         great = now; return true;
     }
 
+    /** Whether what the blocks of all the levels over these roots let through is known, asked of {@code ready} till it says no: read within the step it was a frame of tens of milliseconds. */
+    boolean known(java.util.function.Predicate<int[]> ready) {
+        List<LongOpenHashSet> met = new ArrayList<>(); for (int l = 0; l < LEVELS; l++) met.add(new LongOpenHashSet());
+        for (Brick b : levels.get(deep - 1)) for (int l = deep, x = b.x, y = b.y, z = b.z; l < LEVELS; l++) { x >>= 1; z >>= 1; if (ratioUp(l - 1) == 2) y >>= 1; if (met.get(l).add(key(x, y, z)) && !ready.test(new int[]{l, x, y, z})) return false; }
+        return true;
+    }
+
     private static int over(Brick b) { return ratioUp(b.level) == 2 ? b.y >> 1 : b.y; }
 
     /** Bricks that levels up to {@code to} over these take, with neighbours on every side or without. */
@@ -269,6 +276,7 @@ final class MatterGrid {
 
     /** The same once those of {@code gone} are away. */
     private boolean loose(Brick b, java.util.Set<Brick> gone) {
+        if (b.known && b.parent != null && !b.parent.known) return false;       // it could give what it holds to nobody yet: old smoke that went in the step its first parents were made in was lost
         if (b.kids > 0) { if (gone.isEmpty()) return false; for (Brick k : b.child) if (k != null && !gone.contains(k)) return false; }
         for (int i : FACES) { Brick n = b.near[i]; if (n != null && n.kids > 0) for (Brick k : n.child) if (k != null && !gone.contains(k) && touches(k, b)) return false; }
         return true;
@@ -303,7 +311,7 @@ final class MatterGrid {
     /** Bricks the card still knows that go with this change: what they hold is their parents'. */
     final List<Brick> gone = new ArrayList<>();
 
-    void settle() { fresh.clear(); gone.clear(); changed = false; Arrays.fill(dirty, false); }
+    void settle() { for (Brick b : fresh) b.known = true; fresh.clear(); gone.clear(); changed = false; Arrays.fill(dirty, false); }
 
     /** Puts back the bricks of a saved state, each in its slot (the lab). */
     void restore(List<Brick> bricks) {
@@ -311,7 +319,7 @@ final class MatterGrid {
         for (int l = 0; l < LEVELS; l++) { byPlace.get(l).clear(); levels.get(l).clear(); }
         Arrays.fill(at, null); fresh.clear(); gone.clear(); forget();
         deep = SHALLOW; for (Brick b : bricks) if (b.level >= SHALLOW) deep = LEVELS; great = deep == LEVELS;
-        for (Brick b : bricks) { at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
+        for (Brick b : bricks) { b.known = true; at[b.slot] = b; used[b.slot] = true; byPlace.get(b.level).put(key(b.x, b.y, b.z), b); levels.get(b.level).add(b); births = Math.max(births, b.born); }
         for (Brick b : bricks) {
             for (int i = 0; i < 27; i++) if (i != 13) b.near[i] = get(b.level, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1);
             if (b.level + 1 == deep) continue;

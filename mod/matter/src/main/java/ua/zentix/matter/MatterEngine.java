@@ -217,10 +217,15 @@ public final class MatterEngine {
     private boolean began;
     boolean great() { return began && grid.deep > MatterGrid.SHALLOW; }
 
+    /** Time a step for what the blocks under the wider levels are, ns. */
+    private static final long HANDS = 4_000_000;
+
     private void deepen() {
         int was = grid.deep; boolean all = vast || wide >= grid.slots * WIDE; grid.deepen(all, vast);
         // too full for that: the farthest smoke goes to the wider cells within this step
-        if (all && grid.deep == was && was == MatterGrid.SHALLOW) grid.hand(() -> { if (grid.deep != was) constants(); buffers(); settle(); }, b -> -away(b));
+        long until = System.nanoTime() + HANDS; java.util.function.BooleanSupplier late = () -> !wait && System.nanoTime() > until;
+        if (all && grid.deep == was && was == MatterGrid.SHALLOW && grid.known(at -> blocks.ready(at[0], at[1], at[2], at[3], late)))
+            grid.hand(() -> { constants(); buffers(); settle(); buffers(); MatterGl.read(1, a); average(u, 1); }, b -> -away(b));       // with their air: smoke that still rises goes on rising
         if (grid.deep != was) constants();
     }
 
@@ -347,8 +352,9 @@ public final class MatterEngine {
     /** So few slots count as free once a place was refused: the cells grow by a thirtieth a step till none is. */
     static final double DENIED = .08;
     /** Whose cells give way and how much, for a kept state. */
-    void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); }
-    void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); }
+    void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); o.writeBoolean(began); }
+    void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); try { vast = began = grid.great = i.readBoolean(); } catch (java.io.EOFException older) { }        // before that the levels came for a great cloud alone
+    }
     /** Once, when what is old and far has taken the coarser cells on itself, and all else has the setting's again. */
     boolean handed() { boolean h = handed; handed = false; return h; }
 

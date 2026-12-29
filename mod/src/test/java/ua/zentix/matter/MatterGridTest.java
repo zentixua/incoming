@@ -65,6 +65,14 @@ class MatterGridTest {
         b.idle = 6; assertTrue(b.leaves(4), "empty");
     }
 
+    /** In the step that brings the wider levels the old smoke's bricks have parents the card does not know yet: new matter that finds no slot takes none of them, or what they hold is lost. */
+    @Test
+    void smokeStaysTillItsNewParentIsKnown() {
+        MatterGrid g = grid(448, 64); for (int i = 0; i < 40; i++) g.make(7, i % 8, 1, i / 8); g.settle(); List<Brick> old = List.copyOf(g.levels.get(7)); for (int i = 0; g.freeSlots() > 40; i++) g.make(0, 4 * i, 8, 0); g.settle();
+        assertTrue(g.deepen(true, false)); for (Brick b : old) { b.idle = 0; b.smooth = 9; } g.spare(old); for (int i = 0; i < 20; i++) g.make(0, -9 - 4 * i, 8, 0);
+        for (Brick b : old) assertEquals(b, g.at[b.slot]); g.settle(); assertFalse(g.going(old).isEmpty(), "from the next step on they may go");
+    }
+
     /** Old bricks told to go that finer ones beside hold are no bricks to come: counted so, the old cloud was left as fine as it was for two seconds, and the strike's cells grew for it. */
     @Test
     void whatIsHeldFromBesideIsNotCountedAsGoing() {
