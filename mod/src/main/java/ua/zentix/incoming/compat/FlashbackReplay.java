@@ -75,6 +75,110 @@ public final class FlashbackReplay {
 
     private FlashbackReplay() {}
 
+    // ---- the recording side
+
+    private static boolean recordingLooked;
+    /** Flashback's recorder and how to put an action of ours into what it writes; null where it is absent or another. */
+    @Nullable
+    private static Field recorder;
+    @Nullable
+    private static Method ready, submit, buffer, start, finish;
+    @Nullable
+    private static Object action;
+
+    /** The recording going on, else null. Client thread. */
+    @Nullable
+    public static Object recorder() {
+        if (!recordingLooked) findRecorder();
+        try {
+            return recorder == null ? null : recorder.get(null);
+        } catch (IllegalAccessException e) {
+            return null;
+        }
+    }
+
+    /** It takes what is given to it now: it has begun and is not paused. */
+    public static boolean writes(Object to) {
+        try {
+            return (boolean) ready.invoke(to);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    /** Actions of the kind {@code name} into the recording at its present tick; {@code bytes} is asked on Flashback's writing thread. */
+    public static void record(Object to, String name, java.util.function.Supplier<Collection<byte[]>> bytes) {
+        java.util.function.Consumer<Object> task = writer -> {
+            Collection<byte[]> all;
+            try {
+                all = bytes.get();
+            } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
+                // an exception that leaves this thread ends the player's recording
+                Incoming.LOG.warn("Flashback: {} not written into the recording", name, e);
+                return;
+            }
+            try {
+                for (byte[] b : all) {
+                    start.invoke(writer, action);
+                    ((io.netty.buffer.ByteBuf) buffer.invoke(writer)).writeBytes(b);
+                    finish.invoke(writer, action);
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        try {
+            submit.invoke(to, task);
+        } catch (ReflectiveOperationException e) {
+            Incoming.LOG.warn("Flashback: {} not written into the recording", name, e);
+        }
+    }
+
+    /**
+     * Makes an action of ours known to Flashback, before its first recording: a recording's header lists the known ones. Its replay server hands it back to us, and we pass over it: the
+     * client reads the recording itself ({@code client/replay/RecordedBursts}). Flashback skips an unknown action whose name ends in {@code optional}.
+     */
+    public static void register(String name) {
+        if (!ModList.get().isLoaded("flashback")) return;
+        try {
+            ClassLoader loader = FlashbackReplay.class.getClassLoader();
+            Class<?> kind = Class.forName("com.moulberry.flashback.action.Action", false, loader);
+            var id = net.minecraft.resources.ResourceLocation.parse(name);
+            Object made = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{kind}, (self, method, args) -> switch (method.getName()) {
+                case "name" -> id;
+                case "handle" -> {
+                    for (Object a : args) if (a instanceof io.netty.buffer.ByteBuf b) b.skipBytes(b.readableBytes());
+                    yield null;
+                }
+                case "equals" -> self == args[0];
+                case "hashCode" -> System.identityHashCode(self);
+                default -> name;
+            });
+            Class.forName("com.moulberry.flashback.action.ActionRegistry", true, loader).getMethod("register", kind).invoke(null, made);
+            action = made;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            Incoming.LOG.warn("Flashback: a recording cannot keep far land as it was ({})", e.toString());
+        }
+    }
+
+    private static void findRecorder() {
+        recordingLooked = true;
+        if (action == null) return;
+        try {
+            ClassLoader loader = FlashbackReplay.class.getClassLoader();
+            Class<?> writer = Class.forName("com.moulberry.flashback.io.ReplayWriter", false, loader), kind = Class.forName("com.moulberry.flashback.action.Action", false, loader);
+            Class<?> type = Class.forName("com.moulberry.flashback.record.Recorder", false, loader);
+            ready = type.getMethod("readyToWrite");
+            submit = type.getMethod("submitCustomTask", java.util.function.Consumer.class);
+            buffer = writer.getMethod("friendlyByteBuf");
+            start = writer.getMethod("startAction", kind);
+            finish = writer.getMethod("finishAction", kind);
+            recorder = Class.forName("com.moulberry.flashback.Flashback", false, loader).getField("RECORDER");
+        } catch (ReflectiveOperationException | LinkageError e) {
+            Incoming.LOG.warn("Flashback: a recording cannot keep far land as it was ({})", e.toString());
+        }
+    }
+
     /** {@code s} is a Flashback replay server understood by the mod. */
     public static boolean isReplay(@Nullable MinecraftServer s) {
         if (s == null) return false;
@@ -112,6 +216,23 @@ public final class FlashbackReplay {
             return job.get(null) != null;
         } catch (ReflectiveOperationException | RuntimeException ex) {
             return false;
+        }
+    }
+
+    /**
+     * Frames the running export draws and throws away before each one it keeps, over the player's own setting for that ({@code exportRenderDummyFrames}); 0 gives that back. A renderer that
+     * draws what it prepared the frame before needs them after a jump.
+     */
+    public static void throwAway(int frames) {
+        try {
+            Object job = exportJob.get(null);
+            if (job == null) return;
+            Object config = getConfig.invoke(null), exporting = config.getClass().getField("exporting").get(config);
+            Field dummies = job.getClass().getDeclaredField("extraDummyFrames");
+            dummies.setAccessible(true);
+            dummies.setInt(job, exporting.getClass().getField("exportRenderDummyFrames").getInt(exporting) + frames);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Incoming.LOG.warn("Flashback: a video's first frame may show the land the replay stood at before ({})", e.toString());
         }
     }
 

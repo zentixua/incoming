@@ -13,9 +13,10 @@ import java.nio.ByteBuffer;
  *
  * @param roofed born in a building: the ground is where the event stands, not the first floor under a cell, which may be the roof
  * @param aside  its matter's cells give way to all other matter's ({@link Matter.Event#aside})
+ * @param age    how long ago its event began, s ({@link Givers#FRESH}); for ever: a burst's that goes on
  */
-public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed, boolean aside) {
-    public Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed) { this(x, y, z, shape, amounts, uneven, seed, dust, roofed, false); }
+public record Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed, boolean aside, float age) {
+    public Release(float x, float y, float z, Shape shape, Amounts amounts, float uneven, int seed, Dust dust, boolean roofed) { this(x, y, z, shape, amounts, uneven, seed, dust, roofed, false, 0); }
 
     static final int BYTES = 112;
     /** Place in it of the height over which nothing stands in its reach ({@link Touch#clear}): known when the bricks are. */
@@ -41,12 +42,16 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         if (blocks.rises(ax, ay, az, x, top, z)) return this;
         double dx = x - ax, dy = top - ay, dz = z - az, len = Math.sqrt(dx * dx + dy * dy + dz * dz), way = blocks.way(ax, ay, az, x, top, z);
         double k = Math.max(way - .5, .5 * way) / len;
-        return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust, roofed, aside);
+        return new Release((float) (ax + k * dx), (float) (ay + k * dy), (float) (az + k * dz), shape, amounts, uneven, seed, dust, roofed, aside, age);
     }
 
-    Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true, aside); }
+    Release roof() { return new Release(x, y, z, shape, amounts, uneven, seed, dust, true, aside, age); }
 
-    Release giving() { return aside ? this : new Release(x, y, z, shape, amounts, uneven, seed, dust, roofed, true); }
+    Release giving() { return aside ? this : new Release(x, y, z, shape, amounts, uneven, seed, dust, roofed, true, age); }
+    /** The same of an event that began long ago. */
+    Release aged() { return aged(Float.POSITIVE_INFINITY); }
+    /** The same {@code age} s after its event began. */
+    Release aged(float age) { return new Release(x, y, z, shape, amounts, uneven, seed, dust, roofed, aside, age); }
 
     /**
      * The same with {@code more} m³ of new gas; less than nothing takes it away. A closed room has no place for gas, and a flow that cannot
@@ -54,7 +59,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      */
     Release vented(double more) {
         Amounts a = amounts;
-        return new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), a.gas() + more, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust, roofed, aside);
+        return new Release(x, y, z, shape, new Amounts(a.soot(), a.fine(), a.coarse(), a.mist(), a.grains(), a.heat(), a.gas() + more, a.pushX(), a.pushY(), a.pushZ(), a.outward()), uneven, seed, dust, roofed, aside, age);
     }
 
     /**
@@ -111,17 +116,26 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      * its reach for a way to its middle.
      */
     static java.util.List<Release> joined(java.util.List<Release> all) {
-        record Place(float x, float y, float z, Shape.Kind kind, double ax, double ay, double az, double radius, double inner, double height, float uneven, int seed, Dust dust, boolean roofed, boolean aside) {}
+        record Place(float x, float y, float z, Shape.Kind kind, double ax, double ay, double az, double radius, double inner, double height, float uneven, int seed, Dust dust, boolean roofed, boolean aside, float age) {}
         java.util.Map<Place, Release> of = new java.util.LinkedHashMap<>();
         for (Release r : all) {
             Shape s = r.shape; boolean even = r.uneven <= 0;      // an even one has no lumps for its seed to place
-            of.merge(new Place(r.x, r.y, r.z, s.kind(), s.ax(), s.ay(), s.az(), s.radius(), s.inner(), s.height(), even ? 0 : r.uneven, even ? 0 : r.seed, r.dust, r.roofed, r.aside), r,
-                    (a, b) -> new Release(a.x, a.y, a.z, a.shape, a.amounts.plus(b.amounts), a.uneven, a.seed, a.dust, a.roofed, a.aside));
+            of.merge(new Place(r.x, r.y, r.z, s.kind(), s.ax(), s.ay(), s.az(), s.radius(), s.inner(), s.height(), even ? 0 : r.uneven, even ? 0 : r.seed, r.dust, r.roofed, r.aside, r.age), r,
+                    (a, b) -> new Release(a.x, a.y, a.z, a.shape, a.amounts.plus(b.amounts), a.uneven, a.seed, a.dust, a.roofed, a.aside, a.age));
         }
         return of.size() == all.size() ? all : new java.util.ArrayList<>(of.values());
     }
 
-    Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed, aside); }
+    boolean layer() { return shape.kind() == Shape.Kind.DISC || shape.kind() == Shape.Kind.RING; }
+
+    /** The same in {@code k} times the room, about the same middle; not for a {@link #layer}. */
+    Release roomier(double k) {
+        boolean column = shape.kind() == Shape.Kind.COLUMN; double by = column ? Math.sqrt(k) : Math.cbrt(k);
+        Shape s = new Shape(shape.kind(), shape.x(), shape.y(), shape.z(), shape.ax(), shape.ay(), shape.az(), by * shape.radius(), shape.inner(), by * shape.height());
+        return new Release(x, y, z, s, amounts, uneven, seed, dust, roofed, aside, age);
+    }
+
+    Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed, aside, age); }
 
     /**
      * What a step of many seconds, {@code dt}, gives, where it is by the end of that: along the way the wind has taken it since, as high as its plume stands there ({@link #fitted}; in air as {@code stable} as the engine's, 1/s², no higher than Briggs' last rise).
@@ -129,10 +143,10 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
      */
     Release along(MatterBlocks blocks, double dt, double windX, double windZ, double stable) {
         double u = Math.max(Math.hypot(windX, windZ), .5), x = u * dt, r = shape.radius(), flux = Math.max(amounts.heat(), 0) / dt / Math.PI;
-        Amounts left = new Amounts(amounts.soot(), amounts.fine(), amounts.coarse(), amounts.mist(), amounts.grains(), amounts.heat(), 0, 0, 0, 0, 0); Release here = new Release(this.x, y, z, shape, left, uneven, seed, dust, roofed, aside); if (roofed || 2 * r >= x) return here;
+        Amounts left = new Amounts(amounts.soot(), amounts.fine(), amounts.coarse(), amounts.mist(), amounts.grains(), amounts.heat(), 0, 0, 0, 0, 0); Release here = new Release(this.x, y, z, shape, left, uneven, seed, dust, roofed, aside, age); if (roofed || 2 * r >= x) return here;
         double up = Math.min(1.6 * Math.cbrt(flux) * Math.pow(x, 2 / 3.) / u, 2.6 * Math.cbrt(flux / (u * stable))), wide = Math.max(r, .3 * up), ax = x * windX / u, az = x * windZ / u;
         if (!blocks.open(this.x, y + .5, z, this.x, y + up, z) || !blocks.open(this.x, y + .5, z, this.x + ax, y + up, z + az)) return here;
-        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), ax, Math.max(up, shape.ay()), az, wide), left, uneven, seed, dust, false, aside);
+        return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), ax, Math.max(up, shape.ay()), az, wide), left, uneven, seed, dust, false, aside, age);
     }
 
     /**
@@ -154,7 +168,7 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
         double foot = y + .5;
         if (!blocks.open(this.x, foot, z, this.x, y + up, z) || !blocks.open(this.x, foot, z, this.x + x * windX / u, y + up, z + x * windZ / u)) return this;
         return new Release(this.x, y, z, Shape.column(shape.x(), shape.y(), shape.z(), x * windX / u, up, x * windZ / u, shape.radius()),
-                amounts.plus(Amounts.push(0, .5 * amounts.heat() * x / u, 0)), uneven, seed, dust, roofed, aside);
+                amounts.plus(Amounts.push(0, .5 * amounts.heat() * x / u, 0)), uneven, seed, dust, roofed, aside, age);
     }
 
     /** Farthest the shape reaches from its place: x0 y0 z0 x1 y1 z1. */

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How coarse the cells are kept when bricks run short ({@link MatterEngine#tight}): enough, no more, and not for longer than the shortage lasts. */
@@ -75,6 +76,53 @@ class MatterBudgetTest {
             }
             assertTrue(most <= 1.05 * alone.most, need + " bricks: cells " + most + " times coarser, alone " + alone.most);
             assertTrue(full < .97 * SLOTS, need + " bricks: " + full + " taken");
+        }
+    }
+
+    /** A launch's cloud left alone gives up its bricks so slowly that its cells never leap, and comes to rest with half of them; with anything else in the air it keeps them all. */
+    @Test
+    void anOldLaunchCloudGivesUpBricksWithoutALeap() {
+        assertEquals(0, MatterEngine.resting(300, false)); assertEquals(0, MatterEngine.resting(5, true));
+        Cloud c = new Cloud(); for (int i = 0; i < 100; i++) c.step(4000);
+        double was = c.used; float before = c.tight, fastest = 1;
+        for (int i = 0; i < 800; i++) {
+            double held = MatterEngine.resting(.1 * i, true) * SLOTS, left = SLOTS - held, wanted = Math.min(4000 / Math.pow(c.tight, 2), SLOTS);
+            c.told.add(wanted); double due = c.told.size() > LAG ? c.told.remove() : c.used; c.used = wanted > c.used ? wanted : Math.max(Math.min(c.used, due), wanted);
+            float t = MatterEngine.tight(c.tight, (float) ((SLOTS - held - c.used) / left), (float) (Math.max(c.used - wanted, 0) / left), (int) c.used, FEW);
+            fastest = Math.max(fastest, t / c.tight); c.tight = t;
+        }
+        assertTrue(fastest < 1.012, "in one step " + fastest + " times"); assertTrue(c.used < .65 * was, was + " bricks, then " + c.used); assertTrue(c.tight < 1.45 * before, before + " then " + c.tight);
+    }
+
+    /** A strike near the eye two minutes after a burst, whose smoke far off holds most of the bricks: it gets the cells it has without the burst within a second, and slots enough. */
+    @Test
+    void aStrikeAfterABurstHasItsOwnCells() {
+        slots = 448; few = 143;
+        for (double need : new double[]{240, 340}) for (float before : new float[]{1, 1.3f, 4, 15}) {
+            Cloud alone = new Cloud(), beside = new Cloud(); beside.used = 0; ArrayDeque<Double> told = new ArrayDeque<>();
+            double smoke = 320, all = smoke * Math.pow(before, 2), late = 1, full = 0; float far = before, tight = 1;
+            for (int i = 0; i < 300; i++) {
+                double wanted = Math.min(all / Math.pow(Math.max(tight, 1) * far, 2), slots); told.add(wanted); double due = told.size() > LAG ? told.remove() : smoke; smoke = wanted > smoke ? wanted : Math.max(Math.min(smoke, due), wanted);
+                alone.step(need); double own = Math.min(need / Math.pow(tight, 2), slots); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
+                beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
+                double may = MatterEngine.mayFar((int) beside.used, slots); far = MatterEngine.giving(far, wanted, (int) smoke, may, MatterEngine.WIDEST);
+                tight = MatterEngine.tight(tight, (float) ((slots - beside.used - smoke + MatterEngine.gone(far, (int) smoke, wanted)) / slots), (float) (Math.max(beside.used - own, 0) / slots), (int) (beside.used + smoke), few);
+                late = Math.max(late, tight); if (i > 2 * LAG) full = Math.max(full, beside.used + smoke);
+            }
+            assertTrue(late <= 1.05 * alone.most, need + " after " + before + ": cells " + late + " times coarser, alone " + alone.most); assertTrue(full < .97 * slots, need + " after " + before + ": " + full + " bricks taken");
+        }
+    }
+
+    /** Beside an old cloud that can give no more: in its first seconds a strike asks for far more than there is, then for less. Its cells are no coarser than the slots left to it ask for, and come back with it: they stayed as they were at their worst. */
+    @Test
+    void cellsFollowWhatTheOldCloudLeaves() {
+        int slots = 448, old = 237, last = 28; ArrayDeque<Double> told = new ArrayDeque<>(); float tight = 1; double used = 60;
+        for (int i = 0; i < 180; i++) {
+            double need = i < 60 ? 2200 : 900, own = need / Math.pow(tight, 2), room = slots - old - last; boolean refused = own > room; double wanted = Math.min(own, room);
+            told.add(wanted); double due = told.size() > LAG ? told.remove() : used; used = wanted > used ? wanted : Math.max(Math.min(used, due), wanted);
+            double free = (slots - old - used) / slots + MatterEngine.TAKES; if (refused) free = Math.min(free, MatterEngine.DENIED);
+            tight = MatterEngine.tight(tight, (float) free, (float) ((used - wanted) / slots), (int) (used + old), 102);
+            if (i > 160) assertTrue(tight < 1.05 * Math.sqrt(900 / room), i + ": " + tight + ", enough " + Math.sqrt(900 / room));
         }
     }
 

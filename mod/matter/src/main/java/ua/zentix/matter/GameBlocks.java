@@ -118,23 +118,28 @@ final class GameBlocks implements WorldBlocks {
     void roofed() { roofed = true; }
     /** Ground of the last event. */
     private int stood;
+    /** The lowest that any stood on since the air was clean: where bricks are there is no rock later. */
+    private int floor = Integer.MAX_VALUE;
+    /** So far round an event the land is looked at for that, m: one on a tower's roof stands high over it. */
+    private static final int[] ROUND = {32, 96};
 
     /** Bricks are made for an event to come over ground of that height. */
-    @Override public void expects(double ground) { if (!Double.isNaN(ground)) stood = (int) Math.round(ground); }
+    @Override public void expects(double ground) { if (!Double.isNaN(ground)) floor = Math.min(floor, stood = (int) Math.round(ground)); }
 
     /** In a world with a ceiling {@link #height} is a floor, the one by the last event, and tells nothing of a roof. */
     @Override public double @Nullable [] covered(double x, double y, double z, int walls) { return level.dimensionType().hasCeiling() ? null : WorldBlocks.super.covered(x, y, z, walls); }
 
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
     @Override public void stands(double x, double y, double z, double ground) {
-        frame++; expects(ground);
+        frame++; expects(ground); int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ;
+        for (int r : ROUND) for (int i = 0; i < 9; i++) floor = Math.min(floor, top(bx + (i % 3 - 1) * r, bz + (i / 3 - 1) * r));
         double[] under = covered(x, y, z, walls(x, y, z)); if (under != null) { x = under[0]; z = under[2]; }       // what came in by a hole in the roof stands under it all the same
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
         if (over > 2) { roofed = true; if (roofs.size() < 256) roofs.add(new double[] {x, z}); } deep |= over > DUG / 2;
     }
 
     /** The air is clean: what stood is forgotten. */
-    @Override public void clean() { roofed = deep = false; roofs.clear(); ways.clear(); java.util.Arrays.fill(held, null); }
+    @Override public void clean() { roofed = deep = false; floor = Integer.MAX_VALUE; roofs.clear(); ways.clear(); java.util.Arrays.fill(held, null); }
 
     /** The first surface; in a world with a ceiling the floor nearest to the event's height. */
     private int ground(int x, int z) {
@@ -197,15 +202,25 @@ final class GameBlocks implements WorldBlocks {
      */
     static boolean under(int high, float top) { return top - DUG >= high; }
 
+    /**
+     * The same for bricks kilometres wide, whose columns are not looked at: it is rock where it ends deep under both the lowest {@code floor} an event stood on and {@code lowland}, the height of the world's
+     * horizon. A great cloud had a layer of such, a tenth of all its bricks. A finer brick up to {@code high} is rock with the wide one it lies in,
+     * whatever its columns say: far land is known only roughly, and one that wanted a parent there had none, so no strike beside it got a cell finer than 16 m.
+     */
+    static boolean buried(int high, int bottom, int floor, int lowland) { int wide = (int) (MatterGrid.UP[GasBricks.LEVELS] * 16), all = Math.ceilDiv(high, wide) * wide; return high <= bottom || under(all, Math.min(floor, lowland)); }
+
     /** Cells so wide are not read block by block: the surface says enough of them. */
     private static boolean broad(int l) { return l >= GasBricks.LEVELS; }
 
     /** All of the brick and its apron lies over the highest block there can be: no need to look at thousands of columns. */
     private boolean over(int l, int by) { return (by * 16 - 1) * MatterGrid.UP[l] >= level.getMaxBuildHeight() + 1; }
 
+    /** The game's horizon; a flat world has none: its ground is the same everywhere. */
+    private int lowland() { double h = level.getLevelData().getHorizonHeight(level); return h <= level.getMinBuildHeight() ? Integer.MAX_VALUE : (int) h; }
+
     @Override
     public boolean solid(int l, int bx, int by, int bz) {
-        if (broad(l)) return (by + 1) * MatterGrid.UP[l] * 16 <= level.getMinBuildHeight();
+        if (broad(l) || !deep) { boolean rock = buried((int) ((by + 1) * MatterGrid.UP[l] * 16), level.getMinBuildHeight(), deep ? Integer.MIN_VALUE + DUG : floor, lowland()); if (rock || broad(l)) return rock; }
         int s = (int) (MatterGrid.ACROSS[l] * 16), high = (int) ((by + 1) * MatterGrid.UP[l] * 16), step = Math.max(1, s / 8), x0 = bx * s + originX, z0 = bz * s + originZ;
         if (high <= level.getMinBuildHeight()) return true;
         int n = (s + step - 1) / step; Lowest c = lowest.get(l).computeIfAbsent(ChunkPos.asLong(bx, bz), k -> new Lowest());

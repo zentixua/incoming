@@ -42,11 +42,13 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
     private static final double CELLS = Double.parseDouble(System.getProperty("matter.cells", "0"));
 
     private final Surroundings around;
+    /** What gives way has taken the larger cells on itself. */
+    void hand() { if (CELLS <= 0) coarser = 1; }
 
     MatterCost(Surroundings around) { this.around = around; GL15.glGenQueries(queries); }
 
     /** The angle of a cell in force. */
-    float angle() { return (float) (around.settings().angle() * (!around.live() && watch.state() == GpuWatch.State.WATCHING ? 1 : coarser)); }
+    float angle() { return (float) (around.settings().angle() * (!around.live() && watch.state() == GpuWatch.State.WATCHING && CELLS <= 0 ? 1 : coarser)); }
 
     /** {@code own}: the player's view, which ends a frame; a camera feed's time belongs to the frame it is drawn for. */
     void begin(boolean own) { read(); begun = !waiting[next]; if (begun) { this.own[next] = own; length[next] = 0; if (own) { long now = System.nanoTime(); length[next] = Math.min((now - lastOwn) / 1e6, PAUSE); lastOwn = now; } parted[next] = false; busy[next] = System.nanoTime(); GL33.glQueryCounter(queries[3 * next], GL33.GL_TIMESTAMP); } }
