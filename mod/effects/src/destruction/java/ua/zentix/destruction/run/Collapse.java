@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
 import ua.zentix.destruction.law.Stuff;
@@ -176,6 +177,10 @@ public final class Collapse {
     public Stuff at(int x, int y, int z) {
         int k = now.get(x, y, z);
         return k == Changed.NONE ? before.at(x, y, z) : k == EMPTY ? Stuff.AIR : stuff[k];
+    }
+
+    private boolean solid(int x, int y, int z) {
+        return at(x, y, z).solid();
     }
 
     private boolean full(float x, float y, float z) {
@@ -915,21 +920,20 @@ public final class Collapse {
         }
         Arrays.sort(order, (i, j) -> Float.compare(c[i].y, c[j].y));
         for (int k : order) {
-            int b = p.block[k], x = floor(c[k].x) + x0, z = floor(c[k].z) + z0, y = floor(c[k].y + .25f) + y0;
-            // a thing with something inside went as an item when it left
-            if (at(x, y, z) == Stuff.UNKNOWN || stuff[b].rubble() == 0) {
+            int b = p.block[k], x = floor(c[k].x) + x0, z = floor(c[k].z) + z0, y = Column.up(this::at, this::solid, x, floor(c[k].y + .25f) + y0, z);
+            // no place for it is known; a thing with something inside went as an item when it left
+            if (y == Column.NOWHERE || stuff[b].rubble() == 0) {
                 crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
                 continue;
             }
-            while (at(x, y, z).solid()) y++;
-            y = lowest(x, y, z);
+            y = Column.down(this::solid, x, y, z);
             // a heap runs down where it is steeper than its own slope
             for (int s = 0; s < 8; s++) {
                 int best = y - 1, bx = 0, bz = 0, off = rnd.nextInt(4);
                 for (int i = 0; i < 4; i++) {
                     int q = i + off & 3, nx = x + (q == 0 ? 1 : q == 1 ? -1 : 0), nz = z + (q == 2 ? 1 : q == 3 ? -1 : 0);
                     if (at(nx, y, nz).solid()) continue;
-                    int ny = lowest(nx, y, nz);
+                    int ny = Column.down(this::solid, nx, y, nz);
                     // a heap leans on a fence, it does not run into it
                     if (ny < best && at(nx, ny, nz).hold().weight() <= 0) {
                         best = ny;
@@ -971,11 +975,6 @@ public final class Collapse {
         return false;
     }
 
-    private int lowest(int x, int y, int z) {
-        for (int k = 0; k < 256 && !at(x, y - 1, z).solid(); k++) y--;
-        return y;
-    }
-
     /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
     public void finish() {
         if (open > 0 || due || asks) {
@@ -986,9 +985,10 @@ public final class Collapse {
         }
         for (Piece p : new ArrayList<>(pieces)) {
             settle(p);
+            // out of the list with its body: whoever ends this halfway frees what is still in it
+            pieces.removeFirst();
             drop(p);
         }
-        pieces.clear();
         if (frame == null || frame.quiet()) return;
         Fall f = Fall.finish(this::at, frame);
         for (int[] c : f.fell) {
@@ -996,13 +996,15 @@ public final class Collapse {
             ends.put(key(c[0], c[1], c[2]), k);
         }
         for (int[] c : f.lies) {
-            int k = ends.get(key(c[3], c[4], c[5]));
+            int k = ends.remove(key(c[3], c[4], c[5]));
             now.put(c[0], c[1], c[2], k);
             liesX[k] = c[0];
             liesY[k] = c[1];
             liesZ[k] = c[2];
             rests.add(new Rest(k, c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf()));
         }
+        // what lies nowhere went to bits
+        for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
     }
 
     private final Long2IntOpenHashMap ends = new Long2IntOpenHashMap();
