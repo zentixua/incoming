@@ -49,6 +49,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -500,6 +501,7 @@ public final class WaveFalls {
             LOST.clear();
             return;
         }
+        warm();
         tell();
         for (S2C.RuinAhead p; (p = GOT.poll()) != null; ) TODO.add(Due.of(p));
         UNDONE.long2LongEntrySet().removeIf(square -> {
@@ -560,6 +562,27 @@ public final class WaveFalls {
             for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, came standing after the blow {} chunks and {} blocks, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
         }
     }
+
+    /** All that depends on no strike is made before the first one, a little a frame. Without Sodium no ruins come ahead, and there are never any pieces. */
+    private static void warm() {
+        if (!ON || !SODIUM) return;
+        Sweep.warm();
+        if (rehearsed) return;
+        rehearsed = true;
+        // the frame of the first burst ran this code for the first time, many times as slow as the second
+        CUTTER.execute(() -> {
+            for (int i = 0; i < 60; i++) law(new Detonation(-1, new Vec3(0, 65, 0), 64, 15, true, 0, 0, 0, 1, i, 1, false, 1));
+        });
+        // and Java links a call as it is first made, some ms for this one: for a wave that is over it does nothing
+        var of = new S2C.RuinAhead.Of(-1, Vec3.ZERO, 0, 0);
+        Event over = new Event(of);
+        over.over = true;
+        cut(new Due(new S2C.RuinAhead(of, 0, false, world.dimension().location(), 0, 0, new byte[0], S2C.RuinAhead.Coming.NONE), 0, 0), over, 0, null, null, new Ruins(new int[0], new LevelChunkSection[0], new BitSet[0], new Object[0]), 0, false, List.of());
+    }
+
+    private static boolean rehearsed;
+
+    private static final boolean SODIUM = ModList.get().isLoaded("sodium");
 
     /** Room on the card is won back, twice a second: from what fell, what others took the place of, and what the player left behind; only the far picture shows that, and its pieces come anew. */
     private static void reclaim(Event e, float partial) {
@@ -972,27 +995,31 @@ public final class WaveFalls {
             boolean rim = e.d == null && rim(level, p.x(), p.z()) && VoxyCells.engine(level) != null;
             if (rim) e.rim++;
             List<Land> down = down(e, p.x(), p.z(), burst, at -> land(level, at));
-            // Voxy draws it till then
-            boolean lod = rim || labFar;
-            CUTTER.execute(() -> due.until(() -> {
-                if (of.over) return;
-                try {
-                    LevelChunkSection[] ruins = new LevelChunkSection[changed.length];
-                    for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
-                    Cut cut = shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
-                        if (c == null) return null;
-                        c.far = lod;
-                        Cells cells = c.at(g.look());
-                        cells.far = lod;
-                        cells.flat = g.flat();
-                        return Cut.of(cells, burst, 1 << g.grain());
-                    });
-                    of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, rim ? deflate(p.sections()) : null, new Ruins(changed, ruins, gone, colours), down));
-                } catch (RuntimeException ex) {
-                    Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
-                }
-            }));
+            cut(due, of, print, then, c, new Ruins(changed, new LevelChunkSection[changed.length], gone, colours), away, rim, down);
         }
+    }
+
+    /** A chunk the client holds, for the cutting thread. {@code c}: null, nothing falls; {@code to}: without its sections yet; {@code rim}: Voxy draws it till then. */
+    private static void cut(Due due, Event of, int print, LevelChunk then, @Nullable Cells c, Ruins to, double away, boolean rim, List<Land> down) {
+        S2C.RuinAhead p = due.p;
+        boolean lod = rim || labFar;
+        CUTTER.execute(() -> due.until(() -> {
+            if (of.over) return;
+            try {
+                for (int i = 0; i < to.changed.length; i++) if (to.changed[i] != 0) to.sections[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
+                Cut cut = shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
+                    if (c == null) return null;
+                    c.far = lod;
+                    Cells cells = c.at(g.look());
+                    cells.far = lod;
+                    cells.flat = g.flat();
+                    return Cut.of(cells, p.of().burst(), 1 << g.grain());
+                });
+                of.cut(new Part(p.strike(), p.x(), p.z(), print, cut, rim ? deflate(p.sections()) : null, to, down));
+            } catch (RuntimeException ex) {
+                Incoming.LOG.warn("Wave falls: chunk {} {} goes without pieces", p.x(), p.z(), ex);
+            }
+        }));
     }
 
     /** The game does not build a chunk before all round it are here: until then Voxy draws it, and told only when it changes it would show the house for a second more. */
@@ -1225,7 +1252,10 @@ public final class WaveFalls {
         // a pack's shadow map comes by here too, with the sun for an eye: by its pixels a house would be cut into cubes of sixteen blocks
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || ShaderPack.shadows()) return;
         drawn = false;
-        if (EVENTS.isEmpty() && lab == null) return;
+        if (EVENTS.isEmpty() && lab == null) {
+            if (ON && SODIUM) Sweep.rehearse(e.getCamera().getPosition(), e.getModelViewMatrix(), e.getProjectionMatrix(), false);
+            return;
+        }
         pixels = e.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight() / 2;
         if (lab != null && labClock != null) {
             double now = labClock.getAsDouble();
@@ -1248,6 +1278,7 @@ public final class WaveFalls {
 
     /** For the shadow map of a shader pack. */
     public static void shadows(Matrix4f pose, Vec3 eye) {
+        if (EVENTS.isEmpty() && ON && SODIUM) Sweep.rehearse(eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()), true);
         for (Event v : EVENTS.values()) {
             double now = now(v);
             if (!Double.isNaN(now) && v.sweep != null) v.sweep.shadows(now, eye, pose, new Matrix4f(RenderSystem.getProjectionMatrix()));

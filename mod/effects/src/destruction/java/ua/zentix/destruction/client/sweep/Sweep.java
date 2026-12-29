@@ -13,9 +13,13 @@ import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
@@ -58,6 +62,8 @@ public final class Sweep {
     private static final int CALL = 65_535;
     /** The height map: a square of so many cells, blocks near the middle; below it in the same picture as many cells of {@code FAR} blocks, for what lies farther. */
     private static final int MAP = 2048, FAR = 8;
+    /** The height where none is known. */
+    private static final float NONE = -6e4f;
     /** Pieces farther than this from the eye cast none, blocks. */
     private static final double SHADOWS = 128;
     /** The last piece is gone so long after the front, s. */
@@ -150,11 +156,12 @@ public final class Sweep {
     public static final Share SHARE = room();
     /** One for all waves, so that what one has done with is there for the next: with stores of its own each a second burst would take the card's memory anew. */
     private static Store faceStore, pieceStore, slabStore, boxStore, poseStore;
-    private final int lawStore, groupStore, sizeStore, ground;
+    private final Own own = Own.take();
+    private final int lawStore = own.law, groupStore = own.group, sizeStore = own.size, ground = own.ground;
     private final Hides hides = new Hides();
     private boolean freed;
-    /** What a frame is drawn with, one for all waves: they are drawn one after another. */
-    private static int users, cornerStore, drawStore, array, indices, words, pieceProgram, faceProgram, hideProgram;
+    /** What a frame is drawn with, one for all waves: they are drawn one after another. Nought: not made yet ({@link #make}); {@code indexed}: faces the list of indices is written for. */
+    private static int cornerStore, drawStore, array, indices, indexed, words, pieceProgram, faceProgram, hideProgram;
     private static boolean pack, broken;
     /** Draws the pieces as Sodium does the world; null: it could not be read, and the game's own does. */
     private static @Nullable ShaderInstance program;
@@ -206,6 +213,10 @@ public final class Sweep {
             GL15C.glBindBuffer(GL31C.GL_COPY_WRITE_BUFFER, 0);
         }
 
+        boolean grown() {
+            return room > most / 16;
+        }
+
         void hold(int count) {
             if (count <= room) return;
             int now = store((long) Math.min(most, Math.max(count, room * 2)) * each, use);
@@ -228,32 +239,71 @@ public final class Sweep {
     /** Only where {@link #able}. {@code origin}: near the middle of what will be broken. */
     public Sweep(BlockPos origin) {
         this.origin = origin;
-        if (users++ == 0) {
-            faceStore = new Store(FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
-            pieceStore = new Store(PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW);
-            slabStore = new Store(SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW);
-            boxStore = new Store(BOXES, 32, GL15C.GL_STATIC_DRAW);
-            poseStore = new Store(PIECES, 48, GL15C.GL_DYNAMIC_COPY);
-        }
+        stores();
         SWEEPS.add(this);
-        lawStore = store(Law.STEPS * 16L, GL15C.GL_STATIC_DRAW);
-        groupStore = store(8, GL15C.GL_STREAM_DRAW);
-        sizeStore = store(257 * 4, GL15C.GL_DYNAMIC_COPY);
-        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[257]);
-        int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
-        ground = GL11C.glGenTextures();
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, ground);
-        GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R16F, MAP, MAP * 2);
-        GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
-        GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
-        FloatBuffer none = MemoryUtil.memAllocFloat(MAP * MAP);
-        for (int i = 0; i < MAP * MAP; i++) none.put(i, -6e4f);
-        unpack();
-        for (int half = 0; half < 2; half++) GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, half * MAP, MAP, MAP, GL11C.GL_RED, GL11C.GL_FLOAT, none);
-        MemoryUtil.memFree(none);
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
-        // a driver may take seconds over a program it sees for the first time: now, not at the blow
-        ready();
+    }
+
+    private static boolean stores() {
+        if (faceStore != null) return false;
+        faceStore = new Store(FACES, Cut.FACE * 4, GL15C.GL_STATIC_DRAW);
+        pieceStore = new Store(PIECES, Cut.PIECE * 4, GL15C.GL_STATIC_DRAW);
+        slabStore = new Store(SLABS, Cut.SLAB * 4, GL15C.GL_STATIC_DRAW);
+        boxStore = new Store(BOXES, 32, GL15C.GL_STATIC_DRAW);
+        poseStore = new Store(PIECES, 48, GL15C.GL_DYNAMIC_COPY);
+        return true;
+    }
+
+    /** What a wave has for itself: its law, the groups and sizes of a frame, the heights things come to rest on. One set waits for the next wave. */
+    private record Own(int law, int group, int size, int ground) {
+        static @Nullable Own spare;
+        /** Another wave's numbers are still in it. */
+        static boolean used;
+
+        static Own make() {
+            int was = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), map = GL11C.glGenTextures();
+            GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, map);
+            GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, GL30C.GL_R16F, MAP, MAP * 2);
+            GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_NEAREST);
+            GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_NEAREST);
+            GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, was);
+            return new Own(store(Law.STEPS * 16L, GL15C.GL_STATIC_DRAW), store(8, GL15C.GL_STREAM_DRAW), store(257 * 4, GL15C.GL_DYNAMIC_COPY), map);
+        }
+
+        static Own take() {
+            Own o = spare == null ? make() : spare;
+            if (spare == null || used) o.bare();
+            spare = null;
+            return o;
+        }
+
+        /** Nothing is counted and no height is known. The card does it: written from here the heights were sixteen million numbers in the frame of the blow. */
+        void bare() {
+            GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, size);
+            GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[257]);
+            int was = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), to = GL30C.glGenFramebuffers();
+            boolean cut = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST);
+            int[] mask = new int[4];
+            GL11C.glGetIntegerv(GL11C.GL_COLOR_WRITEMASK, mask);
+            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, to);
+            GL30C.glFramebufferTexture2D(GL30C.GL_DRAW_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, ground, 0);
+            GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
+            GL11C.glColorMask(true, true, true, true);
+            GL30C.glClearBufferfv(GL11C.GL_COLOR, 0, new float[] {NONE, 0, 0, 0});
+            GL11C.glColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0);
+            if (cut) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
+            GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, was);
+            GL30C.glDeleteFramebuffers(to);
+        }
+
+        void back() {
+            if (spare == null) {
+                spare = this;
+                used = true;
+                return;
+            }
+            for (int b : new int[] {law, group, size}) GL15C.glDeleteBuffers(b);
+            GL11C.glDeleteTextures(ground);
+        }
     }
 
     private static void unpack() {
@@ -329,7 +379,7 @@ public final class Sweep {
 
     /** For the lab: holes are left in all stores, and all is moved together over them. */
     public static void shake() {
-        if (users == 0) return;
+        if (SWEEPS.isEmpty()) return;
         for (Sweep s : SWEEPS) for (int i = 0; i < s.batches.size(); i += 3) s.batches.get(i).gone = true;
         for (Sweep s : SWEEPS) s.reclaim(Double.NEGATIVE_INFINITY);
         for (int i = 0; i < 3; i++) pack(i);
@@ -377,7 +427,7 @@ public final class Sweep {
     /** Heights on which things come to rest, {@code nx} by {@code nz} cells of {@code size} blocks. */
     private void ground(int x, int z, int nx, int nz, int size, float[] h) {
         int w = nx * size, d = nz * size;
-        put(x - origin.getX() + MAP / 2, z - origin.getZ() + MAP / 2, 0, w, d, (i, j) -> Math.max(-6e4f, h[j / size * nx + i / size]));
+        put(x - origin.getX() + MAP / 2, z - origin.getZ() + MAP / 2, 0, w, d, (i, j) -> Math.max(NONE, h[j / size * nx + i / size]));
         put(far(x, origin.getX()), far(z, origin.getZ()), MAP, w / FAR, d / FAR, (i, j) -> {
             // a slope: the middle of what is known, else half of what comes down on it would stand above it
             float sum = 0;
@@ -388,7 +438,7 @@ public final class Sweep {
                 sum += at;
                 known++;
             }
-            return known == 0 ? -6e4f : sum / known;
+            return known == 0 ? NONE : sum / known;
         });
     }
 
@@ -434,45 +484,132 @@ public final class Sweep {
         return id;
     }
 
-    /** What the pieces are drawn with depends on whether a pack draws the world. */
+    /** What the pieces are drawn with depends on whether a pack draws the world. All of it is there after this; as a rule it was before ({@link #warm}). */
     private boolean ready() {
-        boolean now = ShaderPack.on();
         if (broken) return false;
-        if (array != 0 && now == pack && !anew) return true;
+        fit(anew);
         anew = false;
-        if (array != 0) freeDraw();
+        while (make());
+        return !broken;
+    }
+
+    /** What was made for another way of drawing the world goes. */
+    private static void fit(boolean anew) {
+        boolean now = ShaderPack.on();
+        if (now == pack && !anew) return;
+        freeDraw();
         pack = now;
-        places.clear();
-        VertexFormat format = DefaultVertexFormat.BLOCK;
+    }
+
+    /** Quads whose indices are written at once. */
+    private static final int INDEXED = 20_000;
+
+    /** The next of the things that depend on no wave, each about as much as a frame may bear; false: there is nothing more to make, or it will not go. */
+    private static boolean make() {
+        if (broken) return false;
         try {
-            pieceProgram = program("piece");
-            faceProgram = program("face");
-            hideProgram = program("hide");
-            if (pack) format = (VertexFormat) Class.forName("net.irisshaders.iris.vertices.IrisVertexFormats").getField("TERRAIN").get(null);
-            words = format.getVertexSize() / 4;
-            // face.csh writes corners of this many
-            if (words != (pack ? 13 : 8)) throw new IllegalStateException("a corner has " + words + " words");
+            if (stores()) return true;
+            if (pieceProgram == 0) pieceProgram = program("piece");
+            else if (faceProgram == 0) faceProgram = program("face");
+            else if (hideProgram == 0) hideProgram = program("hide");
+            else if (counter == 0) countProgram();
+            else if (indices == 0) indices = store((DRAWN + SHEER) * 24L, GL15C.GL_STATIC_DRAW);
+            else if (indexed < DRAWN + SHEER) {
+                int n = Math.min(INDEXED, DRAWN + SHEER - indexed);
+                IntBuffer i = MemoryUtil.memAllocInt(n * 6);
+                for (int q = indexed; q < indexed + n; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
+                GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, indices);
+                GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, indexed * 24L, i.flip());
+                MemoryUtil.memFree(i);
+                indexed += n;
+            } else if (array == 0) array();
+            else return false;
+            return true;
         } catch (IllegalStateException | ReflectiveOperationException | LinkageError e) {
             // a driver that will not take them, another Iris: things break without pieces, the game goes on
             broken = true;
             Base.LOG.error("Pieces before the wave are off", e);
             return false;
         }
+    }
+
+    private static void array() throws ReflectiveOperationException {
+        VertexFormat format = pack ? (VertexFormat) Class.forName("net.irisshaders.iris.vertices.IrisVertexFormats").getField("TERRAIN").get(null) : DefaultVertexFormat.BLOCK;
+        words = format.getVertexSize() / 4;
+        // face.csh writes corners of this many
+        if (words != (pack ? 13 : 8)) throw new IllegalStateException("a corner has " + words + " words");
         cornerStore = store((long) (DRAWN + SHEER) * 4 * words * 4, GL15C.GL_DYNAMIC_COPY);
         drawStore = store(CALLS * 4, GL15C.GL_DYNAMIC_COPY);
         array = GL30C.glGenVertexArrays();
         GlStateManager._glBindVertexArray(array);
         GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, cornerStore);
         format.setupBufferState();
-        indices = GL15C.glGenBuffers();
         GlStateManager._glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, indices);
-        IntBuffer i = MemoryUtil.memAllocInt((DRAWN + SHEER) * 6);
-        for (int q = 0; q < DRAWN + SHEER; q++) i.put(q * 4).put(q * 4 + 1).put(q * 4 + 2).put(q * 4 + 2).put(q * 4 + 3).put(q * 4);
-        GL15C.glBufferData(GL15C.GL_ELEMENT_ARRAY_BUFFER, i.flip(), GL15C.GL_STATIC_DRAW);
-        MemoryUtil.memFree(i);
         GlStateManager._glBindVertexArray(0);
         BufferUploader.invalidate();
-        return true;
+    }
+
+    private static long warmed, longest;
+    private static int frames;
+    private static boolean told;
+
+    /**
+     * Once a frame with a world, before anything of it is drawn: one of the things every wave needs, so that the first one finds all of them; after a change of pack, or when a large wave has
+     * given back its room, what is wanted anew. A driver may take tens of milliseconds over a program it sees for the first time.
+     */
+    public static void warm() {
+        if (!able()) return;
+        long began = System.nanoTime();
+        if (SWEEPS.isEmpty()) fit(false);
+        // a wave that is there already and a pack that came after it: its next draw sees to that
+        else if (pack != ShaderPack.on()) return;
+        if (!make()) {
+            if (broken || Own.spare == null && !SWEEPS.isEmpty() || Own.spare != null && !Own.used) return;
+            if (Own.spare == null) Own.spare = Own.make();
+            Own.spare.bare();
+            Own.used = false;
+        }
+        long took = System.nanoTime() - began;
+        warmed += took;
+        longest = Math.max(longest, took);
+        frames++;
+    }
+
+    /** Card memory of what waits for a first wave, bytes. */
+    private static long waits() {
+        long all = (DRAWN + SHEER) * 4L * (words * 4L + 6) + MAP * MAP * 4L;
+        for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) all += (long) s.room * s.each;
+        return all;
+    }
+
+    /** The programs of the world the way of drawing was tried with, in the picture and in a pack's shadow map. */
+    private static final List<Set<ShaderInstance>> TRIED = List.of(Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /**
+     * No wave is there: a draw of nothing, once with each program of the world, for a driver finishes a program at its first draw and holds the frame for it. A pack changed or resources read
+     * anew bring others.
+     */
+    public static void rehearse(Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun) {
+        if (!able() || !SWEEPS.isEmpty() || Own.spare == null || array == 0 || pack != ShaderPack.on()) return;
+        ShaderInstance with = pack || program == null ? GameRenderer.getRendertypeCutoutMippedShader() : program;
+        if (with == null || !TRIED.get(sun ? 1 : 0).add(with)) return;
+        long began = System.nanoTime();
+        Sweep s = new Sweep(BlockPos.containing(eye));
+        s.burst(Law.of(eye, 3200, r -> new Law.At(r / 340, 0, 1, 0)));
+        // a box with nothing in it
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, boxStore.id);
+        GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[8]);
+        if (!sun) s.hides.rehearse(hideProgram, s.ground);
+        s.draw(0, eye, model, projection, sun, true);
+        s.close();
+        Own.used = false;
+        long took = System.nanoTime() - began;
+        warmed += took;
+        longest = Math.max(longest, took);
+        frames++;
+        if (told) return;
+        told = true;
+        Base.LOG.info(String.format(Locale.ROOT, "Pieces before a wave: ready, %d MB on the card, %.0f ms over %d frames, the longest %.1f", waits() >> 20, warmed / 1e6, frames, longest / 1e6));
     }
 
     private int at(int program, String name) {
@@ -481,15 +618,16 @@ public final class Sweep {
 
     /** {@code now}: seconds since the burst. */
     public void draw(double now, Vec3 eye, Matrix4f model, Matrix4f projection) {
-        draw(now, eye, model, projection, false);
+        draw(now, eye, model, projection, false, false);
     }
 
     /** What stands or flies near the eye, for a pack's shadow map: places are from the eye as in the picture itself. */
     public void shadows(double now, Vec3 eye, Matrix4f model, Matrix4f projection) {
-        draw(now, eye, model, projection, true);
+        draw(now, eye, model, projection, true, false);
     }
 
-    private void draw(double now, Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun) {
+    /** {@code nothing}: all is done as for a wave, with no piece ({@link #rehearse}). */
+    private void draw(double now, Vec3 eye, Matrix4f model, Matrix4f projection, boolean sun, boolean nothing) {
         if (freed || law == null) return;
         long began = System.nanoTime();
         List<Batch> seen = new ArrayList<>();
@@ -507,12 +645,12 @@ public final class Sweep {
             if (!out) seen.add(b);
         }
         active = seen.size();
-        if (seen.isEmpty()) {
+        if (seen.isEmpty() && !nothing) {
             took = System.nanoTime() - began;
             return;
         }
         if (!ready()) return;
-        if (!sun && !all) hides.make(hideProgram);
+        if (!sun && !all && !nothing) hides.make(hideProgram);
         // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
@@ -581,7 +719,7 @@ public final class Sweep {
         GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
         GL13C.glActiveTexture(unit);
         paint(model, projection, beyond);
-        if (!sun) hides.keep(whole, eye, projection);
+        if (!sun && !nothing) hides.keep(whole, eye, projection);
         took = System.nanoTime() - began;
     }
 
@@ -597,10 +735,12 @@ public final class Sweep {
         }
         if (ofFaces) looked = all;
         else moved = all;
-        IntBuffer groups = MemoryUtil.memAllocInt(Math.max(1, n) * 2);
+        // none seen: the first group of the empty box
+        IntBuffer groups = MemoryUtil.memCallocInt(Math.max(1, n) * 2);
         for (int i = 0; i < of.length; i++) for (int g = 0; g < of[i]; g++) groups.put(seen.get(i).index).put(g);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, groupStore);
-        GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, groups.flip(), GL15C.GL_STREAM_DRAW);
+        n = Math.max(1, n);
+        GL15C.glBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, groups.rewind(), GL15C.GL_STREAM_DRAW);
         MemoryUtil.memFree(groups);
         bind(14, groupStore);
         bind(15, boxStore.id);
@@ -773,30 +913,33 @@ public final class Sweep {
     }
 
     private static void freeDraw() {
-        for (int b : new int[] {cornerStore, drawStore, indices}) GL15C.glDeleteBuffers(b);
+        for (int b : new int[] {cornerStore, drawStore}) GL15C.glDeleteBuffers(b);
         GL30C.glDeleteVertexArrays(array);
-        GL20C.glDeleteProgram(pieceProgram);
-        GL20C.glDeleteProgram(faceProgram);
-        GL20C.glDeleteProgram(hideProgram);
-        array = drawStore = 0;
+        for (int p : new int[] {pieceProgram, faceProgram, hideProgram}) GL20C.glDeleteProgram(p);
+        cornerStore = drawStore = array = pieceProgram = faceProgram = hideProgram = 0;
+        places.clear();
     }
 
     public void free() {
         if (freed) return;
-        freed = true;
         Base.LOG.info("Sweep ended: {}; {}", this, SHARE);
+        close();
+    }
+
+    /** What the next wave needs as well stays; of the stores only their first size: one city can have made them 300 MB. */
+    private void close() {
+        freed = true;
         batches.forEach(Batch::leave);
         batches.clear();
         SWEEPS.remove(this);
-        if (--users == 0) {
-            if (array != 0) freeDraw();
-            for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) GL15C.glDeleteBuffers(s.id);
+        if (SWEEPS.isEmpty()) {
+            if (faceStore.grown() || pieceStore.grown() || slabStore.grown() || boxStore.grown()) {
+                for (Store s : new Store[] {faceStore, pieceStore, slabStore, boxStore, poseStore}) GL15C.glDeleteBuffers(s.id);
+                faceStore = null;
+            }
             SHARE.forget();
         }
         hides.free();
-        GL15C.glDeleteBuffers(lawStore);
-        GL15C.glDeleteBuffers(groupStore);
-        GL15C.glDeleteBuffers(sizeStore);
-        GL11C.glDeleteTextures(ground);
+        own.back();
     }
 }
