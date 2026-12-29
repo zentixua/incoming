@@ -827,6 +827,8 @@ public final class FarFlightView {
             } else {
                 model = 0;
             }
+            // an entity that comes now finds the tile there and leaves its body out from its first frame
+            if (!entity && !FxViews.secondary()) track.tiled(model >= 1);
             body(f.look.area(), d, view.pixel(), OUT);
             int c = f.look.color();
             float a = (float) (OUT[1] * vis * tr * (1 - model)), lit = view.ambient();

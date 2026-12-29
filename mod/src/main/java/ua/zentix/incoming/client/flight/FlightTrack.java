@@ -84,7 +84,7 @@ public final class FlightTrack implements Acoustics.Path {
     /** Entity the last sample was taken from; null: none, or a path without one (tests, SAM missiles). */
     @Nullable
     private StrikeProjectile entity;
-    /** The far view had a tile for the whole of the entity's body in the last frame of the player's own view: the entity leaves it out. */
+    /** The far view had a tile for the whole body in the last frame of the player's own view: an entity whose body is the far view's leaves it out. */
     private boolean tiled;
     /** Bomb is drilling. */
     private boolean drilling;

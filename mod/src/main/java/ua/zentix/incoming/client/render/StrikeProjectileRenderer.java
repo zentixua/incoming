@@ -17,6 +17,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
 import ua.zentix.scene.view.FxViews;
+import ua.zentix.scene.view.ShaderPack;
 import ua.zentix.incoming.client.fx.Exhaust;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -52,7 +53,10 @@ public class StrikeProjectileRenderer<T extends StrikeProjectile> extends Entity
         state.coarse = FarModels.coarse(airframe.far().size(), entityRenderDispatcher.camera, state);
         // near the edge of the loaded world the far view has it, as long as it has a tile for it (FarView.bodyShare)
         FlightTrack track = FlightTracks.get(entity.getUUID());
-        if (!own || track == null || !track.tiled()) airframe.model().render(state, pose, parts.into(buffers, packedLight));
+        Vec3 eye = entityRenderDispatcher.camera.getPosition();
+        boolean far = own && track != null && track.tiled() && FarView.bodyShare(state.x - eye.x, state.y - eye.y, state.z - eye.z, airframe.far().size(),
+                Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0, ShaderPack.on()) >= 1;
+        if (!far) airframe.model().render(state, pose, parts.into(buffers, packedLight));
         Exhaust.Plume plume = Exhaust.plume(entity, partialTick);
         if (plume != null) {
             // From 0.8 render distance the same plume's distant light replaces the jet (FarFlightView): by the edge, where
