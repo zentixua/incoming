@@ -35,7 +35,8 @@ every frame.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
 - A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. Hence `Rooms`: what is born under a roof
   (`MatterBlocks.covered`) keeps cells that hold its walls (hardly any of the room's air shares a cell with the sky's or another room's; 1 to 4 m) for as long as it holds matter, however short the bricks are
-  (`MatterEngine.held`): 8 to 16 fine bricks a room and their parents, 12 rooms at most, the nearest to the eye. A room past that, or one whose bricks are refused, leaks as its cells do.
+  (`MatterEngine.held`): 8 to 16 fine bricks a room and their parents, at most 12 rooms and a fifth of the bricks, the nearest to the eye first; over 200 m off for a minute. A room past that, one whose bricks are refused, and any in a world with a ceiling (its `height` is the floor) leaks as its cells do. Smoke shut in
+  does not thin away: a room near the eye keeps its bricks.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
 - The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
   of its parent. Without it an empty room shows the street's smoke on its walls while `held` answers 0: look at frames from inside, not only

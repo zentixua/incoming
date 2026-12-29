@@ -98,17 +98,37 @@ class RoomsTest {
     @Test
     void aRoomIsKeptWhileItHoldsMatter() {
         Rooms rooms = new Rooms(); MatterBlocks b = house(0, 1, false); for (int i = 0; i < 5; i++) rooms.add(b, 3.5, .5, 3.5, 0, false);
-        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0).size()); assertEquals(1, rooms.now(b, r -> true, 100, 0, 0, 0).size());
-        assertEquals(1, rooms.now(b, r -> false, 102, 0, 0, 0).size()); assertEquals(0, rooms.now(b, r -> false, 104, 0, 0, 0).size());
+        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, 100, 0, 0, 0, 1024).size());
+        assertEquals(1, rooms.now(b, r -> false, 102, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> false, 112, 0, 0, 0, 1024).size());
         MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 20), y, z)); for (int i = 0; i < 20; i++) rooms.add(street, 20 * i + 3.5, .5, 3.5, 0, false);
-        List<Rooms.Room> kept = rooms.now(street, r -> true, 1, 0, 0, 0); assertEquals(Rooms.MOST, kept.size()); assertTrue(kept.stream().allMatch(r -> r.x0() < 20 * Rooms.MOST));
+        List<Rooms.Room> kept = rooms.now(street, r -> true, 1, 0, 0, 0, 1024); assertEquals(Rooms.MOST, kept.size()); assertTrue(kept.stream().allMatch(r -> r.x0() < 20 * Rooms.MOST));
     }
 
     /** The blast that breaks the roof ends the room: its smoke is in the open from then on. */
     @Test
     void aRoomWithoutARoofIsNone() {
         boolean[] gone = {false}; MatterBlocks whole = house(0, 1, false), b = blocks(0, (x, y, z) -> whole.full(x, y, z) && !(gone[0] && y >= 0)); Rooms rooms = new Rooms();
-        rooms.add(b, 3.5, .5, 3.5, 0, false); assertEquals(1, rooms.now(b, r -> true, .1, 0, 0, 0).size()); gone[0] = true;
-        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0).size()); assertEquals(0, rooms.now(b, r -> true, 6, 0, 0, 0).size());
+        rooms.add(b, 3.5, .5, 3.5, 0, false); assertEquals(1, rooms.now(b, r -> true, .1, 0, 0, 0, 1024).size()); gone[0] = true;
+        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 6, 0, 0, 0, 1024).size());
+    }
+
+    /** The blast opens the roof right over itself: the rest of the cave holds its smoke still. */
+    @Test
+    void aHoleOverTheBurstDoesNotEndTheRoom() {
+        boolean[] gone = {false}; MatterBlocks shut = cave(15, 12, 4, 0), hole = cave(15, 12, 4, 3), b = blocks(0, (x, y, z) -> (gone[0] ? hole : shut).full(x, y, z));
+        for (boolean told : new boolean[]{true, false}) {
+            Rooms rooms = new Rooms(); gone[0] = false; rooms.add(b, .5, -11.5, .5, 0, false); gone[0] = true;
+            if (told) { double[] at = b.covered(.5, -11.5, .5, b.walls(.5, -11.5, .5)); rooms.add(b, at[0], at[1], at[2], 1, true); }
+            assertEquals(1, rooms.now(b, r -> true, told ? 1 : 6, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, 20, 0, 0, 0, 1024).size());
+        }
+    }
+
+    /** Smoke that is shut in never thins away: far from the eye its room does not hold bricks for ever, and all rooms together leave most of them to the rest. */
+    @Test
+    void roomsLeaveBricksToTheRest() {
+        MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false);
+        assertEquals(1, rooms.now(b, r -> true, 500, 100, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 501, 300, 0, 0, 1024).size());
+        MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 40), y, z)); for (int i = 0; i < 12; i++) rooms.add(street, 40 * i + 3.5, .5, 3.5, 0, false);
+        List<Rooms.Room> few = rooms.now(street, r -> true, 1, 0, 0, 0, 64); assertTrue(!few.isEmpty() && few.stream().mapToInt(Rooms.Room::bricks).sum() <= 64 * Rooms.SHARE, few.size() + " rooms");
     }
 }

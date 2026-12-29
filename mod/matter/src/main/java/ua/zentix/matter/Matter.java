@@ -734,17 +734,20 @@ public final class Matter {
 
     private final Rooms rooms = new Rooms();
 
-    /**
-     * The rooms events give their matter in keep cells their walls hold. A burst's are looked at again once it has broken what it breaks. A raid's hundreds take turns.
-     */
+    /** Looks for the room an event gives its matter in ({@link Rooms}); where no chunk is held yet there is nothing to look at. */
+    private void room(Event s, double age, double t) {
+        if (s.wide || s.vast || s.aside || s.source.emitters().isEmpty() || world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null) return;
+        boolean anew = s.roomed++ > 0; double[] under = covered(s, age, t); if (under != null) rooms.add(blocks, under[0], under[1], under[2], t, anew);
+    }
+
+    /** The rooms that hold matter keep cells their walls hold. A burst's are looked at again once it has broken what it breaks; a raid's hundreds take turns. */
     private void rooms(double t, double now, Vec3 eye) {
         long began = System.nanoTime();
         for (Event s : events) {
-            double age = s.age(t, now); if (age + STEP <= 0 || s.wide || s.vast || s.aside || s.source.emitters().isEmpty() || age > s.source.end() || s.roomed >= (s.sudden ? age < 1 ? 1 : 2 : 1)) continue;
-            boolean anew = s.roomed > 0; s.roomed++; double[] under = covered(s, age, t); if (under == null) continue;
-            rooms.add(blocks, under[0], under[1], under[2], t, anew); if (!EXACT && System.nanoTime() - began > SLICE / 2) break;
+            double age = s.age(t, now); if (Double.isNaN(s.given) || age > s.source.end() || s.roomed > (s.sudden && age >= 1 ? 1 : 0)) continue;
+            if (!EXACT && !past && System.nanoTime() - began > SLICE / 2) break; room(s, age, t);
         }
-        engine.rooms = rooms.now(blocks, engine::holds, t, eye.x - originX, eye.y, eye.z - originZ);
+        engine.rooms = rooms.now(blocks, engine::holds, t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); MatterCalls.mark("rooms");
     }
 
     /** It stands in a building. */
@@ -949,7 +952,7 @@ public final class Matter {
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
             // the wind of that moment: a joiner's past had its own
             Surroundings.Wind w = around.wind(level, Math.max(now - t, 0));
-            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now, step); rooms(t, now, eye); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
+            engine.vast = events.stream().anyMatch(s -> s.vast && s.age(t, now) + STEP > 0); whole(t, now, step); engine.thin = thin(events, t, now); skin(t, now); hot(t, now); engine.law.windX = (float) w.x(); engine.law.windZ = (float) w.z(); engine.law.stirred = (float) w.stirred();
             // of very many the engine may have no place for all: who had to wait goes first, and gives at once what it owes
             List<Event> all = events; if (waiting) { all = new ArrayList<>(events); all.sort(java.util.Comparator.comparingDouble(s -> Double.isNaN(s.given) ? Double.isNaN(s.due) ? 0 : s.due - s.age(t, now) : s.given - s.age(t, now))); }
             int places = engine.places(), fresh = 0; waiting = false; long first = 0;
@@ -960,7 +963,7 @@ public final class Matter {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
                     if (first == 0) first = System.nanoTime();
                     if (!EXACT && !past && fresh++ > 0 && System.nanoTime() - first > SLICE) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
-                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
+                    MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); s.given = past && !missed(s.source, s.burning != null, met) ? 0 : from(met); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands"); room(s, age, t); MatterCalls.mark("rooms");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
                     if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
@@ -986,7 +989,7 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
+            rooms(t, now, eye); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1);
             if (single) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }

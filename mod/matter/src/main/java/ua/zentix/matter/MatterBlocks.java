@@ -66,7 +66,7 @@ public interface MatterBlocks {
         return from;
     }
 
-    /** Ways of {@link #WAYS} that end at a wall where a charge under a roof stands in a cave, a hall or a tunnel, not under a bridge or an eave (est.). */
+    /** Ways of {@link #WAYS} that end at a wall where a charge under a roof stands in a cave, a hall or a tunnel, not under an eave or a narrow bridge (est.). */
     int UNDER = 9;
 
     /** So far round a burst its roof is looked for, m: it may have fallen in through a hole. */

@@ -55,7 +55,7 @@ float sight(int b0, vec3 x, vec3 to, float end) {
         float side = (o[a] + float(up_[a])) * h[a], wide = CELL[br[far].org.w][a];
         if (abs(side - round(side / wide) * wide) > .01) continue;
         vec3 at = (o + vec3(up_) + .5) * h, p = at / CELL[br[far].org.w] - vec3(br[far].org.xyz) * 16.;
-        while (any(greaterThan(abs(floor(p / 16.)), vec3(1)))) { far = br[far].par; if (far < 0) return 1.; p = at / CELL[br[far].org.w] - vec3(br[far].org.xyz) * 16.; }
+        while (any(greaterThan(abs(floor(p / 16.)), vec3(1)))) { far = br[far].par; if (far < 0) return unsure; p = at / CELL[br[far].org.w] - vec3(br[far].org.xyz) * 16.; }
         int b = far;
         if (!locate(b, p)) continue;
         ivec3 n = ivec3(floor(p));
