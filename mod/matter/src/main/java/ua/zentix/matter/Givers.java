@@ -24,9 +24,11 @@ final class Givers {
 
     /** A cloud is fresh so long after its event began, s ({@link Release#age}: a cloud that rises or drifts is a new giver every few seconds, and by its own beginning a minute's fire stayed fresh for two). */
     static final float FRESH = 60;
-    /** A fresh cloud counts by how much of the view it fills: it is near if its radius is so much of its distance (est.: a Shahed-136's strike within some 600 m, a burst of 15 kt within some 30 km). By a distance alone a great burst two
-     * kilometres off was not near: it stood in the cells an evening's smoke had left, and had no cap. */
-    private static final float SEEN = .03f;
+    /**
+     * A fresh cloud counts by how much of the view it will fill: it is near if the radius known of it is so much of its distance (est.). Grown it is some eight such radii high ({@link #HIGH}, {@link #GROWS}), so a sixth of a radian: the
+     * smallest strike's within 600 m, a burst of 15 kt within 50 km. By that distance for all alike a great burst two kilometres off was not near: it stood in the cells an evening's smoke had left, and had no cap.
+     */
+    private static final float SEEN = .02f;
     /** With a fresh cloud near, what is so many times farther off than it, and no nearer than so many m, gives way unless it is fresh too (est.). What a front lifted
      * gives way beside the eye as well: it lies over the whole land, and a strike in the dust of a burst had cells fifteen times wider than its own. */
     private static final float AFAR = 4, LEAST = 300;
