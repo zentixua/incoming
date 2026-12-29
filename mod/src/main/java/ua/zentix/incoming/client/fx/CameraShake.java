@@ -81,17 +81,21 @@ public final class CameraShake {
     static final double TREMOR_HZ_WEAK = 12.5, TREMOR_HZ_STRONG = 8.5;
 
     /**
-     * Phase impulse, Pa·s, from which a wave throws the body rather than rattles it, and at which it does so fully. No bomb reaches the first
-     * where a player lives through it (450 kg: 1000 Pa·s at 12 m); 15 kt has 4000 at 3 km, 100 kt 7000 at 5.5 km. Presentation.
+     * Phase impulse, Pa·s, from which a wave throws the body rather than rattles it, and at which it does so fully. The heaviest bomb of the
+     * game (2.4 t) has the first at 20 m; 15 kt has 3600 at 3 km, 100 kt 7000 at 5.5 km. Presentation.
      */
-    static final double HEAVY_LOW = 1000, HEAVY_HIGH = 7000;
+    static final double HEAVY_LOW = 2000, HEAVY_HIGH = 7000;
     /** A heavy wave's throw: frequency, Hz, and amplitude over an ordinary tremor's. Presentation. */
     static final double HEAVY_HZ = 3.8, HEAVY_WIDE = 1.5;
     /** The arm lags behind the thrown body by this many seconds, and the held item shows this share of the lag. Presentation. */
     static final double HELD_LAG_S = 0.06, HELD_SHARE = 0.5;
+    /** Shake setting of the gentle style, at which a nuclear front no longer jolts the view: the lean alone is left ({@link Tremor#spared}). */
+    static final double GENTLE = 0.15;
+    /** The cap on the sum of tremors opens for a heavy one over this time, s: no step where the sum is at it already. */
+    static final double CAP_OPENS_S = 0.06;
 
-    /** One impact tremor: from {@code from} (fractional ticks), strength 0..1, duration, s, frequency, Hz, {@link #heavy} share, pattern offset. */
-    private record Tremor(double from, double strength, double seconds, double hz, double heavy, double phase) {
+    /** One impact tremor: from {@code from} (fractional ticks), strength 0..1, duration, s, frequency, Hz, {@link #heavy} share, of a nuclear burst, pattern offset. */
+    private record Tremor(double from, double strength, double seconds, double hz, double heavy, boolean nuclear, double phase) {
         /** Fade 1..0 at {@code s} seconds: a heavy wave spends itself in its first swing. */
         double fade(double s) {
             return s < 0 || s >= seconds ? 0 : Math.pow(1 - s / seconds, 2 + heavy);
@@ -107,9 +111,14 @@ public final class CameraShake {
             return 1 + (HEAVY_WIDE - 1) * heavy;
         }
 
-        /** Whoever turns the shake down gets of a throw less than in proportion: its slow wide swing is what sickens. */
+        /** Widening of the cap this one brings, over 1, at {@code s} seconds. */
+        double opens(double s) {
+            return (wide() - 1) * fade(s) * Math.min(1, s / CAP_OPENS_S);
+        }
+
+        /** Whoever turns the shake down is spared a nuclear front's jolt more than in proportion, down to nothing in the gentle style. */
         double spared(double k) {
-            return Math.pow(Mth.clamp(k, 0, 1), heavy);
+            return nuclear ? Mth.clamp((k - GENTLE) / (1 - GENTLE), 0, 1) : 1;
         }
     }
     private static final double[] STILL = {0, 0};
@@ -188,10 +197,14 @@ public final class CameraShake {
      * {@code impulse}, Pa·s; {@code late} — ticks since arrival (0..1); {@code seed} — pattern. Presentation. Returns strength 0..1.
      */
     public static double tremor(double pPa, double impulse, double late, long seed) {
+        return tremor(pPa, impulse, late, false, seed);
+    }
+
+    private static double tremor(double pPa, double impulse, double late, boolean nuclear, long seed) {
         double strength = tremorStrength(pPa);
         if (!(strength > 1e-4)) return 0;
         double heavy = heavy(impulse), hz = Mth.lerp(heavy, TREMOR_HZ_WEAK + (TREMOR_HZ_STRONG - TREMOR_HZ_WEAK) * Math.sqrt(strength), HEAVY_HZ);
-        TREMORS.add(new Tremor(ticks - Mth.clamp(late, 0, 1), strength, tremorSeconds(impulse), hz, heavy, (seed & 0xFFFF) / 65536.0));
+        TREMORS.add(new Tremor(ticks - Mth.clamp(late, 0, 1), strength, tremorSeconds(impulse), hz, heavy, nuclear, (seed & 0xFFFF) / 65536.0));
         return strength;
     }
 
@@ -199,7 +212,7 @@ public final class CameraShake {
     public static double tremor(Detonation d, Vec3 body, double now) {
         double pa = 1000 * d.overpressureKpa(body);
         // impulse of a Friedlander phase, p·t₊/e: the phase of the model, not the one the map scale stretches
-        return tremor(pa, pa * d.positivePhaseSeconds(body) / Math.E, now - d.arrivalTicks(body.distanceTo(d.burst())), d.seed());
+        return tremor(pa, pa * d.positivePhaseSeconds(body) / Math.E, now - d.arrivalTicks(body.distanceTo(d.burst())), true, d.seed());
     }
 
     /**
@@ -211,16 +224,17 @@ public final class CameraShake {
         return tremorAt(t, 1);
     }
 
-    /** {@link #tremorAt(double)} before the shake setting {@code k} scales it: at a low one the heavy waves already give less ({@link Tremor#spared}). */
+    /** {@link #tremorAt(double)} before the shake setting {@code k} scales it: at a low one a nuclear front already gives less ({@link Tremor#spared}). */
     private static double[] tremorAt(double t, double k) {
-        double yaw = 0, pitch = 0, most = 1;
+        double yaw = 0, pitch = 0, opens = 0;
         for (Tremor r : TREMORS) {
             double s = (t - r.from) / 20;
             double[] one = r.at(s, k);
             yaw += one[0];
             pitch += one[1];
-            most = Math.max(most, 1 + (r.wide() - 1) * r.fade(s));
+            opens = Math.max(opens, r.opens(s));
         }
+        double most = 1 + opens;
         yaw = Mth.clamp(yaw, -TREMOR_YAW * most, TREMOR_YAW * most);
         pitch = Mth.clamp(pitch, -TREMOR_PITCH * most, TREMOR_PITCH * most);
         return new double[]{yaw, pitch, TREMOR_ROLL * yaw};
@@ -247,13 +261,19 @@ public final class CameraShake {
     @Nullable
     private static PoseStack moved;
 
+    /** Whether these are the first hands of their view (the main hand comes before the other). */
+    static boolean first(PoseStack pose, InteractionHand hand) {
+        boolean first = moved != pose;
+        moved = hand == InteractionHand.MAIN_HAND ? pose : null;
+        return first;
+    }
+
     /** What the hands hold lags behind the thrown view, as it does behind a turn of the head ({@code GameRenderer}: {@code xBob}, {@code yBob}). */
     public static void hands(RenderHandEvent e) {
         PoseStack pose = e.getPoseStack();
-        boolean done = moved == pose;
-        moved = e.getHand() == InteractionHand.MAIN_HAND ? pose : null;
+        boolean first = first(pose, e.getHand());
         Minecraft mc = Minecraft.getInstance();
-        if (done || TREMORS.isEmpty() || mc.isPaused()) return;
+        if (!first || TREMORS.isEmpty() || mc.isPaused()) return;
         double k = strength(IncomingConfig.CLIENT.cameraShake.get(), mc.options.screenEffectScale().get());
         if (k <= 0) return;
         double[] a = held(TickTime.at(ticks, mc.getTimer().getGameTimeDeltaPartialTick(false)), k);

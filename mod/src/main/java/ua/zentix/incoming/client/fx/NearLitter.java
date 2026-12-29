@@ -131,7 +131,7 @@ public final class NearLitter {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(speed > 0) || eye.distanceTo(body) > CAMERA_AT_BODY) return;
         Vec3 burst = d.burst();
-        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
+        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed, along(d, body)), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
     }
 
     /** The front of {@code d} at {@code slant} blocks from the burst, beside {@code body}: a few metres nearer or farther change its arrival, hardly its force. */
@@ -141,8 +141,14 @@ public final class NearLitter {
                 BlastModel.windSpeed(kpa), 0);
     }
 
-    /** Wind that goes on behind the front, and its first speed, blocks per tick. */
-    private record Gust(Fragments.Wind wind, double speed) {}
+    /** The part of the front's dynamic pressure that blows along the ground at {@code body}: all of it where the front stands upright. */
+    static double along(Detonation d, Vec3 body) {
+        double full = BlastModel.dynamicPressureKpa(d.overpressureKpa(body));
+        return full > 0 ? Math.min(1, d.dynamicPressureKpa(body) / full) : 0;
+    }
+
+    /** Wind that goes on behind the front, its first speed, blocks per tick, and the part of the front that blows along the ground. */
+    private record Gust(Fragments.Wind wind, double speed, double along) {}
 
     /** Camera counts as at the body within this distance in blocks (third-person view — up to 4 blocks behind the head). */
     static final double CAMERA_AT_BODY = 6;
@@ -234,7 +240,7 @@ public final class NearLitter {
                 boolean crown = c.torn == coverState && coverState.is(BlockTags.LEAVES);
                 double ground = Math.hypot(x - blast.x, z - blast.z), slant = Math.hypot(ground, y - blast.y);
                 // canopy and material above the blast see the airborne wave
-                double along = crown || y > groundY + 2 ? 1 : BlastLitter.along(ground, slant);
+                double along = crown || y > groundY + 2 ? 1 : gust != null ? gust.along : BlastLitter.along(ground, slant);
                 // law once per distance and dynamic-pressure fraction step (loose-soil entrainment integral ~6 μs per site, with up to
                 // a thousand sites per blast): ShockAtBody depends only on distance, tuft and grit on material, rather than size
                 int ri = (int) Math.round(slant / SLANT_STEP), ai = (int) Math.round(along / ALONG_STEP);
