@@ -66,7 +66,7 @@ public final class Frame {
     private static final int CROWN = 6;
     /**
      * Glass, doors, carpets ({@link #slight}) bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its
-     * windows is the house it was, a tower on a glazed ground floor too. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}.
+     * windows is the house it was, a tower on a glazed ground floor too. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}, and only where there is no other.
      */
     private static final double IDLE = .001;
     /** What hung in the air before is held once in so many blocks. */
@@ -1119,6 +1119,7 @@ public final class Frame {
     /**
      * The shortest way of every block from what holds it, in {@link #WAY}s of a reach: up and down it is free, sideways a step is the longer the less of a beam
      * is there. What is no part of a plate, a carpet, a fence, a crown, carries what stands on it and nothing else: it makes no beam deeper and bridges no gap.
+     * What is {@link #slight} holds only what nothing else does, however far: else a wide floor counts as held by its windows, and falls with them.
      * {@code from}: the block before it on that way, -1 for none.
      */
     private void way(int[] way, int[] from) {
@@ -1137,7 +1138,28 @@ public final class Frame {
             bucket[0] = i;
             waiting++;
         }
-        for (int at = 0; waiting > 0; at++) {
+        // bonds by which a slight block could hold another, after the length of the way to it: asked once all that is held without them is known, and for the rest alone
+        LongArrayList last = new LongArrayList(), now = new LongArrayList();
+        boolean[] known = new boolean[n];
+        int fed = 0;
+        for (int at = 0; ; at++) {
+            if (waiting == 0) {
+                while (fed < now.size() && way[hanging(now.getLong(fed))] != Integer.MAX_VALUE) fed++;
+                if (fed == now.size()) {
+                    now.clear();
+                    for (long l : last) if (way[hanging(l)] == Integer.MAX_VALUE) now.add(l);
+                    if (now.isEmpty()) break;
+                    for (int i = 0; i < n; i++) known[i] = way[i] != Integer.MAX_VALUE;
+                    now.sort(null);
+                    last.clear();
+                    fed = 0;
+                }
+                at = (int) (now.getLong(fed) >> 32) + STEP;
+            }
+            for (; fed < now.size() && (int) (now.getLong(fed) >> 32) + STEP <= at; fed++) {
+                int e = (int) now.getLong(fed), j = hanging(e);
+                if (!known[j]) waiting += nearer(a[e] == j ? b[e] : a[e], j, at, way, from, bucket, next, prev);
+            }
             int slot = at % bucket.length;
             while (bucket[slot] >= 0) {
                 int i = bucket[slot];
@@ -1150,7 +1172,12 @@ public final class Frame {
                     int j = a[e] == i ? b[e] : a[e];
                     boolean plates = stuff[i].solid() && stuff[j].solid();
                     if (!stuff[i].solid() && y[j] <= y[i]) continue;
-                    int one = slight(i) && !slight(j) ? STEP : kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
+                    if (known[j]) continue;
+                    if (slight(i) && !slight(j)) {
+                        if (way[j] == Integer.MAX_VALUE) last.add((long) at << 32 | e);
+                        continue;
+                    }
+                    int one = kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
                     waiting += nearer(i, j, at + one, way, from, bucket, next, prev);
                     if (kind[e] != 0 || !plates || pane(i) || pane(j)) continue;
                     // across a corner of the slab
@@ -1159,7 +1186,7 @@ public final class Frame {
                         int f = bonds[q];
                         if (!on[f] || kind[f] != 0) continue;
                         int c = a[f] == j ? b[f] : a[f];
-                        if (x[j] != x[c] == alongX || !stuff[c].solid() || pane(c)) continue;
+                        if (x[j] != x[c] == alongX || !stuff[c].solid() || pane(c) || known[c]) continue;
                         waiting += nearer(j, c, at + sideways(1.4142 * Math.max(share[i], Math.max(share[j], share[c]))), way, from, bucket, next, prev);
                     }
                 }
@@ -1169,6 +1196,12 @@ public final class Frame {
 
     private static int sideways(double share) {
         return (int) Math.min(STEP, Math.round(share * WAY));
+    }
+
+    /** Of a bond between a slight block and another: the other, which hangs on it. */
+    private int hanging(long bond) {
+        int e = (int) bond;
+        return slight(a[e]) ? b[e] : a[e];
     }
 
     /** 1 if {@code j} was not waiting yet. */

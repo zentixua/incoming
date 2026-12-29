@@ -166,6 +166,7 @@ class FallTest {
         assertTrue(go("tower, panes and a hole over a charge", t, glass).fell.size() < 60);
         Fall foot = go("tower, its foot", t, box(t, 0, 0, 0, 26, 2, 36));
         assertTrue(foot.fell.size() > 38 * 27 * 37);
+        assertTrue(go("tower, half its foot", t, box(t, 0, 0, 0, 26, 2, 18)).fell.size() > 38 * 27 * 37);
     }
 
     /** A wave from afar breaks the panes of one front and nothing else: a pane over the edge of a floor made it no deeper a beam, so without it the floor reaches as far. */
@@ -189,12 +190,12 @@ class FallTest {
         }
     }
 
-    /** A shelf that leant on a window falls with it and a few blocks of the row it is joined to, the floor lost nothing; with its far wall the floor comes down as one. */
+    /** A shelf before a window hangs on the long floor it is joined to, not on the glass, and without it takes nobody along; with its far wall the floor comes down as one. */
     @Test
-    void aShelfOnAWindowFallsAlone() {
+    void aShelfAtAWindowTakesNoFloorAlong() {
         Town t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 4, 4, 19, 4, 4, Stuffs.MASONRY).box(17, 0, 4, 19, 3, 4, Stuffs.GLASS);
         int shelf = go("shelf on a window", t, box(t, 17, 0, 4, 19, 3, 4)).fell.size();
-        assertTrue(shelf >= 3 && shelf <= 12, "fell " + shelf);
+        assertTrue(shelf < 5, "fell " + shelf);
         t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 0, 0, 17, 8, 8, Stuffs.MASONRY);
         int floor = go("floor without its far wall", t, box(t, 17, 0, 0, 17, 3, 8)).fell.size();
         assertTrue(floor > 16 * 9, "fell " + floor);
