@@ -27,8 +27,8 @@ public final class SmokeTubes {
         /** The line a–b within the figure of four corners q, x y z from the eye, sorted at distance {@code key}; {@code seed}: of its trail, 0…255. */
         void tube(float key, int seed, Node a, Node b, double[] q);
 
-        /** How far the frame's i-th tube has clumps and shades of its own, 0…1; 1 unless told. */
-        void tubeDetail(int i, float share);
+        /** How far the frame's i-th tube has clumps and shades of its own, and how much of its smoke is left, 0…1; 1 unless told. */
+        void tubeDetail(int i, float share, float left);
     }
 
     /** An end of a piece. */
@@ -79,6 +79,11 @@ public final class SmokeTubes {
      * are drawn plain ({@link #finish}): all their smoke at a fraction of the price. It takes the eye among dozens of trails, whose layers even each other out.
      */
     static final double FINE = 12;
+    /**
+     * The frame's limit, for any number of trails: past this many screens the pieces seen least fade, and past {@link #MOST} none is drawn (not physical). Behind so many
+     * layers little of them was seen.
+     */
+    static final double FULL = 16, MOST = 24;
     /** From this share of {@link #FINE} on the clumps go, so none leaves at once. */
     private static final double FADE = .8;
     /** Each piece's screens and visible cover. */
@@ -90,7 +95,7 @@ public final class SmokeTubes {
         fill = 0;
     }
 
-    /** After the frame's last piece: which are drawn plain ({@link #FINE}). */
+    /** After the frame's last piece: which are drawn plain ({@link #FINE}), and which not at all ({@link #MOST}). */
     static void finish(Out out) {
         if (fill <= FADE * FINE) return;
         for (int k = 0; k < pieces; k++) order[k] = (long) Float.floatToIntBits(2 - shown[k]) << 32 | k;
@@ -100,7 +105,8 @@ public final class SmokeTubes {
             int k = (int) order[n];
             sum += fills[k];
             double x = Math.clamp((sum - FADE * FINE) / ((1 - FADE) * FINE), 0, 1);
-            if (x > 0) out.tubeDetail(k, (float) (1 - x * x * (3 - 2 * x)));
+            double gone = Math.clamp((sum - FULL) / (MOST - FULL), 0, 1);
+            if (x > 0) out.tubeDetail(k, (float) (1 - x * x * (3 - 2 * x)), (float) (1 - gone * gone * (3 - 2 * gone)));
         }
     }
 
@@ -240,8 +246,8 @@ public final class SmokeTubes {
 
     /**
      * A flat figure of four corners before the piece that covers it on the screen: the piece's two ends are balls of radii ra and rb, and the figure is
-     * bounded by the two lines that touch both and by a line past either. It stands at the near side of the smoke, so that the frame's depth cuts no
-     * smoke that is before the world. With the eye in the smoke or right at it: {@link #inside}. Returns the share of the screen it takes; 0: it is not on it.
+     * bounded by the two lines that touch both and by a line past either. Its corners stand as far from the eye as the near side of the smoke, no farther
+     * than the far plane, so that the frame's depth cuts no smoke that is before the world. With the eye in the smoke or right at it: {@link #inside}. Returns the share of the screen it takes; 0: it is not on it.
      */
     static double square(FarView view, Node a, Node b, double ra, double rb, double near, double[] q) {
         double da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), db = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z), r = Math.max(ra, rb);
@@ -271,10 +277,10 @@ public final class SmokeTubes {
                     hb = (oa - (to - pa) * sin) / cos;
                 } else ha = hb = Math.max(oa, ob);
                 double at = Math.clamp(near - r, Math.min(NEAREST, near), view.far());
-                corner(q, 0, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, -ha);
-                corner(q, 1, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, ha);
-                corner(q, 2, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, hb);
-                corner(q, 3, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, -hb);
+                near(q, 0, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, -ha);
+                near(q, 1, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, ha);
+                near(q, 2, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, hb);
+                near(q, 3, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, -hb);
                 return SmokeRibbons.polygonFill(view, q);
             }
         }
@@ -325,6 +331,11 @@ public final class SmokeTubes {
 
     /** The nearest a square stands, m: past the near plane at the corners of a wide view too, behind the hand. */
     private static final double NEAREST = .2;
+
+    /** {@link #corner} at the distance {@code at} from the eye itself: on a flat figure the corners of a wide one lay behind the smoke. */
+    private static void near(double[] q, int i, double at, double wx, double wy, double wz, double ux, double uy, double uz, double vx, double vy, double vz, double s, double t) {
+        corner(q, i, at / Math.sqrt(1 + s * s + t * t), wx, wy, wz, ux, uy, uz, vx, vy, vz, s, t);
+    }
 
     private static void corner(double[] q, int i, double at, double wx, double wy, double wz, double ux, double uy, double uz, double vx, double vy, double vz, double s, double t) {
         q[3 * i] = at * (wx + ux * s + vx * t);

@@ -9,8 +9,8 @@ import java.nio.ByteBuffer;
 
 /**
  * The noise the clumps of thin smoke are made of ({@code tube.glsl} {@code tubeNoise}): billows (round lumps with creases between them, the size of
- * gradient noise without its sign) that repeat every {@link #CELLS} cells, baked once into a volume of {@link #SIDE}³ texels, its slope in rgb and its value in a. Read by a card in one fetch a length; worked out in the
- * shader the same three lengths of the ribbon's noise took some two hundred instructions a pixel.
+ * gradient noise without its sign) that repeat every {@link #CELLS} cells, baked once into a volume of {@link #SIDE}³ texels, its slope in rgb and its value in a. Read by a card in one fetch a length, where the
+ * shader itself would take some two hundred instructions.
  */
 public final class TubeNoise {
     static final int SIDE = 64, CELLS = 8;

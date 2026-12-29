@@ -60,7 +60,12 @@ final class TubeLaw implements SmokeTubes.Out {
     }
 
     @Override
-    public void tubeDetail(int i, float share) {}
+    public void tubeDetail(int i, float share, float left) {
+        this.left.put(i, left);
+    }
+
+    /** What the frame's limit left of a piece, where it took any. */
+    final java.util.Map<Integer, Float> left = new java.util.HashMap<>();
 
     /** Depth along the ray as drawn: of the pieces whose squares it goes through. */
     double drawn(Vec3 way) {

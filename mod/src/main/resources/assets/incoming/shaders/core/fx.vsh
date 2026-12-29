@@ -211,7 +211,7 @@ void main() {
         tubeAt = tubeTexel(first + 2);
         tubeOn = tubeTexel(first + 3);
         vec4 rest = tubeTexel(first + 4);
-        int tint = int(rest.w + 0.5);
+        int tint = int(rest.w);
         tubeLook = vec4(rest.x, fract(rest.y), rest.z, floor(rest.y) / 255.0);
         tubeAlbedo = vec3(float(tint & 255), float((tint >> 8) & 255), float((tint >> 16) & 255)) / 255.0;
         place = 0.5 * (tubeA.xyz + tubeB.xyz);

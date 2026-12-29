@@ -247,6 +247,8 @@ public final class FxQuads implements SmokeTubes.Out {
     public static final byte TUBE = 52;
     private float[] tubes = new float[64 * 4 * TubePass.TEXELS];
     private int tubeCount;
+    /** Each tube's quad. */
+    private int[] tubeQuad = new int[64];
 
     /** The frame's tubes. */
     public int tubes() { return tubeCount; }
@@ -275,6 +277,8 @@ public final class FxQuads implements SmokeTubes.Out {
         nearest = TUBE;
         opacity = 0;
         ribbonLook = (seed & 255) << 24;
+        if (tubeCount == tubeQuad.length) tubeQuad = Arrays.copyOf(tubeQuad, 2 * tubeCount);
+        tubeQuad[tubeCount] = size();
         quad(key);
         for (int i = 0; i < 4; i++) vertex((float) q[3 * i], (float) q[3 * i + 1], (float) q[3 * i + 2], tubeCount, 0, 1, 1, 1, 1, 0, 1, a.light, 0);
         nearest = was;
@@ -284,11 +288,18 @@ public final class FxQuads implements SmokeTubes.Out {
         tubeCount++;
     }
 
-    /** How far tube {@code i} of the frame has clumps and shades of its own, 0…1; 1 unless told. */
+    /** How far tube {@code i} of the frame has clumps and shades of its own, and how much of its smoke is left; with none its square shrinks to a point. */
     @Override
-    public void tubeDetail(int i, float share) {
+    public void tubeDetail(int i, float share, float left) {
         int o = i * 4 * TubePass.TEXELS + 17;
         tubes[o] = Math.round(share * 255) + tubes[o] - (float) Math.floor(tubes[o]);
+        if (left >= 1) return;
+        tubes[o - 6] *= left;
+        tubes[o - 2] *= left;
+        if (left <= 0) {
+            long q = stage + (long) tubeQuad[i] * QUAD;
+            for (int k = 1; k < 4; k++) MemoryUtil.memCopy(q, q + (long) k * VERTEX, 12);
+        }
     }
 
     /** A place in the noise, whose lengths are powers of two up to {@code WRAP}, m. */

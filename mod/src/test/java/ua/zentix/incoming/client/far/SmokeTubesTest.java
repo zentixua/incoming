@@ -84,6 +84,47 @@ class SmokeTubesTest {
         assertTrue(seen > 1000, "rays that met smoke: " + seen);
     }
 
+    /** The frame's depth cuts a tube by its square: that stands no farther than the nearest of its smoke, and within the far plane. */
+    @Test
+    void aSquareStandsBeforeItsSmoke() {
+        Random r = new Random(7);
+        int wide = 0;
+        for (int n = 0; n < 2000; n++) {
+            double far = Math.pow(10, 1 + 2.3 * r.nextDouble()), sigma = far * Math.pow(10, -2.5 + 1.5 * r.nextDouble()), len = far * 2 * r.nextDouble();
+            Vec3 a = new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize().scale(far), b = a.add(new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize().scale(len));
+            FarView v = view(Vec3.ZERO, a.lerp(b, .5));
+            TubeLaw out = new TubeLaw();
+            SmokeTubes.begin();
+            SmokeTubes.piece(v, out, node(v, a, sigma, 3), node(v, b, sigma, 3), 1);
+            for (TubeLaw.Piece p : out.pieces) {
+                double near = FarSprites.distance(p.a()[0], p.a()[1], p.a()[2], p.b()[0] - p.a()[0], p.b()[1] - p.a()[1], p.b()[2] - p.a()[2]), most = Math.min(Math.max(near - 1.5 * sigma, .7), v.far()) + 1e-6;
+                for (int k = 0; k < 4; k++) assertTrue(Math.sqrt(p.q()[3 * k] * p.q()[3 * k] + p.q()[3 * k + 1] * p.q()[3 * k + 1] + p.q()[3 * k + 2] * p.q()[3 * k + 2]) <= most, "piece " + n + " corner " + k + ": " + new Vec3(p.q()[3 * k], p.q()[3 * k + 1], p.q()[3 * k + 2]).length() + " m, its smoke from " + near + ", sigma " + sigma);
+                wide++;
+            }
+        }
+        assertTrue(wide > 1500, "pieces: " + wide);
+    }
+
+    /** Any number of trails over each other cover no more than the frame's limit, the least seen go first, and none at once. */
+    @Test
+    void theFrameHasALimit() {
+        FarView v = view(Vec3.ZERO, new Vec3(0, 0, 1));
+        double before = 0;
+        for (int trails = 1; trails <= 120; trails++) {
+            TubeLaw out = new TubeLaw();
+            SmokeTubes.begin();
+            for (int i = 0; i < trails; i++) SmokeTubes.piece(v, out, node(v, new Vec3(-400, 0, 30), 9, .05 + .01 * (i % 7)), node(v, new Vec3(400, 0, 30), 9, .05 + .01 * (i % 7)), i);
+            double drawn = 0;
+            SmokeTubes.finish(out);
+            for (int i = 0; i < out.pieces.size(); i++) if (out.left.getOrDefault(i, 1f) > 0) drawn += SmokeRibbons.polygonFill(v, out.pieces.get(i).q());
+            assertTrue(drawn <= SmokeTubes.MOST + 1, trails + " trails cover " + drawn + " screens");
+            double left = 0;
+            for (int i = 0; i < out.pieces.size(); i++) left += out.left.getOrDefault(i, 1f) * out.pieces.get(i).a()[4];
+            assertTrue(left >= .9 * before, "one more trail takes smoke away: " + trails);
+            before = left;
+        }
+    }
+
     /** One trail has one depth in its middle from every side, and no needle, gap or knot at a bend. */
     @Test
     void aBendHasNoNeedle() {

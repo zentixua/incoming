@@ -1,4 +1,4 @@
-// Thin smoke as a volume (client/fx/layer/Tube, the same numbers, TubeGlslTest): a piece of a trail is a line A–B of smoke spread by a
+// Thin smoke as a volume (client/far/SmokeTubes; held to its law by tools/tube_gl.py): a piece of a trail is a line A–B of smoke spread by a
 // Gaussian of width sigma to all sides (a convolution surface of a line: McCormack and Sherstyuk 1998). Across a view ray the spread line
 // is a flat Gaussian swept along the line's shadow, so its depth has a closed form for every angle, the end-on one too, and the
 // pieces of a trail add up to the trail exactly wherever it is cut: no joints, no ends, no strip.
