@@ -323,6 +323,9 @@ void main() {
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
             float vast_ = great(size_, EYE + d * t, dust_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            // presentation: gas that lies thin round such a cloud has mixed with the air and has no edges left: by whole lumps the skirt round the stem was torn, and the sky stood in its gaps. On film of Fizeau it is a soft even veil.
+            // By the densest beside it, so what is thin at the edge of a dense body keeps its edge; the dust a wave throws up (`lies`) keeps its lumps
+            k *= mix(1., mix(.3, 1., smoothstep(.5, 2., fl.w * size_)), vast_ * (1. - lies));
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }

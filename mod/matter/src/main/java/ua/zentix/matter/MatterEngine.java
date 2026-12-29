@@ -320,6 +320,8 @@ public final class MatterEngine {
     public float[] turns = {};
     /** How far the small lobes of each have come, 0 to 1: its source says it, for they come as its fire goes out ({@link Matter.Event#vast(java.util.function.DoubleFunction, java.util.function.DoubleUnaryOperator, java.util.function.DoubleUnaryOperator)}). */
     public float[] smalls = {};
+    /** The same for how far each has drawn out the gas under it, 0 to 1 ({@link #drawn}). */
+    float[] draws = {};
     /** The ground each stands over, m. */
     public float[] grounds = {};
 
@@ -355,13 +357,13 @@ public final class MatterEngine {
     }
 
     /**
-     * {@code DRAWN} of drawn.glsl, 32 numbers from {@code at} on: how each of the clouds has drawn out the gas under it by now, for a phase that begins. Only once its fire is out ({@link #smalls}): before, the stem is as film shows it.
+     * {@code DRAWN} of drawn.glsl, 32 numbers from {@code at} on: how each of the clouds has drawn out the gas under it by now, for a phase that begins. Only some time after its fire is out ({@link #draws}): before, the stem is one column on film.
      */
     void drawn(float[] to, int at) {
         java.util.Arrays.fill(to, at, at + 8 * MOVED, 0);
         for (int i = 0; i < Math.min(rolls.length / 4, MOVED); i++) {
-            float high = rolls[4 * i + 3], over = .35f * high, foot = whole[5 * i + 1] - 1.9f * high - of(grounds, i); if (of(smalls, i) <= 0 || high <= 0 || foot <= over) continue;
-            float[] one = {whole[5 * i], whole[5 * i + 2], foot, over, of(grounds, i), whole[5 * i + 3], DRAWN * smalls[i], 0}; System.arraycopy(one, 0, to, at + 8 * i, 8);
+            float high = rolls[4 * i + 3], over = .35f * high, foot = whole[5 * i + 1] - 1.9f * high - of(grounds, i); if (of(draws, i) <= 0 || high <= 0 || foot <= over) continue;
+            float[] one = {whole[5 * i], whole[5 * i + 2], foot, over, of(grounds, i), whole[5 * i + 3], DRAWN * draws[i], 0}; System.arraycopy(one, 0, to, at + 8 * i, 8);
         }
     }
     /** presentation: this share of the height: its lumps are two and a half times as long as wide; at .75 longer than on film. */
