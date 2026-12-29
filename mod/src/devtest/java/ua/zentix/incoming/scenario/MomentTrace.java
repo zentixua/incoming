@@ -12,6 +12,7 @@ import net.neoforged.fml.ModList;
 import ua.zentix.incoming.Atmosphere;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.client.nuclear.EyeShields;
 import ua.zentix.incoming.client.nuclear.NukeMoment;
 import ua.zentix.incoming.client.nuclear.moment.SceneClock;
 import ua.zentix.incoming.client.nuclear.moment.Weights;
@@ -44,12 +45,12 @@ final class MomentTrace {
             case "page" -> SettingsScreen.flash(mod);
             case "all" -> mc.setScreen(new IncomingConfigScreen(mod, null));
             // one recording for every flash: 1, 7, 13, 19 the main arm, 0, 6 the other, -1 any (EyeShields.answer)
-            case "take" -> ua.zentix.incoming.client.nuclear.EyeShields.pinned = Integer.parseInt(args.get(1));
+            case "take" -> EyeShields.pinned = Integer.parseInt(args.get(1));
             case "law" -> write(LAW, law(Double.parseDouble(args.get(1)), Double.parseDouble(args.get(2))), false);
             default -> {
                 IncomingConfig.CLIENT.style.choose(Atmosphere.valueOf(args.getFirst().toUpperCase(Locale.ROOT)), MomentTrace::put);
                 on = true;
-                write(OUT, NukeMoment.COLUMNS + "\n", false);
+                write(OUT, NukeMoment.COLUMNS + ",arm,ring,strike\n", false);
                 write(HEARD, "", false);
                 write(JOLT, "age,met,audio_bytes,pitch,yaw,roll\n", false);
             }
@@ -64,7 +65,7 @@ final class MomentTrace {
         String line = NukeMoment.describe();
         if (line.isEmpty() || line.equals(last)) return;
         last = line;
-        write(OUT, line + "\n", true);
+        write(OUT, line + String.format(Locale.ROOT, ",%.3f,%.3f,%.3f\n", EyeShields.up(), volume("nuke.tinnitus"), volume("nuke.strike")), true);
         heard(line.substring(0, line.indexOf(',')));
         jolt(line.split(","));
     }
@@ -82,6 +83,13 @@ final class MomentTrace {
         StringBuilder out = new StringBuilder(age);
         for (var s : Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.keySet()) if (s.getVolume() > .005f) out.append(String.format(Locale.ROOT, " %s=%.2f", s.getLocation(), s.getVolume()));
         write(HEARD, out.append('\n').toString(), true);
+    }
+
+    /** How loud the event sounds now by the channels it holds; 0: it does not. */
+    private static float volume(String event) {
+        float most = 0;
+        for (var s : Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.keySet()) if (s.getLocation().getPath().equals(event)) most = Math.max(most, s.getVolume());
+        return most;
     }
 
     /** The clock alone, ten lines a second: a single flash in full view under the present preset. */
