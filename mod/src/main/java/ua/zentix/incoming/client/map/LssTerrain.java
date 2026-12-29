@@ -9,11 +9,11 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.ServerCacheKey;
+import ua.zentix.incoming.compat.LodSections;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -200,6 +201,28 @@ final class LssTerrain implements TerrainSource {
         maxNanos.accumulateAndGet(took, Math::max);
     }
 
+    /**
+     * The mod's own copy of a far chunk that a strike changed ({@code S2C.VoxyChunk}, network thread): the server sends LSS's columns from its disk, where the ruins are not
+     * until somebody loads the chunk, so without this the map keeps the whole city. An LSS column that comes later undoes it, and the server is asked for the copy again
+     * ({@code LssVoxyWatch}).
+     */
+    static void changed(ClientLevel level, int chunkX, int chunkZ, List<LodSections.Section> sections) {
+        if (consumer == null || sections.isEmpty()) return;
+        World w = world(level, level.dimension());
+        // on the thread that reads its file: after that, and one copy after another
+        submit(() -> changed(w, chunkX, chunkZ, sections));
+    }
+
+    private static void changed(World w, int chunkX, int chunkZ, List<LodSections.Section> sections) {
+        // an LSS server's terrain only: of another one nothing else is known, and LSS is not the map's source there
+        if (w.store.chunk(chunkX, chunkZ) == null) return;
+        LssColumns.Section[] blocks = new LssColumns.Section[sections.size()];
+        for (int i = 0; i < blocks.length; i++) blocks[i] = LssColumns.Section.of(sections.get(i).blocks());
+        w.store.put(chunkX, chunkZ, LssColumns.changed(sections.getFirst().y(), blocks, w.store.chunk(chunkX, chunkZ)));
+        w.changed.add(ChunkPos.asLong(chunkX, chunkZ));
+        w.dirty.set(true);
+    }
+
     private static int minSection(VoxelColumnData data) {
         int min = Integer.MAX_VALUE;
         for (VoxelColumnData.SectionData s : data.sections()) min = Math.min(min, s.sectionY());
@@ -213,17 +236,7 @@ final class LssTerrain implements TerrainSource {
         for (VoxelColumnData.SectionData s : data.sections()) {
             LevelChunkSection section = s.section();
             if (section == null) continue;
-            out[s.sectionY() - min] = new LssColumns.Section() {
-                @Override
-                public boolean empty() {
-                    return section.hasOnlyAir();
-                }
-
-                @Override
-                public BlockState block(int x, int y, int z) {
-                    return section.getBlockState(x, y, z);
-                }
-            };
+            out[s.sectionY() - min] = LssColumns.Section.of(section);
         }
         return out;
     }

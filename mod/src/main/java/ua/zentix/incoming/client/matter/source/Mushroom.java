@@ -174,7 +174,7 @@ public final class Mushroom {
     /**
      * How far its smoke stands out, of the law's cap, and how far its skin is burnt: narrower, a lump that stood out through it was a pale spot on the brown face; and from when to when it turns pale, of the roll-up: on film of Fizeau (11 kt) it is dark to 14 s, its
      * sunlit side twice as light as the shaded one at 21 s and as light as the soil's dust at 24. By PALE it has the grey of {@link #SLATE}, by CLEARS its own dust's.
-     * From EASES to EASED its small knobs give way to great lobes ({@code detail.glsl}, EASED): while its fire shows they are the dark crust that it breaks through.
+     * From EASES to EASED its small knobs give way to great lobes ({@code detail.glsl}, RELIEF): while its fire shows they are the dark crust that it breaks through.
      */
     private static final double EASES = .71, EASED = .86, OUTER = 1.3, BURNS = 1.6, TURNS = 1.3, PALE = 2.8, CLEARS = 8;
 
