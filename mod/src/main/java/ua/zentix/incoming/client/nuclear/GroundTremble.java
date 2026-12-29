@@ -56,10 +56,10 @@ public final class GroundTremble {
     private static final double ROOM = 9;
     /** Places looked at each tick for a crumb, a drop. */
     private static final int LOOKS = 48, CRUMBS = 160;
-    /** Trickles at once, how often each gives a grain at full strength, and how far round the eye roof edges are looked for, blocks. */
+    /** Trickles at once, grains a tick each gives at full strength, and how far round the eye roof edges are looked for, blocks. */
     private static final int LEAKS = 34;
     private static final int EAVES = 13;
-    private static final double TRICKLE = 5, TRICKLE_MINE = 7;
+    private static final double TRICKLE = 9, TRICKLE_MINE = 7;
     /** Pebbles in all and how far round the feet, blocks. */
     private static final int PEBBLES = 110;
     private static final double STONES = 5;
@@ -102,6 +102,8 @@ public final class GroundTremble {
         if (!a.live || p == null || level == null) return;
         double t = a.ticks(0) / 20;
         Vec3 feet = p.position();
+        // long past here: the law need not be asked
+        if (t > a.d.arrivalTicks(feet.distanceTo(a.d.burst())) / 20 + PAST) return;
         LevelChunk chunk = level.getChunkSource().getChunkNow(Mth.floor(feet.x) >> 4, Mth.floor(feet.z) >> 4);
         if (chunk == null) return;
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(feet.x) & 15, Mth.floor(feet.z) & 15) + 1;
@@ -115,11 +117,12 @@ public final class GroundTremble {
         if (t > g.end() || GroundTremor.felt(Math.max(g.firstMps(), g.frontMps())) <= 0) return;
         double first = GroundTremor.felt(g.first(t)), wave = GroundTremor.felt(g.wave(t));
         now = new Now(g, t, depth, first, wave, mine ? 0 : Math.clamp((g.mps(t) - .014) / .033, 0, 1));
-        if (t < g.firstAt()) return;
-        // the ground shakes who stands on it, or sits in what stands on it
-        boolean feels = CameraShake.standing(p) || p.isPassenger() && p.getVehicle().onGround();
+        // a paused replay ticks on at one age: nothing new shakes, and grains would only pile up
+        if (t < g.firstAt() || !(t > last)) return;
+        // the ground shakes who stands on it, or sits in what stands on it; a craft in the air stands on none
+        boolean feels = (CameraShake.standing(p) || p.isPassenger() && p.getVehicle().onGround()) && grounded(chunk, feet);
         if (feels) {
-            if (last < g.firstAt()) CameraShake.ground(GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), a.d.seed());
+            if (last < g.firstAt()) CameraShake.ground(GroundTremor.felt(g.firstMps()), 1 / g.hz() + BODY, 20 * (t - g.firstAt()), true, a.d.seed());
             CameraShake.tremble(wave);
         }
         double shaking = mine ? Math.max(first, wave) : Shed.freely(g.mps(t));
@@ -127,13 +130,25 @@ public final class GroundTremble {
         if (mc.gameRenderer.getMainCamera().getPosition().distanceTo(eye) > NEAR) return;
         if (!shed) {
             shed = true;
-            MatterGame.shed(a, feet, mine ? threads(level, g, eye, feet) : film(level, g, feet));
+            MatterGame.shed(a, mine ? feet : new Vec3(feet.x, top, feet.z), mine ? threads(level, g, eye, feet) : film(level, g, new Vec3(feet.x, top, feet.z)));
         }
+        // of several bursts at once the one that shakes most is seen
+        for (ClientNuclear.Active o : ClientNuclear.detonations())
+            if (o != a && o.tremble.now != null && Math.max(o.tremble.now.first, o.tremble.now.wave) > Math.max(first, wave)) return;
         trickle(level, eye, mine, shaking);
         if (mine) crumbs(level, eye, shaking);
         else drops(level, feet, Math.max(first, wave));
         hop = g.hop(t);
         if (hop > 0) pebbles(level, feet, g.hz());
+    }
+
+    /** After the front, s: the slowest ground (tens of Mt) is still by then. */
+    private static final double PAST = 30;
+
+    /** The world's own ground is under the feet, not a craft's deck. */
+    private static boolean grounded(LevelChunk chunk, Vec3 feet) {
+        for (double down = .1; down < 3; down++) if (!chunk.getBlockState(BlockPos.containing(feet.x, feet.y - down, feet.z)).isAir()) return true;
+        return false;
     }
 
     /** The body goes on swaying so long after a jolt, s ({@code GroundShake.BODY_RING_S}). */
@@ -289,7 +304,7 @@ public final class GroundTremble {
             }
             if (s == null || !s.isFaceSturdy(level, m, net.minecraft.core.Direction.UP) && !s.is(net.minecraft.world.level.block.Blocks.DIRT_PATH) || random.nextDouble() >= Pebble.lying(s)) continue;
             pebbles++;
-            Minecraft.getInstance().particleEngine.add(new Pebble(level, x, m.getY() + s.getCollisionShape(level, m).max(net.minecraft.core.Direction.Axis.Y), z, Pebble.of(s), m.immutable(), () -> a.tremble.hop, hz));
+            Minecraft.getInstance().particleEngine.add(new Pebble(level, x, m.getY() + s.getCollisionShape(level, m).max(net.minecraft.core.Direction.Axis.Y), z, Pebble.of(s), m.immutable(), () -> ClientNuclear.shows(a) ? hop : 0, hz));
         }
     }
 

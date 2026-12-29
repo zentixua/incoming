@@ -85,4 +85,14 @@ class GroundTremorTest {
         assertEquals(0, GroundTremor.felt(.0009));
         assertEquals(1, GroundTremor.felt(.2));
     }
+
+    /** On a smaller map all of it takes place in as much less time, and is as strong. */
+    @Test
+    void aSmallerMapIsTheSameSooner() {
+        double k = .1;
+        GroundTremor life = GroundTremor.of(15, 0, 1500, 3.6, 0, false, 5.3, 206, 1), small = GroundTremor.of(15, 0, 1500, 3.6, 0, false, k * 5.3, 206, k);
+        for (double before : new double[]{3, 1.2, .5, 0})
+            assertEquals(life.frontMps() / (1 + before / life.leadS()), small.frontMps() / (1 + k * before / small.leadS()), 1e-9);
+        assertEquals(k * life.firstAt(), small.firstAt(), 1e-9);
+    }
 }

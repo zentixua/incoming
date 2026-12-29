@@ -56,7 +56,7 @@ public final class CameraShake {
     static final double GROUND_PITCH = 1.6, GROUND_YAW = 0.7, GROUND_ROLL = 0.4, GROUND_HZ = 5.1, GROUND_RISE_S = 0.05;
 
     /** Ground impulse: from {@code from} (fractional ticks), strength 0..1, duration, s, pattern offset. */
-    private record Ground(double from, double strength, double seconds, double phase) {}
+    private record Ground(double from, double strength, double seconds, boolean nuclear, double phase) {}
     /** Trembling that lasts ({@link #tremble}), 0..1 of a full impulse: last tick, now, and asked for since. */
     private static double trembledBefore, trembled, trembles;
     private static long ticks;
@@ -118,11 +118,15 @@ public final class CameraShake {
             return (wide() - 1) * fade(s) * Math.min(1, s / CAP_OPENS_S) * spared(k);
         }
 
-        /** Whoever turns the shake down is spared a nuclear front's jolt more than in proportion, down to nothing in the gentle style. */
         double spared(double k) {
-            return nuclear ? Mth.clamp((k - GENTLE) / (1 - GENTLE), 0, 1) : 1;
+            return nuclear ? CameraShake.spared(k) : 1;
         }
     }
+    /** Whoever turns the shake down is spared a nuclear front's jolt, and the ground's trembling before it, more than in proportion, down to nothing in the gentle style. */
+    private static double spared(double k) {
+        return Mth.clamp((k - GENTLE) / (1 - GENTLE), 0, 1);
+    }
+
     private static final double[] STILL = {0, 0};
     /** Player foot support (1 — standing, 0 — airborne), previous tick and now. */
     private static double standing = 1, standingBefore = 1;
@@ -152,13 +156,18 @@ public final class CameraShake {
      * resumes at the point it would have reached); {@code seed} — pattern. Impulses add, jointly capped at full amplitude.
      */
     public static void ground(double strength, double seconds, double late, long seed) {
+        ground(strength, seconds, late, false, seed);
+    }
+
+    /** The same; {@code nuclear}: before a nuclear front, whose jolt it must not outlast where the shake is turned down ({@link #spared}). */
+    public static void ground(double strength, double seconds, double late, boolean nuclear, long seed) {
         double s = Mth.clamp(strength, 0, 1);
         if (!(s > 1e-4) || !(seconds > 0)) return;
-        GROUNDS.add(new Ground(ticks - Math.max(0, late), s, seconds, (seed & 0xFFFF) / 65536.0));
+        GROUNDS.add(new Ground(ticks - Math.max(0, late), s, seconds, nuclear, (seed & 0xFFFF) / 65536.0));
     }
 
     /**
-     * The ground goes on trembling under the player this tick, as strongly as {@code strength}, 0..1; asked anew every tick, several causes add by
+     * The ground goes on trembling under the player this tick, before a nuclear front, as strongly as {@code strength}, 0..1; asked anew every tick, several causes add by
      * power. It comes and goes within a tick, never in a frame.
      */
     public static void tremble(double strength) {
@@ -171,16 +180,20 @@ public final class CameraShake {
      * within seconds. Sum capped at full amplitude.
      */
     static double[] groundAt(double t) {
+        return groundAt(t, 1);
+    }
+
+    private static double[] groundAt(double t, double k) {
         double yaw = 0, pitch = 0;
         for (Ground g : GROUNDS) {
             double s = (t - g.from) / 20;
             if (s < 0 || s >= g.seconds) continue;
             double rise = Math.min(1, s / GROUND_RISE_S), x = s / g.seconds;
-            double a = g.strength * rise * rise * (3 - 2 * rise) * (1 - x) * (1 - x);
+            double a = g.strength * rise * rise * (3 - 2 * rise) * (1 - x) * (1 - x) * (g.nuclear ? spared(k) : 1);
             pitch += GROUND_PITCH * a * shiver(s, GROUND_HZ, g.phase);
             yaw += GROUND_YAW * a * shiver(s, 1.31 * GROUND_HZ, g.phase + 0.53);
         }
-        double lasting = Mth.lerp(Mth.clamp(t - ticks, 0, 1), trembledBefore, trembled);
+        double lasting = spared(k) * Mth.lerp(Mth.clamp(t - ticks, 0, 1), trembledBefore, trembled);
         if (lasting > 0) {
             double s = t / 20, uneven = 0.75 + 0.25 * Math.sin(Mth.TWO_PI * 0.83 * s);
             pitch += GROUND_PITCH * lasting * uneven * shiver(s, GROUND_HZ, 0.31);
@@ -428,7 +441,7 @@ public final class CameraShake {
         double yaw = 0, pitch = 0, roll = 0;
         if (!still() && !Double.isNaN(bodyYaw)) {
             // ground impulse is at the player's body, like impact tremor: invisible to the projectile camera
-            double[] g = groundAt(t);
+            double[] g = groundAt(t, k);
             yaw += g[0];
             pitch += g[1];
             roll += g[2];

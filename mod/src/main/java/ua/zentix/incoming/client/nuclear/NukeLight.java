@@ -109,6 +109,7 @@ public final class NukeLight {
             lights[i] = eye.light();
             ages[i++] = a.seconds(partial);
         }
+        reached = reach(reached, fire > 0 || level.getBrightness(LightLayer.SKY, BlockPos.containing(camera)) > 0, Double.isNaN(last) ? Double.NaN : Math.max(0, now - last));
         double lasting = lasting(ambient, lights, ages);
         setting = flashSetting();
         update(now, ambient, fire, lasting);
@@ -238,10 +239,19 @@ public final class NukeLight {
     public static double daylight() {
         return daylightGain(ratio(exposure, bodyExposure), day, slow);
     }
-    /** Some light of a ball comes to the camera, straight or from the sky. In a mine none does, and an eye that gets no light has no veil before it. */
-    static boolean reached() {
-        for (FlashLight.Eye eye : CAMERA.values()) if (eye.light() > 0) return true;
-        return false;
+    /**
+     * Share of the eye's veil the camera has, 0..1: none in a mine, where no light comes, neither the ball's nor the sky's; it comes and goes within
+     * {@link #REACH_S} at its mouth.
+     */
+    static double reached() { return reached; }
+
+    private static final double REACH_S = 0.3;
+    private static double reached = 1;
+
+    /** One frame of {@link #reached}, {@code dt} s after the last (NaN: the first). */
+    static double reach(double before, boolean light, double dt) {
+        double to = light ? 1 : 0;
+        return Double.isNaN(dt) ? to : before + Math.clamp(to - before, -dt / REACH_S, dt / REACH_S);
     }
 
     static FlashLight.Eye camera(ClientNuclear.Active a) { return CAMERA.getOrDefault(a, FlashLight.Eye.DARK); }
@@ -322,6 +332,7 @@ public final class NukeLight {
         exposure = bodyExposure = 1;
         day = sky = 1;
         slow = 0;
+        reached = 1;
         prepared = false;
         preparedAt = Double.NaN;
     }
@@ -334,7 +345,7 @@ public final class NukeLight {
         private double bodyExposure = 1;
         private double day = 1;
         private double sky = 1;
-        private double slow;
+        private double slow, reached = 1;
         private boolean prepared;
         private double preparedAt = Double.NaN;
 
@@ -360,6 +371,9 @@ public final class NukeLight {
             double oldslow = NukeLight.slow;
             NukeLight.slow = slow;
             slow = oldslow;
+            double oldreached = NukeLight.reached;
+            NukeLight.reached = reached;
+            reached = oldreached;
             boolean oldprepared = NukeLight.prepared;
             NukeLight.prepared = prepared;
             prepared = oldprepared;

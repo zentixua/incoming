@@ -9,14 +9,14 @@ import ua.zentix.matter.source.Shape;
  * ceilings of a mine. Next to nothing by mass (est.); the strength of the shaking ({@link GroundTremor#felt}) says how much and when.
  */
 public final class Shed {
-    /** Peak ground speed from which dry ground gives any, and all it gives, m/s (est.: 1 cm/s rattles windows, 10 bring plaster down). */
-    static final double LEAST = .0065, MOST = .05;
+    /** Peak ground speed from which dry ground gives any, and all it gives, m/s (est.: 1 cm/s rattles windows, 3 throw things off shelves). */
+    static final double LEAST = .0065, MOST = .03;
     /** Extinction of the film over a square metre of loose dry ground at the most, m² (presentation: seen against the dark, hardly by day). */
-    static final double FILM = .012;
+    static final double FILM = .04;
     /** The film's height, m. */
     static final double LOW = .3;
     /** Extinction of what runs out of one crack of a loose ceiling at the most, m² (presentation), and of the crack's half width, m. */
-    static final double THREAD = 2, CRACK = .2;
+    static final double THREAD = 12, CRACK = .2;
     /** Moments of a release. */
     private static final int KEYS = 12;
 

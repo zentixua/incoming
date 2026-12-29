@@ -942,6 +942,11 @@ public final class ClientNuclear {
         return a == null ? Double.NaN : a.ticks(0);
     }
 
+    /** Whether this is still the detonation the client shows: not cleared, nor replaced by a seek or a new list from the server. */
+    static boolean shows(Active a) {
+        return !a.discarded && DETONATIONS.get(a.d.id()) == a;
+    }
+
     public static List<Active> detonations() {
         return DETONATIONS.isEmpty() ? List.of() : Collections.unmodifiableList(new ArrayList<>(DETONATIONS.values()));
     }
