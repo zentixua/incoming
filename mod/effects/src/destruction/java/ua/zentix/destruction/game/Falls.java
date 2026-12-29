@@ -214,12 +214,12 @@ public final class Falls {
     }
 
     /**
-     * How long the end of falls waits for laws at work, ns: far more than any fall that ends needs, and with everything below under two minutes, less than those who run
+     * How long the end of falls waits for laws at work, ns: far more than any fall that ends needs, and with everything below about two minutes, less than those who run
      * servers give one to stop. A step that takes a third of it is told in the log. Tests set less.
      */
     public long patience = 30_000_000_000L;
 
-    /** First for the steps under way, all together: one that does not end holds a thread the others may be waiting for. Then each comes down. */
+    /** First for the steps under way, all together: one that does not end holds a thread the others may be waiting for. Then each comes down, and has time of its own whatever the one before it took. */
     private void finish(Predicate<Wreck> which) {
         List<Wreck> ends = new ArrayList<>(all.stream().filter(which).toList().reversed());
         long until = System.nanoTime() + 2 * patience;
@@ -227,7 +227,7 @@ public final class Falls {
         until = System.nanoTime() + patience;
         for (Wreck w : ends) {
             all.remove(w);
-            w.finish(until);
+            w.finish(Math.max(until, System.nanoTime() + patience / 3));
         }
     }
 

@@ -430,7 +430,9 @@ public final class Wreck {
     /** Sets the laws to work on a thread of {@code on}. */
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
+        worker = null;
         job = on.apply(() -> {
+            if (halted.get()) throw new IllegalStateException("the fall was let go");
             worker = Thread.currentThread();
             began = System.nanoTime();
             return work.get();
@@ -823,14 +825,15 @@ public final class Wreck {
 
     /** What the job found, let go after {@code until}; null: nothing will come of it, and this fall is over. */
     private byte @Nullable [] last(long until) {
-        if (!ended(until)) {
+        // one told to stop already has had its time: the others need theirs
+        if (!ended(halted.get() ? System.nanoTime() : until)) {
             halt();
             stuck = !ended(System.nanoTime() + GRACE);
         }
         byte[] news = stuck ? null : result();
         job = null;
         if (news != null) return news;
-        if (stuck) DestructionMod.LOG.warn("Destruction: the thread of fall {} does not stop", id);
+        if (stuck && began != 0) DestructionMod.LOG.warn("Destruction: the thread of fall {} does not stop", id);
         abandon();
         free();
         return null;

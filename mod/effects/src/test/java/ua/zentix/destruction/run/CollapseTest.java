@@ -429,6 +429,7 @@ class CollapseTest {
         w.take(c);
         assertFalse(c.active());
         assertTrue(w.lies.size() > 100);
+        assertEquals(c.count, w.lies.size() + w.bits, "blocks that lie or went to bits");
         c.free();
     }
 

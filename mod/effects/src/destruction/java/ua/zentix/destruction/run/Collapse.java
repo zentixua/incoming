@@ -977,9 +977,10 @@ public final class Collapse {
         }
         for (Piece p : new ArrayList<>(pieces)) {
             settle(p);
+            // out of the list with its body: whoever ends this halfway frees what is still in it
+            pieces.removeFirst();
             drop(p);
         }
-        pieces.clear();
         if (frame == null || frame.quiet()) return;
         Fall f = Fall.finish(this::at, frame);
         for (int[] c : f.fell) {
@@ -987,13 +988,15 @@ public final class Collapse {
             ends.put(key(c[0], c[1], c[2]), k);
         }
         for (int[] c : f.lies) {
-            int k = ends.get(key(c[3], c[4], c[5]));
+            int k = ends.remove(key(c[3], c[4], c[5]));
             now.put(c[0], c[1], c[2], k);
             liesX[k] = c[0];
             liesY[k] = c[1];
             liesZ[k] = c[2];
             rests.add(new Rest(k, c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf()));
         }
+        // what lies nowhere went to bits
+        for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
     }
 
     private final Long2IntOpenHashMap ends = new Long2IntOpenHashMap();
