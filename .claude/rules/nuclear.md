@@ -90,8 +90,18 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 ## Mob panic
 - `MobPanic`: flee goal per `PathfinderMob`, triggered by flash (`NuclearWarhead.expose`) and wave (`BlastBody.hit`).
   Sheltered waves do not scare.
-- Villager panic sets `WALK_TARGET`, not `PANIC` (that summons golems); flee goals clear the memory only while it is
-  theirs.
+- Mobs whose brain walks (piglins, goats) get a `WALK_TARGET`, not `PANIC`; the goal clears the memory only while it is its own. Villagers and all
+  who walk by goals are led along a way of ours (`Ways`).
+- `Ways` is vanilla's search without steps a body cannot make: vanilla counts free cells, two for a villager of 1.95, so a jump from a dirt path under a ceiling
+  two blocks over the counter, a carpet under one and a step aslant past an open door pass for ways. Who makes no headway for a second all the same
+  (`Headway`) tries another way or shelter, then cowers in the open till the wave (`FrightGoal.cower`, `Pose.SITTING`); animals stand (GameTest `nuke_fright_corner`).
+- Before fleeing (`nuclear/fright/`): `Frights` takes the pulse's answer who sees the ball (those near a player at once, `first`), `Fright` is the
+  pure timing server and client share, `FrightGoal` (−2) stands, runs to a room (`Shelters`: vanilla `HIDE` draws random beds and asks the
+  storage every tick) and hides. The brain is in `ModActivities.TAKE_COVER`, renewed every tick: it falls back to the schedule by itself.
+  One villager rings the bell till the wave (`Tocsin`: who would be there first; vanilla's own ringing; who hears it and saw no ball is
+  `called` to the nearest room; `quiet` keeps vanilla's answer, a random bed, from them). `AcquirePoi` leaves its target in the villager's navigation
+  and a door that opens recomputes the way to it: whoever steers a villager checks `Path.getTarget` (`astray`). Sitting low is `Pose.CROUCHING` (synced, not saved). Client: `FrightPose`, `FrightVoices`. A room is what one walks to from a bed or a
+  workplace without a door, under a roof. Batches `nuke_fright.*`; scene: sandbox `fright`.
 - The flee goal (priority −1) overrides sitting, so owned mobs (tamed, leashed, named) are left alone. Enclosed mobs
   report `isDone()` forever: repath at most every `MIN_REPATH`, doubling (GameTest `nuke_panic`).
 - Flee position is `MobPanic.place`, not `DefaultRandomPos` (its picks read as enclosure). Airborne mobs wait for

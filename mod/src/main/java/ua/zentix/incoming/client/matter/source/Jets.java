@@ -28,7 +28,17 @@ public final class Jets {
      * Matter of {@code motor} along {@code path}, over ground {@code ground} at height {@code floor}; {@code radius}: of the trail as its
      * matter leaves the flame, m (twice {@code TrailModel.Trail.sigma0}).
      */
-    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed) {
+    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed) { return of(motor, path, ground, floor, radius, seed, 0); }
+
+    /**
+     * A jet of push {@code k} m⁴/s² (thrust over the air's density) has run {@link #RUN} k^¼ √t after t s in still air, and is {@link #WIDE} of that wide on the mean (starting turbulent jets, Hill and Ouellette 1999;
+     * half-width .11 of the way, Fischer et al. 1979). What the motor gives in a piece of its path lies along all that way: laid at the nozzle, all it gave while the missile still stood
+     * became one ball on a thin neck.
+     */
+    static final double RUN = 2.7, WIDE = .055;
+
+    /** The same, the air's part along the run of its jet, {@code most} m of it at most. */
+    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most) {
         List<Emitter> out = new ArrayList<>();
         double[] mass = new double[2];
         for (int i = 1; i < path.size(); i++) {
@@ -62,7 +72,9 @@ public final class Jets {
             if (struck < 1) {
                 Amounts air = products.plus(Amounts.push(push * jx, push * jy, push * jz)).times(1 - struck);
                 double dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-                Shape shape = dx * dx + dy * dy + dz * dz > 1e-6 ? Shape.column(a.x, a.y, a.z, dx, dy, dz, radius) : Shape.jet(x, y, z, jx, jy, jz, radius);
+                double run = Math.min(RUN * Math.sqrt(Math.sqrt(push / dt) * dt), most), wide = Math.max(radius, WIDE * run);
+                Shape shape = run > 0 ? Shape.column(a.x + jx * run, a.y + jy * run, a.z + jz * run, dx - jx * run, dy - jy * run, dz - jz * run, wide)
+                        : dx * dx + dy * dy + dz * dz > 1e-6 ? Shape.column(a.x, a.y, a.z, dx, dy, dz, radius) : Shape.jet(x, y, z, jx, jy, jz, radius);
                 out.add(Emitter.steady(air, a.age, b.age, shape, ground.dust, 0, seed));
             }
         }

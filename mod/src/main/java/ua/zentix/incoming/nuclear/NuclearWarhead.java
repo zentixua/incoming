@@ -189,13 +189,15 @@ public final class NuclearWarhead {
         // creative and spectator: no burns or dose (as with damage)
         if (living instanceof Player p && (p.isCreative() || p.isSpectator())) return false;
         Vec3 eye = living.getEyePosition();
-        double share = seenShare(level, d, living);
+        double share = ua.zentix.incoming.nuclear.fright.Frights.share(level, d, living);
         ServerPlayer attacker = StrikeOwner.online(level, owner);
         if (share > 0) {
             if (living instanceof ServerPlayer player) FlashEyes.flash(level, d, player, attacker);
             FlashBurns.burn(level, d, living, share * d.fluence(eye), owner);
             // saw flash: flee
             if (!late) MobPanic.flash(d, living, level.getGameTime());
+        } else if (!late && living instanceof net.minecraft.world.entity.Mob mob) {
+            ua.zentix.incoming.nuclear.fright.Frights.noticed(level, d, mob);
         }
         double rem = PromptRadiationModel.doseRem(Math.max(1, d.metres(eye.distanceTo(d.burst()))), d.yieldKt());
         // less than a rem unshielded: no shielding rays needed (players reach retinal-burn range, tens of kilometers)

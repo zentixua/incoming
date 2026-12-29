@@ -67,17 +67,15 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   age's top. Airburst spheres never touch the ground in game; low airbursts above 15 kt would.
 - Across the wedge (`BlastWallTest.headTopIsTheBoundaryLayer`): `lifted` by impulse, top u^(5/6), density their ratio
   (`shape`); intermediate density linear (est.). Thinner than `GONE`: no head.
-- Mist behind the front (`CondensationRings`): rings in moist sheets of the air (`MoistLayers`), a dome between them. Causes are the sheets' heights,
-  thickness and humidity; width, hollow and life follow from the droplets' law, never set them. Everything comes from the detonation (its place, game time, visibility), nothing from
-  the client's own weather or clock (`everybodySeesTheSame`).
-- `RingPass` runs after the engine, before the quads: each side of a sheet is laid into the picture at its own distance (`matterFrontSeen`). Before the open sky mist adds light and
-  takes none (a sampled or guessed sky colour made it a dark dome); light of all rings is summed linear and shown once, or a seam stands where the two sides meet.
-- The fire's light on mist goes by the fire seen (`NukeBall.fire`) and under `NukeRings.shown`, a fit to night frames: at a night's exposure it clips to cream beside a dark red cap. The sun's part is apart from it.
-- Unevenness of a ring needs many patches round its circle: two or three broad ones, seen flat from the side, are two clouds beside the cap, not a ring (`aRingToItsEnd`).
-- No long frame at a ring's birth: the law and the noise are made by workers, the table has one size for good (`glTexSubImage2D`, three in turn) and holds all that changes from frame to
-  frame; the program has no uniforms. Textures of a frame without balls or matter are empty ones of the same kinds, or the driver makes the program anew at a burst (Mesa: .45 s). The
-  warm-up draws a dome and a sheet without mist, through every table.
-- The outer rim is crisper than the law makes it for 15 kt (`crisp`, presentation), and a clean circle; the inner one is soft and uneven (`ringBent`). At 3 Mt the law alone gives the rim of Dominic Yeso.
+- Mist behind the front (`CondensationRings`): rings in moist sheets of the air (`MoistLayers`), a dome between them. Set their causes (heights, thickness, humidity), never width,
+  hollow or life. All comes from the detonation, nothing from the client's weather or clock (`everybodySeesTheSame`).
+- `RingPass` runs after the engine, before the quads: each side of a sheet is laid at its own distance (`matterFrontSeen`). Before the open sky mist adds light and takes none (a
+  guessed sky colour made a dark dome); light of all rings is summed linear and shown once, or a seam stands where two sides meet.
+- The fire's light on mist goes by `NukeBall.fire`, held under `NukeRings.shown`: a night's exposure clips it to cream beside a dark red cap.
+- A ring is uneven by many patches round its circle: two or three broad ones are clouds beside the cap (`aRingToItsEnd`). Its outer rim is a clean circle, crisper than by the law of
+  15 kt (`crisp`); at 3 Mt the law alone gives the rim of Dominic Yeso.
+- No long frame at a ring's birth: workers make the law and the noise; the table has one size for good and holds all that changes, the program has no uniforms; a frame without balls or
+  matter binds empty textures of the same kinds, or the driver makes the program anew at a burst (Mesa: .45 s).
 - Quads and probes do not know the rings: smoke trails of the layer lie over them.
 - Wind behind the front (`BlastPulse.friedlander`) is the Friedlander integral past the positive phase: negative-phase
   wind reverses (G&D §3.05), total impulse zero. Shock shimmer thickness: `ShockOptics.DECAY_SHARE` (presentation).
@@ -158,7 +156,8 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   skips the depth sample: a halo over Iris masonry).
 
 ## The flash's scene: one moment, one clock (`NukeMoment`, `moment/`)
-- Every effect of a flash (lids, arm, deafness, roar, haze, mobs' answer on the client) reads `NukeMoment`, never a time or a distance of its own:
+- Every effect of a flash on the player (lids, arm, deafness, roar, haze) reads `NukeMoment`, never a time or a distance of its own. Mobs' answer (`nuclear.md`, "Mob panic") has a
+  wave of its own at each mob: it reads what `NukeMoment` is made of, `Active.ticks` and `Detonation.arrivalTicks` (`FrightTest` holds the two together):
   - `weights()`: `Weights` now, 0..1 and without jumps: `eyesShut` (.7 a slit), `glare` (the eyes still overwhelmed: overexposed and golden), `armUp` (it hides the ball), `armHeld` (how far the arm may go), `letGo`, `gone` (s from the flash: it begins to come down, it is out of the picture), `cutOff`, `roar`, `hush`, `power` (how strongly the flash took the person: scales
     a one-shot); `reveal`: s from the flash to the first sight of the ball, hearing and the roar swell towards it from .9 s before, the arm and the lids free the view at it. No scene: `Weights.QUIET`.
   - `lead()`: `Moment` of the flash that leads (null: none), `all()` each: age, light at the eye, the ball's place in the world and on screen, `untilWave` (foretold), `met`.
