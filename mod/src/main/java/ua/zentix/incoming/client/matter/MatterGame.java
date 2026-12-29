@@ -303,7 +303,11 @@ public final class MatterGame {
 
     /** The air is {@code ticks} older at once (a client that stood still, a slept night): the matter crosses that by itself, but where the wind has taken all that hung in it out of sight meanwhile the detonations are read again. */
     public static void jump(long ticks) {
-        if (!MATTER.parts(ticks / 20.)) return;
+        if (MATTER.parts(ticks / 20.)) back();
+    }
+
+    /** All begins anew at its present age, the detonations that are known included. */
+    static void back() {
         again();
         for (ClientNuclear.Active a : ClientNuclear.detonations()) nuclear(a);
     }
