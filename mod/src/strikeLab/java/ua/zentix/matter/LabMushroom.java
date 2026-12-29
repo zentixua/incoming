@@ -96,7 +96,7 @@ final class LabMushroom {
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             // air=: so many seconds apart the air and the dust round the eye go to a file (LabAir), told apart by dye=
-            if (set.containsKey("air") && t % LabScenes.f(set, "air", 1) < dt - 1e-3) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
+            if (set.containsKey("air") && Math.floor((t + 1e-3) / LabScenes.f(set, "air", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "air", 1))) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
