@@ -29,6 +29,7 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.FloatBuffer;
+import java.util.function.LongSupplier;
 
 /**
  * Where the rounds of a salvo may land: a round mark laid on the land by the frame's distance picture ({@code SceneDepth}), a light tint with one
@@ -38,8 +39,10 @@ import java.nio.FloatBuffer;
 public final class SpreadZone {
     /** Red, green, blue and strength at the edge. */
     private static final float[] TINT = {0xE2 / 255f, 0x32 / 255f, 0x20 / 255f, 0.36f}, EDGE = {1, 0x5A / 255f, 0x48 / 255f, 1};
-    /** Reading the ground takes no longer a frame, ns. */
-    private static final long NANOS = 1_000_000;
+    /** Reading the ground takes no longer a frame, ns; before the zone is first seen it may take more. */
+    private static final long NANOS = 1_000_000, FIRST = 2_000_000;
+    /** The zone comes up in this time once all its ground is read, ns: laid over a half-read wood it would lie on the crowns first and jump off them. */
+    private static final long FADE = 150_000_000;
     /** The map goes to the card no oftener, ns. */
     private static final long APART = 50_000_000;
 
@@ -51,7 +54,13 @@ public final class SpreadZone {
     /** The map on the card: its corner and side, blocks; when it was laid, and whether the ground is another since. */
     private static int fromX, fromZ, side;
     private static long laid;
+    /** Time by which {@link #APART} is kept; a film sets its own (development, {@code SightPart}). */
+    static LongSupplier clock = System::nanoTime;
+    /** Spent since the start, for whoever measures: reading, laying, ns, and how often it was laid. Render thread. */
+    static final long[] SPENT = new long[3];
     private static boolean due;
+    /** When the ground was read whole for the first time since the sight went up; 0: not yet, and the zone is not drawn. */
+    private static long whole;
     private static final Matrix4f INVERSE = new Matrix4f();
 
     private SpreadZone() {}
@@ -73,6 +82,7 @@ public final class SpreadZone {
         if (coarse >= 0) RenderSystem.deleteTexture(coarse);
         fine = coarse = -1;
         due = false;
+        whole = 0;
     }
 
     /** @param scene the frame's distance picture; after it nothing of the state is as it was but the matrices */
@@ -81,9 +91,12 @@ public final class SpreadZone {
         ClientLevel level = Minecraft.getInstance().level;
         if (shader == null || zone == null || level == null) return;
         ground(level, zone);
+        if (whole == 0) return;
         Vec3 cam = e.getCamera().getPosition();
         float clouds = level.effects().getCloudHeight();
         shader.safeGetUniform("Ground").set((float) (fromX - cam.x), (float) cam.y, (float) (fromZ - cam.z), (float) side);
+        float shown = Math.clamp((clock.getAsLong() - whole) / (float) FADE, 0, 1);
+        shader.safeGetUniform("Shown").set(shown * shown * (3 - 2 * shown));
         shader.safeGetUniform("Clouds").set(Float.isNaN(clouds) ? 1e6f : clouds - 2);
         // most of a unit of the interface wide whatever the zoom, two pixels at least
         pass(e, scene, (float) (zone.centre().x - cam.x), (float) (zone.centre().z - cam.z), (float) zone.radius(),
@@ -125,10 +138,17 @@ public final class SpreadZone {
     private static void ground(ClientLevel level, Designator.Zone zone) {
         if (world.get() != level) {
             GROUND.clear();
+            whole = 0;
             world = new WeakReference<>(level);
         }
-        due |= GROUND.read(zone.centre().x, zone.centre().z, zone.radius(), level.getGameTime(), NANOS, (x, z, out) -> tops(level, x, z, out));
-        long now = System.nanoTime();
+        long start = System.nanoTime();
+        due |= GROUND.read(zone.centre().x, zone.centre().z, zone.radius(), level.getGameTime(), whole == 0 ? FIRST : NANOS, (x, z, out) -> tops(level, x, z, out));
+        long read = System.nanoTime(), now = clock.getAsLong();
+        SPENT[0] += read - start;
+        if (whole == 0) {
+            if (!GROUND.complete()) return;
+            whole = now;
+        }
         // the whole map at once is a few milliseconds at the widest: not each frame while it fills
         if (fine >= 0 && (!due || now - laid < (GROUND.complete() ? APART : 4 * APART))) return;
         due = false;
@@ -146,6 +166,8 @@ public final class SpreadZone {
             MemoryUtil.memFree(a);
             MemoryUtil.memFree(b);
         }
+        SPENT[1] += System.nanoTime() - read;
+        SPENT[2]++;
     }
 
     private static void tops(ClientLevel level, int cx, int cz, short[] out) {

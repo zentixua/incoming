@@ -18,6 +18,8 @@ uniform vec4 Zone;
 uniform vec4 Ground;
 // height of the clouds: nothing over it is land
 uniform float Clouds;
+// 0..1: the zone comes up
+uniform float Shown;
 uniform vec4 Tint;
 uniform vec4 Edge;
 
@@ -158,6 +160,7 @@ void main() {
         c = mix(c, vec4(0.0, 0.0, 0.0, 1.0), 0.7 * rim);
         c = mix(c, vec4(Edge.rgb, 1.0), Edge.a * line);
     }
+    c *= Shown;
     if (c.a < 0.004) discard;
     fragColor = c;
 }
