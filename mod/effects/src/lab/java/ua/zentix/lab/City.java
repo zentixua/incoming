@@ -35,14 +35,13 @@ import ua.zentix.destruction.api.Destruction;
 /**
  * A city as people build one, and dynamite under its tallest house: {@code LAB_CITY=<blocks of TNT> ./gradlew runPartsServer} prints what every house lost,
  * what fell of itself and what the ticks took, then stops. Round a tower of thirty storeys stand houses of four to fifteen, five blocks away and farther;
- * the roofs and the streets between the houses are of concrete powder with nothing under it, as map makers leave it. {@code LAB_GROUND}: {@code land} (as it
- * is), {@code slab} (one of concrete under the whole city), {@code cellar} (a common one under such a slab, the TNT in it); {@code LAB_HEAPS}: in how many
- * heaps the TNT lies, eight blocks apart. Two players stand in the street, or nobody would be told of anything.
+ * the roofs and the streets between the houses are of concrete powder with nothing under it, as map makers leave it. {@code LAB_CELLAR=true}:
+ * instead of those streets one slab over one cellar joins the whole city, and the TNT lies in it; {@code LAB_HEAPS}: in how many heaps, six blocks apart. Two players stand in the street, or nobody would be told of anything.
  */
 @Mod(Base.ID)
 public final class City {
     private static final int TNT = Integer.getInteger("lab.city", 0), HEAPS = Math.max(1, Integer.getInteger("lab.heaps", 1));
-    private static final String GROUND = System.getProperty("lab.ground", "land");
+    private static final boolean CELLAR = Boolean.getBoolean("lab.cellar");
     /** Blocks from the middle to the edge, and between the houses' middles. */
     private static final int HALF = 135, STEP = 27, LASTS = 1800;
     private static final int KEEP = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -79,9 +78,14 @@ public final class City {
 
     private void build(ServerLevel l) {
         for (int x = -HALF; x <= HALF; x++) for (int z = -HALF; z <= HALF; z++) {
-            boolean cellar = GROUND.equals("cellar"), slab = cellar || GROUND.equals("slab");
+            if (CELLAR) {
+                set(l, x, -6, z, Blocks.SMOOTH_STONE);
+                for (int y = -5; y < 0; y++) set(l, x, y, z, Math.floorMod(x, 6) == 0 && Math.floorMod(z, 6) == 0 ? Blocks.SMOOTH_STONE : Blocks.AIR);
+                set(l, x, 0, z, Blocks.SMOOTH_STONE);
+                continue;
+            }
             // streets of powder over a hollow one block deep
-            set(l, x, -2, z, slab ? Blocks.SMOOTH_STONE : Blocks.DIRT);
+            set(l, x, -2, z, Blocks.DIRT);
             set(l, x, -1, z, Blocks.AIR);
             set(l, x, 0, z, Blocks.BLACK_CONCRETE_POWDER);
         }
@@ -101,7 +105,9 @@ public final class City {
         int r = h.wide / 2;
         for (int i = -r; i <= r; i++) for (int k = -r; k <= r; k++) {
             boolean out = Math.abs(i) == r || Math.abs(k) == r, post = (i + r) % 6 == 0 && (k + r) % 6 == 0, across = (i + r) % 6 == 0 && k != 0;
-            set(l, h.x + i, -1, h.z + k, Blocks.SMOOTH_STONE);
+            // walls go down to the cellar's floor, with ways through
+            if (!CELLAR) set(l, h.x + i, -1, h.z + k, Blocks.SMOOTH_STONE);
+            else if (out && (i + k & 3) != 0) for (int y = -5; y < 0; y++) set(l, h.x + i, y, h.z + k, wall);
             set(l, h.x + i, 0, h.z + k, Blocks.SMOOTH_STONE);
             for (int s = 0; s < h.storeys; s++) {
                 for (int y = 1; y <= 3; y++) {
@@ -124,14 +130,14 @@ public final class City {
 
     /** Heaps on the ground floor, or in the cellar, as strips three wide. */
     private void light(ServerLevel l) {
-        int side = (int) Math.ceil(Math.sqrt(HEAPS)), left = TNT;
+        int side = (int) Math.ceil(Math.sqrt(HEAPS)), left = TNT, floor = CELLAR ? -5 : 1;
         BlockPos first = null;
         for (int n = 0; n < HEAPS; n++) {
             int cx = (n % side) * 6 - 3 * (side - 1), cz = (n / side) * 6 - 3 * (side - 1), here = left / (HEAPS - n);
             left -= here;
             for (int i = 0; i < here; i++) {
-                BlockPos p = o.offset(cx + i % 5 - 2, 1 + i / 25 % 3, cz + i / 5 % 5 - 2);
-                if (i >= 75) p = o.offset(cx + i % 13 - 6, 1 + (i - 75) / 169, cz + (i - 75) / 13 % 13 - 6);
+                BlockPos p = o.offset(cx + i % 5 - 2, floor + i / 25 % 3, cz + i / 5 % 5 - 2);
+                if (i >= 75) p = o.offset(cx + i % 13 - 6, floor + (i - 75) / 169, cz + (i - 75) / 13 % 13 - 6);
                 l.setBlock(p, Blocks.TNT.defaultBlockState(), KEEP);
                 if (first == null) first = p;
             }
@@ -171,7 +177,7 @@ public final class City {
         // nobody reads what the players are sent
         for (EmbeddedChannel w : WIRES) w.releaseOutbound();
         if (tick == 20) {
-            o = new BlockPos(0, l.getMinBuildHeight() + 5, 0);
+            o = new BlockPos(0, l.getMinBuildHeight() + (CELLAR ? 10 : 5), 0);
             for (int x = -HALF - 40 >> 4; x <= HALF + 40 >> 4; x++) for (int z = -HALF - 40 >> 4; z <= HALF + 40 >> 4; z++) {
                 l.setChunkForced(x, z, true);
                 l.getChunk(x, z);
@@ -211,7 +217,7 @@ public final class City {
         for (int i = 0; i < run.length; i++) if (run[i] > 100) slow.append(String.format(" %d:%.0f", i, run[i]));
         System.out.println("CITY ticks over 100 ms, number:ms" + slow);
         Arrays.sort(run);
-        System.out.printf("CITY %d TNT in %d heaps on %s: %.1f s; tick %.1f ms on average, %.1f in the worst 10 s, 95%% %.1f, worst %.0f; at rest %.1f; %d grain blocks fell of themselves, %d at once, streets beyond 70 blocks lost %d; %d item entities at most%n", TNT, HEAPS, GROUND, run.length / 20.,
+        System.out.printf("CITY %d TNT in %d heaps %s: %.1f s; tick %.1f ms on average, %.1f in the worst 10 s, 95%% %.1f, worst %.0f; at rest %.1f; %d grain blocks fell of themselves, %d at once, streets beyond 70 blocks lost %d; %d item entities at most%n", TNT, HEAPS, CELLAR ? "in the common cellar" : "on the ground", run.length / 20.,
                 Arrays.stream(run).average().orElse(0), worst, run[run.length * 95 / 100], run[run.length - 1], Arrays.stream(rest).average().orElse(0), grains, most, far, items);
         System.out.flush();
     }

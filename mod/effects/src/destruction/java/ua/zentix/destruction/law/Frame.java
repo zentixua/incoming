@@ -8,8 +8,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What holds up a building once a part of it is gone. Blocks are nodes, faces they share are bonds, every block's weight flows through
@@ -59,11 +61,16 @@ public final class Frame {
     public static final int MOST = 120_000;
     /** How far under the event and over it a look goes, blocks: under a tower to its top. */
     private static final int UNDER = 64, OVER = 512;
-    /** Rounds after which a load counts as known whatever is left of it: a building takes tens. One not known must not be judged by: what is still missing is taken for load. */
+    /** Rounds after which a load is given up: a building takes tens. One that is not known breaks nothing: what is still missing would be taken for load. */
     private static final int LAST = 4000;
+    /** A load is known when no more than this share of it is missing. */
+    private static final double KNOWN = 1e-4;
 
-    /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops. */
-    public record Loose(int[] nodes, double tipX, double tipZ) {}
+    /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops; {@code why}: by what it was cut off, null unless {@link #tells}. */
+    public record Loose(int[] nodes, double tipX, double tipZ, @Nullable String why) {}
+
+    /** What cut a bond, for whoever asks why a house fell. */
+    private enum By { GONE, LOAD, BLOW, REACH, BALANCE }
 
     public final int n;
     public final int[] x, y, z;
@@ -73,6 +80,8 @@ public final class Frame {
     /** Blocks ground to dust between two others since the caller last cleared the list. */
     public final List<Integer> crushed = new ArrayList<>();
 
+    /** By what each block lost a bond last, by number of {@link By} and one; null: nobody asks. */
+    private byte @Nullable [] by;
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final boolean[] here, fixed, touched, torn;
@@ -298,14 +307,14 @@ public final class Frame {
      * is looked at, and is added to it. Unknown places hold.
      */
     private static void beyond(Cells cells, Ground ground, LongArrayList at, Looked looked) {
-        LongOpenHashSet held = new LongOpenHashSet(), way = new LongOpenHashSet();
+        LongOpenHashSet held = new LongOpenHashSet(), hangs = new LongOpenHashSet(), way = new LongOpenHashSet();
         LongArrayList open = new LongArrayList();
         for (int i = 0, n = at.size(); i < n; i++) {
             int x = Ground.x(at.getLong(i)), y = Ground.y(at.getLong(i)), z = Ground.z(at.getLong(i));
             if (!holds(cells.at(x, y, z)) || ground.is(x, y, z)) continue;
             for (int[] s : SIDE) {
                 long from = Ground.key(x + s[0], y + s[1], z + s[2]);
-                if (held.contains(from) || looked.at(x + s[0], y + s[1], z + s[2]) || !holds(cells.at(x + s[0], y + s[1], z + s[2])) || way.contains(from)) continue;
+                if (held.contains(from) || hangs.contains(from) || looked.at(x + s[0], y + s[1], z + s[2]) || !holds(cells.at(x + s[0], y + s[1], z + s[2]))) continue;
                 way.clear();
                 open.clear();
                 way.add(from);
@@ -326,7 +335,7 @@ public final class Frame {
                     }
                 }
                 if (stands) held.addAll(way);
-                else at.addAll(way);
+                else if (hangs.addAll(way)) at.addAll(way);
             }
         }
     }
@@ -609,6 +618,32 @@ public final class Frame {
         return any;
     }
 
+    /** From now on every part let go says why. */
+    public void tells() {
+        by = new byte[n];
+    }
+
+    private void cut(int e, By how) {
+        on[e] = false;
+        changed = cut = true;
+        touched[a[e]] = touched[b[e]] = true;
+        if (by != null) by[a[e]] = by[b[e]] = (byte) (how.ordinal() + 1);
+    }
+
+    /** How many blocks of the part lost a bond by what, and the first of them. */
+    private @Nullable String why(int[] part) {
+        if (by == null) return null;
+        int[] many = new int[By.values().length];
+        int one = -1;
+        for (int i : part) if (by[i] > 0) {
+            many[by[i] - 1]++;
+            if (one < 0) one = i;
+        }
+        StringBuilder s = new StringBuilder();
+        for (By how : By.values()) if (many[how.ordinal()] > 0) s.append(how.name().toLowerCase(Locale.ROOT)).append(' ').append(many[how.ordinal()]).append(", ");
+        return one < 0 ? "nothing seen" : s + "first at " + x[one] + " " + y[one] + " " + z[one];
+    }
+
     private boolean pane(int i) {
         return stuff[i].form() == Stuff.Form.PANE;
     }
@@ -652,10 +687,7 @@ public final class Frame {
         push[i] = felt[i] = 0;
         for (int k = first[i]; k < first[i + 1]; k++) {
             int e = bonds[k];
-            if (!on[e]) continue;
-            on[e] = false;
-            changed = cut = true;
-            touched[a[e]] = touched[b[e]] = true;
+            if (on[e]) cut(e, By.GONE);
         }
     }
 
@@ -718,6 +750,7 @@ public final class Frame {
             askew[i] = old.askew[j];
             far[i] = old.far[j];
             touched[i] |= old.touched[j];
+            if (by != null && old.by != null) by[i] = old.by[j];
             // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond
             fixed[i] = !torn[i] && (why[i] == ENDS || old.fixed[j] && (old.why[j] != ENDS || why[i] == GROUND));
             if (fixed[i] && why[i] != ENDS) why[i] = old.why[j] == ENDS ? GROUND : old.why[j];
@@ -762,7 +795,7 @@ public final class Frame {
         solving = anew = false;
         waited = 0;
         begin();
-        solve(LAST, 1e-4);
+        solve(LAST, KNOWN);
         give(dt);
         return true;
     }
@@ -781,7 +814,7 @@ public final class Frame {
         waited += dt;
         // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
         int now = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
-        if (!rounds(now, LAST, 1e-4)) return true;
+        if (!rounds(now, LAST, KNOWN)) return true;
         solving = false;
         // not all it took to know it: a bond overloaded just now must not give at once, and how much falls would depend on how long the counting took
         double took = Math.min(waited, .1);
@@ -806,9 +839,9 @@ public final class Frame {
 
     /** The load is known: what it is too much for gives, breaks, is let go. */
     private void give(double dt) {
-        boolean over = false, pushed = false;
+        boolean over = false, pushed = false, known = off >= 0 && off <= KNOWN * all;
         int from = crushed.size();
-        for (int e = 0; e < m; e++) if (on[e]) {
+        for (int e = 0; known && e < m; e++) if (on[e]) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e], q = Math.abs(f) / bearable;
             if (q <= EASE) continue;
             over = true;
@@ -818,9 +851,7 @@ public final class Frame {
                 stiff[e] /= Math.min(q, 1 + 10 * dt);
                 continue;
             }
-            on[e] = false;
-            cut = true;
-            touched[a[e]] = touched[b[e]] = true;
+            cut(e, felt[a[e]] + felt[b[e]] + rests[a[e]] + rests[b[e]] > 0 ? By.BLOW : By.LOAD);
             if (kind[e] == 2 && f > 0) {
                 int i = Break.hash(x[a[e]], y[a[e]], z[a[e]] + e) < .5 ? a[e] : b[e];
                 if (!fixed[i]) crushed.add(i);
@@ -867,11 +898,12 @@ public final class Frame {
             q[0] = i;
             int[] part = Arrays.copyOf(q, flood(q, 1, seen));
             boolean tips = false;
+            String why = why(part);
             for (int v : part) {
                 take(v);
                 tips |= tip != null && v == (int) tip[0];
             }
-            loose.add(new Loose(part, tips ? tip[1] : 0, tips ? tip[2] : 0));
+            loose.add(new Loose(part, tips ? tip[1] : 0, tips ? tip[2] : 0, why));
         }
     }
 
@@ -945,7 +977,17 @@ public final class Frame {
             rz = next;
             for (int i = 0; i < n; i++) p[i] = s[i] + be * p[i];
         }
+        off = rz;
         return true;
+    }
+
+    /** For tests: a load is being worked out in portions, and the share of the last one that was still missing when the bonds were judged by it. */
+    boolean solving() {
+        return solving;
+    }
+
+    double unknown() {
+        return all > 0 ? off / all : 0;
     }
 
     /** What the rest of the load, {@link #r}, would move: every column by itself, and the building in large. */
@@ -1084,10 +1126,7 @@ public final class Frame {
         if (!any) return false;
         boolean[] goes = new boolean[n];
         for (int i = 0; i < n; i++) goes[i] = here[i] && way[i] > 0 && way[i] != Integer.MAX_VALUE && off[foot(i, way, from, foot)];
-        for (int e = 0; e < m; e++) if (on[e] && goes[a[e]] != goes[b[e]]) {
-            on[e] = false;
-            touched[a[e]] = touched[b[e]] = true;
-        }
+        for (int e = 0; e < m; e++) if (on[e] && goes[a[e]] != goes[b[e]]) cut(e, By.REACH);
         return changed = cut = true;
     }
 
@@ -1199,8 +1238,7 @@ public final class Frame {
                 int node = -1;
                 for (int e : foot.getValue()) {
                     node = y[a[e]] > y[b[e]] ? a[e] : b[e];
-                    on[e] = false;
-                    touched[a[e]] = touched[b[e]] = true;
+                    cut(e, By.BALANCE);
                 }
                 changed = cut = true;
                 return new double[]{node, tx, tz};

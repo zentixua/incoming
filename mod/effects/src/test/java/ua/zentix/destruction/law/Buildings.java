@@ -40,6 +40,22 @@ public final class Buildings {
         return t;
     }
 
+    /** Blocks of flats of {@code storeys}, the second of the second row {@code high}, on one slab over one cellar, 14 wide every 24 blocks: their walls go down to its floor, posts bear the slab between them. */
+    public static Town quarter(int storeys, int n, int high) {
+        Town t = new Town();
+        int far = 24 * n;
+        t.box(-6, -7, -6, far, -7, far, Stuffs.CONCRETE).box(-6, -6, -6, far, -2, far, Stuff.AIR).box(-6, -1, -6, far, -1, far, Stuffs.CONCRETE);
+        for (int x = -6; x <= far; x += 5) for (int z = -6; z <= far; z += 5) t.box(x, -6, z, x, -2, z, Stuffs.CONCRETE);
+        for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) for (int s = 0; s < (i == 1 && k == 1 ? high : storeys); s++) {
+            int x = 24 * i, z = 24 * k, y = 4 * s;
+            t.box(x, y, z, x + 13, y + 2, z + 13, Stuffs.BRICK).box(x + 1, y, z + 1, x + 6, y + 2, z + 12, Stuff.AIR).box(x + 8, y, z + 1, x + 12, y + 2, z + 12, Stuff.AIR);
+            t.box(x, y + 3, z, x + 13, y + 3, z + 13, Stuffs.CONCRETE);
+            // every third block of a cellar's wall is a way through
+            if (s == 0) for (int u = 0; u < 14; u++) for (int v = 0; v < 14; v++) if ((u % 13 == 0 || v % 13 == 0 || u == 7) && (u + v) % 3 != 1) t.box(x + u, -6, z + v, x + u, -2, z + v, Stuffs.CONCRETE);
+        }
+        return t;
+    }
+
     /** Stone bridge on five piers. */
     public static Town bridge() {
         Town t = new Town().box(0, 11, 0, 70, 11, 6, Stuffs.CONCRETE);

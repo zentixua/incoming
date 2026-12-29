@@ -11,6 +11,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.destruction.law.Cells;
@@ -75,6 +78,8 @@ public final class Collapse {
     public float time;
     /** What lost its support falls; if not, only what is knocked out goes. */
     public boolean falls = true;
+    /** Told why every part of a building was let go; null: nobody asks. */
+    public @Nullable Consumer<String> why;
     /** For the bench: time spent on the frame, the physics, the pieces, ns. */
     public long nsFrame, nsPhysics, nsPieces;
 
@@ -273,6 +278,11 @@ public final class Collapse {
         if (other && frame != null) tore = due = true;
     }
 
+    /** Another fall beside this one has come to its end: what held here may have hung on what that one took. */
+    public void again() {
+        if (frame != null) tore = due = true;
+    }
+
     /** What keeps it active, for the log. */
     public String waits() {
         StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
@@ -353,6 +363,7 @@ public final class Collapse {
             pending.clear();
             return;
         }
+        if (why != null) why.accept(gone());
         boolean known = frame != null && !tore;
         tore = false;
         for (int i = 0; known && i < px.size(); i++) {
@@ -382,6 +393,7 @@ public final class Collapse {
                     return torn.contains(key(x, y, z));
                 }
             }, sx, sy, sz, c, reach);
+            if (why != null) frame.tells();
             if (old != null) frame.inherit(old);
             // rubble that the frame counts as a part now is no loose rubble any more
             for (int i = rubble.size() - 1; i >= 0; i--) {
@@ -398,6 +410,38 @@ public final class Collapse {
         py.clear();
         pz.clear();
         pending.clear();
+    }
+
+    /** What the events have taken since the last look, by material, and between which corners. */
+    private String gone() {
+        Map<String, Integer> what = new TreeMap<>();
+        int[] c = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int i = 0; i < px.size(); i++) {
+            Stuff s = pending.get(key(px.getInt(i), py.getInt(i), pz.getInt(i)));
+            what.merge(s == null ? "weakened" : s.name(), 1, Integer::sum);
+            corners(c, px.getInt(i), py.getInt(i), pz.getInt(i));
+        }
+        return "an event took " + what + (px.isEmpty() ? "" : box(c)) + (tore ? ", the world or the ground has changed" : "");
+    }
+
+    private static void corners(int[] c, int x, int y, int z) {
+        c[0] = Math.min(c[0], x);
+        c[1] = Math.min(c[1], y);
+        c[2] = Math.min(c[2], z);
+        c[3] = Math.max(c[3], x);
+        c[4] = Math.max(c[4], y);
+        c[5] = Math.max(c[5], z);
+    }
+
+    private static String box(int[] c) {
+        return " from " + c[0] + " " + c[1] + " " + c[2] + " to " + c[3] + " " + c[4] + " " + c[5];
+    }
+
+    private void tell(Frame.Loose l) {
+        if (why == null) return;
+        int[] c = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int i : l.nodes()) corners(c, frame.x[i], frame.y[i], frame.z[i]);
+        why.accept(l.nodes().length + " blocks let go" + box(c) + ", of " + frame.n + " looked at: " + l.why());
     }
 
     /** Empties the lists of changes. */
@@ -556,8 +600,12 @@ public final class Collapse {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
                 crumbs.add(new Crumb(k, frame.x[i] - x0 + .5f, frame.y[i] - y0 + .5f, frame.z[i] - z0 + .5f, 0, 0, 0));
             }
+            if (why != null && !frame.crushed.isEmpty()) why.accept(frame.crushed.size() + " blocks crushed");
             frame.crushed.clear();
-            for (Frame.Loose l : frame.loose) fallen(l);
+            for (Frame.Loose l : frame.loose) {
+                tell(l);
+                fallen(l);
+            }
             frame.loose.clear();
         }
         if (steps % 6 == 0) slip();
