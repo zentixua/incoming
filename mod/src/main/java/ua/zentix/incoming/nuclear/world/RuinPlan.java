@@ -95,7 +95,7 @@ public final class RuinPlan {
     private static final BlockState[] NO_STATES = new BlockState[0];
 
     /** Unchanged plan: wave has nothing to change (field, water, zone-edge chunk). */
-    static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+    public static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
 
     /**
      * No blocks change, but chunk ruins “applied”: neighbors read original chunk (already original), counters at

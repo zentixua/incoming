@@ -96,10 +96,10 @@ public final class GroundWave {
 
     /**
      * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all
-     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of Silo S3E09 is opaque over grass and trees alike. Some half a
-     * millimetre of ground. Nearly all of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays.
+     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of Silo S3E09 is opaque over grass and trees alike. Some three quarters of a
+     * millimetre of ground. Most of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays: an eye in it sees 10 to 30 m for the first half minute, as there.
      */
-    static final double LITTER = 10, HANGS = .2;
+    static final double LITTER = 15, HANGS = .3;
     /**
      * Fastest throw of the dust behind the front, m/s (est.: nearer to the burst the wind outruns what grains can follow in the tenths of a second it takes), and for what share of
      * the positive phase it flies up. presentation: Silo S3E09, 50 m/s and .5 s where the law gives 50 m/s and .86 s.

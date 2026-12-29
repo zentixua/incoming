@@ -102,6 +102,9 @@ class Rcon:
 
 
 class Soak:
+    scenario = "soak"  # of the clients (devtest ClientScenario); tools/line.py has its own, and Gradle properties of the server beside
+    beside = []
+
     def __init__(self, args):
         self.args, self.random = args, random.Random(args.seed)
         self.port, self.rport = port(), port()
@@ -134,10 +137,10 @@ class Soak:
         (SERVER / "config/spark/config.json").write_text('{"backgroundProfiler": false}')
         subprocess.check_call([sys.executable, str(ROOT / "tools/rig_config.py"), str(SERVER)])
         gradle = ["./gradlew", "--no-daemon", "--console=plain", "-q", "rigLaunch"]
-        subprocess.check_call(gradle + ["-PrigRun=runServer", "-PserverDir=run/soak/server", "-PrigOut=soak-server"], cwd=MOD)
-        env = dict(os.environ, INCOMING_SCENARIO="soak", INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
+        subprocess.check_call(gradle + ["-PrigRun=runServer", f"-PserverDir={SERVER.relative_to(MOD)}", "-PrigOut=soak-server"] + self.beside, cwd=MOD)
+        env = dict(os.environ, INCOMING_SCENARIO=self.scenario, INCOMING_MP_PORT=str(self.port), INCOMING_CLIENT_HEAP="1200m", INCOMING_MATTER_BRICKS="64", INCOMING_SIZE="320x240")
         for name in self.names:
-            subprocess.check_call(gradle + ["-PrigRun=runClientScenario", f"-PscenarioDir=run/soak/{name}", f"-PscenarioUser={name}", f"-PrigOut=soak-{name}"], cwd=MOD, env=env)
+            subprocess.check_call(gradle + ["-PrigRun=runClientScenario", f"-PscenarioDir={(RUN / name).relative_to(MOD)}", f"-PscenarioUser={name}", f"-PrigOut=soak-{name}"], cwd=MOD, env=env)
 
     def start_server(self, hour):
         log = SERVER / "logs/latest.log"

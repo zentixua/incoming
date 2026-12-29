@@ -106,6 +106,21 @@ public record Release(float x, float y, float z, Shape shape, Amounts amounts, f
     /** The same with the walls counted now. */
     static double indoors(java.util.List<Release> in, MatterBlocks blocks, double x, double y, double z, double pent, double dt) { return in.isEmpty() && pent <= NONE ? 0 : indoors(in, blocks, blocks.walls(x, y, z), x, y, z, pent, dt); }
 
+    /**
+     * {@code all} with those that are one place in the air given as one: a ring of lobes that has not opened yet is as many times the same ball, and each asks every cell in
+     * its reach for a way to its middle.
+     */
+    static java.util.List<Release> joined(java.util.List<Release> all) {
+        record Place(float x, float y, float z, Shape.Kind kind, double ax, double ay, double az, double radius, double inner, double height, float uneven, int seed, Dust dust, boolean roofed, boolean aside) {}
+        java.util.Map<Place, Release> of = new java.util.LinkedHashMap<>();
+        for (Release r : all) {
+            Shape s = r.shape; boolean even = r.uneven <= 0;      // an even one has no lumps for its seed to place
+            of.merge(new Place(r.x, r.y, r.z, s.kind(), s.ax(), s.ay(), s.az(), s.radius(), s.inner(), s.height(), even ? 0 : r.uneven, even ? 0 : r.seed, r.dust, r.roofed, r.aside), r,
+                    (a, b) -> new Release(a.x, a.y, a.z, a.shape, a.amounts.plus(b.amounts), a.uneven, a.seed, a.dust, a.roofed, a.aside));
+        }
+        return of.size() == all.size() ? all : new java.util.ArrayList<>(of.values());
+    }
+
     Release times(double k) { return new Release(x, y, z, shape, amounts.times(k), uneven, seed, dust, roofed, aside); }
 
     /**
