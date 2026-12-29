@@ -1075,9 +1075,9 @@ public final class MatterEngine {
         if (!turned && sent.isEmpty()) return; turned = false; int[] now = sent.stream().filter(b -> grid.at[b.slot] == b).distinct().mapToInt(b -> b.slot).toArray(); sent.clear();
         send(spare, now, now.length); buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, kept); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare);
         ends.use(); MatterGl.write(0, a, GL11C.GL_RGBA8); MatterGl.write(1, bodies.taken, GL11C.GL_RGBA8); MatterGl.write(2, u, MatterGl.RGBA16F);
-        ends.i("WHAT", 0); ends.i("OFS", 0); MatterGl.run(now.length * 6, 1, 1); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); ends.i("WHAT", 1);
-        for (int l = grid.deep - 1; l >= 0; l--) if (count[l] > 0) { ends.i("OFS", offset[l]); MatterGl.run(count[l] * 6, 1, 1); MatterGl.barrier(); }
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); MatterGl.mark("ends");
+        ends.i("WHAT", 0); ends.i("OFS", 0); for (int x = 0; x < 3; x++) { ends.i("AXIS", x); MatterGl.run(now.length * 2, 1, 1); } org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, lists); ends.i("WHAT", 1);
+        for (int l = grid.deep - 1; l >= 0; l--) if (count[l] > 0) { ends.i("OFS", offset[l]); for (int x = 0; x < 3; x++) { ends.i("AXIS", x); MatterGl.run(count[l] * 2, 1, 1); MatterGl.barrier(); } }
+        MatterStream.after(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); MatterGl.mark("ends");
     }
 
     /** Sources of the step for which some brick was refused, by themselves. */
