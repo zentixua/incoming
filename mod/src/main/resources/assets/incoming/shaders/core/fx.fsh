@@ -5,6 +5,7 @@
 #moj_import <incoming:see.glsl>
 #moj_import <incoming:matter_front.glsl>
 #moj_import <incoming:tube.glsl>
+#moj_import <incoming:fx_balls.glsl>
 
 // Effects layer (client/fx/layer). Blending ONE, ONE_MINUS_SRC_ALPHA: colour — light already multiplied by
 // opacity, alpha — how much of what lies behind the particle is covered (sparks and halos: 0 — light adds up).
@@ -451,7 +452,7 @@ float ribbonSun(float y, float tau, float sp, float sv, float f, float s, float 
 }
 
 // Smoke tube (FxQuads.tube, tube.glsl): its line from the eye with sigma at each end; the place in the noise at a, m, with the extinction per metre there; the
-// way to the place at b, with b's; torn at a and b, age, s, and how far it has clumps of its own; what its smoke gives back; light of fires and lamps on it; light of the air before
+// way to the place at b, with b's; torn at a and b, age, s, and how far it has clumps of its own; what its smoke gives back; light of lamps and burning cities on it; light of the air before
 // it, and how much of the tube's own that air leaves; the share of the open sky's light that reaches the place
 flat in vec4 tubeA;
 flat in vec4 tubeB;
@@ -467,6 +468,8 @@ uniform sampler3D TubeNoise;
 uniform vec3 TubeSun;
 uniform vec3 TubeSunC;
 uniform vec3 TubeSkyC;
+// the light map under the open sky, linear
+uniform vec3 TubeOpen;
 uniform float FxPixel;
 const float TUBE_MODE = 52.0 / 127.0;
 const int TUBE_NODES = 4;
@@ -487,6 +490,9 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     sunSide /= max(sunF, 1e-4);
     upSide /= max(upF, 1e-4);
     float torn = mix(tubeLook.x, tubeLook.y, ray.y);
+    // presentation: smoke comes out of the flame smooth, its lumps grow with it; a trail one sees through has fewer and softer ones than a dense one
+    float wide = mix(tubeA.w, tubeB.w, ray.y), thick = 0.39894228 * ext / max(wide, 1e-4), body = smoothstep(0.2, 1.6, thick);
+    float lumps = smoothstep(0.0, 1.0, tubeLook.z) * mix(0.45, 1.0, body);
     // a ray aslant goes by several lumps on its way across, and evens out what is shorter: else they show pressed together along the trail, as teeth
     float across = max(length(cross(way, axis)), 0.05), slant = min(sqrt(1.0 - min(across * across, 1.0)) / across, 3.0), blur = pixel * min(1.0 / across, 3.2);
     int nodes = TUBE_NODES;
@@ -516,8 +522,8 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         vec3 c = (x - axis * run) / sigma;
         float out2 = dot(c, c), beyond = (run - len * q) / sigma, centre = mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, width = 2.355 * sigma;
         vec3 noise = vec3(0.0);
-        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn), tubeLook.z, TubeSun);
-        float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + 1.0 * slant)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * slant) * detail;
+        if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn) + 0.15 * (1.0 - body) * (1.0 - torn) * width, tubeLook.z, TubeSun);
+        float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + 1.0 * slant)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * slant) * lumps * detail;
         float part = tubeEvened(depth / float(nodes), tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
         float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = 1.3 * rough * noise.y * 0.25 * width * held, pit = 0.8 * max(-noise.x, 0.0) * detail * held;
@@ -531,9 +537,12 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     }
     float cover = 1.0 - through;
     at = sum.w / max(cover, 1e-5);
+    // the light of flames and fireballs, at the place the smoke is seen: one for a whole piece lit pieces by the flame alone, as clots
+    vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire = balls(way * at, thick * smoothstep(16.0, 48.0, 2.355 * wide));
+    vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0));
     vec3 soft = tubeAlbedo / (1.25 - 0.25 * tubeAlbedo), below = TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC;
     vec3 light = tubeSky * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
-            + vec3(0.030, 0.024, 0.017) * cover))) + soft * tubeGlow * cover;
+            + vec3(0.030, 0.024, 0.017) * cover))) + soft * glow * cover;
     return vec4(tubeShown(light * tubeVeil.a + tubeVeil.rgb * cover, cover), cover);
 }
 

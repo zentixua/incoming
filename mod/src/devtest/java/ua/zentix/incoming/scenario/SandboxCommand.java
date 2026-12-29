@@ -155,7 +155,7 @@ record SandboxCommand(Verb verb, Command line) {
             case APPROACH -> {
                 need(1, 3);
                 weapon();
-                if (args().size() > 1 && !(number(1) >= 1 && number(1) <= 8)) throw new IllegalArgumentException("count 1–8");
+                if (args().size() > 1 && !(number(1) >= 1 && number(1) <= 40)) throw new IllegalArgumentException("count 1–40");
                 if (args().size() > 2 && !(number(2) >= 600 && number(2) <= 5000)) throw new IllegalArgumentException("from the point 600–5000 blocks");
             }
             case LAUNCH, FLIGHT, INBOUND -> {

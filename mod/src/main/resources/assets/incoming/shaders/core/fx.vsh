@@ -124,30 +124,6 @@ float tubeAlong(float x) {
     return (1.0 - exp(-x)) / x;
 }
 
-// light at point p (from the camera) by fireballs on the screen (share of white, eye adaptation — already in
-// FxBallLight): at the surface
-// of the ball — its irradiance, farther — as (r/d)²; from the knee on — not brighter than the ball's own fire on
-// screen: a lit thing is never brighter than
-// its source. Sky light on screen is not multiplied in here: the night is already in eye adaptation (Sight.exposure); a
-// second time it dimmed
-// fire on smoke and particles at night 3 times
-// tau: the depth of a wide trail's matter (as wide as ribbonBillow, fx.fsh), 0 for all else. What the eye sees of thick smoke is its near side: a ball behind it lights the far one, and an ICBM's
-// trail before the fire of its own strike shone pink all over.
-vec3 balls(vec3 p, float tau) {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-        float r = FxBalls[i].w;
-        if (r <= 0.0) continue;
-        vec3 v = FxBalls[i].xyz - p;
-        float d2 = max(dot(v, v), r * r), reach = BALL_REACH * r * BALL_REACH * r;
-        float near = 1.0;
-        if (tau > 0.0) near -= 0.45 * (1.0 - exp(-0.5 * tau)) * (1.0 + dot(v, p) / max(length(v) * length(p), 1e-4));
-        vec3 add = near * FxBallLight[i].rgb * (r * r / d2) * (1.0 - smoothstep(0.25 * reach, reach, d2));
-        sum += add / (1.0 + dot(add, LUMA) / max(FxBallLight[i].w, 1e-4));
-    }
-    return sum;
-}
-
 // light of a burning city from below at point p (from the camera): flames from the whole area ~2h wide under it,
 // by half: a particle is lit from below only on one side; near the ground — stronger, higher up the
 // smoke between them dims it
@@ -215,12 +191,11 @@ void main() {
         tubeLook = vec4(rest.x, fract(rest.y), rest.z, floor(rest.y) / 255.0);
         tubeAlbedo = vec3(float(tint & 255), float((tint >> 8) & 255), float((tint >> 16) & 255)) / 255.0;
         place = 0.5 * (tubeA.xyz + tubeB.xyz);
-        // what the light map gives here is parted: the open sky's share goes to the sun and the sky, the rest is lamps' and fires'
+        // what the light map gives here is parted: the open sky's share goes to the sun and the sky, the rest is lamps' and burning cities'
         vec3 full = texelFetch(Sampler2, ivec2(0, 15), 0).rgb, under = texelFetch(Sampler2, ivec2(0, UV2.y / 16), 0).rgb;
         vec3 here = texelFetch(Sampler2, UV2 / 16, 0).rgb;
         tubeSky = pow(clamp(dot(under, LUMA) / max(dot(full, LUMA), 1e-3), 0.0, 1.0), 2.2);
-        float width = 1.1775 * (tubeA.w + tubeB.w), thick = 0.39894228 * (tubeAt.w + tubeOn.w) / (tubeA.w + tubeB.w);
-        vec3 add = balls(place, thick * smoothstep(16.0, 48.0, width)) + firelight(Sampler7, PallFireAt0, PallFire0, place) + firelight(Sampler8, PallFireAt1, PallFire1, place);
+        vec3 add = firelight(Sampler7, PallFireAt0, PallFire0, place) + firelight(Sampler8, PallFireAt1, PallFire1, place);
         here += add / max(1.0, dot(add, LUMA));
         tubeGlow = max(pow(here, vec3(2.2)) - pow(under, vec3(2.2)), vec3(0.0));
         float away = length(place);

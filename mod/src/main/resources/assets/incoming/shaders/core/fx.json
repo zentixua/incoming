@@ -16,6 +16,7 @@
         { "name": "TubeSun", "type": "float", "count": 3, "values": [ 0.0, 1.0, 0.0 ] },
         { "name": "TubeSunC", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
         { "name": "TubeSkyC", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "TubeOpen", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
         { "name": "FxPixel", "type": "float", "count": 1, "values": [ 0.001 ] },
         { "name": "TubeAir", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
         { "name": "TubeHaze", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },

@@ -105,6 +105,8 @@ final class TubePass {
         s.safeGetUniform("TubeSun").set(at[0] / l, at[1] / l, 0f);
         s.safeGetUniform("TubeSunC").set(sun[0], sun[1], sun[2]);
         s.safeGetUniform("TubeSkyC").set(sky[0], sky[1], sky[2]);
+        Vector3f map = WorldLight.lightmap(Minecraft.getInstance().gameRenderer.lightTexture(), new Vector3f());
+        s.safeGetUniform("TubeOpen").set((float) Math.pow(Math.max(map.x, 0), 2.2), (float) Math.pow(Math.max(map.y, 0), 2.2), (float) Math.pow(Math.max(map.z, 0), 2.2));
         s.safeGetUniform("FxPixel").set((float) view.pixel());
         float[] a = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near = near(sun, sky, a, haze), thick = fog.thick(view.world());
         s.safeGetUniform("TubeAir").set(a[0], a[1], a[2], a[3]);

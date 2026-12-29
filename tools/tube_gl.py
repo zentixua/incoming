@@ -163,7 +163,7 @@ class Smoke:
 
     def __init__(self, w, h):
         shader = (CORE / "fx.fsh").read_text()
-        body = shader[shader.index("flat in vec4 tubeA;"):shader.index("// Emission of fragment c (screen values)")].replace("flat in", "uniform")
+        body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("// Emission of fragment c (screen values)")].replace("flat in", "uniform")
         main = ("in vec2 uv;out vec4 o;uniform vec2 T;"
                 "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,at);}")
         self.w, self.h = w, h
@@ -184,7 +184,7 @@ class Smoke:
         g.glEnableVertexAttribArray(at)
         g.glVertexAttribPointer(at, 2, g.GL_FLOAT, False, 0, None)
         # a clear noon as TubePass works it out
-        self.set(TubeSunC=(1.2845, 1.2364, 1.1314), TubeSkyC=(.163, .193, .2587), tubeVeil=(0, 0, 0, 1), tubeGlow=(0, 0, 0), tubeSky=1, tubeAlbedo=(.93, .93, .93))
+        self.set(TubeSunC=(1.2845, 1.2364, 1.1314), TubeSkyC=(.163, .193, .2587), tubeVeil=(0, 0, 0, 1), tubeGlow=(0, 0, 0), tubeSky=1, TubeOpen=(1, 1, 1), tubeAlbedo=(.93, .93, .93))
 
     def set(self, **values):
         for k, v in values.items():
