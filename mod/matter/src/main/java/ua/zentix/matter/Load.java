@@ -12,8 +12,8 @@ import java.util.function.LongSupplier;
 final class Load {
     /** The card's time for a frame of many steps, ms: one that is done later than that is the frame's last. */
     static final double FULL = 80;
-    /** What was sent longer ago, ms, and is not done holds the next steps back; frames that queue behind each other in a slow game are younger. */
-    static final double HELD = 250;
+    /** What was sent longer ago, ms, or so many frames, and is not done holds the next steps back: in a slow game a few frames always queue behind each other, and that is no stall. */
+    static final double HELD = 250, QUEUED = 4;
 
     /** Marks among the card's work. */
     interface Card {
@@ -44,11 +44,11 @@ final class Load {
         long left = (long) (FULL * 1e6) - (clock.getAsLong() - began), m = card.mark(); boolean done = card.done(m, Math.max(left, 0)); card.drop(m); return done && clock.getAsLong() - began < FULL * 1e6;
     }
 
-    /** Whether a frame may send anything; one that nobody sees ({@code seen}) only when all before it is done, for there nothing else holds the thread back and it would pile up. */
-    boolean takes(boolean seen) {
+    /** Whether a frame may send anything; one that nobody sees ({@code seen}) only when all before it is done, for there nothing else holds the thread back and it would pile up. {@code pace}: what a frame takes of late, s. */
+    boolean takes(boolean seen, double pace) {
         if (free || mark == 0) return true;
         if (card.done(mark, 0)) { close(); return true; }
-        return seen && clock.getAsLong() - since < HELD * 1e6;
+        return seen && clock.getAsLong() - since < Math.max(HELD, QUEUED * pace * 1000) * 1e6;
     }
 
     /** The frame has sent what it had. */

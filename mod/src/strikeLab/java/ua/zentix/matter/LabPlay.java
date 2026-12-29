@@ -81,10 +81,13 @@ final class LabPlay {
         return new double[]{late, begun};
     }
 
-    /** The clock leaps to {@code t} s, then a frame each {@code frame} s until the solver has come to it. The most parts of steps begun in one frame, the frames that took, and those in which the picture went on before its end; {@code held}: a frame ends by the time it takes here. */
-    int[] leap(double t, double frame, boolean held) {
-        matter.load.free = !held; int most = 0, n = 0, moved = 0; double by = t;
-        do { int was = lab.engine.steps; to(by); most = Math.max(most, lab.engine.steps - was); n++; boolean there = by - matter.start - lab.engine.end() < .5; if (matter.due()) { lab.shine(List.of()); if (!there) moved++; } matter.show(); if (there) break; by += frame; } while (n < 200);
+    /**
+     * The clock leaps to {@code t} s, then a frame each {@code frame} s, kept in {@code shots}, until the picture has come to it. The most parts of steps begun in one frame, the frames that took, and those before the last in which the picture went on;
+     * {@code held}: a frame ends by the time it takes here.
+     */
+    int[] leap(double t, double frame, boolean held, float[] camera, List<BufferedImage> shots) {
+        matter.load.free = !held; int most = 0, n = 0, moved = 0; boolean there = false;
+        for (double by = t; !there && n < 100; by += frame, n++) { int was = lab.engine.steps; shots.add(frame(by, camera, 1)); most = Math.max(most, lab.engine.steps - was); there = matter.start + lab.engine.picture.to() > by - .3; if (came && !there) moved++; }
         return new int[]{most, n, moved};
     }
 

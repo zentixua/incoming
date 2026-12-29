@@ -25,7 +25,7 @@ class LoadTest {
         Slow card = new Slow(); Load load = new Load(card, () -> card.now); double worst = 0;
         for (int frame = 0; frame < 20; frame++) {
             double given = 0; double each = frame < 10 ? 5 : ms;
-            if (load.takes(true)) { long began = card.now; for (int k = 0; k < steps; k++) { card.give(each); given += each; if (!load.more(began)) break; } load.sent(); }
+            if (load.takes(true, 1 / 60.)) { long began = card.now; for (int k = 0; k < steps; k++) { card.give(each); given += each; if (!load.more(began)) break; } load.sent(); }
             worst = Math.max(worst, given); card.now += 16 * MS;
         }
         load.close(); assertEquals(0, card.marks, "marks left on the card"); return worst;
@@ -42,7 +42,7 @@ class LoadTest {
     @Test
     void hiddenRoundsDoNotPileUp() {
         Slow card = new Slow(); Load load = new Load(card, () -> card.now); long most = 0;
-        for (int round = 0; round < 40; round++) { if (load.takes(false)) { card.give(900); load.sent(); } most = Math.max(most, card.free - card.now); card.now += 250 * MS; }
+        for (int round = 0; round < 40; round++) { if (load.takes(false, 1 / 60.)) { card.give(900); load.sent(); } most = Math.max(most, card.free - card.now); card.now += 250 * MS; }
         assertTrue(most <= 900 * MS, most / MS + " ms wait for the first frame");
     }
 
@@ -50,7 +50,7 @@ class LoadTest {
     @Test
     void aStalledCardGetsNoMore() {
         Slow card = new Slow(); Load load = new Load(card, () -> card.now); card.give(3000); load.sent();
-        card.now += 200 * MS; assertTrue(load.takes(true)); assertFalse(load.takes(false)); card.now += 100 * MS; assertFalse(load.takes(true)); card.now += 2700 * MS; assertTrue(load.takes(true)); assertEquals(0, card.marks);
+        card.now += 200 * MS; assertTrue(load.takes(true, 1 / 60.)); assertFalse(load.takes(false, 1 / 60.)); card.now += 100 * MS; assertFalse(load.takes(true, 1 / 60.)); assertTrue(load.takes(true, .15), "three frames of a game at 6 a second"); card.now += 2700 * MS; assertTrue(load.takes(true, 1 / 60.)); assertEquals(0, card.marks);
     }
 
     /** After a stall the matter comes back once the game runs smoothly for long, later after the second, never after the third. */
