@@ -65,7 +65,7 @@ final class Givers {
     /** The dust a front has lifted so far: a disc round ({@code x}, {@code z}) as wide as its {@code reach}, {@code top} high over the ground at {@code y}. */
     void front(Object front, float x, float y, float z, float reach, float top) {
         if (!(reach > 0)) return;
-        Giver g = null; for (Giver o : others) if (o.front == front) g = o;
+        Giver g = null; for (Giver o : others) if (o.front == front) g = o; if (g == null) for (Giver o : others) if (o.front == KEPT) { g = o; g.front = front; break; }
         if (g == null) { g = new Giver(); g.front = front; g.x = x; g.z = z; g.begun = g.given = time; others.add(g); crowd(others); }
         float hills = Math.min(SLOPE * reach, HILLS); g.y = y - hills; g.tall = top + 2 * hills; g.given = time;
         g.r = reach + flat(g.x - x, g.z - z);       // what it lifted first has gone with the wind since
@@ -81,6 +81,19 @@ final class Givers {
     boolean alone() { return others.isEmpty(); }
 
     @Override public String toString() { return asides.size() + " of " + (asides.size() + others.size()); }
+
+    /** All that is known, for a kept state ({@code LabState}); a front is known again by where it began. */
+    void write(java.io.DataOutput o) throws java.io.IOException {
+        o.writeFloat(time); o.writeFloat(reach); o.writeInt(asides.size()); o.writeInt(others.size());
+        for (List<Giver> of : List.of(asides, others)) for (Giver g : of) { for (float v : new float[]{g.x, g.y, g.z, g.r, g.begun, g.given, g.tall}) o.writeFloat(v); o.writeBoolean(g.old); o.writeBoolean(g.front != null); }
+    }
+    void read(java.io.DataInput i) throws java.io.IOException {
+        clear(); time = i.readFloat(); reach = i.readFloat(); int[] n = {i.readInt(), i.readInt()};
+        for (int k = 0; k < 2; k++) for (int j = 0; j < n[k]; j++) {
+            Giver g = new Giver(); g.x = i.readFloat(); g.y = i.readFloat(); g.z = i.readFloat(); g.r = i.readFloat(); g.begun = i.readFloat(); g.given = i.readFloat(); g.tall = i.readFloat(); g.old = i.readBoolean(); g.front = i.readBoolean() ? KEPT : null; (k == 0 ? asides : others).add(g);
+        }
+    }
+    private static final Object KEPT = new Object();
 
     void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); time = 0; reach = 0; near = false; }
 

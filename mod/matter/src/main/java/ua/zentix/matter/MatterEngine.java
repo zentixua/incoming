@@ -329,6 +329,9 @@ public final class MatterEngine {
     static final double TAKES = .12;
     /** Readings after which a brick told to go is no more counted on: finer ones lie beside it. */
     private static final int STUCK = 40;
+    /** Whose cells give way and how much, for a kept state. */
+    void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); }
+    void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); }
     /** Once, when what is old and far has taken the coarser cells on itself, and all else has the setting's again. */
     boolean handed() { boolean h = handed; handed = false; return h; }
 
