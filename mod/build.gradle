@@ -386,6 +386,8 @@ dependencies {
     // LOD Server Support (MIT): only for compilation — far terrain from the server through its client API
     // (client/map/LssTerrain)
     compileOnly "maven.modrinth:lod-server-support:${lss_version}"
+    // Voxy: only for compilation — far land as it was in a replay (client/replay/Far*); unit tests have stand-ins of its classes
+    compileOnly("maven.modrinth:${otherMods.voxy}") { transitive = false }
     // Sodium: only for compilation (mixin/sodium, client/sodium): its classes lie in a jar inside the published one; unit tests write a mesh through
     // its interface into a stand-in buffer
     compileOnly files(layout.buildDirectory.file('sodium/sodium.jar')) { builtBy 'sodiumClasses' }

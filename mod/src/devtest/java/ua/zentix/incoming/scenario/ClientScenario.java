@@ -117,6 +117,7 @@ public final class ClientScenario {
         switch (scenario) {
             case "replay" -> planReplay();
             case "commands" -> planCommands();
+            case "far-land" -> new FarLandCheck(); // Voxy's far land in a Flashback replay
             default -> throw new IllegalArgumentException("no client scenario " + scenario);
         }
     }

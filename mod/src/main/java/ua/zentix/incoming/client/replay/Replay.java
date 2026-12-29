@@ -78,6 +78,12 @@ public final class Replay {
         if (recording != null) births = RecordedBursts.open(recording.path(), recording.id());
     }
 
+    /** What the opened recording says of the far land; null while it is read (waited for up to {@code seconds}) or where it says nothing. */
+    static FarPast farPast(int seconds) throws InterruptedException {
+        openClock();
+        return births == null ? null : births.far(seconds);
+    }
+
     private record Pending(String kind, BooleanConsumer action) {}
 
     private Replay() {}

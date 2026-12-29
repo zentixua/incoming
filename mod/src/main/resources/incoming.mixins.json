@@ -25,6 +25,8 @@
     "sodium.BuiltSectionInfoAccess",
     "sodium.RenderSectionManagerMixin",
     "voxy.AsyncNodeManagerMixin",
+    "voxy.VoxyClientInstanceMixin",
+    "voxy.WorldUpdaterMixin",
     "xaero.BlockTextureColorLockMixin"
   ]
 }
