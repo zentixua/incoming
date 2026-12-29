@@ -151,9 +151,7 @@ public final class EyeShields {
             // the light leaves the eyes while the arm is up too
             for (Taken t : s.taken) if (s.met.get(t.of) instanceof Meeting m && EyeShield.aside(angle(p, p.getEyePosition(), t.of)) <= 0) m.struck.light(t.of.ticks(0) / 20, 0, false);
             interrupt(mc, p, s, now);
-            again(s);
-            // a movement cut later than that stays so for the whole salvo; one whose flashes the world no longer has (/incoming clear, a respawn: their clocks stand still) ends with the cut
-            if (s.left(ticks) <= 0) s.taken.removeIf(t -> !known.contains(t.of));
+            end(s);
             if (s.taken.stream().allMatch(t -> t.of.ticks(0) / 20 > EyeShield.LONGEST)) s.taken.clear();
             if (s.taken.isEmpty()) s.cutAt = Double.NaN;
             s.met.keySet().removeIf(a -> !known.contains(a));
@@ -177,7 +175,7 @@ public final class EyeShields {
         double age = a.ticks(0) / 20;
         // a replay sought into the movement shows it all the same
         boolean first = !m.struck.met(), sought = first && Replay.active();
-        if (!first && m.struck.stands() && !due(m, age) && EyeShield.aside(angle(p, p.getEyePosition(), a)) > 0) return;
+        if (!first && (m.struck.stands() && !due(m, age) && EyeShield.aside(angle(p, p.getEyePosition(), a)) > 0 || !time(p, a, age))) return;
         double strength = 0, light = 0;
         if (able(p) && EyeShield.aside(angle(p, p.getEyePosition(), a)) > 0) {
             FlashLight.Person it = NukeLight.sample(level, a, p.getEyePosition(), 0).person();
@@ -231,17 +229,12 @@ public final class EyeShields {
     /** The light came before the eyes a moment ago: a reflex does not wait longer. */
     private static boolean due(Meeting m, double age) { return age <= m.struck.lately() + EyeShield.LATE; }
 
-    /** A cut that has played out leaves the question open: who turned away may turn back, whose hands were taken for a moment may have them free ({@link #answer}). */
-    private static void again(Shield s) {
+    /** A cut that has played out is the end of its movement; whether another one begins says {@link #answer}: who turned away may turn back, whose hands were taken for a moment may have them free. */
+    private static void end(Shield s) {
         if (s.taken.isEmpty() || s.left(ticks) > 0) return;
-        s.taken.removeIf(t -> {
-            Meeting m = s.met.get(t.of);
-            if (m == null) return false;
-            double age = t.of.ticks(0) / 20;
-            if (m.struck.stands() && !due(m, age)) return false;
-            m.busy = age;
-            return true;
-        });
+        for (Taken t : s.taken) if (s.met.get(t.of) instanceof Meeting m) m.busy = t.of.ticks(0) / 20;
+        s.taken.clear();
+        s.cutAt = Double.NaN;
     }
 
     /** The light of {@code a} before the eyes of {@code p} now: behind a hill or a house under the open sky it is the white sky and land ({@link FlashLight#finds}). */
