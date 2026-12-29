@@ -82,6 +82,65 @@ class JoinedTest {
         c.free();
     }
 
+    /** A deck that somebody hung in the air loses what is round the hole, not itself, however large it is. */
+    @Test
+    void aHoleInAFloatingDeckStaysAHole() {
+        for (int length : new int[]{40, 80, 180}) {
+            Town t = new Town().box(0, 60, 0, length, 61, 40, Stuffs.BRICK);
+            Collapse c = new Collapse(t, length * 3 / 4, 60, 20, 48, 3000, 1);
+            c.open();
+            for (int x = -1; x < 2; x++) for (int z = -1; z < 2; z++) for (int y = 60; y < 62; y++) c.remove(length * 3 / 4 + x, y, 20 + z, 0, 1, 0, false);
+            c.close();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            System.out.println("a floating deck looked at, " + length + " long: " + c.count + " blocks left it");
+            assertTrue(c.count < 700, c.count + " of a deck of " + length);
+            c.free();
+        }
+    }
+
+    /** Rubble weighs once: a floor that bore its heap bears it after another look, when the heap is a part of what stands. */
+    @Test
+    void aHeapWeighsOnceAfterASecondLook() {
+        for (int wide : new int[]{8, 10, 12}) {
+            Town t = new Town().house(0, 0, wide, wide, 5, Stuffs.BRICK, Stuffs.CONCRETE).box(1, 14, 1, wide - 2, 15, wide - 2, Stuffs.BRICK).box(wide / 2, 16, wide / 2, wide / 2, 16, 40, Stuffs.CONCRETE).box(wide / 2, 0, 40, wide / 2, 15, 40, Stuffs.CONCRETE);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int z = wide + 2; z < 40; z++) c.remove(wide / 2, 16, z, 0, 0, 0, true);
+            c.close();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            int fell = c.count;
+            c.again();
+            for (int k = 0; k < 60 * 60 && c.active(); k++) steps(c, .05f);
+            System.out.println("a heap looked at twice, " + wide + " wide: " + fell + " blocks moved, then " + (c.count - fell));
+            assertEquals(fell, c.count, "nothing has changed");
+            c.free();
+        }
+    }
+
+    /** A tower cut at its foot on one side falls over to it, a window in what is left or not. */
+    @Test
+    void aWindowInTheFootDoesNotKeepATowerFromToppling() {
+        for (boolean window : new boolean[]{false, true}) {
+            Town t = new Town().house(0, 0, 10, 10, 30, Stuffs.CONCRETE, Stuffs.CONCRETE);
+            if (window) t.box(9, 3, 4, 9, 4, 5, Stuffs.GLASS);
+            int[] x = new int[400], y = x.clone(), z = x.clone();
+            int n = 0;
+            for (int i = 0; i < 5; i++) for (int k = 0; k < 10; k++) for (int j = 0; j < 4; j++) if (t.at(i, j, k).solid()) {
+                x[n] = i;
+                y[n] = j;
+                z[n++] = k;
+            }
+            Frame f = Frame.around(t, x, y, z, n, 48);
+            for (int i = 0; i < n; i++) f.remove(x[i], y[i], z[i]);
+            double tips = 0;
+            for (int k = 0; k < 400 && f.step(.05); k++) {
+                for (Frame.Loose l : f.loose) if (l.nodes().length > 500) tips = l.tipX();
+                f.loose.clear();
+            }
+            assertTrue(tips < -.5, (window ? "with" : "without") + " a window it goes " + tips);
+        }
+    }
+
     /** What hangs beyond a look on many of its blocks is looked at once: blocks counted twice made the load of a whole city nonsense, and all of it fell. */
     @Test
     void whatHangsBeyondIsCountedOnce() {

@@ -399,6 +399,7 @@ public final class Collapse {
             for (int i = rubble.size() - 1; i >= 0; i--) {
                 int b = rubble.getInt(i);
                 if (frame.at(liesX[b], liesY[b], liesZ[b]) >= 0) rubble.removeInt(i);
+                else carry(liesX[b], liesY[b], liesZ[b], stuff[b].hold().weight());
             }
         }
         for (int i = 0; i < px.size(); i++) {

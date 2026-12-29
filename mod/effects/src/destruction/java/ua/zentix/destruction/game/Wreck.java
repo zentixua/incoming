@@ -146,6 +146,8 @@ public final class Wreck {
     int late, ticks, moved, most;
     /** {@link #moved} when it last came to rest. */
     private int rested;
+    /** {@link #again} was asked for. */
+    private boolean beside;
 
     Wreck(int id, ServerLevel level, BlockPos centre, Cause cause) {
         this.id = id;
@@ -213,12 +215,9 @@ public final class Wreck {
         return true;
     }
 
-    /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. */
+    /** A fall beside this one has come to rest: each saw the other's end of a bridge stand. It looks again when it rests itself: a long look would hold up what is in the air. */
     void again() {
-        if (run == null) return;
-        wrong = true;
-        idle = 0;
-        orders.add(run::again);
+        beside = run != null;
     }
 
     /** Whether one of its events was within this many blocks of a place. */
@@ -308,6 +307,12 @@ public final class Wreck {
         }
         if (ticks % 20 == 0) items.clear();
         boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        if (!busy && beside) {
+            beside = false;
+            busy = old = true;
+            shotAt = ticks - FRESH;
+            orders.add(run::again);
+        }
         idle = busy ? 0 : idle + 1;
         count(t);
         return idle <= LINGERS;

@@ -57,6 +57,8 @@ public final class Frame {
      * is the house it was. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}.
      */
     private static final double IDLE = .01;
+    /** What hung in the air before is held once in so many blocks. */
+    private static final int HELD = 16;
     /** Most blocks looked at; a building larger than this is held where the look stopped, if something holds it there. */
     public static final int MOST = 120_000;
     /** How far under the event and over it a look goes, blocks: under a tower to its top. */
@@ -315,7 +317,9 @@ public final class Frame {
             for (int[] s : SIDE) {
                 long from = Ground.key(x + s[0], y + s[1], z + s[2]);
                 if (held.contains(from) || hangs.contains(from) || looked.at(x + s[0], y + s[1], z + s[2]) || !holds(cells.at(x + s[0], y + s[1], z + s[2]))) continue;
-                way.clear();
+                // emptying a table once large takes as long as filling it
+                if (way.size() > 4096) way = new LongOpenHashSet();
+                else way.clear();
                 open.clear();
                 way.add(from);
                 open.add(from);
@@ -560,7 +564,7 @@ public final class Frame {
         return tree;
     }
 
-    /** What had no way to the ground before the event: an island is its own ground, all else hangs by its middle, where it hung. */
+    /** What had no way to the ground before the event: an island is its own ground, all else hangs where it hung ({@link #hold}). */
     private void hang(Cells cells) {
         boolean[] seen = new boolean[n];
         int[] q = new int[n];
@@ -579,23 +583,38 @@ public final class Frame {
             int[] part = Arrays.copyOf(q, t);
             hung.add(part);
             if (island(cells, part)) continue;
-            double mx = 0, my = 0, mz = 0, near = Double.MAX_VALUE;
-            for (int k = 0; k < t; k++) {
-                mx += x[q[k]];
-                my += y[q[k]];
-                mz += z[q[k]];
-            }
-            int best = i;
-            for (int k = 0; k < t; k++) {
-                int v = q[k];
-                double away = sq(x[v] - mx / t) + sq(y[v] - my / t) + sq(z[v] - mz / t);
-                if (away < near) {
-                    near = away;
-                    best = v;
-                }
-            }
-            fix(best, HUNG);
+            hold(part);
         }
+    }
+
+    /** One block near the middle of every {@link #HELD} blocks each way: all the load of a large deck through one block would be more than any hole beside it leaves room for. */
+    private void hold(int[] part) {
+        int ax = Integer.MAX_VALUE, az = ax, bx = Integer.MIN_VALUE, bz = bx;
+        for (int i : part) {
+            ax = Math.min(ax, x[i]);
+            az = Math.min(az, z[i]);
+            bx = Math.max(bx, x[i]);
+            bz = Math.max(bz, z[i]);
+        }
+        int wide = (bx - ax) / HELD + 1, deep = (bz - az) / HELD + 1;
+        double[] mx = new double[wide * deep], my = mx.clone(), mz = mx.clone(), near = mx.clone();
+        int[] many = new int[wide * deep], best = many.clone();
+        for (int i : part) {
+            int c = (x[i] - ax) * wide / (bx - ax + 1) * deep + (z[i] - az) * deep / (bz - az + 1);
+            mx[c] += x[i];
+            my[c] += y[i];
+            mz[c] += z[i];
+            many[c]++;
+        }
+        Arrays.fill(near, Double.MAX_VALUE);
+        for (int i : part) {
+            int c = (x[i] - ax) * wide / (bx - ax + 1) * deep + (z[i] - az) * deep / (bz - az + 1);
+            double away = sq(x[i] - mx[c] / many[c]) + sq(y[i] - my[c] / many[c]) + sq(z[i] - mz[c] / many[c]);
+            if (away >= near[c]) continue;
+            near[c] = away;
+            best[c] = i;
+        }
+        for (int c = 0; c < many.length; c++) if (many[c] > 0) fix(best[c], HUNG);
     }
 
     private void fix(int i, byte by) {
@@ -725,7 +744,7 @@ public final class Frame {
 
     /**
      * Takes over what the bonds of a former look at the same building bear and have suffered: a second event looks again, and must not
-     * find the damage of the first one to be how the building always stood.
+     * find the damage of the first one to be how the building always stood. Not the rubble on it: some of that is a part now and weighs by itself.
      */
     public void inherit(Frame old) {
         for (int e = 0; e < m; e++) {
@@ -745,7 +764,6 @@ public final class Frame {
             int j = old.at(x[i], y[i], z[i]);
             if (j < 0) continue;
             left[i] = old.left[j];
-            rests[i] = old.rests[j];
             push[i] = Math.max(old.push[j], old.felt[j]);
             askew[i] = old.askew[j];
             far[i] = old.far[j];
@@ -1205,14 +1223,14 @@ public final class Frame {
             for (var foot : feet.entrySet()) {
                 int g = foot.getKey();
                 if (anchored[g]) continue;
-                // glass is no foot beside a wall
+                // glass is no foot beside a wall; it is cut with it all the same, or the part would hang on it and not topple
                 List<Integer> firm = foot.getValue().stream().filter(e -> !pane(a[e]) && !pane(b[e])).toList();
-                if (!firm.isEmpty()) foot.setValue(firm);
+                List<Integer> stands = firm.isEmpty() ? foot.getValue() : firm;
                 double tall = top[g] - y[levels[l][0]] + 1, mx = cx[g] / wt[g], mz = cz[g] / wt[g], worst = 0, tx = 0, tz = 0, most = 0, stood = 0;
-                if (!before) for (int e : foot.getValue()) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
+                if (!before) for (int e : stands) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
                 for (int k = 0; k < 8; k++) {
                     double dx = Math.cos(k * Math.PI / 8), dz = Math.sin(k * Math.PI / 8), min = 1e9, max = -1e9;
-                    for (int e : foot.getValue()) {
+                    for (int e : stands) {
                         int i = y[a[e]] > y[b[e]] ? a[e] : b[e];
                         double q = x[i] * dx + z[i] * dz;
                         min = Math.min(min, q);
