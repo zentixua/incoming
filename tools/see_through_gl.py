@@ -265,18 +265,19 @@ def half_edges():
           "smoke at a window's edge beside a wall takes the window's tint and stays hidden by the wall")
 
 
-context()
-programs = {}
-for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
-    p = link(name)
-    programs[name] = p
-    active = [g.glGetActiveUniform(p, i)[0].decode()
-              for i in range(g.glGetProgramiv(p, g.GL_ACTIVE_UNIFORMS))
-              if g.glGetActiveUniform(p, i)[2] in (g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY)]
-    print(f"{name}: {len(active)} active samplers")
-    check(len(active) <= 16, f"{name} stays within 16 fragment samplers")
-depth_cases(programs["scene_see"], programs["scene_depth"])
-half_cases(programs["fx_half_depth"], programs["fx_half_composite"])
-half_edges()
-if FAILED:
-    sys.exit(f"see-through GL check failed: {len(FAILED)}")
+if __name__ == "__main__":
+    context()
+    programs = {}
+    for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
+        p = link(name)
+        programs[name] = p
+        active = [g.glGetActiveUniform(p, i)[0].decode()
+                  for i in range(g.glGetProgramiv(p, g.GL_ACTIVE_UNIFORMS))
+                  if g.glGetActiveUniform(p, i)[2] in (g.GL_SAMPLER_2D, g.GL_SAMPLER_3D, g.GL_SAMPLER_2D_ARRAY)]
+        print(f"{name}: {len(active)} active samplers")
+        check(len(active) <= 16, f"{name} stays within 16 fragment samplers")
+    depth_cases(programs["scene_see"], programs["scene_depth"])
+    half_cases(programs["fx_half_depth"], programs["fx_half_composite"])
+    half_edges()
+    if FAILED:
+        sys.exit(f"see-through GL check failed: {len(FAILED)}")

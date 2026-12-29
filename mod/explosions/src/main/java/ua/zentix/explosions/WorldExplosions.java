@@ -16,6 +16,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
+import ua.zentix.base.api.CleanAir;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.Heat;
 import ua.zentix.blast.run.Takeover;
@@ -52,6 +53,7 @@ public final class WorldExplosions {
                 Fires.moved(level, from, to, piece, cause);
             }
         });
+        CleanAir.command();
         new Takeover(ORIGIN, WorldExplosions::ours, PointBlank::spares).register(NeoForge.EVENT_BUS);
     }
 

@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.inside.Claims;
+import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Pois;
 import ua.zentix.base.inside.Shots;
 
@@ -113,6 +114,11 @@ public final class BlockWriter {
         List<BlockPos> asked = new ArrayList<>(portion.at);
         filter(asked);
         List<BlockPos> done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> write(portion, asked, done));
+        return tell(level, done);
+    }
+
+    private void write(Portion portion, List<BlockPos> asked, List<BlockPos> done) {
         for (int i = 0, k = 0; i < portion.at.size() && k < asked.size(); i++) {
             BlockPos p = portion.at.get(i);
             if (!p.equals(asked.get(k))) continue;
@@ -124,7 +130,6 @@ public final class BlockWriter {
                 done.add(p);
             }
         }
-        return tell(level, done);
     }
 
     /**
@@ -137,7 +142,9 @@ public final class BlockWriter {
     public List<BlockPos> exploded(BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = new ArrayList<>(at);
         filter(asked);
-        return tell(level, explode(decided, asked, explosion, p -> p));
+        List<BlockPos> done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, p -> p)));
+        return tell(level, done);
     }
 
     /**
@@ -147,7 +154,9 @@ public final class BlockWriter {
      * @param craft {@link Craft#uniqueId}: a place that belongs to another craft by now, or to none, is left
      */
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
-        return explode(decided, on(craft, at), explosion, this::there);
+        List<BlockPos> asked = on(craft, at), done = new ArrayList<>(asked.size());
+        Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, this::there)));
+        return done;
     }
 
     /** Which blocks of a craft may be broken, given where they lie in its frame: as {@link #explodedOn} asks. */
@@ -210,9 +219,21 @@ public final class BlockWriter {
         return done;
     }
 
-    /** Lets the neighbours of changed places react as the game does: sand falls, water flows, a torch drops, wire goes dark. */
+    /** Lets the neighbours of changed places react as the game does: sand over them falls, water flows, a torch drops, wire goes dark. Sand that hung in the air before hangs on. */
     public void wake(List<BlockPos> changed) {
         List<BlockPos> touched = new ArrayList<>();
+        Grains.during(level, () -> react(changed, touched));
+        tell(level, touched);
+    }
+
+    /**
+     * For a change that a part makes the game's own way, a fire laid: what stands beside it reacts as to {@link #wake}.
+     */
+    public static void changing(ServerLevel level, Runnable change) {
+        Grains.during(level, change);
+    }
+
+    private void react(List<BlockPos> changed, List<BlockPos> touched) {
         for (BlockPos p : changed) {
             if (!ready(p)) continue;
             touched.add(p);
@@ -223,7 +244,6 @@ public final class BlockWriter {
             level.updateNeighborsAt(p, now.getBlock());
             Shots.changedAround(level, p);
         }
-        tell(level, touched);
     }
 
     private record Drop(ItemStack stack, BlockPos at) {}

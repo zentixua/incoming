@@ -73,6 +73,13 @@ public final class BaseGameTests {
         t.assertTrue(f.material() == m, b + " is " + f.material().name() + ", not " + m.name());
     }
 
+    /** A library alone gives a server no command: a mod asks for it. */
+    @GameTest(template = "pad")
+    public static void noCommandUntilAModAsks(GameTestHelper t) {
+        t.assertTrue(t.getLevel().getServer().getCommands().getDispatcher().getRoot().getChild("clearsmoke") == null, "nobody asked for it");
+        t.succeed();
+    }
+
     @GameTest(template = "pad")
     public static void everyBlockHasFacts(GameTestHelper t) {
         for (Block b : BuiltInRegistries.BLOCK) for (BlockState s : b.getStateDefinition().getPossibleStates()) {
