@@ -721,7 +721,7 @@ public final class NuclearWorld {
             blast.dropHits();
         }
         lastFrontNanos = System.nanoTime() - frontStart;
-        if (now % 1200 == 0) scars.retainBudgets(events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet()));
+        if (now % 1200 == 0) scars.retainBudgets(events);
         long[] at = afterFront(() -> scars.workSeen(level, now, clock), () -> {
             for (FlashScorch job : scorches) {
                 try {

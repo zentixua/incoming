@@ -655,6 +655,12 @@ public final class IncomingClient {
         }
 
         @Override
+        public Vec3 drawnFlight(java.util.UUID id) {
+            double[] at = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        }
+
+        @Override
         public void farFlights(S2C.FarFlights p) {
             // seek packets would arrive all at once as one tick's track points
             Replay.event("far", live -> {

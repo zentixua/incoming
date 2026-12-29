@@ -97,8 +97,7 @@ public class SpentBoosterEntity extends Entity {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (!DATA_RELEASE.equals(key) || !level().isClientSide) return;
-        Release r = Release.load(entityData.get(DATA_RELEASE));
-        if (r != null) released = r.begin(this, arrivals);
+        released = Release.told(released, entityData.get(DATA_RELEASE), this, arrivals);
     }
 
     @Override

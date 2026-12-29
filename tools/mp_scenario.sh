@@ -56,6 +56,8 @@ cd "$MOD"
 # the directory, nickname and script of the client Gradle are read during preparation (-P and environment), each client has its own script;
 # --no-daemon: no live Gradle after preparation, even if ~/.gradle/gradle.properties or GRADLE_OPTS include daemon
 ./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runServer -PserverDir=run/mp-server -PrigOut=mp-server
+# clients drawn on the processor (no KWin) take less smoke; Gradle writes it into their launch scripts, later it changes nothing
+command -v kwin_wayland >/dev/null || export INCOMING_MATTER_BRICKS="${INCOMING_MATTER_BRICKS:-96}"
 for c in "Alpha $A" ${B:+"Bravo $B"}; do
   read -r name dir <<< "$c"
   INCOMING_SCENARIO=$dir ./gradlew --no-daemon --console=plain -q rigLaunch -PrigRun=runClientScenario \
@@ -91,7 +93,7 @@ client() { # directory (aka script)
   if command -v kwin_wayland >/dev/null; then
     rig_spawn "$ROOT/tools/nested_kwin.sh" "wayland-incoming-$1" 960 540 "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
   else
-    PIPEWIRE_REMOTE=none PULSE_SERVER=none LIBGL_ALWAYS_SOFTWARE=1 INCOMING_MATTER_BRICKS="${INCOMING_MATTER_BRICKS:-96}" \
+    PIPEWIRE_REMOTE=none PULSE_SERVER=none LIBGL_ALWAYS_SOFTWARE=1 \
       rig_spawn xvfb-run -a -s "-screen 0 480x270x24" "$RIG/$1.sh" > "$RUN/$1.out" 2>&1
   fi
 }
