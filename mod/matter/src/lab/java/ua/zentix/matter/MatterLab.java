@@ -109,6 +109,12 @@ public final class MatterLab {
         return screen;
     }
 
+    /** Frames of another size from now on, 16 to 9. */
+    void size(int across) {
+        if (screen != null && across == width) return;
+        if (screen != null) { screen.close(); screen = null; GL11C.glDeleteTextures(new int[]{colour, dist, image}); } width = across; height = across * 9 / 16;
+    }
+
     private Matrix4f clip(float[] c) { return new Matrix4f().perspective((float) Math.toRadians(c[6]), (float) width / height, .1f, 40000).mul(new Matrix4f().lookAlong(c[3] - c[0], c[4] - c[1], c[5] - c[2], 0, 1, 0)); }
 
     /** The world's distances are drawn from another place within their pixel each frame, this many pixels wide, as under a shader pack that smooths its edges over time ({@code -Dlab.sway=1}). */
