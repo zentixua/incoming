@@ -183,37 +183,21 @@ public final class SeeThrough {
         }
     }
 
-    /** Not to be merged: INCOMING_ALPHA=clear is the way it was. */
-    private static final boolean CLEARS = "clear".equals(System.getenv("INCOMING_ALPHA"));
-
     /**
-     * Alpha 0 in the frame: what is blended over it leaves its coverage there. Drawn, never cleared: NVIDIA's 595.84 keeps blocks of one colour as a number in a table of clear colours, and a clear of the alpha alone to 0
-     * wrote the frame's sky colour over the entry of zero, so every block of zeros of every texture showed the sky's colour from then on.
+     * Alpha 0 in the frame: what is blended over it leaves its coverage there. Drawn, not cleared: NVIDIA's 595.84 keeps blocks of zeros of every texture as a number in its table of clear colours, and a clear
+     * of the alpha alone to 0 wrote the frame's sky colour into the entry of zero: from then on the empty parts of every texture had that colour, and each fireball stood in a white rectangle
+     * ({@code tools/gl_rubbish/run.sh game "" zeros} shows it on any card).
      */
     private static boolean uncovered(int frame, int w, int h) {
-        if (CLEARS) { uncoveredOld(frame); return true; }
-        if (shader == null) return false;
-        Zeros.look("before alpha is drawn 0");
-        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK); boolean r = MASK.get(0) != 0, g = MASK.get(1) != 0, b = MASK.get(2) != 0, a = MASK.get(3) != 0;
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
-        GlStateManager._colorMask(false, false, false, true);
-        screen(shader, BEFORE.texture, BEFORE.texture, w, h, 3f, null, false);
-        GlStateManager._colorMask(r, g, b, a);
-        Zeros.look("alpha drawn 0");
-        return true;
-    }
-
-    private static void uncoveredOld(int frame) {
-        Zeros.look("before the clear of alpha");
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, CLEAR);
+        net.minecraft.client.renderer.ShaderInstance s = shader;
+        if (s == null) return false;
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, MASK);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);
         GlStateManager._colorMask(false, false, false, true);
-        GL11.glClearColor(0, 0, 0, 0);
-        GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-        Zeros.clear("the clear of alpha");
-        GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
+        // reads neither: the frame itself must not be bound to what draws on it
+        screen(s, BEFORE.texture, BEFORE.texture, w, h, 3f, null, false);
         GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
+        return true;
     }
 
     /**
@@ -265,12 +249,10 @@ public final class SeeThrough {
         if (!over) {
             GL11.glClearColor(0, 0, 0, 0);
             GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            Zeros.clear("the clear of the panes");
             GL11.glClearColor(CLEAR[0], CLEAR[1], CLEAR[2], CLEAR[3]);
         }
-        boolean r = MASK.get(0) != 0, g = MASK.get(1) != 0, b = MASK.get(2) != 0, a = MASK.get(3) != 0;
         screen(s, after, before > 0 ? before : after, w, h, kind, counts, over);
-        GlStateManager._colorMask(r, g, b, a);
+        GlStateManager._colorMask(MASK.get(0) != 0, MASK.get(1) != 0, MASK.get(2) != 0, MASK.get(3) != 0);
         return true;
     }
 

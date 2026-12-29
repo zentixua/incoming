@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.fx.layer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.TextureUtil;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -411,8 +412,12 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Render thread: upload to VRAM (same texture on resource reload). */
     @Override
     protected void apply(NativeImage[] levels, ResourceManager resources, ProfilerFiller profiler) {
-        id = SheetTrial.live(id, levels);
-        for (NativeImage l : levels) l.close();
+        if (id < 0) id = TextureUtil.generateTextureId();
+        TextureUtil.prepareImage(id, MIPS, WIDTH, HEIGHT);
+        for (int l = 0; l < levels.length; l++) {
+            NativeImage img = levels[l];
+            img.upload(l, 0, 0, 0, 0, img.getWidth(), img.getHeight(), true, true, true, true);
+        }
     }
 
     private static <T> T read(ResourceManager resources, ResourceLocation at, java.util.function.Function<Reader, T> parse, T fallback) {
