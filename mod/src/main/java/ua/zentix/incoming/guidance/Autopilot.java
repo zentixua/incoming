@@ -28,7 +28,7 @@ public final class Autopilot {
         /** Route turns: the heading loop {@link FlightController#COURSE} response times. */
         public static Turn cruise(WeaponSpec.Handling h) {
             WeaponSpec.Envelope e = h.cruise();
-            return new Turn(FlightController.COURSE * e.turnLag(), e);
+            return new Turn(FlightController.COURSE * e.lag(), e);
         }
     }
 

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponSpec;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -76,7 +78,7 @@ class BomberFlightTest {
             AutopilotPropertiesTest.Model m = aloft();
             Vec3 aside = new Vec3(-20000, 0, 0);
             for (int t = 0; t < before; t++) {
-                BomberAutopilot.approach(m, aside, 170, true, B2);
+                BomberAutopilot.approach(m, aside, 170, true, true, B2);
                 step(m);
             }
             double was = m.flight.bank(), turned = m.flight.yawRate();
@@ -116,25 +118,60 @@ class BomberFlightTest {
         }
     }
 
-    /** Given another target anywhere round it at any moment of the run, it comes to a drop that hits. */
+    /**
+     * Through an operator's points anywhere, it finishes its last turn on the run and drops with its wings level. With the heading taken straight for the
+     * target's to the last, half of the routes ended in a drop at 40° of bank and more.
+     */
+    @Test
+    void dropsLevelAfterARoute() {
+        SplittableRandom r = new SplittableRandom(5);
+        int over = 0, routes = 150;
+        for (int i = 0; i < routes; i++) {
+            List<Vec3> via = new ArrayList<>();
+            for (int k = r.nextInt(1, 4); k > 0; k--) via.add(new Vec3(r.nextDouble(-5000, 5000), 0, r.nextDouble(-5000, 5000)));
+            Vec3 aim = new Vec3(r.nextDouble(-4000, 4000), 0, r.nextDouble(-4000, 4000)), last = via.getLast();
+            Vec3 dir = new Vec3(aim.x - last.x, 0, aim.z - last.z).normalize();
+            // as BomberEntity.routeThrough
+            via.add(aim.subtract(dir.scale(145 + 2 * WeaponSpec.BUNKER.capture())));
+            AutopilotPropertiesTest.Model m = aloft();
+            m.flight.set(FlightController.anglesTo(m.pos, via.getFirst())[0], 0);
+            assertTrue(drop(m, Route.operator(via, m.pos), aim, aim, 0) >= 0, "never dropped on " + aim + " through " + via);
+            if (Math.abs(m.flight.bank()) > 5) over++;
+        }
+        assertTrue(over <= routes / 50, over + " of " + routes + " routes dropped in a bank");
+    }
+
+    @Test
+    void dropsOnRetargets() {
+        retargets(100);
+    }
+
     @Tag("manual")
     @Test
     void dropsOnEveryRetarget() {
+        retargets(2000);
+    }
+
+    /** Given another target anywhere round it at any moment of the run, it comes to a drop that hits. */
+    private static void retargets(int runs) {
         SplittableRandom r = new SplittableRandom(1);
-        for (int i = 0; i < 1000; i++) {
+        for (int i = 0; i < runs; i++) {
             Vec3 first = new Vec3(0, 0, 3000), then = new Vec3(r.nextDouble(-2500, 2500), 0, r.nextDouble(-1500, 4500));
             int at = r.nextInt(10, 200);
-            assertTrue(drop(first, then, at) >= 0, "never dropped on " + then + " given at tick " + at);
+            assertTrue(drop(aloft(), Route.direct(), first, then, at) >= 0, "never dropped on " + then + " given at tick " + at);
         }
     }
 
-    private static int drop(Vec3 first, Vec3 then, int at) {
-        AutopilotPropertiesTest.Model m = aloft();
-        for (int t = 0; t < 1500; t++) {
+    /** Tick of the drop, −1: none; {@code m} stays as it flew then. */
+    private static int drop(AutopilotPropertiesTest.Model m, Route route, Vec3 first, Vec3 then, int at) {
+        for (int t = 0; t < 4000; t++) {
             Vec3 aim = t < at ? first : then;
-            if (!BombDrop.passed(m.pos, aim, m.flight.yaw()) && BombDrop.releaseNow(m.pos, m.flight.forward().scale(m.speed), aim, RATIO)) return t;
-            boolean steer = Math.hypot(aim.x - m.pos.x, aim.z - m.pos.z) > 145 + B2.bombing().turnClearance();
-            BomberAutopilot.approach(m, aim, 170, steer, B2);
+            route.update(m.pos, m.speed, B2, aim);
+            boolean run = route.finished();
+            if (run && !BombDrop.passed(m.pos, aim, m.flight.yaw()) && BombDrop.releaseNow(m.pos, m.flight.forward().scale(m.speed), aim, RATIO)) return t;
+            boolean steer = !run || Math.hypot(aim.x - m.pos.x, aim.z - m.pos.z) > 145 + B2.bombing().turnClearance();
+            Vec3 point = run ? aim : route.current();
+            BomberAutopilot.approach(m, new Vec3(point.x, 0, point.z), 170, run, steer, B2);
             step(m);
         }
         return -1;

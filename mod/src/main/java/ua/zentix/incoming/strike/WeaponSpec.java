@@ -588,11 +588,6 @@ public record WeaponSpec(WeaponType.SirenKind siren, int sirenSeconds, Salvo sal
             return rolling + Mth.clamp(Mth.clamp(want, -stop, stop) - rolling, -rollOnset, rollOnset);
         }
 
-        /** Mean delay of the turn behind its command, ticks: the response and the roll's own spin-up; the heading loop runs slower than it. */
-        public double turnLag() {
-            return lag + roll / (2 * rollOnset);
-        }
-
         /**
          * Acceleration after one tick of response from {@code current} toward {@code command}, blocks/tick²: the
          * first-order lag ({@link #follow}), changing by at most {@link #jerk} a tick (the load onset rate,

@@ -9,17 +9,32 @@ public final class BomberAutopilot {
     private BomberAutopilot() {}
 
     /**
-     * The way in: hold {@code altitude}, turn to {@code nav}. A point inside the turning circle (retargeted to the side, overshot) would be
-     * circled forever at the full turn: fly straight until it lies outside, then approach again.
-     *
-     * @param steer false on the last blocks before the drop: the heading holds
+     * A run whose course passes the target by no more than this needs no more turning, blocks: the bomb steers that far aside in its fall ({@code
+     * BombDropTest.releasesFromAnyHeight}). At 240 m/s a turn of a degree in two seconds already takes 15° of bank: chasing the last blocks to the drop,
+     * a large aircraft never got its wings level for it.
      */
-    public static void approach(Craft c, Vec3 nav, double altitude, boolean steer, WeaponSpec.Handling h) {
+    private static final double BOMB_ASIDE = 20;
+
+    /**
+     * The way in: hold {@code altitude}, turn to {@code nav}, then level the wings and hold the course. A point inside the turning circle (retargeted
+     * to the side, overshot) would be circled forever at the full turn: fly straight until it lies outside, then approach again.
+     *
+     * @param run {@code nav} is the target itself, not a point on the way
+     * @param steer false on the last blocks before the drop: no more turning
+     */
+    public static void approach(Craft c, Vec3 nav, double altitude, boolean run, boolean steer, WeaponSpec.Handling h) {
+        FlightController flight = c.flight();
         WeaponSpec.Envelope e = h.cruise();
         c.holdAltitude(altitude, h, e);
-        if (!steer) return;
-        if (Autopilot.insideTurn(c.position(), c.flight(), c.speed(), nav, e)) c.flight().settleYaw(c.speed(), e);
-        else c.flight().steerYaw(Bearing.of(c.position(), nav).yaw(), Autopilot.Turn.cruise(h).ticks(), c.speed(), e);
+        if (!steer || run && onCourse(c, nav, e) || Autopilot.insideTurn(c.position(), flight, c.speed(), nav, e)) flight.settleYaw(c.speed(), e);
+        else flight.steerYaw(Bearing.of(c.position(), nav).yaw(), Autopilot.Turn.cruise(h).ticks(), c.speed(), e);
+    }
+
+    /** The course flown once the wings are level passes {@code aim}, still ahead, within {@link #BOMB_ASIDE}. */
+    private static boolean onCourse(Craft c, Vec3 aim, WeaponSpec.Envelope e) {
+        Bearing b = Bearing.of(c.position(), aim);
+        double off = Math.toRadians(Mth.wrapDegrees(b.yaw() - c.flight().headingLevelled(c.speed(), e)));
+        return Math.cos(off) > 0 && Math.abs(Math.sin(off)) * b.horizontal() <= BOMB_ASIDE;
     }
 
     /**
@@ -39,7 +54,7 @@ public final class BomberAutopilot {
         double pull = Math.toDegrees(h.bombing().egressPull() * Ballistics.GRAVITY / Math.max(c.speed(), WeaponSpec.MIN_SPEED));
         flight.steerPitch(Mth.clamp((-h.climbAngle() - flight.pitch()) / (FlightController.PATH * e.lag()), -pull, pull), c.speed(), e);
         if (ticks < h.bombing().egressTurnTicks()) {
-            flight.steerYaw(flight.yaw() + h.bombing().egressYawLead() * side, FlightController.COURSE * e.turnLag(), c.speed(), e);
+            flight.steerYaw(flight.yaw() + h.bombing().egressYawLead() * side, FlightController.COURSE * e.lag(), c.speed(), e);
         } else flight.settleYaw(c.speed(), e);
     }
 }

@@ -38,7 +38,7 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Block | Standard item | Ours |
 |---|---|---|
 | Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, load onset rate j, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, rollOnset, response, loadRate, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, jerk, steering, floor, rollOnset)` per phase (push limit `Envelope.push`) |
-| Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·`Envelope.turnLag` = 3τ, for an airframe with a roll onset 3(τ + p/2ṗ) |
+| Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ; with a roll onset Δψ less what the roll-out still turns (`rollOut`) |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive envelope held in both planes until the nose is level and the acceleration fits the next one | `FlightController.arcPitch`, `flown` |
 | Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
@@ -77,8 +77,10 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   within that reach. Only the Shahed-136 declares a rate (25 g/s est.); the other airframes fly the lag alone.
 - **Roll onset.** A small airframe takes up its roll within a tick or two; a large one has inertia about its long axis. `Handling.rollOnset` (°/s²)
   bounds how fast the roll rate changes, and the rate never exceeds what can still be stopped at the bank asked for, so the bank grows from
-  nothing and settles without passing its mark. The turn is then later behind its command by p/2ṗ, so the heading loop runs slower by the same
-  measure (loop separation) and `Envelope.onset` counts it. Only the B-2 declares one (`BomberFlightTest`).
+  nothing and settles without passing its mark. `Envelope.onset` counts the later turn (p/2ṗ), and the heading loop ends a turn earlier by
+  what the wings still turn on their way level (`FlightController.rollOut`, turn anticipation): a loop slowed down instead chased the target to the
+  last and dropped at 40° of bank. For the same reason the run is held, wings level, once it passes within the 20 blocks the bomb steers aside
+  (`BomberAutopilot`), and a route's last leg has room for two leads of a turn. Only the B-2 declares one (`BomberFlightTest`).
 - **The B-2's two loads.** On the way in its load sets how near a target it can still turn onto, so it stays the game's 8.55 g (687 blocks). Nothing
   presses it on the way out: 1.2 g sideways (1.6 g in all, bank 50° at most, est.), 10 s of turn, 4900 blocks of radius, some 27° off its course.
   The pull into the climb comes out of the same load, so it takes 0.3 g: harder, the wings wait half over until the climb is reached. A
