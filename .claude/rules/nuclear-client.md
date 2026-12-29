@@ -36,9 +36,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
   Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
   the block colour is approximate.
-- Light on the world, bodies, the hand and into the eye is one function, `FlashLight.world` (held with the seen fire); `FlashLight.source` is
-  the skin itself. The two differ only below 3000 K. By day the frame's exposure holds the lit side near white (`NukeLight.BLINDING`), else no shade shows.
-- Shadows, the ceiling of a light and the hand: `nuclear-shadows.md`.
+- Its light on the world, the hand: `nuclear-shadows.md`.
 - Light is linear, the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never the
   piecewise sRGB curve (the product of conversions must be the conversion of the product).
 - Airlight before the ball is vanilla's sky without sun, moon and stars; never sample the frame for it (it carries the
