@@ -145,4 +145,13 @@ class GiversTest {
         of.add(ball(0, 2, 3, false)); of.look(0, 2, 0); assertTrue(of.yields());
         for (int x = -4; x < 4; x += 4) assertFalse(of.far(x, 0, 0, 8, 8), "at " + x);
     }
+
+    /** An evening's smoke is there longer than its sources are remembered: it gives way to a blast near the eye all the same, until the air is clean. */
+    @Test
+    void smokeWhoseSourceIsForgottenGivesWay() {
+        Givers of = new Givers(); of.add(ball(3000, 100, 200, false).aged()); for (int i = 0; i < 700; i++) of.pass(1, 0, 0);
+        assertTrue(of.alone(), "its source is known no more"); assertTrue(of.forgot);
+        of.add(ball(0, 0, 4, false)); of.look(0, 2, 60); assertTrue(of.yields()); assertTrue(of.far(5000, 100, 0, 512, 512), "the old haze"); assertFalse(of.far(-4, 0, -4, 8, 8), "the blast");
+        of.clear(); assertFalse(of.forgot); of.add(ball(0, 0, 4, false)); of.look(0, 2, 60); assertFalse(of.yields(), "in clean air there is nothing to give way");
+    }
 }

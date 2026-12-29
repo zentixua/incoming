@@ -36,6 +36,8 @@ final class Givers {
     /** What is farther than so many m from every cloud that keeps its cells is old for sure, wherever it came from: a strike half a km off had the haze about it in cells of its own. */
     private static final float AROUND = 64;
 
+    /** Some cloud is known no more, but its matter may still hang there, old for sure: without this nothing gave way ten minutes after the last source, and a blast had the cells the haze had left it. Till the air is clean. */
+    boolean forgot;
     private final List<Giver> asides = new ArrayList<>(), others = new ArrayList<>();
     private float time;
 
@@ -79,7 +81,7 @@ final class Givers {
 
     /** The wind carries what they gave. */
     void pass(float dt, float windX, float windZ) {
-        time += dt; asides.removeIf(g -> time - g.given > TRAIL); others.removeIf(g -> time - g.given > CLOUD);
+        time += dt; asides.removeIf(g -> time - g.given > TRAIL); forgot |= others.removeIf(g -> time - g.given > CLOUD);
         for (Giver g : asides) { g.x += windX * dt; g.z += windZ * dt; } for (Giver g : others) { g.x += windX * dt; g.z += windZ * dt; }
     }
 
@@ -101,7 +103,7 @@ final class Givers {
     }
     private static final Object KEPT = new Object();
 
-    void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); time = 0; reach = 0; near = false; }
+    void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); forgot = false; time = 0; reach = 0; near = false; }
 
     /** From here on old matter of any source gives way, m from the eye; 0: none does. */
     private float reach, eyeX, eyeY, eyeZ; private boolean near;
@@ -121,7 +123,7 @@ final class Givers {
 
     /** The nearest fresh cloud's edge is {@code d} m from the eye. */
     private void begin(float d) {
-        float to = Math.max(AFAR * d, LEAST); boolean any = false;
+        float to = Math.max(AFAR * d, LEAST); boolean any = forgot;
         for (Giver g : others) any |= !fresh(g) && (g.front != null || far(g) + 2 * g.r > to);
         if (any) reach = to;
     }

@@ -381,8 +381,8 @@ public final class MatterEngine {
     /** So few slots count as free once a place was refused: the cells grow by a thirtieth a step till none is. */
     static final double DENIED = .08;
     /** Whose cells give way and how much, for a kept state. */
-    void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); o.writeBoolean(began); }
-    void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); try { vast = began = grid.great = i.readBoolean(); } catch (java.io.EOFException older) { }        // before that the levels came for a great cloud alone
+    void keep(java.io.DataOutput o) throws java.io.IOException { for (float v : new float[]{aside, far, stood, cells, dear}) o.writeFloat(v); for (double v : new double[]{gaveFading, gaveOther, looked}) o.writeDouble(v); givers.write(o); o.writeBoolean(began); o.writeBoolean(givers.forgot); }
+    void kept(java.io.DataInput i) throws java.io.IOException { aside = i.readFloat(); far = i.readFloat(); stood = i.readFloat(); cells = i.readFloat(); dear = i.readFloat(); gaveFading = i.readDouble(); gaveOther = i.readDouble(); looked = i.readDouble(); givers.read(i); try { vast = began = grid.great = i.readBoolean(); givers.forgot = i.readBoolean(); } catch (java.io.EOFException older) { }        // before that the levels came for a great cloud alone
     }
     /** Once, when what is old and far has taken the coarser cells on itself, and all else has the setting's again. */
     boolean handed() { boolean h = handed; handed = false; return h; }
