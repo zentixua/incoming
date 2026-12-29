@@ -29,6 +29,13 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed-136, jet Shah
 - incoming clear removes all launchers and every projectile in flight at once: an emergency stop. To stop a campaign,
   remove its rule first. It also ends every nuclear aftermath (clouds, dust, smoke, firestorm, black rain, fallout dose);
   ruins keep settling wherever a blast wave had already reached, and its output says for how many detonations.
+- «clearfire» puts out every fire in every dimension within some ticks, saved chunks included, and says how much; what was burnt is not
+  restored, and torches, candles, campfires, furnaces, lava and fire on netherrack or soul sand burn on. «clearsmoke» takes all smoke
+  and dust out of the air at once. For both, use clearfire first: what burns smokes again. Neither stops strikes, which can light new fires.
+  Never search for or replace blocks instead: smoke and dust exist only on players' clients, burning fuel lies in cells of
+  air, and burning wood is still the same wood block.
+- An ExplosionEvent.Detonate of radius 0 that keeps blocks (often without an owner) is our question to claim mods whether a place may
+  change: no blast, no missile, nobody to look for. Its explosion is a ua.zentix.base.api.ClaimAsk; leave those out of rules on explosions.
 - Results: every strike command returns the rounds its order admitted (a salvo of 12 returns 12 at once, an ICBM 1, a
   refused order 0, also an order deferred to the next tick when given from a rule on StrikeOrderEvent.Request) and its
   output names the order id. salvo and nuke take «tag <name>» last: a group name that many orders may share and that
@@ -53,6 +60,10 @@ Incoming (https://github.com/zentixua/incoming): strikes by Shahed-136, jet Shah
   launch.designator_for_everyone are asked again when a waiting nuclear launch's second key turns. With the five world.* rules and
   grid.enabled false, conventional strikes change no block and cut no power (an arena keeps its shape); nuclear strikes
   are outside that, so turn nuclear.enabled false for an arena and back on after it, or use world.aftermath no_destruction, which covers both.
+- Collapse: whatever a blast leaves without support falls, whole storeys too, so never promise that a damaged building will stand.
+  For conventional strikes «incoming rule world.collapse false» turns it off; in a nuclear wave it goes with ruins (world.aftermath
+  no_destruction). With the Zentix Explosions mod installed ordinary TNT, creepers and other mods' explosions bring buildings down too: world.collapse
+  does not reach those, only a datapack that puts the exploding entity on that mod's keeps_its_explosion tag gives it the game's own blast.
 - Progress: advancements incoming:strikes/first_strike, camera_strike, first_interception, nuclear_survivor
   (alive after a nuclear wave of at least 5 psi), lights_back; statistics as scoreboard criteria
   minecraft.custom:incoming.rounds_launched (also .drone .shahed_238 .loiter .rocket .missile .kh_101 .bunker .nuke), .interceptions,
