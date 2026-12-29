@@ -38,7 +38,7 @@ final class Leavings {
         Place k = new Place(ItemStack.hashItemAndComponents(s), (int) Math.floor(at.x) >> WIDE, (int) Math.floor(at.z) >> WIDE);
         while (!s.isEmpty()) {
             ItemEntity e = heaps.get(k);
-            boolean grows = e != null && e.isAlive() && ItemStack.isSameItemSameComponents(e.getItem(), s) && e.getItem().getCount() < e.getItem().getMaxStackSize();
+            boolean grows = e != null && safe(e, at) && ItemStack.isSameItemSameComponents(e.getItem(), s) && e.getItem().getCount() < e.getItem().getMaxStackSize();
             ItemStack all = grows ? e.getItem().copy() : s.split(s.getMaxStackSize());
             if (grows) {
                 ItemStack more = s.split(all.getMaxStackSize() - all.getCount());
@@ -62,6 +62,11 @@ final class Leavings {
             if (lies) heaps.put(k, heap);
             else heaps.remove(k);
         }
+    }
+
+    /** Whether what is laid on the heap can be had again: it has not burnt, nor been carried off. */
+    private static boolean safe(ItemEntity e, Vec3 at) {
+        return e.isAlive() && !e.isOnFire() && !e.isInLava() && Math.abs(e.getX() - at.x) <= 1 << WIDE && Math.abs(e.getZ() - at.z) <= 1 << WIDE && e.getY() >= e.level().getMinBuildHeight();
     }
 
     /** Forgets heaps that are gone or full. */

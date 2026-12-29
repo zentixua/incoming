@@ -182,7 +182,7 @@ tasks.register('partsTestMods') {
             from configurations.partsTestMods
             into 'run/gametest/mods'
         }
-        project.sync {
+        if (System.getenv('LAB_HEAVY')) project.sync {
             from configurations.partsTestMods
             into 'run/server/mods'
         }

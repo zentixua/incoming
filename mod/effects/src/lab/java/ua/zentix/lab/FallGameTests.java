@@ -140,6 +140,8 @@ public final class FallGameTests {
         int storeys = 6, wide = 25;
         for (int s = 0; s < storeys; s++) Heavy.house(l, o, wide, wide, s);
         for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        BlockPos many = o.offset(0, 0, -80);
+        for (BlockPos p : BlockPos.betweenClosed(many, many.offset(19, 9, 19))) l.setBlock(p, Blocks.QUARTZ_BRICKS.defaultBlockState(), 2);
         int chests = things(l, o, wide, storeys * 4, Items.DIAMOND);
         test.assertTrue(chests >= 25, "no chests in the house");
         int[] moved = new int[1];
@@ -152,16 +154,21 @@ public final class FallGameTests {
         Destruction.Event of = Destruction.open(l, small, Cause.of(Base.id("lab_small"), null, null, WorldRules.ALL), 1);
         for (BlockPos p : BlockPos.betweenClosed(small, small.offset(6, 5, 6))) of.remove(p.immutable(), Vec3.ZERO, true);
         of.close();
-        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60) && !Destruction.falls(l, small, 60), "still falling")).thenExecute(() -> {
+        Destruction.Event large = Destruction.open(l, many, Cause.of(Base.id("lab_many"), null, null, WorldRules.ALL), 1);
+        for (BlockPos p : BlockPos.betweenClosed(many, many.offset(19, 9, 19))) large.remove(p.immutable(), Vec3.ZERO, true);
+        large.close();
+        test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60) && !Destruction.falls(l, small, 60) && !Destruction.falls(l, many, 60), "still falling")).thenExecute(() -> {
             int heaps = 0, all = 0, bricks = 0;
             for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(100))) if (i.getZ() < small.getZ() - 12) {
                 heaps++;
                 all += i.getItem().getCount();
             } else if (i.getItem().is(Items.BRICKS)) bricks += i.getItem().getCount();
-            int left = things(l, o, wide, storeys * 4, Items.DIAMOND);
-            System.out.println("LAB items: " + heaps + " heaps with " + all + " things, " + left + " diamonds of " + chests + "; of a cube of 294 bricks " + bricks);
+            int left = things(l, o, wide, storeys * 4, Items.DIAMOND), quartz = 0;
+            for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(many).inflate(60))) if (i.getItem().is(Items.QUARTZ_BRICKS)) quartz += i.getItem().getCount();
+            System.out.println("LAB items: " + heaps + " heaps with " + all + " things, " + left + " diamonds of " + chests + "; of a cube of 294 bricks " + bricks + ", of one of 4000 " + quartz);
             test.assertTrue(all > 1000 && heaps < 300, heaps + " heaps with " + all + " things");
             test.assertTrue(left == chests, left + " diamonds of " + chests);
+            test.assertTrue(quartz > 1200 && quartz < 2000, "of 4000 blocks of a kind " + quartz);
             test.assertTrue(bricks == 294, "a small demolition gives " + bricks + " of 294 bricks");
         }).thenSucceed();
     }
