@@ -32,10 +32,11 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   The ground hides the ball's lower half past the drawn land too (`ballSeen`, below the horizon only: a burst on a hill stands whole before the sky), or it shines below the foot of the dust.
 - What stands where the cap is takes its place from `ClientNuclear.Active.cap`: a drift of its own set the fire beside its smoke.
 - Light on the world: blending only attenuates, so while a ball shines the pass copies the frame and writes whole
-  pixels. Block colour = pixel / open-sky light pixel / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
+  pixels. Block colour = pixel / Minecraft's light on that face (`faceLight`; without shadows the open sky's) / face shade (`PallFaceShade`, `NukeBall.relit`); scattered and
   ground-reflected parts are `nukeBallFace` (without them a turned-away face stayed at daylight beside a 250-noon side).
-  No shadows from the ball (a 6° disc: decision). Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
+  Shines while ground light ≥ `NukeBall.BALL_SEEN`. Under a shader pack
   the block colour is approximate.
+- Its light on the world, the hand: `nuclear-shadows.md`.
 - Light is linear, the frame holds screen values: convert with a pure power γ 2.2 (`pallDisplay`, `pallLinear`), never the
   piecewise sRGB curve (the product of conversions must be the conversion of the product).
 - Airlight before the ball is vanilla's sky without sun, moon and stars; never sample the frame for it (it carries the
@@ -189,7 +190,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 
 ## Shared flash light
 - `NukeLight` is one exposure for all nuclear light (`NukeLight.adapt`; `daylight()`, `frameExposure()`, `flashVeil`).
-  Not covered: quad daylight, vanilla hand; no ball shadows (screen-space ones move with view). Blindness never dims it.
+  Not covered: quad daylight. Blindness never dims it.
   Sealed eye/world pixels get no new flash; block light is never an opening. Retina glare: `NukeFlash`.
 - A distant ball is seen by the visible share of its disc (`NukeLight.share`, `Sightline`), not one centre ray (tree
   crowns would cut light 3.5× with most of the sky open; `NukeLightShareTest`). Glare and dazzle stay yes/no at half.

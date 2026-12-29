@@ -136,6 +136,14 @@ public final class FxLayer {
             Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_shadow"), DefaultVertexFormat.POSITION), s -> BallShadow.rays = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_soft"), DefaultVertexFormat.POSITION), s -> BallShadow.soft = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_hand"), DefaultVertexFormat.POSITION), s -> NukePass.hand = s);
+        } catch (IOException ex) {
+            BallShadow.rays = BallShadow.soft = null;
+            Incoming.LOG.error("Shaders of the nuclear ball's shadows failed to load: its light has none", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
         } catch (IOException ex) {
             HeatPass.shader = null;
@@ -311,10 +319,14 @@ public final class FxLayer {
         if (warmup == HEAT_PASS && !hot) hot = HeatPass.rehearse(heat);
         // occluders at the eye — for the shadow of direct light (world blocks, not frame depth): while any source
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
-        HeatPass.solids(heat, level, view.camera());
+        boolean blocks = HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
+        FrameChain.mark("layer, gathering");
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
-        if (!FxViews.secondary()) NukePass.seen(false);
+        FrameChain.mark("nuclear, gathering");
+        BallShadow.prepare(level, view.camera(), nuke != null && nuke.ballsLit, blocks);
+        FrameChain.mark("light: reading blocks");
+        if (!FxViews.secondary()) NukePass.frame();
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
         RingPass.Frame rings = NukeRings.frame(level, view.camera(), view.partial());
@@ -360,7 +372,7 @@ public final class FxLayer {
             if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.WATER);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
-            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
+            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;
             if (!FxViews.secondary()) NukePass.seen(among);
@@ -375,6 +387,7 @@ public final class FxLayer {
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
             if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            FrameChain.mark("smoke");
             // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
             if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
             int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());
