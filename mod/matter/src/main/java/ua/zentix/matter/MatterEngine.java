@@ -351,8 +351,8 @@ public final class MatterEngine {
     public float[] thin = {};
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
-    /** The same for the roll of a front ({@link Waves#widest}): some hundred bricks of 448 at most, and a second long at any place. */
-    private static final float ROLLED = 3;
+    /** The roll of a front ({@link Waves#widest}) gives way with it, up to so many times: wider it is no roll, and it is a second long at any place. */
+    private static final float ROLLED = 2;
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */
@@ -457,8 +457,8 @@ public final class MatterEngine {
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), tight / SPARED) / slack);
         }
         // the roll of a front keeps cells it can turn in, as wide as the setting gives them there: when bricks run short what lies still pays first
-        float dx = Math.max(Math.max(x - eyeX, eyeX - x - s), 0), dz = Math.max(Math.max(z - eyeZ, eyeZ - z - s), 0), roll = waves.widest(x, y, z, s, law.angle * (float) Math.hypot(dx, dz));
-        if (roll < cell) { cell = Math.min(cell, roll * Math.max(1, tight / ROLLED) / slack); }
+        float dx = Math.max(Math.max(x - eyeX, eyeX - x - s), 0), dz = Math.max(Math.max(z - eyeZ, eyeZ - z - s), 0), away = (float) Math.hypot(dx, dz), roll = waves.widest(x, y, z, s, away, law.angle * away);
+        if (roll < cell) { cell = Math.min(cell, roll * Math.clamp(tight / SPARED, 1, ROLLED) / slack); }
         return cell;
     }
 

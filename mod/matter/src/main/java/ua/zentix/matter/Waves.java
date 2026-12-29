@@ -271,8 +271,10 @@ final class Waves {
     private final float[] roll = new float[6 * MOST]; private int rolling;
     /** So many throws behind the edge the roll's dust goes over the crest and comes to rest: there it has cells of its own. */
     private static final double TURNS = 1;
-    /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. */
-    private static final float CELLS = 5;
+    /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. By the eye, where its lumps fill the view, up to {@code NEAR}. */
+    private static final float CELLS = 5, NEAR = 9;
+    /** Nearer than so many crests the mass behind it keeps such cells as many times longer: who stands under the wave sees nothing else. */
+    private static final float ROUND = 8, LONGER = 2.5f;
     /** The part of the roll, from its edge back, that has its face and its crest. */
     private static final float FACE = .4f;
     /** Ground so much higher than the burst's still has the roll on it, m. */
@@ -299,12 +301,13 @@ final class Waves {
         return r[r.length - 1];
     }
 
-    /** The widest cells for a box from x, z on, {@code s} wide, as far as a roll is in it, m, where the setting gives cells of {@code seen} m; behind the crest twice as wide ones do. */
-    float widest(float x, float y, float z, float s, float seen) {
+    /** The widest cells for a box from x, z on, {@code s} wide, as far as a roll is in it, m, {@code away} m from the eye, where the setting gives cells of {@code seen} m; behind the crest twice as wide ones do. */
+    float widest(float x, float y, float z, float s, float away, float seen) {
         float cell = Float.MAX_VALUE;
         for (int k = 0; k < 6 * rolling; k += 6) {
             double x0 = x - roll[k], z0 = z - roll[k + 1], near = Math.hypot(Math.max(Math.max(x0, -x0 - s), 0), Math.max(Math.max(z0, -z0 - s), 0)), far = Math.hypot(Math.max(Math.abs(x0), Math.abs(x0 + s)), Math.max(Math.abs(z0), Math.abs(z0 + s)));
-            if (y < roll[k + 4] && near <= roll[k + 3] && far >= roll[k + 2]) cell = Math.min(cell, Math.max(roll[k + 5] / CELLS, seen) * (far >= roll[k + 3] - FACE * (roll[k + 3] - roll[k + 2]) ? 1 : 2));
+            float top = roll[k + 5], deep = roll[k + 3] - roll[k + 2]; if (y >= roll[k + 4] || near > roll[k + 3] || far < roll[k + 3] - (away < ROUND * top ? LONGER : 1) * deep) continue;
+            float one = Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen))); cell = Math.min(cell, far >= roll[k + 3] - FACE * deep || away < ROUND * top ? one : 2 * one);
         }
         return cell;
     }

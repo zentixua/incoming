@@ -10,7 +10,7 @@ float strips(int seed, vec2 q, float across, float along) {
     return mix(unoise(seed, vec3(d, r / along)), unoise(seed, vec3(2. * d, r / along)), f);
 }
 // presentation: how high the roll stands at a place, in crests, by the reference's crest: long ridges along its way two crests wide with lesser ones on them, and nowhere lower than LOW_: it has no gap
-const float LOW_ = .74, HIGH_ = 1.4;
+const float LOW_ = .84, HIGH_ = 1.5;
 float stands(vec2 q, float top) {
     float n = .45 * strips(94, q, 1.8 * top, 8. * top) + .2 * strips(95, q, .75 * top, 6. * top) + .2 * unoise(96, vec3(q / (.8 * top), 0)) + .15 * unoise(97, vec3(q / (.35 * top), 0));
     return mix(LOW_, HIGH_, smoothstep(.3, .7, n));
@@ -27,8 +27,8 @@ const float FACE = .8;
 // The roll's own air at an age and a height, in parts of the throw: x ahead, y up. s: age in throws, already paced; at: height in crests, high: stands().
 // Its ages are the reference's (docs/design/wave-passport.md): the air at the ground is torn ahead, at once goes up the face, is held at the crest, sinks a little behind it and stands: the dust stays where it was torn up.
 // presentation: by the lumps seen there: before the crest they go 10 m/s ahead and 17 up of a throw of 50, behind it they sink at up to 10
-// CLIMBS: how fast it goes up the face; HOLDS_, between HELD.x and HELD.y of the roll's height: how much of its way ahead the air loses there; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
-const float CLIMBS = .74, HOLDS_ = 1.1, SINKS = .2; const vec2 HELD = vec2(.35, .72), SUNK = vec2(.6, .95);
+// RUNS, CLIMBS: how much of the prototype's way ahead and up the face is left; HOLDS_, between HELD.x and HELD.y of the roll's height: how much of its way ahead the air loses there; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
+const float RUNS = .7, CLIMBS = 1.05, HOLDS_ = 1.1, SINKS = .1; const vec2 HELD = vec2(.35, .72), SUNK = vec2(.6, .95);
 const float LAST = 2.5;     // throws after which nothing of it is left
 vec2 rolled(float s, float at, float high) {
     if (s <= 0. || s >= LAST) return vec2(0);
@@ -38,7 +38,7 @@ vec2 rolled(float s, float at, float high) {
     float held = .57 + dot(clamp(s - vec4(0., .257, .714, 1.14), vec4(0), vec4(.043, .143, .426, .57)), vec4(5.814, -3.706, .2817, -.7193));
     float up = .41 + dot(clamp(s - vec4(0., .071, .171, .286), vec4(0), vec4(.071, .1, .115, .114)), vec4(6.479, 2.3, -.7826, -1.579)) + dot(clamp(s - vec4(.4, .514, .629, .771), vec4(0), vec4(.114, .115, .142, .2)), vec4(-.7895, -2.435, -2.465, -.55));
     float climbs = smoothstep(.29, .46, s) * (1. - smoothstep(.64, .93, s)), r = at / high;
-    float x = ahead * (1. - min(HOLDS_ * held, .95) * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
+    float x = RUNS * ahead * (1. - min(HOLDS_ * held, .95) * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
     float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.08 - r) / .8, 0., 1.) : 1.) + climbs * clamp(6.25 * at, 0., 1.) * (.6 * (1. - r) - .38 * min(r, 1.3))
             - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.4, .65, s) * (1. - smoothstep(1.2, 2., s));
     return vec2(x, y) * (1. - smoothstep(1.25, 1.7, r));

@@ -27,7 +27,7 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 }
 // presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
 // churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.6, STIRS = 3.2; const vec2 SPENT = vec2(4., 12.);
+const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
