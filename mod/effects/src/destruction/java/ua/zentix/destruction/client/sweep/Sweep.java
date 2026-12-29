@@ -253,7 +253,7 @@ public final class Sweep {
         stores();
         SWEEPS.add(this);
         if (AHEAD) return;
-        wide = true;
+        expect(true);
         ready();
     }
 
