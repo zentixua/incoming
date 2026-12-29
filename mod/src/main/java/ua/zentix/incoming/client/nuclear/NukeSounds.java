@@ -424,7 +424,7 @@ public final class NukeSounds {
         private void roll(Vec3 ear, Thunder t) {
             // one sky: of a salvo only the first few come back, or the same two recordings would pile up
             if (!WaveCrowd.roll()) return;
-            WaveCrowd.add(t.volume);
+            WaveCrowd.add(t.volume * WaveInside.open(ear));
             boolean dense = t.dense || WaveCrowd.dense();
             Vec3 from = d.burst().subtract(ear).normalize();
             for (int side = dense ? 1 : -1; side <= 1; side += 2) {
@@ -488,9 +488,11 @@ public final class NukeSounds {
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.pressureHighs(path);
             v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.nukeTinnitus.get() ? 1 : GENTLE));
-            heard = v;
+            // the voices and the echoes themselves follow the place: who walks out of a mine hears the wave outside
+            float in = (float) (v * WaveInside.open(ear));
+            heard = in;
             boolean dense = WaveCrowd.dense();
-            WaveCrowd.add(v);
+            WaveCrowd.add(in);
             double km = dist / 1000, back = FrontLaw.back(psi), phase = phaseTicks / 20;
             thunder = v * back >= AUDIBLE ? new Thunder(arrivalTick + 20 * WaveShape.returns(km), (float) (v * THUNDER * back), highs, km, dense) : null;
             if (v >= AUDIBLE) {
@@ -531,7 +533,7 @@ public final class NukeSounds {
             shook = true;
             double v = GROUND * FrontLaw.shudder(d.psi(ear));
             if (v < AUDIBLE) return;
-            WaveVoice voice = new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6);
+            WaveVoice voice = new WaveVoice(ModSounds.NUKE_SHUDDER.get(), d.seed(), (float) v, 1, 1, 1, t -> new Vec3(0, -1, 0), t -> 1, 1.6).ground();
             shots.add(voice);
             ClientSounds.start(voice);
         }
@@ -613,10 +615,11 @@ public final class NukeSounds {
             double flow = BlastPulse.friedlander(ticks, phaseTicks), u = windPeak * Math.abs(flow) * WaveShape.smooth(ticks / 20.0 / WaveShape.WIND_UP_S);
             // the draught of the rarefaction blows back towards the burst: from the other side
             Vec3 from = d.burst().subtract(ear).scale(flow < 0 ? -1 : 1);
+            double open = WaveInside.open(ear);
             for (int i = 0; i < wind.length; i++) {
                 Vec3 at = WaveShape.beside(from, i == 0 ? WIND_AT : -WIND_AT);
                 // two halves by power
-                wind[i].set(ear, ear.add(at.scale(10)), (float) (Math.min(1, u / WIND_FULL) * Math.sqrt(0.5) * WaveCrowd.factor()), 0);
+                wind[i].set(ear, ear.add(at.scale(10)), (float) (open * Math.min(1, u / WIND_FULL) * Math.sqrt(0.5) * WaveCrowd.factor()), 0);
             }
         }
 
