@@ -63,7 +63,7 @@ class NukeWaterTest {
      */
     @Test
     void sprayWallTrailsTheDarkRing() {
-        BlastWall wall = new BlastWall(SEA, false);
+        BlastWall wall = new BlastWall(SEA);
         float[] s = new float[BlastWall.SLOT];
         for (double t : new double[]{3, 6}) {
             assertTrue(wall.slot(t, s));

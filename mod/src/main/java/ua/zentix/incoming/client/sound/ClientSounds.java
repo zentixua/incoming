@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.nuclear.Deafness;
+import ua.zentix.incoming.client.nuclear.FlashSounds;
 import ua.zentix.incoming.client.nuclear.NukePall;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.scene.sound.BlastVoices;
@@ -51,7 +52,7 @@ import java.util.stream.Stream;
  * layers play (hold an OpenAL channel), at most {@link VoiceBudget#CAP} simultaneously.
  */
 public final class ClientSounds {
-    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. */
+    /** Nuke channels: four fire-roar loops, wind feeding the fire, tinnitus, two sirens. A front's own ten ({@code NukeSounds.Schedule}) last seconds and come out of the world's reserve. */
     static final int NUKE = 4 + 1 + 1 + 2;
     /** What the mod plays beside the shared mix ({@link Ear}). */
     static final BlastVoices.Others OTHERS = new BlastVoices.Others(VoiceBudget.CAP + NUKE, OwnSources.MAX);
@@ -70,15 +71,15 @@ public final class ClientSounds {
                 return IncomingConfig.CLIENT.soundMuffling.get();
             }
 
-            // distant sounds are duller still in the dust pall after a nuclear wave
+            // distant sounds are duller still in the dust pall after a nuclear wave; of the ears a flash has closed and hurt ones the deeper is heard
             @Override
             public float gain(SoundInstance sound) {
-                return Deafness.gain(sound) * (1 - 0.3f * NukePall.muffle(sound));
+                return FlashSounds.own(sound) ? 1 : Math.min(FlashSounds.gain(sound), Deafness.gain(sound)) * (1 - 0.3f * NukePall.muffle(sound));
             }
 
             @Override
             public float highs(SoundInstance sound) {
-                return Deafness.highs(sound) * (1 - 0.75f * NukePall.muffle(sound));
+                return FlashSounds.own(sound) ? 1 : Math.min(FlashSounds.highs(sound), Deafness.highs(sound)) * (1 - 0.75f * NukePall.muffle(sound));
             }
 
             @Override
@@ -88,12 +89,12 @@ public final class ClientSounds {
 
             @Override
             public float gain(boolean before) {
-                return Deafness.gain();
+                return Math.min(FlashSounds.gain(), Deafness.gain());
             }
 
             @Override
             public float highs(boolean before) {
-                return Deafness.highs();
+                return Math.min(FlashSounds.highs(), Deafness.highs());
             }
         });
     }
@@ -450,19 +451,6 @@ public final class ClientSounds {
      */
     public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
         return shot(event, source, volume, pitch, SoundSource.MASTER, RandomSource.create(seed));
-    }
-
-    /**
-     * Like {@link #loudShot(SoundEvent, Vec3, float, float, long)}, but caller supplies the path filter
-     * ({@link Outdoor} already computed intervening hill, ground, weather, air): no ray to source or own air.
-     * Barrier at the ear itself (house walls and roof, {@link SoundFilters#openToward}: 12 blocks toward source;
-     * {@code Sightline} handles terrain beyond 16 blocks) is ours; omitted when sound path is disabled in settings.
-     */
-    public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        float open = SoundFilters.pathEffects() ? SoundFilters.openToward(ear, Math.atan2(source.z - ear.z, source.x - ear.x)) : 1;
-        return new Shot(event.getLocation(), SoundSource.MASTER, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                Ear.toward(ear, source), false, gain * SoundFilters.blockedGain(open), highs * SoundFilters.blockedHighs(open));
     }
 
     /**

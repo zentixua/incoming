@@ -354,7 +354,7 @@ public final class OwnSources {
      */
     private static void filter(Voice v, float deafGain, float deafHighs) {
         float gain = v.blockedGain * deafGain, highs = v.blockedHighs * Math.max(0.01f, deafHighs);
-        if (Math.abs(gain - v.filterGain) < FILTER_STEP && Math.abs(highs - v.filterHighs) < FILTER_STEP) return;
+        if (SoundFilters.same(gain, v.filterGain, FILTER_STEP) && SoundFilters.same(highs, v.filterHighs, FILTER_STEP)) return;
         v.filterGain = gain;
         v.filterHighs = highs;
         boolean on = gain < 0.999f || highs < 0.999f;

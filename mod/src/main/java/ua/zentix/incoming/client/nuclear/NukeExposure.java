@@ -23,8 +23,8 @@ import ua.zentix.scene.light.Sight;
  *
  * <p><b>Ball light around it</b> (stem, dust, pall, world, particles) remains the model black body in frame units: haze and
  * dust wall in its light stay at full strength at night, as before. The on-screen ball brightness cap ({@link #cap}, as for a conventional ball:
- * {@code FxAtlas.fireLightAt}) applies only to what wraps around it and would otherwise merge with it into a single white disk: Wilson-cloud
- * shell ({@code wilsonLight} in {@code fx_nuke_ball}) and glare with veiling light ({@code NukeRenderer.fireballs}).
+ * {@code FxAtlas.fireLightAt}) applies only to what wraps around it and would otherwise merge with it into a single white disk: glare with
+ * veiling light ({@code NukeRenderer.fireballs}). Mist round it has a bound of its own ({@link NukeRings#shown}).
  *
  * <p><b>Frame during the flash</b> ({@link #overexposure}): the camera is set for what it saw before the flash and catches up with local
  * flash light using constant {@link #ADAPT_S} (in log brightness, like auto-exposure). Frame overexposure relative to the

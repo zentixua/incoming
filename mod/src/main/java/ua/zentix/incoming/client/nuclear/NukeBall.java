@@ -50,8 +50,11 @@ public final class NukeBall {
     private static final double FIRE = 2550;
 
     /** Temperature of the ball's mean surface in the picture, K. */
-    static double shown(MushroomModel.Shape s, double kt, boolean surface) {
-        double core = FlashLight.coreTemperature(s, kt, surface); return Math.max(core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core), FIRE);
+    static double shown(MushroomModel.Shape s, double kt, boolean surface) { return Math.max(fire(s, kt, surface), FIRE); }
+
+    /** Temperature of the fire seen between the knobs of the ball, later of the cap, K. */
+    static double fire(MushroomModel.Shape s, double kt, boolean surface) {
+        double core = FlashLight.coreTemperature(s, kt, surface); return core + SKIN * (FlashLight.temperature(s.t(), kt, surface, s.capR()) - core);
     }
 
     /** The burning smoke is seen this much narrower than the law's ball while that gives way (est., by the game's frames at 2 s of 11 kt): left wider, it stood round it as a glass ring. */

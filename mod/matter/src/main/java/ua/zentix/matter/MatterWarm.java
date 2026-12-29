@@ -187,7 +187,7 @@ final class MatterWarm {
         Matrix4f rays = new Matrix4f().perspective(1, 16 / 9f, .1f, 1000).lookAlong(0, 0, 1, 0, 1, 0).invert();
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
-                new float[]{.5f, .6f, .7f}, 1, new float[3], STEP, turn);
+                new float[]{.5f, .6f, .7f}, null, 1, new float[3], STEP, turn);
         engine.picture.plain = (drawings & 4) == 0;      // with and without the levels of clouds kilometres high
         engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(flames, distance, flames, distance)), screen);
         if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();

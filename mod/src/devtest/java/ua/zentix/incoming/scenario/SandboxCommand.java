@@ -216,7 +216,7 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case DIAG -> {
                 need(1, 1);
-                if (!args().getFirst().matches("[a-z]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
+                if (!args().getFirst().matches("[a-z0-9]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
             }
             case COLLAPSE -> {
                 need(1, 1);
@@ -228,8 +228,8 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case MOMENT -> {
                 need(1, 3);
-                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|world|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law") || args().size() == 2 && args().getFirst().equals("take")))
-                    throw new IllegalArgumentException("moment life|cinema|soft|world|off|page|settings|all, moment law <kt> <s to the wave>, moment take <n>");
+                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|world|off|page|settings|all|music") : args().size() == 3 && args().getFirst().equals("law") || args().size() == 2 && args().getFirst().equals("take")))
+                    throw new IllegalArgumentException("moment life|cinema|soft|world|off|page|settings|all|music, moment law <kt> <s to the wave>, moment take <n>");
                 if (args().size() == 3) { line.number(1); line.number(2); }
             }
             case REJOIN -> {

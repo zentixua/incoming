@@ -59,11 +59,12 @@ public final class MatterPicture {
      * @param before from a place relative to this eye to last frame's -1..1 square; null where there was none
      * @param pixel  angle of a pixel of the half-resolution picture, rad
      * @param air    haze, clean air and weather, 1/m, and 1/height of the haze
+     * @param round  what {@code airLight} is more or less by the {@link #way}, or null ({@link Surroundings.Sky})
      * @param outside share of the open sky's light at the eye, 0 in a shut room
      * @param seconds the matter moved on since the view's last frame: none in a frozen world, whatever the frame took
      * @param fog    the world's fog where it is thick (water, lava, Nether, blindness): start and end, m, 1 for an upright drum; end 0: none
      */
-    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, float outside, float[] fog,
+    public record View(float eyeX, float eyeY, float eyeZ, float[] rays, float[] before, float pixel, float[] sunLight, float[] skyLight, float[] dust, float[] air, float[] airLight, @org.jetbrains.annotations.Nullable float[] round, float outside, float[] fog,
                        float seconds, int frame) {}
 
     /** Textures and the past of one view: the frame, each camera feed. */
@@ -650,6 +651,21 @@ public final class MatterPicture {
         return c;
     }
 
+    /** Ways round the eye that the light of the far air is given for ({@link Surroundings.Sky#round}). */
+    public static final int WAYS = 16;
+
+    /** Which way a direction goes, 0 to {@link #WAYS}: along the edge of a square, from east by south, which takes no arc tangent ({@code march.csh}). */
+    public static float way(float x, float z) {
+        float s = Math.abs(x) + Math.abs(z); if (s == 0) return 0;
+        float e = x / s, w = z < 0 ? 12 + 4 * e : 4 - 4 * e; return w < WAYS ? w : 0;
+    }
+
+    private static final float[] EVEN = new float[3 * (WAYS + 2)];
+    private static float[] round(@org.jetbrains.annotations.Nullable float[] by) {
+        if (by == null) return EVEN;
+        float[] all = java.util.Arrays.copyOf(by, 3 * (WAYS + 2)); System.arraycopy(by, 0, all, 3 * WAYS, 6); return all;
+    }
+
     /** Tells {@code q} what lies between the two solutions at the time shown ({@code march.csh}). */
     private void between(MatterGl.Program q, double from, float share) {
         q.f2("AGES", (float) (shown - from), (float) (shown - to)); float[] go = new float[4];
@@ -720,7 +736,7 @@ public final class MatterPicture {
             q.f4("PIX", w, h, v.pixel * (f ? 2 : 1), v.frame); int n = v.frame / sparse % 16 + 1;
             boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
-            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
+            GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);

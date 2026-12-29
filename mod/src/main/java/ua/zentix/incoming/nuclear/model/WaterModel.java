@@ -12,7 +12,7 @@ package ua.zentix.incoming.nuclear.model;
  * fall, at first ~25–30 m/s, by 4 minutes — about 2.5–3 km in radius and ~550 m high; a shallow underwater 100 kt burst
  * — a column above 1.5 km in 2 s, by 12 s 1 km across with walls 150 m, by 20 s it subsides and narrows to 600 m. Time
  * and sizes — by the cube root of the yield from “Baker”. Condensation cloud (a fog dome for a second or two) — a
- * Wilson cloud behind the front, as for any burst in humid air ({@code BlastWall}). A burst on or above the surface
+ * Wilson cloud behind the front, as for any burst in humid air ({@code CondensationRings}). A burst on or above the surface
  * throws up less water than an underwater one: the column is lower ({@link #SURFACE_COLUMN}), the wave smaller
  * ({@link #SURFACE_SURGE}); here — a surface burst (the mod has no underwater ones), and for it Glasstone, Dolan has no
  * numbers of its own: the fractions are estimates.

@@ -20,6 +20,8 @@ public final class MixedShot extends AbstractTickableSoundInstance implements So
     private final DoubleSupplier mix;
     /** Ticks until recording end with margin: sound removes itself afterward. */
     private int life;
+    /** Hearing its filter was last set by. */
+    private float[] heard;
     /** Engine ticks since voice yielded; −1 — playing. */
     private int fading = -1;
 
@@ -55,6 +57,7 @@ public final class MixedShot extends AbstractTickableSoundInstance implements So
     public void tick() {
         // engine tick: volume from getVolume, position unchanged; recording ended or voice faded — remove
         if (fading >= 0 && Rumble.voice(++fading, 0, BlastVoices.FADE) <= 0 || --life <= 0) stop();
+        else heard = SoundFilters.follow(this, gain, highs, heard);
     }
 
     @Override
