@@ -8,4 +8,4 @@ Sandbox, `inbound bunker 600`, 30 frames a second at exact game time, drop about
 the drop and close a second after it.
 
 `edge-fog-180`: a still camera 180 blocks aside, 12 chunks of render distance, under `packs/HazePack` (a shadow map, haze by Photon's edge fog formula): before
-(e784853) left, after (5876ad1) right. `packs/MarkPack` paints magenta what its entity program draws.
+(e784853) left, after (cbc222f) right. `packs/MarkPack` paints magenta what its entity program draws.
