@@ -62,16 +62,24 @@ final class FarSides {
     /** By {@link Direction#get3DDataValue}; null: nothing is seen from there. */
     final @Nullable Side[] sides;
     final boolean shaded, sheer, same;
+    /** Holes in its texture: read without the smaller textures; or with them, where all of it is drawn from afar, its share of holes notwithstanding. */
+    final boolean sharp, mipped;
     /** Light it gives, 0 to 15; index of the tint, −1: none. */
     final int glows, tint;
 
     FarSides(@Nullable Side[] sides, boolean shaded, boolean sheer, boolean same, int glows, int tint) {
+        this(sides, shaded, sheer, same, glows, tint, false, false);
+    }
+
+    FarSides(@Nullable Side[] sides, boolean shaded, boolean sheer, boolean same, int glows, int tint, boolean sharp, boolean mipped) {
         this.sides = sides;
         this.shaded = shaded;
         this.sheer = sheer;
         this.same = same;
         this.glows = glows;
         this.tint = tint;
+        this.sharp = sharp;
+        this.mipped = mipped;
     }
 
     static @Nullable Side[] sides(List<Quad> quads, Kind kind) {
@@ -230,7 +238,8 @@ final class FarSides {
             }
         }
         for (Direction d : Direction.values()) same &= s.skipRendering(s, d);
-        return new FarSides(sides(quads, kind), shaded, kind == Kind.SHEER, same, s.emissiveRendering(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? 15 : s.getLightEmission(), tint);
+        return new FarSides(sides(quads, kind), shaded, kind == Kind.SHEER, same, s.emissiveRendering(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? 15 : s.getLightEmission(), tint,
+                kind == Kind.CUTOUT && !types.contains(RenderType.cutoutMipped()), kind == Kind.CUTOUT && types.contains(RenderType.cutoutMipped()) && Minecraft.getInstance().options.mipmapLevels().get() > 0);
     }
 
     private static Quad quad(BakedQuad q) {

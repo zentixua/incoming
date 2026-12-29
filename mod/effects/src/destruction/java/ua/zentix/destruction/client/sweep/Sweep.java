@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL;
@@ -124,6 +125,8 @@ public final class Sweep {
     /** What a frame is drawn with, one for all waves: they are drawn one after another. */
     private static int users, cornerStore, drawStore, array, indices, words, pieceProgram, faceProgram, hideProgram;
     private static boolean pack, broken;
+    /** Draws the pieces as Sodium does the world; null: it could not be read, and the game's own does. */
+    private static @Nullable ShaderInstance program;
     private static final Map<String, Integer> places = new HashMap<>();
     /**
      * presentation: how much more of the blow a wall takes than a wall of whole blocks would. A block of wall stands for one a third as
@@ -545,7 +548,7 @@ public final class Sweep {
             RenderSystem.setShaderFogStart(1e8f);
             RenderSystem.setShaderFogEnd(2e8f);
         }
-        ShaderInstance shader = RenderSystem.getShader();
+        ShaderInstance shader = pack || program == null ? RenderSystem.getShader() : program;
         if (shader != null) {
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._glBindVertexArray(array);
@@ -575,6 +578,15 @@ public final class Sweep {
         RenderSystem.setShaderFogStart(fogFrom);
         RenderSystem.setShaderFogEnd(fogTo);
         type.clearRenderState();
+    }
+
+    public static void shaders(RegisterShadersEvent e) {
+        program = null;
+        try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Base.id("pieces"), DefaultVertexFormat.BLOCK), s -> program = s);
+        } catch (IOException ex) {
+            Base.LOG.error("Shader pieces failed to load: thin glass is lost from afar", ex);
+        }
     }
 
     /** One call, {@code at} bytes into the list of them. {@code far}: among the far terrain. A pack's program binds its own buffer as it begins and the game's as it ends, so the far one comes between the two. */

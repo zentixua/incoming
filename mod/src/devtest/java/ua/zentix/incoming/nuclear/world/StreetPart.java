@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|late|sheer <n>} ({@code blue}: stained windows in the streets built from now on), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|glass|late|sheer <n>} ({@code blue}: stained windows in the streets built from now on; {@code glass}: four kinds of them, house by house), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -78,6 +78,7 @@ final class StreetPart implements SandboxPart {
             }
         }
         if (birches && Math.abs(from) + Math.abs(pos.z) > 0) birches(chunk, g, new java.util.Random(pos.toLong() * 7919));
+        kind = Math.floorMod(pos.z, 4);
         if (houses && row != 0) house(chunk, g, row, new java.util.Random(pos.toLong() * 7919));
         Heightmap.primeHeightmaps(chunk, Set.of(RuinPlan.HEIGHTMAP_TYPES));
         return chunk;
@@ -135,7 +136,7 @@ final class StreetPart implements SandboxPart {
         }
     }
 
-    private static boolean blue;
+    private static boolean blue, mixed;
 
     /** {@code falls late}: a chunk as it stood, and some blocks of its walls. */
     private record Stood(net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket whole, java.util.Map<BlockPos, BlockState> walls) {}
@@ -189,9 +190,13 @@ final class StreetPart implements SandboxPart {
         if (given + blocks != was) Incoming.LOG.info("STREET late: chunks given after the blow {}, houses stand again in {}; blocks given {}, hang there {}", given, back, blocks, hang);
     }
 
+    /** Of the house being built: thin panes, stained blocks, plain blocks, stained panes. */
+    private static int kind;
+
     private static BlockState pane(boolean alongZ) {
-        if (blue) return Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
-        BlockState s = Blocks.GLASS_PANE.defaultBlockState();
+        if (blue || mixed && kind == 1) return Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+        if (mixed && kind == 2) return Blocks.GLASS.defaultBlockState();
+        BlockState s = (mixed && kind == 3 ? Blocks.LIGHT_BLUE_STAINED_GLASS_PANE : Blocks.GLASS_PANE).defaultBlockState();
         return alongZ ? s.setValue(IronBarsBlock.NORTH, true).setValue(IronBarsBlock.SOUTH, true) : s.setValue(IronBarsBlock.EAST, true).setValue(IronBarsBlock.WEST, true);
     }
 
@@ -285,6 +290,7 @@ final class StreetPart implements SandboxPart {
                         });
                     }
                     case "blue" -> blue ^= true;
+                    case "glass" -> mixed ^= true;
                     // so many faces one sees through may be drawn: what goes first
                     case "sheer" -> ua.zentix.destruction.client.sweep.Sweep.sheer = Math.min(100_000, Integer.parseInt(c.args().get(1)));
                     case "far" -> WaveFalls.labFar ^= true;

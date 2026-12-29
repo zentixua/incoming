@@ -42,10 +42,12 @@ public final class Cut {
     private static final double TALL_FROM = 24, TALL = 80, TALL_SLAB = 14, TALL_PIECE = 4.6;
     /** A face hidden while the slab stands; one hidden while the slab is whole; shaded by its direction; bright by itself; seen from behind too once it moves. */
     static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8, BOTH = 16;
-    /** In a face's last number, over the pack's name of the block: how opaque it is, and whether what lies behind is seen through it. */
-    static final int OPAQUE = 255 << 16, SHEER = 1 << 24;
+    /** In a face's last number, over the pack's name of the block: how opaque it is, whether what lies behind is seen through it, and whether its texture is read without the smaller ones. */
+    static final int OPAQUE = 255 << 16, SHEER = 1 << 24, SHARP = 1 << 25;
     /** So much of a far side filled counts as all of it. */
     private static final float WHOLE = .97f;
+    /** Of a texture made smaller Sodium draws what is at least so opaque ({@code pieces.fsh} the same). */
+    private static final float DRAWN = .1f;
     /** Sides joined into one overlap the next by this, blocks: edges of unlike length would let the sky through between them. */
     private static final float LAP = 1 / 128f;
     /** The loader's own, in the atlas of the blocks. */
@@ -396,7 +398,7 @@ public final class Cut {
             pos.set(c.x + i * c.size, c.y + j * c.size, c.z + k * c.size);
             var model = mc.getBlockRenderer().getBlockModel(s);
             long seed = s.getSeed(pos);
-            int id = ids().applyAsInt(s) & 0xFFFF | OPAQUE | (FarSides.of(s).sheer ? SHEER : 0);
+            int id = ids().applyAsInt(s) & 0xFFFF | OPAQUE | (FarSides.of(s).sheer ? SHEER : 0) | (FarSides.of(s).sharp ? SHARP : 0);
             for (int d = 0; d < 7; d++) {
                 Direction side = d == 6 ? null : Direction.from3DDataValue(d);
                 int hidden = 0;
@@ -547,8 +549,10 @@ public final class Cut {
                     int l = c.light[s.own() ? a : b];
                     light = Math.max(l & 15, f.glows) << 4 | (l >> 4 & 15) << 12;
                 }
-                boolean sheer = f.sheer || s.alpha() < WHOLE;
-                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), light + (c.far ? 0x808 : 0), dark, piece[a], s);
+                // the world's own renderer draws all of a pane from afar, holes and all; Voxy lets through what the holes let through
+                float alpha = !c.far && f.mipped && s.alpha() >= DRAWN ? 1 : s.alpha();
+                boolean sheer = f.sheer || alpha < WHOLE;
+                Look as = new Look(s.colour(tints[a]) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(alpha * 255) << 16 | SHEER : OPAQUE), light + (c.far ? 0x808 : 0), dark, piece[a], s);
                 int id = known.getInt(as);
                 if (id == 0) {
                     looks.add(as);

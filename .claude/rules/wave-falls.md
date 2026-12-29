@@ -21,6 +21,8 @@ paths:
   leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. From .4 of the card on, what is still to be uploaded counted in, they are used all the same
   (`FINE_TILL`; not at the rim).
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes). More of it than a frame has room for (`Sweep.SHEER`): the smallest on the screen go, by the count of the frame before, so the choice is the same from frame to frame.
+- **Thin glass** is drawn by a program of our own without a pack (`pieces.fsh`): Sodium leaves out what is less than .1 opaque, the game's own program what is less than half, and in the smaller textures
+  every pane was; panes were gone from a house the moment its pieces stood for it. What the game reads without smaller textures (`cutout`: full glass) is read so here too (`Cut.SHARP`).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
   no throw upward and faster than free fall (presentation). Cut and dropped like a low house it hung in the air for seconds as a swarm of blocks.
@@ -50,7 +52,7 @@ paths:
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 INCOMING_CPU_ONLY=1 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
   `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
-- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue|late|sheer <n>` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
+- **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue|glass|late|sheer <n>` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows; `glass`: four kinds, house by house), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
 - With a shader pack the world's render events come from its shadow map too, with the sun's matrices: `draw` leaves those out (`ShaderPack.shadows`), or the size of a pixel is the sun's and
   houses are cut into cubes of sixteen blocks, each face one stretched texture. The shadows of pieces come by `Shadows`.

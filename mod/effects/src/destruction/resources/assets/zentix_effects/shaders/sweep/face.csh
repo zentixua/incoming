@@ -131,6 +131,9 @@ void main() {
         corners[to + 4u] = floatBitsToUint(uv[i].x);
         corners[to + 5u] = floatBitsToUint(uv[i].y);
         corners[to + 6u] = uint(block) | uint(sky) << 16;
+#ifndef PACK
+        corners[to + 6u] |= f.n[15] >> 25 << 8 & 256u;   // for pieces.vsh
+#endif
         corners[to + 7u] = sbyte4(vec4(n, 0));
 #ifdef PACK
         corners[to + 8u] = f.n[15] & 0xFFFFu | 0xFFFF0000u;
