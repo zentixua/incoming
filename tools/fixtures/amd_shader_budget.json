@@ -71,25 +71,25 @@
   "fx_nuke_ball": {
    "code_vert": 476,
    "code_frag": 44552,
-   "memory_mb": 82,
+   "memory_mb": 81,
    "scratch": 0
   },
   "fx_nuke_hand": {
    "code_vert": 476,
    "code_frag": 5208,
-   "memory_mb": 59,
+   "memory_mb": 60,
    "scratch": 0
   },
   "fx_nuke_shadow": {
    "code_vert": 476,
-   "code_frag": 19320,
-   "memory_mb": 77,
+   "code_frag": 19576,
+   "memory_mb": 76,
    "scratch": 0
   },
   "fx_nuke_soft": {
    "code_vert": 476,
-   "code_frag": 13240,
-   "memory_mb": 63,
+   "code_frag": 16828,
+   "memory_mb": 67,
    "scratch": 0
   },
   "fx_probe": {

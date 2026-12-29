@@ -53,6 +53,8 @@ final class BallGround {
     private static FloatBuffer batch;
     private static int pbo = -1;
     private static float highest = UNKNOWN;
+    private static final long GATHERS = 100_000_000L;
+    private static long gathered;
     private static final BlockPos.MutableBlockPos AT = new BlockPos.MutableBlockPos();
 
     /** Floats of a tile with its mip levels: 16² + 8² + 4² + 2² + 1. */
@@ -100,6 +102,12 @@ final class BallGround {
             world = new WeakReference<>(level); changesRead = GroundChanges.head();
         }
         middle = eye;
+        // all is read: what the wave breaks is gathered for a moment, not uploaded a few tiles every frame
+        long now = System.nanoTime();
+        boolean whole = true;
+        for (Land l : LANDS) whole &= l.done == l.held.length && l.tx == Math.floorDiv(Mth.floor(eye.x), l.cell * TILE) && l.tz == Math.floorDiv(Mth.floor(eye.z), l.cell * TILE);
+        if (whole && now - gathered < GATHERS) return;
+        gathered = now;
         long head = GroundChanges.head();
         if (!GroundChanges.since(changesRead, BallGround::changed)) for (Land l : LANDS) { l.stale.set(0, l.held.length); l.done = 0; }
         changesRead = head;
@@ -206,14 +214,19 @@ final class BallGround {
         return h.getAsInt() - TerrainTiles.waterDepth(x, z).orElse(0) - WHOLE;
     }
 
-    private static void flush(Land l, int n) {
-        if (n == 0) return;
+    /** The batch's first {@code n} numbers into the buffer that uploads read from, bound. */
+    private static void buffer(int n) {
         if (pbo < 0) pbo = GL15.glGenBuffers();
         GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, pbo);
-        batch.limit(n * TILE_FLOATS).position(0);
+        batch.limit(n).position(0);
         // new storage each time: the card may still read the last one
         GL15.glBufferData(GL21.GL_PIXEL_UNPACK_BUFFER, batch, GL15.GL_STREAM_DRAW);
         batch.clear();
+    }
+
+    private static void flush(Land l, int n) {
+        if (n == 0) return;
+        buffer(n * TILE_FLOATS);
         GlStateManager._bindTexture(l.texture);
         for (int k = 0; k < n; k++) {
             int x = SLOTS[k] % l.tiles * TILE, z = SLOTS[k] / l.tiles * TILE;
@@ -226,20 +239,25 @@ final class BallGround {
         GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
     }
 
-    /** Mip levels coarser than a tile, and the highest land of all. */
+    /** Mip levels coarser than a tile, and the highest land of all. By a buffer, as the tiles: from the game's own memory the driver waits until the card has done with the frame before. */
     private static void raise(Land l) {
         l.raised = false;
         float[] from = l.top;
-        GlStateManager._bindTexture(l.texture);
-        for (int n = l.tiles / 2, m = 5; n > 0; n /= 2, m++) {
+        int at = 0;
+        for (int n = l.tiles / 2; n > 0; n /= 2) {
             float[] to = new float[n * n];
             for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
                 int k = 2 * j * 2 * n + 2 * i;
                 to[j * n + i] = Math.max(Math.max(from[k], from[k + 1]), Math.max(from[k + 2 * n], from[k + 2 * n + 1]));
             }
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, 0, 0, n, n, GL11.GL_RED, GL11.GL_FLOAT, to);
+            batch.put(at, to); at += n * n;
             from = to;
         }
+        buffer(at);
+        GlStateManager._bindTexture(l.texture);
+        long offset = 0;
+        for (int n = l.tiles / 2, m = 5; n > 0; n /= 2, m++) { GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, m, 0, 0, n, n, GL11.GL_RED, GL11.GL_FLOAT, offset); offset += 4L * n * n; }
+        GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
         highest = UNKNOWN;
         for (Land any : LANDS) for (float t : any.top) highest = Math.max(highest, t);
     }

@@ -24,9 +24,11 @@
 #                         run the command and count: FPS, longest frame and tick by second from the flash (a nuke) or the
 #                         command, uncapped; for a nuke also what its light on the world costs by pass, on the card and on the
 #                         processor. --profile: then what the render and server threads did, long frames apart
-#   tools/dev_client.sh variants '<command>' [--age 5] [--each 4]
+#   tools/dev_client.sh variants '<command>' [--age 5] [--each 4] [--live]
 #                         a nuclear burst held at that age, its light on the world drawn in several ways in turn (without rays, without the
-#                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute
+#                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute,
+#                         and a picture of each: mod/run/client/shots/way_*.png
+#                         --live: the burst goes on, the ways in turns of .3 s for --each s from that age (--age 0 --each 9)
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
@@ -177,11 +179,11 @@ probe() {
 }
 
 variants() {
-  local cmd=$1 age=5 each=4; shift
+  local cmd=$1 age=5 each=4 verb=variants; shift
   while [ $# -gt 0 ]; do
-    case "$1" in --age) age=$2; shift ;; --each) each=$2; shift ;; *) echo "unknown parameter: $1" >&2; exit 2 ;; esac; shift
+    case "$1" in --age) age=$2; shift ;; --each) each=$2; shift ;; --live) verb=live ;; *) echo "unknown parameter: $1" >&2; exit 2 ;; esac; shift
   done
-  hand "variants $age $each $cmd" 900 || return 1
+  hand "$verb $age $each $cmd" 900 || return 1
   echo "code $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD || echo ' and local edits'), $(cat "$DEV/view")"
 }
 

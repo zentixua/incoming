@@ -105,14 +105,15 @@ vec4 shadeSeen(vec4 kept) {
     return max((kept * 255.0 - 1.0) / 254.0, 0.0);
 }
 
-// Whether all texels of a shadow picture round this one, two and more to each side, give one and the same answer, lit or dark, for every ball: its third level is the mean of four by four
-// (BallShadow keeps its sides whole fours). Most of a frame is so, and nothing more need be asked or laid together there
-bool shadeSame(sampler2D shade, ivec2 cell) {
-    ivec2 low = (cell - 2) >> 2, last = textureSize(shade, 2) - 1;
-    vec4 a = texelFetch(shade, clamp(low, ivec2(0), last), 2), b = texelFetch(shade, clamp(low + ivec2(1, 0), ivec2(0), last), 2);
-    vec4 c = texelFetch(shade, clamp(low + ivec2(0, 1), ivec2(0), last), 2), d = texelFetch(shade, clamp(low + 1, ivec2(0), last), 2);
-    vec4 least = min(min(a, b), min(c, d)), most = max(max(a, b), max(c, d));
-    return all(greaterThan(step(vec4(0.999), least) + step(most, vec4(0.006)), vec4(0.5)));
+// One ball's picture of shadows keeps more in its other channels (16 bits each): the world's distance behind the texel, and over how many frames its answer is the mean
+
+float shadeNear(float far) {
+    return min(log2(1.0 + far) / 16.0, 1.0);
+}
+
+float shadeFar(float near) {
+    if (near > 0.9999) return 1e9;
+    return max(exp2(near * 16.0) - 1.0, 1e-3);
 }
 
 // Place of the see-through surface before the world at this pixel (from the eye; green of the distance map) when it lies level and is seen from above: water, ice, a glass

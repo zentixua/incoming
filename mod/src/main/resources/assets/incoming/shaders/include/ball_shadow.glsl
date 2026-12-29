@@ -58,7 +58,7 @@ float ballRay(vec3 p, vec3 v, float far, float u) {
     vec3 inside = p - HeatSolidsAt.xyz, scale = 1.0 / BALL_WINDOW;
     // land farther out than the maps go is not known; they wrap, and would show what lies on the other side
     float t = max(r2.x, 0.0), light = 1.0;
-    int lod = 0;
+    int lod = 2;
     for (int i = 0; i < BALL_STEPS; i++) {
         if (t >= far || t >= r2.y) return light;
         float y = p.y + v.y * t;
