@@ -1,12 +1,17 @@
 package ua.zentix.destruction.law;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What holds up a building once a part of it is gone. Blocks are nodes, faces they share are bonds, every block's weight flows through
@@ -47,11 +52,27 @@ public final class Frame {
     private static final int LOW = 5;
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
-    /** Most blocks looked at; a building larger than this is held where the look stopped. */
+    /**
+     * Glass and doors bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its windows
+     * is the house it was. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}.
+     */
+    private static final double IDLE = .01;
+    /** What hung in the air before is held once in so many blocks. */
+    private static final int HELD = 16;
+    /** Most blocks looked at; a building larger than this is held where the look stopped, if something holds it there. */
     public static final int MOST = 120_000;
+    /** How far under the event and over it a look goes, blocks: under a tower to its top. */
+    private static final int UNDER = 64, OVER = 512;
+    /** Rounds after which a load is given up: a building takes tens. One that is not known breaks nothing: what is still missing would be taken for load. */
+    private static final int LAST = 4000;
+    /** A load is known when no more than this share of it is missing. */
+    private static final double KNOWN = 1e-4;
 
-    /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops. */
-    public record Loose(int[] nodes, double tipX, double tipZ) {}
+    /** A part without support; {@code tipX, tipZ}: way it topples, 0 if it only drops; {@code why}: by what it was cut off, null unless {@link #tells}. */
+    public record Loose(int[] nodes, double tipX, double tipZ, @Nullable String why) {}
+
+    /** What cut a bond, for whoever asks why a house fell. */
+    private enum By { GONE, LOAD, BLOW, REACH, BALANCE }
 
     public final int n;
     public final int[] x, y, z;
@@ -61,9 +82,16 @@ public final class Frame {
     /** Blocks ground to dust between two others since the caller last cleared the list. */
     public final List<Integer> crushed = new ArrayList<>();
 
+    /** By what each block lost a bond last, by number of {@link By} and one; null: nobody asks. */
+    private byte @Nullable [] by;
     private final int x0, y0, z0, w, h, d;
     private final int[] grid;
     private final boolean[] here, fixed, touched, torn;
+    /** Why a block is {@link #fixed}. */
+    private final byte[] why;
+    private static final byte GROUND = 1, ENDS = 2, HUNG = 3;
+    /** Parts that had no way to the ground when looked at. */
+    private final List<int[]> hung = new ArrayList<>();
     private final double[] left, push, rests;
     /** How badly what is above the block's level stood on its foot before the event. */
     private final double[] askew;
@@ -82,6 +110,9 @@ public final class Frame {
     private double waited, off, all;
     private final double[] felt;
     private final int[][] levels;
+    private final Coarse coarse;
+    /** For {@link #coarse}: bonds as they are now, and the hold of the ground. */
+    private final double[] tight, ground;
 
     /**
      * What is ground, for one look. Natural material with natural all under it is land; land is ground if it is deep, or goes on into
@@ -136,6 +167,18 @@ public final class Frame {
         private static long key(int x, int y, int z) {
             return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
         }
+
+        private static int x(long k) {
+            return (int) (k >> 38);
+        }
+
+        private static int y(long k) {
+            return (int) (k << 52 >> 52);
+        }
+
+        private static int z(long k) {
+            return (int) (k << 26 >> 38);
+        }
     }
 
     /** Natural material with natural material all under it, so a wall of plain stone is a wall and a field is not. */
@@ -167,7 +210,10 @@ public final class Frame {
         return s.form() != Stuff.Form.VOID && s.hold().stiffUp() > 0;
     }
 
-    /** What is joined to the given places as they stand before the event, up to {@code reach} blocks away sideways. */
+    /**
+     * What is joined to the given places as they stand before the event, up to {@code reach} blocks away sideways, and farther only what nothing beyond holds.
+     * The way goes over whole columns first: if there is too much, the streets round a tower are left out and not its top.
+     */
     public static Frame around(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         for (int i = 0; i < seeds; i++) {
@@ -184,52 +230,136 @@ public final class Frame {
         z0 -= reach;
         x1 += reach;
         z1 += reach;
-        y0 -= 64;
-        y1 += 128;
+        y0 -= UNDER;
+        y1 += OVER;
         int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
         long[] seen = new long[(w * h * d >> 6) + 1];
-        int[] q = new int[1024];
-        // steps through a crown since the last wood
-        byte[] leafy = new byte[1024];
-        int t = 0;
+        Way way = new Way(), next = new Way();
+        IntArrayList all = new IntArrayList();
         for (int i = 0; i < seeds; i++) for (int k = -1; k < 6; k++) {
             int cx = sx[i] + (k < 0 ? 0 : SIDE[k][0]) - x0, cy = sy[i] + (k < 0 ? 0 : SIDE[k][1]) - y0, cz = sz[i] + (k < 0 ? 0 : SIDE[k][2]) - z0;
             if (cx < 0 || cy < 0 || cz < 0 || cx >= w || cy >= h || cz >= d) continue;
             int id = cy + h * (cz + d * cx);
             if ((seen[id >> 6] >> id & 1) != 0 || !part(cells.at(cx + x0, cy + y0, cz + z0))) continue;
             seen[id >> 6] |= 1L << id;
-            if (t == q.length) {
-                q = Arrays.copyOf(q, t * 2);
-                leafy = Arrays.copyOf(leafy, t * 2);
-            }
-            q[t++] = id;
+            all.add(id);
+            way.add(id, 0, false);
         }
-        for (int i = 0; i < t && t < MOST; i++) {
-            int id = q[i], cy = id % h, cz = id / h % d, cx = id / h / d;
-            // the ground is not looked into: it holds
-            if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
-            boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
-            if (crown && leafy[i] >= CROWN) continue;
-            for (int k = 0; k < 18; k++) {
-                int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
-                int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
-                if (nx < 0 || ny < 0 || nz < 0 || nx >= w || ny >= h || nz >= d) continue;
-                int j = ny + h * (nz + d * nx);
-                if ((seen[j >> 6] >> j & 1) != 0 || !part(cells.at(nx + x0, ny + y0, nz + z0))) continue;
-                if (crown && cells.at(nx + x0, ny + y0, nz + z0).form() != Stuff.Form.CROWN) continue;
-                seen[j >> 6] |= 1L << j;
-                if (t == q.length) {
-                    q = Arrays.copyOf(q, t * 2);
-                    leafy = Arrays.copyOf(leafy, t * 2);
+        while (!way.at.isEmpty() && all.size() < MOST) {
+            while (!way.at.isEmpty() && all.size() < MOST) {
+                int id = way.at.popInt(), leafy = way.leafy.popInt(), cy = id % h, cz = id / h % d, cx = id / h / d;
+                boolean paved = way.paved.popInt() != 0;
+                // the ground is not looked into: it holds
+                if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
+                boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
+                if (crown && leafy >= CROWN) continue;
+                boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0);
+                for (int k = 0; k < 18; k++) {
+                    int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
+                    int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
+                    if (nx < 0 || ny < 0 || nz < 0 || nx >= w || ny >= h || nz >= d) continue;
+                    int j = ny + h * (nz + d * nx);
+                    if ((seen[j >> 6] >> j & 1) != 0 || !part(cells.at(nx + x0, ny + y0, nz + z0))) continue;
+                    if (crown && cells.at(nx + x0, ny + y0, nz + z0).form() != Stuff.Form.CROWN) continue;
+                    // a street lies on its ground, block by block: along it no house leans on another
+                    boolean along = rests && o[1] == 0 && ground.is(nx + x0, ny + y0 - 1, nz + z0);
+                    if (along && paved) continue;
+                    seen[j >> 6] |= 1L << j;
+                    all.add(j);
+                    (o[0] == 0 && o[2] == 0 ? way : next).add(j, crown ? leafy + 1 : 0, along);
                 }
-                leafy[t] = (byte) (crown ? leafy[i] + 1 : 0);
-                q[t++] = j;
+            }
+            Way empty = way;
+            way = next;
+            next = empty;
+        }
+        int t = all.size();
+        LongArrayList at = new LongArrayList(t);
+        for (int i = 0; i < t; i++) {
+            int id = all.getInt(i);
+            at.add(Ground.key(id / h / d + x0, id % h + y0, id / h % d + z0));
+        }
+        int bx = x0, by = y0, bz = z0;
+        beyond(cells, ground, at, (x, y, z) -> {
+            int cx = x - bx, cy = y - by, cz = z - bz;
+            if (cx < 0 || cy < 0 || cz < 0 || cx >= w || cy >= h || cz >= d) return false;
+            int id = cy + h * (cz + d * cx);
+            return (seen[id >> 6] >> id & 1) != 0;
+        });
+        return of(cells, ground, at);
+    }
+
+    /** Blocks on a look's way, with the steps through a crown since the last wood, and whether the last step went along the ground. */
+    private static final class Way {
+        final IntArrayList at = new IntArrayList(), leafy = new IntArrayList(), paved = new IntArrayList();
+
+        void add(int id, int steps, boolean along) {
+            at.add(id);
+            leafy.add(steps);
+            paved.add(along ? 1 : 0);
+        }
+    }
+
+    private interface Looked {
+        boolean at(int x, int y, int z);
+    }
+
+    /**
+     * Where a look stops the rest of the building holds what was looked at, but only if it stands itself: the half of a bridge that has lost its other end hangs on what
+     * is looked at, and is added to it. Unknown places hold.
+     */
+    private static void beyond(Cells cells, Ground ground, LongArrayList at, Looked looked) {
+        LongOpenHashSet held = new LongOpenHashSet(), hangs = new LongOpenHashSet(), way = new LongOpenHashSet();
+        LongArrayList open = new LongArrayList();
+        for (int i = 0, n = at.size(); i < n; i++) {
+            int x = Ground.x(at.getLong(i)), y = Ground.y(at.getLong(i)), z = Ground.z(at.getLong(i));
+            if (!holds(cells.at(x, y, z)) || ground.is(x, y, z)) continue;
+            for (int[] s : SIDE) {
+                long from = Ground.key(x + s[0], y + s[1], z + s[2]);
+                if (held.contains(from) || hangs.contains(from) || looked.at(x + s[0], y + s[1], z + s[2]) || !holds(cells.at(x + s[0], y + s[1], z + s[2]))) continue;
+                // emptying a table once large takes as long as filling it
+                if (way.size() > 4096) way = new LongOpenHashSet();
+                else way.clear();
+                open.clear();
+                way.add(from);
+                open.add(from);
+                boolean stands = false;
+                while (!open.isEmpty() && !stands) {
+                    long p = open.popLong();
+                    int px = Ground.x(p), py = Ground.y(p), pz = Ground.z(p);
+                    stands = way.size() > MOST || ground.is(px, py, pz);
+                    // down is the last of the sides, so the first to be gone on by
+                    for (int k = 17; k >= 0 && !stands; k--) {
+                        int[] o = k < 6 ? SIDE[k == 0 ? 5 : k - 1] : EDGE[k - 6];
+                        int nx = px + o[0], ny = py + o[1], nz = pz + o[2];
+                        long q = Ground.key(nx, ny, nz);
+                        Stuff c = cells.at(nx, ny, nz);
+                        stands = c.form() == Stuff.Form.FIRM || held.contains(q);
+                        if (!stands && holds(c) && !looked.at(nx, ny, nz) && way.add(q)) open.add(q);
+                    }
+                }
+                if (stands) held.addAll(way);
+                else if (hangs.addAll(way)) at.addAll(way);
             }
         }
-        // column by column from below: a column lies together in memory, which is the way the load goes
-        q = Arrays.copyOf(q, t);
+    }
+
+    /** Column by column from below: a column lies together in memory, which is the way the load goes. */
+    private static Frame of(Cells cells, Ground ground, LongArrayList at) {
+        int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, t = at.size();
+        if (t == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
+        for (long p : at) {
+            x0 = Math.min(x0, Ground.x(p));
+            y0 = Math.min(y0, Ground.y(p));
+            z0 = Math.min(z0, Ground.z(p));
+            x1 = Math.max(x1, Ground.x(p));
+            y1 = Math.max(y1, Ground.y(p));
+            z1 = Math.max(z1, Ground.z(p));
+        }
+        int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
+        int[] q = new int[t], px = new int[t], py = new int[t], pz = new int[t];
+        for (int i = 0; i < t; i++) q[i] = Ground.y(at.getLong(i)) - y0 + h * (Ground.z(at.getLong(i)) - z0 + d * (Ground.x(at.getLong(i)) - x0));
         Arrays.sort(q);
-        int[] px = new int[t], py = new int[t], pz = new int[t];
         for (int i = 0; i < t; i++) {
             py[i] = q[i] % h + y0;
             pz[i] = q[i] / h % d + z0;
@@ -256,6 +386,7 @@ public final class Frame {
         stuff = new Stuff[n];
         here = new boolean[n];
         fixed = new boolean[n];
+        why = new byte[n];
         touched = new boolean[n];
         torn = new boolean[n];
         left = new double[n];
@@ -276,17 +407,17 @@ public final class Frame {
             even[i] = Break.uneven(x[i], y[i], z[i]);
             grid[id(x[i], y[i], z[i])] = i;
             torn[i] = cells.loosened(x[i], y[i], z[i]);
-            fixed[i] = ground.is(x[i], y[i], z[i]);
+            if (ground.is(x[i], y[i], z[i])) fix(i, GROUND);
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
             if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
-                fixed[i] = true;
+                fix(i, ENDS);
                 break;
             }
         }
         int[] tree = trees();
-        for (int i = 0; i < n; i++) if (tree[i] == OUTSIDE) fixed[i] = true;
+        for (int i = 0; i < n; i++) if (tree[i] == OUTSIDE && !fixed[i]) fix(i, ENDS);
         int[] ta = new int[n * 9], tb = new int[n * 9];
         byte[] tk = new byte[n * 9];
         int c = 0;
@@ -332,6 +463,7 @@ public final class Frame {
             bonds[fill[b[e]]++] = e;
             Stuff.Hold i = stuff[a[e]].hold(), j = stuff[b[e]].hold();
             stiff[e] = kind[e] == 2 ? 2 * i.stiffUp() * j.stiffUp() / (i.stiffUp() + j.stiffUp()) : 2 * i.stiffSide() * j.stiffSide() / (i.stiffSide() + j.stiffSide());
+            if (pane(a[e]) || pane(b[e])) stiff[e] *= IDLE;
         }
         whole = stiff.clone();
         u = new double[n];
@@ -342,8 +474,11 @@ public final class Frame {
         s = new double[n];
         lo = new double[n];
         piv = new double[n];
+        coarse = Coarse.of(n, x, y, z, m, a, b);
+        tight = new double[m];
+        this.ground = new double[n];
         hang(cells);
-        solve(2000, 1e-7);
+        solve(LAST, 1e-7);
         for (int e = 0; e < m; e++) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), k = Math.min(even[a[e]], even[b[e]]);
             Stuff.Hold i = stuff[a[e]].hold(), j = stuff[b[e]].hold();
@@ -429,7 +564,7 @@ public final class Frame {
         return tree;
     }
 
-    /** What had no way to the ground before the event: an island is its own ground, all else hangs by its middle, where it hung. */
+    /** What had no way to the ground before the event: an island is its own ground, all else hangs where it hung ({@link #hold}). */
     private void hang(Cells cells) {
         boolean[] seen = new boolean[n];
         int[] q = new int[n];
@@ -445,24 +580,46 @@ public final class Frame {
             t = flood(q, 1, seen);
             // it hung in the air before, however far that is
             for (int k = 0; k < t; k++) far[q[k]] = Double.POSITIVE_INFINITY;
-            if (island(cells, Arrays.copyOf(q, t))) continue;
-            double mx = 0, my = 0, mz = 0, near = Double.MAX_VALUE;
-            for (int k = 0; k < t; k++) {
-                mx += x[q[k]];
-                my += y[q[k]];
-                mz += z[q[k]];
-            }
-            int best = i;
-            for (int k = 0; k < t; k++) {
-                int v = q[k];
-                double away = sq(x[v] - mx / t) + sq(y[v] - my / t) + sq(z[v] - mz / t);
-                if (away < near) {
-                    near = away;
-                    best = v;
-                }
-            }
-            fixed[best] = true;
+            int[] part = Arrays.copyOf(q, t);
+            hung.add(part);
+            if (island(cells, part)) continue;
+            hold(part);
         }
+    }
+
+    /** One block near the middle of every {@link #HELD} blocks each way: all the load of a large deck through one block would be more than any hole beside it leaves room for. */
+    private void hold(int[] part) {
+        int ax = Integer.MAX_VALUE, az = ax, bx = Integer.MIN_VALUE, bz = bx;
+        for (int i : part) {
+            ax = Math.min(ax, x[i]);
+            az = Math.min(az, z[i]);
+            bx = Math.max(bx, x[i]);
+            bz = Math.max(bz, z[i]);
+        }
+        int wide = (bx - ax) / HELD + 1, deep = (bz - az) / HELD + 1;
+        double[] mx = new double[wide * deep], my = mx.clone(), mz = mx.clone(), near = mx.clone();
+        int[] many = new int[wide * deep], best = many.clone();
+        for (int i : part) {
+            int c = (x[i] - ax) * wide / (bx - ax + 1) * deep + (z[i] - az) * deep / (bz - az + 1);
+            mx[c] += x[i];
+            my[c] += y[i];
+            mz[c] += z[i];
+            many[c]++;
+        }
+        Arrays.fill(near, Double.MAX_VALUE);
+        for (int i : part) {
+            int c = (x[i] - ax) * wide / (bx - ax + 1) * deep + (z[i] - az) * deep / (bz - az + 1);
+            double away = sq(x[i] - mx[c] / many[c]) + sq(y[i] - my[c] / many[c]) + sq(z[i] - mz[c] / many[c]);
+            if (away >= near[c]) continue;
+            near[c] = away;
+            best[c] = i;
+        }
+        for (int c = 0; c < many.length; c++) if (many[c] > 0) fix(best[c], HUNG);
+    }
+
+    private void fix(int i, byte by) {
+        fixed[i] = true;
+        why[i] = by;
     }
 
     /** Holds the land of a part that floats, the lowest thing in its column: what a house on it has of plain stone is not land. */
@@ -473,9 +630,41 @@ public final class Frame {
             int i = part[k], under = k > 0 ? part[k - 1] : -1;
             boolean column = under >= 0 && x[under] == x[i] && z[under] == z[i];
             low = stuff[i].natural() && (!column || low && y[under] == y[i] - 1);
-            if (low && land(cells, x[i], y[i], z[i])) any = fixed[i] = true;
+            if (!low || !land(cells, x[i], y[i], z[i])) continue;
+            fix(i, HUNG);
+            any = true;
         }
         return any;
+    }
+
+    /** From now on every part let go says why. */
+    public void tells() {
+        by = new byte[n];
+    }
+
+    private void cut(int e, By how) {
+        on[e] = false;
+        changed = cut = true;
+        touched[a[e]] = touched[b[e]] = true;
+        if (by != null) by[a[e]] = by[b[e]] = (byte) (how.ordinal() + 1);
+    }
+
+    /** How many blocks of the part lost a bond by what, and the first of them. */
+    private @Nullable String why(int[] part) {
+        if (by == null) return null;
+        int[] many = new int[By.values().length];
+        int one = -1;
+        for (int i : part) if (by[i] > 0) {
+            many[by[i] - 1]++;
+            if (one < 0) one = i;
+        }
+        StringBuilder s = new StringBuilder();
+        for (By how : By.values()) if (many[how.ordinal()] > 0) s.append(how.name().toLowerCase(Locale.ROOT)).append(' ').append(many[how.ordinal()]).append(", ");
+        return one < 0 ? "nothing seen" : s + "first at " + x[one] + " " + y[one] + " " + z[one];
+    }
+
+    private boolean pane(int i) {
+        return stuff[i].form() == Stuff.Form.PANE;
     }
 
     /** Load on the block from the one over it. */
@@ -517,10 +706,7 @@ public final class Frame {
         push[i] = felt[i] = 0;
         for (int k = first[i]; k < first[i + 1]; k++) {
             int e = bonds[k];
-            if (!on[e]) continue;
-            on[e] = false;
-            changed = cut = true;
-            touched[a[e]] = touched[b[e]] = true;
+            if (on[e]) cut(e, By.GONE);
         }
     }
 
@@ -558,7 +744,7 @@ public final class Frame {
 
     /**
      * Takes over what the bonds of a former look at the same building bear and have suffered: a second event looks again, and must not
-     * find the damage of the first one to be how the building always stood.
+     * find the damage of the first one to be how the building always stood. Not the rubble on it: some of that is a part now and weighs by itself.
      */
     public void inherit(Frame old) {
         for (int e = 0; e < m; e++) {
@@ -578,12 +764,24 @@ public final class Frame {
             int j = old.at(x[i], y[i], z[i]);
             if (j < 0) continue;
             left[i] = old.left[j];
-            rests[i] = old.rests[j];
             push[i] = Math.max(old.push[j], old.felt[j]);
             askew[i] = old.askew[j];
             far[i] = old.far[j];
             touched[i] |= old.touched[j];
-            fixed[i] = old.fixed[j] && !torn[i];
+            if (by != null && old.by != null) by[i] = old.by[j];
+            // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond
+            fixed[i] = !torn[i] && (why[i] == ENDS || old.fixed[j] && (old.why[j] != ENDS || why[i] == GROUND));
+            if (fixed[i] && why[i] != ENDS) why[i] = old.why[j] == ENDS ? GROUND : old.why[j];
+        }
+        // a part cut off since the former look did not hang when that began
+        for (int[] part : hung) {
+            boolean known = false, hangs = false;
+            for (int i : part) {
+                int j = old.at(x[i], y[i], z[i]);
+                known |= j >= 0;
+                hangs |= j >= 0 && old.fixed[j] && old.why[j] == HUNG;
+            }
+            if (known && !hangs) for (int i : part) if (why[i] == HUNG) fixed[i] = false;
         }
         waited = old.waited;
         changed = cut = true;
@@ -615,7 +813,7 @@ public final class Frame {
         solving = anew = false;
         waited = 0;
         begin();
-        solve(150, 1e-4);
+        solve(LAST, KNOWN);
         give(dt);
         return true;
     }
@@ -633,11 +831,11 @@ public final class Frame {
         }
         waited += dt;
         // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
-        int now = anew && waited > .2 ? 150 : (int) Math.max(8, work / Math.max(1, n));
-        if (!rounds(now, 150, 1e-4)) return true;
+        int now = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
+        if (!rounds(now, LAST, KNOWN)) return true;
         solving = false;
-        // not all it took to know it: a bond overloaded just now must not give at once
-        double took = Math.min(waited, .5);
+        // not all it took to know it: a bond overloaded just now must not give at once, and how much falls would depend on how long the counting took
+        double took = Math.min(waited, .1);
         waited = 0;
         anew = false;
         give(took);
@@ -659,9 +857,9 @@ public final class Frame {
 
     /** The load is known: what it is too much for gives, breaks, is let go. */
     private void give(double dt) {
-        boolean over = false, pushed = false;
+        boolean over = false, pushed = false, known = off >= 0 && off <= KNOWN * all;
         int from = crushed.size();
-        for (int e = 0; e < m; e++) if (on[e]) {
+        for (int e = 0; known && e < m; e++) if (on[e]) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e], q = Math.abs(f) / bearable;
             if (q <= EASE) continue;
             over = true;
@@ -671,9 +869,7 @@ public final class Frame {
                 stiff[e] /= Math.min(q, 1 + 10 * dt);
                 continue;
             }
-            on[e] = false;
-            cut = true;
-            touched[a[e]] = touched[b[e]] = true;
+            cut(e, felt[a[e]] + felt[b[e]] + rests[a[e]] + rests[b[e]] > 0 ? By.BLOW : By.LOAD);
             if (kind[e] == 2 && f > 0) {
                 int i = Break.hash(x[a[e]], y[a[e]], z[a[e]] + e) < .5 ? a[e] : b[e];
                 if (!fixed[i]) crushed.add(i);
@@ -720,15 +916,16 @@ public final class Frame {
             q[0] = i;
             int[] part = Arrays.copyOf(q, flood(q, 1, seen));
             boolean tips = false;
+            String why = why(part);
             for (int v : part) {
                 take(v);
                 tips |= tip != null && v == (int) tip[0];
             }
-            loose.add(new Loose(part, tips ? tip[1] : 0, tips ? tip[2] : 0));
+            loose.add(new Loose(part, tips ? tip[1] : 0, tips ? tip[2] : 0, why));
         }
     }
 
-    // ---- load: conjugate gradients, columns solved exactly as the preconditioner ----
+    // ---- load: conjugate gradients; the preconditioner solves columns exactly and what goes from column to column in large ({@link Coarse}) ----
 
     private void solve(int most, double fine) {
         load();
@@ -751,6 +948,11 @@ public final class Frame {
             piv[i] = dg[i] > 0 ? dg[i] - (e >= 0 ? lo[i] * stiff[e] : 0) : 1;
             if (piv[i] < 1e-9 * Math.max(1e-9, dg[i])) piv[i] = Math.max(1e-9, dg[i]);
         }
+        if (coarse != null) {
+            for (int i = 0; i < n; i++) ground[i] = here[i] && fixed[i] ? 3 * stuff[i].hold().stiffUp() : 0;
+            for (int e = 0; e < m; e++) tight[e] = on[e] ? stiff[e] : 0;
+            coarse.load(tight, ground);
+        }
         times(u, ap);
         double rz = 0;
         all = 0;
@@ -763,7 +965,7 @@ public final class Frame {
             all += f * f / dg[i];
             r[i] = f - ap[i];
         }
-        columns();
+        near();
         for (int i = 0; i < n; i++) {
             p[i] = s[i];
             rz += r[i] * s[i];
@@ -787,17 +989,32 @@ public final class Frame {
                 u[i] += al * p[i];
                 r[i] -= al * ap[i];
             }
-            columns();
+            near();
             for (int i = 0; i < n; i++) next += r[i] * s[i];
             double be = next / rz;
             rz = next;
             for (int i = 0; i < n; i++) p[i] = s[i] + be * p[i];
-            rounds++;
         }
+        off = rz;
         return true;
     }
 
-    long rounds;
+    /** For tests: a load is being worked out in portions, and the share of the last one that was still missing when the bonds were judged by it. */
+    boolean solving() {
+        return solving;
+    }
+
+    double unknown() {
+        return all > 0 ? off / all : 0;
+    }
+
+    /** What the rest of the load, {@link #r}, would move: every column by itself, and the building in large. */
+    private void near() {
+        columns();
+        if (coarse == null) return;
+        coarse.add(r, s);
+        for (int i = 0; i < n; i++) if (!here[i]) s[i] = 0;
+    }
 
     private void columns() {
         for (int i = 0; i < n; i++) s[i] = r[i] + (lo[i] != 0 ? lo[i] * s[i - 1] : 0);
@@ -866,16 +1083,16 @@ public final class Frame {
                     int j = a[e] == i ? b[e] : a[e];
                     boolean plates = stuff[i].solid() && stuff[j].solid();
                     if (!stuff[i].solid() && y[j] <= y[i]) continue;
-                    int one = kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
+                    int one = pane(i) && !pane(j) ? STEP : kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
                     waiting += nearer(i, j, at + one, way, from, bucket, next, prev);
-                    if (kind[e] != 0 || !plates) continue;
+                    if (kind[e] != 0 || !plates || pane(i) || pane(j)) continue;
                     // across a corner of the slab
                     boolean alongX = x[i] != x[j];
                     for (int q = first[j]; q < first[j + 1]; q++) {
                         int f = bonds[q];
                         if (!on[f] || kind[f] != 0) continue;
                         int c = a[f] == j ? b[f] : a[f];
-                        if (x[j] != x[c] == alongX || !stuff[c].solid()) continue;
+                        if (x[j] != x[c] == alongX || !stuff[c].solid() || pane(c)) continue;
                         waiting += nearer(j, c, at + sideways(1.4142 * Math.max(share[i], Math.max(share[j], share[c]))), way, from, bucket, next, prev);
                     }
                 }
@@ -927,10 +1144,7 @@ public final class Frame {
         if (!any) return false;
         boolean[] goes = new boolean[n];
         for (int i = 0; i < n; i++) goes[i] = here[i] && way[i] > 0 && way[i] != Integer.MAX_VALUE && off[foot(i, way, from, foot)];
-        for (int e = 0; e < m; e++) if (on[e] && goes[a[e]] != goes[b[e]]) {
-            on[e] = false;
-            touched[a[e]] = touched[b[e]] = true;
-        }
+        for (int e = 0; e < m; e++) if (on[e] && goes[a[e]] != goes[b[e]]) cut(e, By.REACH);
         return changed = cut = true;
     }
 
@@ -1009,11 +1223,14 @@ public final class Frame {
             for (var foot : feet.entrySet()) {
                 int g = foot.getKey();
                 if (anchored[g]) continue;
+                // glass is no foot beside a wall; it is cut with it all the same, or the part would hang on it and not topple
+                List<Integer> firm = foot.getValue().stream().filter(e -> !pane(a[e]) && !pane(b[e])).toList();
+                List<Integer> stands = firm.isEmpty() ? foot.getValue() : firm;
                 double tall = top[g] - y[levels[l][0]] + 1, mx = cx[g] / wt[g], mz = cz[g] / wt[g], worst = 0, tx = 0, tz = 0, most = 0, stood = 0;
-                if (!before) for (int e : foot.getValue()) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
+                if (!before) for (int e : stands) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
                 for (int k = 0; k < 8; k++) {
                     double dx = Math.cos(k * Math.PI / 8), dz = Math.sin(k * Math.PI / 8), min = 1e9, max = -1e9;
-                    for (int e : foot.getValue()) {
+                    for (int e : stands) {
                         int i = y[a[e]] > y[b[e]] ? a[e] : b[e];
                         double q = x[i] * dx + z[i] * dz;
                         min = Math.min(min, q);
@@ -1039,8 +1256,7 @@ public final class Frame {
                 int node = -1;
                 for (int e : foot.getValue()) {
                     node = y[a[e]] > y[b[e]] ? a[e] : b[e];
-                    on[e] = false;
-                    touched[a[e]] = touched[b[e]] = true;
+                    cut(e, By.BALANCE);
                 }
                 changed = cut = true;
                 return new double[]{node, tx, tz};
