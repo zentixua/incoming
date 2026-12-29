@@ -737,10 +737,10 @@ public final class MatterEngine {
     }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
-    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed); }
+    public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed, null); }
 
-    /** The same of a burst under ground or a roof at height {@code y}: it lifts only what its air reaches ({@link MatterBlocks#blown}). */
-    Object wave(ua.zentix.matter.source.Front law, float x, double y, float z, double age, long seed) { return waves.add(law, x, z, time, age, .6f, seed, y); }
+    /** The same of a burst under ground or a roof at height {@code y}: it lifts only what its air reaches ({@link MatterBlocks#blown}). {@code share}: of what lies on the ground once. */
+    Object wave(ua.zentix.matter.source.Front law, float x, double y, float z, double age, long seed, Swept.@org.jetbrains.annotations.Nullable Share share) { Waves.Wave w = waves.add(law, x, z, time, age, .6f, seed, y); w.share = share; return w; }
 
     /** The wave is {@code until} s old at the end of the step of {@code dt} begun next. */
     public void wave(Object wave, double until, float dt) { waves.steer(wave, end, dt, until); }
@@ -1119,7 +1119,7 @@ public final class MatterEngine {
     /** The bricks that go give their parents all they hold, the finest first: a parent that goes too gives it on. */
     private void leave() {
         if (grid.gone.isEmpty()) return;
-        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F);
+        int[] list = new int[grid.slots]; buffers(); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 1, spare); filled.use(); filled.i("TICK", steps); filled.i("OFS", 0); filled.i("WHAT", 3); MatterGl.write(0, m, MatterGl.RGBA16F); MatterGl.write(1, n, MatterGl.RGBA16F); MatterGl.write(2, phi, MatterGl.RGBA16F);      // not written here, but the program declares it: no other's picture stands there
         for (int l = 0; l < grid.deep - 1; l++) {
             int k = 0; for (Brick b : grid.gone) if (b.level == l) { list[k++] = b.slot; Brick p = b.parent; if (grid.at[p.slot] == p && p.clear != Float.NEGATIVE_INFINITY) changed.add(p); }     // it may know the place as filled
             if (k == 0) continue;
