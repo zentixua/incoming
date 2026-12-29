@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
@@ -29,6 +30,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
 
@@ -84,6 +86,14 @@ public final class Lanes {
 
         Run run(Lane lane) {
             return runs.computeIfAbsent(lane.id, k -> new Run());
+        }
+
+        /** The lanes that worked in this tick, ms. */
+        @Override
+        public String toString() {
+            StringBuilder b = new StringBuilder();
+            runs.forEach((id, r) -> { if (r.used() > 50_000) b.append(String.format(Locale.ROOT, "%s %.1f ", id, r.used() / 1e6)); });
+            return b.toString().trim();
         }
 
         /** Spent this tick by the others, those behind included: an early window may have come first. */
@@ -226,6 +236,7 @@ public final class Lanes {
         long own = 0;
         for (Run r : s.runs.values()) own += r.used();
         OWN[Math.floorMod(server.getTickCount(), OWN.length)] = own;
+        if (own > budget() && Trace.on()) Trace.write("work.over", null, own / 1e6, budget() / 1e6, "ms, ms allowed a tick: %s", s);
     }
 
     private static void end(ServerTickEvent.Post e) {

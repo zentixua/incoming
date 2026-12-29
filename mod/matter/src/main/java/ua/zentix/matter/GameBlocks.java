@@ -126,10 +126,14 @@ final class GameBlocks implements WorldBlocks {
     /** Bricks are made for an event to come over ground of that height. */
     @Override public void expects(double ground) { if (!Double.isNaN(ground)) floor = Math.min(floor, stood = (int) Math.round(ground)); }
 
+    /** In a world with a ceiling {@link #height} is a floor, the one by the last event, and tells nothing of a roof. */
+    @Override public double @Nullable [] covered(double x, double y, double z, int walls) { return level.dimensionType().hasCeiling() ? null : WorldBlocks.super.covered(x, y, z, walls); }
+
     /** An event at engine ({@code x}, {@code y}, {@code z}) over ground of height {@code ground} begins. */
     @Override public void stands(double x, double y, double z, double ground) {
         frame++; expects(ground); int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ;
         for (int r : ROUND) for (int i = 0; i < 9; i++) floor = Math.min(floor, top(bx + (i % 3 - 1) * r, bz + (i / 3 - 1) * r));
+        double[] under = covered(x, y, z, walls(x, y, z)); if (under != null) { x = under[0]; z = under[2]; }       // what came in by a hole in the roof stands under it all the same
         int over = top((int) Math.floor(x) + originX, (int) Math.floor(z) + originZ) - (int) Math.floor(y);
         if (over > 2) { roofed = true; if (roofs.size() < 256) roofs.add(new double[] {x, z}); } deep |= over > DUG / 2;
     }

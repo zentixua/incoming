@@ -282,6 +282,11 @@ public final class Wreck {
         return ticks - told > LONGEST && job == null && changes.isEmpty();
     }
 
+    /** From its first block to its last, s. */
+    double lasted() {
+        return (ticks - idle) / 20.;
+    }
+
     /** What it still waits for, for the log. */
     String waits() {
         return "events " + orders.size() + ", craft " + aboard.size() + ", blocks to write " + changes.size() + ", to wake " + edge.size() + ", open " + opens

@@ -8,6 +8,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.base.inside.Events;
@@ -29,6 +30,8 @@ public final class Base {
     public static final Logger LOG = LogUtils.getLogger();
 
     public Base(IEventBus bus) {
+        // the first asking wakes the recorder's classes, a tenth of a second: not in the first strike's tick
+        Trace.on();
         Facts.register(bus);
         Lanes.register(bus);
         Events.register(bus);
