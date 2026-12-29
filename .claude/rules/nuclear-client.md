@@ -137,7 +137,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   `nukeFrame`, `nukeAnchor`, `nukeEvent`.
 
 ## Sound and arrival
-- The camera hears the burst, the body takes hearing and tilt: `FrontMeeting` meets the front twice: camera (`arrive`)
+- The camera hears the burst, the body takes hearing, jolt and tilt: `FrontMeeting` meets the front twice: camera (`arrive`)
   and body (`hit`); a camera within one tick's front path meets with the body (else the ear hit muffles its own sounds).
   Meet only when crossed this tick (`passed`): teleporting behind the front must not replay. Through another entity
   `LocalPlayer` stays put. Body effects belong in `hit`.

@@ -481,11 +481,12 @@ public final class NukeSounds {
         }
 
         /**
-         * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway}) use player position, pressure, path
-         * and phase rather than camera.
+         * Front at player body: hearing ({@link #hurtEars})/lean ({@link #sway})/jolt of the view ({@link CameraShake#tremor}, by the same law as
+         * any blast's, felt when riding or flying too) use player position, pressure, path and phase rather than camera.
          */
         private void hit(LocalPlayer p, Vec3 body) {
             bodyPsi = d.psi(body);
+            CameraShake.tremor(d, body, a.ticks(0));
             sway(p, body, Math.max(1, 20 * d.scale() * d.positivePhaseSeconds(body)));
             if (IncomingConfig.CLIENT.nukeTinnitus.get()) hurtEars(1000 * d.overpressureKpa(body), d.positivePhaseSeconds(body), path(body, body.distanceTo(d.burst())));
         }

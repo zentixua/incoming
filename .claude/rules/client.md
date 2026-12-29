@@ -43,8 +43,10 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   pitch, roll (`rotationYXZ(π − heading, −pitch, −roll)`); adding angles works only at horizon gaze. Float JOML errs up
   to 0.03° near heading zero: check in double. Near vertical gaze heading/roll may flip 180° (rotation stays
   continuous); readers without roll (`DisplayRenderer` billboards, F3 axes) flip briefly.
-- Conventional camera: tremor (`CameraShake.tremor`, presentation, 8.5–12.5 Hz, starts and ends at zero), lean
-  (`BodySway`), head on neck (`BodySway.motion`). The nuke has no neck (`sway(…, false)`).
+- Camera at any blast's front, the nuke's too: tremor (`CameraShake.tremor`, presentation, 8.5–12.5 Hz, starts and ends at zero; from an impulse no
+  survivable bomb has, `HEAVY_LOW`, slower, wider and spent in its first swing, and the held item lags behind it, `held`), then lean (`BodySway`). Head on
+  neck (`BodySway.motion`) for conventional ones only (`sway(…, false)`): at a nuclear wave's push it would rock the view by tens of degrees.
+  A flying or spectating player has the tremor but no lean: film a wave with `stance stand`.
 - After the world, render from the frame eye (`FarDraw.eye`, from stage matrices), not camera position: view bob moves
   the eye up to 0.1 block (vanilla in projection, Iris in view matrix, `MixinModelViewBobbing`); a quad pulled toward
   the camera (glare at 0.25 block) swings a third of the screen. Own view `FarDraw.begin(e, eye)`, frustum
