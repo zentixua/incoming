@@ -1224,6 +1224,9 @@ public final class FarFlightView {
         SmokeTubes.Node s = NODES[RUN[a]], e = NODES[b];
         double dx = e.x - s.x, dy = e.y - s.y, dz = e.z - s.z, l2 = dx * dx + dy * dy + dz * dz;
         if (!(l2 > 0)) return false;
+        // a piece too thin for the half-resolution target holds the tiles of its whole box on the screen at full resolution (HalfPass): so it stays short
+        double pixels = seen.pixel() * Math.sqrt(sq(e.x) + sq(e.y) + sq(e.z));
+        if (e.sigma < 4 * pixels && l2 > sq(256 * pixels)) return false;
         for (int m = a, n = 0; m != RUN[a]; m = RUN_PREV[m], n++) {
             if (n == RUN_MOST) return false;
             SmokeTubes.Node p = NODES[m];

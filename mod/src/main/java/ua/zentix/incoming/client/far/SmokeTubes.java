@@ -5,6 +5,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import ua.zentix.incoming.client.fx.plume.TrailModel;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.fx.smoke.SmokeOptics;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.scene.light.Sight;
 
@@ -220,7 +221,7 @@ public final class SmokeTubes {
     /**
      * A flat figure of four corners before the piece that covers it on the screen: the piece's two ends are balls of radii ra and rb, and the figure is
      * bounded by the two lines that touch both and by a line past either. It stands at the near side of the smoke, so that the frame's depth cuts no
-     * smoke that is before the world. With the eye in the smoke or right at it: the whole screen. Returns the share of the screen it takes; 0: it is not on it.
+     * smoke that is before the world. With the eye in the smoke or right at it: {@link #inside}. Returns the share of the screen it takes; 0: it is not on it.
      */
     static double square(FarView view, Node a, Node b, double ra, double rb, double near, double[] q) {
         double da = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z), db = Math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z), r = Math.max(ra, rb);
@@ -257,11 +258,49 @@ public final class SmokeTubes {
                 return SmokeRibbons.polygonFill(view, q);
             }
         }
+        return inside(view, a, b, q);
+    }
+
+    /** Places across and up the screen at which {@link #inside} asks for the depth. */
+    private static final int ACROSS = 12, UP = 8;
+
+    /** The part of the screen in which the eye in the smoke of a piece, or right at it, sees any of it: by the depth along rays a grid of the screen apart. 0: none. */
+    private static double inside(FarView view, Node a, Node b, double[] q) {
         Vector3f f = view.forward(), l = view.left(), u = view.up();
-        if (Math.max(a.x * f.x + a.y * f.y + a.z * f.z + ra, b.x * f.x + b.y * f.y + b.z * f.z + rb) < 0) return 0;
-        double t = Math.tan(Math.min(view.edge(), 1.45)) * 1.2;
-        for (int i = 0; i < 4; i++) corner(q, i, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, i < 2 ? -t : t, i == 1 || i == 2 ? t : -t);
-        return 1;
+        // the frame at any shape, a little wider than it is
+        double t = Math.tan(Math.min(view.edge(), 1.45)) * 1.1;
+        int x0 = ACROSS, x1 = -1, y0 = UP, y1 = -1;
+        for (int j = 0; j <= UP; j++) for (int i = 0; i <= ACROSS; i++) {
+            double s = t * (2.0 * i / ACROSS - 1), v = t * (2.0 * j / UP - 1), x = f.x + l.x * s + u.x * v, y = f.y + l.y * s + u.y * v, z = f.z + l.z * s + u.z * v, n = 1 / Math.sqrt(x * x + y * y + z * z);
+            if (depth(a, b, x * n, y * n, z * n) < .5 * RIM) continue;
+            x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
+        }
+        if (x1 < 0) return 0;
+        double left = t * (2.0 * Math.max(x0 - 1, 0) / ACROSS - 1), right = t * (2.0 * Math.min(x1 + 1, ACROSS) / ACROSS - 1), low = t * (2.0 * Math.max(y0 - 1, 0) / UP - 1), high = t * (2.0 * Math.min(y1 + 1, UP) / UP - 1);
+        corner(q, 0, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, left, low);
+        corner(q, 1, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, left, high);
+        corner(q, 2, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, right, high);
+        corner(q, 3, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, right, low);
+        return SmokeRibbons.polygonFill(view, q);
+    }
+
+    /** Depth of the piece along a unit ray from the eye, about as {@code tube.glsl} {@code tubeRay} has it. */
+    static double depth(Node a, Node b, double x, double y, double z) {
+        double za = a.x * x + a.y * y + a.z * z, zb = b.x * x + b.y * y + b.z * z;
+        double px = a.x - x * za, py = a.y - y * za, pz = a.z - z * za, ux = b.x - x * zb - px, uy = b.y - y * zb - py, uz = b.z - z * zb - pz;
+        double seen2 = ux * ux + uy * uy + uz * uz, seen = Math.sqrt(seen2), near = Math.clamp(-(px * ux + py * uy + pz * uz) / Math.max(seen2, 1e-12), 0, 1);
+        double sigma = a.sigma + near * (b.sigma - a.sigma), along = seen > 1e-6 ? (px * ux + py * uy + pz * uz) / seen : 0, span = Math.max(seen / sigma, .02), mid = (along + .5 * seen) / sigma;
+        double h2 = Math.max(px * px + py * py + pz * pz - along * along, 0) / (sigma * sigma);
+        if (h2 > 40) return 0;
+        double length = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z));
+        double x0 = mid - .5 * span, x1 = mid + .5 * span, share = normal(x1) - normal(x0);
+        // of what the ray meets the part before the eye: at the nearest place of the line and at its far end the least and the most
+        double at = za + near * (zb - za), most = Math.max(Math.max(za, zb), at);
+        return Math.max(a.extinction, b.extinction) * length / (ROOT * sigma * sigma * span) * Math.exp(-.5 * h2) * share * normal((seen > sigma ? at + (most - at) * Math.min(sigma / seen, 1) : most) / sigma);
+    }
+
+    private static double normal(double x) {
+        return .5 * (1 + SmokeOptics.erf(x * Math.sqrt(.5)));
     }
 
     /** The nearest a square stands, m: past the near plane at the corners of a wide view too, behind the hand. */

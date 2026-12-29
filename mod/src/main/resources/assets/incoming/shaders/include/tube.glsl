@@ -80,7 +80,7 @@ float tubeOut(vec3 c, float centre, vec3 side, float f) {
 }
 
 // How hard the noise works on smoke out2 (squared, in sigmas) from the axis: the rim is rougher than the core, and so the outline billows.
-const float TUBE_CORE = 0.45, TUBE_RIM = 0.25, TUBE_MOST = 1.05;
+const float TUBE_CORE = 0.35, TUBE_RIM = 0.35, TUBE_MOST = 1.1;
 float tubeRough(float out2) {
     return min(TUBE_CORE + TUBE_RIM * out2, TUBE_MOST);
 }
@@ -95,14 +95,28 @@ float tubeClump(float torn, float rough, float n, float detail) {
     return mix(whole, mix(1.0, scraps, detail), min(2.0 * torn, 1.0));
 }
 
+// How uneven the clumps are (the variance of tubeClump), and the depth that such smoke needs for as much light to be stopped on the mean as the even smoke of
+// `depth` stops: lumps hide what is in them behind one another. Without it a trail came out a fifth narrower and paler than its law
+// (matter spread by a gamma law of that variance: the mean of exp(-g c) is (1 + g v)^(-1/v)). TUBE_ALIKE: neighbouring places on a ray share their lumps.
+const float TUBE_ALIKE = 2.3;
+float tubeUneven(float torn, float rough, float detail) {
+    float r2 = rough * rough;
+    return mix(r2 * (1.0 + 0.5 * r2 * (1.0 + 0.33 * r2)), (0.5 + 1.6 * torn) * detail * detail, min(2.0 * torn, 1.0));
+}
+
+float tubeEvened(float depth, float uneven) {
+    float v = max(TUBE_ALIKE * uneven, 1e-3);
+    return (exp(min(depth * v, 3.0)) - 1.0) / v + max(depth - 3.0 / v, 0.0);
+}
+
 // The noise of a trail `width` m wide at a place: lumps as wide as the trail and finer, their lengths fixed powers of two that come and
 // go with the width, so nothing slides as it grows. Out: the value (spread 1), its rise a metre toward `sun`, and the share
 // of the clumps a pixel resolves, 0…1. foot: metres a pixel covers there.
 const float TUBE_CELLS = 8.0;       // lattice cells along the noise volume's edge (TubeNoise)
 const float TUBE_SPREADS = 4.6, TUBE_SLOPE = 18.7;   // what its bytes reach: spreads of the value, and of the value per cell (TubeNoise, and what reading between texels takes)
-const float TUBE_FINER = 0.55;      // a length's weight over the one twice as long
+const float TUBE_FINER = 0.6;      // a length's weight over the one twice as long
 vec3 tubeNoise(sampler3D noise, vec3 at, float width, float foot, float age, vec3 sun) {
-    float level = log2(max(width, 0.05) * 0.8), base = floor(level), late = level - base;
+    float level = log2(max(width, 0.05) * 1.4), base = floor(level), late = level - base;
     float span = exp2(base + 1.0), power = 0.0, kept = 0.0, fall = pow(TUBE_FINER, late);
     vec2 sum = vec2(0.0);
     for (int i = 0; i < 4; i++) {
