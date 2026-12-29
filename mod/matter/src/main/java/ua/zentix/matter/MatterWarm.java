@@ -61,31 +61,32 @@ final class MatterWarm {
      * {@link Firsts#FEW} a frame: a new one beyond that is left out, and the steps go on until all have run. An event that comes meanwhile waits for
      * that ({@link #waits}), and what is left of the steps then is dropped.
      */
-    static void rehearse(@Nullable ClientLevel level, Surroundings around) {
-        if (level != null) { rehearse(level, around, 0); return; }
-        // the programs ask nothing of a world: met in the menu, or while one is loaded, no event of the first seconds in it waits for them. The steps are left for the world, whose blocks they read
-        if (menu || left == 0) return;       // or a world has seen to it
-        rehearse(null, around, 0);
-        if (all() || MatterGl.FIRSTS.stuck() || left == 0) { menu = true; stop(); left = STEPS; frames = 0; spent = 0; List<String> never = MatterGl.strangers(); Matter.LOG.info("[matter] met before a world: {}{}", MatterGl.FIRSTS.words(), never.isEmpty() ? "" : "; not yet: " + String.join(" ", never)); MatterGl.FIRSTS.again(); }
-    }
-    /** What can be met without a world has been; {@code bare}: the engine there is was made without one. */
-    private static boolean menu, bare;
+    static void rehearse(@Nullable ClientLevel level, Surroundings around) { rehearse(level, around, 0); }
+
+    /**
+     * {@code met}: what can run without a world has run. Until then no world is asked for, so that it begins in the menu, needs no chunk and is not begun anew as a world comes: no event of a world's first seconds waits for it longer than it must.
+     * After that the steps go once more, in the world, for its blocks. {@code bare}: the engine there is was made without one.
+     */
+    private static boolean met, bare;
 
     /** Of a frame while an event waits, ns: at one piece a frame a strike in the first seconds after a player came in stood for seconds without its smoke. */
     private static final long WAITED = 25_000_000;
 
-    private static void rehearse(@Nullable ClientLevel level, Surroundings around, long time) {
-        if (left == 0 || !anew()) return;
-        if (engine != null && bare != (level == null)) stop();
-        BlockPos p = Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
+    private static void rehearse(@Nullable ClientLevel world, Surroundings around, long time) {
+        if (left == 0 || met && world == null || !anew()) return;
+        ClientLevel level = met ? world : null; boolean done = false;
+        BlockPos p = level == null ? NOWHERES : Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
         if (level != null && level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
         MatterCalls.begin(); int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM); GlKeep keep = new GlKeep(); keep.clear();
         long began = System.nanoTime(); MatterGl.FIRSTS.begin(Minecraft.getInstance().getFrameTimeNs() / 1e6);
-        try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time && MatterGl.FIRSTS.more()) step(level, p, around); spent += System.nanoTime() - began; frames++; if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
+        try { step(level, p, around); while (left > 0 && !all() && System.nanoTime() - began < time && MatterGl.FIRSTS.more()) step(level, p, around); spent += System.nanoTime() - began; frames++; if (level == null) done = all() || frames > PATIENCE || MatterGl.FIRSTS.stuck(); else if (spent > MOST && all() || frames > PATIENCE || !all() && MatterGl.FIRSTS.stuck()) left = 0; } catch (RuntimeException | OutOfMemoryError x) {
             Matter.LOG.warn("[matter] rehearsal given up", x); left = 0; if (engine == null) MatterGl.freeMemory();       // half an engine; there is no other
         } finally {
-            if (left == 0) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0 && level != null) told();
+            if (left == 0 || done) stop(); keep.restore(); GL20C.glUseProgram(program); MatterGl.FIRSTS.end((System.nanoTime() - began) / 1e6); if (left == 0 && level != null) told();
             MatterCalls.mark("rehearsal"); MatterCalls.end(l -> Matter.LOG.info("[matter] rehearsal {}: {}", left, l)); if (left == 0) MatterCalls.clear(); }
+        if (!done) return;
+        met = true; left = STEPS; frames = 0; spent = 0; List<String> never = MatterGl.strangers();
+        Matter.LOG.info("[matter] met {} a world: {}{}", world == null ? "before" : "in", MatterGl.FIRSTS.words(), never.isEmpty() ? "" : "; not yet: " + String.join(" ", never)); MatterGl.FIRSTS.again();
     }
 
     /**
@@ -102,6 +103,8 @@ final class MatterWarm {
         @Override public void release(int level, int bx, int by, int bz) { of.release(level, bx, by, bz); }
     }
 
+    /** Where it stands without a world, all the way: the eye comes from the menu into the world meanwhile. */
+    private static final BlockPos NOWHERES = new BlockPos(0, 64, 0);
     /** No world at all. */
     private static final MatterBlocks NOWHERE = new MatterBlocks() {
         @Override public float height(float x, float z) { return 0; }
