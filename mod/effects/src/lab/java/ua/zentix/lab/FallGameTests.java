@@ -106,10 +106,11 @@ public final class FallGameTests {
         test.startSequence().thenWaitUntil(() -> {
             n[0] = count(l, o, 8, 20, 8);
             test.assertTrue(n[0] < 350, "nothing falls: " + n[0]);
-        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenExecuteAfter(20, () -> {
+        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenWaitUntil(() -> {
+            // at the moment all of it lies: after that the house goes on falling
             n[2] = count(l, o, 8, 20, 8);
-            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
             test.assertTrue(n[1] > 30 && n[2] == n[0] + n[1], "of " + n[1] + " in the air " + (n[2] - n[0]) + " came back");
+            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
         }).thenSucceed();
     }
 

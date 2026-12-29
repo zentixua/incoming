@@ -94,6 +94,8 @@ public final class Falls {
 
     /** One chunk a tick, once those round it are there. */
     private void lay() {
+        // first all that flew, or a building would be judged with half its rubble in place
+        boolean flies = left.stream().anyMatch(l -> Aloft.flies(l.chunk) && ready(l));
         for (int i = 0; i < left.size(); i++) {
             Left l = left.get(i);
             ChunkPos p = l.chunk.getPos();
@@ -102,7 +104,7 @@ public final class Falls {
                 left.remove(i--);
                 continue;
             }
-            if (!BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(p.getMiddleBlockPosition(0))) continue;
+            if (!ready(l) || flies && !Aloft.flies(l.chunk)) continue;
             if (Aloft.flies(l.chunk)) {
                 DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
                 return;
@@ -125,6 +127,10 @@ public final class Falls {
             w.resume(holes);
             return;
         }
+    }
+
+    private static boolean ready(Left l) {
+        return BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(l.chunk.getPos().getMiddleBlockPosition(0));
     }
 
     /** Ticks. */
