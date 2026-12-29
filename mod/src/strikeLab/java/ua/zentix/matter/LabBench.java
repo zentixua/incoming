@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * What the engine costs the card and whether a change of its shaders kept the solution, from saved states: before and after start at
  * the same bricks. {@code state=a.state view=near}: the picture's time by pass over {@code frames=60}, then the step's over
- * {@code steps=20}, with the settings of the run that saved the state for what its strikes still give. {@code keep=dir} writes the solution
+ * {@code steps=20} after {@code warm=0} that are not counted (a program's first run is its compiling), with the settings of the run that saved the state for what its strikes still give. {@code keep=dir} writes the solution
  * after the first and the last step and the picture; {@code against=dir} says how far this one is from those. {@code play=2}: as many
  * seconds of the game's frames ({@code fps=60}) from the state, each with its share of a step: what a frame costs, its worst ones too.
  */
@@ -82,6 +82,7 @@ final class LabBench {
             org.lwjgl.opengl.GL41C.glGetProgramBinary(id, new int[1], new int[1], b); byte[] a = new byte[len]; b.get(0, a); java.nio.file.Files.write(new File(out, p + ".bin").toPath(), a);
         }
         int steps = (int) LabScenes.f(set, "steps", 20); List<Double> each = new ArrayList<>(); Map<String, Double> all = new java.util.TreeMap<>(); double cpu = 0; int parts = 0;
+        for (int k = (int) LabScenes.f(set, "warm", 0); k > 0; k--) { e.step(dt, strikes.now(e, dt)); e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); GL11C.glFinish(); watch.sum(); }
         for (int k = 0; k < steps; k++) {
             GL11C.glFinish(); long t0 = System.nanoTime(); int was = e.steps;
             e.step(dt, strikes.now(e, dt)); cpu += (System.nanoTime() - t0) / 1e6; e.picture.shine(lab.light.to()[0], lab.light.to()[1], lab.light.to()[2], List.of()); parts += e.steps - was;

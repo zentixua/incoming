@@ -43,8 +43,10 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | jensfelger | [Jacob's ladder.wav](https://freesound.org/s/367456/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | jessepash | [Switch.Big.Power.wav](https://freesound.org/s/139970/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | juskiddink | [Quarry blasting.wav](https://freesound.org/s/82682/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kastenfrosch | [Stone Crumble 2](https://freesound.org/s/521956/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Kayla Christopher, U.S. Army | [JMTG-U Ukrainian BM-21 Rocket Launcher B-Roll](https://commons.wikimedia.org/wiki/File:JMTG-U_Ukrainian_BM-21_Rocket_Launcher_B-Roll.ogv) | [Public domain](https://commons.wikimedia.org/wiki/Template:PD-USGov) |
 | Kinoton | [Dark Cave Drone](https://freesound.org/s/421826/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Kostrava | [distant explosions](https://freesound.org/s/320788/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | KVV_Audio | [ALRMMisc_Air Raid Siren In Time Of War_KVV AUDIO_FREE](https://freesound.org/s/727588/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | KVV_Audio | [RAIN_Heavy Rain Outdoor 01_KVV_FREE](https://freesound.org/s/860133/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | kyles | [metal heavy dungeon prison door unlatch open close thud rattle and hatch open close slide squeak various ext perspective on offmic +bg hostel kitchen sounds2.wav](https://freesound.org/s/407323/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -52,10 +54,15 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | kyles | [neon tube smash explode shatter glass debris.flac](https://freesound.org/s/453499/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Les Blachut | [EarthquakeSFX.aif](https://freesound.org/s/523541/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Logicogonist | [landslide 1](https://freesound.org/s/810962/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| LudwigMueller | [FXLM cups dishes shelf kitchen close rattling shaking tinkling earthquake dishes vari XY.wav](https://freesound.org/s/329555/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | LukaCafuka | [Glass panel shattering](https://freesound.org/s/758207/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| metrostock99 | [EARTHQUAKE OR DISTANT SPACE SHUTTLE RUMBLE.WAV](https://freesound.org/s/203281/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | minian89 | [four_jet_engines.wav](https://freesound.org/s/152567/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Ministry of Defence of the Russian Federation | [S-400 firing at the Ashuluk Training Ground (2020-09-15)](https://commons.wikimedia.org/wiki/File:S-400_firing_at_the_Ashuluk_Training_Ground_(2020-09-15).webm) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | musicace17 | [Huge Cinematic Explosion.wav](https://freesound.org/s/486551/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| NenadSimic | [Muffled Distant Explosion](https://freesound.org/s/149966/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| NeoSpica | [Soil Slide](https://freesound.org/s/426174/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| nick121087 | [Cup shelf rattling](https://freesound.org/s/232244/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | nicotep | [EDF_Electrical_substation](https://freesound.org/s/547900/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Nox_Sound | [Foley_Stones_Falls_Debris_Stereo_DR05.wav](https://freesound.org/s/550342/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | OBXJohn | [Gym Lights Powering Up](https://freesound.org/s/262509/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -68,6 +75,7 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | qubodup | [Huge Explosion](https://freesound.org/s/741174/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | qubodup | [Quadcopter Drone Flyby](https://freesound.org/s/854352/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Romaner66 | [Air raid siren in Kyiv](https://freesound.org/s/676589/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Sadiquecat | [Stereo earthy shake noise](https://freesound.org/s/855092/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | SamsterBirdies | [Heavy gusts of wind](https://freesound.org/s/565140/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | SamuelGremaud | [FIRECRACKER](https://freesound.org/s/417524/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Sanderboah | [Geiger counter (dry)](https://freesound.org/s/674113/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -77,7 +85,12 @@ CC BY recordings are used with attribution and modified. Thanks to the authors.
 | SuperPhat | [huge explosion in distance.wav](https://freesound.org/s/417691/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | TheLittleCrow | [Rocket Launch Boost and Burning (Version B)](https://freesound.org/s/774270/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | tim.kahn | [EXPLReal_Centennial Mills Watertower Demolition](https://freesound.org/s/866989/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Trancox | [PiedraDesmoronandose.wav](https://freesound.org/s/391919/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | TRP | [Fridge hum whirl stops loud clunk bang](https://freesound.org/s/573936/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| TRP | [Badlands, small rocks, dropping tumbling down hill, ALBERTA, 100315.mp3](https://freesound.org/s/575449/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| TRP | [120807 Wind, window rattles, little gusts, distant siren, Aarhus.wav](https://freesound.org/s/616614/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| TRP | [230405 Thunder DRY rolling distant low rumbles, roof, EM272s, Toronto 7am](https://freesound.org/s/717845/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| uagadugu | [Cracking Earthquake (cracking soil, cracking stone)](https://freesound.org/s/222521/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | WaveAdventurer | [blast Mining.wav](https://freesound.org/s/127943/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | yfjesse | [Rocket / Spaceship](https://freesound.org/s/579871/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | YleArkisto | [Tulipalo, talo palaa / Big fire, a house burning, flames humming and crackling](https://freesound.org/s/257371/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

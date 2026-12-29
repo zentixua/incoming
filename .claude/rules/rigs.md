@@ -22,12 +22,13 @@ paths:
   - "mod/src/devtest/java/ua/zentix/incoming/rig/**"
 ---
 
-# Rigs: laptop jobs, GPU lease, isolation, multiplayer, a copy of a player's pack
+# Rigs: Artem's laptop, isolation, multiplayer, a copy of a player's pack
 
 Everyday starts of the game: skill `client-runs`; they call these scripts themselves.
 A long job started by an agent, a waiter in the card's queue too, needs a unit of its own (`systemd-run --user`): the agent's turn takes its children with it.
 
-## Laptop jobs (`tools/laptop_job.sh`)
+## Artem's laptop: jobs (`tools/laptop_job.sh`)
+This section and the next hold only there; `dev_client.sh` and `sandbox.sh` do it by themselves.
 - Heavy work on the laptop runs through it: a systemd unit of its own with a memory ceiling, no sleep meanwhile, everything stopped on exit. A `java`
   started straight from an app's session counts as the app, and running out of memory then kills the Claude app.
 - Ceilings come from measured peaks (the script's header); `--soft` is a CPU client, refused (75) when memory is short. A copy of a whole pack needs
@@ -37,9 +38,9 @@ A long job started by an agent, a waiter in the card's queue too, needs a unit o
 - The game runs the tree's `build/classes`: while it is open, compile there only through `swap`.
 - In a container without systemd a job is a plain child: no unit, no ceiling.
 
-## The card (`tools/gpu_lease.sh`)
-- One owner at a time for work that needs the card alone; the owner is the task (`DELEGATE_TASK`) or the tree. Held by another: exit 75; `--wait` joins a fair
-  queue (at most two waiters). Without work the lease ends in 10 min; `release` gives it back at once.
+## Artem's laptop: the card (`tools/gpu_lease.sh`)
+- After card work: `stop`, `release`. One owner at a time for work that needs the card alone; the owner is the task (`DELEGATE_TASK`) or the tree. Held by another: exit 75; `--wait` joins a fair
+  queue (at most two waiters). Without work the lease ends in 10 min.
 - Vanilla clients share the card in three slots while nobody holds or awaits the lease, else they draw on the CPU; they never queue.
 - Artem's game wins: a card job waits until it is closed and stops when it starts. It is recognised by java in his instance's folder or the Prism group, never by
   a command line.

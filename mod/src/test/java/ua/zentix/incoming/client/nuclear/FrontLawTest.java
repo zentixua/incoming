@@ -67,9 +67,7 @@ class FrontLawTest {
     }
 
     @Test
-    void groundAndThunder() {
-        assertEquals(1, FrontLaw.shudder(1.5));
-        assertEquals(0, FrontLaw.shudder(.3), 1e-9);
+    void thunder() {
         assertEquals(0, FrontLaw.back(1));
         assertEquals(1, FrontLaw.back(.3), 1e-9);
     }

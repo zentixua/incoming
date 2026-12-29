@@ -38,7 +38,6 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
     private float open, openTo;
     /** Share of the wave that comes to the ear's place, followed: who walks out of a mine walks into it. */
     private double inside, insideTo;
-    private boolean ground;
     /** Seconds of the recording heard: it plays by the wall clock, ticks may be slower or faster ({@code /tick rate}, a replay). */
     private double heard;
     private int age, ending = -1;
@@ -70,14 +69,6 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
         lead();
     }
 
-    /** It comes through the ground, not the air: a mine hears it too. */
-    WaveVoice ground() {
-        ground = true;
-        inside = insideTo = 1;
-        lead();
-        return this;
-    }
-
     /** Fades and goes. */
     void end() {
         if (ending < 0) ending = FADE;
@@ -104,7 +95,7 @@ final class WaveVoice extends AbstractTickableSoundInstance implements SoundFilt
         z = ear.z + AWAY * dir.z;
         if (age % LOOK == 0) {
             openTo = walls ? SoundFilters.openToward(ear, Math.atan2(dir.z, dir.x)) : 1;
-            insideTo = ground ? 1 : WaveInside.open(ear);
+            insideTo = WaveInside.open(ear);
         }
         open += EASE * (openTo - open);
         inside += EASE * (insideTo - inside);
