@@ -57,7 +57,7 @@ paths:
 - **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
 - **Nothing is made at the blow.** What depends on no wave is one list (`Sweep.make`), made while the game loads its resources (`load`): a driver may take 200 ms over a program it sees for the first time. `rehearse` draws nothing once with each program of the world, the game's own before
   a world is seen, a pack's in it; `warm` makes anew what a change of pack or a city took. It stays (50 MB); the list of corners (85 MB, 138 with a pack) waits for the first sign of a strike in this world (`expect`).
-  llvmpipe builds a program anew for other textures bound: a long first use there says nothing of a card.
+  A long first use on llvmpipe says nothing of a card.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
 - **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 INCOMING_CPU_ONLY=1 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
   `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.

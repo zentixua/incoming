@@ -72,6 +72,12 @@ public interface Surroundings extends Land {
     /** Checks: a line of its state in the log each second as long as there is matter, not only while an event is young. */
     default boolean tells() { return false; }
 
+    /** Whether somebody wants to be {@link #told}. */
+    default boolean watched() { return false; }
+
+    /** Something of the engine's own: its figures each second, its clock standing or jumping, no room left, a new beginning. The text begins with what the numbers are. */
+    default void told(String what, double a, double b, String text) {}
+
     /** The engine is off until the game restarts; the log says why. */
     default void off(Failure why) {}
 

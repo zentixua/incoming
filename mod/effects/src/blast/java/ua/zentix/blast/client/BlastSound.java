@@ -22,6 +22,7 @@ import ua.zentix.base.api.BlockFacts;
 import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.Sightline;
+import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.sound.BlastPulse;
 import ua.zentix.base.api.sound.Exposure;
 import ua.zentix.base.api.sound.Outdoor;
@@ -146,12 +147,13 @@ public final class BlastSound {
             short[] track = BlastPulse.render(pa, BlastMix.phase(c, d), 1);
             float[] x = new float[track.length];
             for (int i = 0; i < x.length; i++) x[i] = track[i] / 32768f;
-            pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true, blast::factor);
+            pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true, blast::lifted);
             if (pulse) blast.add(Mix.Layer.own(Envelope.of(x, BlastPulse.RATE), Envelope.energy(x, BlastPulse.RATE), l.pulse(), 0));
         }
         last = String.format(Locale.ROOT, "%.0f kg d %.0f p %.0f Pa (%.1f dB) phase %.1f ms loud %.1f LUFS pitch %.2f near %.2f mid %.2f far %.2f sub %.2f pulse %.2f %s echo %s",
                 c.kg(), d, pa, 20 * Math.log10(Math.max(pa, 1e-9) / Exposure.REFERENCE_PA), 1000 * BlastMix.phase(c, d), loudness, pitch,
                 l.near(), l.mid(), l.far(), l.sub(), l.pulse(), pulse ? "played" : "-", echoes == null ? "-" : "on");
+        if (Trace.on()) Trace.write("blast.wave", pos, pa / 1000, loudness, "kPa, LUFS at the ear: %s", last);
         if (echoes != null) lastEchoes = echoes;
         Ear.play(blast, shots, pos, pitch, true);
         if (echoes != null) echoes.arrive(ear, BlastMix.uncapped(loudness - BlastMix.FAR_LUFS), pitch);
@@ -180,6 +182,7 @@ public final class BlastSound {
     public static Outdoor.Heard far(SoundEvent event, float v640, float pitch, double r0, Vec3 pos, Outdoor.Path way, long seed) {
         Outdoor.Heard heard = Outdoor.hear(r0, v640, way);
         float v = heard.volume();
+        if (Trace.on()) Trace.write("blast.wave", pos, way.d(), v, "m, volume at the ear: from afar, %s", v < Ear.AUDIBLE ? "too faint to play" : event.getLocation());
         if (v < Ear.AUDIBLE) return heard;
         Mix.Blast blast = Ear.blast();
         Mix.Layer layer = Ear.layer(event, v, pitch, seed, Mix.Kind.APART);

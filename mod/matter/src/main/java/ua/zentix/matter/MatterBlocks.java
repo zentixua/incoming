@@ -60,11 +60,37 @@ public interface MatterBlocks {
     }
 
     /** Height from which a burst at the place looks round: it may lie in the floor. */
-    private double above(double x, double y, double z) {
+    default double above(double x, double y, double z) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z); double from = y + .5;
         while (from < y + DEEP && full(bx, (int) Math.floor(from), bz)) from++;
         return from;
     }
+
+    /** Ways of {@link #WAYS} that end at a wall where a charge under a roof stands in a cave, a hall or a tunnel, not under an eave or a narrow bridge (est.). */
+    int UNDER = 9;
+
+    /** So far round a burst its roof is looked for, m: it may have fallen in through a hole. */
+    int ROOF = 4;
+
+    /**
+     * Where a burst at the place, with so many {@link #walls} round it, has ground or a roof over it: the nearest place under them, x, y, z. Null: it stands in the open, as in a street, a yard or a pit, for over
+     * most of the air round it there is the sky.
+     */
+    default double @org.jetbrains.annotations.Nullable [] covered(double x, double y, double z, int walls) {
+        double from = above(x, y, z), least = Double.POSITIVE_INFINITY; int open = 0, shut = 0; boolean deep = false; double[] at = null;
+        for (int i = -ROOF; i <= ROOF; i++) for (int k = -ROOF; k <= ROOF; k++) {
+            double px = x + i, pz = z + k; if (full((int) Math.floor(px), (int) Math.floor(from), (int) Math.floor(pz)) || way(x, from, z, px, from, pz) != Double.POSITIVE_INFINITY) continue;
+            double over = height((float) px, (float) pz) - from; if (over <= 1.5) { open++; continue; }
+            shut++; deep |= over > HALL; if (i * i + k * k < least) { least = i * i + k * k; at = new double[]{px, from, pz}; }
+        }
+        return shut > open && (walls >= UNDER || deep) ? at : null;
+    }
+
+    /** How high over the ground a blast's wind may come to a place, m: it follows the ground over a step or a fence (est.). */
+    double[] LOW = {.5, 2.5};
+
+    /** Whether the wave of a burst at a comes over open air to the ground at b. */
+    default boolean blown(double ax, double ay, double az, double bx, double by, double bz) { for (double h : LOW) if (way(ax, ay, az, bx, by + h, bz) == Double.POSITIVE_INFINITY) return true; return false; }
 
     /** Offsets beside a way at which it is looked along again, m, and the width each stands for. */
     double[] BESIDE = {0, 1, -1, 2, -2, 4, -4, 8, -8}, WIDE = {1, 1, 1, 1.5, 1.5, 3, 3, 4, 4};

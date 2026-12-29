@@ -2,6 +2,7 @@ package ua.zentix.matter;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -73,7 +74,7 @@ final class MatterDraw {
             if (cost().off()) { off(cost().why(), Surroundings.Failure.STALLED, null); return; }
             Vec3 eye = f.eye(); cost().begin(f.own()); if (MatterCalls.on) MatterCalls.queued = cost().queued(); MatterCalls.mark("cost");
             // the player's view steps the matter, the others look at it
-            if (f.own()) matter.advance(f.level(), eye, f.partial());
+            if (f.own()) matter.advance(f.level(), eye, f.partial(), true);
             MatterEngine e = matter.engine; if (f.own() && e != null && matter.readsSky()) { matter.around.sky(f); MatterCalls.mark("sky"); return; }
             if (e != null && e.bricksInUse() == 0) lost(e, f);
             if (e == null || e.bricksInUse() == 0 || e.preparing() && !e.seen()) return;
@@ -117,6 +118,18 @@ final class MatterDraw {
             keep.restore(); MatterCalls.mark("restore"); if (MatterCalls.on && cost != null) MatterCalls.left = cost.queued(); MatterCalls.end(l -> Matter.LOG.info("[matter] {}", l));
             if (matter.exact()) { List<String> left = keep.differs(new GlKeep()); if (!left.isEmpty()) Matter.LOG.error("[matter] left changed: {}", left); }
         }
+    }
+
+    /** Moves the matter on where no frame is drawn; all of GL is left as it was. */
+    void unseen(ClientLevel level, Vec3 eye) {
+        if (failed || !GL.getCapabilities().OpenGL43) return;
+        MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear();
+        try {
+            if (cost().off()) { off(cost().why(), Surroundings.Failure.STALLED, null); return; }
+            cost().begin(false); matter.advance(level, eye, 0, false);
+        } catch (RuntimeException | OutOfMemoryError x) {
+            off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x);
+        } finally { if (cost != null) cost.end(true); keep.restore(); MatterCalls.mark("unseen"); MatterCalls.end(l -> Matter.LOG.info("[matter] unseen: {}", l)); }
     }
 
     /** The matter is off until the game restarts: one line in the log and one for the player, and nothing of it stays on the card. */

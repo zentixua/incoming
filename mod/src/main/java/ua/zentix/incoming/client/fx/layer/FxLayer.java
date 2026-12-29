@@ -321,6 +321,7 @@ public final class FxLayer {
         // its noise may still be in the making: this pass waits for it
         if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
+        if (!FxViews.secondary()) MatterPass.drawn();
         lastQuads = QUADS.size();
         boolean aimed = !FxViews.secondary() && SightPass.wanted();
         if (QUADS.size() == 0 && !aimed && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
