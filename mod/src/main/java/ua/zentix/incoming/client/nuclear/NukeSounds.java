@@ -185,7 +185,7 @@ public final class NukeSounds {
          */
         static final float BOOM_TONE = 1;
         /** Volume of the front at full pressure: its files are pressed to their ceiling, two sides of them meet at each ear. */
-        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18;
+        private static final double FRONT = 0.93, THUNDER = 0.8, GROUND = 0.18, GENTLE = 0.67;
         /** The two sides of the front stand so far from the burst's direction, rad: a wave this size has no edge. */
         private static final double FRONT_AT = Math.toRadians(70);
         /** The thunder that comes back stands to both sides of it, rad. */
@@ -484,7 +484,7 @@ public final class NukeSounds {
             Outdoor.Path path = path(ear, dist);
             float v = path == null ? 1 : Outdoor.pressureVolume(pa, FULL_PA, path);
             float highs = path == null || !IncomingConfig.CLIENT.soundMuffling.get() ? 1 : Outdoor.pressureHighs(path);
-            v *= (float) (FRONT * FrontLaw.loud(psi));
+            v *= (float) (FRONT * FrontLaw.loud(psi) * (IncomingConfig.CLIENT.atmosphere.get() == ua.zentix.incoming.Atmosphere.SOFT ? GENTLE : 1));
             heard = v;
             boolean dense = WaveCrowd.dense();
             WaveCrowd.add(v);

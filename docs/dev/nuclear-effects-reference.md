@@ -136,11 +136,11 @@ thick part you see only some 50 m, and it thins out over a quarter of an hour.
 
 The blast is as loud as the pressure where you stand: with distance it fades the way ordinary explosions do, and a
 hill between you, rain, or a sunny day (the warm ground bends sound up, so far away it is quieter than at night) make
-it quieter still. At any distance the wave itself is one sharp crack, duller the farther you are, with a deep boom
-behind it; close in it is a deafening slam with a long low push. The air then rushes from the burst's side over your head and away,
-and the wind after it dies down within a second or two. Then you
+it quieter still. For a second before it the ground trembles very low. The wave itself is one blow: hard and heavy close in, duller the farther you are, down to
+a deep push without an edge; behind it the air pushes on with dust and stones and falls away over several seconds, longer for a larger burst, and the wind after it
+dies down. Then you
 hear what the wave actually broke around you: windows shattering and debris falling, each from where it fell and a moment
-after the wave got there. An open field with nothing to break stays quiet after the crack. Closer in, where the wave hurts your ears
+after the wave got there. An open field with nothing to break stays quiet after the blow. Closer in, where the wave hurts your ears
 (from about 0.75 psi, a few kilometres from a 15 kt burst), your ears block as if water got into them, and closer still they ring. Most of your
 hearing comes back in about half a minute; a slight dullness goes within a game day, or takes game days if you were close
 and weeks if you survived right next to the burst; sleep counts. The ringing is gone in about half a minute. From 5 psi the wave can tear your eardrums: then the slight

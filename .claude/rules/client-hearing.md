@@ -36,7 +36,10 @@ Deafness and ringing after nuclear and conventional waves. Sound laws and filter
   minutes makes players turn hearing damage off (`RingingTest`). Its own `relative` loop inside the head (an
   ear-positioned source lags a tick and pans while walking; `nuke.tinnitus`, a steady 20 s loop of whole periods),
   excluded from deafness, non-positional `MASTER` excluded from pall.
-- The flash's own sounds (`FlashSounds`; style CINEMA, presentation): blow, deafness, hum, ring, roar, hush. When: only `NukeMoment.weights()`; how loud: `moment/FlashLaw`; levels
-  between them live in the files (`build_sounds.py`, section `scene`, against `BLOW_DB`), the wave stays 3-4 dB over the blow in the open. Deafness and hush meet the hurt ear in
-  `SoundFilters.Hearing` (the deeper is heard), never enter the dose, return to exactly 1; exempt: the wave's own sounds (`whole`), the roar (its weight has them in it), sounds in the
-  head. The game's music: `SelectMusicEvent`, away from the flash until the ears are back.
+- The flash's own sounds (`FlashSounds`; style CINEMA, presentation) are one track: strike, stopped ears (loop), returning hearing with the roar (one long
+  recording, begun once by `FlashLaw.returns`), one ring that goes on through a near wave. When: only `NukeMoment.weights()` and `reveal`; how loud: `moment/FlashLaw`; the
+  swells are in the files (`tools/nuke_scene.py`), which stand at the wave's level. The strike's file holds the first stopped seconds: a hitch at the flash would
+  leave a gap. Before a wave the track alone draws a breath (`FlashLaw.breath`): the world does not dip.
+- The scene's deafness meets the hurt ear in `SoundFilters.Hearing` (the deeper is heard), never enters the dose, returns to exactly 1; exempt: the wave's own sounds
+  (`whole`), the roar, sounds in the head. All ordinary sounds, cries and bells too, follow it every tick (`SoundFilters.loops`). The game's music: `SelectMusicEvent`, away from
+  the flash until the ears are back.

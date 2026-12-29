@@ -84,8 +84,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **Keep away from walls and windows.** The wave hurts mostly by throwing you against something hard and with glass
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
-- **The wave is heard as it passes.** It comes with its own speed, after the flash: a hit with a long deep push, then air rushing
-  from the burst's side over your head and away, then the wind behind it. Far away it is one dull, heavy blow with a long roll.
+- **You hear the wave as it passes.** It comes at its own speed, after the flash: the ground trembles very low for a second, then one heavy blow, the push of
+  air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
 - **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
   world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
   a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
@@ -148,17 +148,18 @@ suit of its own.
 
 ## What you hear at the flash
 
-In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film: a dull double blow with
-the light, weaker than the wave to come; a few seconds of near deafness with a faint ringing; hearing returns as the fireball shows and its
-cloud roars; and in the last seconds before the wave all falls quiet. The wave comes at its own time and is the strongest of all in the open, in every style.
-A nearer wave presses all this together; a second burst within minutes brings less of it. The switches are **Blow at the flash**
-(`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`, with the quiet before the wave);
-the ringing also needs **Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it.
-In both, the game's music breaks off at the flash and stays away for some minutes; a jukebox plays on. In the **gentle** style the wave sounds
-in full, but closes no ears and leaves no ringing.
+In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film, as one sound with a beginning and an
+end: a heavy blow with the light; a few seconds of near deafness with a faint ringing; then hearing returns as the fireball shows, and its cloud roars,
+sinking away over some twenty seconds. If the wave comes while it still sounds, it draws back for half a second, like a breath, and the wave strikes; the
+wind, the rain and the voices around you do not. If the wave is far, there is quiet before it. A second burst within minutes brings less of it. The switches are
+**Blow at the flash** (`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`); the ringing also needs
+**Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it. In both, the game's music breaks off at the
+flash and stays away for some minutes; a jukebox plays on.
 
-From a few kilometres on, the wave is a bang, then some seconds of near quiet, and then its thunder comes back and rolls on, later and longer
-the farther you are.
+The wave itself is the same in every style, and in the open the strongest sound of all: for a second the ground trembles very low, then one hard, heavy blow,
+the push of air with dust and stones in it, and a long fall into the rumble of the mushroom. A larger burst pushes longer. The farther you are, the duller it
+is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style it is softer, closes no ears
+and leaves no ringing.
 
 ## What happens
 

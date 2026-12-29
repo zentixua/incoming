@@ -599,13 +599,11 @@ roll 0.75, build hit/roll slowed 0.62/0.7 “eyeballed Sachs” (Sachs from reco
 |---|---|---|
 | `nuke.alarm` | launch to detonation | wartime civil-defense siren recording, steady howl loop, pitch spin-up/down |
 | `nuke.launch` | “here” launch | solid-rocket roar/crackle, fades over 20 s |
-| `nuke.crack` | front arrival, from 0.7 psi, whole at 3 | point-blank front hit (huge explosion/close thunder at native speed + synthesized clatter) from the burst and 75° to either side, giving way to the rush |
-| `nuke.push` | front arrival | deep push: a thud sinking to 24 Hz and rolling lows, two takes to either side of the head; fades by e in 4.2 s per second of positive phase (2.5–7 s) |
-| `nuke.rush` | front arrival | air rushing past, two takes led from the burst's side over the head and away in 1.5 s (`WaveShape.pass`), highs last to come and first to go; volume ∝ wind at the ear |
-| front hit (`base/api/sound/BlastPulse`) | front arrival | modeled own-OpenAL-source track from `nuke.boom_far` start: `P`-based rise, listener positive phase, 20 Hz cut (single front click tens of ms, 0.25 s track), hill/shadow highs by `Outdoor`, starts at beginning even frame-late; no own source means distant `nuke.crack_far` recording (same for 2 kt beyond 5 km/15 kt beyond 25 km) |
-| `nuke.boom_far` | front arrival | distant explosion native-speed recording: its blow, then the roll held 7 dB down and overhead (`WaveShape.roll`, `sky`); far off both it and the push fall into a gap after 1.1 s (`WaveShape.gap`) |
-| `nuke.thunder` | after the front, from 1.2 km on | the thunder comes back, two takes to either side of the burst: at its height 5.6 s + 0.26 s per km after the front, whole from 6.4 km, rolling on longer the farther (`WaveShape.back`, `returns`, `thunder`); shape after the Annie 1953 film, 16 kt at 11 km |
-| `nuke.strike`, `nuke.hum`, `nuke.roar`, `nuke.burn` | flash | style CINEMA only (presentation): the double blow, the hum in stopped ears, the cloud's roar and the fire in it (`FlashSounds`, times `SceneClock`, levels `FlashLaw`) |
+| `nuke.front_near`, `nuke.front_far`, `nuke.front_dull` | front arrival | one blow (`FrontLaw`; presentation: it holds and goes slowly, as the wall of dust does): shares of three recordings by pressure (9.5 psi, 1.5 psi, 0.3 psi), two takes of each 70° to either side of the burst's direction; the tail as long as the positive phase says; volume by `Outdoor.pressureVolume`, highs lost only behind hills and in the shadow (`Outdoor.pressureHighs`: a shock is not softened by ground) |
+| `nuke.shudder` | 1.2 s before the front | the ground, 20–44 Hz: the shock runs faster through it; fades below 1 psi, gone at 0.3 |
+| `nuke.boom_far` | terrain echo | distant explosion at native speed: what slopes send back (below) |
+| `nuke.thunder` | after a front under 0.8 psi | the thunder comes back, two takes to either side of the burst: at its height 5.6 s + 0.26 s per km after the front, whole from 0.35 psi, rolling on longer the farther (`FrontLaw.back`, `WaveShape.returns`, `thunder`); shape after the Annie 1953 film, 16 kt at 11 km |
+| `nuke.strike`, `nuke.hum`, `nuke.roar` | flash | style CINEMA only (presentation), one track, two takes of each to either side: the blow with the first of the stillness after it, the loop of stopped ears, returning hearing with the cloud's roar to its end (`FlashSounds`, times `SceneClock`, levels `FlashLaw`; its curves in `tools/nuke_scene.py`) |
 | terrain echo | after hit, by geometry | same hit recording from each returning slope, own OpenAL sources below |
 | `nuke.wind` | positive then negative phase | hurricane loop from 50° to either side, the draught of the rarefaction from the other side: wind follows pressure (weak wave u = p/ρc), gust/phase decay, weak reverse rarefaction; volume ∝ u (ear wind noise ∝ ρu², Strasberg 1988), full at 33 m/s (hurricane recording) |
 | `nuke.glass`, `debris.fall` | local front arrival + sound travel | actually removed nearby glass/debris (“Destruction” below) |
@@ -689,7 +687,7 @@ OpenAL EFX low-pass each new source via `PlaySoundSourceEvent`, own sources, eve
 minecart, `SoundFilters.loops`: pre-wave loops otherwise clear through deafness hours): `GAIN` low loss, `GAINHF`
 high/low difference. What plays (`BlockedEar`, presentation): share = shift/50 dB closes the ear within 2 s (lows −12 dB, 5 kHz shelf −46,
 so about −30 dB at 1–2 kHz, −45 at 2–4), holds 5 s, lows return by e in 5 s, highs in 9; the lasting loss is held to 3 dB of lows and 9 of highs.
-Wave's own sounds use the pre-wave ear (`Deafness.before`), the long ones close with the ear from 1.2 s on.
+Wave's own sounds use the pre-wave ear (`Deafness.before`), the long ones close with the ear from 1.35 s on, so that the blow is heard whole.
 `nuke.tinnitus` non-positional head loop after a close blast whose own shift rings (from 25 dB): starts at −50 dB under game sound
 (tone 15 dB above the shifted threshold through recruitment, `HearingModel.ringing`), reaches its −20 dB ceiling at 5 psi already
 (`ringPlayed`, presentation: by the law it stood at −40 there, unheard); fades by e every 10 seconds of client ticks (real

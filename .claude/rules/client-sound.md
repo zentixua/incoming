@@ -122,16 +122,13 @@ sources (`sound/`, `client/sound/`). Every blast of any part or mod enters throu
   tick's length (`ClientTicks.nanos`: `/tick rate`, Flashback speed), never fixed 50 ms.
 
 ## Nuclear strike
-- Nuclear volume follows peak pressure at the ear (`Outdoor.pressureVolume`, as conventional; edge by `Sightline`,
-  shadow `Outdoor.shadowFrom`). A distant front (< 1 psi) is a modelled track (`BlastPulse`: one shock, rise
-  0.17 Pa·s / P, the listener's KG85 NE phase, 20 Hz cut) on an own source anchored before `play` of `nuke.boom_far`:
-  a file has one rise for all ranges. Hills and shadow cut its highs (own filters are ear-local); air does
-  not soften the shock (`farAir` only on the recording). Hit voice is `whole`: late starts play from the beginning (a
-  mid-track start has no shock). No free own source: `nuke.crack_far`. A house round the ear (`WaveVoice`):
-  `openToward` (12 blocks); farther terrain `Sightline`.
-- The wave's recordings are `WaveVoice` (place, volume, walls and ear led every tick) by the laws of `WaveShape`: crack near, push and roll
-  everywhere, the rush over the head, two halves of wind (`AmbientLoop`, ∝ air speed through the Friedlander phase, the draught from the other
-  side). Nothing of it stands at one point beside the listener: OpenAL leaves the other ear 30–60 dB lower, which is no wave of
-  this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
-  Far off the front's long sounds fall into a gap and its thunder comes back (`WaveShape.gap`, `back`; `nuke.thunder`): a slope without a return is no far wave.
+- Nuclear volume follows peak pressure at the ear (`Outdoor.pressureVolume`, as conventional; edge by `Sightline`, shadow `Outdoor.shadowFrom`). Hills and
+  shadow cut the front's highs (`Outdoor.pressureHighs`), ground and air do not: with `BlastSound.highs` the blow lost its edge over flat grass. A house round the
+  ear (`WaveVoice`): `openToward` (12 blocks); farther terrain `Sightline`.
+- The front is one blow: `FrontLaw` mixes near, far and dull recordings by pressure, volumes adding (they are one blow, sample by sample), all begun in the
+  tick of arrival; the files' tails stand `LIFT_DB` high and the client takes that off by the positive phase. No swell, no steady tone, no second knock: a swelling
+  wave with engine harmonics in it was heard as a drone flying by. Check by the judge of `docs/sound-trial/judge` (branch `claude/project-thread-wsajlf`).
+- Voices are `WaveVoice` (place, volume, walls and ear led every tick). Nothing of the wave stands at one point beside the listener: OpenAL leaves the other ear
+  30–60 dB lower, which is no wave of this size. Two halves of one sound are two takes (`Quarters.seed`). Waves within seconds share one ceiling (`WaveCrowd`).
+  The thunder comes back only for a wave under 0.8 psi (`FrontLaw.back`): a nearer one has its own roll.
 - Deafness, its clock and ringing: `client-hearing.md`.
