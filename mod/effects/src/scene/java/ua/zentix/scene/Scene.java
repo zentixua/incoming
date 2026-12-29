@@ -117,14 +117,6 @@ public final class Scene {
         host().matter().reset();
         BODIES.clear();
         Senses.forget();
-        EMPTIED.forEach(Runnable::run);
-    }
-
-    private static final List<Runnable> EMPTIED = new ArrayList<>();
-
-    /** {@link #clear}: for who remembers what earlier smoke and dust did, at setup. */
-    public static void emptied(Runnable forget) {
-        EMPTIED.add(forget);
     }
 
     private static final List<Runnable> CLEARED = new ArrayList<>();
