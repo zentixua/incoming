@@ -44,6 +44,11 @@ public interface ClientHooks {
         return null;
     }
 
+    /** Its bank there, degrees; NaN: not drawn. */
+    default float drawnBank(java.util.UUID id) {
+        return Float.NaN;
+    }
+
     default void nuclearReview(S2C.NuclearReview p) {}
 
     default void secondKey(S2C.SecondKey p) {}

@@ -37,8 +37,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 
 | Block | Standard item | Ours |
 |---|---|---|
-| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, load onset rate j, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, response, loadRate, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, jerk, steering, floor)` per phase (push limit `Envelope.push`) |
-| Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ |
+| Properties | load n, dive load n_d, steering (bank- or skid-to-turn), cruise lift floor, roll rate p, response τ, load onset rate j, climb and descent angles, motor | `WeaponSpec.Handling(load, diveLoad, steering, liftFloor, rollRate, rollOnset, response, loadRate, climbAngle, descentAngle, accel, relax)`; `Envelope(accel, roll, lag, jerk, steering, floor, rollOnset)` per phase (push limit `Envelope.push`) |
+| Course loop | ψ̇_c = Δψ / T_ψ | `FlightController.steerYaw/trackYaw`, `Autopilot.Turn` with T_ψ = `COURSE`·τ = 3τ; with a roll onset Δψ less what the roll-out still turns (`rollOut`) |
 | Altitude | γ_c from the height error, limited by climb/descent and by a pull-out the load allows | `Craft.holdAltitude`: T = `HEIGHT`·`PATH`·τ, pull-out at `PULL_SHARE` of the load |
 | Dive | PN in the vertical plane, N = 3 (N = 2 over an obstacle); where its own arc would pass vertical, the arc that turns vertical over the aim; gain capped within N lags of travel; inside one lag the command holds (blind range); dive envelope held in both planes until the nose is level and the acceleration fits the next one | `FlightController.arcPitch`, `flown` |
 | Impact-angle dive (missile) | arrival angle ι declared; the fillet a = v²/r, r = (h·sin ι − y·cos ι)/(1 − cos(ι − θ)), onto the line through the aim at ι, then PN on the line | `Airframe.impactAngle`, `FlightController.lineDive`, `arrivalLine` |
@@ -51,7 +51,8 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
 | Terrain reach | reaction plus a few seconds | `Airframe.reliefLookahead` = `reliefSeconds` at cruise (missile 3.2 s, 512 blocks: the reaction before its climb line, `Autopilot.reaction`, is ~320 blocks, longer than a 256-block reach; the rest sees ~25 blocks of rise on the 7.5° line) |
 | Attack | pop-up = pull-up to the climb angle + climb + dive committed at the climb top onto the arrival line | `Airframe.popUpRange`; `Attack(reattackMin, terminalRange)`; commit `MissileAutopilot.commit` |
 | Re-attack | target inside the turn circle: extend and come back | `Autopilot.Reapproach` (final leg only) |
-| B-2 | level changes by the altitude law, departure climb at the climb angle, heading by the course loop | `BomberEntity`: `Craft.holdAltitude`, `holdPitch`, `steerYaw` with `Autopilot.Turn.cruise` |
+| Roll onset | φ̈ ≤ ṗ, and a rate from which it still stops at the bank asked for | `Envelope.rollToward` (`Handling.rollOnset`; NaN: at once) |
+| B-2 | level changes by the altitude law, heading by the course loop; departure: a turn at its own load and a climb at the climb angle | `BomberAutopilot`: `Craft.holdAltitude`, `steerYaw` with `Autopilot.Turn.cruise`; `Handling.departure`, `Bombing.egressPull` |
 | Exceptions | a rocket stage's programmed pitch-over and a falling bomb's fins (no wing load limit) | `slewToPitch`, `finPitch` (`LaunchProfile`, `IcbmEntity`, `BombDrop`) |
 
 ## Decisions
@@ -74,6 +75,16 @@ Unmanned Aircraft: Theory and Practice*: successive loop closure and the reduced
   the present speed v, and a dive from cruise not yet committed takes a point only if its arc, one `Attack.diveLead`
   on, reaches it (`Autopilot.diveReaches`; else it flies past and comes back). The PN gain floor N·v·τ and the blind range keep τ: terminal corrections are small,
   within that reach. Only the Shahed-136 declares a rate (25 g/s est.); the other airframes fly the lag alone.
+- **Roll onset.** A small airframe takes up its roll within a tick or two; a large one has inertia about its long axis. `Handling.rollOnset` (°/s²)
+  bounds how fast the roll rate changes, and the rate never exceeds what can still be stopped at the bank asked for, so the bank grows from
+  nothing and settles without passing its mark. `Envelope.onset` counts the later turn (p/2ṗ), and the heading loop ends a turn earlier by
+  what the wings still turn on their way level (`FlightController.rollOut`, turn anticipation): a loop slowed down instead chased the target to the
+  last and dropped at 40° of bank. For the same reason the run is held, wings level, once it passes within the 20 blocks the bomb steers aside
+  (`BomberAutopilot`), and a route's last leg has room for two leads of a turn. Only the B-2 declares one (`BomberFlightTest`).
+- **The B-2's two loads.** On the way in its load sets how near a target it can still turn onto, so it stays the game's 8.55 g (687 blocks). Nothing
+  presses it on the way out: 1.2 g sideways (1.6 g in all, bank 50° at most, est.), 10 s of turn, 4900 blocks of radius, some 27° off its course.
+  The pull into the climb comes out of the same load, so it takes 0.3 g: harder, the wings wait half over until the climb is reached. A
+  departure begun in a harder turn (a recall) rolls out of that one first (`FlightController.within`).
 - **Lateral lag on the acceleration, not the bank.** The lateral acceleration follows its command with τ; the roll
   follows it, limited by the roll rate, and the turn follows the roll. A lag on the bank alone lets a fast-rolling airframe (Lancet, 400°/s est.)
   overshoot its dive corrections.
@@ -201,7 +212,7 @@ missile takes a chosen game value (no published load factor for a Tomahawk or Kh
 | Shahed-238 | 150 / 170 | 4 (est.) / 14 | 574 / 211 | 76° | 190 | 0.15 |
 | Shahed | 50 / 70 | 2 (est.) / 11.9 | 128 / 42 | 63° | 190 | 0.15 |
 | Lancet | 32 / 80 | 3 (est.) / 22.8 | 35 / 29 | 0 (skid) | 400 (est.) | 0.1 |
-| B-2 | 240 | 8.55 | 687 | 83° | 160 | 0.25 |
+| B-2, way in / away | 240 | 8.55 / 1.2 (est.) | 687 / 4900 | 83° / 50° | 40, onset 40 °/s² (est.) | 0.25 |
 
 Missile at game speed: the pop-up starts 1411 blocks out (`terminalRange`), the final leg is 1486 blocks, the
 re-attack bound 261 (the dive radius at cruise speed). A 63° waypoint turn starts ~360 blocks before the point and
@@ -218,9 +229,13 @@ Terrain sensor cost (missile scenarios, seed 0, ready chunks; one corridor measu
 `ManeuverLawTest` (load at or under the envelope, steady level nose, bank within the roll rate, no circling, radius
 v²/a at two speeds), `AutopilotPropertiesTest` (1 500 random flights, all hit), `DroneDiveTest` (a Shahed reaches an open point
 behind a house up to 70 blocks tall, 12–190 blocks before it), `MissileSightlineTest`,
-`RouteTest` (fillets, sharp corners, the path as flown), `SalvoLanesTest`, `OrbitTest`, `ClimbOutTest`, `WeaponSpecTest`, `FlightScaleTest`.
+`RouteTest` (fillets, sharp corners, the path as flown), `BomberFlightTest`, `SalvoLanesTest`, `OrbitTest`, `ClimbOutTest`, `WeaponSpecTest`, `FlightScaleTest`.
 
 ## Limits
 
-- The B-2's game turn (8.55 g) shows its honest bank, 83°; a real B-2 load (≈ 2.5 g) would turn on ≈ 2.3 km.
+- The B-2's game turn on the way in (8.55 g: a routed corner, a target given late) shows its honest bank, 83°; a real B-2 load (≈ 2.5 g) would turn
+  on ≈ 2.3 km.
+- No roll rate, load limit or bank limit of the B-2 is published. The roll is set by the nearest published measure: NASA TN D-5957 (Holleman, 1970, *Flight
+  Investigation of the Roll Requirements for Transport Airplanes in Cruising Flight*): about 20 °/s is satisfactory to pilots with a time constant of at
+  most 1.8 s, about 40 °/s with 0.3-0.4 s the best.
 - Lift falling with speed below corner speed is not modelled; launch turns stay gentle by guidance.

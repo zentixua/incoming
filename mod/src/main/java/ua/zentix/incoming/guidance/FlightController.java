@@ -44,11 +44,15 @@ public final class FlightController {
     public static final float MAX_PITCH = 89;
 
     private static final double G = Ballistics.GRAVITY;
+    /** Ticks of a roll-out looked ahead at most ({@link #rollOut}). */
+    private static final int ROLL_OUT = 100;
 
     private float yaw;
     private float pitch;
     /** Bank, degrees, > 0 rolled toward increasing yaw ({@link #bank()}). */
     private float bank;
+    /** Roll of the last tick, degrees: what an airframe with inertia in roll goes on from ({@link WeaponSpec.Envelope#rollToward}). */
+    private double rolling;
     /** Normal acceleration in the pitch plane, blocks/tick², > 0 pitching nose down. */
     private double normal;
     /** Fin slew rate, °/tick ({@link #finPitch}); NaN until the fins steer (after a load: derived from {@link #normal}). */
@@ -73,6 +77,7 @@ public final class FlightController {
     public FlightController copy() {
         FlightController c = new FlightController(yaw, pitch);
         c.bank = bank;
+        c.rolling = rolling;
         c.normal = normal;
         c.finRate = finRate;
         c.dive = dive;
@@ -192,6 +197,11 @@ public final class FlightController {
     /** The dive in progress can hand over to {@code next} without a jump ({@link #flown}). */
     private boolean handsOver(WeaponSpec.Envelope next) {
         return pitch <= 0 && fits(next);
+    }
+
+    /** The turn flown now lies within {@code e}, to a tick of its roll: a gentler envelope takes over without cutting the turn in one tick. */
+    public boolean within(WeaponSpec.Envelope e) {
+        return Math.abs(normal) <= e.accel() && Math.abs(bank) <= Math.abs(rollFor(left(e), lift())) + e.roll();
     }
 
     /** The present accelerations lie within {@code e}, as its steering flies them from the present roll. */
@@ -316,12 +326,32 @@ public final class FlightController {
      */
     public void trackYaw(double targetYaw, double feedForward, double ticks, double speed, WeaponSpec.Envelope next) {
         WeaponSpec.Envelope e = flown(next);
-        double err = Mth.wrapDegrees(targetYaw - yaw);
-        double rate = feedForward + err / Math.max(ticks, 1);
         double vh = horizontalSpeed(speed);
+        double err = Mth.wrapDegrees(targetYaw - yaw - rollOut(vh, e));
+        double rate = feedForward + err / Math.max(ticks, 1);
         double left = left(e);
         build(Mth.clamp(vh * Math.toRadians(rate), -left, left), left, e);
         turn(vh, e);
+    }
+
+    /**
+     * Heading an airframe slow in roll still turns while its wings come level from the present bank, degrees (turn anticipation, as in {@link
+     * #lineDive}): the turn is ended by so much earlier. Without it the heading passes its mark and swings about it. 0 for one that takes up its roll at once.
+     */
+    private double rollOut(double horizontalSpeed, WeaponSpec.Envelope e) {
+        if (Double.isInfinite(e.rollOnset()) || e.steering() == WeaponSpec.Steering.SKID) return 0;
+        double left = left(e), lift = lift(), over = bank, rolls = rolling, turned = 0;
+        for (int t = 0; t < ROLL_OUT && Math.abs(over) > 0.1; t++) {
+            rolls = e.rollToward(rolls, -over);
+            over += rolls;
+            turned += Mth.clamp(lift * Math.tan(Math.toRadians(over)), -left, left);
+        }
+        return Math.toDegrees(turned / horizontalSpeed);
+    }
+
+    /** Heading the craft comes to with its wings brought level from now on, degrees ({@link #rollOut}). */
+    public double headingLevelled(double speed, WeaponSpec.Envelope e) {
+        return yaw + rollOut(horizontalSpeed(speed), e);
     }
 
     /** Level the wings: the turn eases off at the roll rate (leave heading alone directly above target). */
@@ -339,7 +369,8 @@ public final class FlightController {
     private void build(double command, double left, WeaponSpec.Envelope e) {
         lateral = Mth.clamp(e.respond(lateral, command), -left, left);
         double target = e.steering() == WeaponSpec.Steering.SKID ? 0 : rollFor(lateral, lift());
-        bank = (float) (bank + Mth.clamp(target - bank, -e.roll(), e.roll()));
+        rolling = e.rollToward(rolling, target - bank);
+        bank = (float) (bank + rolling);
     }
 
     /**
@@ -439,6 +470,7 @@ public final class FlightController {
         tag.putFloat("yaw", yaw);
         tag.putFloat("pitch", pitch);
         tag.putFloat("bank", bank);
+        tag.putDouble("rolling", rolling);
         tag.putDouble("normal", normal);
         tag.putDouble("lateral", lateral);
         tag.putFloat("yaw_rate", yawRate);
@@ -451,6 +483,7 @@ public final class FlightController {
             d.putDouble("jerk", dive.jerk());
             d.putString("steering", dive.steering().name());
             d.putDouble("floor", dive.floor());
+            d.putDouble("roll_onset", dive.rollOnset());
             tag.put("dive", d);
         }
     }
@@ -462,6 +495,7 @@ public final class FlightController {
         yaw = tag.getFloat("yaw");
         pitch = tag.getFloat("pitch");
         bank = tag.getFloat("bank");
+        rolling = tag.getDouble("rolling");
         normal = tag.getDouble("normal");
         lateral = tag.getDouble("lateral");
         yawRate = tag.getFloat("yaw_rate");
@@ -473,7 +507,8 @@ public final class FlightController {
                     : WeaponSpec.Steering.SKID;
             // a save from before the onset rate: the lag alone
             double jerk = d.contains("jerk") ? d.getDouble("jerk") : Double.POSITIVE_INFINITY;
-            dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), jerk, steering, d.getDouble("floor"));
+            dive = new WeaponSpec.Envelope(d.getDouble("accel"), d.getDouble("roll"), d.getDouble("lag"), jerk, steering, d.getDouble("floor"),
+                    d.contains("roll_onset") ? d.getDouble("roll_onset") : Double.POSITIVE_INFINITY);
         }
     }
 
