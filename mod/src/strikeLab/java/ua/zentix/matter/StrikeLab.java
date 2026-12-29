@@ -32,6 +32,7 @@ public final class StrikeLab {
             case "sums" -> LabBench.sums(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "walls" -> LabWalls.run(out, set);
             case "pieces" -> LabScenes.pieces();
             case "vast" -> LabScenes.vast();
             case "corner" -> LabScenes.corner();

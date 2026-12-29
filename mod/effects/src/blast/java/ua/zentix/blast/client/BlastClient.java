@@ -25,6 +25,7 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Running;
 import ua.zentix.base.api.Shock;
 import ua.zentix.base.api.SiteAir;
+import ua.zentix.base.api.Trace;
 import ua.zentix.blast.law.Fireball;
 import ua.zentix.blast.law.Water;
 import ua.zentix.blast.run.Shown;
@@ -120,6 +121,7 @@ public final class BlastClient {
         Vec3 at = e.at();
         long seed = e.id() * 7919L;
         double age = Math.max(0, Minecraft.getInstance().level.getGameTime() - e.born()) / 20.;
+        if (Trace.on()) Trace.write("blast.shown", at, s.kg(), at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()), "kg, m from the eye: %.1f s old", age);
         boolean wet = s.water() > 0;
         BlockState under = s.ground();
         Material of = BlockFacts.of(under).material();

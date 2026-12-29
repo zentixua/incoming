@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.BlastEchoes;
 import ua.zentix.blast.client.BlastSound;
 import ua.zentix.scene.sound.Ear;
@@ -57,6 +58,7 @@ public final class BlastEffects {
         if (level != null) Deafness.announce(p.seed(), level.getGameTime(), p.pos().x, p.pos().z, p.show());
         // one cloud per blast: shared by the billows, distant visuals and the flash with particles here
         CloudModel cloud = FarBlasts.add(p);
+        if (Trace.on()) Trace.write("blast.shown", p.pos(), BlastSource.of(p).chargeKg(), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(p.pos()), "kg, m from the eye: %s", p.weaponType());
         // crater fuel: the server sends its block fire in a separate packet (fuelFire); in replays recorded before that packet and for
         // a blast without a server (sandbox), smoke and rumble remain at the impact point as before
         if (!p.fuelApart() && cloud != null && cloud.poolWatts > 0) legacyPool(p.pos(), cloud.pool);
