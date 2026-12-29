@@ -737,6 +737,7 @@ public final class ClientNuclear {
             if (i == 0) CondensationRings.warm();
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
+            GroundTremble.warm(d);
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);

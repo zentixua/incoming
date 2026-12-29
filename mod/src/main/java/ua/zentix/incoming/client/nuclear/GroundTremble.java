@@ -154,6 +154,17 @@ public final class GroundTremble {
     /** A camera within so many blocks of the head is the player's own. */
     private static final double NEAR = 6;
 
+    /** Its law and classes, run in the background at world entry ({@link ClientNuclear#warm}): new to Java, they took 33 ms of the tick after a session's first flash. */
+    static double warm(Detonation d) {
+        double sum = 0;
+        for (Class<?> c : new Class<?>[]{Pebble.class, Grit.class, Leak.class, Now.class, Fx.Spec.class}) sum += c.getDeclaredFields().length;
+        for (int m = 500; m < 6000; m += 250) {
+            GroundTremor g = tremor(d, new Vec3(m, d.groundY(), 0), m % 500 == 0 ? 0 : 20, m % 500 != 0).shown(2);
+            for (double t = 0; t < 20; t += .5) sum += GroundTremor.felt(g.first(t)) + GroundTremor.felt(g.wave(t)) + g.hop(t) + freely(g.mps(t));
+        }
+        return sum;
+    }
+
     /** The law at {@code surface}, a point of the open ground, and {@code depth} m under it. */
     public static GroundTremor tremor(Detonation d, Vec3 surface, double depth, boolean rock) {
         double r = surface.distanceTo(d.burst()), step = Math.min(8, r / 2), front = d.arrivalTicks(r);
