@@ -4,12 +4,14 @@ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
@@ -62,6 +64,16 @@ public abstract class ChunkMarksMixin {
     @Nullable
     private SectionMarks.Coloured incoming$coloured;
 
+    /** The packet being read; the network's thread only hands it on. */
+    @Unique
+    @Nullable
+    private ClientboundLevelChunkWithLightPacket incoming$reading;
+
+    @Inject(method = "handleLevelChunkWithLight", at = @At("HEAD"))
+    private void incoming$reading(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
+        if (Minecraft.getInstance().isSameThread()) incoming$reading = packet;
+    }
+
     @Inject(method = "updateLevelChunk", at = @At("HEAD"))
     private void incoming$before(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
         incoming$changed = null;
@@ -78,16 +90,18 @@ public abstract class ChunkMarksMixin {
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
         if (held != null) {
             // before anything is compared or drawn: its houses may be pieces by now
-            boolean late = RuinsAhead.late(held);
+            boolean late = RuinsAhead.late(held, incoming$reading);
             incoming$changed = before.changed(held);
             if (!late) RuinsAhead.arrived(held);
             VoxyIngest.changed(held, incoming$changed);
-        }
+        } else RuinsAhead.anew(new ChunkPos(x, z));
+        incoming$reading = null;
     }
 
     @Inject(method = "handleForgetLevelChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;drop(Lnet/minecraft/world/level/ChunkPos;)V"))
     private void incoming$leaving(ClientboundForgetLevelChunkPacket packet, CallbackInfo ci) {
         VoxyIngest.leaving(level, packet.pos());
+        RuinsAhead.anew(packet.pos());
     }
 
     @ModifyArg(method = "handleLevelChunkWithLight", at = @At(value = "INVOKE",

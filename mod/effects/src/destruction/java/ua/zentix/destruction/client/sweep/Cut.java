@@ -45,10 +45,12 @@ public final class Cut {
     static final int IN_SLAB = 1, IN_PIECE = 2, SHADED = 4, GLOWS = 8, BOTH = 16;
     /** Only as long as its slab is whole; seen from behind too once that comes apart, in the place of such a one. */
     static final int STANDS = 32, BACK = 64;
-    /** In a face's last number, over the pack's name of the block: how opaque it is, and whether what lies behind is seen through it. */
-    static final int OPAQUE = 255 << 16, SHEER = 1 << 24;
+    /** In a face's last number, over the pack's name of the block: how opaque it is, whether what lies behind is seen through it, and whether its texture is read without the smaller ones. */
+    static final int OPAQUE = 255 << 16, SHEER = 1 << 24, SHARP = 1 << 25;
     /** So much of a far side filled counts as all of it. */
     private static final float WHOLE = .97f;
+    /** Of a texture made smaller Sodium draws what is at least so opaque ({@code pieces.fsh} the same). */
+    private static final float DRAWN = .1f;
     /** Sides joined into one overlap the next by this, blocks: edges of unlike length would let the sky through between them. */
     private static final float LAP = 1 / 128f;
     /** The loader's own, in the atlas of the blocks. */
@@ -483,7 +485,7 @@ public final class Cut {
             pos.set(c.x + i * c.size, c.y + j * c.size, c.z + k * c.size);
             var model = mc.getBlockRenderer().getBlockModel(s);
             long seed = s.getSeed(pos);
-            int id = ids().applyAsInt(s) & 0xFFFF | OPAQUE | (FarSides.of(s).sheer ? SHEER : 0);
+            int id = ids().applyAsInt(s) & 0xFFFF | OPAQUE | (FarSides.of(s).sheer ? SHEER : 0) | (FarSides.of(s).sharp ? SHARP : 0);
             for (int d = 0; d < 7; d++) {
                 Direction side = d == 6 ? null : Direction.from3DDataValue(d);
                 int hidden = 0;
@@ -617,7 +619,7 @@ public final class Cut {
                     FarSides.Side s = of[a] == null || !fine.gone.get(a) ? null : of[a].sides[d];
                     if (s == null || s.alpha() <= 0) continue;
                     int colour = fine.mean != null && fine.mean[d][a] != 0 ? fine.mean[d][a] : s.colour(tints[a]);
-                    double alpha = fine.mean != null ? 1 : Math.min(1, s.alpha());
+                    double alpha = fine.mean != null ? 1 : Math.min(1, drawn(fine, of[a], s));
                     for (int c = 0; c < 3; c++) sum[c] += alpha * FarSides.light(colour >> 8 * c & 255);
                     seen += alpha;
                     open += 1 - alpha;
@@ -733,9 +735,10 @@ public final class Cut {
                     if (grain > 1 && c.mean == null && (f.sheer || s.alpha() < WHOLE) && (c.light[b] >> 4 & 15) < (c.light[a - step] >> 4 & 15)) continue;
                 }
                 int mean = c.mean == null ? 0 : c.mean[d][a];
-                boolean sheer = mean == 0 && (f.sheer || s.alpha() < WHOLE);
+                float alpha = mean != 0 ? 1 : drawn(c, f, s);
+                boolean sheer = mean == 0 && (f.sheer || alpha < WHOLE);
                 if (mean != 0) dim = true;
-                Look as = new Look((mean != 0 ? MEAN : s.colour(tints[a])) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(s.alpha() * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);
+                Look as = new Look((mean != 0 ? MEAN : s.colour(tints[a])) & 0xFFFFFF | flags << 24, ids.applyAsInt(c.states[a]) & 0xFFFF | (sheer ? Math.round(alpha * 255) << 16 | SHEER : OPAQUE), dim ? DIM : light + (c.far ? 0x808 : 0), dim ? DIM : dark, piece[a], s);
                 int id = known.getInt(as);
                 if (id == 0) {
                     looks.add(as);
@@ -763,6 +766,11 @@ public final class Cut {
             }
         }
         return out.toIntArray();
+    }
+
+    /** How opaque a side is: the world's own renderer draws all of a pane from afar, holes and all; Voxy lets through what the holes let through. */
+    private static float drawn(Cells c, FarSides f, FarSides.Side s) {
+        return !c.far && f.mipped && s.alpha() >= DRAWN ? 1 : s.alpha();
     }
 
     /** Behind leaves the game draws a wall, a far renderer does not. */

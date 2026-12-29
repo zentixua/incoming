@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL;
@@ -155,6 +156,8 @@ public final class Sweep {
     /** What a frame is drawn with, one for all waves: they are drawn one after another. */
     private static int users, cornerStore, drawStore, array, indices, words, pieceProgram, faceProgram, hideProgram;
     private static boolean pack, broken;
+    /** Draws the pieces as Sodium does the world; null: it could not be read, and the game's own does. */
+    private static @Nullable ShaderInstance program;
     private static final Map<String, Integer> places = new HashMap<>();
     /**
      * presentation: how much more of the blow a wall takes than a wall of whole blocks would. A block of wall stands for one a third as
@@ -557,6 +560,7 @@ public final class Sweep {
         GL20C.glUniform1i(at(p, "most"), DRAWN);
         GL20C.glUniform1i(at(p, "mostClear"), sheer);
         GL20C.glUniform1i(at(p, "all"), sun ? 1 : 0);
+        GL20C.glUniform1i(at(p, "ours"), program == null ? 0 : 1);
         GL20C.glUniform1f(at(p, "pixel"), 2 / (projection.m11() * window.getHeight()));
         GL20C.glUniform3f(at(p, "eye"), (float) (eye.x - origin.getX()), (float) (eye.y - origin.getY()), (float) (eye.z - origin.getZ()));
         for (int i = 0; i < 5; i++) GL20C.glUniform4f(at(p, "view[" + i + "]"), planes[i].x, planes[i].y, planes[i].z, planes[i].w);
@@ -569,8 +573,7 @@ public final class Sweep {
         // six indices a face, and never more than there is room for
         GL20C.glUseProgram(countProgram());
         GL20C.glUniform1i(0, DRAWN);
-        GL20C.glUniform1i(1, SHEER);
-        GL20C.glUniform1i(2, sheer);
+        GL20C.glUniform1i(1, sheer);
         GL43C.glDispatchCompute(1, 1, 1);
         GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
         GL20C.glUseProgram(before);
@@ -619,7 +622,6 @@ public final class Sweep {
                 layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
                 layout(location = 0) uniform int most;
                 layout(location = 1) uniform int mostClear;
-                layout(location = 2) uniform int room;
                 layout(std430, binding = 11) buffer Sizes { uint least, sizes[256]; };
                 void main() {
                     near[0] = nears * 6u;
@@ -633,7 +635,7 @@ public final class Sweep {
                     least = 0u;
                     for (int i = 255; i >= 0; i--) {
                         all += sizes[i];
-                        if (all > uint(room) && least == 0u) least = uint(i + 1);
+                        if (all > uint(mostClear) && least == 0u) least = uint(min(i + 1, 255));
                         sizes[i] = 0u;
                     }
                     sheers = all;
@@ -658,7 +660,7 @@ public final class Sweep {
             RenderSystem.setShaderFogStart(1e8f);
             RenderSystem.setShaderFogEnd(2e8f);
         }
-        ShaderInstance shader = RenderSystem.getShader();
+        ShaderInstance shader = pack || program == null ? RenderSystem.getShader() : program;
         if (shader != null) {
             Window window = Minecraft.getInstance().getWindow();
             GlStateManager._glBindVertexArray(array);
@@ -688,6 +690,15 @@ public final class Sweep {
         RenderSystem.setShaderFogStart(fogFrom);
         RenderSystem.setShaderFogEnd(fogTo);
         type.clearRenderState();
+    }
+
+    public static void shaders(RegisterShadersEvent e) {
+        program = null;
+        try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Base.id("pieces"), DefaultVertexFormat.BLOCK), s -> program = s);
+        } catch (IOException ex) {
+            Base.LOG.error("Shader pieces failed to load: thin glass is lost from afar", ex);
+        }
     }
 
     /** One call, {@code at} bytes into the list of them. {@code far}: among the far terrain. A pack's program binds its own buffer as it begins and the game's as it ends, so the far one comes between the two. */

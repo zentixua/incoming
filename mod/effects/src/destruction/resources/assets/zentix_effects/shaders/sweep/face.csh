@@ -26,6 +26,7 @@ uniform vec4 view[5];         // planes from the eye, inwards
 uniform float pixel;          // size of a pixel a block away
 uniform vec4 ahead;           // how far before the eye
 uniform float beyond;         // from there on a face goes among the far terrain, from the end of the corners
+uniform bool ours;            // drawn by our own program and not the game's
 uniform bool all;             // for the sun: no matter what the eye sees
 
 vec3 turn(vec4 q, vec3 v) { return v + 2 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
@@ -116,6 +117,11 @@ void main() {
 #else
     const uint WORDS = 8u;
 #endif
+#ifdef PACK
+    const uint sharp = 0u;
+#else
+    uint sharp = ours ? (f.n[15] >> 25 & 1u) << 8 : 0u;   // for pieces.vsh
+#endif
     uint to = at * 4u * WORDS;
     for (int i = 0; i < 4; i++) {
         int c = behind ? 4 - i & 3 : i;
@@ -130,7 +136,7 @@ void main() {
         corners[to + 3u] = byte4(vec4(tint * dark[i], opaque));
         corners[to + 4u] = floatBitsToUint(uv[i].x);
         corners[to + 5u] = floatBitsToUint(uv[i].y);
-        corners[to + 6u] = uint(block) | uint(sky) << 16;
+        corners[to + 6u] = uint(block) | uint(sky) << 16 | sharp;
         corners[to + 7u] = sbyte4(vec4(n, 0));
 #ifdef PACK
         corners[to + 8u] = f.n[15] & 0xFFFFu | 0xFFFF0000u;

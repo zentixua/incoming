@@ -190,6 +190,24 @@ class FarCutTest {
         assertEquals(3, left, "one of each two sides goes on as both");
     }
 
+    /** The game's own renderer draws a pane from afar whole, for its smaller textures are nowhere less than a tenth opaque; full glass has none, and Voxy lets through what the holes do. */
+    @Test
+    void aPaneIsAsWholeAsItWasDrawn() {
+        for (boolean far : new boolean[] {false, true}) for (boolean mipped : new boolean[] {false, true}) {
+            Cells c = new Cells(0, 64, 0, 1, 1, 1, 1);
+            c.far = far;
+            for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) for (int i = -1; i <= 1; i++) c.set(i, j, k, i == 0 && j == 0 && k == 0 ? window : air, 0, 15);
+            c.take(0, 0, 0);
+            List<Quad> holes = new ArrayList<>();
+            for (Quad q : cube(0)) holes.add(new Quad(q.corners(), new float[] {0, 0, 0, 1, 1, 1, 1, 0}, (u, v) -> Math.abs(u - .5f) > .4f || Math.abs(v - .5f) > .4f ? -1 : 0, false));
+            FarSides glass = new FarSides(FarSides.sides(holes, Kind.CUTOUT), true, false, false, 0, -1, !mipped, mipped);
+            int[] out = Cut.sides(c, c.gone.stream().toArray(), new int[c.states.length], new int[c.states.length], new double[3], 2, white(c), s -> s == window ? glass : looks.get(s), s -> 7, 0);
+            int alpha = out[15] >>> 16 & 255;
+            if (mipped && !far) assertEquals(255, alpha);
+            else assertEquals(.36 * 255, alpha, 25, "far " + far + " mipped " + mipped);
+        }
+    }
+
     /** Joined up or not, cut into whatever pieces, no side of a house is lost and none is drawn twice. */
     @Test
     void everyOpenSideIsCovered() {

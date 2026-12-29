@@ -979,6 +979,7 @@ public final class WaveFalls {
                     for (int i = 0; i < ruins.length; i++) if (changed[i] != 0) ruins[i] = ruined(then.getSection(i), then.getSection(i).getBiomes());
                     Cut cut = shared(due, away, lod ? new Share.Grade(coarse(away), 0, pixels < PLAIN * away) : near(away), g -> {
                         if (c == null) return null;
+                        c.far = lod;
                         Cells cells = c.at(g.look());
                         cells.far = lod;
                         cells.flat = g.flat();

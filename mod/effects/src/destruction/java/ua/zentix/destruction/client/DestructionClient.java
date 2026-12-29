@@ -1,12 +1,14 @@
 package ua.zentix.destruction.client;
 
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.Running;
+import ua.zentix.destruction.client.sweep.Sweep;
 import ua.zentix.destruction.game.FallPackets;
 import ua.zentix.scene.Shadows;
 
@@ -15,7 +17,8 @@ import ua.zentix.scene.Shadows;
 public final class DestructionClient {
     private static final FallsShown SHOWN = new FallsShown();
 
-    public DestructionClient() {
+    public DestructionClient(IEventBus mod) {
+        mod.addListener(Sweep::shaders);
         FallPackets.client = SHOWN::told;
         Running.watch(FallPackets.FALL, new Running.Watcher<>() {
             @Override
