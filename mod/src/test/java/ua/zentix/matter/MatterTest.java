@@ -81,6 +81,19 @@ class MatterTest {
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
 
+    /** A burst the player saw begin is no joiner's past, though the game stood still for a second after it: its dust was hidden for as long as that past took. */
+    @Test
+    void whatWasSeenToBurstIsNotRunUnseen() {
+        assertFalse(Matter.past(.9, false)); assertTrue(Matter.past(1.1, false)); assertFalse(Matter.past(1.9, true)); assertTrue(Matter.past(2.1, true));
+    }
+
+    /** The first dust of a great burst comes after so many seconds, not frames: a longer frame gives it more, within a limit, and only until it is there. */
+    @Test
+    void theFirstDustDoesNotWaitForTheFrames() {
+        assertEquals(7_000_000, Matter.blind(true, .01)); assertEquals(15_000_000, Matter.blind(true, .045), 10); assertEquals(20_000_000, Matter.blind(true, .3)); assertEquals(7_000_000, Matter.blind(false, .3));
+        assertEquals(4, Matter.volumes(5_000_000)); assertEquals(12, Matter.volumes(50_000_000)); assertEquals(100, Matter.volumes(5_000_000_000L));
+    }
+
     /** While a cloud rises the air's ground is the one under it, whatever gives last: a wall that falls on a hill took a third of the air out of the stem. */
     @Test
     void aRisingCloudKeepsItsGround() {

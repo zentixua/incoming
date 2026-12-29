@@ -129,6 +129,8 @@ The engine is a product of its own inside this repository; Incoming is its first
   runs in pieces by a clock (`Matter.SLICE`, `MatterEngine.enough`) and goes on in the next frame. Until all of it is there nothing of the step is on the card: a new brick's cells wait in `Brick.cells`
   while another is still shown from its slot. The passes keep their order, so the matter is the same to the last bit (`StrikeLab pieces`). New work of a step goes into such a piece and asks `enough()`.
   An unseen past has no clock: it would never catch up; frames over 0.05 s take whole steps, two due as one, prepared by a clock too (`through`). `behind=` in the log: how far it lags, s; over 0.1 for long: too much work.
+  Until the first matter of a great burst is seen the pieces go by the length of the frame (`Matter.blind`, `volumes`), its first step begins at the burst however late it comes (`unbegun`), and what burst before the
+  player's eyes is not run unseen (`past`): the first of a session has the longest frames. The log says `the first matter of a great burst is seen … s after it`: compare the first burst with the second, on a card.
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower than later:
   it belongs into `MatterWarm`, steps of a small unseen engine after joining.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, and the first
