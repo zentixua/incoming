@@ -17,11 +17,6 @@ import ua.zentix.scene.light.Sight;
 public final class SmokeTubes {
     private SmokeTubes() {}
 
-    /** Development only, until the ribbon goes: trails as tubes, else as ribbons. */
-    public static boolean on = !"ribbon".equals(System.getProperty("incoming.trail"));
-    /** Development only: the engine takes no part of a trail, as where it cannot run. */
-    public static boolean alone;
-
     /** Where the pieces go: the layer's quads; checks have their own. */
     public interface Out {
         /** The line a–b within the figure of four corners q, x y z from the eye, sorted at distance {@code key}; {@code seed}: of its trail, 0…255. */
@@ -117,7 +112,7 @@ public final class SmokeTubes {
      */
     static void look(FarView view, Node n, double sigma, double e, double alone) {
         double d = Math.sqrt(n.x * n.x + n.y * n.y + n.z * n.z), tau = sigma > 0 ? e / (ROOT * sigma) * alone : 0;
-        double drawn = Math.max(sigma, Sight.MIN_PIXELS * view.pixel() * d / (2 * FarSprites.HALF_DEPTH));
+        double drawn = Math.max(sigma, Sight.MIN_PIXELS * view.pixel() * d / (2 * HALF_DEPTH));
         double x = Math.clamp((tau - TrailModel.THRESHOLD) / TrailModel.THRESHOLD, 0, 1);
         n.sigma = drawn;
         n.extinction = e * x * x * (3 - 2 * x);
@@ -132,7 +127,7 @@ public final class SmokeTubes {
         THIN.view = view;
         THIN.out = out;
         ThinSmoke.each(s -> {
-            THIN.seed = SmokeRibbons.noiseSeed(s.seed());
+            THIN.seed = noiseSeed(s.seed());
             return s.lines(seconds, THIN);
         });
         THIN.view = null;
@@ -282,7 +277,7 @@ public final class SmokeTubes {
                 near(q, 1, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, from, ha);
                 near(q, 2, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, hb);
                 near(q, 3, at, wx, wy, wz, ux, uy, uz, vx, vy, vz, to, -hb);
-                return SmokeRibbons.polygonFill(view, q);
+                return polygonFill(view, q);
             }
         }
         return inside(view, a, b, q);
@@ -308,7 +303,7 @@ public final class SmokeTubes {
         corner(q, 1, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, left, high);
         corner(q, 2, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, right, high);
         corner(q, 3, NEAREST, f.x, f.y, f.z, l.x, l.y, l.z, u.x, u.y, u.z, right, low);
-        return SmokeRibbons.polygonFill(view, q);
+        return polygonFill(view, q);
     }
 
     /** Depth of the piece along a unit ray from the eye, about as {@code tube.glsl} {@code tubeRay} has it. */
@@ -343,4 +338,86 @@ public final class SmokeTubes {
         q[3 * i + 1] = at * (wy + uy * s + vy * t);
         q[3 * i + 2] = at * (wz + uz * s + vz * t);
     }
+
+    /**
+     * Share of the screen under the flat figure of four corners q (x y z from the eye, convex, in order): clipped by the near plane and by a 16:9 frame with the
+     * half-diagonal {@link FarView#edge}.
+     */
+    static double polygonFill(FarView view, double[] q) {
+        Vector3f f = view.forward(), l = view.left(), u = view.up();
+        double diag = Math.tan(Math.min(view.edge(), 1.5)), w = diag * 16 / Math.sqrt(337), h = diag * 9 / Math.sqrt(337);
+        double[] a = CLIP_A, b = CLIP_B;
+        // across, up and depth from the eye; cut by the near plane, then on the plane at distance 1
+        int m = 0;
+        boolean inside = true;
+        for (int i = 0; i < 4; i++) {
+            int p = 3 * i, n = 3 * ((i + 1) & 3);
+            double ua = q[p] * l.x + q[p + 1] * l.y + q[p + 2] * l.z, va = q[p] * u.x + q[p + 1] * u.y + q[p + 2] * u.z, za = q[p] * f.x + q[p + 1] * f.y + q[p + 2] * f.z;
+            double ub = q[n] * l.x + q[n + 1] * l.y + q[n + 2] * l.z, vb = q[n] * u.x + q[n + 1] * u.y + q[n + 2] * u.z, zb = q[n] * f.x + q[n + 1] * f.y + q[n + 2] * f.z;
+            if (za >= NEAR_CLIP) {
+                a[2 * m] = ua / za;
+                a[2 * m + 1] = va / za;
+                inside &= Math.abs(a[2 * m]) <= w && Math.abs(a[2 * m + 1]) <= h;
+                m++;
+            }
+            if (za >= NEAR_CLIP != zb >= NEAR_CLIP) {
+                double t = (NEAR_CLIP - za) / (zb - za);
+                a[2 * m] = (ua + (ub - ua) * t) / NEAR_CLIP;
+                a[2 * m + 1] = (va + (vb - va) * t) / NEAR_CLIP;
+                inside = false;
+                m++;
+            }
+        }
+        for (int edge = 0; edge < 4 && m > 0 && !inside; edge++) {
+            int k = 0;
+            for (int i = 0; i < m; i++) {
+                int j = (i + 1) % m;
+                double pa = within(edge, a[2 * i], a[2 * i + 1], w, h), pb = within(edge, a[2 * j], a[2 * j + 1], w, h);
+                if (pa >= 0) {
+                    b[2 * k] = a[2 * i];
+                    b[2 * k++ + 1] = a[2 * i + 1];
+                }
+                if (pa >= 0 != pb >= 0) {
+                    double t = pa / (pa - pb);
+                    b[2 * k] = a[2 * i] + (a[2 * j] - a[2 * i]) * t;
+                    b[2 * k++ + 1] = a[2 * i + 1] + (a[2 * j + 1] - a[2 * i + 1]) * t;
+                }
+            }
+            double[] swap = a;
+            a = b;
+            b = swap;
+            m = k;
+        }
+        double area = 0;
+        for (int i = 0; i < m; i++) {
+            int j = (i + 1) % m;
+            area += a[2 * i] * a[2 * j + 1] - a[2 * j] * a[2 * i + 1];
+        }
+        return Math.min(1, Math.abs(area) * 0.5 / (4 * w * h));
+    }
+
+    /** Four corners, and one more for each of the five planes that may cut the figure. */
+    private static final double[] CLIP_A = new double[2 * 9], CLIP_B = new double[2 * 9];
+    /** The near plane, m. */
+    private static final double NEAR_CLIP = 0.05;
+
+    /** How far (u, v) is within the frame's edge ±w, ±h: right, left, top, bottom. */
+    private static double within(int edge, double u, double v, double w, double h) {
+        return switch (edge) {
+            case 0 -> w - u;
+            case 1 -> u + w;
+            case 2 -> h - v;
+            default -> v + h;
+        };
+    }
+
+    /** Noise seed 0…255 of a trail from a stable identity (projectile, source seed). */
+    static int noiseSeed(long id) {
+        id = (id ^ id >>> 30) * 0xBF58476D1CE4E5B9L;
+        id = (id ^ id >>> 27) * 0x94D049BB133111EBL;
+        return (int) ((id ^ id >>> 31) >>> 56);
+    }
+
+    /** A Gaussian's half-width at half its height, in sigmas. */
+    static final double HALF_DEPTH = Math.sqrt(2 * Math.log(2));
 }

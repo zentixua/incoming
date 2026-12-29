@@ -297,7 +297,7 @@ public final class FxLayer {
         QUADS.nearestTexels(true);
         FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
-        FarRenderer.collect(view, QUADS, LIGHTS, PROBES, sunLight(level, view.partial(), SUN)[3]);
+        FarRenderer.collect(view, QUADS, LIGHTS, PROBES);
         // flames of fires and burning debris light the smoke and particles around
         ua.zentix.incoming.client.fx.FireSmoke.lights(view, LIGHTS);
         ua.zentix.incoming.client.fx.Exhaust.lights(view, LIGHTS);
@@ -395,9 +395,8 @@ public final class FxLayer {
             FxAtlas.Sprite glow = FxAtlas.glow();
             s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
-            sun(s, level, view.partial());
             if (QUADS.tubes() > 0) TubePass.light(s, level, view, FOG);
-            // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
+            // particles take world light from the light map: at its sky share — the substance's tint in air
             // (WorldLight.open)
             Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
             s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
@@ -466,13 +465,13 @@ public final class FxLayer {
 
     /**
      * An invisible quad before the eye (no light, no occluder) that sends the frame through {@code pass}: the quads' own with a source's
-     * probe, which the quad takes; the half-resolution target (a veil wide on screen); the glow (a glowing quad of no light, too large
+     * probe, which the quad takes; the half-resolution target (a glare wide on screen); the glow (a glowing quad of no light, too large
      * for spots). Each pass writes back exactly what was there, so the frame stays the same.
      */
     private static void rehearse(int pass, FarView view) {
         Vector3f f = view.forward(), l = view.left(), u = view.up();
         if (pass == QUADS_PASS) QUADS.seenBy(PROBES.add(f.x() * 16, f.y() * 16, f.z() * 16, 1));
-        FxQuads.Part was = QUADS.part(pass == HALF_PASS ? FxQuads.Part.VEIL : FxQuads.Part.OTHER);
+        FxQuads.Part was = QUADS.part(pass == HALF_PASS ? FxQuads.Part.GLARE : FxQuads.Part.OTHER);
         if (pass == GLOW_PASS) QUADS.emission(1);
         QUADS.quad(16);
         for (int i = 0; i < 4; i++) {
@@ -483,52 +482,6 @@ public final class FxLayer {
         QUADS.emission(0);
         QUADS.part(was);
         QUADS.seenBy(0);
-    }
-
-    /** Share of direct sunlight in a clear day's light ({@link #sun}). */
-    static final float DAY_DIRECT = 0.8f;
-
-    /**
-     * Direct light on the smoke ribbons ({@code FxSun}): the direction to the sun by day or the moon by night in the
-     * world, and the share of direct light in sky light — 0.8 on a clear day (direct against diffuse sky on a
-     * horizontal patch: hourly diffuse fraction 0.17–0.2 at clearness index 0.75–0.8, Erbs, Klein & Duffie 1982; less
-     * toward the horizon), at night from the moon — 0.5 (⚠ estimate), in rain — a fifth (clouds scatter).
-     */
-    private static void sun(ShaderInstance s, ClientLevel level, float partial) {
-        float[] sun = sunLight(level, partial, SUN);
-        s.safeGetUniform("FxSun").set(sun[0], sun[1], sun[2], sun[3]);
-    }
-
-    /** {@link #sun}'s scratch (render thread). */
-    private static final float[] SUN = new float[4];
-
-    /**
-     * {@link #sun} into {@code into}: x, y, z toward the sun (moon at night), w — share of direct light; returns
-     * {@code into}.
-     */
-    public static float[] sunLight(ClientLevel level, float partial, float[] into) {
-        float a = level.getTimeOfDay(partial) * net.minecraft.util.Mth.TWO_PI;
-        float x = -net.minecraft.util.Mth.sin(a), y = net.minecraft.util.Mth.cos(a);
-        float key = y >= 0 ? DAY_DIRECT : 0.5f;
-        if (y < 0) {
-            x = -x;
-            y = -y;
-        }
-        key *= net.minecraft.util.Mth.clamp(y / 0.1f, 0, 1) * (1 - 0.8f * level.getRainLevel(partial));
-        into[0] = x;
-        into[1] = y;
-        into[2] = 0;
-        into[3] = key;
-        return into;
-    }
-
-    /**
-     * {@link #sunLight} by day; at night none (w = 0): the ribbons' shade across their tube ({@code FarSprites}) is the sun's.
-     */
-    public static ua.zentix.incoming.client.far.FarView.Sun daySun(ClientLevel level, float partial) {
-        float[] s = sunLight(level, partial, new float[4]);
-        boolean day = net.minecraft.util.Mth.cos(level.getTimeOfDay(partial) * net.minecraft.util.Mth.TWO_PI) >= 0;
-        return new ua.zentix.incoming.client.far.FarView.Sun(s[0], s[1], s[2], day ? s[3] : 0);
     }
 
     /**

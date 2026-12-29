@@ -80,7 +80,7 @@ class ClientTicksTest {
         for (int t = 0; t < 60; t++) clientTick(false, rates);
         assertEquals(held, SmokeClock.seconds(1), 0);
         ThinSmoke.add(new ThinSmoke.Source() {
-            @Override public boolean draw(double seconds, ThinSmoke.Strips out) { return true; }
+            @Override public boolean lines(double seconds, ThinSmoke.Lines out) { return true; }
             @Override public boolean ended() { return false; }
             @Override public long seed() { return 1; }
         });

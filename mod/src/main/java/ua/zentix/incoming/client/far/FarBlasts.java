@@ -258,14 +258,6 @@ public final class FarBlasts {
     /** Fog the wave of {@code e} condenses in humid air ({@link CloudModel#fog}). */
     private record Fog(Event e) implements ThinSmoke.Source {
         @Override
-        public boolean draw(double seconds, ThinSmoke.Strips out) {
-            double t = age(seconds);
-            if (ended() || t >= e.model.condensationSeconds()) return false;
-            if (inView()) e.model.fog(t, e.x, e.y, e.z, out);
-            return true;
-        }
-
-        @Override
         public boolean lines(double seconds, ThinSmoke.Lines out) {
             double t = age(seconds);
             if (ended() || t >= e.model.condensationSeconds()) return false;

@@ -95,19 +95,22 @@ class FarFlightViewTest {
     }
 
     /**
-     * A trail narrower than {@link Sight#MIN_PIXELS} on screen is drawn that wide ({@link FarSprites.Ribbons#end}: its width at half
+     * A trail narrower than {@link Sight#MIN_PIXELS} on screen is drawn that wide ({@link SmokeTubes#look}: its width at half
      * depth one and a half pixels) and paler by the same amount: the same matter across, τ·σ.
      */
     @Test
     void thinTrailKeepsItsCoverage() {
-        FarSprites.End end = new FarSprites.End();
-        double sigma = 1.7, e = 0.8, tau = e / (Math.sqrt(2 * Math.PI) * sigma);
-        FarSprites.Ribbons.end(end, 0, 0, 100, sigma, e, 1, 1, 1, 1, 0, 0, 0, PIXEL);
+        FarView view = SmokeTubesTest.view(net.minecraft.world.phys.Vec3.ZERO, new net.minecraft.world.phys.Vec3(0, 0, 1));
+        SmokeTubes.Node end = new SmokeTubes.Node();
+        double sigma = 1.7, e = 0.8;
+        end.z = 100;
+        SmokeTubes.look(view, end, sigma, e, 1);
         assertEquals(sigma, end.sigma, 1e-12, "close - its width");
-        assertEquals(tau, end.tau, 1e-12);
-        FarSprites.Ribbons.end(end, 0, 0, 5000, 0.4, e, 1, 1, 1, 1, 0, 0, 0, PIXEL);
-        assertEquals(Sight.MIN_PIXELS * PIXEL * 5000, 2 * FarSprites.HALF_DEPTH * end.sigma, 1e-9, "already a pixel - one and a half pixels");
-        assertEquals(e / Math.sqrt(2 * Math.PI), end.tau * end.sigma, 1e-12, "and paler by the same amount");
+        assertEquals(e, end.extinction, 1e-12);
+        end.z = 5000;
+        SmokeTubes.look(view, end, 0.4, e, 1);
+        assertEquals(Sight.MIN_PIXELS * view.pixel() * 5000, 2 * SmokeTubes.HALF_DEPTH * end.sigma, 1e-9, "already a pixel - one and a half pixels");
+        assertEquals(e, end.extinction, 1e-12, "the same matter, and so paler by the same amount");
     }
 
     @Test
@@ -265,7 +268,7 @@ class FarFlightViewTest {
             assertSame(trail, pt.style);
             assertEquals(pt.tick * 3.0, pt.x, 1e-9, "place - on the way");
             assertEquals(i == 0 ? TrailPoints.NONE : pts.get(i - 1).serial, pt.prev, "one tape");
-            assertEquals(i == pts.size() - 1, pt.last, "ribbon fades out only at the segment end");
+            assertEquals(i == pts.size() - 1, pt.last, "trail fades out only at the segment end");
         }
     }
 
@@ -280,7 +283,7 @@ class FarFlightViewTest {
         Trail booster = look.stage(FlightPhase.BOOST).trail();
         assertFalse(pts.isEmpty());
         for (Point pt : pts) assertSame(booster, pt.style);
-        assertTrue(pts.getLast().last, "booster ribbon fades out");
+        assertTrue(pts.getLast().last, "booster trail fades out");
         assertTrue(pts.getLast().tick <= 22);
     }
 
@@ -319,7 +322,7 @@ class FarFlightViewTest {
 
     @Test
     void rocketTrailStartsAtTheMuzzleNotInTheTube() {
-        // ignition - in a pipe: fire without a trace (a ribbon wider than the pipe would stick out from it), a trace - from the first tick of acceleration
+        // ignition - in a pipe: fire without a trace (a trail wider than the pipe would stick out from it), a trace - from the first tick of acceleration
         FlightTrack t = track(WeaponType.ROCKET, 0, 20, tick -> tick < 6 ? FlightPhase.IGNITION : FlightPhase.BOOST);
         TrailPoints p = new TrailPoints();
         FarFlightView.sample(new FarFlightView.Far(t, 1), 20, p);
@@ -552,7 +555,7 @@ class FarFlightViewTest {
     }
 
     /**
-     * The ribbon draws a node every point or, where its pieces span several points, every piece (up to {@link FarFlightView#PIECE_WIDTHS}
+     * The trail draws a node every point or, where its pieces span several points, every piece (up to {@link FarFlightView#PIECE_WIDTHS}
      * σ): bends shorter than a few nodes draw the straight pieces between them as zigzags (50 m bends on 128 m pieces: 10–110° turns
      * per node; bends four nodes long: triangle waves). Axis bends at the drawn nodes turn by a few degrees (median 3.2°, 95th
      * percentile 17.4°; cut by point steps at four per bend: 11.4°, 56.6°). What turns most is the law's own meander, which
@@ -594,9 +597,9 @@ class FarFlightViewTest {
         assertTrue(p95 < 20, "95th percentile turn " + p95 + "°");
     }
 
-    /** Of the trails only the Grad's is too thin to have a body of its own: it stays the ribbon's. */
+    /** Of the trails only the Grad's is too thin to have a body of its own: it stays a tube. */
     @Test
-    void onlyAThinTrailStaysARibbon() {
+    void onlyAThinTrailStaysATube() {
         assertEquals(0, body(ClientWeaponSpec.of(WeaponType.ROCKET).airframe(false).far().stage(FlightPhase.BOOST).trail(), 80));
         assertEquals(1, body(ClientWeaponSpec.of(WeaponType.DRONE).airframe(false).far().stage(FlightPhase.BOOST).trail(), 55));
         assertEquals(1, body(ClientWeaponSpec.of(WeaponType.MISSILE).airframe(false).far().stage(FlightPhase.BOOST).trail(), 70));

@@ -439,8 +439,6 @@ dependencies {
 }
 
 test {
-    // until the ribbon goes: its tests draw ribbons, the tubes' switch themselves on
-    systemProperty 'incoming.trail', 'ribbon'
     // long tests, by hand: -PallTests
     useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
     maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())

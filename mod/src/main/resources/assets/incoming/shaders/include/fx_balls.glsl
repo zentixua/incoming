@@ -17,7 +17,7 @@ const float BALL_REACH = 16.0;
 // its source. Sky light on screen is not multiplied in here: the night is already in eye adaptation (Sight.exposure); a
 // second time it dimmed
 // fire on smoke and particles at night 3 times
-// tau: the depth of a wide trail's matter (as wide as ribbonBillow, fx.fsh), 0 for all else. What the eye sees of thick smoke is its near side: a ball behind it lights the far one, and an ICBM's
+// tau: the depth of a wide trail's matter (48 m and more), 0 for all else. What the eye sees of thick smoke is its near side: a ball behind it lights the far one, and an ICBM's
 // trail before the fire of its own strike shone pink all over.
 vec3 balls(vec3 p, float tau) {
     vec3 sum = vec3(0.0);

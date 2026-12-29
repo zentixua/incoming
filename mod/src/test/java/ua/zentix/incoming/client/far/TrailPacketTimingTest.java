@@ -5,7 +5,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.flight.FlightTrack;
-import ua.zentix.incoming.client.fx.layer.RibbonNoise;
 import ua.zentix.incoming.client.fx.plume.TrailModel.Trail;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.net.S2C;
@@ -27,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * An ICBM's launch trail as a client of a dedicated server over the internet lays it: the server's path packets (every
  * {@link S2C.FarFlights#PERIOD} ticks) leave on an uneven server clock, cross a line with varying delay in order (TCP) and land
- * in whichever client tick they reach, now and then after a stall of half a second. The ribbon drawn from those points must be
- * the one an even packet stream draws: the same column, the same meander, one ribbon from the pad to burnout.
+ * in whichever client tick they reach, now and then after a stall of half a second. The trail drawn from those points must be
+ * the one an even packet stream draws: the same column, the same meander, one trail from the pad to burnout.
  */
 class TrailPacketTimingTest {
     private static final UUID ID = UUID.randomUUID();
@@ -113,7 +112,7 @@ class TrailPacketTimingTest {
         return points;
     }
 
-    /** Ribbon chains (a point with no previous one starts one). */
+    /** Trail chains (a point with no previous one starts one). */
     private static int chains(TrailPoints p) {
         int n = 0;
         for (long s = p.first(); s < p.end(); s++) {
@@ -174,7 +173,7 @@ class TrailPacketTimingTest {
                 List<Double> n = turns(net, ticks + 200, air);
                 report.append(String.format(java.util.Locale.ROOT, "class %.0f seed %d: even median %.1f° p95 %.1f° max %.1f°, internet median %.1f° p95 %.1f° max %.1f°, chains %d%n",
                         stability, seed, at(e, 0.5), at(e, 0.95), e.getLast(), at(n, 0.5), at(n, 0.95), n.getLast(), chains(net)));
-                assertEquals(1, chains(net), "one ribbon from the pad to burnout\n" + report);
+                assertEquals(1, chains(net), "one trail from the pad to burnout\n" + report);
                 assertTrue(at(n, 0.95) < 1.25 * at(e, 0.95) + 1, "95th percentile turn as an even stream's\n" + report);
                 assertTrue(at(n, 0.5) < 1.25 * at(e, 0.5) + 0.5, "median turn as an even stream's\n" + report);
                 assertTrue(n.getLast() < 90, "no fold\n" + report);
@@ -182,32 +181,6 @@ class TrailPacketTimingTest {
             assertTrue(e.getLast() < 90, "no fold\n" + report);
         }
         System.out.print(report);
-    }
-
-    /** Drawn pieces in the order the frame lays them: eye-relative ends a and b. */
-    private static final class Pieces implements SmokeRibbons.Out {
-        final List<double[]> pieces = new ArrayList<>();
-        /** The view's fold distance (strip shares as the frame takes them). */
-        double far = 1e9;
-
-        @Override
-        public void veil(SmokeRibbons.Veil veil, int light) {
-        }
-
-        @Override
-        public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-            // a curved piece's end-on capsule: the layer lays no strip for it (FarSprites.RibbonShape#set)
-            if (a.lays == FarSprites.End.CAPSULE) return false;
-            pieces.add(new double[]{a.x, a.y, a.z, b.x, b.y, b.z, Math.max(widened(a), widened(b)), a.tip || b.tip ? 1 : 0,
-                    FarSprites.RibbonShape.stripShare(far, a, b)});
-            joint[0] = 0;
-            return true;
-        }
-
-        /** How many times a node's mitre widens its edge (1: none, or not mitred). */
-        private static double widened(FarSprites.End e) {
-            return Float.isNaN(e.miterX) ? 1 : Math.sqrt((double) e.miterX * e.miterX + (double) e.miterY * e.miterY + (double) e.miterZ * e.miterZ);
-        }
     }
 
     /** Eye-relative point x, y, z on the screen: across and up over along the view, radians. */
@@ -218,9 +191,9 @@ class TrailPacketTimingTest {
     }
 
     /**
-     * Seen from the side 3 km off, the column's drawn axis bends smoothly: where its pieces meet (one's end the next one's start)
-     * it turns on the screen no more than 10°, as the eye sees a meander, not a zigzag of straight pieces with corners at the nodes,
-     * and no node is drawn wider than the tube there.
+     * Seen from the side 3 km off, the column's drawn axis bends smoothly, as a meander and not a zigzag of straight pieces. A tube has no edge to break: where two
+     * pieces meet at an angle θ their smoke, spread by a Gaussian, draws a bend of the curvature 2·tan(θ/2)/(√(2π)σ), a radius of 0.53/tan(θ/2) of the trail's width at
+     * half its depth. No bend is tighter than two widths (straight pieces from node to node: 1.5).
      */
     @Test
     void theFarColumnHasNoCorners() {
@@ -239,38 +212,29 @@ class TrailPacketTimingTest {
                 org.joml.Vector3f up = f.cross(left, new org.joml.Vector3f()).normalize();
                 FarView view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
                         new org.joml.Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
-                Pieces out = new Pieces();
-                out.far = view.far();
-                SmokeRibbons.resetBudget();
+                TubeLaw out = new TubeLaw();
+                SmokeTubes.begin();
                 FarFlightView.collectTrails(view, out, seconds * 20, points, air);
-                SmokeRibbons.flush();
-                double worst = 0, widest = 1;
-                for (double[] p : out.pieces) widest = Math.max(widest, p[6]);
+                double worst = 0;
                 int joints = 0;
                 for (int k = 1; k < out.pieces.size(); k++) {
-                    double[] p = out.pieces.get(k - 1), q = out.pieces.get(k);
-                    if (Math.abs(p[3] - q[0]) + Math.abs(p[4] - q[1]) + Math.abs(p[5] - q[2]) > 1e-6) continue;
-                    // a piece drawn as its end-on capsule alone has no strip edge to show a corner
-                    if (Math.min(p[8], q[8]) <= FarFlightView.CURVE_STRIP) continue;
+                    double[] a = out.pieces.get(k - 1).a(), b = out.pieces.get(k - 1).b(), c = out.pieces.get(k).a(), e = out.pieces.get(k).b();
+                    if (Math.abs(b[0] - c[0]) + Math.abs(b[1] - c[1]) + Math.abs(b[2] - c[2]) > 1e-6) continue;
                     // on the screen: the eye sees a turn along its ray as none
-                    double[] s0 = screen(view, p[0], p[1], p[2]), s1 = screen(view, p[3], p[4], p[5]), s2 = screen(view, q[3], q[4], q[5]);
+                    double[] s0 = screen(view, a[0], a[1], a[2]), s1 = screen(view, b[0], b[1], b[2]), s2 = screen(view, e[0], e[1], e[2]);
                     double ux = s1[0] - s0[0], uy = s1[1] - s0[1], wx = s2[0] - s1[0], wy = s2[1] - s1[1];
                     double l = Math.sqrt((ux * ux + uy * uy) * (wx * wx + wy * wy));
                     // pieces shorter than a pixel on screen show no corner
                     if (!(l > 1e-12) || Math.min(Math.hypot(ux, uy), Math.hypot(wx, wy)) < view.pixel()) continue;
                     double deg = Math.toDegrees(Math.acos(Math.clamp((ux * wx + uy * wy) / l, -1, 1)));
-                    // a tube's drawn end runs back from its node (a hairpin's or the trail's end)
-                    if (deg > 120) continue;
                     joints++;
-                    if (deg > 10) report.append(String.format(java.util.Locale.ROOT, "  turn %.1f° at piece %d, node %.0f %.0f %.0f%n", deg, k, p[3], p[4], p[5]));
+                    if (deg > 25) report.append(String.format(java.util.Locale.ROOT, "  turn %.1f° at piece %d, node %.0f %.0f %.0f%n", deg, k, b[0], b[1], b[2]));
                     worst = Math.max(worst, deg);
                 }
-                report.append(String.format(java.util.Locale.ROOT, "class %.0f at %.0f s: %d pieces, %d joints, worst turn %.1f°, widest node ×%.3f%n",
-                        stability, seconds, out.pieces.size(), joints, worst, widest));
-                // a curve meets its nodes along their tangents: a node widened for a chord corner would bulge the column there
-                assertTrue(widest <= 1.02, "no bulge at the nodes\n" + report);
-                assertTrue(joints > 10, "the column is drawn\n" + report);
-                assertTrue(worst <= 10, "no corner on the drawn axis\n" + report);
+                report.append(String.format(java.util.Locale.ROOT, "class %.0f at %.0f s: %d pieces, %d joints, worst turn %.1f°%n",
+                        stability, seconds, out.pieces.size(), joints, worst));
+                assertTrue(joints > 5, "the column is drawn\n" + report);
+                assertTrue(.532 / Math.tan(Math.toRadians(worst / 2)) >= 2, "a corner on the drawn axis\n" + report);
             }
         }
         System.out.print(report);
@@ -318,93 +282,17 @@ class TrailPacketTimingTest {
             org.joml.Vector3f up = f.cross(left, new org.joml.Vector3f()).normalize();
             FarView view = new FarView(eye, f, left, up, 0, 1000, 2 * Math.tan(Math.toRadians(35)) / 1080, Math.toRadians(55), 1, 1,
                     new org.joml.Vector3f(1, 1, 1), 32000, 192, 192, 0, Sight.Air.at(0, 20000));
-            Pieces out = new Pieces();
-            SmokeRibbons.resetBudget();
+            TubeLaw out = new TubeLaw();
+            SmokeTubes.begin();
             FarFlightView.collectTrails(view, out, ticks, points, air);
-            SmokeRibbons.flush();
-            int ends = 0;
-            for (double[] piece : out.pieces) if (piece[7] > 0 && Math.min(piece[1], piece[4]) + eye.y < 400) ends++;
-            report.append(String.format(java.util.Locale.ROOT, "class %.0f: %d tube-end pieces below 400 m%n", stability, ends));
-            // the trail's first end: one tube end's pieces (SmokeRibbons.taper) and the first piece, which starts at it
-            assertTrue(ends <= RibbonNoise.END_PIECES + 1, "the root's pieces join\n" + report);
-        }
-        System.out.print(report);
-    }
-
-    /**
-     * The column drawn shows the law's optical depth: from the side and from under it, no spot of the drawn ribbon is denser than the
-     * law's Gaussian tubes through the same pieces by more than an end-on capsule's soft end gives. A piece whose strip widens 2.8×
-     * from end to end (the root, σ 12.6 → 35.5 m over 159 m) drew its dense core along its quad's diagonal: optical depth 2.1 where the
-     * law gives 0.3, a lump of opacity +0.6 beside the axis, the same from 1.5 km off.
-     */
-    @Tag("manual")
-    @Test
-    void theColumnDrawsTheLawsDepth() {
-        int ticks = 55 * 20;
-        Path path = Path.icbm(ticks);
-        Air air = new Air(new Wind(30, 5), Stability.D, 0.5);
-        FarFlightView.air = air;
-        TrailPoints points = lay(path, ticks, false, 0);
-        // eye, look-at point, most excess opacity: from the side 1.5 km off the strips alone; near, under the turning column, the
-        // capsules' soft ends (smoothstep against the law's Gaussian end: +0.33 at most, the column's whole opacity below the law)
-        double[][] eyes = {{0, 72, 1500, 0, 400, 0, 0.05}, {-150, 72, 0, 0, 290, 0, 0.35}, {150, 72, 0, 0, 290, 0, 0.35},
-                {0, 72, 150, 0, 290, 0, 0.35}, {600, 72, 40, 300, 400, 0, 0.35}};
-        StringBuilder report = new StringBuilder();
-        for (double[] e : eyes) {
-            Vec3 eye = new Vec3(e[0], e[1], e[2]);
-            FarView view = LayerScreen.view(eye, new Vec3(e[3], e[4], e[5]).subtract(eye).toVector3f());
-            List<double[]> ends = new ArrayList<>();
-            LayerScreen.Screen out = new LayerScreen.Screen(view) {
-                int depth;
-
-                @Override
-                public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-                    if (depth == 0 && a.lays != FarSprites.End.CAPSULE) ends.add(new double[]{a.x, a.y, a.z, a.sigma, a.tau, b.x, b.y, b.z, b.sigma, b.tau});
-                    depth++;
-                    boolean r = super.ribbon(a, b, seed, joint);
-                    depth--;
-                    return r;
-                }
-            };
-            SmokeRibbons.resetBudget();
-            FarFlightView.collectTrails(view, out, ticks, points, air);
-            SmokeRibbons.flush();
-            // the law: each piece's tube as Gaussian blobs every quarter σ, line density λ = τ·√(2π)·σ
-            List<double[]> blobs = new ArrayList<>();
-            for (double[] q : ends) {
-                double len = Math.sqrt(sq(q[5] - q[0]) + sq(q[6] - q[1]) + sq(q[7] - q[2]));
-                int n = Math.max(1, (int) Math.ceil(len / (0.25 * Math.min(q[3], q[8]))));
-                for (int k = 0; k < n; k++) {
-                    double t = (k + 0.5) / n, sg = q[3] + (q[8] - q[3]) * t, tau = q[4] + (q[9] - q[4]) * t;
-                    blobs.add(new double[]{q[0] + (q[5] - q[0]) * t, q[1] + (q[6] - q[1]) * t, q[2] + (q[7] - q[2]) * t, sg,
-                            tau * Math.sqrt(2 * Math.PI) * sg * len / n});
-                }
+            // one run of pieces from the root up: each begins where the one before ends
+            int breaks = 0;
+            for (int k = 1; k < out.pieces.size(); k++) {
+                double[] a = out.pieces.get(k - 1).b(), b = out.pieces.get(k).a();
+                if (Math.min(a[1], b[1]) + eye.y < 400 && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 1e-6) breaks++;
             }
-            org.joml.Vector3f f = view.forward(), l = view.left(), u = view.up();
-            double worst = 0, drawnSum = 0, lawSum = 0, step = 6 * LayerScreen.PIXEL;
-            for (double v = -LayerScreen.H; v <= LayerScreen.H; v += step)
-                for (double uu = -LayerScreen.W; uu <= LayerScreen.W; uu += step) {
-                    double rx = f.x + uu * l.x + v * u.x, ry = f.y + uu * l.y + v * u.y, rz = f.z + uu * l.z + v * u.z;
-                    double rn = Math.sqrt(rx * rx + ry * ry + rz * rz);
-                    rx /= rn;
-                    ry /= rn;
-                    rz /= rn;
-                    double law = 0;
-                    for (double[] b : blobs) {
-                        double along = b[0] * rx + b[1] * ry + b[2] * rz;
-                        if (along < 0) continue;
-                        double d2 = b[0] * b[0] + b[1] * b[1] + b[2] * b[2] - along * along;
-                        law += b[4] / (2 * Math.PI * b[3] * b[3]) * Math.exp(-d2 / (2 * b[3] * b[3]));
-                    }
-                    double drawn = 1 - out.transmittanceRay(rx, ry, rz), lawn = 1 - Math.exp(-law);
-                    drawnSum += drawn;
-                    lawSum += lawn;
-                    worst = Math.max(worst, drawn - lawn);
-                }
-            report.append(String.format(java.util.Locale.ROOT, "eye %.0f %.0f %.0f: %d pieces, most excess opacity %.3f, opacity summed %.0f against the law's %.0f%n",
-                    e[0], e[1], e[2], ends.size(), worst, drawnSum, lawSum));
-            assertTrue(worst <= e[6], "no lump denser than the law\n" + report);
-            assertTrue(drawnSum <= 1.05 * lawSum, "no more matter than the law\n" + report);
+            report.append(String.format(java.util.Locale.ROOT, "class %.0f: %d pieces, %d breaks below 400 m%n", stability, out.pieces.size(), breaks));
+            assertEquals(0, breaks, "the root's pieces join\n" + report);
         }
         System.out.print(report);
     }

@@ -26,10 +26,8 @@ import java.util.Arrays;
  */
 public final class FarRenderer {
     private static final FarSprites SPRITES = new FarSprites();
-    /** Billows, dots, lights, ribbons and models in last frame (scenario line). */
-    private static int[] LAST_FRAME = new int[5];
-
-    private static boolean smokePlanner;
+    /** Dots, lights and models in last frame (scenario line). */
+    private static int[] LAST_FRAME = new int[3];
 
     private FarRenderer() {}
 
@@ -52,29 +50,20 @@ public final class FarRenderer {
      * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
      * sources get visibility probes for their glare and veil ({@code probes}).
      */
-    public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes, float direct) {
-        // smoke plans off the client thread (-Dincoming.smoke.inline=true: on it, as before, for comparison)
-        if (!smokePlanner && !ua.zentix.scene.view.FxViews.secondary()) {
-            smokePlanner = true;
-            if (!Boolean.getBoolean("incoming.smoke.inline")) SmokeRibbons.planner(SmokeRibbons.worker());
-        }
-        SPRITES.begin(view, out, probes, direct);
+    public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes) {
+        SPRITES.begin(view, out, probes);
         if (scenarioHidden) {
             SPRITES.counts(LAST_FRAME);
             return;
         }
-        // every thin smoke source's strips to the ribbons
         SmokeTubes.begin();
-        if (SmokeTubes.on) SmokeTubes.collect(view, out);
-        else SmokeRibbons.collect(view, SPRITES);
+        SmokeTubes.collect(view, out);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {
             FarBlasts.collect(view, SPRITES, lights);
             FarFlightView.collect(view, SPRITES, lights);
         }
         SmokeTubes.finish(out);
         FarFlares.collect(view, SPRITES);
-        // cloud billows, tube clusters and frame veils share one budget, after projectile trails
-        SmokeRibbons.flush();
         // distant fuel-fire flames where flame particles are already absent
         ua.zentix.incoming.client.fx.FireSmoke.far(view, SPRITES);
         // frame entity plume jets: after world, not through entity pipeline, or shader pack recolours them
@@ -103,9 +92,8 @@ public final class FarRenderer {
     /** The {@code n}-th of a strike's trails, laid into quads nobody draws ({@link SmokeTubes#warm}). After the frame's own. */
     public static void warm(FarView view, int puffs, int n, FxQuads into) {
         into.begin(view.left(), view.up());
-        SPRITES.begin(view, into, null, 1);
-        if (SmokeTubes.on) SmokeTubes.warm(view, puffs, n, into);
-        else SmokeRibbons.warm(view, puffs, n, SPRITES);
+        SPRITES.begin(view, into, null);
+        SmokeTubes.warm(view, puffs, n, into);
         ua.zentix.incoming.client.fx.layer.FxLayer.rehearseOrder(into);
     }
 
@@ -120,16 +108,9 @@ public final class FarRenderer {
         double exposure = FarView.exposure(level, partial);
         Vec3 eye = FarDraw.eye(e);
         double range = Sight.range(level.getRainLevel(partial), level.getThunderLevel(partial));
-        // copies: the camera's vectors are live until the next frame, and the smoke planner reads this view off the client
-        // thread; the storage is the filling smoke Draw's, which no plan reads until it is sealed
-        org.joml.Vector3f[] basis = SmokeRibbons.cameraBasis();
-        basis[0].set(camera.getLookVector());
-        basis[1].set(camera.getLeftVector());
-        basis[2].set(camera.getUpVector());
-        return new FarView(eye, basis[0], basis[1], basis[2], partial,
+        return new FarView(eye, new org.joml.Vector3f(camera.getLookVector()), new org.joml.Vector3f(camera.getLeftVector()), new org.joml.Vector3f(camera.getUpVector()), partial,
                 FarView.depthFar(), pixel, edge, ambient, exposure, WorldLight.open(mc.gameRenderer.lightTexture(), level, partial, new org.joml.Vector3f()), range, ua.zentix.scene.view.FxViews.world(mc.options.getEffectiveRenderDistance() * 16.0),
-                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - Sea.of(level), range),
-                ua.zentix.incoming.client.fx.layer.FxLayer.daySun(level, partial));
+                level.effects().getCloudHeight(), level.getRainLevel(partial), Sight.Air.at(eye.y - Sea.of(level), range));
     }
 
     /**
@@ -139,7 +120,7 @@ public final class FarRenderer {
     public static String describe() {
         if (FarBlasts.isEmpty() && FarFlightView.isEmpty()) return "";
         return "blasts: " + FarBlasts.describe() + "; projectiles: " + FarFlightView.describe() + "; frame: points " + LAST_FRAME[0]
-                + ", lights " + LAST_FRAME[1] + ", ribbons " + LAST_FRAME[2] + ", models " + LAST_FRAME[3] + ", veils " + LAST_FRAME[4] + "; layer: "
+                + ", lights " + LAST_FRAME[1] + ", models " + LAST_FRAME[2] + ", tubes " + SmokeTubes.pieces + "; layer: "
                 + FxLayer.describeTiming();
     }
 
@@ -160,34 +141,22 @@ public final class FarRenderer {
         FarFlightView.reset();
         FarFlares.reset();
         ua.zentix.incoming.client.render.PlumeRenderer.reset();
-        SmokeRibbons.reset();
         Arrays.fill(LAST_FRAME, 0);
     }
 
-    /**
-     * Frame fill by ribbons (screens, with overlap) after and before the budget, veil Gaussians, ribbon pieces drawn
-     * ({@link SmokeRibbons#FILL_BUDGET}).
-     */
+    /** The frame's pieces of thin smoke and the screens they cover, with overlap ({@link SmokeTubes#FINE}). */
     public static String describeSmoke() {
-        return String.format(java.util.Locale.ROOT,
-                "fill %.2f screens (budget %.0f, kept %.2f, before the budget %.2f), veil gaussians %d, ribbon pieces %d, plan %.2f ms off-thread",
-                SmokeRibbons.lastFill(), SmokeRibbons.FILL_BUDGET, SmokeRibbons.lastFloor(), SmokeRibbons.lastRaw(), SmokeRibbons.lastVeils(),
-                SmokeRibbons.lastItems(), SmokeRibbons.lastPlanMillis())
-                + ", veil set " + SmokeRibbons.lastVeilGaussians();
+        return String.format(java.util.Locale.ROOT, "%d tubes over %.2f screens, plain past %.0f", SmokeTubes.pieces, SmokeTubes.fill, SmokeTubes.FINE);
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private int[] LAST_FRAME = new int[5];
-        private boolean smokePlanner;
+        private int[] LAST_FRAME = new int[3];
 
         public void swap() {
             int[] oldLAST_FRAME = FarRenderer.LAST_FRAME;
             FarRenderer.LAST_FRAME = LAST_FRAME;
             LAST_FRAME = oldLAST_FRAME;
-            boolean oldsmokePlanner = FarRenderer.smokePlanner;
-            FarRenderer.smokePlanner = smokePlanner;
-            smokePlanner = oldsmokePlanner;
         }
     }
 }

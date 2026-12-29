@@ -143,7 +143,7 @@ public final class NukeRenderer {
 
     /**
      * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link NukeBall}): the ball
-     * lights frame particles and ribbons ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
+     * lights frame particles and trails ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
      * ({@link FarSprites#eyeLight}), with body visibility probes (occlusion by terrain and buildings, with Distant Horizons LOD,
      * pall and dust wall, other mushrooms' caps and stems). Brightness is a black body at the cap's
      * visible outer temperature ({@link FlashLight#source}): while still a ball, it is brighter than the daytime sky for

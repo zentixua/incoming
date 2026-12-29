@@ -2,8 +2,6 @@ package ua.zentix.incoming.client.far;
 
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ua.zentix.scene.light.Sight;
 
@@ -15,18 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Thin smoke as tubes ({@link SmokeTubes}): all of it is drawn, from any side, wherever the eye is, and nothing jumps. */
 class SmokeTubesTest {
     private static final double PIXEL = 2 * Math.tan(Math.toRadians(35)) / 1080;
-    private boolean was;
-
-    @BeforeEach
-    void tubes() {
-        was = SmokeTubes.on;
-        SmokeTubes.on = true;
-    }
-
-    @AfterEach
-    void back() {
-        SmokeTubes.on = was;
-    }
 
     static FarView view(Vec3 eye, Vec3 to) {
         Vector3f f = to.toVector3f().normalize(), l = new Vector3f(0, 1, 0).cross(f);
@@ -34,6 +20,11 @@ class SmokeTubesTest {
         l.normalize();
         return new FarView(eye, f, l, f.cross(l, new Vector3f()).normalize(), 0, 1000, PIXEL, Math.atan(.5 * PIXEL * Math.hypot(1920, 1080)), 1, 1, new Vector3f(1, 1, 1), 20000, 192, 192, 0,
                 Sight.Air.at(0, 20000));
+    }
+
+    /** The view with nothing off its frame. */
+    static FarView wide(FarView v) {
+        return new FarView(v.camera(), v.forward(), v.left(), v.up(), v.partial(), v.far(), v.pixel(), .5 * Math.PI, v.ambient(), v.exposure(), v.sky(), v.range(), v.world(), v.clouds(), v.rain(), v.air());
     }
 
     private static SmokeTubes.Node node(FarView view, Vec3 at, double sigma, double depth) {
@@ -116,7 +107,7 @@ class SmokeTubesTest {
             for (int i = 0; i < trails; i++) SmokeTubes.piece(v, out, node(v, new Vec3(-400, 0, 30), 9, .05 + .01 * (i % 7)), node(v, new Vec3(400, 0, 30), 9, .05 + .01 * (i % 7)), i);
             double drawn = 0;
             SmokeTubes.finish(out);
-            for (int i = 0; i < out.pieces.size(); i++) if (out.left.getOrDefault(i, 1f) > 0) drawn += SmokeRibbons.polygonFill(v, out.pieces.get(i).q());
+            for (int i = 0; i < out.pieces.size(); i++) if (out.left.getOrDefault(i, 1f) > 0) drawn += SmokeTubes.polygonFill(v, out.pieces.get(i).q());
             assertTrue(drawn <= SmokeTubes.MOST + 1, trails + " trails cover " + drawn + " screens");
             double left = 0;
             for (int i = 0; i < out.pieces.size(); i++) left += out.left.getOrDefault(i, 1f) * out.pieces.get(i).a()[4];
@@ -207,20 +198,7 @@ class SmokeTubesTest {
         FarFlightView.runs = runs;
         try {
             SmokeTubes.begin();
-            FarFlightView.collectTrails(raid.view, new SmokeRibbons.Out() {
-                @Override
-                public void veil(SmokeRibbons.Veil veil, int light) {}
-
-                @Override
-                public boolean ribbon(FarSprites.End a, FarSprites.End b, int seed, float[] joint) {
-                    return false;
-                }
-
-                @Override
-                public SmokeTubes.Out quads() {
-                    return out;
-                }
-            }, t, raid.points, raid.air);
+            FarFlightView.collectTrails(raid.view, out, t, raid.points, raid.air);
         } finally {
             FarFlightView.runs = true;
         }

@@ -70,11 +70,6 @@ final class DiagSteps {
                 var overlay = Minecraft.getInstance().getDebugOverlay();
                 if (overlay.showDebugScreen() != v.equals("1")) overlay.toggleOverlay();
             }
-            // trails as tubes or as ribbons, the engine's part with either; "+alone": without the engine's part (points laid from then on)
-            case "trail" -> {
-                ua.zentix.incoming.client.far.SmokeTubes.on = v.startsWith("tube");
-                ua.zentix.incoming.client.far.SmokeTubes.alone = v.endsWith("alone");
-            }
             default -> throw new IllegalArgumentException("diag: " + arg);
         }
         Incoming.LOG.info("SCENARIO diag {}", arg);

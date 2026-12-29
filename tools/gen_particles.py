@@ -19,7 +19,7 @@
                 Only these: `uv run tools/gen_particles.py ash`.
   ../../far/disc — 32×32 soft-edged disc (projectile body, distant fireball and flash), ../../far/glow — 64×64 Gaussian
   halo (glint and veil around the flash and fireball, glow on clouds: broad soft light
-  without a core; trail ribbon uses the middle row); white, vertex supplies color and brightness.
+  without a core; a jet's strip uses the middle row); white, vertex supplies color and brightness.
 The effects layer puts particles, disc and halo on its own atlas with smoothing and mipmaps
 (client/fx/layer/FxAtlas).
 Requires Pillow and numpy.

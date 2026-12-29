@@ -98,15 +98,10 @@ public final class Condensation {
     }
 
     /**
-     * The fog at {@code seconds} round (x, y, z): one ball of it ({@link ThinSmoke#fog}) a direction, holding the water of every shell there at
+     * The fog at {@code seconds} round (x, y, z): one ball of it ({@link ThinSmoke#ball}) a direction, holding the water of every shell there at
      * its middle radius. The pressure history is the ambient air's, not the hot products' in the ball of radius {@code ball} at
      * (bx, by, bz) from the point: what lies in it is left out, smoothly over the fog's own width (shape estimate).
      */
-    public void draw(double seconds, double x, double y, double z, double bx, double by, double bz, double ball, ThinSmoke.Strips out) {
-        draw(seconds, x, y, z, bx, by, bz, ball, (px, py, pz, sigma, area) -> ThinSmoke.fog(out, px, py, pz, sigma, area, seconds));
-    }
-
-    /** The same as lines. */
     public void lines(double seconds, double x, double y, double z, double bx, double by, double bz, double ball, ThinSmoke.Lines out) {
         float w = ThinSmoke.WATER;
         draw(seconds, x, y, z, bx, by, bz, ball, (px, py, pz, sigma, area) -> ThinSmoke.ball(out, px, py, pz, sigma, area, seconds, w, w, w, px, py, pz));
