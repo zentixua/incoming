@@ -366,8 +366,8 @@ public final class MatterEngine {
             float[] one = {whole[5 * i], whole[5 * i + 2], foot, over, of(grounds, i), whole[5 * i + 3], DRAWN * draws[i], 0}; System.arraycopy(one, 0, to, at + 8 * i, 8);
         }
     }
-    /** presentation: this share of the height at most: its lumps are twice as long as wide; at .62 the stem looked like cloth, and the collar hung in rags. */
-    private static final float DRAWN = .5f;
+    /** presentation: this share of the height at most: at .62 the stem looked like cloth and the collar hung in rags, at .5 no long strands were left. */
+    private static final float DRAWN = .57f;
 
     /** {@code ROLL} of force.csh. */
     private float[] roll() {
