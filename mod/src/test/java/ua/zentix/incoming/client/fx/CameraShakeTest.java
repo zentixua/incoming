@@ -626,13 +626,13 @@ class CameraShakeTest {
             CameraShake.tick(true, true);
             for (int f = 0; f < 10; f++) {
                 double pitch = offsets(f / 10.0, 0, 0, 0, 0, 1)[1];
-                assertTrue(Math.abs(pitch - last) < 0.25, "a jump of " + (pitch - last) + " at " + tick);
+                assertTrue(Math.abs(pitch - last) < 0.5, "a jump of " + (pitch - last) + " at " + tick);
                 most = Math.max(most, Math.abs(pitch));
                 last = pitch;
             }
         }
-        assertTrue(most > 0.4 && most <= CameraShake.GROUND_PITCH * CameraShake.TREMBLE, "strongest " + most);
-        assertTrue(most < 0.3 * CameraShake.TREMOR_PITCH, "a front's jolt is the strongest");
+        assertTrue(most > 0.8 && most <= CameraShake.GROUND_PITCH, "strongest " + most);
+        assertTrue(most < 0.5 * CameraShake.TREMOR_PITCH, "a front's jolt is the strongest");
         assertEquals(0, offsets(0.5, 0, 0, 0, 0, 1)[1], "over");
         CameraShake.tremble(1);
         CameraShake.tick(true, true);

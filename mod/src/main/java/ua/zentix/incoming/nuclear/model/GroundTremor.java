@@ -52,8 +52,8 @@ public record GroundTremor(double firstAt, double firstMps, double frontAt, doub
         // the wave's push goes by its pressure: a burst in the air does what one on the ground does where its wave is as strong
         double as = hobM <= 0 ? rangeM : HobBlast.rangeFor(psi, 0, yieldKt);
         double front = psi > 0 && as > 0 ? MPS * Math.pow(as / w / AT, -FALL) * ground * deeper(depthM, psi, yieldKt) : 0;
-        // over the ground the push of a load reaches about 1/2π of its wave ahead (est.)
-        double lead = GROUND_SPEED / omega / Math.max(frontMpsAir, 1);
+        // over the ground the push of a load reaches about a third of its wave ahead (est.)
+        double lead = 2 * GROUND_SPEED / omega / Math.max(frontMpsAir, 1);
         // Sauer's acceleration, a = 2·10⁵/(C_L·r²) g, C_L ft/s: ¾ of the ground's speed, r in kft/∛Mt; its upper bound, four times as much, for a grain hops by the sharpest jerk
         double r = as / 304.8 / Math.cbrt(yieldKt / 1000), g = front > 0 ? 4 * 2e5 / (.75 * GROUND_SPEED / .3048 * r * r) * ground * deeper(depthM, psi, yieldKt) : 0;
         // near the burst the wave is the faster one: nothing comes before it

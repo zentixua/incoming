@@ -85,6 +85,15 @@ public final class GroundTremble {
     }
 
     void tick() {
+        long from = System.nanoTime();
+        shake();
+        longest = Math.max(longest, System.nanoTime() - from);
+    }
+
+    /** Longest tick of it so far, ns ({@link #describe}). */
+    private long longest;
+
+    private void shake() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         ClientLevel level = mc.level;
@@ -340,7 +349,7 @@ public final class GroundTremble {
 
     /** For the sandbox's line and the log. */
     public String describe() {
-        return now == null ? "ground still" : String.format(Locale.ROOT, "ground at %.2f s, %.0f m down: first %.2f s %.2f cm/s, front %.2f s %.2f cm/s, %.1f Hz; felt %.2f and %.2f", now.age, now.depth,
-                now.tremor.firstAt(), 100 * now.tremor.firstMps(), now.tremor.frontAt(), 100 * now.tremor.frontMps(), now.tremor.hz(), now.first, now.wave);
+        return now == null ? "ground still, longest tick " + longest / 1e6 + " ms" : String.format(Locale.ROOT, "ground at %.2f s, %.0f m down: first %.2f s %.2f cm/s, front %.2f s %.2f cm/s, %.1f Hz; felt %.2f and %.2f, hop %.2f; pebbles %d, trickles %d; longest tick %.2f ms", now.age, now.depth,
+                now.tremor.firstAt(), 100 * now.tremor.firstMps(), now.tremor.frontAt(), 100 * now.tremor.frontMps(), now.tremor.hz(), now.first, now.wave, hop, pebbles, leaks.size(), longest / 1e6);
     }
 }

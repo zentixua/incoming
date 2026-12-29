@@ -57,11 +57,7 @@ public final class CameraShake {
 
     /** Ground impulse: from {@code from} (fractional ticks), strength 0..1, duration, s, pattern offset. */
     private record Ground(double from, double strength, double seconds, double phase) {}
-    /**
-     * Trembling that lasts ({@link #tremble}): share of an impulse's pitch and yaw at full strength (presentation: small beside an impulse and beside any
-     * front's jolt), and how strong it is last tick, now, and asked for since.
-     */
-    static final double TREMBLE = 0.5;
+    /** Trembling that lasts ({@link #tremble}), 0..1 of a full impulse: last tick, now, and asked for since. */
     private static double trembledBefore, trembled, trembles;
     private static long ticks;
     /** Waves currently swaying the body. */
@@ -184,7 +180,7 @@ public final class CameraShake {
             pitch += GROUND_PITCH * a * shiver(s, GROUND_HZ, g.phase);
             yaw += GROUND_YAW * a * shiver(s, 1.31 * GROUND_HZ, g.phase + 0.53);
         }
-        double lasting = TREMBLE * Mth.lerp(Mth.clamp(t - ticks, 0, 1), trembledBefore, trembled);
+        double lasting = Mth.lerp(Mth.clamp(t - ticks, 0, 1), trembledBefore, trembled);
         if (lasting > 0) {
             double s = t / 20, uneven = 0.75 + 0.25 * Math.sin(Mth.TWO_PI * 0.83 * s);
             pitch += GROUND_PITCH * lasting * uneven * shiver(s, GROUND_HZ, 0.31);
