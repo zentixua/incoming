@@ -70,6 +70,11 @@ public final class LaunchJet {
         return 1 - ground + ground * column;
     }
 
+    /** Share of the smoke the ground takes that gets there, the rest is laid on the way in the jet: with {@link #pointMatter} all of the motor's smoke, once. */
+    public static double lands(double column) {
+        return 1 - column;
+    }
+
     /** Variable-density diameter d′ = d·√(ρ_exit/ρ) of all nozzles together, m (Chen, Rodi 1980; Thring, Newby 1953). */
     static double diameter(Motor motor) {
         return 2 * motor.exitRadius() * Math.sqrt(motor.nozzles() * motor.exitDensity() / CloudModel.RHO);

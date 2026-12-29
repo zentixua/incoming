@@ -88,6 +88,9 @@ class LaunchJetTest {
         }
         assertEquals(1, LaunchJet.pointMatter(0, 0.03), 1e-12, "past the transition: the whole trail");
         assertEquals(0.03, LaunchJet.pointMatter(1, 0.03), 1e-12, "jet-like: the jet column only");
+        // what hangs in the jet and what has landed are the products once: both were given whole
+        for (double ground = 0; ground <= 1; ground += 0.1) for (double column : new double[]{0, 0.03, 0.4, 1})
+            assertEquals(1, LaunchJet.pointMatter(ground, column) + ground * LaunchJet.lands(column), 1e-12, ground + " " + column);
     }
 
     /**

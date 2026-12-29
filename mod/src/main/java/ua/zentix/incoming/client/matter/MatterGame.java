@@ -264,13 +264,21 @@ public final class MatterGame {
         add(Cause.NUKE, new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, TICK, Shape.disc(0, 0, 0, r, 1), Ground.STONE.dust, .5, seed)), null), at, at.y, 0, seed).steady();
     }
 
-    /** What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since. */
-    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, long late) {
+    /** The same with the share {@code k} of a motor's smoke. */
+    private static Amounts smoke(Amounts a, double k) {
+        return new Amounts(a.soot() * k, a.fine(), a.coarse(), a.mist() * k, a.grains(), a.heat(), a.gas(), a.pushX(), a.pushY(), a.pushZ(), a.outward());
+    }
+
+    /**
+     * What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since; {@code lands}: share of the
+     * motor's smoke going there that the trail has not laid in the air on the way ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#lands}); the dust it raises and its heat are the ground's alone.
+     */
+    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, double lands, long late) {
         Vec3 at = new Vec3(x, ground, z);
         MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
                 OurLand.ground(material), 0, motor.exitRadius(), 3);
         // the part in the air stays the trail's
-        add(Cause.MOTOR, new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null), at, ground, late, 3);
+        add(Cause.MOTOR, new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).map(e -> new Emitter(smoke(e.total(), lands), e.keys(), e.dust(), e.uneven(), e.seed())).toList(), null), at, ground, late, 3);
     }
 
     /**
