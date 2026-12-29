@@ -339,7 +339,7 @@ public final class Blasts {
     }
 
     private static boolean grounded(Cells cells, Vec3 at) {
-        return cells.at(Mth.floor(at.x), Mth.floor(at.y - .3), Mth.floor(at.z)).solid();
+        return cells.at(Mth.floor(at.x), Mth.floor(at.y - Blast.LIES), Mth.floor(at.z)).solid();
     }
 
     /** What the laws have said; null and a line in the log: they have failed. */

@@ -28,6 +28,23 @@ record BlastScene(BiConsumer<ServerLevel, BlockPos> builds, Vec3 tnt, Vec3 eye, 
     static final BlastScene COTTAGE = new BlastScene(BlastScene::cottage, new Vec3(.5, 0, 0), new Vec3(19.5, 8, -27.9), new Vec3(0, 6, 0));
     static final BlastScene POND = pond(3), POOL = pond(1);
 
+    /** So many TNT in one heap: on the grass, on paving, on the ground floor of a tower of fifteen storeys. */
+    static BlastScene heap(int tnt, boolean paved, boolean tower) {
+        double far = tower ? 110 : 22 * Math.pow(tnt, .25);
+        return new BlastScene((level, at) -> {
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-40, -1, -40), at.offset(40, -1, 40))) if (paved) level.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), 2);
+            if (tower) House.flats(level, at.offset(-9, 0, -9), 25, 25, 15);
+            int wide = (int) Math.ceil(Math.cbrt(tnt)), left = tnt - 1;
+            // in layers from the ground; the lit one has the middle place
+            for (int y = 0; left > 0; y++) for (int x = 0; x < wide; x++) for (int z = 0; z < wide && left > 0; z++) {
+                int px = x - wide / 2, pz = z - wide / 2;
+                if (px == 0 && y == 0 && pz == 0) continue;
+                level.setBlock(at.offset(px, y, pz), Blocks.TNT.defaultBlockState(), 2);
+                left--;
+            }
+        }, new Vec3(.5, 0, .5), new Vec3(-.85 * far, tower ? 12 : 3, -.53 * far), new Vec3(0, tower ? 28 : .25 * far, 0));
+    }
+
     private static void cottage(ServerLevel level, BlockPos at) {
         BlockPos o = at.offset(-4, 0, -4);
         for (int x = 0; x < 9; x++) for (int z = 0; z < 8; z++) {

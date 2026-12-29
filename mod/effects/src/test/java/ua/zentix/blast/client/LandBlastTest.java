@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import ua.zentix.blast.run.Shown;
 import ua.zentix.matter.source.Dust;
 import ua.zentix.matter.source.Front;
 import ua.zentix.matter.source.MatterSource;
@@ -32,6 +33,43 @@ class LandBlastTest {
             for (int i = 0; i < hard.length; i++) assertTrue(hard[i] <= hard[0] && hard[i] <= soil[i]);
             assertEquals(0, f.fine()[0][hard.length - 1]);
         }
+    }
+
+    /**
+     * What the crater of a charge on the ground gives is the soil of a bowl as wide as published craters, half as deep as its radius: 0.65·∛W m across and a quarter of that deep.
+     * However wide a hole the world gets, for that is a game number.
+     */
+    @Test
+    void dustOfACraterIsThatOfItsLaw() {
+        for (double kg : new double[]{19.2, 192, 960, 9600}) {
+            double r = .325 * Math.cbrt(kg), soil = Math.PI / 4 * r * r * r;
+            assertEquals(soil, crater(kg, .06).volume(), 1e-6 * soil, kg + " kg");
+            MatterSource s = LandBlast.of(Shot.bare(kg, Shot.TNT), crater(kg, .06), 3);
+            // COMBIC's shares of 1600 kg/m³, 196 m² a kilogram of small dust and 7.8 of coarse
+            assertEquals(soil * 1600 * .00987 * 196, s.total().fine(), .01 * s.total().fine(), kg + " kg");
+            assertEquals(soil * 1600 * .0185 * 7.8, s.total().coarse(), .01 * s.total().coarse(), kg + " kg");
+        }
+    }
+
+    /** A charge over the ground digs less the higher it is, by the rule the world's hole follows, and none beyond. */
+    @Test
+    void aChargeOverTheGroundGivesTheDustOfWhatItDigs() {
+        double w = Math.cbrt(19.2), whole = crater(19.2, 0).volume();
+        assertEquals(whole / 8, crater(19.2, w / 2).volume(), 1e-6 * whole);
+        assertEquals(0, crater(19.2, 1.01 * w).volume());
+    }
+
+    /** All a charge gives to the air is given while its fire and stem rise: nothing goes on smoking. */
+    @Test
+    void aChargeStopsGiving() {
+        for (double kg : new double[]{19.2, 192, 960, 9600}) {
+            double last = LandBlast.of(Shot.bare(kg, Shot.TNT), crater(kg, 0), 3).emitters().stream().mapToDouble(e -> e.keys().getLast().age()).max().orElseThrow();
+            assertTrue(last < 3 * Math.pow(kg, .25), kg + " kg gives for " + last + " s");
+        }
+    }
+
+    private static LandBlast.Place crater(double kg, double high) {
+        return BlastClient.place(new Shown.Seen((float) kg, (float) high, 0, true, null, 1), Soil.EARTH, false);
     }
 
     /** Far off and in a raid a column in water has fewer jets, but as much water, thrown as wide. */
