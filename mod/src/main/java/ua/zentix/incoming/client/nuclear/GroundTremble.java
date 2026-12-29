@@ -191,6 +191,7 @@ public final class GroundTremble {
         final BlockPos at;
         /** Ticks until it may let go again. */
         int rest;
+        boolean struck;
 
         Leak(double x, double y, double z, BlockState of, BlockPos at, double share) {
             this.x = x;
@@ -231,9 +232,13 @@ public final class GroundTremble {
     private void trickle(ClientLevel level, boolean mine, double shaking, boolean push) {
         if (shaking <= 0) return;
         for (Leak l : leaks) {
-            if (push) l.rest = random.nextDouble() < (mine ? .8 : .5) * l.share ? random.nextInt(5) : Math.max(l.rest, 10);
-            else if (--l.rest > 0 || random.nextDouble() >= (mine ? OFTEN_MINE : OFTEN) * shaking * l.share) continue;
-            if (l.rest > 0) continue;
+            if (push && random.nextDouble() < (mine ? .8 : .5) * l.share) {
+                // struck loose: it lets go within a quarter of a second, however lately it did
+                l.struck = true;
+                l.rest = random.nextInt(5);
+            }
+            if (--l.rest > 0 || !l.struck && random.nextDouble() >= (mine ? OFTEN_MINE : OFTEN) * shaking * l.share) continue;
+            l.struck = false;
             l.rest = 8 + random.nextInt(24);
             pinch(level, l, mine, shaking);
         }
@@ -242,27 +247,27 @@ public final class GroundTremble {
     /** What one crack lets go at once. */
     private void pinch(ClientLevel level, Leak l, boolean mine, double shaking) {
         double some = Fx.density(new Vec3(l.x, l.y, l.z));
-        int n = (int) Math.round(some * (mine ? 13 + 26 * shaking * l.share + random.nextInt(8) : 6 + random.nextInt(7)));
-        for (int k = 0; k < n; k++) grit(level, l.of, l.at, l.x + .09 * random.nextGaussian(), l.y, l.z + .09 * random.nextGaussian());
+        int n = (int) Math.round(some * (mine ? 13 + 26 * shaking * l.share + random.nextInt(8) : 9 + random.nextInt(8)));
+        for (int k = 0; k < n; k++) grit(level, l.of, l.at, l.x + .09 * random.nextGaussian(), l.y, l.z + .09 * random.nextGaussian(), !mine);
         // what lies on a roof goes with the wind that is; no wind comes down a mine
-        float big = .24f + .14f * random.nextFloat();
-        Fx.veil(dust(l.of, level, l.at)).size(big, 2.6f * big).life(45 + random.nextInt(35)).alpha((mine ? .2f : .17f) * (.6f + .4f * random.nextFloat())).wind(mine ? 0 : .5f)
+        float big = (mine ? .24f : .34f) + .14f * random.nextFloat();
+        Fx.veil(dust(l.of, level, l.at)).size(big, 2.6f * big).life(45 + random.nextInt(35)).alpha((mine ? .26f : .36f) * (.6f + .4f * random.nextFloat())).wind(mine ? 0 : .5f)
                 .vel(0, -.07, 0).spawn(level, l.x, l.y - .7 * big, l.z);
     }
 
     /** Colour of a block's dust: a third its own on a map, the rest grey. Of its full colour brown dust by a torch looked like embers. */
     private static int dust(BlockState s, ClientLevel level, BlockPos at) {
         int c = s.getMapColor(level, at).col, out = 0;
-        for (int shift = 0; shift <= 16; shift += 8) out |= (int) (.35 * (c >> shift & 255) + .65 * 160) << shift;
+        for (int shift = 0; shift <= 16; shift += 8) out |= (int) (.35 * (c >> shift & 255) + .65 * 175) << shift;
         return out;
     }
 
     /** A crumb of that block lets go at the place. */
-    private void grit(ClientLevel level, BlockState of, BlockPos at, double x, double y, double z) {
+    private void grit(ClientLevel level, BlockState of, BlockPos at, double x, double y, double z, boolean roof) {
         // right before the eye a grain is a sheet of squares
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (Math.hypot(x - eye.x, z - eye.z) < CLOSE) return;
-        Minecraft.getInstance().particleEngine.add(new Grit(level, x, y, z, Pebble.of(of), at, floor(level, x, y, z)));
+        Minecraft.getInstance().particleEngine.add(new Grit(level, x, y, z, Pebble.of(of), at, floor(level, x, y, z), roof));
     }
 
     /** Height of the first thing under a place that a crumb falls on. */
@@ -362,7 +367,7 @@ public final class GroundTremble {
             BlockState s = level.getBlockState(c);
             double chance = shaking * looseness(s);
             if (random.nextDouble() >= chance) continue;
-            grit(level, s, c, c.getX() + random.nextDouble(), c.getY() - .02, c.getZ() + random.nextDouble());
+            grit(level, s, c, c.getX() + random.nextDouble(), c.getY() - .02, c.getZ() + random.nextDouble(), false);
         }
     }
 
