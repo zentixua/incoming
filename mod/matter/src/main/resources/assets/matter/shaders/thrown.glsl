@@ -9,11 +9,13 @@ float strips(int seed, vec2 q, float across, float along) {
     float r = max(length(q), 1.), o = log2(max(r / across, 1.)), f = smoothstep(.3, .7, fract(o)); vec2 d = q / r * exp2(floor(o));
     return mix(unoise(seed, vec3(d, r / along)), unoise(seed, vec3(2. * d, r / along)), f);
 }
-// presentation: how high the roll stands at a place, in crests, by the reference's crest: long ridges along its way two crests wide with lesser ones on them, and nowhere lower than LOW_: it has no gap
-const float LOW_ = .74, HIGH_ = 1.42;
-float stands(vec2 q, float top) {
-    float n = .32 * strips(94, q, 1.8 * top, 8. * top) + .18 * strips(95, q, .75 * top, 6. * top) + .28 * unoise(96, vec3(q / (.8 * top), 0)) + .22 * unoise(97, vec3(q / (.38 * top), 0));
-    return mix(LOW_, HIGH_, smoothstep(.33, .67, n));
+// presentation: how high the roll and the mass behind it stand at a place, in crests, by the reference's: long ridges along its way two crests wide, and on them lumps a crest and less wide with hollows between, that rise and sink as it goes by. The front
+// has no gap: nowhere is it lower than LOW_. Behind it hollows are as deep as a third of a crest (DEEP_), and right behind the crest runs a trough (TROUGH): so its edge stands alone, lit from behind, with a shade after it
+const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .26;
+// s: age there, throws
+float stands(vec2 q, float top, float s) {
+    float n = .27 * strips(94, q, 1.8 * top, 8. * top) + .15 * strips(95, q, .75 * top, 6. * top) + .34 * unoise(96, vec3(q / top, .3 * s)) + .24 * unoise(97, vec3(q / (.45 * top), .5 * s));
+    return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.32, .66, n)) * (1. - TROUGH * smoothstep(.7, 1.2, s) * (1. - smoothstep(1.7, 2.6, s)));
 }
 // presentation: where the front is late, by at most RAGGED throws, a sixth of a crest and more wide: the reference's edge spreads by .23 s at most, and a longer wait made gaps in the front
 const float RAGGED = .2;

@@ -42,8 +42,8 @@ void lift() {
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low = top; if (lo >= g.x + max(top * tallest(th), h.y)) continue;
         float in_, hot;
         if (throws_) {
-            low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
-            float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
+            low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z, 0.) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
+            float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
             if (come > 0.) in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z;
         } else in_ = share * within(lo, lo + h.y, g.x, top) / (top * h.y);
         hot = within(lo, lo + h.y, g.x, low) / (low * h.y);

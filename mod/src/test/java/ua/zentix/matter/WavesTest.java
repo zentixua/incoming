@@ -36,10 +36,12 @@ class WavesTest {
         float[] roll = new float[6 * 5], swift = new float[5]; double may = MatterEngine.ROLLS * MatterSettings.HIGH.bricks(); float angle = MatterSettings.HIGH.angle(), one = 0;
         for (int k = 0; k < 5; k++) { float[] a = {400 * k, 0, 1590, 1700, 96, 20}; System.arraycopy(a, 0, roll, 6 * k, 6); swift[k] = 206; }
         for (int many = 1; many <= 5; many++) {
-            float wider = Waves.wider(roll, swift, many, angle, 0, -1900, may); double n = 0; for (int k = 0; k < many; k++) n += Waves.needs(roll, swift, k, wider, angle, 0, -1900);
+            float wider = Waves.wider(roll, swift, many, angle, 0, -1900, may); double n = 0; for (int k = 0; k < many; k++) n += Waves.needs(roll, swift, k, wider, angle, 0, -1900, false);
             assertTrue(n <= may, many + " rolls need " + n + " of " + may); if (many == 1) one = wider; else assertTrue(wider >= one);
         }
-        assertTrue(one < 2.5, "cells of one roll " + one + " times wider");
+        assertTrue(one < 4, "cells of one roll " + one + " times wider");
+        // as it passes the eye the rest of the ring keeps half of the share
+        for (int k = 0; k <= 20; k++) { roll[2] = 1690 + 20 * k; roll[3] = roll[2] + 110; assertTrue(Waves.wider(roll, swift, 1, angle, 0, -1900, may) < 6, "at " + roll[3] + " m"); }
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */

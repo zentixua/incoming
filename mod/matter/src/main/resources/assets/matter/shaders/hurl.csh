@@ -30,8 +30,8 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
-// presentation: nothing that churns goes higher than this, crests: the mass has a top, for as long as it is stirred
-const vec2 LID = vec2(1., 1.55);
+// presentation: what stands over its place's own height (stands) comes down as by its weight, so many times a throw, the faster the higher over it, and is stirred no more. Stopped at one height for all, the mass ended in a lid cut with a ruler
+const float FALLS = 2.2, TAKES = 5.; const vec2 LID = vec2(.85, 1.35);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
 const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
@@ -55,7 +55,7 @@ void main() {
         if (since > SPENT.y * one || y > 3. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
-        vec2 dir = q / max(r, 1.); float high = stands(q, th.z), at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z), s = since / one - wait, step_ = DT / one;
+        vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one;
         // the roll at the cell's sides, each at its own place: from the middle it stood half a cell too near on one side of the burst and too far on the other, and cells of 32 m rose for half a minute south of it and sank north
         vec2 e = vec2(.5 * h.x, 0), lo = vec2(course(k, length(q - e.xy)).x, course(k, length(q - e.yx)).x), hi = vec2(course(k, length(q + e.xy)).x, course(k, length(q + e.yx)).x);
         lo = (WAGE[k].yy - lo) / one - wait; hi = (WAGE[k].yy - hi) / one - wait;
@@ -74,13 +74,13 @@ void main() {
             }
         }
         if (s <= 0.) continue;
-        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at);
+        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
         if (stirs > 0. && lid > 0.) {
             vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
         }
-        // what still rises over the top of the mass is stopped
-        if (s > .15 && open.y > 0. && (only < 0 || only == 1) && u.y > 0.) u.y *= mix(1., pow(max(lid, .02), min(12. * step_, 1.)), 1. - smoothstep(SPENT.x, SPENT.y, s));
+        float over_ = at / high;
+        if (s > .3 && over_ > LID.x && open.y > 0. && (only < 0 || only == 1)) u.y += (min(u.y, -FALLS * (over_ - LID.x) * high * th.y) - u.y) * min(TAKES * step_, 1.) * smoothstep(.3, .7, s) * smoothstep(LID.x, LID.x + .2, over_) * (1. - smoothstep(SPENT.x, SPENT.y, s));
     }
     if (any_) imageStore(O, t, unrounded(u, t));
 }

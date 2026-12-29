@@ -285,7 +285,7 @@ final class Waves {
     /** The crest is so many cells high in it: by three it was a row of steps, and its face and its top were one light. By the eye, where its lumps fill the view, up to {@code NEAR}. */
     private static final float CELLS = 5, NEAR = 8;
     /** Nearer than so many crests the mass behind it keeps such cells as many times longer: who stands under the wave sees nothing else. */
-    private static final float ROUND = 7, LONGER = 2.4f;
+    private static final float ROUND = 5, LONGER = 1.6f;
     /** The part of the roll, from its edge back, that has its face and its crest. */
     private static final float FACE = .4f;
     /** Ground so much higher than the burst's still has the roll on it, m. */
@@ -304,10 +304,14 @@ final class Waves {
         wider = wider(roll, swift, rolling, angle, eyeX, eyeZ, may * passed(roll, rolling, eyeX, eyeZ));
     }
 
-    /** How much wider the cells of these rolls have to be, so that all of them together need no more than {@code may} bricks. */
+    /**
+     * How much wider the cells of these rolls have to be, so that all of them together need no more than {@code may} bricks. What stands by the eye keeps its cells and is served first, but never by more than half:
+     * else the roll along the horizon lost its own for the moment in which it came near.
+     */
     static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may) {
-        float wider = 1;
-        for (; wider < 16; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ); if (n <= may) break; }
+        double near = 0; for (int k = 0; k < rolling; k++) near += needs(roll, swift, k, 1, angle, eyeX, eyeZ, true);
+        float wider = 1; double left = Math.max(may - near, .5 * may);
+        for (; wider < 16; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ, false); if (n <= left) break; }
         return wider;
     }
 
@@ -321,11 +325,11 @@ final class Waves {
     /** So many times as many are there as the dust fills: beside it, over it and at the ground, for matter that is about to enter (15 kt, counted in the lab). */
     private static final double SPILLS = 1.7;
 
-    /** Bricks a roll needs with cells {@link #wider}: along its ring, face and mass behind it, and what it has just left. */
-    static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ) {
+    /** Bricks a roll needs, by the eye ({@code by}) or everywhere else, with cells {@link #wider}: along its ring, face and mass behind it, and what it has just left. */
+    static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ, boolean by) {
         int parts = 64; double n = 0; float out = roll[6 * k + 3], deep = out - roll[6 * k + 2], top = roll[6 * k + 5], arc = (float) (2 * Math.PI * out / parts);
         for (int i = 0; i < parts; i++) {
-            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, top, away, angle * away); boolean near = away < ROUND * top;
+            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
             // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
             float cell = near ? one : 2 * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
             for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
@@ -337,9 +341,9 @@ final class Waves {
 
     private static double bricks(int l, float deep, float arc, float top) { float s = 16 * MatterGrid.ACROSS[l]; return SPILLS * arc / s * (deep / s + 1) * Math.ceil(MatterEngine.TALL * top / (16 * MatterGrid.UP[l])); }
 
-    /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. By the eye they grow by the root of what others do: there the mass fills the view, and in cells of four metres it was a blur with square shades. */
+    /** Cells of a roll so high {@code away} m from the eye, where the setting gives {@code seen} m. By the eye they do not grow with the others: there the mass fills the view, and in cells of four metres lumps of three to ten were gone within a third of a second. */
     private static float one(float wider, float top, float away, float seen) {
-        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) Math.pow(wider, 1 - .5 * near) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
+        float near = Math.clamp(2 - away / (ROUND * top), 0, 1); return (float) Math.pow(wider, 1 - near) * Math.max(top / NEAR, Math.min(1.5f * seen, Math.max(top / CELLS, seen)));
     }
 
     /** What is left of the share of bricks for rolls that have passed the eye long since: its own dust hides them, and the cloud over it needs them more. */
