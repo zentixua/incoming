@@ -119,6 +119,8 @@ public final class Matter {
         private double pent;
         /** Walls round it and the air's clock when they were counted, s. */
         private int walls; private double counted = Double.NaN;
+        /** A place under what it has over it, found with the walls; null: it stands in the open. */
+        private double @Nullable [] under;
 
         private Event(MatterSource source, Vec3 at, double ground, double born, long seed) { this.source = source; this.at = at; this.ground = ground; this.born = born; this.seed = seed; }
 
@@ -749,9 +751,16 @@ public final class Matter {
         boolean in = s.walls >= MatterBlocks.INSIDE;
         if (age < BREAK && in || !(t - s.counted < (in ? STAND : OPEN)) || t < s.counted) { s.walls = blocks.walls(s.at.x - originX, s.at.y, s.at.z - originZ);
             s.counted = world != null && world.getChunkSource().getChunkNow((int) Math.floor(s.at.x) >> 4, (int) Math.floor(s.at.z) >> 4) == null ? Double.NaN : t;       // walls that are not there yet count for this step only
+            s.under = s.wide || s.vast ? null : blocks.covered(s.at.x - originX, s.at.y, s.at.z - originZ, s.walls);
         }
         return s.walls;
     }
+
+    /** Where it stands under ground or a roof ({@link MatterBlocks#covered}); null: in the open. */
+    private double @Nullable [] covered(Event s, double age, double t) { walls(s, age, t); return s.under; }
+
+    /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
+    private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
 
     /** It stands in a building. */
     private boolean inside(Event s, double age, double t) { return walls(s, age, t) >= MatterBlocks.INSIDE; }
@@ -1026,10 +1035,10 @@ public final class Matter {
                     MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
-                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), (float) (s.at.z + way.z - originZ), s.given, s.seed);
+                    if (wave != null && (s.wide || !inside(s, age, t))) s.wave = engine.wave(wave, (float) (s.at.x + way.x - originX), from(s, age, t), (float) (s.at.z + way.z - originZ), s.given, s.seed);
                 }
                 // the server breaks the walls some ticks after the burst: then the wave is out, and what it has missed comes at once
-                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), (float) (s.at.z - originZ), 0, s.seed);
+                else if (s.wave == null && !s.wide && s.source.wave() != null && age < Math.min(LATE, s.source.wave().end()) && !inside(s, age, t)) s.wave = engine.wave(s.source.wave(), (float) (s.at.x - originX), from(s, age, t), (float) (s.at.z - originZ), 0, s.seed);
                 // neither a clock that waits for the server nor a stall of the game loses or repeats anything
                 if (until <= s.given) { if (s.wave != null) engine.wave(s.wave, s.given, step); continue; }
                 // what is born over a stretch of land is not held by one house; all else stays on its side of the walls
@@ -1040,7 +1049,7 @@ public final class Matter {
                 }
                 if (s.wave != null) engine.wave(s.wave, until, step);
                 if (!fits(in.size(), of.size(), places)) { waiting = true; continue; }
-                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, walls(s, age, t), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
+                if (!s.wide) { MatterCalls.mark("events"); if (!of.isEmpty() || s.pent > Release.NONE) s.pent = Release.indoors(of, blocks, covered(s, age, t) == null ? s.walls : Math.max(s.walls, MatterBlocks.INSIDE), x, s.at.y, z, s.pent, step); MatterCalls.mark("indoors"); }
                 in.addAll(of);
                 s.given = until;
             }

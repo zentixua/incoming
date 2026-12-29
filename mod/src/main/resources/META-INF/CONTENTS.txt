@@ -26,8 +26,8 @@ What the mod does outside the game's own data
 
 Reflection
   Other mods       optional ones without an open interface for what is needed, only when they are installed. It reads the state of
-                   Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, and hands Voxy the changed
-                   chunks for its far terrain. Private fields of theirs: one of Voxy, one of Sound Physics Remastered. Private
+                   Voxy, Flashback, Iris, Sound Physics Remastered and LambDynamicLights, hands Voxy the changed
+                   chunks for its far terrain, and tells Sound Physics to leave the mod's own sounds alone. Private fields of theirs: one of Voxy, one of Sound Physics Remastered. Private
                    methods: two of Voxy, to give it back the far meshes held until a blast wave reaches them.
   The game         none of its closed fields; those the mod uses are listed openly in META-INF/accesstransformer.cfg here and in
                    zentix_effects, each with its reason
