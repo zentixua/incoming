@@ -116,6 +116,7 @@ public final class IncomingClient {
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
             e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
+            e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame.MATTER::load);
             e.enqueueWork(FarLand::init);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
