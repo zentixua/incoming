@@ -358,7 +358,9 @@ public final class MatterPicture {
     /** Moves what the gas carries for the picture; called by the engine at the end of a part {@code dt} of a step of {@code whole} seconds. */
     void carry(float dt, float whole, Waves waves) {
         e.air(coords, dt); coords.i("BIRTH", 0); coords.i("GREAT", e.great() ? 1 : 0); coords.i("BYBRICK", e.byBrick()); coords.f("CALM", calm); 
-        int[] first = new int[2], piece = new int[2]; double calmer = calmer(seen(e.grid.at, (double) e.law.angle * e.tight(), e.eyeX, e.eyeY, e.eyeZ)); coords.f("LEAD", (float) (.5 * LONG * calmer));
+        int[] first = new int[2], piece = new int[2];
+        // presentation: while a great round cloud rises, its face and its dust's keep the pace they were made for
+        double calmer = e.rolls.length > 0 ? 1 : calmer(seen(e.grid.at, (double) e.law.angle * e.tight(), e.eyeX, e.eyeY, e.eyeZ)); coords.f("LEAD", (float) (.5 * LONG * calmer));
         for (int i = 0; i < 2; i++) {
             Turns t = pairs[i].turns; int was = t.ended, phase = (was + 1) % 2; piece[i] = (was + 1) / 2 + (was % 2 == 0 ? 7 : 0) + 3 * i;
             if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
