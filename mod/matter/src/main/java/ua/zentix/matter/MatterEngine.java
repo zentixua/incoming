@@ -278,7 +278,7 @@ public final class MatterEngine {
         double left = mayFar(others + more, (int) slots); far = giving(far, old - yieldingFar, old, left, WIDEST);
         if (givers.yields() && !givers.near() && far * dear < 1.02f) { givers.yielded(); far = 1; }
         // the others' cells are as if what gives way were not there, while it still can
-        double gives = gives(aside, more, may) + gone(old, old - yieldingFar); if (gives == more + old) gives -= grid.readyAside();
+        double gives = gives(aside, more, may) + gone(far, old, old - yieldingFar); if (gives == more + old) gives -= grid.readyAside();
         double free = (grid.freeSlots() - held + ready + gives) / slots + (givers.yields() ? TAKES : 0);
         // a place that was refused says more than any count: a Shahed's cloud kept half a metre in the lowest sixteen, had no slot above them, and showed the border as a straight cut
         if (denied > 0) free = Math.min(free, DENIED); denied = 0;
@@ -309,7 +309,7 @@ public final class MatterEngine {
     /** Of its bricks, those as good as free for the others: all, while its cells can still grow. */
     static double gives(float aside, int more, double may) { return aside < COARSEST ? more : Math.max(more - may, 0) / 2; }
     /** The same where {@code soon} are left once those told to go are gone. */
-    static double gone(int more, double soon) { return more - soon; }
+    static double gone(float far, int more, double soon) { return far < WIDEST ? more : more - soon; }
     static final double ASIDE = .4, LEAST = .04;
     /** Between the shares of free bricks at which {@link #tight} tightens and lets go. */
     private static final double RESERVE = .23;

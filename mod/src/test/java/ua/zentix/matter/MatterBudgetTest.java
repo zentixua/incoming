@@ -106,7 +106,7 @@ class MatterBudgetTest {
                 alone.step(need); double own = Math.min(need / Math.pow(tight, 2), slots); beside.told.add(own); double left = beside.told.size() > LAG ? beside.told.remove() : beside.used;
                 beside.used = own > beside.used ? own : Math.max(Math.min(beside.used, left), own);
                 double may = MatterEngine.mayFar((int) beside.used, slots); far = MatterEngine.giving(far, wanted, (int) smoke, may, MatterEngine.WIDEST);
-                tight = MatterEngine.tight(tight, (float) ((slots - beside.used - smoke + MatterEngine.gone((int) smoke, wanted)) / slots), (float) (Math.max(beside.used - own, 0) / slots), (int) (beside.used + smoke), few);
+                tight = MatterEngine.tight(tight, (float) ((slots - beside.used - smoke + MatterEngine.gone(far, (int) smoke, wanted)) / slots), (float) (Math.max(beside.used - own, 0) / slots), (int) (beside.used + smoke), few);
                 late = Math.max(late, tight); if (i > 2 * LAG) full = Math.max(full, beside.used + smoke);
             }
             assertTrue(late <= 1.05 * alone.most, need + " after " + before + ": cells " + late + " times coarser, alone " + alone.most); assertTrue(full < .97 * slots, need + " after " + before + ": " + full + " bricks taken");

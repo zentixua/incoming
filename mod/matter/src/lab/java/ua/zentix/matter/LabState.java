@@ -21,7 +21,7 @@ import java.util.zip.GZIPOutputStream;
 /** The engine at one moment in a file: look changes need no new simulation. A loaded state can also go on. */
 final class LabState {
     private LabState() {}
-    private static final int GIVERS = 0x47495645;
+    private static final int GIVERS = 0x47495646;
 
     record Head(String scene, int slots) {}
     private record Part(int texture, int format, int type, int bytes) {}
@@ -81,7 +81,7 @@ final class LabState {
             double[] t = new double[e.picture.turns().length]; int k = 0; try { while (k < t.length) t[k++] = i.readDouble(); } catch (java.io.EOFException none) { if (k <= 6) java.util.Arrays.fill(t, 0); }        // the detail's phases begin anew: worn lumps may show
             e.picture.turns(t);
             // whose cells give way: without it a strike after the burst had other neighbours in the lab than in the game
-            try { if (i.readInt() == GIVERS) e.kept(i); } catch (java.io.EOFException older) { Matter.LOG.warn("[matter] this state does not say where its matter came from: which cells give way is not as in the game"); }
+            try { if (i.readInt() != GIVERS) throw new java.io.EOFException("kept otherwise"); e.kept(i); } catch (java.io.EOFException older) { Matter.LOG.warn("[matter] this state does not say where its matter came from: which cells give way is not as in the game"); }
         }
     }
 }
