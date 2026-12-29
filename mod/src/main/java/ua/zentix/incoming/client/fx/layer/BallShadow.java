@@ -154,7 +154,7 @@ final class BallShadow {
         RenderSystem.setShaderTexture(2, BallGround.texture(0)); RenderSystem.setShaderTexture(5, BallGround.texture(1)); RenderSystem.setShaderTexture(6, BallGround.texture(2));
         RenderSystem.setShaderTexture(7, SolidShapes.texture());
         BallTimes.Way way = BallTimes.way;
-        boolean once = way != BallTimes.Way.SHIPPED;
+        boolean once = way != BallTimes.Way.SHIPPED && way != BallTimes.Way.OPEN;
         view(a, f, inverse, forward);
         if (way == BallTimes.Way.NO_RAYS) a.safeGetUniform("PallBalls").set(new Matrix4f().zero());
         a.safeGetUniform("BallUnder").set(f.ballUnder.x, f.ballUnder.y, f.ballUnder.z, f.ballUnder.w);

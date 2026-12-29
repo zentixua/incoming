@@ -65,7 +65,7 @@ public final class OpenAir {
 
     private static int texture = -1;
     private static ByteBuffer section;
-    /** Bytes per voxel: skylight, block light, the smoke's and dust's open share, unused (RGBA8). */
+    /** Bytes per voxel: skylight, block light, the smoke's and dust's open share, and what a flash goes by while light and picture are not of one moment ({@link #late}) (RGBA8). */
     static final int TEXEL = 4;
     /** One section in texture order before upload. */
     private static final byte[] VOXELS = new byte[TEXEL * 4096];
@@ -308,6 +308,9 @@ public final class OpenAir {
     /** Section (sx, sy, sz) into window slot {@code slot}: from the light engine, or outdoor air while it waits ({@code placeholder}). */
     private static void load(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz, int slot,
                              boolean placeholder) {
+        long key = SectionPos.asLong(sx, sy, sz);
+        // what the slot holds was read from this same section
+        boolean again = SKY_SEEN[slot] != null && (STORED[slot] == key || STORED[slot] == ~key);
         SKY_SEEN[slot] = null;
         LAMPS_SEEN[slot] = null;
         if (placeholder) {
@@ -320,7 +323,7 @@ public final class OpenAir {
             }
             air = true;
         } else {
-            fill(level, sky, block, sx, sy, sz);
+            fill(level, sky, block, sx, sy, sz, again);
             SectionPos at = SectionPos.of(sx, sy, sz);
             SKY_SEEN[slot] = sky.getDataLayerData(at);
             LAMPS_SEEN[slot] = block.getDataLayerData(at);
@@ -355,7 +358,7 @@ public final class OpenAir {
      * Section skylight, block light and the smoke's and dust's open share into {@link #VOXELS} ({@link #TEXEL} bytes per voxel; x
      * fastest, then y, then z — texture order).
      */
-    private static void fill(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz) {
+    private static void fill(ClientLevel level, LayerLightEventListener sky, LayerLightEventListener block, int sx, int sy, int sz, boolean again) {
         byte[] v = VOXELS;
         if (level.getChunkSource().getChunkNow(sx, sz) == null || sy < level.getMinSection() || sy >= level.getMaxSection()) {
             // no chunk — unknown: outdoor air, no lamps; above world — sky, below — enclosed
@@ -376,6 +379,8 @@ public final class OpenAir {
         net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(sx, sz);
         // the layers' own bytes, two cells each; one that holds the same light everywhere has none, and asking it for them would give it some
         byte[] skies = data == null || data.isDefinitelyHomogenous() ? null : data.getData(), glows = lamps == null || lamps.isDefinitelyHomogenous() ? null : lamps.getData();
+        var states = chunk.getSection(level.getSectionIndexFromSectionY(sy));
+        int tx = Math.floorMod(sx, SX) * 16, ty = Math.floorMod(sy, SY) * 16, tz = Math.floorMod(sz, SX) * 16;
         int evenSky = data == null ? 0 : data.get(0, 0, 0), evenLamp = lamps == null ? 0 : lamps.get(0, 0, 0);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
@@ -383,12 +388,19 @@ public final class OpenAir {
                 int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : evenSky;
                 // the smoke's and dust's surface in this column (leaves and air pass): open above it
                 int surface = ua.zentix.base.api.DustTop.top(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
+                int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - sy * 16;
                 for (int y = 0, k = TEXEL * (z * 256 + x), cell = z << 4 | x; y < 16; y++, k += TEXEL * 16, cell += 256) {
                     int s = skies == null ? column : nibble(skies, cell);
                     v[k] = (byte) (s * 17);
                     v[k + 1] = (byte) ((glows == null ? evenLamp : nibble(glows, cell)) * 17);
                     v[k + 2] = (byte) dustOpen(y > surface, s);
-                    v[k + 3] = 0;
+                    int had = 0;
+                    if (s == 0 && again) {
+                        int m = TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx + x);
+                        had = Math.max(mirror[m] & 0xFF, mirror[m + 3] & 0xFF);
+                        if (had > 0 && !states.getBlockState(x, y, z).canOcclude()) had = 0;
+                    }
+                    v[k + 3] = (byte) late(y > top, had);
                 }
             }
         }
@@ -408,8 +420,17 @@ public final class OpenAir {
     }
 
     /**
+     * The light of the sky a flash goes by where the light engine's is not of the picture's moment, 0..255; 0: the engine's. As a wave breaks a wall, a cell that has just become rubble holds no light while the
+     * wall behind it is drawn still: it keeps what it {@code had} as air, 254 at most, and the block there is still in the light it was drawn in. And a cell with nothing over it is open (255) before the
+     * engine has brought the light there, whatever the block was drawn in. In rock and rooms neither is so.
+     */
+    static int late(boolean open, int had) {
+        return open ? 255 : Math.min(had, 254);
+    }
+
+    /**
      * Uploaded light-engine voxel at texture voxel (tx, ty, tz): skylight (channel 0), block light (1) or the smoke's and dust's open
-     * share (2), 0..255.
+     * share (2), a flash's light of the sky (3: {@link #late}), 0..255.
      */
     public static int stored(int tx, int ty, int tz, int channel) {
         return mirror[TEXEL * ((tz * SIZE_Y + ty) * SIZE_XZ + tx) + channel] & 0xFF;

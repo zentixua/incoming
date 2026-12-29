@@ -108,7 +108,9 @@ vec3 faceLight(vec3 p, vec3 n) {
     float weight = 0.0;
     for (int i = 0; i < 4; i++) {
         vec2 o = vec2(float(i & 1), float(i >> 1)), side = abs(1.0 - o - part);
-        vec2 t = texelFetch(PallOpen, (ivec3(floor(low + o.x * u + o.y * v)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).rg;
+        vec4 cell = texelFetch(PallOpen, (ivec3(floor(low + o.x * u + o.y * v)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0);
+        // rubble before a wall still drawn: the wall's light was that of the air there (OpenAir.late, under 255)
+        vec2 t = vec2(max(cell.r, cell.a * step(cell.a, 0.998)), cell.g);
         // a cell in a wall holds no light and says nothing of the room
         float w = side.x * side.y * step(0.03, max(t.r, t.g)) + 1e-5;
         sum += w * t;
