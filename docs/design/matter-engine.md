@@ -122,8 +122,8 @@ closed function of that time and of what the cell holds, so two steps take what 
 
 The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
 
-**The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the old holds over half of the store, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
-air. The bricks do not fall as the matter does: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
+**The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the store is still so short that cells are over 2 times wider than the setting's, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
+air. How many bricks are held says little: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
 
 **What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
 runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.

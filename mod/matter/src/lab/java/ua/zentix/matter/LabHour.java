@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * A long play: clouds of hot smoke and dust one after another over some hundred metres, fires between them, the wind on, then quiet, then one blast near the eye. What was old has to be gone: the matter in the air and the bricks that hold it
- * come down in the quiet, the account of the matter closes, and the late blast has the cells it has in clean air. In long steps and cells of 4 m and up, for at the game's pace an hour takes a day here: it says what holds the bricks, nothing
+ * A long play: clouds of hot smoke and dust one after another over some hundred metres, fires between them, the wind on, then quiet, then one blast near the eye. What was old has to be gone: the matter in the air comes down
+ * in the quiet and the store is no longer short, the account of the matter closes, and the late blast has the cells it has in clean air. In long steps and cells of 4 m and up, for at the game's pace an hour takes a day here: it says what holds the bricks, nothing
  * of a cloud's shape.
  */
 final class LabHour {
@@ -23,8 +23,8 @@ final class LabHour {
 
     /** What is left of the matter in the air after ten quiet minutes, at most: the wind has taken what came last a third of the way to where nothing is seen any more, and what came before that is gone (est.; .43 measured). */
     private static final double STAYS = .6;
-    /** Share of the store old smoke may still hold then: by half free a new cloud is in no want (est.; the store gives what is free to finer cells of the old, so it never empties by what has left). */
-    private static final double HOLDS = .5;
+    /** How short of bricks the store may still be then: the cells are so many times wider than the setting's (est.; 1.7 measured, 64 where nothing leaves). Not how many bricks are held: what is free goes to finer cells of what is left. */
+    private static final double SHORT = 2;
     /** How much wider the cells of the late blast may be than in clean air, and the share of what was given that the account may miss. */
     private static final double WIDER = 1.25, LOST = .01;
 
@@ -46,10 +46,10 @@ final class LabHour {
             if (e.time() < told + tell) continue;
             told = e.time(); tell(e, most, t0); if (set.containsKey("rays")) System.out.println("  " + LabSight.of(e)); most = 0;
         }
-        double left = (e.totals[0] + e.totals[1]) / high, held = (double) e.bricksInUse() / e.grid.slots; if (set.containsKey("save")) LabState.save(e, "mushroom@0:0:" + e.time(), new File(set.get("save")));
+        double left = (e.totals[0] + e.totals[1]) / high, held = (double) e.bricksInUse() / e.grid.slots, tight = e.tight(); if (set.containsKey("save")) LabState.save(e, "mushroom@0:0:" + e.time(), new File(set.get("save")));
         double miss = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))), now = late(e, new ArrayList<>());
-        System.out.printf(Locale.ROOT, "hour: after %.0f quiet minutes %.3f of the most matter there was is in the air (%.2f at most), %.2f of the store is held (%.2f), %.4f of all is not in the account (%.2f); a late blast has cells of %.2f m, %.2f in clean air (%.2f times at most)%n", quiet, left, STAYS, held, HOLDS, miss, LOST, now, clean, WIDER);
-        if (left > STAYS) fails.add("the old does not leave the air"); if (held > HOLDS) fails.add("the old does not leave the store"); if (!(miss <= LOST)) fails.add("the account does not close"); if (!(now > 0 && now <= WIDER * clean)) fails.add("the late blast has coarse cells");
+        System.out.printf(Locale.ROOT, "hour: after %.0f quiet minutes %.3f of the most matter there was is in the air (%.2f at most), %.2f of the store is held in cells %.2f times wider than the setting's (%.2f), %.4f of all is not in the account (%.2f); a late blast has cells of %.2f m, %.2f in clean air (%.2f times at most)%n", quiet, left, STAYS, held, tight, SHORT, miss, LOST, now, clean, WIDER);
+        if (left > STAYS) fails.add("the old does not leave the air"); if (tight > SHORT) fails.add("the old does not leave the store"); if (!(miss <= LOST)) fails.add("the account does not close"); if (!(now > 0 && now <= WIDER * clean)) fails.add("the late blast has coarse cells");
         System.out.println("hour: " + (fails.isEmpty() ? "holds" : "FAILS: " + String.join(", ", fails))); e.close(); return fails.isEmpty();
     }
 
