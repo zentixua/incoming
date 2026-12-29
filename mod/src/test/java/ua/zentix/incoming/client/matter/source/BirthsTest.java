@@ -100,7 +100,7 @@ class BirthsTest {
 
     /** Every file that makes matter, and its cause. */
     private static final Map<String, String> GIVERS = Map.ofEntries(
-            Map.entry("LandBlast", "charge, fuel, crater, wave"), Map.entry("Soil", "crater"), Map.entry("WaterBlast", "water thrown"), Map.entry("Swept", "wave, less what has gone"),
+            Map.entry("LandBlast", "charge, fuel, crater, wave"), Map.entry("Soil", "crater"), Map.entry("WaterBlast", "water thrown"),
             Map.entry("Rubble", "blow of a fall"), Map.entry("client/Struck", "blow of a fall"), Map.entry("Hearths", "blocks that burn, water on them"),
             Map.entry("MatterGame", "gas blown out, surface under a flash, trail"), Map.entry("Buried", "charge held in the ground"), Map.entry("Collapse", "fall of a known height"),
             Map.entry("Fires", "oil and fuel that burn"), Map.entry("Ground", "crater"), Map.entry("Jets", "motor"), Map.entry("GroundWave", "nuclear wave"), Map.entry("Breach", "walls a nuclear wave breaks"),

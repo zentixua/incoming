@@ -63,6 +63,7 @@ tools/matter_lab/run.sh walls /tmp/f place=house rock=1 size=5 hole=0 tnt=1 coar
 tools/matter_lab/run.sh corner /tmp/f                                # a far source beside a corner of the coarsest cells: its smoke stays with it
 tools/matter_lab/run.sh hills /tmp/f                                 # wind and fires over hills in coarse cells: no air is lost in cells that hold hardly any
 tools/matter_lab/run.sh mushroom /tmp/f kt=15 hob=0 dist=1900 stand=80   # a detonation as the game has it, below; storm=1 its fire storm, map=h.raw a real land
+tools/matter_lab/run.sh swept /tmp/f                                 # dust that lies on a street once (kg=): after a blast in a shut yard, after one in the street, for a joiner told newest first; a minute
 tools/matter_lab/run.sh joined /tmp/f                                # a player joins `late=` s after a small burst: its cloud is whole in the next frame, and its past is run once
 tools/matter_lab/run.sh gap /tmp/f gaps=10                         # fires and a burst's cloud after a gap in the clock that no step was taken in, against an engine that ran through it: the same matter, height, place and width, in as many steps for any gap (from= wind= hearths= only=0|1)
 tools/matter_lab/run.sh grounds /tmp/f                               # a small burst alone, then with a pinch of dust from `from=` s on over ground `high=` m higher: the air under its cloud rises as fast (log=1 step by step)

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
-import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Shown;
@@ -34,45 +33,6 @@ class LandBlastTest {
             assertTrue(hard[0] > 0 && soil[0] > 10 * hard[0], soil[0] + " " + hard[0]);
             for (int i = 0; i < hard.length; i++) assertTrue(hard[i] <= hard[0] && hard[i] <= soil[i]);
             assertEquals(0, f.fine()[0][hard.length - 1]);
-        }
-    }
-
-    /** A blast in a cave or a house leaves the dust of the street over it where it lies; one beside a wall or in a crater is in the street. */
-    @Test
-    void aBlastUnderARoofSweepsNoStreet() {
-        Vec3 at = new Vec3(.5, 60, .5);
-        assertTrue(Swept.covered((x, z) -> 80, at), "a cave");
-        assertTrue(!Swept.covered((x, z) -> 60, at), "a street");
-        assertTrue(!Swept.covered((x, z) -> x > 0 ? 80 : 60, at), "at the foot of a tower");
-        assertTrue(!Swept.covered((x, z) -> x == 0 && z == 0 ? 60 : 62, at), "in a hole");
-    }
-
-    /** Dust lies on a street once: however many charges go off there, all their waves lift no more than lay under them; a day later it lies there again. */
-    @Test
-    void aStreetIsSweptOnce() {
-        var round = Map.of(Dust.EARTH, Scene.Lies.LOOSE, Dust.GREY, Scene.Lies.SETTLED);
-        for (double kg : new double[]{8, 19.2, 500}) {
-            Front wave = LandBlast.wave(round, kg, 0, .5);
-            Swept street = new Swept();
-            double one = wave.total(Dust.GREY).fine(), sum = 0;
-            assertEquals(wave, street.sweep(wave, round, 1000.5, -70.5, 100), "the first finds all");
-            for (int i = 0; i < 49; i++) {
-                Front next = street.sweep(wave, round, 1000.5, -70.5, 101 + i);
-                sum += next.total(Dust.GREY).fine();
-                assertEquals(wave.total(Dust.EARTH), next.total(Dust.EARTH), "there is always more soil");
-            }
-            double lay = Math.PI * wave.outer() * wave.outer() * LandBlast.LIES;
-            assertTrue(one + sum <= lay && sum < 2.5 * one, kg + " kg: " + one + ", 49 more " + sum + " of " + lay);
-            // beside it, not yet swept
-            assertEquals(one, street.sweep(wave, round, 1000.5 + 2.1 * wave.outer(), -70.5, 200).total(Dust.GREY).fine(), 1e-9 * one);
-            // half of its circle and more is
-            double half = street.sweep(wave, round, 1000.5, -70.5 + wave.outer(), 201).total(Dust.GREY).fine();
-            assertTrue(half < one && half > .3 * one, half / one + "");
-            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 60_000).total(Dust.GREY).fine(), 1e-9 * one, "it has settled again");
-            assertEquals(one, street.sweep(wave, round, 1000.5, -70.5, 50).total(Dust.GREY).fine(), 1e-9 * one, "a time long before");
-            Swept other = new Swept();
-            other.sweep(wave, round, 0, 0, 1000);
-            assertTrue(other.sweep(wave, round, 0, 0, 990).total(Dust.GREY).fine() < .99 * one, "a clock set back by a lagging server forgets nothing");
         }
     }
 
