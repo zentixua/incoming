@@ -37,11 +37,11 @@ Ruins, plans and their order: `nuclear-world.md`. Fires in general: `fire.md`.
 - **Burnt when the white goes.** The flash hides the ground for .44 s (15 kt at 740 m, day) to .57 s (100 kt at 1.8 km). A chunk in view is due at once
   (`presentation:`; by the law the far land chars up to the pulse's end, in squares); one nobody sees is due when the ignition light reaches its
   nearest point (`Detonation.flashTicks`).
-- Order: what players look at (`ChunkDelivery.inSight`), the rest they hold, the unseen (`work`, after unseen ruins). In both seen parts those due within
-  `URGENT_TICKS` go first, earliest deadline first (deadline = tick before the ruin tick; `urgentWritesEarliestDeadlineFirst`, `FlashScorchOrderTest`).
-- `workWhite` runs before the seen ruins: whole lane for `WHITE_TICKS`, `SHARED_NANOS` a tick until `SHARED_TICKS`, then `LATER_NANOS` in `workUrgent`, else the
-  layer holds up a city that falls in view (bench `nuke_city_lag`). Its plans are `Priority.FLASH` that long, `SEEN` after. In the white a unit
-  is not refused by an estimate: the first of a session costs fifty times its like.
+- Only land players look at (`ChunkDelivery.inSight`) hurries, and only while the burst is young: `workWhite` before the seen ruins (whole lane for `WHITE_TICKS`,
+  then `SHARED_NANOS` a tick), `workUrgent` after them, plans as `Priority.FLASH`; those due within `URGENT_TICKS` first, earliest deadline first (deadline = tick
+  before the ruin tick; `urgentWritesEarliestDeadlineFirst`, `FlashScorchOrderTest`). In the white a unit is not refused by an estimate: the first of a session costs fifty times its like.
+- After `SHARED_TICKS`, and for land nobody looks at, a layer takes what the ruins leave (`work`, `Priority.NEAR`) or comes with them. Layers of a whole city in view took a
+  quarter of the pool in its first ten seconds, for land the wave overwrote within four: compare with `nuke_city_lag`, three runs (it scatters: 0 to 2300 whole at 30 s).
 - The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
 - The first burst of a session is as fast as the second: `FlashRehearsal` reads the classes and burns a detached chunk at server start; in flight the layer is

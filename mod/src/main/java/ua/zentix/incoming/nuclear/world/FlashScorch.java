@@ -56,10 +56,10 @@ import java.util.concurrent.Future;
  * Order alone did not fix it: the layer ran last in the nuclear lane, on what pulse, front, ruins and craters left, and
  * their heavy units (crater column 3–5 ms, ruin swaps) kept the lane's estimate above the remainder (DIAG, 15 kt at 1.5 km,
  * wave 0.35: first layer unit on tick 104, written layers a median 122 ticks after ignition; full host pack, ruins ending
- * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks run right after the
+ * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So the chunks players look at run, in the first second, right after the
  * ruins players see due this tick and before craters and unseen ruins ({@link #workUrgent}): those whose deadline is within
  * {@link #URGENT_TICKS} first, then the rest. When only the near deadlines ran there, the ground of the whole view burnt square by
- * square seconds after the flash, right before the dust wall. Unseen chunks use what ruins leave
+ * square seconds after the flash, right before the dust wall. All others use what ruins leave
  * ({@link #work}): their layer's timing shows to no one, while
  * unseen front ruins lagged 5 ticks behind it (GameTest {@code ruinsPreparedDuringFlightFallWithFront}). Layer units have their own clock estimate
  * ({@link #KIND}): a 0.2 ms layer unit is not refused for a crater column's.
@@ -80,9 +80,9 @@ public final class FlashScorch {
     /** So long the land in sight goes before the ruins, ticks: the white hides both (15 kt at 740 m by day: .45 s). */
     static final int WHITE_TICKS = 10;
     /**
-     * Until then it still goes first, but takes only {@link #SHARED_NANOS} of a tick, and after that {@link #LATER_NANOS} before the ruins planned ahead: a server that has
-     * not finished must not leave half of the view green behind the ruins' own work, nor hold up a city that falls in view (3200 chunks of one in view: 16 ruined by the
-     * fifth second for 105). What the lane has left at its end is the layer's all the same ({@link #work}).
+     * Until then it still goes first, but takes only {@link #SHARED_NANOS} of a tick. After that nothing hurries: what is planned is written ({@link #LATER_NANOS} a tick),
+     * and the rest waits for what the ruins leave ({@link #work}), or comes with them. A city's layers took a quarter of the threads that plan its ruins for ten seconds, and
+     * the wave wrote over them within four.
      */
     static final int SHARED_TICKS = 20;
     static final long SHARED_NANOS = 10_000_000, LATER_NANOS = 3_000_000;
@@ -127,6 +127,8 @@ public final class FlashScorch {
     private boolean white;
     /** The burst is no older than {@link #SHARED_TICKS}. */
     private boolean fresh;
+    /** {@link #stepBack} is done. */
+    private boolean back;
     /** Of a tick for the passes before the ruins planned ahead, ns; the tick, and {@link #nanos} at its start. */
     private long most = Long.MAX_VALUE, tick = Long.MIN_VALUE, before;
     /** By player: how many chunks had gone out at the last word to them, {@link #ALL} after the last one. */
@@ -237,24 +239,23 @@ public final class FlashScorch {
     }
 
     /**
-     * Pass of what players see, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread):
-     * first unit (collection), then where players look, then the rest of what they hold: writes, chunks whose window finished reading, submissions. In both, chunks
-     * whose deadline is within {@link #URGENT_TICKS} go first, earliest deadline first; then the others, nearest player first. Unseen chunks wait for {@link #work}, after ruins.
+     * Pass of the land where players look, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread), while the burst is young
+     * ({@link #SHARED_TICKS}): first unit (collection), writes, chunks whose window finished reading, submissions. Chunks whose deadline is within {@link #URGENT_TICKS} go
+     * first, earliest deadline first; then the others, nearest player first. Later only writes. All else waits for {@link #work}, after ruins.
      */
     public void workUrgent(ServerLevel level, long now, WorkClock clock) {
         if (order == null && !collect(level, clock)) return;
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         ScarQueue scars = NuclearWorld.get(level).scars();
         ColumnScar.Budget budget = fixedBudget != null ? fixedBudget : scars.budget(level, d);
-        // the land in the picture is burnt while the flash still whitens it: nothing behind a player's back goes before it
-        if (urgent(level, ctx, scars, budget, now, clock, sightCount)) urgent(level, ctx, scars, budget, now, clock, seenCount);
+        urgent(level, ctx, scars, budget, now, clock, sightCount);
         if (only == null) ChunkDelivery.sendFlash(level);
         tell(level, now);
     }
 
     /**
      * The land in sight while the picture is white, before the ruins of the same burst: nobody sees them through it, and their look-ahead took the ticks it lasts.
-     * Then the two share the tick, and after {@link #SHARED_TICKS} {@link #workUrgent} goes on in its place.
+     * Then the two share the tick until {@link #SHARED_TICKS}.
      */
     public void workWhite(ServerLevel level, long now, WorkClock clock) {
         if (now - d.gameTime() > SHARED_TICKS || order == null && !collect(level, clock)) return;
@@ -288,10 +289,28 @@ public final class FlashScorch {
         }
         most = age <= WHITE_TICKS ? Long.MAX_VALUE : fresh ? SHARED_NANOS : LATER_NANOS;
         try {
+            if (!fresh) {
+                stepBack();
+                return write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, count);
+            }
             return urgentUpTo(level, ctx, scars, budget, now, clock, count);
         } finally {
             most = Long.MAX_VALUE;
         }
+    }
+
+    /** The white is over: plans that still wait for a thread give their place to the ruins' and are asked for again when those leave room ({@link #work}). */
+    private void stepBack() {
+        if (back) return;
+        back = true;
+        for (var it = building.int2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (e.getValue().task.isDone() || RuinWorkers.started(e.getValue().task)) continue;
+            e.getValue().task.cancel(false);
+            started[e.getIntKey()] = false;
+            it.remove();
+        }
+        next = 0;
     }
 
     private boolean urgentUpTo(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, int count) {
@@ -319,7 +338,7 @@ public final class FlashScorch {
             ctx.still(false);
         }
         // a pool of few threads, or of none free, has the rest: what is left of the lane goes into it before the land nobody looks at
-        if (fresh) for (var e : building.int2ObjectEntrySet()) {
+        for (var e : building.int2ObjectEntrySet()) {
             int k = e.getIntKey();
             if (k >= count || e.getValue().task.isDone()) continue;
             if (!admits(clock, k)) return false;
@@ -447,8 +466,8 @@ public final class FlashScorch {
      * needed.
      */
     private int start(ServerLevel level, RuinContext ctx, int k, WorkClock clock) {
-        // first of all only while it is about to be seen: thousands of chunks in view on a small pool would otherwise hold up a city's ruins for seconds
-        RuinWorkers.Priority priority = !seen[k] ? RuinWorkers.Priority.NEAR : fresh ? RuinWorkers.Priority.FLASH : RuinWorkers.Priority.SEEN;
+        // first of all only while it is about to be seen, else behind every ruin of the burst
+        RuinWorkers.Priority priority = fresh && k < sightCount ? RuinWorkers.Priority.FLASH : RuinWorkers.Priority.NEAR;
         if (!RuinWorkers.admit(priority) || !admits(clock, k)) return BUSY;
         started[k] = true;
         long key = order[k];

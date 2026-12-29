@@ -718,11 +718,11 @@ public final class ScorchGameTests {
             WorkClock clock = WorkClock.counting(1_000_000L);
             for (int pass = 0; pass < 10 && flash.appliedChunks() < keys.length; pass++) {
                 clock.start(1_000_000_000L);
-                // a tick each, the last at the pulse's end: the layer's part of one tick is limited
-                flash.workUrgent(level, now - 9 + pass, clock);
+                // from the burst on, a tick each: the layer's part of one tick is limited, and it hurries only in the first second
+                flash.workUrgent(level, d.gameTime() + 1 + pass, clock);
                 RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
             }
-            h.assertTrue(flash.appliedChunks() == keys.length, "marked by the pulse's end: " + flash.appliedChunks() + " of " + keys.length);
+            h.assertTrue(flash.appliedChunks() == keys.length, "marked in ten ticks: " + flash.appliedChunks() + " of " + keys.length);
         } finally {
             ScarQueue.seenForTest(null);
             for (LevelChunk c : inside) Burning.out(level, c);
@@ -763,7 +763,11 @@ public final class ScorchGameTests {
             WorkClock clock = WorkClock.counting(1_000_000L);
             clock.start(1_000_000_000L);
             flash.workUrgent(level, now, clock);
-            h.assertTrue(flash.appliedChunks() == keys.length, "marked in the first tick: " + flash.appliedChunks() + " of " + keys.length + " (by the light law tick " + law + ")");
+            // a thread of the pool that was just waking may have taken one: it is written with the next tick
+            RuinWorkers.awaitForTest(RuinWorkers.Priority.FLASH, 60_000);
+            clock.start(1_000_000_000L);
+            flash.workUrgent(level, now + 1, clock);
+            h.assertTrue(flash.appliedChunks() == keys.length, "marked in the first two ticks: " + flash.appliedChunks() + " of " + keys.length + " (by the light law tick " + law + ")");
         } finally {
             ruins.countDown();
             RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
