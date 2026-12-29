@@ -135,7 +135,12 @@ final class LabMushroom {
             for (int l = 0; l < e.grid.deep; l++) { double g = MatterGrid.ACROSS[l], h = MatterGrid.UP[l]; int bx = (int) Math.floor(x / g / 16), by = (int) Math.floor((y + base) / h / 16), bz = (int) Math.floor(z / g / 16); Brick b = e.grid.get(l, bx, by, bz); if (b == null) continue;
                 int q = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + (int) Math.floor(z / g) - 16 * bz + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + (int) Math.floor((y + base) / h) - 16 * by + 1) * W + b.slot % e.ax * MatterEngine.PAD + (int) Math.floor(x / g) - 16 * bx + 1);
                 int v = (int) Math.min(510 * (m.get(q + 1) + m.get(q + 2)), 255); i.setRGB(a, c, v << 16 | v << 8 | (l % 2 == 0 ? v : v / 2)); break; } }
-        javax.imageio.ImageIO.write(i, "png", to);
+        System.out.printf(Locale.ROOT, "SLICE front %.0f", front);
+        for (int l = 0; l < e.grid.deep; l++) for (int k = 0; k < 40; k++) { double r = front + 50 - 2 * k, x = X + r * east + beside * south, z = Z + r * south - beside * east, y = 1.; double g = MatterGrid.ACROSS[l], h = MatterGrid.UP[l]; int bx = (int) Math.floor(x / g / 16), by = (int) Math.floor((y + base) / h / 16), bz = (int) Math.floor(z / g / 16); Brick b = e.grid.get(l, bx, by, bz);
+            if (k == 0) System.out.printf("%n L%d:", l); if (b == null) { System.out.print(" -"); continue; }
+            int q = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + (int) Math.floor(z / g) - 16 * bz + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + (int) Math.floor((y + base) / h) - 16 * by + 1) * W + b.slot % e.ax * MatterEngine.PAD + (int) Math.floor(x / g) - 16 * bx + 1);
+            System.out.printf(Locale.ROOT, " %.2f", m.get(q + 1) + m.get(q + 2)); }
+        System.out.println(); javax.imageio.ImageIO.write(i, "png", to);
     }
 
     /** How uneven the top of the dust is behind the front, on the way to the eye: columns 8 m wide, the height with half a depth of dust over it, by how far behind the front. */

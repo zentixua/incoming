@@ -11,7 +11,7 @@ float strips(int seed, vec2 q, float across, float along) {
 }
 // presentation: how high the roll and the mass behind it stand at a place, in crests, by the reference's: long ridges along its way two crests wide, and on them lumps a crest and less wide with hollows between, that rise and sink as it goes by. The front
 // has no gap: nowhere is it lower than LOW_. Behind it hollows are as deep as a third of a crest (DEEP_), and right behind the crest runs a trough (TROUGH): so its edge stands alone, lit from behind, with a shade after it
-const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .26;
+const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .4;
 // presentation: and as it goes on, wide swells grow out of it, by up to SWELLS crests in some seconds: in the reference the mass behind the front rises toward the burst in ridges that stand over the horizon, and from an eye as high as the crest
 // nothing lower ever breaks that line
 const float SWELLS = 1.3; const vec2 SWELL = vec2(1.5, 7.);
@@ -19,7 +19,7 @@ const float SWELLS = 1.3; const vec2 SWELL = vec2(1.5, 7.);
 float stands(vec2 q, float top, float s) {
     // half of the reference's relief is in waves of one to two crests; the widest are all that cells as wide as the crest is high can hold, and without them the mass far behind the front was a plate
     float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(98, vec3(q / (1.9 * top), .2 * s)) + .27 * unoise(96, vec3(q / top, .3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), .5 * s));
-    return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.7, 1.2, s) * (1. - smoothstep(1.7, 2.6, s)))
+    return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.4, .7, s) * (1. - smoothstep(1., 1.8, s)))
         + (s > SWELL.x ? SWELLS * smoothstep(SWELL.x, SWELL.y, s) * smoothstep(.45, .8, unoise(99, vec3(q / (4. * top), .1 * s))) : 0.);
 }
 // presentation: where the front is late, by at most RAGGED throws, a sixth of a crest and more wide: the reference's edge spreads by .23 s at most, and a longer wait made gaps in the front

@@ -26,9 +26,11 @@ float clump(vec3 x, vec2 q, float at, float top, float cell) {
     return mix(1., 2.2 * smoothstep(-.03, .07, .27 * dot(told * n, vec4(1.1, 1.1, 1., .8))), told.x * smoothstep(.15, .5, at));
 }
 // presentation: a piece of the face comes later than its neighbours by up to so many throws, in patches a quarter of a crest high: without it whole tongues stood up at once, with an upright edge
-const float APART = .3;
+const float APART = .16;
+// Throws in which it comes there. Slower, the foot of the front was a strip of thin rags, ten metres wide, before a face that stood whole
+const float COMES = .05;
 // Share of the dust of a part of the face that has come up by age s, throws; at: its height in parts of the roll's; round_: throws the face takes to pass
-float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / .1, 0., 1.); }
+float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / COMES, 0., 1.); }
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 more = vec4(0), more2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
@@ -37,7 +39,7 @@ void lift() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 t = course(k, r), th = thrown(k, r); bool throws_ = th.y > 0.; vec2 done = (WAGE[k].xy - t.x) / t.y; if (throws_) { done = clamp(((WAGE[k].xy - t.x) / throws(th) - GIVES.x) / (GIVES.y - GIVES.x), 0., 1.); } float share = throws_ ? done.y - done.x : lifted(done.y) - lifted(done.x), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         // the face: how much of its dust comes within this step here
-        vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z, h.x); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + .1 + .7 * APART) share = max(share, 1e-9); }
+        vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z, h.x); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + COMES + .7 * APART) share = max(share, 1e-9); }
         if (share <= 0. && warm <= 0.) continue;
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low = top; if (lo >= g.x + max(top * tallest(th), h.y)) continue;
         float in_, hot;
