@@ -186,7 +186,8 @@ Several bursts share one air: their clouds lean with the same wind, meet and mer
 A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
 dust. The dust rises where the wave passes, and only from ground under the open sky: none is torn up inside a closed
 house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
-roofs and rubble give much less. The dust then moves with the air around it: it flows around hills and buildings, rises
+roofs and rubble give much less. The layer rolls on in ridges and hollows; caught inside on open ground, you see only
+some ten metres at first. The dust then moves with the air around it: it flows around hills and buildings, rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
 air and adds up; at most eight waves lift dust at once.
 For the first seconds a thin white condensation shell stands over the wave: the air behind it expands and cools below its dew
