@@ -38,7 +38,7 @@ AGENTS.md. Create, Sable, Aeronautics and spark are in `runClient` and `runServe
 three; anything else by name or Modrinth `project:version`: `INCOMING_BESIDE=sodium,iris`, in the sandbox `--beside`.
 
 ## Speed
-On the laptop's card, balanced power, without the debugger, the same scene before and after:
+On one card, rented or the laptop's (balanced power), without the debugger, the same scene before and after:
 ```sh
 tools/dev_client.sh start city --sodium                  # or --photon, --voxy
 tools/dev_client.sh probe '<strike>' --profile           # FPS, longest frame and tick by second; what the threads did in long frames
