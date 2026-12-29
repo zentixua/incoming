@@ -27,12 +27,12 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 }
 // presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
 // churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.6, STIRS = 4.; const vec2 SPENT = vec2(4., 12.);
+const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(4., 12.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: the mass is held to its place's own height (stands): dust over it comes down as by its weight, dust under it is driven on up, so many times a throw, by the way it has to go and never as for more than MOST_ crests; what is over it is stirred no
 // more. Stopped at one height for all, the mass ended in a lid cut with a ruler. It is dust that is held, not the clear air over it, and within bounds: without them it pumped a circulation of the whole mass and drove its top on at a hundred metres a second
-const float FALLS = 3., TAKES = 8., MOST_ = .3; const vec2 LID = vec2(.85, 1.35);
+const float FALLS = 1.6, TAKES = 6., MOST_ = .3; const vec2 LID = vec2(.85, 1.35);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
 const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open

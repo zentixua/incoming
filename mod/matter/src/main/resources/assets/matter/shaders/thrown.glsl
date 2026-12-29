@@ -11,7 +11,7 @@ float strips(int seed, vec2 q, float across, float along) {
 }
 // presentation: how high the roll and the mass behind it stand at a place, in crests, by the reference's: long ridges along its way two crests wide, and on them lumps a crest and less wide with hollows between, that rise and sink as it goes by. The front
 // has no gap: nowhere is it lower than LOW_. Behind it hollows are as deep as a third of a crest (DEEP_), and right behind the crest runs a trough (TROUGH): so its edge stands alone, lit from behind, with a shade after it
-const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .4;
+const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .3;
 // presentation: and as it goes on, wide swells grow out of it, by up to SWELLS crests in some seconds: in the reference the mass behind the front rises toward the burst in ridges that stand over the horizon, and from an eye as high as the crest
 // nothing lower ever breaks that line
 const float SWELLS = 1.3; const vec2 SWELL = vec2(1.5, 7.);
