@@ -102,7 +102,8 @@ public final class LodBatchFlow {
         acknowledged = id;
         long delay = Math.max(1, nowNanos - newest[2]);
         // Everything acknowledged since this mark went out, over the time it took: the delivery rate (BBR's sample).
-        adapt(delay, (delivered - newest[3]) * 1e6 / delay, flight, nowNanos);
+        // Over less than the queue the window aims at it is no rate yet: an idle line lets a batch through at once, and the maximum would keep that for minutes.
+        adapt(delay, (delivered - newest[3]) * 1e6 / Math.max(delay, targetNanos), flight, nowNanos);
         return true;
     }
 
@@ -124,6 +125,7 @@ public final class LodBatchFlow {
         long bdp = (long) (gain * rate * (base + targetNanos) / 1e6);
         window = Math.clamp(Math.min(bdp, flight + (long) ALLOWED_INCREASE * batch), min, max);
         lastDelayNanos = delay;
+        if (LodDiag.ON) LodDiag.log("flow window=%d base=%d ms delay=%d ms rate=%.0f/ms sample=%.0f/ms flight=%d", window, base / 1_000_000, delay / 1_000_000, rate, bytesPerMs, flight);
     }
 
     public long inFlight() {

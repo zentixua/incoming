@@ -116,7 +116,7 @@ class VoxyLodsTest {
             assertTrue(proxy.chunks.size() > sent, "an acknowledgement sends at once, without a server tick");
             assertEquals(proxy.chunks.size(), viewer.sent.get());
             int more = 200;
-            for (int round = 0; round < 50; round++) {
+            for (int round = 0; round < 400; round++) {
                 while (viewer.bytes < 4L << 20) viewer.offer(more, packet(more++, data)); // a backlog that keeps the window full
                 proxy.ackAll(viewer); // instant acknowledgements: no queueing delay, the window opens fully
                 tick(viewer, channel);
