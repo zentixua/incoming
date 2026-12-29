@@ -9,3 +9,6 @@ the drop and close a second after it.
 
 `edge-fog-180`: a still camera 180 blocks aside, 12 chunks of render distance, under `packs/HazePack` (a shadow map, haze by Photon's edge fog formula): before
 (e784853) left, after (cbc222f) right. `packs/MarkPack` paints magenta what its entity program draws.
+
+`crossfade-120`: 120 blocks aside, flying along, under `packs/MarkPack`: the entity is painted magenta, the far view's tile lies over it by its share. Before
+(cbc222f) left, after (7321eac) right.
