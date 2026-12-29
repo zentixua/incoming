@@ -371,7 +371,7 @@ final class IncomingPart implements SandboxPart {
 
     /** Something is built around the point before the strike. */
     private static boolean built(SandboxCommand c) {
-        return c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0;
+        return c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0 || c.cover() != null;
     }
 
     /** What the client must have before the blast packet (dust ground and sound paths are at the client): paving instead of a lawn, a sealed room, a pit. */
@@ -389,6 +389,8 @@ final class IncomingPart implements SandboxPart {
         } else if (c.sealed()) {
             BlockPos o = BlockPos.containing(box.site().x, GROUND + 1, box.site().z);
             box.onServer(server -> buildSealed(server, o));
+        } else if (c.cover() != null) {
+            box.onServer(server -> cover(server, s, c.cover()));
         } else if (c.pit() > 0) {
             box.onServer(server -> digPit(server, BlockPos.containing(box.site()), c.pit()));
         } else if (c.on() != null) {
@@ -510,9 +512,7 @@ final class IncomingPart implements SandboxPart {
                     BlockPos o = BlockPos.containing(box.site());
                     console(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 48, GROUND, o.getZ() - 48, o.getX() + 48, GROUND, o.getZ() + 48));
                     buildTown(server, o);
-                } else if (c.cover() != null) {
-                    cover(server, BlockPos.containing(box.site()), c.cover());
-                } else {
+                } else if (c.cover() == null) {
                     buildHouses(server, BlockPos.containing(box.site()));
                     furnish(server, BlockPos.containing(box.site()));
                 }
@@ -879,14 +879,14 @@ final class IncomingPart implements SandboxPart {
     }
 
     /**
-     * What stands between an eye at the point ({@code cam 2 1.62 0 0}) and the ball in the north: a ridge 60 blocks off that hides a ball on the ground until it has
+     * What stands between an eye at the point ({@code cam 2 1.62 0 0}) and the ball in the north: a ridge 50 blocks off, wide enough for the ray of light to meet it ({@code Sightline}), that hides a ball on the ground until it has
      * grown, the wall of a house at arm's length, a closed room round the eye, the same room deep under the ground ({@code cam 2 -18.4 0 0}); {@code open}: nothing.
      */
     private static void cover(MinecraftServer server, BlockPos o, String what) {
         int x = o.getX(), y = GROUND + 1, z = o.getZ();
         switch (what) {
             case "ridge" -> {
-                for (int i = 0; i < 10; i++) console(server, "fill %d %d %d %d %d %d minecraft:stone".formatted(x - 90 + 2 * i, y + i, z - 70 + i, x + 90 - 2 * i, y + i, z - 50 - i));
+                for (int i = 0; i < 10; i++) console(server, "fill %d %d %d %d %d %d minecraft:stone".formatted(x - 90 + 2 * i, y + i, z - 110 + i, x + 90 - 2 * i, y + i, z - 50 - i));
             }
             case "wall" -> console(server, "fill %d %d %d %d %d %d minecraft:stone_bricks".formatted(x - 6, y, z - 12, x + 6, y + 9, z - 4));
             case "room", "mine" -> {
