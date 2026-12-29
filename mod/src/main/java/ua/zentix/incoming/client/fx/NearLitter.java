@@ -131,7 +131,7 @@ public final class NearLitter {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(speed > 0) || eye.distanceTo(body) > CAMERA_AT_BODY) return;
         Vec3 burst = d.burst();
-        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed, along(d, body)), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
+        scatter(level, r -> nuclear(d, body, r), new Gust(gust, speed, along(d, body), blows(d, body)), burst, eye, d.arrivalTicks(body.distanceTo(burst)) / 20, RandomSource.create(d.seed() ^ 0x5EEDL));
     }
 
     /** The front of {@code d} at {@code slant} blocks from the burst, beside {@code body}: a few metres nearer or farther change its arrival, hardly its force. */
@@ -152,8 +152,16 @@ public final class NearLitter {
         return full > 0 ? Math.min(1, d.dynamicPressureKpa(body) / full) : 0;
     }
 
-    /** Wind that goes on behind the front, its first speed, blocks per tick, and the part of the front that blows along the ground. */
-    private record Gust(Fragments.Wind wind, double speed, double along) {}
+    /**
+     * Ticks the wave's wind blows away from the burst at {@code body}. What it took along is past the player by then: behind it the air goes back, and by the law of the
+     * wind it would bring every piece to the player's feet again, to lie there for seconds under thick dust, a tenth of the picture to draw and none of it to see.
+     */
+    static int blows(Detonation d, Vec3 body) {
+        return (int) Math.ceil(d.positivePhaseTicks(body.distanceTo(d.burst())));
+    }
+
+    /** Wind that goes on behind the front, its first speed, blocks per tick, the part of the front that blows along the ground, and how long it blows, ticks. */
+    private record Gust(Fragments.Wind wind, double speed, double along, int lasts) {}
 
     /** Camera counts as at the body within this distance in blocks (third-person view — up to 4 blocks behind the head). */
     static final double CAMERA_AT_BODY = 6;
@@ -272,7 +280,7 @@ public final class NearLitter {
                         // in a lasting wind the ground's own eddies would let it touch the turf within a tick and stay there: it is lofted as what is torn off
                         // crowns is, and goes past the player (presentation)
                         if (Fragments.torn(level, c.torn, from0, c.kind, x + (rnd.nextDouble() - 0.5) * STEP, y, z + (rnd.nextDouble() - 0.5) * STEP,
-                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, lofted(crown, gust != null))) born++;
+                                ox * kick[0], kick[1], oz * kick[0], size, lift.settlingMps(), gust == null ? AIR : gust.wind, delay, lofted(crown, gust != null), gust == null ? Fragments.LIFE_MAX : gust.lasts)) born++;
                     }
                 }
             }

@@ -217,6 +217,12 @@ public final class Fragments {
      */
     public static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
                                float size, double terminalMps, Wind wind, int delay, boolean edge) {
+        return torn(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, delay, edge, LIFE_MAX);
+    }
+
+    /** Same, and the piece begins to go after {@code most} ticks of flight at the latest, whether or not it has settled. */
+    static boolean torn(ClientLevel level, BlockState state, BlockPos from, Kind kind, double x, double y, double z, double vx, double vy, double vz,
+                        float size, double terminalMps, Wind wind, int delay, boolean edge, int most) {
         if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.shouldSpawnTerrainParticles()) return false;
         if (rehearsing) {
             Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, 0, LIFE_MAX, edge);
@@ -237,7 +243,7 @@ public final class Fragments {
         double d = eye.distanceToSqr(x, y, z);
         if (!LIVE.admit(d, cap(), tick, f -> eye.distanceToSqr(f.x(), f.y(), f.z()))) return false;
         int wait = Mth.clamp(delay, 0, DELAY_MAX);
-        int life = kind == Kind.LEAF ? LIFE_MAX : LIFE_SHORT - 40 + RANDOM.nextInt(41);
+        int life = Math.min(most + SHRINK, kind == Kind.LEAF ? LIFE_MAX : LIFE_SHORT - 40 + RANDOM.nextInt(41));
         Fragment f = new Fragment(level, state, from, kind, x, y, z, vx, vy, vz, size, terminalMps, wind, wait, life, edge);
         LIVE.add(f, d, tick);
         Minecraft.getInstance().particleEngine.add(f);
