@@ -6,14 +6,17 @@
 #   tools/nsight.sh show <folder>            each pass: its time and how busy each part of the card was, in % of the most it can do
 #
 # Needs an NVIDIA card, Nsight's package unpacked in its home once its user has agreed to NVIDIA's licence, and the driver's counters open to the user
-# (https://developer.nvidia.com/ERR_NVGPUCTRPERM).
-# The client has a network of its own, as under renderdoc.sh: no servers, no hot swap.
+# (https://developer.nvidia.com/ERR_NVGPUCTRPERM; closed in a rented container).
+# The client has a network of its own where renderdoc.sh gives one: no servers, no hot swap.
 # INCOMING_NSIGHT_HOME: where it lives (~/.cache/incoming-nsight).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOME_DIR="${INCOMING_NSIGHT_HOME:-$HOME/.cache/incoming-nsight}"
 NGFX="$HOME_DIR/2026.4.1/pkg/host/linux-desktop-nomad-x64/ngfx"
 export LC_ALL=C.UTF-8
+if [ "${1:-}" = wrap ] && grep -qs '^RmProfilingAdminOnly: 1' /proc/driver/nvidia/params && ! (( 0x$(awk '/^CapEff:/ { print $2 }' /proc/self/status) >> 21 & 1 )); then  # 21: CAP_SYS_ADMIN
+  echo "the driver keeps the card's counters for the administrator (RmProfilingAdminOnly 1): no trace here. Open: that setting at 0, or CAP_SYS_ADMIN" >&2; exit 1
+fi
 [ -x "$NGFX" ] || { echo "no Nsight Graphics in $HOME_DIR/2026.4.1" >&2; exit 1; }
 
 case "${1:-}" in
@@ -23,14 +26,17 @@ case "${1:-}" in
     # started by itself (--launch-detached) the client waits for Nsight before it opens a window
     # F11 is the game's full-screen key too: a take would change the window. A file without a version would lose its keys
     [ ! -f options.txt ] || { sed -i '/^key_key\.fullscreen:/d' options.txt; grep -q '^version:' options.txt || sed -i '1i version:3955' options.txt; echo 'key_key.fullscreen:key.keyboard.unknown' >> options.txt; }
+    # the card's architecture by the name Nsight has for it (Ada, Ampere GA10x)
+    card=$(nvidia-smi -q | awk -F': *' '/Product Architecture/ && !n++ { split($2, w, " "); print w[1] }')
+    arch=$("$NGFX" --help-all 2>/dev/null | grep -oE "\b$card\b( [A-Z]{2}[0-9]+x)?" || true); arch=${arch%%$'\n'*}
     # clocks unaltered: Nsight's own lock on the base clock outlived the client once and halved every later measurement; a short trace with this flag and a clean exit took it off
     exec "$NGFX" --activity="GPU Trace Profiler" --exe="$HOME_DIR/java.sh" --dir="$PWD" --start-after-hotkey --keep-going --limit-to-frames="${INCOMING_NSIGHT_FRAMES:-2}" \
-      --max-duration-ms=1000 --no-timeout --architecture=Ada --metric-set-name="Top-Level Triage" --set-gpu-clocks=unaltered --auto-export --output-dir="$HOME_DIR/new" ;;
+      --max-duration-ms=1000 --no-timeout --architecture="${arch:-$card}" --metric-set-name="Top-Level Triage" --set-gpu-clocks=unaltered --auto-export --output-dir="$HOME_DIR/new" ;;
   take) [ $# = 2 ] || { echo "take <new folder>" >&2; exit 2; }
     pid=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$pid" ] || { echo "no client under Nsight: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
     [ ! -e "$2" ] || { echo "$2 is there already" >&2; exit 2; }
     rm -rf "$HOME_DIR/new/"*  # of a take that came too late
-    env $(grep -E '^(DISPLAY|XAUTHORITY)=' "$HOME_DIR/env") nsenter -t "$pid" --user --net --preserve-credentials python3 -c '
+    env $(grep -E '^(DISPLAY|XAUTHORITY)=' "$HOME_DIR/env") $("$ROOT/tools/renderdoc.sh" into "$pid") python3 -c '
 import ctypes as C, time
 class Key(C.Structure):  # XKeyEvent; padded to an XEvent
     _fields_ = [("type", C.c_int), ("serial", C.c_ulong), ("sent", C.c_int), ("display", C.c_void_p), ("window", C.c_ulong), ("root", C.c_ulong), ("sub", C.c_ulong),

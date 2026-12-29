@@ -10,7 +10,7 @@
 #   tools/renderdoc.sh run <script.py> [arguments]    a script of one's own: `import renderdoc`, arguments in RD_ARGS (JSON)
 #
 # RenderDoc in the game listens on every interface and has no setting for that, so the client gets a network of its own with nothing but
-# loopback in it: no servers, no hot swap (restart instead); `take` asks the client started last.
+# loopback in it: no servers, no hot swap (restart instead). A container may refuse that: then it stays in the machine's. `take` asks the client started last.
 # Its process in dev_client.sh is RenderDoc's, not java: no `probe` under it.
 # INCOMING_RENDERDOC_HOME: where it lives (~/.cache/incoming-renderdoc).
 set -euo pipefail
@@ -39,7 +39,7 @@ run() {
   # its settings: no questions at the first start, nothing sent, no look for updates
   mkdir -p "$dir/qrenderdoc"
   echo '{"rdocConfigData":1,"Analytics_TotalOptOut":true,"CheckUpdate_AllowChecks":false}' > "$dir/qrenderdoc/UI.config"
-  [ -z "${RD_INTO:-}" ] || into="nsenter -t $RD_INTO --user --net --preserve-credentials"
+  [ -z "${RD_INTO:-}" ] || into=$("$0" into "$RD_INTO")
   RD_ARGS=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@") RD_SCRIPT=$script RD_OUT="$dir/out" RD_RC="$dir/rc" RD_SHELL=$$
   export RD_ARGS RD_SCRIPT RD_OUT RD_RC RD_SHELL
   : > "$RD_OUT"; tail --pid=$$ -n +1 -f "$RD_OUT" & out=$!
@@ -50,15 +50,21 @@ run() {
   return "$rc"
 }
 
+own_net=(unshare --user --map-current-user --keep-caps --net)
+has_own_net() { "${own_net[@]}" true 2>/dev/null || { echo "no network of its own here: the client stays in the machine's, the tool's port open there" >&2; return 1; }; }
+
 case "${1:-}" in
   alone) shift; echo $$ > "$HOME_DIR/client.pid"
-    exec unshare --user --map-current-user --keep-caps --net python3 -c '
+    has_own_net || exec "$@"
+    exec "${own_net[@]}" python3 -c '
 import fcntl, os, socket, struct, sys
 s = socket.socket()
 fcntl.ioctl(s, 0x8914, struct.pack("16sh14x", b"lo", 1))  # SIOCSIFFLAGS, IFF_UP
 s.close()
 os.execvp(sys.argv[1], sys.argv[1:])' "$@" ;;
-  wrap) install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
+  # how to enter the network of a client started by `alone`; nothing when it has none of its own
+  into) [ "$(readlink "/proc/$2/ns/net")" = "$(readlink /proc/self/ns/net)" ] || echo "nsenter -t $2 --user --net --preserve-credentials" ;;
+  wrap) install; has_own_net || true; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
     echo "'$ROOT/tools/renderdoc.sh' alone $RD/bin/renderdoccmd capture -w -d \"\$PWD\" -c $HOME_DIR/captures/frame" ;;
   take) [ $# = 2 ] || [ $# = 3 ] || { echo "take <out.rdc> [frames]" >&2; exit 2; }
     RD_INTO=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$RD_INTO" ] || { echo "no client under RenderDoc: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }

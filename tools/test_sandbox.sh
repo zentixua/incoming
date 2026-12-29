@@ -121,6 +121,27 @@ out=$(INCOMING_SOFT_RESERVE_MB=100000000 soft_mem_ok 2>&1); rc=$?
 [ $rc = 75 ] && [[ $out == *"soft client refused"* ]] && ok "CPU client refused when memory is short" || bad "soft_mem_ok: $rc $out"
 ( soft_gl_env; [ "$__GLX_VENDOR_LIBRARY_NAME" = mesa ] && [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] && [ -n "$INCOMING_CLIENT_HEAP" ] && [ "$LP_NUM_THREADS" -ge 1 ] ) \
   && ok "CPU client env: Mesa vendor, software GL, fixed heap" || bad "soft_gl_env"
+# no KWin, `on-gpu` in the place of xvfb-run (a rented machine): the card draws, by itself, with nothing of the CPU's way; without on-gpu the CPU
+mkdir -p "$tmp/nokwin"; for t in bash env nice cat dirname basename nproc mktemp rm; do ln -s "$(command -v $t)" "$tmp/nokwin/$t"; done
+printf '#!/bin/bash\necho "libgl=${LIBGL_ALWAYS_SOFTWARE:-} readback=${VGL_READBACK:-} heap=$INCOMING_CLIENT_HEAP nice=$(nice)"\n' > "$tmp/nokwin/xvfb-run"; chmod +x "$tmp/nokwin/xvfb-run"
+drawn() { env -u LIBGL_ALWAYS_SOFTWARE -u VGL_READBACK -u INCOMING_SOFT_HEAP -u INCOMING_SOFT_NICE PATH="$tmp/nokwin" INCOMING_RENDERER_FILE="$tmp/renderer" "$@" \
+  bash -c 'source "$1/tools/soft_gl.sh"; by_lease && echo leased; vanilla_display v 64 64 true' _ "$ROOT" 2>&1; }
+base=$(nice)
+out=$(drawn); [[ $out == "renderer: CPU (llvmpipe): no nested KWin"*"libgl=1 readback= heap=3g nice=$((base + 10))" ]] && [ "$(cat "$tmp/renderer")" = soft ] \
+  && ok "no KWin, no card: the CPU by itself" || bad "display without KWin: $out"
+ln -s xvfb-run "$tmp/nokwin/on-gpu"
+out=$(drawn INCOMING_CPU_ONLY=1); [ "$out" = "renderer: GPU (on-gpu)
+libgl= readback=none heap=5g nice=$base" ] && [ "$(cat "$tmp/renderer")" = gpu ] && ok "no KWin, on-gpu: the card, no CPU limits" || bad "display on a rented card: $out"
+# renderdoc.sh where a network of its own is refused: the client runs all the same, `take` enters nothing
+mkdir -p "$tmp/refused" "$tmp/rd"; printf '#!/bin/bash\nexit 1\n' > "$tmp/refused/unshare"; chmod +x "$tmp/refused/unshare"
+out=$(PATH="$tmp/refused:$PATH" INCOMING_RENDERDOC_HOME=$tmp/rd "$ROOT/tools/renderdoc.sh" alone echo ran 2>&1)
+[[ $out == "no network of its own here"*$'\n'ran ]] && [ -z "$("$ROOT/tools/renderdoc.sh" into $$)" ] && ok "renderdoc: no namespace, the client runs and is asked directly" || bad "renderdoc alone: $out"
+if unshare --user --map-current-user --keep-caps --net true 2>/dev/null; then
+  INCOMING_RENDERDOC_HOME=$tmp/rd "$ROOT/tools/renderdoc.sh" alone sleep 20 & p=$!; sleep 1
+  into=$("$ROOT/tools/renderdoc.sh" into $p); [ "$($into readlink /proc/self/ns/net)" = "$(readlink /proc/$p/ns/net)" ] && [ -n "$into" ] \
+    && ok "renderdoc: a network of its own, entered by take" || bad "renderdoc into: '$into'"
+  kill $p; wait $p 2>/dev/null
+fi
 # gpu_lease.sh tells a CPU session by its socket: nested_kwin refuses any other name on the CPU path, before KWin
 out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 64 true 2>&1); rc=$?
 [ $rc = 2 ] && [[ $out == *"wayland-incoming-soft-"* ]] && ok "CPU session needs a soft socket name" || bad "nested_kwin soft socket: $rc $out"

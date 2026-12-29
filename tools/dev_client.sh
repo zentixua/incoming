@@ -15,7 +15,7 @@
 #                         the world, HUD hidden (F1). --sound: OpenAL Soft's wave driver writes mod/run/client/audio.wav
 #                         (about 0.7 GB an hour), else no sound. --sodium, --photon, --voxy: the mod with Sodium alone, or with
 #                         Sodium, Iris and Photon, or with Voxy, without Create and Sable, 2560x1600: for speed and the look
-#                         beside them; the card alone (on Artem's laptop through its queue), at rest 30 FPS; ends by itself after 30 min without a command. Without a debugger, so the numbers are a
+#                         beside them; the card alone (on Artem's laptop through its queue, ending by itself after 30 min without a command), at rest 30 FPS. Without a debugger, so the numbers are a
 #                         player's; --debug: with one, for hot swap there too
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
@@ -192,7 +192,7 @@ film() {
 set_option() { grep -v "^$1:" "$RUN/options.txt" > "$RUN/options.new"; echo "$1:$2" >> "$RUN/options.new"; mv "$RUN/options.new" "$RUN/options.txt"; }
 
 start() {
-  local save=$1 from= size= sound= view= debug= port= t0 gpu=; shift
+  local save=$1 from= size= sound= view= debug= port= t0 gpu= card=; shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) from=$2; shift ;;
@@ -250,14 +250,15 @@ start() {
     mkdir -p "$RUN/config"
     # (Photon.zip comes from Gradle with the mods)
     printf 'enableShaders=%s\nshaderPack=Photon.zip\ndisableUpdateMessage=true\n' "$([ "$view" = photon ] && echo true || echo false)" > "$RUN/config/iris.properties"
-    [ -z "${INCOMING_CPU_ONLY:-}" ] && [ -e /dev/nvidia0 ] && command -v kwin_wayland >/dev/null && gpu=1
+    [ -e /dev/nvidia0 ] && by_lease && gpu=1
+    if [ -n "$gpu" ] || xvfb_on_card; then card=1; fi
   fi
   # the unit's ceiling: a real map with Create's renderers peaked above heap + 2 GB (the sandbox's soft ceiling) at load
   local heap_mb; heap_mb=$(( $(soft_mem_cap) - 2048 ))
   export INCOMING_JOB_MEM=${INCOMING_JOB_MEM:-$(( heap_mb + 6144 ))M}
   local cap_mb=$INCOMING_JOB_MEM
   case "$cap_mb" in *[gG]) cap_mb=$(( ${cap_mb%?} * 1024 )) ;; *[mM]) cap_mb=${cap_mb%?} ;; esac
-  if [ -n "$gpu" ]; then
+  if [ -n "$card" ]; then
     # the client alone on the card; the collector is the JVM's own, as most players have it (another: INCOMING_CLIENT_JVM)
     export INCOMING_CLIENT_HEAP=12288m INCOMING_CLIENT_JVM="-Xms6144m ${INCOMING_CLIENT_JVM:-}" INCOMING_JOB_MEM=20G
   else
