@@ -64,7 +64,7 @@ final class MatterWarm {
     static void rehearse(@Nullable ClientLevel level, Surroundings around) {
         if (level != null) { rehearse(level, around, 0); return; }
         // the programs ask nothing of a world: met in the menu, or while one is loaded, no event of the first seconds in it waits for them. The steps are left for the world, whose blocks they read
-        if (menu) return;
+        if (menu || left == 0) return;       // or a world has seen to it
         rehearse(null, around, 0);
         if (all() || MatterGl.FIRSTS.stuck() || left == 0) { menu = true; stop(); left = STEPS; frames = 0; spent = 0; List<String> never = MatterGl.strangers(); Matter.LOG.info("[matter] met before a world: {}{}", MatterGl.FIRSTS.words(), never.isEmpty() ? "" : "; not yet: " + String.join(" ", never)); MatterGl.FIRSTS.again(); }
     }
