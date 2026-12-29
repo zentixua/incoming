@@ -1047,6 +1047,27 @@ public final class S2C {
     }
 
     /**
+     * Mobs that saw a detonation's ball, each with the tick of its flinch since the flash; the rest of it follows from the mob's
+     * own number ({@code nuclear.fright.Fright}).
+     *
+     * @param id random: a replay's snapshot keeps the last packet of a type per such id (replay.md)
+     */
+    public record MobFright(UUID id, int detonation, List<One> mobs) implements CustomPacketPayload {
+        public record One(int entity, int start) {
+            static final StreamCodec<ByteBuf, One> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, One::entity, ByteBufCodecs.VAR_INT, One::start, One::new);
+        }
+
+        public static final Type<MobFright> TYPE = new Type<>(Incoming.id("mob_fright"));
+        public static final StreamCodec<ByteBuf, MobFright> CODEC = StreamCodec.composite(net.minecraft.core.UUIDUtil.STREAM_CODEC, MobFright::id,
+                ByteBufCodecs.VAR_INT, MobFright::detonation, One.CODEC.apply(ByteBufCodecs.list()), MobFright::mobs, MobFright::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * World entry/dimension change: active detonations and flying ICBMs in this dimension. Listed detonations use 3.1.0
      * fields ({@link Detonation#STREAM_CODEC}); additional data (wall speed {@link Detonation#wave}, time
      * of day {@link Detonation#dayTime}, fires {@link Detonation#fires}, black rain {@link Detonation#rain}, after a map

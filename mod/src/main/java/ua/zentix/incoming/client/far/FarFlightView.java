@@ -237,6 +237,11 @@ public final class FarFlightView {
             Arrays.fill(chain, TrailPoints.NONE);
         }
 
+        /** Where each nozzle's trail in the volume ends (the last place: a passing one), at which tick, and of how many nozzles ({@link #pour}). */
+        final double[][] pour = new double[MAX_NOZZLES + 1][3];
+        long poured = Long.MIN_VALUE / 2;
+        int pours;
+
         /** Ribbons ended: next point starts new ones. */
         void restart() {
             nearPath = Double.NaN;
@@ -265,6 +270,11 @@ public final class FarFlightView {
         // SAM missiles: trail and launch follow same law as projectiles
         for (FlightTrack track : FlightTracks.interceptors()) see(track);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        from = eye;
+        double was = cell;
+        cell = MatterGame.trailCell();
+        // the volume is gone (effects off, the engine stopped): the ribbon carries what it had
+        if (cell == Double.POSITIVE_INFINITY && was != cell) Arrays.fill(POINTS.engine, 0);
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
         boolean frozen = frozen();
@@ -376,10 +386,71 @@ public final class FarFlightView {
                 f.nozzles = style == null ? List.of() : f.airframe.trailNozzles(phase.boosterLit());
                 f.restart();
             }
+            if (launch != null && style != null) pour(f, t, style, stage);
             if (style != null && (!f.started || t - f.chainTick >= style.step())) put(f, points, t, style, light);
         }
         f.cursor = Math.max(f.cursor, horizon);
     }
+
+    /** Width of a trail in cells of the volume between which it passes from ribbon to volume, and the age at which it is measured, s (est.). */
+    private static final double FEW = 1.2, MANY = 2.5; static final double GROWN = 5;
+    private static final double[] WIDE = new double[TrailModel.LOOK];
+    /** The eye at this tick, and the volume's largest cell a metre from it, m ({@link MatterGame#trailCell}); infinite: there is no volume. */
+    private static Vec3 from = Vec3.ZERO;
+    private static double cell = Double.POSITIVE_INFINITY;
+
+    /** Opacity across its middle at that age between which a trail passes to the volume: a fainter one has no body to light and shade, and forty Grads' took a third of the frames (est.). */
+    private static final double FAINT = .22, BODY = .32;
+
+    /**
+     * The volume's share of the trail laid at {@code p}: all of it where the trail is a few cells wide, none where it is thinner than a cell or lets nearly all
+     * that is behind it through.
+     */
+    private static double share(Trail style, double speed, double[] p) {
+        if (cell == Double.POSITIVE_INFINITY) return 0;
+        double u = air.speed(p[1]), inv = style.inverseSpeed(speed, u);
+        TrailModel.look(style, GROWN, inv, 0, u, TrailModel.excess(p[1], air), TrailModel.riseScale(style, inv, air.brunt()), air.brunt(), air.stability(), WIDE);
+        double body = body(WIDE[1]); if (body == 0) return 0;
+        double cells = 2.355 * WIDE[4] / Math.max(.5, cell * Math.sqrt(sq(p[0] - from.x) + sq(p[1] - from.y) + sq(p[2] - from.z)));
+        return body * smooth((cells - FEW) / (MANY - FEW));
+    }
+
+    static double body(double opacity) { return smooth((opacity - FAINT) / (BODY - FAINT)); }
+
+    private static double smooth(double x) { x = Math.clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+    /**
+     * The trail of every nozzle into the volume, from where it was last laid to its place at t: the path of a client tick is not its velocity (positions follow the packets, a late one is made up
+     * for in the next ticks), and laid by velocity the trail had a hole after every such tick.
+     */
+    private static void pour(Far f, long t, Trail style, ClientWeaponSpec.Stage stage) {
+        if (!f.track.covers(t)) return;
+        Motor motor = stage.motor() != null ? stage.motor() : style.motor();
+        Vec3 v = f.track.velocity(t), jet = f.track.forward(t).scale(-1);
+        boolean on = t > f.poured && t - f.poured <= BRIDGE;
+        double speed = v.length() * 20, dt = on ? t - f.poured : 1;
+        int n = Math.min(MAX_NOZZLES, f.nozzles.size());
+        for (int k = 0; k < n; k++) {
+            f.track.at(t, POS);
+            f.track.offset(t, f.nozzles.get(k), POS);
+            double[] from = f.pour[on && k < f.pours ? k : MAX_NOZZLES];
+            if (!on || k >= f.pours) { from[0] = POS[0] - v.x; from[1] = POS[1] - v.y; from[2] = POS[2] - v.z; }
+            double own = share(style, speed, POS), way = Math.sqrt(sq(POS[0] - from[0]) + sq(POS[1] - from[1]) + sq(POS[2] - from[2]));
+            if (own > 0 && way > 0) {
+                double g = level == null ? Double.NaN : ground(level, POS[0], POS[2]), inverse = style.inverseSpeed(speed, air.speed(POS[1])), laid = inverse * way * 20 / dt;
+                // of what the ground takes, the jet that carries it there hangs in the air when the nozzle is gone
+                double kept = f.impinging ? LaunchJet.pointMatter(f.share, f.jetMotor == null ? 0 : LaunchJet.column(f.jetMotor, POS[1] - f.struck, inverse)) : 1;
+                MatterGame.trail(motor, POS[0], POS[1], POS[2], new Vec3(POS[0] - from[0], POS[1] - from[1], POS[2] - from[2]), jet, dt / 20, 2 * style.sigma0(), laid * own,
+                        kept, g, Math.max(0, FlightTracks.now() - t) + (long) dt - 1, f.owner * 31L + t);
+            }
+            System.arraycopy(POS, 0, f.pour[k], 0, 3);
+        }
+        f.poured = t;
+        f.pours = n;
+    }
+
+    /** A path with no data for longer than this, ticks, is not bridged. */
+    private static final int BRIDGE = 20;
 
     /**
      * Trail laid by projectile at path length path from start: phase trail (phase), or if previous (laid) follows
@@ -491,6 +562,7 @@ public final class FarFlightView {
             int at = TrailPoints.index(f.chain[k]);
             points.ground[at] = f.impinging ? (float) f.share : 0;
             points.column[at] = f.impinging && f.jetMotor != null ? (float) LaunchJet.column(f.jetMotor, 0, inv) : 0;
+            points.engine[at] = (float) share(style, speed, POS);
             points.path[TrailPoints.index(f.chain[k])] = f.path;
             if (!(f.path - f.nearPath < NEAR)) {
                 f.nearPath = f.path;
@@ -663,7 +735,7 @@ public final class FarFlightView {
                     int ci = TrailPoints.index(c);
                     // trail matter at nozzle is still plume (projectile without plume: already smoke)
                     TrailModel.look(trail, 0, POINTS.inverse[ci], POINTS.ice[ci] / 20, POINTS.wind[ci], POINTS.excess[ci], POINTS.rise[ci],
-                            POINTS.brunt[ci], POINTS.stability[ci], TrailModel.emerged(0, f.flame), LOOK);
+                            POINTS.brunt[ci], POINTS.stability[ci], (1 - POINTS.engine[ci]) * TrailModel.emerged(0, f.flame), TrailModel.emerged(0, f.flame), LOOK);
                     end(LOOK, NOZZLE[0] - cam.x, NOZZLE[1] - cam.y, NOZZLE[2] - cam.z, POINTS.light[ci], view, HEAD + j, f.framePath, 0);
                     if (DRAWN[ANCHOR[ci]] == frame) segment(out, ANCHOR[ci], HEAD + j);
                 }
@@ -828,9 +900,9 @@ public final class FarFlightView {
         // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
         if (trail.ground[i] > 0 && owner != null && owner.impinging && owner.jetMotor != null)
             trail.column[i] = (float) LaunchJet.column(owner.jetMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-        double mass = trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1;
+        double mass = smoke * (trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1);      // the volume has no ice
         TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
-                trail.brunt[i], trail.stability[i], mass * smoke, LOOK);
+                trail.brunt[i], trail.stability[i], (1 - trail.engine[i]) * mass, mass, LOOK);
         double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
         // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
         // for every point, one whose jet struck the ground too: an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
@@ -1138,8 +1210,8 @@ public final class FarFlightView {
      */
     private static void wanderAt(TrailPoints trail, int i, Trail style, int age) {
         TrailModel.wander(BENDS ^ trail.owner[i] * 0x9E3779B97F4A7C15L, trail.path[i], age / 20.0, trail.stability[i], trail.wind[i],
-                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.rise[i], trail.brunt[i], trail.stability[i],
-                        trail.wind[i])), trail.clearance[i], BEND);
+                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.inverse[i], trail.rise[i], trail.brunt[i],
+                        trail.stability[i], trail.wind[i])), trail.clearance[i], BEND);
     }
 
     /**

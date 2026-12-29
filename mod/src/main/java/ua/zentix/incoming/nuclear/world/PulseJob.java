@@ -4,7 +4,6 @@ import ua.zentix.base.api.WorkClock;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
@@ -13,7 +12,6 @@ import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.nuclear.radiation.FlashEyes;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,7 +52,7 @@ final class PulseJob {
 
     /**
      * Living entities within thermal/radiation range and players within retinal burn range: players first (retinal scar
-     * from gaze as close as possible to flash time, also used by the client's afterimage), then nearest entities.
+     * from gaze as close as possible to flash time, also used by the client's afterimage), then mobs near a player, then nearest entities.
      */
     private static List<LivingEntity> inRange(ServerLevel level, Detonation d) {
         double range = NuclearWarhead.exposureRange(d), eyes = FlashEyes.reach(d);
@@ -64,7 +62,7 @@ final class PulseJob {
             double r = p.distanceToSqr(d.burst());
             if (r > range * range && r <= eyes * eyes) in.add(p);
         }
-        in.sort(Comparator.comparing((LivingEntity e) -> !(e instanceof Player)).thenComparingDouble(e -> e.distanceToSqr(d.burst())));
+        ua.zentix.incoming.nuclear.fright.Frights.first(level, d, in);
         return in;
     }
 
