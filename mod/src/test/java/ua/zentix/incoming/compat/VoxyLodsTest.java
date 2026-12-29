@@ -112,19 +112,24 @@ class VoxyLodsTest {
                     "no acknowledgement, no more than one window ahead of keepalive: " + proxy.bytes());
             assertTrue(proxy.marks.size() > 1, "several batches in flight, each acknowledgeable");
             int sent = proxy.chunks.size();
+            now[0] += 20_000_000;
             viewer.acknowledged(proxy.marks.getFirst().id());
             channel.runPendingTasks();
             assertTrue(proxy.chunks.size() > sent, "an acknowledgement sends at once, without a server tick");
             assertEquals(proxy.chunks.size(), viewer.sent.get());
             int more = 200;
+            long widest = 0;
             for (int round = 0; round < 400; round++) {
                 while (viewer.bytes < 4L << 20) viewer.offer(more, packet(more++, data)); // a backlog that keeps the window full
-                now[0] += 1_000_000;
-                proxy.ackAll(viewer); // acknowledgements within a millisecond: no queueing delay, the window opens fully
+                now[0] += 20_000_000;
+                proxy.ackAll(viewer); // a line of 20 ms without a queue: the window opens fully (at 1 ms it stays a tenth below, 2 GB/s)
                 tick(viewer, channel);
+                widest = Math.max(widest, viewer.flow.window());
             }
             for (int t = 0; t < 1200; t++) tick(viewer, channel);
-            assertEquals(VoxyLods.WINDOW_MAX, viewer.flow.window());
+            // the last round may be the one in eight that drains
+            assertEquals(VoxyLods.WINDOW_MAX, widest);
+            assertTrue(viewer.flow.window() >= .7 * VoxyLods.WINDOW_MAX, "open to the end: " + viewer.flow.window());
             assertTrue(viewer.flow.inFlight() < VoxyLods.WINDOW_MAX + data.length, "the window never opens past its ceiling");
         } finally {
             channel.finishAndReleaseAll();

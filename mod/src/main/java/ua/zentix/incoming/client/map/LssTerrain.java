@@ -209,9 +209,8 @@ final class LssTerrain implements TerrainSource {
     static void changed(ClientLevel level, int chunkX, int chunkZ, List<LodSections.Section> sections) {
         if (consumer == null || sections.isEmpty()) return;
         World w = world(level, level.dimension());
-        // its file is still being read, on the thread this goes to: after it
-        if (w.loaded.get()) changed(w, chunkX, chunkZ, sections);
-        else submit(() -> changed(w, chunkX, chunkZ, sections));
+        // on the thread that reads its file: after that, and one copy after another
+        submit(() -> changed(w, chunkX, chunkZ, sections));
     }
 
     private static void changed(World w, int chunkX, int chunkZ, List<LodSections.Section> sections) {
