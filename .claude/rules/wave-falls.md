@@ -26,6 +26,7 @@ paths:
   block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. Which law, says who drew it before (`Cells.far`): the game (its light, dark corners,
   leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. Only a city too large for the card gets them.
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes). More of it than a frame has room for (`Sweep.SHEER`): the smallest on the screen go, by the count of the frame before, so the choice is the same from frame to frame.
+- Paintings and item frames go with their wall, on both sides (`Hung`); the game looks for it only once in 100 ticks.
 - **Thin glass** is drawn by a program of our own without a pack (`pieces.fsh`): Sodium leaves out what is less than .1 opaque, the game's own program what is less than half, and in the smaller textures
   every pane was; panes were gone from a house the moment its pieces stood for it. What the game reads without smaller textures (`cutout`: full glass) is read so here too (`Cut.SHARP`).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.

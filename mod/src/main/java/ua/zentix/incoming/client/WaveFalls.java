@@ -37,6 +37,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
@@ -74,6 +76,7 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.world.Hung;
 import ua.zentix.scene.view.ShaderPack;
 
 /**
@@ -455,6 +458,7 @@ public final class WaveFalls {
         e.end();
         // Voxy has them without what is new, or not at all: the server believes it has them
         for (Standing s : e.standing.values()) if (s.two && (s.part.near == null || s.voxy)) LOST.add(s.part.key());
+        if (EVENTS.size() <= 1) UNHUNG.clear();
         for (long square : e.passing) UNDONE.put(square, System.nanoTime());
         for (long square : e.held.keySet()) if (EVENTS.values().stream().noneMatch(o -> o != e && o.held.containsKey(square))) UNDONE.put(square, System.nanoTime());
         LOST.addAll(e.owed);
@@ -696,6 +700,12 @@ public final class WaveFalls {
 
     /** The server keeps this chunk as it is, on a claim. */
     static void stays(long chunk) {
+        List<HangingEntity> hung = UNHUNG.remove(chunk);
+        if (hung != null && world != null) for (HangingEntity e : hung) {
+            if (e.level() != world || world.getEntity(e.getId()) != null) continue;
+            e.revive();
+            world.addEntity(e);
+        }
         for (Event e : EVENTS.values()) {
             e.stay.add(chunk);
             e.come.remove(chunk);
@@ -731,7 +741,10 @@ public final class WaveFalls {
         }
         if (now < s.breaks || !read.isDone() || System.nanoTime() > until) return false;
         LevelChunk chunk = level.getChunkSource().getChunk(p.x, p.z, false);
-        if (chunk != null && !read.isCompletedExceptionally() && RuinsAhead.take(level, chunk, new S2C.RuinAhead(e.at, -1, false, level.dimension().location(), p.x, p.z, new byte[0], S2C.RuinAhead.Coming.NONE), p.strike, read.join())) unhoused(chunk);
+        if (chunk != null && !read.isCompletedExceptionally() && RuinsAhead.take(level, chunk, new S2C.RuinAhead(e.at, -1, false, level.dimension().location(), p.x, p.z, new byte[0], S2C.RuinAhead.Coming.NONE), p.strike, read.join())) {
+            unhoused(chunk);
+            unhung(level, chunk.getPos());
+        }
         return true;
     }
 
@@ -976,6 +989,7 @@ public final class WaveFalls {
             dye(level, s);
             s.blown = RuinsAhead.blow(level, s.part.x, s.part.z, s.part.strike);
             if (s.blown) unhoused(chunk);
+            if (s.blown) unhung(level, chunk.getPos());
             ruining += System.nanoTime() - began;
             if (!s.blown) whole(level, s.part);
         }
@@ -1029,6 +1043,7 @@ public final class WaveFalls {
             LevelChunkSection[] live = chunk.getSections();
             for (int i = 0; i < live.length; i++) if (p.near.sections[i] != null) live[i] = p.near.sections[i];
             unhoused(chunk);
+            unhung(level, chunk.getPos());
         }
         // the packet with these ruins finds nothing changed any more: Voxy is told from here
         VoxyIngest.changed(chunk, p.near.changed);
@@ -1037,6 +1052,16 @@ public final class WaveFalls {
         ruined++;
         ruining += System.nanoTime() - began;
         return true;
+    }
+
+    /** By chunk, the pictures and frames that went with their wall. The server lets them go when it writes the ruins; if it keeps the chunk they are back ({@link #stays}). */
+    private static final Map<Long, List<HangingEntity>> UNHUNG = new HashMap<>();
+
+    private static void unhung(ClientLevel level, ChunkPos at) {
+        List<HangingEntity> gone = Hung.loose(level, at);
+        if (gone.isEmpty()) return;
+        UNHUNG.computeIfAbsent(at.toLong(), k -> new ArrayList<>()).addAll(gone);
+        for (HangingEntity e : gone) level.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
     }
 
     /** Signs and chests whose block is gone: they would hang in the air, and the game would complain of each. */
