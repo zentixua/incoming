@@ -36,6 +36,19 @@ class CoresTest {
         for (int cores = 6; cores < 64; cores++) assertTrue(cores - Cores.most(cores, true) >= 3 && cores - Cores.most(cores, false) >= 2, cores + " cores");
     }
 
+    /** A tower fell on one thread of eight cores while the others stood idle. The tick keeps a core, a game that draws two; on two cores nothing helps. */
+    @Test
+    void aFallGetsHelpWhereCoresAreIdle() {
+        for (boolean client : new boolean[]{false, true}) for (int cores = 1; cores < 64; cores++) {
+            boolean helps = Cores.help(cores, client) > 0 && 1 + Cores.help(cores, client) <= Cores.room(cores, client);
+            assertEquals(cores > (client ? 3 : 2), helps, cores + " cores");
+        }
+        assertEquals(2, Cores.help(4, false));
+        assertEquals(4, Cores.help(8, false));
+        assertEquals(1, Cores.help(4, true));
+        assertEquals(3, Cores.help(8, true));
+    }
+
     @Test
     void poolsTogetherTakeNoMoreThanThereIs() throws InterruptedException {
         var places = new Cores.Places(3);

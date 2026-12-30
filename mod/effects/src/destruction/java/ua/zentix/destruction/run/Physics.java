@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Locale;
+import ua.zentix.destruction.law.Column;
 
 /**
  * The rigid body library (Jolt through jolt-jni, unchanged from Maven Central; what lies where: {@code META-INF/jolt/README.txt}), kept
@@ -38,7 +39,7 @@ public final class Physics {
         try {
             Class<?> c = Class.forName(OURS + "Solids", true, new Apart(Physics.class.getClassLoader()));
             c.getMethod("load", Path.class).invoke(null, library(folder));
-            maker = c.getConstructor(Motion.Full.class, float.class, int.class);
+            maker = c.getConstructor(Column.Full.class, float.class, int.class);
         } catch (InvocationTargetException e) {
             why = e.getCause();
         } catch (ReflectiveOperationException | IOException | LinkageError e) {
@@ -56,7 +57,7 @@ public final class Physics {
         return why;
     }
 
-    static Motion make(Motion.Full full, float gravity, int most) {
+    static Motion make(Column.Full full, float gravity, int most) {
         Constructor<?> m;
         synchronized (Physics.class) {
             m = maker;
