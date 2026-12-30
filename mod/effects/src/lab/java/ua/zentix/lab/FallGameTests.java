@@ -170,7 +170,7 @@ public final class FallGameTests {
             test.succeed();
             return;
         }
-        BlockPos o = place(test, 92);
+        BlockPos o = place(test, 93);
         House.flats(l, o, 9, 9, 6);
         var e = Destruction.open(l, o, House.cause());
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
