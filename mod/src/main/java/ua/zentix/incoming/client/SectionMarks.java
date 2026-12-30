@@ -16,6 +16,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.DustTop;
 import ua.zentix.incoming.client.fx.layer.SolidShapes;
 
 import java.util.Arrays;
@@ -68,7 +69,10 @@ public final class SectionMarks {
     private static Shot before;
     /** What of its surface the packet changed, once asked ({@link #surface}). */
     @Nullable
-    private static boolean[] surface;
+    private static Surface surface;
+
+    /** Columns whose dust would lie elsewhere, and whether what one sees from above has other heights anywhere: that is the leaves over the ground, not the ground. */
+    record Surface(boolean[] columns, boolean higher) {}
 
     /** A packet is about to be read into this held chunk; null: into a new one, or it was read. */
     public static void reads(@Nullable LevelChunk held, @Nullable Shot shot) {
@@ -82,15 +86,32 @@ public final class SectionMarks {
      * them. A flash sends every chunk of a town again with its lawns burnt, and what keeps heights read them all anew in the very frames of the burst.
      */
     public static boolean @Nullable [] surface(LevelChunk chunk) {
+        Surface s = of(chunk);
+        return s == null ? null : s.columns;
+    }
+
+    /** The land of a chunk that was just read again looks from above as high as before everywhere. */
+    public static boolean sameHeights(LevelChunk chunk) {
+        Surface s = of(chunk);
+        return s != null && !s.higher;
+    }
+
+    @Nullable
+    private static Surface of(LevelChunk chunk) {
         if (chunk != reread || before == null || before.heights == null) return null;
-        if (surface == null) surface = before.surface(chunk.getSections(), chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING).getRawData());
+        if (surface == null) {
+            Heightmap heights = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING);
+            surface = before.surface(chunk.getSections(), heights.getRawData(), i -> heights.getFirstAvailable(i & 15, i >> 4) - 1 - chunk.getMinBuildHeight());
+        }
         return surface;
     }
 
-    /** All of a block that a surface depends on, as one number; 0: nothing lies on it and it holds nothing. */
+    /** Of {@link #holds}: it is no leaf; it holds a fluid. */
+    private static final int BARE = 2, WET = 1;
+
+    /** All of a block that a surface depends on, as one number. */
     private static int holds(BlockState s) {
-        if (!Heightmap.Types.MOTION_BLOCKING.isOpaque().test(s)) return 0;
-        return 1 + (SolidShapes.code(s) << 2 | (Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(s) ? 2 : 0) | (s.getFluidState().isEmpty() ? 0 : 1));
+        return SolidShapes.code(s) << 2 | (DustTop.canopy(s) ? 0 : BARE) | (s.getFluidState().isEmpty() ? 0 : WET);
     }
 
     /** A held chunk's sections before the packet is read into them; blocks null: only air; {@code heights}: its raw map of what stops motion, null: changed by the client itself since it came. */
@@ -108,27 +129,33 @@ public final class SectionMarks {
             return shot;
         }
 
-        /** {@link SectionMarks#surface}. */
-        boolean[] surface(LevelChunkSection[] sections, long[] now) {
+        /**
+         * {@link SectionMarks#surface}: by the map of heights and the one block on top. Under leaves and in water the surface lies deeper: such a column counts as another as soon as any block of the
+         * chunk is.
+         *
+         * @param top of a column now, blocks over the lowest of the chunk; under 0: it is empty
+         */
+        Surface surface(LevelChunkSection[] sections, long[] now, java.util.function.IntUnaryOperator top) {
             boolean[] out = new boolean[256];
+            boolean any = false, higher = false;
+            for (int i = 0; !any && i < sections.length; i++) any = blocks[i] == null ? !sections[i].hasOnlyAir() : !sameBits(blocks[i], sections[i].getStates());
             // so many heights to a long, none lies in two
-            int each = Math.ceilDiv(256, now.length);
-            for (int k = 0; k < now.length; k++) if (heights[k] != now[k]) Arrays.fill(out, k * each, Math.min(256, (k + 1) * each), true);
-            for (int i = 0; i < sections.length; i++) {
-                PalettedContainer<BlockState> is = sections[i].getStates();
-                if (blocks[i] == null && sections[i].hasOnlyAir() || blocks[i] != null && sameBits(blocks[i], is)) continue;
-                int[] old = {0};
-                if (blocks[i] == null) Arrays.fill(OLD, 0);
-                else {
-                    blocks[i].data.storage().unpack(NEW);
-                    old = names(blocks[i], SectionMarks::holds);
-                    System.arraycopy(NEW, 0, OLD, 0, CELLS);
+            int each = Math.ceilDiv(256, now.length), holds = 0;
+            BlockState last = null;
+            for (int i = 0; i < 256; i++) {
+                if (heights[i / each] != now[i / each]) {
+                    out[i] = higher = true;
+                    continue;
                 }
-                is.data.storage().unpack(NEW);
-                int[] holds = names(is, SectionMarks::holds);
-                for (int c = 0; c < CELLS; c++) if (old[OLD[c]] != holds[NEW[c]]) out[c & 255] = true;
+                int y = any ? top.applyAsInt(i) : -1;
+                if (y < 0) continue;
+                BlockState is = sections[y >> 4].getBlockState(i & 15, y & 15, i >> 4), was = blocks[y >> 4] == null ? null : blocks[y >> 4].get(i & 15, y & 15, i >> 4);
+                if (is != last) holds = holds(last = is);
+                boolean other = was == null || (holds & WET) != 0 || was != is && holds(was) != holds;
+                higher |= other;
+                out[i] = other || (holds & BARE) == 0;
             }
-            return out;
+            return new Surface(out, higher);
         }
 
         /** The masks of the chunk's sections against this shot. */

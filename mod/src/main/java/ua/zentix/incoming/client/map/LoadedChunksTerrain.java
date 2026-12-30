@@ -46,10 +46,7 @@ final class LoadedChunksTerrain implements TerrainSource {
         }
         arrived.add(e.getChunk().getPos().toLong());
         // the chunk's columns are known now, or changed (a resent chunk)
-        boolean[] surface = e.getChunk() instanceof LevelChunk chunk ? SectionMarks.surface(chunk) : null;
-        boolean same = surface != null;
-        for (int i = 0; same && i < surface.length; i++) same = !surface[i];
-        if (same) GroundChanges.sameHeights(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        if (e.getChunk() instanceof LevelChunk chunk && SectionMarks.sameHeights(chunk)) GroundChanges.sameHeights(e.getChunk().getPos().x, e.getChunk().getPos().z);
         else GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
     }
 
