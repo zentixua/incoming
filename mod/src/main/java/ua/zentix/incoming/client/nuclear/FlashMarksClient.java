@@ -54,10 +54,12 @@ public final class FlashMarksClient {
      * @return what is left for the client thread
      */
     public static Received receive(S2C.NukeFlashMarks p) {
-        return new Received(p.chunk(), new Held(p.marks(), round(p.marks())));
+        Held before = CHUNKS.get(p.chunk());
+        return new Received(p.chunk(), new Held(p.marks(), round(p.marks())), before, before == null ? NONE : apart(before.marks, p.marks()));
     }
 
-    public record Received(long chunk, Held now) implements Runnable {
+    /** @param before the chunk's marks as it was read, null: none; {@code apart}: what only one of the two has */
+    public record Received(long chunk, Held now, @Nullable Held before, int[] apart) implements Runnable {
         @Override
         public void run() {
             Minecraft mc = Minecraft.getInstance();
@@ -68,8 +70,15 @@ public final class FlashMarksClient {
         public void run(Sections to) {
             Held old = now.marks.isEmpty() ? CHUNKS.remove(chunk) : CHUNKS.put(chunk, now);
             INDEX.remove(chunk);
-            rebuilt(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), old == null ? NONE : old.round, now.round, to);
-            SHOWN.put(chunk, shown(now.marks, FlashMarksClient.now()));
+            int shown = shown(now.marks, FlashMarksClient.now()), was = SHOWN.put(chunk, shown);
+            drawn(old, shown == was, to);
+        }
+
+        /** The ruins bring all marks of a chunk once more, for the few that went with a wall: a section whose marks stay looks as it did. */
+        void drawn(@Nullable Held old, boolean sameLayers, Sections to) {
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+            if (old != null && old == before && sameLayers) rebuilt(x, z, NONE, apart, to);
+            else rebuilt(x, z, old == null ? NONE : old.round, now.round, to);
         }
     }
 

@@ -52,8 +52,8 @@ final class FlashBurn {
     /** For the log: chunks, blocks put straight into their sections, blocks set the game's way, sections marked, and sections that waited for the blow. */
     static int chunks, straight, slowly, lit, marked, waited;
 
-    /** Chunks put in as they were made where the packet was read, blocks changed between the two, chunks written block by block at once, and coloured at once. */
-    private static int ready, since, atOnce, anew;
+    /** Chunks put in as they were made where the packet was read, blocks changed between the two, chunks the blow had taken burnt already, chunks written block by block at once, and coloured at once. */
+    private static int ready, since, fallen, atOnce, anew;
 
     /** On the network's thread: all that can be known of the burnt chunk is made here, for hundreds of them come in the frames of the burst. */
     static Runnable receive(S2C.FlashBurnt p) {
@@ -97,7 +97,13 @@ final class FlashBurn {
         boolean ours = RuinsAhead.ours(x, z);
         RuinsAhead.Stays stays = ours ? RuinsAhead.stays(x, z) : null;
         // what the player may be changing by hand, and what is written down for the server's answer, is decided block by block
-        if (made != null && (!ours || stays != null) && !near(chunk.getPos())) {
+        int[] rest = stays == null ? null : rest(chunk, p, stays);
+        if (rest != null && rest.length * 4 <= p.cells().length) {
+            // the blow took it burnt already, from what was made in flight
+            fallen++;
+            blocks(level, chunk, p, rest, masks);
+            heights(chunk, p);
+        } else if (made != null && (!ours || stays != null) && !near(chunk.getPos())) {
             ready++;
             put(level, chunk, p, made, stays, masks);
         } else {
@@ -153,6 +159,27 @@ final class FlashBurn {
         }
     }
 
+    /** Cells of the packet in which the client's chunk is not yet as it will be. */
+    private static int[] rest(LevelChunk chunk, S2C.FlashBurnt p, RuinsAhead.Stays stays) {
+        it.unimi.dsi.fastutil.ints.IntArrayList out = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        for (int c : p.cells()) {
+            int i = RuinPlan.sectionOf(c);
+            if (i >= chunk.getSectionsCount() || RuinPlan.state(c) >= p.states().size()) continue;
+            if (chunk.getSection(i).getBlockState(c & 15, c >> 8 & 15, c >> 4 & 15) != stays.at(i, c & 0xFFF, p.states().get(RuinPlan.state(c)))) out.add(c);
+        }
+        return out.toIntArray();
+    }
+
+    /** What lives by the heights of a chunk that fell burnt has not heard of it. */
+    private static void heights(LevelChunk chunk, S2C.FlashBurnt p) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int c : p.cells()) if (RuinPlan.sectionOf(c) < chunk.getSectionsCount()) for (Heightmap.Types h : HEIGHTS) {
+            int y = place(chunk, c, at).getY();
+            chunk.getOrCreateHeightmapUnprimed(h).update(c & 15, y, c >> 4 & 15, chunk.getBlockState(at));
+        }
+        GroundChanges.sameHeights(chunk.getPos().x, chunk.getPos().z);
+    }
+
     private static boolean near(ChunkPos at) {
         var player = Minecraft.getInstance().player;
         if (player == null) return false;
@@ -178,12 +205,7 @@ final class FlashBurn {
             chunk.getOrCreateHeightmapUnprimed(h).update(c & 15, y, c >> 4 & 15, chunk.getBlockState(at));
         }
         for (int c : made.surface()) ClientGas.blockChanged(level, place(chunk, c, at));
-        // the blow was sooner and took the chunk burnt from what was made in flight: what lives by its heights has not heard of it
-        if (stays != null) for (int c : p.cells()) if (RuinPlan.sectionOf(c) < masks.length) for (Heightmap.Types h : HEIGHTS) {
-            int y = place(chunk, c, at).getY();
-            chunk.getOrCreateHeightmapUnprimed(h).update(c & 15, y, c >> 4 & 15, chunk.getBlockState(at));
-        }
-        if (made.straight() > 0 || stays != null) ground(chunk, made.surface().length == 0);
+        if (made.straight() > 0) ground(chunk, made.surface().length == 0);
         if (put.left().length > 0) blocks(level, chunk, p, put.left(), masks);
     }
 
@@ -247,8 +269,7 @@ final class FlashBurn {
                 slowly++;
                 continue;
             }
-            // the blow was sooner and took it burnt from what was made in flight: only what lives by the blocks has not heard of it
-            if (was == now && !ours) continue;
+            if (was == now) continue;
             boolean empty = section.hasOnlyAir();
             section.setBlockState(lx, ly, lz, now, false);
             if (empty != section.hasOnlyAir()) level.getChunkSource().getLightEngine().updateSectionStatus(at, section.hasOnlyAir());
@@ -309,6 +330,6 @@ final class FlashBurn {
     }
 
     static String describe() {
-        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), at once " + atOnce + ", coloured at once " + anew + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited + "; " + BurntAhead.describe();
+        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), fallen burnt " + fallen + ", at once " + atOnce + ", coloured at once " + anew + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited + "; " + BurntAhead.describe();
     }
 }

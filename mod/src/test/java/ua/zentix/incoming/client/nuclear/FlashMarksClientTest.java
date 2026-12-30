@@ -67,6 +67,24 @@ class FlashMarksClientTest {
         assertEquals(0, apart[(208 >> 4) - FlashMarksClient.LOWEST]);
     }
 
+    /** The ruins send all marks of their chunk again, less those that went with a wall: hundreds of sections were built again to look as they did. */
+    @Test
+    void marksSentAgainRedrawOnlyWhereTheyAreOthers() {
+        int street = FlashChar.mark(FlashChar.key(5, 68, 5, Direction.UP), 1, 0), roof = FlashChar.mark(FlashChar.key(5, 200, 5, Direction.UP), 1, 0);
+        FlashMarks all = FlashMarks.EMPTY.withChars(1, 0, new int[]{street, roof}), less = FlashMarks.EMPTY.withChars(1, 0, new int[]{street});
+        FlashMarksClient.Held old = new FlashMarksClient.Held(all, FlashMarksClient.round(all));
+        assertEquals(Set.of(), heights(old, old, all, true));
+        assertEquals(Set.of(200 >> 4), heights(old, old, less, true));
+        assertEquals(Set.of(200 >> 4, 68 >> 4), heights(old, old, less, false), "a layer came into sight");
+        assertEquals(Set.of(200 >> 4, 68 >> 4), heights(old, null, less, true), "others came between");
+    }
+
+    private static Set<Integer> heights(FlashMarksClient.Held old, FlashMarksClient.Held before, FlashMarks now, boolean sameLayers) {
+        Set<Integer> out = new HashSet<>();
+        new FlashMarksClient.Received(7, new FlashMarksClient.Held(now, FlashMarksClient.round(now)), before, before == null ? new int[0] : FlashMarksClient.apart(before.marks(), now)).drawn(old, sameLayers, (x, y, z) -> out.add(y));
+        return out;
+    }
+
     /** Hundreds of chunks are marked within a few ticks: their marks are gone through where the packet is read, and the client thread is left with the table. */
     @Test
     void marksAreGoneThroughBeforeTheClientThread() {

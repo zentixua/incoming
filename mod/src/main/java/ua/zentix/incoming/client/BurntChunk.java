@@ -146,6 +146,7 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
      */
     Put put(LevelChunkSection[] live, S2C.FlashBurnt p, @Nullable RuinsAhead.Stays stays) {
         IntOpenHashSet since = new IntOpenHashSet();
+        LevelChunkSection[] was = live.clone();
         for (int i = 0; i < live.length; i++) {
             LevelChunkSection now = live[i], next = own[i];
             int section = i << 12;
@@ -155,7 +156,7 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
             });
             if (next != null) live[i] = dyed(next, now.getBiomes());
         }
-        int[] touched = stays == null ? masks.clone() : kept(live, p, stays);
+        int[] touched = stays == null ? masks.clone() : kept(was, live, p, stays);
         if (since.isEmpty()) return new Put(touched, left, 0);
         // the packet is newer than whatever changed there
         IntArrayList again = new IntArrayList(left);
@@ -164,14 +165,14 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
     }
 
     /** What pieces took does not come back burnt; what is left of the masks. */
-    private int[] kept(LevelChunkSection[] live, S2C.FlashBurnt p, RuinsAhead.Stays stays) {
+    private int[] kept(LevelChunkSection[] was, LevelChunkSection[] live, S2C.FlashBurnt p, RuinsAhead.Stays stays) {
         int[] out = new int[masks.length];
         for (int c : p.cells()) {
             int i = RuinPlan.sectionOf(c), cell = c & 0xFFF, x = c & 15, y = c >> 8 & 15, z = c >> 4 & 15;
             if (i >= live.length || own[i] == null || RuinPlan.state(c) >= p.states().size()) continue;
             BlockState told = p.states().get(RuinPlan.state(c)), now = stays.at(i, cell, told);
             if (now != told) live[i].setBlockState(x, y, z, now, false);
-            if (now != stood[i].get(x, y, z)) out[i] |= SectionMarks.around(cell);
+            if (now != was[i].getBlockState(x, y, z)) out[i] |= SectionMarks.around(cell);
         }
         return out;
     }
