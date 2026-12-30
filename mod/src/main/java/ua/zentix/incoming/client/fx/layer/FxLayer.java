@@ -144,6 +144,14 @@ public final class FxLayer {
             Incoming.LOG.error("Shaders of the nuclear ball's shadows failed to load: its light has none", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_half"), DefaultVertexFormat.POSITION), s -> BallHalf.light = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_sort"), DefaultVertexFormat.POSITION), s -> BallHalf.sort = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_even"), DefaultVertexFormat.POSITION), s -> BallHalf.even = s);
+        } catch (IOException ex) {
+            BallHalf.light = BallHalf.sort = BallHalf.even = null;
+            Incoming.LOG.error("Shaders of the nuclear ball's light at half resolution failed to load: every pixel is worked out for itself", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
         } catch (IOException ex) {
             HeatPass.shader = null;

@@ -150,10 +150,11 @@ public final class NukePass {
         private Targets its = new Targets();
         private GpuTimer time = new GpuTimer(), shade = new GpuTimer();
         private final BallShadow.ViewState shadows = new BallShadow.ViewState();
+        private final BallHalf.ViewState half = new BallHalf.ViewState();
 
-        void swap() { Targets t = targets; targets = its; its = t; GpuTimer g = GPU; GPU = time; time = g; g = SHADE; SHADE = shade; shade = g; shadows.swap(); }
+        void swap() { Targets t = targets; targets = its; its = t; GpuTimer g = GPU; GPU = time; time = g; g = SHADE; SHADE = shade; shade = g; shadows.swap(); half.swap(); }
 
-        void close() { its.close(); time.close(); shade.close(); shadows.close(); }
+        void close() { its.close(); time.close(); shade.close(); shadows.close(); half.close(); }
     }
 
     static int texture(int filter) {
@@ -209,7 +210,7 @@ public final class NukePass {
         b.safeGetUniform("PallAir").set(f.air.x, f.air.y, f.air.z, f.air.w); b.safeGetUniform("PallAirSky").set(f.airSky.x, f.airSky.y, f.airSky.z);
         b.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w); b.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z);
         b.safeGetUniform("PallSunLight").set(f.sunLight.x, f.sunLight.y, f.sunLight.z); b.safeGetUniform("PallSkyLight").set(f.skyLight.x, f.skyLight.y, f.skyLight.z);
-        int part = FxViews.secondary() ? -1 : BallTimes.BALL.begin();
+        int part = begun(BallTimes.BALL);
         CardNames.open("itself");
         quad(b, true);
         CardNames.close();
@@ -230,35 +231,61 @@ public final class NukePass {
             }
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         }
+        // the air's light is read before the card's work is timed: the card waits for the processor there
+        long from = BallTimes.now();
+        CardNames.open("air read");
+        boolean open = f.ballsLit && mc.level != null && OpenAir.update(mc.level, eye) && BallTimes.way != BallTimes.Way.OPEN;
+        CardNames.close();
+        BallTimes.took(BallTimes.AIR, from);
+        // Minecraft's light map, unit 2
+        mc.gameRenderer.lightTexture().turnOnLightLayer();
+        BallHalf.none();
+        if ((f.ballsLit || f == NONE) && BallHalf.ready()) {
+            part = begun(BallTimes.HALF);
+            ShaderInstance l = BallHalf.light, o = BallHalf.sort;
+            RenderSystem.setShaderTexture(1, scene);
+            rays(l); rays(o); light(l, f, f.balls); world(l, f, haze); BallShadow.bind(l, none); PallAir.bind(l, open); SceneDepth.bindSee(l); SceneDepth.bindSee(o);
+            l.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w);
+            BallHalf.draw(scene, targets.w, targets.h);
+            // the warm-up has made its programs; nothing lights that frame
+            if (!f.ballsLit) BallHalf.none();
+            BallTimes.HALF.end(part);
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        }
+        FrameChain.mark("light: half");
         // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
-        part = FxViews.secondary() ? -1 : BallTimes.FRAME.begin();
+        part = begun(BallTimes.COPY);
         CardNames.open("copy of the frame");
         boolean lit = f.ballsLit && targets.copied();
         CardNames.close();
-        CardNames.open("air read");
-        boolean open = lit && mc.level != null && OpenAir.update(mc.level, eye);
-        CardNames.close();
+        BallTimes.COPY.end(part);
+        if (!lit) BallHalf.none();
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.setShaderTexture(0, targets.picture); RenderSystem.setShaderTexture(1, scene);
         RenderSystem.setShaderTexture(3, fire0 >= 0 ? fire0 : none); RenderSystem.setShaderTexture(4, fire1 >= 0 ? fire1 : none); RenderSystem.setShaderTexture(9, lit ? targets.copy : none);
-        // Minecraft's light map, unit 2
         mc.gameRenderer.lightTexture().turnOnLightLayer();
-        rays(c); places(c, f);
-        c.safeGetUniform("PallFire0").set(fire0 >= 0 ? f.fire0.params : ZERO); c.safeGetUniform("PallFire1").set(fire1 >= 0 ? f.fire1.params : ZERO);
-        c.safeGetUniform("PallFireAt0").set(f.fire0.at.x, f.fire0.at.y, f.fire0.at.z); c.safeGetUniform("PallFireAt1").set(f.fire1.at.x, f.fire1.at.y, f.fire1.at.z);
-        c.safeGetUniform("Haze").set(haze.x, haze.y, haze.z, haze.w);
-        c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight); c.safeGetUniform("BallDust").set(f.ballDust); c.safeGetUniform("BallGround").set(f.ballGround); c.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
-        c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
-        c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
-        film(c); BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
+        frame(c, f, fire0 >= 0, fire1 >= 0, lit, none, open);
+        light(c, f, lit ? f.balls : ZERO); world(c, f, haze); BallHalf.rest(c, none);
         if (lit && !FxViews.secondary() && NukeLight.day() > 0) {
+            part = begun(BallTimes.METER);
             CardNames.open("light meter");
-            BallMeter.ask(c, f, targets.w, targets.h);
+            boolean away = BallTimes.way != BallTimes.Way.NO_METER && BallMeter.ask(c, f, targets.w, targets.h);
             CardNames.close();
-        }
+            BallTimes.METER.end(part);
+            if (away) back(before);
+        } else if (f == NONE && !FxViews.secondary()) { BallMeter.prepare(c, f, targets.w, targets.h); back(before); }
+        part = begun(BallTimes.FRAME);
         CardNames.open("composite");
         quad(c, false);
+        if (BallHalf.drawn() || f == NONE && BallHalf.ready()) {
+            ShaderInstance s = BallHalf.even;
+            frame(s, f, fire0 >= 0, fire1 >= 0, lit, none, open);
+            s.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); s.safeGetUniform("PallBallLight").set(f.ballLight);
+            // the warm-up lays a clear picture: its programs are made, the frame stays
+            if (f == NONE) for (int i : EVEN) RenderSystem.setShaderTexture(i, none); else BallHalf.bind();
+            quad(s, false);
+        }
         CardNames.close();
         BallTimes.FRAME.end(part);
         mc.gameRenderer.lightTexture().turnOffLightLayer();
@@ -310,6 +337,36 @@ public final class NukePass {
 
     /** How the lit world is brought to the screen: a pack's frame has its film curve on it. By night and with the flash off both as they were. */
     private static void film(ShaderInstance s) { float day = (float) NukeLight.day(); s.safeGetUniform("BallFilm").set(ShaderPack.on() ? day : 0, day); }
+
+    /** From a picture of its own to the frame, to be laid over it. */
+    private static void back(int frame) { GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, frame); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]); RenderSystem.enableBlend(); }
+
+    /** A part's time on the card, of the player's own view. */
+    private static int begun(GpuTimer part) { return FxViews.secondary() ? -1 : part.begin(); }
+
+    /** Half pictures and their sort, by unit. */
+    private static final int[] EVEN = {2, 5, 7};
+
+    /** The balls and their light. */
+    private static void light(ShaderInstance s, Frame f, Matrix4f balls) {
+        s.safeGetUniform("PallBalls").set(balls); s.safeGetUniform("PallBallLight").set(f.ballLight); s.safeGetUniform("BallDust").set(f.ballDust); s.safeGetUniform("BallGround").set(f.ballGround);
+        s.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
+    }
+
+    /** What the game lights the world with, and the air before it ({@code ball_face.glsl}). */
+    private static void world(ShaderInstance s, Frame f, Vector4f haze) {
+        s.safeGetUniform("Haze").set(haze.x, haze.y, haze.z, haze.w);
+        s.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); s.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
+    }
+
+    /** What both programs that write the frame need ({@code nuke_frame.glsl}). */
+    private static void frame(ShaderInstance s, Frame f, boolean fire0, boolean fire1, boolean lit, int none, boolean open) {
+        rays(s); places(s, f);
+        s.safeGetUniform("PallFire0").set(fire0 ? f.fire0.params : ZERO); s.safeGetUniform("PallFire1").set(fire1 ? f.fire1.params : ZERO);
+        s.safeGetUniform("PallFireAt0").set(f.fire0.at.x, f.fire0.at.y, f.fire0.at.z); s.safeGetUniform("PallFireAt1").set(f.fire1.at.x, f.fire1.at.y, f.fire1.at.z);
+        s.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); s.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
+        film(s); BallShadow.bind(s, none); PallAir.bind(s, lit && open); SceneDepth.bindSee(s);
+    }
 
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
 

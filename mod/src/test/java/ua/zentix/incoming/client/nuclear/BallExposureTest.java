@@ -103,15 +103,15 @@ class BallExposureTest {
             else assertTrue(shown < top, "at " + top);
             before = shown;
         }
-        assertTrue(Files.readString(SHADERS.resolve("include/ball_light.glsl")).contains("return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), drawn);"), "by night as it was");
-        for (String file : new String[]{"core/fx_nuke.fsh", "core/fx_nuke_hand.fsh"})
+        assertTrue(Files.readString(SHADERS.resolve("include/ball_shown.glsl")).contains("return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), drawn);"), "by night as it was");
+        for (String file : new String[]{"include/nuke_frame.glsl", "core/fx_nuke_hand.fsh"})
             assertTrue(Files.readString(SHADERS.resolve(file)).contains("vec3 lit = ballShown("), file);
     }
 
     /** Only what the ball adds is drawn together: snow and far haze stay as they are at the first and the last light of a ball, and nothing is with the flash off. */
     @Test
     void theDaysOwnLightStaysAsItIs() throws IOException {
-        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl"));
+        String light = Files.readString(SHADERS.resolve("include/ball_shown.glsl"));
         assertTrue(light.contains("float drawn = BallFilm.y * smoothstep(0.0, 0.3, 1.0 - dot(own, PALL_LUMA) / max(dot(lit, PALL_LUMA), 1e-6));"));
         for (double own : new double[]{.001, .2, .6, .9}) assertEquals(own, packLit(own, own, 1e-6), 1e-4, "under a pack: as the sky beside it");
         assertEquals(1, packLit(1, 1, 0), .005);
@@ -202,7 +202,7 @@ class BallExposureTest {
     }
 
     private static double packLit(double own, double block, double added) throws IOException {
-        return GlslFunction.parse(Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", ""), "packLit").call(Map.of("own", own, "block", block, "added", added));
+        return GlslFunction.parse(Files.readString(SHADERS.resolve("include/ball_shown.glsl")).replaceAll("//[^\n]*", ""), "packLit").call(Map.of("own", own, "block", block, "added", added));
     }
 
     /** The land the pack draws, in more light, is what the pack itself would draw in that light; as a plain colour times the light it was at white from three times the sun on. */
