@@ -463,10 +463,8 @@ test {
     maxHeapSize = '1g'
     // What the tests read as files, not from the class path: Gradle takes a result from its cache when none of the inputs has changed, so a test that opens
     // another file needs it here
-    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/fixtures', '../tools/build_sounds.py', '../tools/bake_fx/pack.py')
+    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py')
             .withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
-    // INCOMING_RECORD writes the fixtures anew
-    inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own
