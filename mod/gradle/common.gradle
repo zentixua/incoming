@@ -18,6 +18,9 @@ neoForge {
     }
 }
 
+// Tests are many short runs: the full compiler and a collector of several threads cost twice the processor time they give back
+tasks.withType(Test).configureEach { jvmArgs '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC' }
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']

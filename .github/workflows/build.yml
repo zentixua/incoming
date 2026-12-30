@@ -22,8 +22,9 @@ permissions:
 
 jobs:
   build:
-    # Under another name in a draft: a skipped required check counts as passed, and a pull request just marked ready could merge on it
-    name: ${{ github.event.pull_request.draft && 'Draft' || 'Итог' }}
+    # The required check's name only for a ready pull request: a skipped check counts as passed, and one run by hand has not seen the merge with
+    # main, so a pull request just marked ready could merge on either (GitHub names the skipped job by this line itself)
+    name: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && 'Итог' || 'build' }}
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

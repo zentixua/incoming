@@ -806,7 +806,6 @@ class CollapseTest {
      * The chunks at the edge of a fall that fire began leave the memory while it runs: rubble lies there, and all round it is unknown. What comes down on that rubble once
      * climbed out of it through the unknown for ever, and the server could not stop.
      */
-    @Tag("manual")
     @Test
     void rubbleAtTheEdgeOfWhatIsKnownIsNotClimbedForEver() {
         for (int late = 20; late < 60; late += 4) {
