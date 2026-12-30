@@ -482,11 +482,15 @@ public final class Collapse {
 
     /**
      * A block that was in the air when the server of its fall went down, of the body that flies so, by the cell it left then: the world has given it up already. Its number; it
-     * counts as come from where it is now. {@link #fly} sets the body on its way.
+     * counts as come from where it is now, or from the cell it left, or the next free one over that: players take the block out of that cell, and a wall may stand where it flies. {@link #fly} sets the body on
+     * its way.
      */
     public int enlist(Flying.Way way, int x, int y, int z, Stuff s) {
         Vector3f c = way.centre(x, y, z, x0, y0, z0);
-        return number(floor(c.x) + x0, floor(c.y) + y0, floor(c.z) + z0, s);
+        int fx = floor(c.x) + x0, fy = floor(c.y) + y0, fz = floor(c.z) + z0;
+        if (!at(fx, fy, fz).solid()) return number(fx, fy, fz, s);
+        for (int up = 0; up < 64; up++) if (!at(x, y + up, z).solid()) return number(x, y + up, z, s);
+        return number(x, y + 64, z, s);
     }
 
     /** Such a body flies on: its blocks by number, and the cells they left; {@code whole}: it was one, else it goes in parts as what loses its hold does. */
@@ -1187,20 +1191,26 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
-            // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
-            Stuff there = at(x, y, z);
-            if (there.hold().weight() > 0 || caught(x, floor(c[k].y + .25f) + y0, y, z)) {
-                crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
-                continue;
-            }
-            if (there.form() != Stuff.Form.VOID) {
-                // grass, a torch: crushed
-                crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
-                if (frame != null) frame.remove(x, y, z);
-            }
-            lies(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn));
-            fresh.add(b);
+            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
+            else if (comes(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn))) fresh.add(b);
         }
+    }
+
+    /** The block comes to rest in the cell, if what stands there lets it; else it goes to bits. */
+    private boolean comes(int b, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {
+        Stuff there = at(x, y, z);
+        // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
+        if (there.hold().weight() > 0) {
+            crumbs.add(new Crumb(b, fx, fy, fz, 0, 0, 0));
+            return false;
+        }
+        if (there.form() != Stuff.Form.VOID) {
+            // grass, a torch: crushed
+            crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+            if (frame != null) frame.remove(x, y, z);
+        }
+        lies(b, x, y, z, fx, fy, fz, turn);
+        return true;
     }
 
     /** The block comes to rest in the cell; {@code fx, fy, fz}: where it was the moment before. */
@@ -1248,11 +1258,11 @@ public final class Collapse {
             int x = liesX[b], y = Column.down(this::solid, x, liesY[b], liesZ[b]), z = liesZ[b];
             if (y == liesY[b]) continue;
             leave(x, liesY[b], z, stuff[b]);
-            lies(b, x, y, z, x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, new Quaternionf());
+            comes(b, x, y, z, x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, new Quaternionf());
         }
         for (Fall f : falls) {
             f.lay();
-            for (int[] c : f.lies) lies(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
+            for (int[] c : f.lies) comes(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
         }
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
