@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.nuclear;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;

@@ -17,7 +17,6 @@ import ua.zentix.incoming.client.far.FarTerrain;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.replay.Replay;
-import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.Detonation;

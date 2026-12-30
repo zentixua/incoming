@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.nuclear;
 
 import ua.zentix.incoming.nuclear.model.WaterModel;
 
-
 /**
  * Water beneath the detonation ({@link NukeWater#resolve}): whether ground zero is over water and how much of a "water burst" it is
  * ({@link WaterModel#wetBurst}); while unresolved, check each tick, then keep it fixed: the water column does not appear or
