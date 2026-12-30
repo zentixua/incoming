@@ -233,21 +233,30 @@ public final class HeatPass {
             return atEye;
         }
 
+        /** How many columns of m are taken: up to the last whose w is above zero. */
+        static int count(Matrix4f m) {
+            return m.m33() > 0 ? 4 : m.m23() > 0 ? 3 : m.m13() > 0 ? 2 : m.m03() > 0 ? 1 : 0;
+        }
+
         boolean lit() {
-            return lights.m03() > 0 || lights.m13() > 0 || lights.m23() > 0 || lights.m33() > 0 || jetWeight[0] > 0 || jetWeight[1] > 0
-                    || jetWeight[2] > 0 || jetWeight[3] > 0;
+            return count(lights) > 0 || count(jets) > 0;
         }
 
         boolean hotAny() {
-            return hot.m03() > 0 || hot.m13() > 0 || hot.m23() > 0 || hot.m33() > 0;
+            return count(hot) > 0;
         }
 
         boolean stormAny() {
             return storm.m03() > 0 || storm.m13() > 0;
         }
 
+        /** Of the two fronts (behind them in the matrix are their jumps). */
+        int fronts() {
+            return front.m13() > 0 ? 2 : front.m03() > 0 ? 1 : 0;
+        }
+
         boolean frontAny() {
-            return front.m03() > 0 || front.m13() > 0;
+            return fronts() > 0;
         }
 
         /** Front slot i holds the nuclear front. */
@@ -836,6 +845,8 @@ public final class HeatPass {
         s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         s.safeGetUniform("PallOpenSky").set(OPEN_SKY.x, OPEN_SKY.y, OPEN_SKY.z);
         s.safeGetUniform("PallFaceShade").set(FACE_SHADE.x, FACE_SHADE.y, FACE_SHADE.z, FACE_SHADE.w);
+        // the loops over sources end at the last there is: with no fixed end the compiler does not write each of the four out, a third of the code
+        s.safeGetUniform("HeatCount").set((float) Frame.count(f.lights), (float) Frame.count(f.jets), (float) Frame.count(f.hot), (float) f.fronts());
         s.safeGetUniform("HeatLights").set(f.lights);
         double k = f.adapted();
         s.safeGetUniform("HeatLightColor").set(exposed(f.lightColor, k));
