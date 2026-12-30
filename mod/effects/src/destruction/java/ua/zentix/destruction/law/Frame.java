@@ -153,7 +153,10 @@ public final class Frame {
     private final IntArrayList pressed = new IntArrayList();
     /** Blows in squares of so many blocks load different things: about a house (est.). */
     private static final int APART = 32;
-    /** Steps a blow waits at most, a second: then the next load answers it beside the hardest, or harder ones that keep coming would let it go by unfelt. */
+    /**
+     * Steps a blow waits at most, a second. Harder ones that keep coming would let it go by unfelt: so one that is more than its own block bears is then answered beside the hardest, it
+     * breaks that block whatever else the building carries. Any other is past: all of them together would again be a load that never was.
+     */
     private static final int PAST = 20;
     /** Steps so far. */
     private int now;
@@ -1309,7 +1312,7 @@ public final class Frame {
         feel();
     }
 
-    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and those that have waited too long. */
+    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and what has waited too long and breaks its own block ({@link #PAST}). */
     private void feel() {
         // of a load begun anew the blows are still to be answered
         for (int i = 0; i < n; i++) if (felt[i] > 0) return;
@@ -1329,11 +1332,12 @@ public final class Frame {
             boolean late = now - o.at > PAST;
             for (int c = 0; c < o.nodes.length; c++) {
                 int i = o.nodes[c];
-                if (here[i] && (late || hardest[square(i)] == k)) felt[i] = Math.max(felt[i], o.load[c]);
+                if (here[i] && (late && o.load[c] > borne(i) || hardest[square(i)] == k)) felt[i] = Math.max(felt[i], o.load[c]);
             }
         }
         // what a block bears now it need not bear once more: a piece that lies on it presses in every step
         waits.removeIf(o -> {
+            if (now - o.at > PAST) return true;
             boolean any = false;
             for (int c = 0; c < o.nodes.length; c++) {
                 if (!here[o.nodes[c]] || o.load[c] <= felt[o.nodes[c]] * HAIR) o.load[c] = 0;
@@ -1341,6 +1345,13 @@ public final class Frame {
             }
             return !any;
         });
+    }
+
+    /** What the bonds of a block bear together of a weight on it. */
+    private double borne(int i) {
+        double all = 0;
+        for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) all += bonds[k] == up[i] ? hangs[bonds[k]] : bears[bonds[k]];
+        return all;
     }
 
     private int square(int i) {

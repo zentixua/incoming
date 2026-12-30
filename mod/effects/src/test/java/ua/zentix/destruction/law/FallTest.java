@@ -131,6 +131,20 @@ class FallTest {
         assertTrue(f.stands(f.at(12, 7, 0)) && f.loose.stream().mapToInt(l -> l.nodes().length).sum() < 20, "the roof stands");
     }
 
+    /** Nor are those borne at once that have all waited too long: a weight goes over the roof again and again while each load takes some twelve steps. */
+    @Test
+    void whatHasWaitedIsNotBorneAtOnceEither() {
+        for (int push : new int[]{12, 15, 20}) {
+            Frame f = roof();
+            for (int k = 0; k < 4000 && (k < 40 || !f.quiet()); k++) {
+                for (int z = 0; k < 40 && z < 13; z++) if (f.at(k % 13, 7, z) >= 0) f.press(f.at(k % 13, 7, z), push);
+                if (k % 6 == 5) f.step(.05, 1);
+                else f.moment();
+            }
+            assertTrue(f.quiet() && f.loose.stream().mapToInt(l -> l.nodes().length).sum() < 20, "the roof stands under " + push);
+        }
+    }
+
     /** Harder moments that keep coming, as a tower's rubble does, only put it off. */
     @Test
     void aBlowIsFeltUnderAHailOfHarderMoments() {
