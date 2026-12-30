@@ -18,7 +18,7 @@ final class Cores {
         return Math.clamp(draws ? cores / 2 - 1 : cores / 2, 0, 7);
     }
 
-    /** How many threads falls and their helpers may keep busy together; where they would be more, each fall works alone: many falls share out the cores by themselves. */
+    /** Falls at work and the helpers of one of them are no more than this, or each works alone: many falls share out the cores by themselves. A few that ask for help in one moment may be over it for a millisecond. */
     static int room(int cores, boolean draws) {
         return cores - (draws ? 2 : 1);
     }

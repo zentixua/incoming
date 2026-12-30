@@ -1,7 +1,9 @@
 package ua.zentix.destruction.run;
 
+import java.util.function.Consumer;
 import ua.zentix.base.api.Material;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -17,9 +19,23 @@ public final class Warm {
 
     private Warm() {}
 
-    public static synchronized void up() {
-        if (done || !Physics.ready()) return;
+    /** On a thread of its own, for a real blast must not wait for this one; not at all where no core is idle. */
+    public static synchronized void up(Consumer<Throwable> fails) {
+        if (done || !Physics.ready() || Split.help() == 0) return;
         done = true;
+        Thread t = new Thread(() -> {
+            try {
+                run();
+            } catch (RuntimeException | LinkageError e) {
+                fails.accept(e);
+            }
+        }, "Zentix effects warm-up");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
+    static void run() {
         Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), concrete = Stuff.of(Material.CONCRETE, 1), brick = Stuff.of(Material.BRICK, 1);
         Cells tower = (x, y, z) -> {
             if (y < 0) return soil;

@@ -59,7 +59,7 @@ final class LookBench {
         int help = Integer.getInteger("help", 0);
         Split.with(ForkJoinPool.commonPool(), help, 64);
         Physics.load(Path.of(a[0]));
-        if (Boolean.getBoolean("warm")) Warm.up();
+        if (Boolean.getBoolean("warm")) Warm.run();
         for (int i = 1; i < a.length; i++) {
             Place place = Place.valueOf(a[i]);
             Dense town = place.town();

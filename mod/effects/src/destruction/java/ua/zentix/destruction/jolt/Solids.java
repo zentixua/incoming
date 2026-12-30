@@ -44,7 +44,7 @@ public final class Solids implements Motion {
     private static final int FIXED = 0, MOVING = 1;
     private static boolean loaded;
     /**
-     * Threads that help every fall with its bodies, made when there is one with many; null where the machine has none to spare ({@link Split#help}).
+     * Threads that help every fall with its bodies, made for the first fall with many, never where the machine has none to spare ({@link Split#help}).
      * How many they are changes nothing in what comes out: Jolt gives the same to the last bit.
      */
     private static JobSystem shared;

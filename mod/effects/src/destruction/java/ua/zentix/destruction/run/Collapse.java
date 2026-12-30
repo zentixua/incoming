@@ -1315,6 +1315,15 @@ public final class Collapse {
 
     /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops, and for a fall whose motion met an error. */
     public void finish() {
+        Split.enter();
+        try {
+            end();
+        } finally {
+            Split.leave();
+        }
+    }
+
+    private void end() {
         // places still to be looked at without a look to come: the last one met an error
         if (open > 0 || due || asks || !px.isEmpty()) {
             open = 0;

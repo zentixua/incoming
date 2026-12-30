@@ -978,7 +978,7 @@ public final class Frame {
         this.ground = new double[n];
         hang(cells, ground.cut);
         // what each of these finds the others do not ask for
-        Split.all(() -> limits(even), () -> (poise = new Poise(this)).next(true), this::reaches);
+        apart(n, () -> limits(even), () -> (poise = new Poise(this)).next(true), this::reaches);
         // nobody has to take a block for these to go
         changed |= !ground.cut.isEmpty();
     }
@@ -1863,8 +1863,14 @@ public final class Frame {
     // ---- reach: load counts how much a bond carries, not how far; a block too far from all that holds it, and further than it stood, breaks off ----
 
     private static final int WAY = Reach.WAY;
-    /** Blocks a cut has changed that are asked about sooner than another thread wakes. */
+    /** So many blocks are gone through sooner than another thread wakes. */
     private static final int FEW = 256;
+
+    /** Things that know nothing of each other, over so many blocks. */
+    private static void apart(int blocks, Runnable... things) {
+        if (blocks > FEW) Split.all(things);
+        else for (Runnable t : things) t.run();
+    }
 
     /**
      * Which part of its reach a step over each block of the run the given one is in takes. Glass and what is no glass are runs of their own: a wall is no deeper for the window over it.
@@ -1897,18 +1903,14 @@ public final class Frame {
             shares();
             ways = new Reach(this, false, share);
             glassy = new Reach(this, true, share);
-            Split.all(ways::all, glassy::all);
+            apart(n, ways::all, glassy::all);
         } else {
             for (int k = 0, c = frayed.size(); k < c; k++) {
                 int i = frayed.getInt(k);
                 while (i > 0 && up[i - 1] >= 0 && on[up[i - 1]] && stuff[i - 1].solid() && stuff[i].solid() && pane(i - 1) == pane(i)) i--;
                 share(i, frayed);
             }
-            if (frayed.size() > FEW) Split.all(() -> ways.lost(frayed), () -> glassy.lost(frayed));
-            else {
-                ways.lost(frayed);
-                glassy.lost(frayed);
-            }
+            apart(frayed.size(), () -> ways.lost(frayed), () -> glassy.lost(frayed));
         }
         frayed.clear();
     }
@@ -2095,7 +2097,7 @@ public final class Frame {
         for (int i = 0; i < n && !any; i++) any = goes(i);
         if (!any && lonely(FARTHER) == null) return false;
         // of two ways as long as each other the one that is found from the beginning: where it breaks does not hang on what was cut before
-        Split.all(ways::all, glassy::all);
+        apart(n, ways::all, glassy::all);
         int[] way = new int[n], from = new int[n];
         for (int i = 0; i < n; i++) {
             way[i] = way(i);

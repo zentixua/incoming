@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,13 +55,14 @@ class SplitTest {
     @Test
     void anErrorIsThrownWhenAllHaveEnded() {
         Split.with(threads, 3, 64);
-        for (int k = 0; k < 200; k++) {
+        for (int k = 0; k < 50; k++) {
             AtomicInteger at = new AtomicInteger();
             assertThrows(IllegalStateException.class, () -> Split.each(50, 1, (from, to, part) -> {
                 at.incrementAndGet();
                 try {
                     if (part == 7) throw new IllegalStateException("for a test");
-                    Thread.onSpinWait();
+                    // one that is still at work when the error is known
+                    if (part == 8) LockSupport.parkNanos(2_000_000);
                 } finally {
                     at.decrementAndGet();
                 }

@@ -23,7 +23,7 @@ public final class Split {
 
     private Split() {}
 
-    /** @param help threads besides a fall's own; {@code room}: how many the falls at work and their helpers may be together, or each works alone */
+    /** @param help threads besides a fall's own; {@code room}: where the falls at work and the helpers of one would be more, each works alone */
     public static void with(Executor threads, int help, int room) {
         Split.threads = threads;
         Split.help = help;

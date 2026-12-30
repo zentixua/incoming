@@ -55,10 +55,7 @@ public final class DestructionMod {
             var folder = FMLPaths.GAMEDIR.get().resolve("zentix_effects");
             if (Physics.load(folder)) LOG.info("Destruction: falling pieces move by Jolt Physics, its native library is in {}", folder);
             else LOG.warn("Destruction: the physics library does not run here, falls go without motion", Physics.why());
-            WorkBudget.background(() -> {
-                Warm.up();
-                return null;
-            });
+            Warm.up(e -> LOG.warn("Destruction: the made-up fall at the start met an error", e));
             falls = new Falls();
             panes = new Panes();
             cracks = new Cracks();
