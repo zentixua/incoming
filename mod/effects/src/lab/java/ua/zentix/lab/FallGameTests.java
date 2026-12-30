@@ -86,7 +86,7 @@ public final class FallGameTests {
         return new Vec3(p.x(), p.y(), p.z());
     }
 
-    /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, and lies down when the world is read again. */
+    /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, every block once, and flies on when the world is read again. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void whatFallsIsNotLostInACrash(GameTestHelper test) {
         ServerLevel l = test.getLevel();
@@ -102,15 +102,63 @@ public final class FallGameTests {
         var event = Destruction.open(l, o, Cause.of(Base.id("lab_crash"), null, null, WorldRules.ALL));
         for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 1, 8))) if (!l.getBlockState(p).isAir()) event.remove(p, Vec3.ZERO, false);
         event.close();
-        int[] n = new int[3];
+        var falls = ua.zentix.destruction.DestructionMod.falls();
+        int[] n = new int[2];
         test.startSequence().thenWaitUntil(() -> {
-            n[0] = count(l, o, 8, 20, 8);
-            test.assertTrue(n[0] < 350, "nothing falls: " + n[0]);
-        }).thenExecute(() -> n[1] = ua.zentix.destruction.DestructionMod.falls().crash(l, o)).thenWaitUntil(() -> {
-            // at the moment all of it lies: after that the house goes on falling
-            n[2] = count(l, o, 8, 20, 8);
-            test.assertTrue(n[1] > 30 && n[2] == n[0] + n[1], "of " + n[1] + " in the air " + (n[2] - n[0]) + " came back");
-            System.out.printf("LAB crash: %d blocks stood or lay, %d were in the air, %d now%n", n[0], n[1], n[2]);
+            n[0] = falls.aloft(l, o);
+            test.assertTrue(n[0] > 100, "nothing falls: " + n[0]);
+        }).thenExecute(() -> {
+            n[1] = falls.crash(l, o);
+            test.assertTrue(n[1] == n[0], n[0] + " were in the air, saved " + n[1]);
+        }).thenWaitUntil(() -> test.assertTrue(falls.aloft(l, o, 60) > 0, "nothing flies on")).thenExecute(() -> {
+            int now = falls.aloft(l, o, 60);
+            System.out.printf("LAB crash: %d in the air, %d again%n", n[1], now);
+            test.assertTrue(now == n[1], "of " + n[1] + " in the air " + now + " fly on");
+        }).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int now = hanging(l, o, 9, 20, 9);
+            test.assertTrue(now == 0, now + " blocks hang");
+        }).thenSucceed();
+    }
+
+    /** A tower that is in the air when its server is killed: its blocks were laid down below the places they stood in, a heap as high as half of the tower. It ends as the same tower whose server went on. */
+    @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
+    public static void aTowerInTheAirAtACrashEndsAsAHeap(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 90);
+        var falls = ua.zentix.destruction.DestructionMod.falls();
+        int[] high = new int[2], flew = new int[1];
+        double[] was = new double[1];
+        var s = test.startSequence();
+        for (int k = 0; k < 2; k++) {
+            boolean killed = k == 1;
+            BlockPos at = o.offset(0, 0, 70 * k);
+            s = s.thenExecute(() -> {
+                for (BlockPos p : BlockPos.betweenClosed(at, at.offset(12, 79, 12))) {
+                    boolean wall = p.getX() == at.getX() || p.getX() == at.getX() + 12 || p.getZ() == at.getZ() || p.getZ() == at.getZ() + 12;
+                    if (wall || (p.getY() - at.getY()) % 4 == 3) l.setBlock(p, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                }
+                knock(l, at, at.offset(12, 2, 12), at);
+            });
+            if (killed) s = s.thenWaitUntil(() -> test.assertTrue(falls.aloft(l, at) > 3000, "in the air " + falls.aloft(l, at))).thenIdle(20).thenExecute(() -> {
+                was[0] = falls.height(l, at, 120);
+                flew[0] = falls.crash(l, at);
+            }).thenWaitUntil(() -> test.assertTrue(falls.aloft(l, at, 120) > 0, "nothing flies on")).thenExecute(() -> {
+                // from where they were, not from where they stood
+                double now = falls.height(l, at, 120);
+                test.assertTrue(Math.abs(now - was[0]) < .01, "in the air at " + was[0] + " on average, after the crash at " + now);
+            }).thenIdle(60);
+            else s = s.thenIdle(5);
+            s = s.thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, at, 120), "still falling")).thenExecute(() -> {
+                for (BlockPos p : BlockPos.betweenClosed(at.offset(-20, 0, -20), at.offset(32, 100, 32))) if (!l.getBlockState(p).isAir()) high[killed ? 1 : 0] = Math.max(high[killed ? 1 : 0], p.getY() - at.getY() + 1);
+            });
+        }
+        s.thenExecute(() -> {
+            System.out.println("FALL of a tower 80 high: the heap is " + high[0] + " high, " + high[1] + " with " + flew[0] + " blocks in the air at a crash");
+            test.assertTrue(flew[0] > 3000 && high[1] < high[0] + 6, "the heap is " + high[1] + " high, " + high[0] + " without the crash");
         }).thenSucceed();
     }
 
