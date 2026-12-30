@@ -59,7 +59,8 @@ public final class GiveWayGameTests {
             GiveWay way = GiveWay.of(level);
             h.assertTrue(way != null, "the chunk map holds nothing back: its mixin is not there");
             int before = way.steps();
-            waited.getChunk(at.x + 200, 200 + 100 * place);
+            // one chunk of the End is made too fast for a step of ours to end meanwhile
+            for (int k = 0; k < 40 && way.steps() == before; k++) waited.getChunk(at.x + 200 + 20 * k, 200 + 100 * place);
             h.assertTrue(way.steps() > before, "no step of ours was held back while the server waited");
             h.assertFalse(GiveWay.waiting(level), "the wait is over");
         });
