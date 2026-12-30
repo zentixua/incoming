@@ -1,10 +1,8 @@
 package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import java.nio.ByteBuffer;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL42;
@@ -26,7 +24,7 @@ public final class OwnLight {
 
     /** What one view keeps. */
     private static final class View {
-        final Depth before = new Depth(), after = new Depth();
+        final FrameCopy before = new FrameCopy(), after = new FrameCopy();
         int nearer, further, place, width, height;
         boolean drawn;
 
@@ -44,7 +42,7 @@ public final class OwnLight {
             int its = GlStateManager._genTexture();
             GlStateManager._bindTexture(its);
             GL42.glTexStorage2D(GL11.GL_TEXTURE_2D, 1, format, width, height);
-            nearest();
+            FrameCopy.nearest();
             return its;
         }
 
@@ -56,43 +54,15 @@ public final class OwnLight {
         }
     }
 
-    /** A copy of a view's depth. */
-    private static final class Depth {
-        int texture, framebuffer, width, height, format;
-
-        void copy(FxViews.Surface s) {
-            GlStateManager._bindTexture(s.depth());
-            // depth is copied only between the same formats
-            int its = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
-            if (texture == 0 || width != s.width() || height != s.height() || format != its) {
-                close();
-                width = s.width();
-                height = s.height();
-                format = its;
-                texture = GlStateManager._genTexture();
-                GlStateManager._bindTexture(texture);
-                nearest();
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL14.GL_TEXTURE_COMPARE_MODE, 0);
-                boolean stencil = its == GL30.GL_DEPTH24_STENCIL8 || its == GL30.GL_DEPTH32F_STENCIL8 || its == GL30.GL_DEPTH_STENCIL;
-                int type = !stencil ? GL11.GL_FLOAT : its == GL30.GL_DEPTH32F_STENCIL8 ? GL30.GL_FLOAT_32_UNSIGNED_INT_24_8_REV : GL30.GL_UNSIGNED_INT_24_8;
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, its, width, height, 0, stencil ? GL30.GL_DEPTH_STENCIL : GL11.GL_DEPTH_COMPONENT, type, (ByteBuffer) null);
-                framebuffer = GlStateManager.glGenFramebuffers();
-                GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
-                GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, stencil ? GL30.GL_DEPTH_STENCIL_ATTACHMENT : GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, texture, 0);
-                GL11.glDrawBuffer(GL11.GL_NONE);
-                GL11.glReadBuffer(GL11.GL_NONE);
-            }
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.framebuffer());
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, framebuffer);
-            GlStateManager._glBlitFrameBuffer(0, 0, width, height, 0, 0, width, height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            s.bind();
-        }
-
-        void close() {
-            FxViews.textures(texture);
-            FxViews.framebuffers(framebuffer);
-            texture = framebuffer = 0;
-        }
+    /** The view's depth now into {@code to}; the view is bound to be drawn into again. */
+    private static void depth(FxViews.Surface s, FrameCopy to) {
+        GlStateManager._bindTexture(s.depth());
+        int format = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
+        if (!to.fits(format, s.width(), s.height())) to.make(format, s.width(), s.height());
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, s.framebuffer());
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, to.fbo);
+        GlStateManager._glBlitFrameBuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+        s.bind();
     }
 
     /** What a secondary view keeps of its own ({@link FxViews}). */
@@ -110,14 +80,9 @@ public final class OwnLight {
         }
     }
 
-    private static void nearest() {
-        for (int filter : new int[] {GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_TEXTURE_MAG_FILTER}) GlStateManager._texParameter(GL11.GL_TEXTURE_2D, filter, GL11.GL_NEAREST);
-        for (int way : new int[] {GL11.GL_TEXTURE_WRAP_S, GL11.GL_TEXTURE_WRAP_T}) GlStateManager._texParameter(GL11.GL_TEXTURE_2D, way, GL15.GL_CLAMP_TO_EDGE);
-    }
-
     /** Empty layers for the frame of this view, which is bound to be drawn into. OpenGL 4.4. Returns a copy of the depth there is. */
     public static int begin(FxViews.Surface view) {
-        now.before.copy(view);
+        depth(view, now.before);
         now.fit(view);
         int[] all = {now.nearer, now.further, now.place};
         for (int i = 0; i < 3; i++) {
@@ -137,7 +102,7 @@ public final class OwnLight {
     public static void end(FxViews.Surface view) {
         GL42.glMemoryBarrier(GL42.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
         for (int i = 0; i < 3; i++) GL42.glBindImageTexture(i, 0, 0, false, 0, GL15.GL_READ_ONLY, GL11.GL_RGBA8);
-        now.after.copy(view);
+        depth(view, now.after);
     }
 
     /** The depth right after this frame's flames, if they are kept and of this size; 0: no. */
