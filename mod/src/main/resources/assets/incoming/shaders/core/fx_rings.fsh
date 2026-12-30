@@ -79,18 +79,16 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
             if (look.x <= 0.0) continue;
             vec2 b = nukeBall(ringFrame(RINGS_NUKE_AT + i), dir, pixel);
             // a ball hides what is behind it; one thousands of whites bright blinds through the mist before it too
-            float hides = 1.0;
-            if (t < b.x) hides = look.y;
+            if (t < b.x) tau *= 1.0 - b.y * look.x * look.y;
             else through *= 1.0 - b.y * look.x;
-            tau *= 1.0 - b.y * look.x * hides;
         }
     }
-    if (tau < 2e-4) return seen;
-    float tr = exp(-tau), cover = 1.0 - tr, air = pallAir(ringFrame(RINGS_AIR), t, dir.y), open = float(end > 1e8);
     through = max(through, nuke.a);
+    if (tau * through < 2e-4) return seen;
+    float tr = exp(-tau), cover = 1.0 - tr, air = pallAir(ringFrame(RINGS_AIR), t, dir.y), open = float(end > 1e8);
     vec4 matter = vec4(0.0, 0.0, 0.0, 1.0), balls = vec4(nuke.rgb, (1.0 - through) / max(1.0 - nuke.a, 1e-3));
     vec3 skyLight = ringFrame(RINGS_SKY_LIGHT).rgb;
-    open *= nuke.a;
+    open *= nuke.a / max(through, 1e-3);
     float shown = ringMatter();
     if (shown > 0.0) {
         // what of the engine's picture stands behind the mist: the glowing body, if it is there

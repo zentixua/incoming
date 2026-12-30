@@ -7,7 +7,7 @@
 
 A white ball 600 blocks wide, 3000 off, seen from the ground, with a sheet of mist round it at a third of its height, whose far side the ray meets
 behind the ball. While the ball gives way to the engine's smoke it is there by a half: whole behind it stands white smoke, or nothing. What stands behind a ball never
-dims the light of the ball itself: the frame there, white, keeps it. Beside the ball the ring is as it was: some light is added. Exit 1 on a failed check."""
+dims the light of the ball itself: the frame there, white, keeps it; and half a ball lets the mist behind it through by half. Beside the ball the ring is as it was: some light is added. Exit 1 on a failed check."""
 from pathlib import Path
 import math
 import sys
@@ -108,6 +108,10 @@ def main():
             what = f"{left:.0%} of the ball left, {'white smoke in it' if smoke else 'nothing else'}"
             print(f"{what}: mist behind it changes the frame by {change[behind].min():+.3f} to {change[behind].max():+.3f}, mist before it by {change[before].min():+.3f}, beside it {change[beside].max():+.3f}")
             check(change[behind].min() > -.012, f"{what}: the mist behind dims it by at most 3 levels of 255")
+            # half a ball is seen through: the mist behind it is lit as much as it lets through, once
+            if left < 1 and not smoke:
+                check(np.median(change[behind]) > .16 * (1 - left), f"{what}: the mist behind shows through it (by {np.median(change[behind]):.3f}, whole {change[beside].max():.3f})")
+            check(change[before].min() > -.03, f"{what}: the mist before it dims it by at most 8 levels")
             check(change[beside].max() > .02, f"{what}: the ring is seen beside it")
     return bool(namespace["FAILED"])
 

@@ -124,7 +124,7 @@ void main() {
             }
             if (same) old = s * clamp(sharp, least, most);
         }
-        if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
+        if (s > .05 && !any(isnan(old)) && !any(isinf(old))) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else { old = m; age = 0.; }
     }
     float fast = broad * smoothstep(.01, .04, moved * PIX.z), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window
     // The past gives way to the window towards its mean, all of it by one share: light and cover are one colour, and held each to bounds of its own they came apart, red and green dots along the edge of a cap
