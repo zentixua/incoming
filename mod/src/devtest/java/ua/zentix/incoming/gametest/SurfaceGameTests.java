@@ -389,7 +389,7 @@ public final class SurfaceGameTests {
     // ---------------------------------------------------------------- next: glass
     /** Masonry. */
     private static final double BRICK_PSI = 12;
-    /** Fractions of the radius of the threshold of the glass: the near ones are knocked out, the distant ones are intact (each judged by its own range, {@code BlastGameTests.ownRange}). */
+    /** Fractions of the radius of the threshold of the glass: the near ones are knocked out, the distant ones are intact. */
     private static final double[] GLASS_AT = {0.5, 0.6, 1.8, 2};
 
     /**
@@ -413,7 +413,7 @@ public final class SurfaceGameTests {
             int dx = 8 + 2 * i++;
             for (int y = c.getY() + 1; y < level.getMaxBuildHeight() - 1; y++) {
                 BlockPos p = new BlockPos(c.getX() + dx, y, c.getZ());
-                double own = BlastModel.rangeForSurfaceOverpressure(BlastModel.kpa(BlockResponse.FRAGILE_PSI * BlockResponse.jitterAt(p)), tnt);
+                double own = BlastModel.rangeForSurfaceOverpressure(BlastModel.kpa(BlockResponse.FRAGILE_PSI), tnt);
                 double sh = Math.sqrt(at.distanceToSqr(Vec3.atCenterOf(p))) / own;
                 if (best == null || Math.abs(sh - share) < Math.abs(bestShare - share)) {
                     best = p;
