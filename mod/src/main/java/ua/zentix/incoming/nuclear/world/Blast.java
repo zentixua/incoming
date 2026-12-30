@@ -58,7 +58,7 @@ import java.util.List;
  * </ul>
  * Reach: each block decision reads at most 16 blocks away, neighboring-chunk width in window.
  */
-record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees, List<BlockState> treeLogs) {
+record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<BlockState> treeLogs) {
     /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
     private static final net.minecraft.core.Direction[] DIRECTIONS = net.minecraft.core.Direction.values();
     /** Pressure penetration depth through opening, blocks. */
@@ -291,13 +291,6 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
 
     // ---------------------------------------------------------------- result
 
-    /** Chunk position (like {@link RuinPlan} keys: section, y, z, x) broken by wave or toppled with trunk. */
-    boolean gone(int lx, int y, int lz) {
-        int i = (y - minY) >> 4;
-        if (i < 0) return false;
-        return java.util.Arrays.binarySearch(removed, i << RuinPlan.SECTION_SHIFT | (y & 15) << 8 | lz << 4 | lx) >= 0;
-    }
-
     /** Fracture of window {@code w} chunk (any thread: snapshot window). */
     static Blast solve(RuinWindow w, Detonation d, boolean blockDamage, boolean treeFall) {
         Solver s = new Solver(w, d);
@@ -526,7 +519,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
             }
             int[] removed = out.toIntArray();
             java.util.Arrays.sort(removed);
-            return new Blast(w.stamp(), w.minY, removed, trees, treeLogs);
+            return new Blast(w.stamp(), removed, trees, treeLogs);
         }
 
         /**

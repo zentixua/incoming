@@ -87,33 +87,17 @@ final class Collapse {
     /** States of {@link #landed}. */
     final java.util.List<BlockState> landedStates = new java.util.ArrayList<>();
     private final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<BlockState> landedIndex = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
-    /** Wave-broken leaves (position), for light-ignited fires. */
-    final LongArrayList leaves = new LongArrayList();
     /** Fluid beside changed positions: tick it (including neighboring chunks beside this chunk's positions). */
     final LongArrayList fluidTicks = new LongArrayList();
 
-    /** Nuclear burst; null for a conventional strike ({@link #solve(RuinWindow, Blast[])}). */
-    @org.jetbrains.annotations.Nullable
     private final Detonation d;
     private final boolean blockDamage;
 
     private Collapse(RuinContext.Grid g) {
-        this(g.windowOf(0, 0), g, null, g.ctx().d, g.blockDamage());
-    }
-
-    /**
-     * @param g nuclear grid supplying the window chunks' fractures, or null: {@code given} holds them (conventional
-     *          strike, index {@code k = (dz + 1) * 3 + dx + 1})
-     */
-    private Collapse(RuinWindow w, @org.jetbrains.annotations.Nullable RuinContext.Grid g, @org.jetbrains.annotations.Nullable Blast[] given,
-                     @org.jetbrains.annotations.Nullable Detonation d, boolean blockDamage) {
-        this.w = w;
-        this.d = d;
-        this.blockDamage = blockDamage;
-        for (int k = 0; k < 9; k++) {
-            if (!w.present(k)) continue;
-            blasts[k] = g != null ? g.blast(k % 3 - 1, k / 3 - 1) : given[k];
-        }
+        this.w = g.windowOf(0, 0);
+        this.d = g.ctx().d;
+        this.blockDamage = g.blockDamage();
+        for (int k = 0; k < 9; k++) if (w.present(k)) blasts[k] = g.blast(k % 3 - 1, k / 3 - 1);
         int low = Integer.MAX_VALUE, high = w.minY;
         for (int wz = 0; wz < SIDE; wz++) {
             for (int wx = 0; wx < SIDE; wx++) {
@@ -164,24 +148,6 @@ final class Collapse {
         Collapse c = new Collapse(g);
         c.run();
         return c;
-    }
-
-    /**
-     * What lost support after a conventional strike (any thread): the same law over window {@code w} (the world as it
-     * stood: live snapshots with the strike's removals restored, {@link RuinWindow#restoring}) with the strike's removals as window fractures {@code blasts} (index {@code k = (dz + 1) * 3 + dx + 1}, null
-     * where nothing broke). No third wave round (that is the nuclear wave reaching remnants), no cascade through structure
-     * that had no support within the spans before the strike (see {@link #support}) and no debris landing
-     * ({@link #landed} stays empty: the caller drops the blocks).
-     */
-    static Collapse solve(RuinWindow w, Blast[] blasts) {
-        Collapse c = new Collapse(w, null, blasts, null, true);
-        c.run();
-        return c;
-    }
-
-    /** Snapshot IDs used to build chunk window. */
-    RuinWindow.Stamp stamp() {
-        return w.stamp();
     }
 
     Blast blast() {
@@ -237,7 +203,7 @@ final class Collapse {
                 if (inside(wx, y, wz)) breaks.add(idx(wx, y, wz));
             }
         }
-        if (!breaks.isEmpty() && d != null) {
+        if (!breaks.isEmpty()) {
             for (int e : Blast.remnants(w, d, blasts, C + 1, blockDamage)) {
                 int wx = e & 63, wz = (e >> 6) & 63, y = w.minY + (e >>> 12);
                 if (!inside(wx, y, wz) || isGone(wx, y, wz)) continue;
@@ -295,16 +261,11 @@ final class Collapse {
         distances(after, true, n, fixed);
         long[] down = new long[gone.length];
         IntArrayList fall = new IntArrayList(), masonry = new IntArrayList();
-        // strike: removed cells start the masonry arching check ({@link #corbels})
-        IntArrayList seeds = d == null ? new IntArrayList() : null;
         for (int y = yb; y <= yt; y++) {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
                     int i = idx(wx, y, wz);
-                    if (bit(gone, i)) {
-                        if (seeds != null) seeds.add(i);
-                        continue;
-                    }
+                    if (bit(gone, i)) continue;
                     Blast.Props p = props(wx, y, wz);
                     if (!p.bearing()) continue;
                     if (falls(i, after[i], p)) {
@@ -319,12 +280,7 @@ final class Collapse {
         }
         // masonry made cantilever ({@link #unspanned}) falls, lengthening others' support paths; repair distances
         // where support passed through it ({@link #reroute}), let new unsupported blocks fall; repeat to fixed point
-        if (seeds != null) seeds.addAll(fall);
-        while (true) {
-            int was = fall.size();
-            boolean spans = unspanned(masonry, down, fall);
-            boolean arches = seeds != null && corbels(seeds, down, fall);
-            if (!spans && !arches) break;
+        for (int was = fall.size(); unspanned(masonry, down, fall); was = fall.size()) {
             IntArrayList lost = reroute(fall, was, down);
             for (int q = 0; q < lost.size(); q++) {
                 int i = lost.getInt(q), wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
@@ -334,21 +290,11 @@ final class Collapse {
                     set(down, i);
                 }
             }
-            if (seeds != null) {
-                seeds.clear();
-                for (int q = was; q < fall.size(); q++) seeds.add(fall.getInt(q));
-            }
         }
         // structure unsupported even before strike within {@link #C} (hall wider than 2C, blocks on floating
         // platform): everything touching broken/falling blocks falls, cascading through connections to fixed point.
-        // A mass of ground does not fall this way: preexisting natural “hanging” arches/overhangs stand. Nuclear only: around a
-        // ruined district a floating remnant would read wrong; a conventional hit on a hall roof wider than the game's
-        // spans (est. numbers, real trusses span it) would otherwise bring down the whole roof
+        // A mass of ground does not fall this way: preexisting natural “hanging” arches/overhangs stand
         IntArrayList queue = new IntArrayList();
-        if (d == null) {
-            for (int i = 0; i < fall.size(); i++) set(gone, fall.getInt(i));
-            return;
-        }
         for (int y = yb; y <= yt; y++) {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
@@ -583,71 +529,6 @@ final class Collapse {
             }
         }
         return any;
-    }
-
-    /**
-     * Unreinforced masonry (brick, stone brick: the masonry threshold, below reinforced concrete) has no flexural span; over
-     * an opening it holds only by arching, and what lies inside the 45° triangle over the opening's width is the load a
-     * lintel must carry (BIA Technical Note 31B; Eurocode 6 practice): without one, that triangle falls and the masonry
-     * above stands as an arch. In blocks: a masonry block stands on the block beneath it, or corbelled one block out from
-     * the side, on a standing block beside it that stands on the course below; each course reaches one block farther over
-     * the opening, so the cells deeper inside than their height above it fall. Only blocks the strike took this hold from
-     * fall: a lintel that already hung over a doorway stands as before. Strike collapses only (the nuclear ruins keep
-     * their spans); new falls into {@code down} and {@code fall}, each one's neighbours above and beside rechecked.
-     *
-     * @param seeds removed or fallen cells whose neighbours above and beside may have lost their hold
-     * @return whether anything fell
-     */
-    private boolean corbels(IntArrayList seeds, long[] down, IntArrayList fall) {
-        IntArrayList queue = new IntArrayList();
-        for (int q = 0; q < seeds.size(); q++) around(seeds.getInt(q), queue);
-        boolean any = false;
-        while (!queue.isEmpty()) {
-            int i = queue.popInt();
-            if (bit(gone, i) || bit(down, i)) continue;
-            int wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
-            if (wx < LO - C || wx >= HI + C || wz < LO - C || wz >= HI + C || !masonry(props(wx, y, wz))) continue;
-            if (!held(wx, y, wz, false, down) || held(wx, y, wz, true, down)) continue;
-            set(down, i);
-            fall.add(i);
-            any = true;
-            around(i, queue);
-        }
-        return any;
-    }
-
-    /** Unreinforced masonry that may fall by {@link #corbels}. */
-    private static boolean masonry(Blast.Props p) {
-        BlockResponse r = p.response();
-        return p.bearing() && !p.fixed() && r.kind() == BlockResponse.Kind.BREAK && r.thresholdPsi() >= BlockResponse.MASONRY_PSI
-                && r.thresholdPsi() < BlockResponse.REINFORCED_PSI;
-    }
-
-    /** Neighbours of cell {@code i} whose hold it may carry: above it, beside it, and beside the cell above it. */
-    private void around(int i, IntArrayList queue) {
-        int wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
-        for (int dy = 0; dy <= 1; dy++) {
-            for (int k = 0; k < 5; k++) {
-                int nx = wx + (k == 1 ? 1 : k == 2 ? -1 : 0), nz = wz + (k == 3 ? 1 : k == 4 ? -1 : 0);
-                if ((dy == 0 && k == 0) || !inside(nx, y + dy, nz)) continue;
-                queue.add(idx(nx, y + dy, nz));
-            }
-        }
-    }
-
-    /** Whether a masonry block at {@code wx y wz} is held from beneath or corbelled from a side, before or after the strike. */
-    private boolean held(int wx, int y, int wz, boolean afterBlast, long[] down) {
-        if (stands(wx, y - 1, wz, afterBlast, down)) return true;
-        for (int k = 0; k < 4; k++) {
-            int sx = k == 0 ? 1 : k == 1 ? -1 : 0, sz = k == 2 ? 1 : k == 3 ? -1 : 0;
-            if (stands(wx + sx, y - 1, wz + sz, afterBlast, down) && stands(wx + sx, y, wz + sz, afterBlast, down)) return true;
-        }
-        return false;
-    }
-
-    private boolean stands(int wx, int y, int wz, boolean afterBlast, long[] down) {
-        if (afterBlast) return standingAfter(wx, y, wz, down);
-        return inside(wx, y, wz) && props(wx, y, wz).bearing();
     }
 
     /**
@@ -1101,7 +982,6 @@ final class Collapse {
 
     private void collect() {
         java.util.Arrays.fill(ground, Integer.MIN_VALUE);
-        Blast own = blasts[4];
         for (int wz = LO; wz < HI; wz++) {
             for (int wx = LO; wx < HI; wx++) {
                 int column = (wz - LO) << 4 | (wx - LO);
@@ -1110,9 +990,7 @@ final class Collapse {
                     Blast.Props p = props(wx, y, wz);
                     if (bit(gone, i)) {
                         if (p.air()) continue;
-                        long at = BlockPos.asLong(w.x0 + wx, y, w.z0 + wz);
-                        changes.put(at, p.waterlogged() && wet(wx, y, wz) ? Blocks.WATER.defaultBlockState() : AIR);
-                        if (p.leaves() && own != null && own.gone(wx - LO, y, wz - LO)) leaves.add(at);
+                        changes.put(BlockPos.asLong(w.x0 + wx, y, w.z0 + wz), p.waterlogged() && wet(wx, y, wz) ? Blocks.WATER.defaultBlockState() : AIR);
                         continue;
                     }
                     if (ground[column] == Integer.MIN_VALUE && p.bearing() && !p.log()) ground[column] = y;
@@ -1147,7 +1025,7 @@ final class Collapse {
      * drifting farther than the ring leaves; the chunk receives the upstream share ({@link Debris#importFraction}).
      */
     private void land() {
-        if (!blockDamage || d == null) return;
+        if (!blockDamage) return;
         double bx = d.burst().x, bz = d.burst().z;
         double[] wind = new double[9], phase = new double[9];
         for (int k = 0; k < 9; k++) {
