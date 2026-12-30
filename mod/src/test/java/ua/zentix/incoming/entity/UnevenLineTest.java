@@ -58,7 +58,7 @@ class UnevenLineTest {
                 if (n == COMES) line.add(new Message(last, () -> {
                     entity[0] = true;
                     queue = new ArrivalQueue();
-                    is = queue.comeInFlight(was, 0, 0, v, FlightPlay.drawn(id, now[0] - 1));
+                    is = queue.comeInFlight(was, 0, 0, v, FlightPlay.way(id, was, v));
                 }));
                 if (near || n == LEAVES || n == LEAVES_AGAIN) line.add(new Message(last, () -> queue.add(new ArrivalQueue.Sample(was.x, was.y, was.z, 0, 0))));
                 if (n == LEAVES || n == LEAVES_AGAIN) line.add(new Message(last, () -> entity[0] = false));

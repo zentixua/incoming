@@ -38,9 +38,9 @@ public interface ClientHooks {
 
     default void openRemote() {}
 
-    /** Where flight {@code id} is drawn now as a far flight, or by the client's last entity of it; null: not drawn. */
+    /** How flight {@code id}, now an entity that came at {@code at}, {@code step} blocks a tick, was shown till now, as a far flight or by the client's last entity of it; null: not drawn. */
     @org.jetbrains.annotations.Nullable
-    default net.minecraft.world.phys.Vec3 drawnFlight(java.util.UUID id) {
+    default ua.zentix.incoming.entity.ArrivalQueue.Way drawnFlight(java.util.UUID id, net.minecraft.world.phys.Vec3 at, float yRot, float xRot, net.minecraft.world.phys.Vec3 step) {
         return null;
     }
 

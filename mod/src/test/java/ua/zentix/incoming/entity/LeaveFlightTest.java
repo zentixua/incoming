@@ -39,7 +39,7 @@ class LeaveFlightTest {
                     entity = true;
                     queue = new ArrivalQueue();
                     double at = place(speed, gain, n - 1);
-                    is = queue.comeInFlight(new Vec3(at, 80, 0), 0, 0, v, FlightPlay.drawn(id, now)).x;
+                    is = queue.comeInFlight(new Vec3(at, 80, 0), 0, 0, v, FlightPlay.way(id, new Vec3(at, 80, 0), v)).x;
                     queue.add(sample(at));
                 } else if (entity) queue.add(sample(place(speed, gain, n - 1)));
                 if (waits != null) play.hear(n - 1, false, waits);

@@ -120,6 +120,15 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         if (flight == null || flight.done() || flight.view() != this) discard();
     }
 
+    /**
+     * Client: also over a chunk it does not hold. It is shown some ticks behind the server, at the edge of view still outside, and an entity the client does not tick would stand
+     * there for good. On the server as any other.
+     */
+    @Override
+    public boolean isAlwaysTicking() {
+        return level().isClientSide;
+    }
+
     /** Client: server positions played out ({@link ArrivalQueue}). */
     public ArrivalQueue arrivals() {
         return arrivals;
@@ -203,9 +212,9 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
      * drawn nowhere and starts where it is.
      */
     private void comeInFlight(Vec3 step) {
-        Vec3 seen = ClientHooks.get().drawnFlight(getUUID());
-        if (seen == null || step.lengthSqr() < 1e-6) return;
-        Vec3 is = arrivals.comeInFlight(position(), getYRot(), getXRot(), step, seen);
+        ArrivalQueue.Way way = step.lengthSqr() < 1e-6 ? null : ClientHooks.get().drawnFlight(getUUID(), position(), getYRot(), getXRot(), step);
+        if (way == null) return;
+        Vec3 is = arrivals.comeInFlight(position(), getYRot(), getXRot(), step, way);
         setPos(is);
         xo = xOld = is.x;
         yo = yOld = is.y;

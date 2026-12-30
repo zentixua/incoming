@@ -171,6 +171,21 @@ final class FarPath {
         rollOff = Mth.wrapDegrees(drawn.roll() - is.roll());
     }
 
+    /** Its way for the entity the client has of it now, that came at {@code at}, {@code step} blocks a tick; null: it has not been drawn yet. This path is over. */
+    @Nullable
+    ArrivalQueue.Way way(Vec3 at, float yRot, float xRot, Vec3 step) {
+        if (drawn == null) return null;
+        Node last = last();
+        double comes = last.tick + Math.clamp(Math.rint(at.subtract(last.f.pos()).dot(step) / step.lengthSqr()), -WAIT, WAIT);
+        if (comes > last.tick) nodes.add(new Node(comes, last.f.at(at, step, yRot, xRot, last.f.roll(), last.f.phase(), last.f.phaseAge(), false)));
+        List<ArrivalQueue.Sample> places = new ArrayList<>();
+        for (int k = (int) Math.clamp(Math.ceil(comes - clock.shown()) + 2, 4, Playout.MAX_QUEUE); k > 0; k--) {
+            S2C.FarFlight f = at(comes - k);
+            places.add(new ArrivalQueue.Sample(f.pos().x, f.pos().y, f.pos().z, f.yaw(), f.pitch()));
+        }
+        return new ArrivalQueue.Way(clock, clock.shown() - comes, places, drawn.pos());
+    }
+
     /** The server sends no more of it: it ended or went out of reach since its last packet. */
     void gone() {
         gone = true;

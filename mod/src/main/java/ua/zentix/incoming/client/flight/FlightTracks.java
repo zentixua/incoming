@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.entity.ArrivalQueue;
 import ua.zentix.incoming.entity.BomberEntity;
 import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -157,6 +158,13 @@ public final class FlightTracks {
             }
         }
         return nearest;
+    }
+
+    /** How the flight drawn at {@code drawn} has gone till now, for its entity that came at {@code at}. */
+    public static ArrivalQueue.Way way(UUID id, Vec3 at, float yRot, float xRot, Vec3 step, Vec3 drawn) {
+        FarPath p = FAR.get(id);
+        ArrivalQueue.Way way = p == null ? null : p.way(at, yRot, xRot, step);
+        return way != null ? way : ArrivalQueue.Way.straight(at, yRot, xRot, step, drawn);
     }
 
     /** The client's entity of it draws it from now on. */

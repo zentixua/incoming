@@ -686,9 +686,9 @@ public final class IncomingClient {
         }
 
         @Override
-        public Vec3 drawnFlight(java.util.UUID id) {
-            double[] at = new double[3];
-            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        public ua.zentix.incoming.entity.ArrivalQueue.Way drawnFlight(java.util.UUID id, Vec3 at, float yRot, float xRot, Vec3 step) {
+            double[] is = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, is) ? FlightTracks.way(id, at, yRot, xRot, step, new Vec3(is[0], is[1], is[2])) : null;
         }
 
         @Override

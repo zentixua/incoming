@@ -70,6 +70,13 @@ public final class FlightPlay implements AutoCloseable {
         return t == null || t.isDead() && time > t.deathTick() || !t.predict(time, p) ? null : new Vec3(p[0], p[1], p[2]);
     }
 
+    /** How it was shown till its entity came at {@code at}; null: it was not. */
+    @Nullable
+    public static ArrivalQueue.Way way(UUID id, Vec3 at, Vec3 step) {
+        Vec3 drawn = drawn(id, FlightTracks.now());
+        return drawn == null ? null : FlightTracks.way(id, at, 0, 0, step, drawn);
+    }
+
     @Override
     public void close() {
         FlightTracks.reset();

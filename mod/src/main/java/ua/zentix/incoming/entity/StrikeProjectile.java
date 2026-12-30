@@ -1864,7 +1864,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     private void comeInFlight() {
         Vec3 step = velocity();
         if (step.lengthSqr() < 1e-6 || flightPhase().onLauncher()) return;
-        Vec3 is = arrivals.comeInFlight(position(), getYRot(), getXRot(), step, ClientHooks.get().drawnFlight(getUUID()));
+        Vec3 is = arrivals.comeInFlight(position(), getYRot(), getXRot(), step,
+                ClientHooks.get().drawnFlight(getUUID(), position(), getYRot(), getXRot(), step));
         setPos(is);
         xo = xOld = is.x;
         yo = yOld = is.y;
@@ -1918,6 +1919,15 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         if (s == null) return;
         Vec3 seat = released != null ? released.offset(arrivals) : arrivals.cameOff();
         lerpPositionAndRotationStep(1, s.x() + seat.x, s.y() + seat.y, s.z() + seat.z, s.yRot(), s.xRot());
+    }
+
+    /**
+     * Client: also over a chunk it does not hold. It is shown some ticks behind the server, at the edge of view still outside, and an entity the client does not tick would stand
+     * there for good. On the server as any other.
+     */
+    @Override
+    public boolean isAlwaysTicking() {
+        return level().isClientSide;
     }
 
     /** Client: server positions played out ({@link ArrivalQueue}). */

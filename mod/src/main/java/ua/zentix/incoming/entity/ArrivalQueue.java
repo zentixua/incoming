@@ -4,6 +4,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Projectile positions from server to client, played out on the server's clock. The server sends a position each server
@@ -110,17 +112,38 @@ public final class ArrivalQueue {
     private static final double SEEN_OFF = 8;
 
     /**
-     * It came flying to {@code at}, {@code step} blocks a tick, from a far flight as a rule, {@code seen} where the far view draws it now (null: it does not). It goes on
-     * from there, without a stop ({@link #join}); what the far view was off its path is made up over {@link Release#SEAT_TICKS}. Where it is shown now.
+     * How a far flight was shown till the client got an entity of it: its clock, the moment shown ({@code shown}: server ticks from the place the entity came at, negative before
+     * it), its places at the server ticks before that one, the last a tick before, and where it is drawn.
      */
-    Vec3 comeInFlight(Vec3 at, float yRot, float xRot, Vec3 step, @Nullable Vec3 seen) {
-        double ahead = seen == null ? 0 : Math.clamp(seen.subtract(at).dot(step) / step.lengthSqr(), -BACK, MAX_DEBT);
-        join(new Sample(at.x, at.y, at.z, yRot, xRot), step, ahead);
-        Vec3 on = at.add(step.scale(ahead));
-        Vec3 off = seen == null ? Vec3.ZERO : seen.subtract(on);
+    public record Way(Playout clock, double shown, List<Sample> places, Vec3 drawn) {
+        /** Of one known only by where it is drawn: straight on. */
+        public static Way straight(Vec3 at, float yRot, float xRot, Vec3 step, Vec3 drawn) {
+            List<Sample> places = new ArrayList<>();
+            for (int k = BACK; k > 0; k--) places.add(new Sample(at.x - k * step.x, at.y - k * step.y, at.z - k * step.z, yRot, xRot));
+            return new Way(new Playout(), Math.clamp(drawn.subtract(at).dot(step) / step.lengthSqr(), -BACK, MAX_DEBT), places, drawn);
+        }
+    }
+
+    /**
+     * It came flying to {@code at}, {@code step} blocks a tick, from a far flight as a rule ({@code way}; null: it was drawn nowhere). It goes on along that flight's own way and by
+     * its clock, however far behind the server that is (a client that drops ticks: tens), without a stop and without a jump; what it was drawn off that way is made up over
+     * {@link Release#SEAT_TICKS}. Where it is shown now.
+     */
+    Vec3 comeInFlight(Vec3 at, float yRot, float xRot, Vec3 step, @Nullable Way way) {
+        join(new Sample(at.x, at.y, at.z, yRot, xRot), step, 0);
+        if (way == null || way.places.isEmpty()) return at;
+        queue.clear();
+        queue.addAll(way.places);
+        before = way.places.getLast();
+        queue.add(last);
+        first = -way.places.size();
+        clock.share(way.clock);
+        clock.shown = Math.clamp(way.shown, first, MAX_DEBT);
+        Sample on = at(clock.shown, 0);
+        Vec3 is = new Vec3(on.x(), on.y(), on.z()), off = way.drawn.subtract(is);
         cameOff = off.lengthSqr() > SEEN_OFF * SEEN_OFF ? Vec3.ZERO : off;
-        cameAt = ahead;
-        return on.add(cameOff);
+        cameAt = clock.shown;
+        return is.add(cameOff);
     }
 
     /** What is left of where it came off its path. */
