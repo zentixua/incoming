@@ -18,7 +18,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
+from llvmpipe import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
 
 root = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT
 WIDTH, HEIGHT, SLICES, STEP_LOG2 = 64, 32, 37, 12 / 31

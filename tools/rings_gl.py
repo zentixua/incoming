@@ -13,7 +13,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
+from llvmpipe import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
 
 root = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT
 SIDE, WIDE, ROWS, SLICES, STEP_LOG2 = 256, 100, 29, 37, 12 / 31

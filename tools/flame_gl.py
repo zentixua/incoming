@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from shader_gl import ROOT, compileShader, context, g
+from llvmpipe import ROOT, compileShader, context, g
 
 context("4.5")
 FLAME = "mod/effects/src/fire/resources/assets/zentix_effects/flame/"

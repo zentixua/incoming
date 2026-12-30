@@ -25,7 +25,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import ROOT, SCENE, SHADERS, context, expand, g
+from llvmpipe import ROOT, SCENE, SHADERS, context, expand, g
 
 STAGE = 16      # GL 3.2's guaranteed units per stage; macOS reports exactly 16
 COMBINED = 48   # GL 3.2's guaranteed MAX_COMBINED_TEXTURE_IMAGE_UNITS

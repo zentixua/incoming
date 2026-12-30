@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 
 import ball_shadow_gl as base
-from shader_gl import ROOT, SHADERS, VERTEX, compiled, context, expand, g
+from llvmpipe import ROOT, SHADERS, VERTEX, compiled, context, expand, g
 
 # reads a pixel, mean over a view of town: 16 to 24 when this was written, burning included
 MOST_READS = 26

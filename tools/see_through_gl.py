@@ -12,7 +12,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
+from llvmpipe import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
 
 
 def depth_cases(see, program):

@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import FAILED, INCLUDE, VERTEX, check, compiled, context, g
+from llvmpipe import FAILED, INCLUDE, VERTEX, check, compiled, context, g
 
 RNG = np.random.default_rng(7)
 SIDE, HIGH, GROUND = 512, 96, 20      # blocks of the test land; its y 0 is the world's 44

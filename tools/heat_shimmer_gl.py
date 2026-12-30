@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from shader_gl import ROOT, context, filters, g, link, quad, texture
+from llvmpipe import ROOT, context, filters, g, link, quad, texture
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--checkout", type=Path, default=ROOT)

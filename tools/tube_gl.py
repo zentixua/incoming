@@ -15,7 +15,7 @@ import sys
 import numpy as np
 from scipy.special import ndtr as PHI
 
-from shader_gl import CORE, FAILED, INCLUDE, check, compiled, compileProgram, compileShader, context, filters, g
+from llvmpipe import CORE, FAILED, INCLUDE, check, compiled, compileProgram, compileShader, context, filters, g
 
 context()
 N = 96

@@ -13,7 +13,7 @@ import sys
 
 import numpy as np
 
-from shader_gl import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
+from llvmpipe import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
 
 W, H, MAP = 640, 400, 192
 RADIUS, EDGE = 30.0, 1.0
