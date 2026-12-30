@@ -52,6 +52,14 @@ class NearLitterTest {
         }
     }
 
+    /** A nuclear front is the same some metres on, only later, and so is what it tears off: one law serves all places round the eye ({@code NearLitter.scatter}). */
+    @Test
+    void aLaterFrontTearsOffTheSame() {
+        ShockAtBody shock = new ShockAtBody(1.2, 60_000, .4, 9_000, 12_000, 120, 0);
+        for (DustModel.Surface s : new DustModel.Surface[]{DustModel.Surface.FIELD, DustModel.Surface.COVERED})
+            assertEquals(LocalLitter.lift(shock, s, .9, 1.7), LocalLitter.lift(shock.arriving(1.31), s, .9, 1.7));
+    }
+
     /** Stone and brick are just settled dust (no pieces); water and air - nothing. */
     @Test
     void hardAndWater() {

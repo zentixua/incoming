@@ -41,7 +41,6 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.BodySway;
 import ua.zentix.incoming.nuclear.model.HearingModel;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
-import ua.zentix.incoming.nuclear.radiation.Shielding;
 import ua.zentix.incoming.registry.ModSounds;
 import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.util.SoundWeather;
@@ -226,8 +225,8 @@ public final class NukeSounds {
 
         /** Wave sounds at listener: removed if listener is ahead of front again ({@link #again}). */
         private final List<SoundInstance> shots = new ArrayList<>();
-        /** Wave-removed glass/debris near listener, to ear ({@link #clatter}); played events for scenario line. */
-        private final List<Ruins> ruinPackets = new ArrayList<>();
+        /** Wave-removed glass/debris near listener, to ear ({@link RuinClatter}); played events for scenario line. */
+        private final RuinClatter ruins;
         private final Clatter clatter = new Clatter(new ua.zentix.base.api.sound.Spectrum[]{Sources.RUIN_GLASS.spectrum(), Sources.RUIN_CLATTER.spectrum()});
         private final Map<Clatter.Event, WaveEvents.Receipt> traced = ClientNuclear.DIAG ? new IdentityHashMap<>() : null;
         private final Clatter.ArrivalTrace arrivalTrace = ClientNuclear.DIAG ? this::traceArrival : null;
@@ -246,6 +245,10 @@ public final class NukeSounds {
             this.live = a.live;
             this.echoes = live ? new NukeEchoes(a) : null;
             this.after = new NukeAfter(a);
+            this.ruins = new RuinClatter(d, net.minecraft.Util.backgroundExecutor(), traced == null ? null : (batch, event) -> {
+                traced.put(event, batch);
+                ClientNuclear.eventTrace(a, batch, event.startTick(), "due", "clatter_source");
+            });
         }
 
         /** Detonation removed (dimension change, respawn, replay seek, expiry): remove hit, echo, wind and burning-city loops. */
@@ -269,12 +272,19 @@ public final class NukeSounds {
 
         /** Only pieces scattered at the displayed front can start a sound, and only for a live burst. */
         void scatter(WaveEvents.Receipt batch, List<S2C.NukeDebris.Piece> pieces) {
-            if (live) ruinPackets.add(new Ruins(batch, pieces));
+            ClientLevel level = Minecraft.getInstance().level;
+            if (!live || level == null) return;
+            double[] kg = new double[pieces.size()];
+            for (int i = 0; i < kg.length; i++) {
+                TornMatter m = TornMatter.of(level, pieces.get(i).pos(), pieces.get(i).state());
+                kg[i] = m.window() ? -m.kg() : m.kg();
+            }
+            ruins.add(batch, pieces, kg);
         }
 
         void clearClatter() {
             clatter.clear();
-            ruinPackets.clear();
+            ruins.clear();
             if (traced != null) traced.clear();
         }
 
@@ -283,58 +293,10 @@ public final class NukeSounds {
                     arrived ? "clatter_ear" : "acoustic_range");
         }
 
-        /** A batch's audible subset, retained until replacement blocks reach the client. */
-        private record Ruins(WaveEvents.Receipt batch, List<S2C.NukeDebris.Piece> pieces) {}
-
-        /**
-         * Ticks after debris packet to wait for chunk ruins on client: server sends packet on replacement tick, ruins themselves
-         * (section changes) go to player next server tick; until then client world at those positions is unchanged, so it cannot
-         * tell where dislodged matter will land.
-         */
-        static final int RUINS_SETTLE = 2;
         /** Maximum blocks searched below dislodged position for landing (beyond: ground under epicenter). */
         static final int FALL_SCAN = 256;
-
-        /**
-         * Chunk destruction sound ({@link Clatter}): each removed block is its material mass (block = meter,
-         * {@link Shielding#density}: glass is a 25 kg window), thrown by dynamic pressure at {@link Detonation#throwSpeed} and
-         * falling to first block beneath its position in the post-ruin world ({@link #landing}), giving {@link Clatter#watts}. Packet
-         * positions sample all removals ({@link S2C.NukeDebris#weight}); windows ({@link Shielding#window}) and others are separate,
-         * each one event at the energy-weighted center from front arrival there. Ruins more than one second after front
-         * ({@link NukeDust#DEBRIS_LATE}) have no sound, just as no pieces.
-         */
-        private void clatter(ClientLevel level, Ruins ruins) {
-            var batch = ruins.batch;
-            double weight = batch.packet().weight();
-            double[] watts = new double[Clatter.WAVE_KINDS], seconds = new double[Clatter.WAVE_KINDS], x = new double[Clatter.WAVE_KINDS],
-                    y = new double[Clatter.WAVE_KINDS], z = new double[Clatter.WAVE_KINDS];
-            for (S2C.NukeDebris.Piece piece : ruins.pieces) {
-                BlockPos pos = piece.pos();
-                double kg = Shielding.density(level, pos, piece.state());
-                if (kg <= 0) continue;
-                int kind = Shielding.window(level, pos, piece.state()) ? Clatter.GLASS : Clatter.DEBRIS;
-                Vec3 c = Vec3.atCenterOf(pos);
-                double h = c.y - landing(level, pos), fall = Clatter.seconds(h);
-                // power is energy over fall time; position/time weighted by power
-                double w = weight * Clatter.watts(kg, 20 * Detonation.throwSpeed(d.dynamicPressureKpa(c)), h);
-                watts[kind] += w;
-                seconds[kind] += w * fall;
-                x[kind] += w * c.x;
-                y[kind] += w * c.y;
-                z[kind] += w * c.z;
-            }
-            for (int k = 0; k < Clatter.WAVE_KINDS; k++) {
-                if (watts[k] <= 0) continue;
-                Vec3 at = new Vec3(x[k] / watts[k], y[k] / watts[k], z[k] / watts[k]);
-                double start = d.arrivalTicks(at.distanceTo(d.burst()));
-                var event = new Clatter.Event(at.x, at.y, at.z, start, Sources.lw(watts[k]), seconds[k] / watts[k], k);
-                if (traced != null) {
-                    traced.put(event, batch);
-                    ClientNuclear.eventTrace(a, batch, start, "due", "clatter_source");
-                }
-                clatter.add(event);
-            }
-        }
+        /** What a tick may ask the world for landings not heard yet ({@link RuinClatter}), ns. */
+        private static final long LAND_NANOS = 300_000;
 
         /**
          * Landing for matter dislodged at {@code pos}: top of first block below in client post-ruin world (window lands on its
@@ -344,27 +306,24 @@ public final class NukeSounds {
         private double landing(ClientLevel level, BlockPos pos) {
             LevelChunk chunk = level.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4, false);
             if (chunk == null) return d.groundY();
-            BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-            for (int y = pos.getY() - 1, end = Math.max(level.getMinBuildHeight(), pos.getY() - FALL_SCAN); y >= end; y--) {
-                if (!chunk.getBlockState(m.set(pos.getX(), y, pos.getZ())).isAir()) return y + 1;
+            for (int y = Math.min(pos.getY(), level.getMaxBuildHeight()) - 1, end = Math.max(level.getMinBuildHeight(), pos.getY() - FALL_SCAN); y >= end; y--) {
+                var section = chunk.getSection(chunk.getSectionIndex(y));
+                if (section.hasOnlyAir()) y &= ~15;
+                else if (!section.getBlockState(pos.getX() & 15, y & 15, pos.getZ() & 15).isAir()) return y + 1;
             }
             return d.groundY();
         }
 
         /** Glass/debris whose sound reached ear enters the game ({@link Clatter}): kind recording, volume from ear level. */
         private void clatterTick(Vec3 ear) {
-            if (clatter.idle() && ruinPackets.isEmpty()) return;
+            if (clatter.idle() && ruins.idle()) return;
             ClientLevel level = Minecraft.getInstance().level;
             if (level == null) return;
-            long now = a.age();
-            for (java.util.Iterator<Ruins> it = ruinPackets.iterator(); it.hasNext(); ) {
-                Ruins r = it.next();
-                if (now < r.batch.receivedAt() + RUINS_SETTLE) continue;
-                it.remove();
-                clatter(level, r);
-            }
+            double now = a.ticks(0);
+            long began = System.nanoTime();
+            ruins.tick(a.age(), now, ear, pos -> landing(level, pos), clatter, () -> System.nanoTime() - began < LAND_NANOS);
             plays.clear();
-            clatter.tick(a.ticks(0), ear.x, ear.y, ear.z, SoundWeather.of(level), plays, arrivalTrace);
+            clatter.tick(now, ear.x, ear.y, ear.z, SoundWeather.of(level), plays, arrivalTrace);
             for (Clatter.Play play : plays) {
                 Sources.Source s = play.kind() == Clatter.GLASS ? Sources.RUIN_GLASS : Sources.RUIN_CLATTER;
                 float v = Clatter.volume(play, s.fileLufs(), s.law());
@@ -437,7 +396,7 @@ public final class NukeSounds {
         /** {@code SCENARIO} line: direct hit received; empty before front arrival. */
         String describe() {
             String ruins = String.format(java.util.Locale.ROOT, "clatter glass %d (%.0f dBA) debris %d (%.0f dBA) pending %d; ",
-                    heardClatter[Clatter.GLASS], loudestClatter[Clatter.GLASS], heardClatter[Clatter.DEBRIS], loudestClatter[Clatter.DEBRIS], clatter.pending());
+                    heardClatter[Clatter.GLASS], loudestClatter[Clatter.GLASS], heardClatter[Clatter.DEBRIS], loudestClatter[Clatter.DEBRIS], clatter.pending() + this.ruins.waiting());
             if (!meeting.heard()) return ruins;
             return String.format(java.util.Locale.ROOT, "direct %.2f psi vol %.3f t+ %.2fs wind %.1fm/s body %.2f psi sway %.2fdeg jolt %.1fdeg/s open %.2f; ",
                     psi, heard, phaseTicks / 20, windPeak, bodyPsi, swayPeak, swayRate, swayOpen) + ruins;

@@ -250,6 +250,13 @@ public final class Fragments {
         return true;
     }
 
+    /** Whether a new piece {@code away} blocks from the eye would get a slot now: asked before what it needs is worked out. */
+    public static boolean takes(double away) {
+        if (rehearsing) return true;
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return LIVE.takes(away * away, cap(), tick, f -> eye.distanceToSqr(f.x(), f.y(), f.z()));
+    }
+
     /** Pieces are made and flown a few ticks: none is counted or seen ({@link StrikeRehearsal}). */
     private static boolean rehearsing;
     /** Of them given to the game's own list so far, and at most. */
@@ -373,6 +380,7 @@ public final class Fragments {
         private static final Quaternionf TURN = new Quaternionf();
         private static final Vector3f[] AXES = {new Vector3f(), new Vector3f(), new Vector3f()};
         private static final double[] AIR_NOW = new double[3], VEL = new double[3];
+        private static final OpenBox.Step STEP = new OpenBox.Step();
         /** Vanilla's {@code Particle.MAXIMUM_COLLISION_VELOCITY_SQUARED}: faster steps skip collision there too. */
         private static final double MAX_COLLISION_SPEED_SQR = 100 * 100;
 
@@ -489,8 +497,7 @@ public final class Fragments {
                 // only the floor below the centre: wall-breach bounds also touch neighbouring side blocks; checking them
                 // would raise the piece by a block, into the wall above the breach
                 out = true;
-                for (int i = 0; i < 4 && !level.noCollision(new net.minecraft.world.phys.AABB(x - 0.05, getBoundingBox().minY, z - 0.05, x + 0.05,
-                        getBoundingBox().minY + 0.5 * bbHeight, z + 0.05)); i++) {
+                for (int i = 0; i < 4 && !free(getBoundingBox().minY, getBoundingBox().minY + 0.5 * bbHeight); i++) {
                     setPos(x, y + 0.25, z);
                     yo = y;
                 }
@@ -525,9 +532,15 @@ public final class Fragments {
             angle += spin;
         }
 
+        /** No block round its middle from {@code low} to {@code high}; most start in the open their own block has left, which needs no sweep. */
+        private boolean free(double low, double high) {
+            return OpenBox.clear(level, x - 0.05, low, z - 0.05, x + 0.05, high, z + 0.05, 0, 0, 0)
+                    || level.noCollision(new AABB(x - 0.05, low, z - 0.05, x + 0.05, high, z + 0.05));
+        }
+
         /**
-         * Vanilla's {@code Particle.move}, except that a step in open air with no craft near skips the block sweep, which
-         * would return the step unchanged ({@link OpenBox}); the rest of the bookkeeping is vanilla's. Vanilla's own
+         * Vanilla's {@code Particle.move}, except that with no craft near a step in open air or against full blocks skips the block sweep, which
+         * would allow the same step ({@link OpenBox#step}); the rest of the bookkeeping is vanilla's. Vanilla's own
          * stop flag is private, so the same condition is kept here ({@link #stopped}); a piece stopped by blocks ({@link #landed})
          * vanilla moves no more, and only a craft near it may (Sable's wrapper around vanilla's call).
          */
@@ -537,7 +550,9 @@ public final class Fragments {
             if (landed && !craft) return;
             AABB box = getBoundingBox();
             if (stopped || craft || !hasPhysics || dx == 0 && dy == 0 && dz == 0 || dx * dx + dy * dy + dz * dz >= MAX_COLLISION_SPEED_SQR
-                    || !OpenBox.clear(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz)) {
+                    || !OpenBox.step(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz, STEP)
+                    // the step that stops it for good is vanilla's, for its own flag
+                    || Math.abs(dy) >= 1.0E-5F && Math.abs(STEP.y) < 1.0E-5F) {
                 double y0 = y;
                 super.move(dx, dy, dz);
                 if (Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F) {
@@ -546,9 +561,13 @@ public final class Fragments {
                 }
                 return;
             }
-            setBoundingBox(box.move(dx, dy, dz));
-            setLocationFromBoundingbox();
-            onGround = false;
+            if (STEP.x != 0 || STEP.y != 0 || STEP.z != 0) {
+                setBoundingBox(box.move(STEP.x, STEP.y, STEP.z));
+                setLocationFromBoundingbox();
+            }
+            onGround = dy != STEP.y && dy < 0;
+            if (dx != STEP.x) xd = 0;
+            if (dz != STEP.z) zd = 0;
         }
 
         @Override

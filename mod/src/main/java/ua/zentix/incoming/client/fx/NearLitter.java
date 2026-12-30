@@ -1,5 +1,7 @@
 package ua.zentix.incoming.client.fx;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -10,6 +12,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -198,6 +201,30 @@ public final class NearLitter {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    /** Blocks of one column, asked downwards: its section is looked up once for sixteen. */
+    private static final class Column implements java.util.function.IntFunction<BlockState> {
+        private final LevelChunk chunk;
+        private final int x, z;
+        private int at = Integer.MIN_VALUE;
+        @Nullable private LevelChunkSection section;
+
+        Column(LevelChunk chunk, int x, int z) {
+            this.chunk = chunk;
+            this.x = x & 15;
+            this.z = z & 15;
+        }
+
+        @Override
+        public BlockState apply(int y) {
+            if (y >> 4 != at) {
+                at = y >> 4;
+                section = chunk.isOutsideBuildHeight(y) ? null : chunk.getSection(chunk.getSectionIndex(y));
+                if (section != null && section.hasOnlyAir()) section = null;
+            }
+            return section == null ? Blocks.AIR.defaultBlockState() : section.getBlockState(x, y & 15, z);
+        }
+    }
+
     /**
      * Real piece body terminal speed in still air, m/s: grass/foliage tuft — from mass per area (size
      * irrelevant); grit — soil grain {@link #CRUMB_M}. The law launches by this speed; flight and settling use the same value
@@ -220,8 +247,8 @@ public final class NearLitter {
     /** Litter by the front {@code front} (of the distance from {@code blast}); {@code gust} — the wind behind it that carries it on; null: only the kick of a short phase. */
     private static void scatter(ClientLevel level, java.util.function.DoubleFunction<ShockAtBody> front, @Nullable Gust gust, Vec3 blast, Vec3 eye, double bodyArrival, RandomSource rnd) {
         int budget = Fragments.share(MAX), born = 0;
-        java.util.Map<Integer, ShockAtBody> shocks = new java.util.HashMap<>();
-        java.util.Map<Long, LocalLitter.Lift> lifts = new java.util.HashMap<>();
+        Int2ObjectOpenHashMap<ShockAtBody> shocks = new Int2ObjectOpenHashMap<>();
+        Long2ObjectOpenHashMap<LocalLitter.Lift> lifts = new Long2ObjectOpenHashMap<>();
         double groundY = blast.y;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int low = Math.max(level.getMinBuildHeight(), Mth.floor(eye.y - REACH)), high = Mth.floor(eye.y + REACH);
@@ -234,7 +261,7 @@ public final class NearLitter {
             if (chunk == null) continue;
             // no exposed sites above the column's highest block (chunk getHeight already returns it)
             int from = Math.min(high, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15));
-            for (int top : exposed(y -> chunk.getBlockState(m.set(bx, y, bz)), from, low)) {
+            for (int top : exposed(new Column(chunk, bx, bz), from, low)) {
                 double y = top + 1.05;
                 if (dx * dx + dz * dz + (y - eye.y) * (y - eye.y) > REACH * REACH) continue;
                 // front travels through outdoor air: it does not affect sites without skylight (cave underfoot, enclosed room) —
@@ -250,9 +277,12 @@ public final class NearLitter {
                 // law once per distance and dynamic-pressure fraction step (loose-soil entrainment integral ~6 μs per site, with up to
                 // a thousand sites per blast): ShockAtBody depends only on distance, tuft and grit on material, rather than size
                 int ri = (int) Math.round(slant / SLANT_STEP), ai = (int) Math.round(along / ALONG_STEP);
-                long key = ((long) ri << 16) | ((long) ai << 8) | ((long) surfaceIndex(c.surface) << 1) | (c.kind == Fragments.Kind.LEAF ? 1 : 0);
-                ShockAtBody shock = shocks.computeIfAbsent(ri, k -> front.apply(k * SLANT_STEP));
-                LocalLitter.Lift lift = lifts.computeIfAbsent(key, k -> LocalLitter.lift(shock, c.surface, ai * ALONG_STEP, terminal(c.kind)));
+                // a nuclear front is as strong all round the eye, it only comes later ({@link ShockAtBody#arriving}): one law for it, not one for every step of distance
+                long key = ((long) (gust != null ? 0 : ri) << 16) | ((long) ai << 8) | ((long) surfaceIndex(c.surface) << 1) | (c.kind == Fragments.Kind.LEAF ? 1 : 0);
+                ShockAtBody shock = shocks.get(ri);
+                if (shock == null) shocks.put(ri, shock = front.apply(ri * SLANT_STEP));
+                LocalLitter.Lift lift = lifts.get(key);
+                if (lift == null) lifts.put(key, lift = LocalLitter.lift(shock, c.surface, ai * ALONG_STEP, terminal(c.kind)));
                 int delay = Math.max(0, (int) Math.ceil(20 * (shock.arrivalSeconds() - bodyArrival)));
                 if (delay > Fragments.DELAY_MAX) continue;
                 double ox = ground > 1e-6 ? (x - blast.x) / ground : 0, oz = ground > 1e-6 ? (z - blast.z) / ground : 0;

@@ -125,6 +125,8 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, IncomingClient::preTick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.TagsUpdatedEvent e) -> ClientNuclear.tagsUpdated());
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FlashAftermath::arrived);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, CameraShake::hands);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
@@ -254,6 +256,7 @@ public final class IncomingClient {
         Minecraft mc = Minecraft.getInstance();
         // conventional effects run on the level's tick: paused, /tick freeze and a paused replay hold them (ClientTicks)
         ClientTicks.pre(mc);
+        ua.zentix.incoming.client.nuclear.NukeDust.takeOff();
         if (ClientTicks.runs()) ua.zentix.incoming.client.fx.BlastTime.advance();
     }
 

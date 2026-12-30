@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -21,10 +22,9 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import ua.zentix.incoming.nuclear.radiation.Shielding;
 
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Shock-wave dust wall up close. While the wall head is within {@link #NEAR} of the camera, scraps of litter and material torn
@@ -158,57 +158,99 @@ public final class NukeDust {
         double weight = batch.packet().weight();
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         // breach dust: clustered by cells near the camera, farther away one per chunk (mass, center and position spread)
-        Map<Long, double[]> heaps = new HashMap<>();
-        Map<Long, BlockState> walls = new HashMap<>();
-        for (S2C.NukeDebris.Piece p : pieces) {
-            Vec3 c = Vec3.atCenterOf(p.pos());
-            if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(c.distanceTo(d.burst())), "apply", "debris");
-            double dist = c.distanceTo(eye);
+        Long2ObjectOpenHashMap<Heap> heaps = null;
+        Vec3 b = d.burst();
+        double all = Fx.density(eye);
+        for (int k = 0, size = pieces.size(); k < size; k++) {
+            S2C.NukeDebris.Piece p = pieces.get(k);
+            BlockPos pos = p.pos();
+            double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+            if (ClientNuclear.DIAG) ClientNuclear.eventTrace(a, batch, d.arrivalTicks(b.distanceTo(new Vec3(x, y, z))), "apply", "debris");
+            double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // small pieces are invisible at distance: spawn fewer
-            double share = Fx.density(c) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist)), luck = RANDOM.nextDouble();
+            double share = all * Fx.away(dist) * Math.min(1, DEBRIS_FULL * DEBRIS_FULL / (dist * dist)), luck = RANDOM.nextDouble();
             places++;
             // a far place mostly gives nothing whatever its material: that is known before the world is asked for it
             if (dist > NEAR && luck >= MOST_PIECES * share) continue;
-            Fragments.Kind kind = Fragments.Kind.of(level, p.pos(), p.state());
-            double expect = kind.perBlock * share;
+            TornMatter m = TornMatter.of(level, pos, p.state());
+            double expect = m.kind().perBlock * share;
             int n = (int) expect + (luck < expect - (int) expect ? 1 : 0);
-            // most places are too far for a piece to be seen, and a wind has its price
-            BlastGust gust = n == 0 ? null : BlastGust.at(a, c);
-            for (int i = 0; i < n; i++) {
-                if (Fragments.torn(level, p.state(), p.pos(), kind, c.x + (RANDOM.nextDouble() - 0.5) * 0.6, c.y + (RANDOM.nextDouble() - 0.5) * 0.6,
-                        c.z + (RANDOM.nextDouble() - 0.5) * 0.6, 0, 0, 0, 0.25f + 0.35f * RANDOM.nextFloat(), gust, 0, !ground(p.state()))) TORN[kind.ordinal()]++;
-            }
-            if (dist > NEAR || kind != Fragments.Kind.CHUNK) continue;
+            if (n > 0) LOOSE.add(new Loose(a, level, p, m, n, dist));
+            if (dist > NEAR || m.kind() != Fragments.Kind.CHUNK) continue;
             // masonry crumbles into dust — stone, brick, concrete; wood, ice and metal do not; natural soil and rock are dust of
             // the pall itself (ground entrainment, DustModel), not debris
-            double material = Shielding.material(level, p.pos(), p.state());
-            if (material < MINERAL || material >= METAL || ground(p.state())) continue;
-            double mass = weight * FINES * Shielding.density(level, p.pos(), p.state());
-            long key = dist <= DEBRIS_FULL ? BlockPos.asLong(Math.floorDiv(p.pos().getX(), CELL), Math.floorDiv(p.pos().getY(), CELL),
-                    Math.floorDiv(p.pos().getZ(), CELL)) : Long.MIN_VALUE;
-            double[] h = heaps.computeIfAbsent(key, k -> new double[5]);
-            walls.putIfAbsent(key, p.state());
-            h[0] += mass;
-            h[1] += mass * c.x;
-            h[2] += mass * c.y;
-            h[3] += mass * c.z;
-            h[4] += mass * c.lengthSqr();
+            if (m.material() < MINERAL || m.material() >= METAL || m.ground() || m.kg() <= 0) continue;
+            long key = dist <= DEBRIS_FULL ? BlockPos.asLong(Math.floorDiv(pos.getX(), CELL), Math.floorDiv(pos.getY(), CELL),
+                    Math.floorDiv(pos.getZ(), CELL)) : Long.MIN_VALUE;
+            if (heaps == null) heaps = new Long2ObjectOpenHashMap<>();
+            Heap h = heaps.get(key);
+            if (h == null) heaps.put(key, h = new Heap(p.state()));
+            h.add(weight * FINES * m.kg(), x, y, z);
         }
+        if (heaps == null) return;
         // the nearest first: MatterGame holds a limit for all packets
-        heaps.entrySet().stream().filter(e -> e.getValue()[0] > 0).sorted(Comparator.comparingDouble(e -> {
-            double[] h = e.getValue();
-            return eye.distanceToSqr(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
-        })).forEach(e -> {
-            long key = e.getKey();
-            double[] h = e.getValue();
-            Vec3 mid = new Vec3(h[1] / h[0], h[2] / h[0], h[3] / h[0]);
+        List<Heap> near = new ArrayList<>(heaps.values());
+        for (Heap h : near) h.away = eye.distanceToSqr(h.x / h.kg, h.y / h.kg, h.z / h.kg);
+        near.sort(Comparator.comparingDouble(h -> h.away));
+        for (Heap h : near) {
+            Vec3 mid = new Vec3(h.x / h.kg, h.y / h.kg, h.z / h.kg);
             BlastGust g = BlastGust.at(a, mid);
             double way = g.path(g.arrival + g.phase);
             // cluster position spread is its initial size (σ on each axis)
-            double size = Math.max(R0, Math.sqrt(Math.max(0, h[4] / h[0] - mid.lengthSqr()) / 3));
-            MatterGame.breach(a, walls.get(key), mid, h[0], size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
+            double size = Math.max(R0, Math.sqrt(Math.max(0, h.squares / h.kg - mid.lengthSqr()) / 3));
+            MatterGame.breach(a, h.wall, mid, h.kg, size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
             streaks++;
-        });
+        }
+    }
+
+    /** A torn block whose pieces have not taken off yet. */
+    private record Loose(ClientNuclear.Active a, ClientLevel level, S2C.NukeDebris.Piece block, TornMatter of, int pieces, double away) {}
+
+    private static final List<Loose> LOOSE = new ArrayList<>();
+
+    /**
+     * The pieces of all that was torn off since the last tick take off, the nearest first. The game's engine takes new particles in only as it ticks, so before that tick is
+     * early enough; and a town gives in one frame far more pieces than there are slots: packet by packet most were made, given a wind and driven out again by nearer ones.
+     */
+    public static void takeOff() {
+        if (LOOSE.isEmpty()) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        LOOSE.sort(Comparator.comparingDouble(Loose::away));
+        for (Loose l : LOOSE) {
+            if (l.level != level) continue;
+            // the rest is farther yet
+            if (!Fragments.takes(Math.max(0, l.away - JITTER))) break;
+            BlockPos pos = l.block.pos();
+            double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+            // most places are too far for a piece to be seen, and a wind has its price
+            BlastGust gust = BlastGust.at(l.a, new Vec3(x, y, z));
+            for (int i = 0; i < l.pieces; i++) {
+                if (Fragments.torn(level, l.block.state(), pos, l.of.kind(), x + (RANDOM.nextDouble() - 0.5) * 0.6, y + (RANDOM.nextDouble() - 0.5) * 0.6,
+                        z + (RANDOM.nextDouble() - 0.5) * 0.6, 0, 0, 0, 0.25f + 0.35f * RANDOM.nextFloat(), gust, 0, !l.of.ground())) TORN[l.of.kind().ordinal()]++;
+            }
+        }
+        LOOSE.clear();
+    }
+
+    /** A piece starts so far from the middle of its block at most, blocks: .3 on each axis. */
+    private static final double JITTER = 0.52;
+
+    /** Fines of one breach: their mass, kg, and by it the sums of place and of its square. */
+    private static final class Heap {
+        final BlockState wall;
+        double kg, x, y, z, squares, away;
+
+        Heap(BlockState wall) {
+            this.wall = wall;
+        }
+
+        void add(double mass, double px, double py, double pz) {
+            kg += mass;
+            x += mass * px;
+            y += mass * py;
+            z += mass * pz;
+            squares += mass * (px * px + py * py + pz * pz);
+        }
     }
 
     /**
@@ -218,7 +260,7 @@ public final class NukeDust {
      * dust represents clay walls and building plaster, supplied by masonry. Without this, torn hill ledges produced tons
      * of dust streaks with the camera inside ({@code film} scene).
      */
-    private static boolean ground(BlockState s) {
+    static boolean ground(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER)
                 || s.is(BlockTags.TERRACOTTA) || s.is(BlockTags.SNOW) || s.is(net.neoforged.neoforge.common.Tags.Blocks.SANDSTONE_UNCOLORED_BLOCKS)
                 || s.is(net.neoforged.neoforge.common.Tags.Blocks.SANDSTONE_RED_BLOCKS) || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)
@@ -262,8 +304,8 @@ public final class NukeDust {
         // over water — spray and mist, no ground litter
         boolean wet = !ceiling && NukeWater.waterAround(level, ear.x, ear.z);
         if (ceiling || wet) return;
-        // wave wind at the player carries ground litter
-        BlastGust wind = BlastGust.at(a, ear);
+        // wave wind at the player carries ground litter; by a clock read now: the pieces' own was read before this tick moved the age on
+        BlastGust wind = BlastGust.of(a.d, ear, new BlastGust.TickClock(a.d.id(), ClientNuclear::ticked, ClientNuclear::ticksOf));
         double[] air = new double[3];
         wind.at(ear.x, ear.y, ear.z, air);
         Vec3 away = new Vec3(ear.x - d.burst().x, 0, ear.z - d.burst().z);
@@ -299,6 +341,7 @@ public final class NukeDust {
     }
 
     static void reset() {
+        LOOSE.clear();
         packets = places = streaks = 0;
         java.util.Arrays.fill(TORN, 0);
     }

@@ -32,6 +32,77 @@ public final class OpenBox {
     /** Box (minX..maxZ) moving by (dx, dy, dz) in {@code level}: true — no block collision shape anywhere it may touch. */
     public static boolean clear(Level level, double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
                                 double dx, double dy, double dz) {
+        return free(level, minX, minY, minZ, maxX, maxY, maxZ, dx, dy, dz, null);
+    }
+
+    /** The step {@link #step} allows, and the full blocks it met. One thread's own, used again for every step. */
+    public static final class Step {
+        public double x, y, z;
+        /** Corners of the blocks, three numbers each. */
+        private final int[] blocks = new int[3 * 64];
+        private int met;
+
+        private boolean meets(int bx, int by, int bz) {
+            if (met + 3 > blocks.length) return false;
+            blocks[met++] = bx;
+            blocks[met++] = by;
+            blocks[met++] = bz;
+            return true;
+        }
+    }
+
+    /**
+     * The step the sweep would allow, into {@code into}: up, then along the longer of the two others, then the last, each as far as the full blocks in the way let it
+     * ({@code Entity.collideWithShapes}, {@code VoxelShape.collideX} for a cube). False: a block of another shape may be in the way, ask the sweep. What a wave tears off lies and
+     * slides on ground and walls, mostly of full blocks, and the sweep makes a kilobyte of shapes and lists for each piece a tick.
+     */
+    public static boolean step(Level level, double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                               double dx, double dy, double dz, Step into) {
+        into.met = 0;
+        if (!free(level, minX, minY, minZ, maxX, maxY, maxZ, dx, dy, dz, into)) return false;
+        double x = dx, y = dy, z = dz;
+        if (into.met > 0) {
+            if (y != 0) {
+                y = along(into, 1, y, minY, maxY, 0, minX, maxX, 2, minZ, maxZ);
+                minY += y;
+                maxY += y;
+            }
+            boolean first = Math.abs(x) < Math.abs(z);
+            if (first && z != 0) {
+                z = along(into, 2, z, minZ, maxZ, 0, minX, maxX, 1, minY, maxY);
+                minZ += z;
+                maxZ += z;
+            }
+            if (x != 0) {
+                x = along(into, 0, x, minX, maxX, 1, minY, maxY, 2, minZ, maxZ);
+                minX += x;
+                maxX += x;
+            }
+            if (!first && z != 0) z = along(into, 2, z, minZ, maxZ, 0, minX, maxX, 1, minY, maxY);
+        }
+        into.x = x;
+        into.y = y;
+        into.z = z;
+        return true;
+    }
+
+    private static final double NEAR = 1.0E-7;
+
+    /** How far a box goes along {@code axis} before the first block that lies across its way; the other two axes with the box's reach on them. */
+    private static double along(Step s, int axis, double d, double min, double max, int b, double minB, double maxB, int c, double minC, double maxC) {
+        for (int i = 0; i < s.met; i += 3) {
+            if (Math.abs(d) < NEAR) return 0;
+            int at = s.blocks[i + axis], atB = s.blocks[i + b], atC = s.blocks[i + c];
+            if (minB + NEAR >= atB + 1 || maxB - NEAR < atB || minC + NEAR >= atC + 1 || maxC - NEAR < atC) continue;
+            if (d > 0 && max - NEAR < at) d = Math.min(d, at - max);
+            else if (d < 0 && min + NEAR >= at + 1) d = Math.max(d, at + 1 - min);
+        }
+        return d;
+    }
+
+    /** {@link #clear}; with {@code into} full blocks in the way are noted there and are no hindrance. */
+    private static boolean free(Level level, double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
+                                double dx, double dy, double dz, @org.jetbrains.annotations.Nullable Step into) {
         int x0 = Mth.floor(Math.min(minX, minX + dx) - 1.0E-7) - 1, x1 = Mth.floor(Math.max(maxX, maxX + dx) + 1.0E-7) + 1;
         int y0 = Mth.floor(Math.min(minY, minY + dy) - 1.0E-7) - 1, y1 = Mth.floor(Math.max(maxY, maxY + dy) + 1.0E-7) + 1;
         int z0 = Mth.floor(Math.min(minZ, minZ + dz) - 1.0E-7) - 1, z1 = Mth.floor(Math.max(maxZ, maxZ + dz) + 1.0E-7) + 1;
@@ -66,7 +137,8 @@ public final class OpenBox {
                             if (beside && !s.hasLargeCollisionShape() && !s.is(Blocks.MOVING_PISTON)) continue;
                             VoxelShape shape = s.getCollisionShape(level, pos.set(x, y, z));
                             if (shape == Shapes.block()) {
-                                if (sx0 < x + 1 && sx1 > x && sy0 < y + 1 && sy1 > y && sz0 < z + 1 && sz1 > z) return false;
+                                if (sx0 < x + 1 && sx1 > x && sy0 < y + 1 && sy1 > y && sz0 < z + 1 && sz1 > z
+                                        && (beside || into == null || !into.meets(x, y, z))) return false;
                             } else if (!shape.isEmpty() && shape.bounds().intersects(sx0 - x, sy0 - y, sz0 - z, sx1 - x, sy1 - y, sz1 - z)) return false;
                         }
                     }

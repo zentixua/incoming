@@ -282,6 +282,69 @@ public final class RuinLifecycleGameTests {
         });
     }
 
+    /** The flash changes a whole view, the wave changes it again within seconds: a chunk is written down once, with its ruins, and nothing else waits for that. */
+    @GameTest(template = "range", timeoutTicks = 400, batch = "nuke_lifecycle_save", skyAccess = true, manualOnly = true)
+    public static void aChunkIsNotSavedBeforeItsRuins(GameTestHelper h) throws ReflectiveOperationException {
+        var level = h.getLevel();
+        var scars = NuclearWorld.get(level).scars();
+        var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO));
+        var chunk = level.getChunk(pos.x, pos.z);
+        var beside = level.getChunk(pos.x + 1, pos.z);
+        var job = Class.forName(ScarQueue.class.getName() + "$Job").getDeclaredConstructor(long.class, boolean.class);
+        job.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var jobs = (it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object>) field(scars, "jobs").get(scars);
+        Object ruins = job.newInstance(pos.toLong(), false);
+        var wave = field(ruins, "wave");
+        jobs.put(pos.toLong(), ruins);
+        // short of time a pass saves one chunk a tick, and others wait too: each question stands until its chunk had its turn
+        chunk.setUnsaved(true);
+        beside.setUnsaved(true);
+        h.startSequence()
+                // a wave some seconds off
+                .thenExecute(() -> wave(wave, ruins, level.getGameTime() + ScarQueue.UNSAVED_BEFORE - 20))
+                .thenWaitUntil(() -> h.assertTrue(saved(level, beside), "the chunk beside it is not saved"))
+                .thenExecuteAfter(5, () -> {
+                    h.assertTrue(!saved(level, chunk), "burnt chunk not kept for its ruins");
+                    // what a kill would leave on the disk is no more marked than this: its ruins come as it loads
+                    h.assertTrue(!chunk.hasData(ua.zentix.incoming.registry.ModAttachments.CHUNK_SCAR), "marked as ruined before its ruins");
+                    // what is built there with the wave a minute off must reach the disk
+                    wave(wave, ruins, level.getGameTime() + 1200);
+                })
+                .thenWaitUntil(() -> h.assertTrue(saved(level, chunk), "not saved with its wave a minute off"))
+                .thenExecute(() -> {
+                    chunk.setUnsaved(true);
+                    wave(wave, ruins, level.getGameTime() - ScarQueue.UNSAVED_AFTER - 1);
+                })
+                .thenWaitUntil(() -> h.assertTrue(saved(level, chunk), "not saved with its ruins behind time"))
+                .thenExecute(() -> jobs.remove(pos.toLong()))
+                .thenSucceed();
+    }
+
+    private static void wave(java.lang.reflect.Field wave, Object job, long at) {
+        try {
+            wave.setLong(job, at);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Vanilla's own pass over changed chunks, asked again without its ten seconds between two savings of one chunk. */
+    private static boolean saved(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk) {
+        if (!chunk.isUnsaved()) return true;
+        try {
+            var map = level.getChunkSource().chunkMap;
+            ((it.unimi.dsi.fastutil.longs.Long2LongMap) field(map, "chunkSaveCooldowns").get(map)).clear();
+            map.getVisibleChunkIfPresent(chunk.getPos().toLong()).refreshAccessibility();
+            var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+            pass.setAccessible(true);
+            pass.invoke(map, (java.util.function.BooleanSupplier) () -> true);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        return !chunk.isUnsaved();
+    }
+
     // Test-only fixture injection: delayed completion and estimated byte counts without a large world/allocation.
     private static Object preparation(NuclearPrep prep, int id) throws ReflectiveOperationException {
         Class<?> type = Class.forName(NuclearPrep.class.getName() + "$Prep");

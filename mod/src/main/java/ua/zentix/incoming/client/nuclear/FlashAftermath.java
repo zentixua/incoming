@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -12,6 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -97,6 +99,64 @@ public final class FlashAftermath {
 
     // ---------------------------------------------------------------- EMP
 
+    private static boolean mayHave(LevelChunkSection s) {
+        return s.getStates().maybeHas(FlashAftermath::lit);
+    }
+
+    /**
+     * Which sections of a chunk may have a lit lamp, as they were looked at. Block by block a section's list of kinds only grows, or is another one: while it is the same and as long, no
+     * kind has come to it, and the answer stands. A chunk sent whole again may write into the same list: it is forgotten ({@link #arrived}).
+     */
+    static final class Lamps {
+        private final Object[] kinds;
+        private final int[] many;
+        private final boolean[] may;
+
+        Lamps(LevelChunkSection[] secs) {
+            kinds = new Object[secs.length];
+            many = new int[secs.length];
+            may = new boolean[secs.length];
+            for (int i = 0; i < secs.length; i++) {
+                kinds[i] = secs[i].getStates().data.palette();
+                many[i] = secs[i].getStates().data.palette().getSize();
+                may[i] = mayHave(secs[i]);
+            }
+        }
+
+        /** The answer for section {@code i} now, asked anew where it is another. */
+        boolean may(LevelChunkSection[] secs, int i) {
+            var now = i < kinds.length ? secs[i].getStates().data.palette() : null;
+            return now != null && now == kinds[i] && now.getSize() == many[i] ? may[i] : mayHave(secs[i]);
+        }
+    }
+
+    /** Chunks looked through while the missile flies. */
+    private static final Long2ObjectOpenHashMap<Lamps> LOOKED = new Long2ObjectOpenHashMap<>();
+    /** Chunks looked through a tick: the default view in four seconds, the farthest in the half minute of a fall. */
+    private static final int LOOKS = 8;
+    private static int looked;
+
+    /** A burst is on its way: the next chunks of the view. */
+    static void foretell(ClientLevel level, Vec3 cam) {
+        int view = Minecraft.getInstance().options.getEffectiveRenderDistance(), wide = 2 * view + 1;
+        for (int n = 0; n < LOOKS && looked < wide * wide; n++, looked++) {
+            int cx = (Mth.floor(cam.x) >> 4) - view + looked % wide, cz = (Mth.floor(cam.z) >> 4) - view + looked / wide;
+            LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+            if (chunk != null) LOOKED.put(ChunkPos.asLong(cx, cz), new Lamps(chunk.getSections()));
+        }
+    }
+
+    /** A chunk came, new or once more: what was seen of it is of no use. */
+    public static void arrived(net.neoforged.neoforge.event.level.ChunkEvent.Load e) {
+        if (e.getLevel().isClientSide()) LOOKED.remove(e.getChunk().getPos().toLong());
+    }
+
+    /** No burst is on its way. */
+    static void forget() {
+        looked = 0;
+        LOOKED.clear();
+    }
+
     /**
      * Search sections near the camera for lamps, nearest first, and arcs: each found lamp gets its discharges immediately. Searching the
      * entire render distance takes longer than the wave (a global section palette always answers "maybe" to "is there a lamp"), so
@@ -122,10 +182,9 @@ public final class FlashAftermath {
                     LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                     if (chunk == null) continue;
                     LevelChunkSection[] secs = chunk.getSections();
-                    for (int i = 0; i < secs.length; i++) {
-                        if (secs[i].hasOnlyAir() || !secs[i].getStates().maybeHas(FlashAftermath::lit)) continue;
-                        sections.add(new long[]{cx, i, cz});
-                    }
+                    Lamps known = LOOKED.get(ChunkPos.asLong(cx, cz));
+                    for (int i = 0; i < secs.length; i++)
+                        if (!secs[i].hasOnlyAir() && (known != null ? known.may(secs, i) : mayHave(secs[i]))) sections.add(new long[]{cx, i, cz});
                 }
             }
             sections.sort(Comparator.comparingDouble(s -> Math.hypot((s[0] << 4) + 8 - cam.x, (s[2] << 4) + 8 - cam.z)));

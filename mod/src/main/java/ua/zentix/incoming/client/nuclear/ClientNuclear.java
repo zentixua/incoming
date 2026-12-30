@@ -26,7 +26,6 @@ import ua.zentix.incoming.util.StrikeClock;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -75,6 +74,8 @@ public final class ClientNuclear {
         /** Detonation age shown on this client ({@link AgeClock}). */
         final AgeClock clock;
         final WaveEvents events = new WaveEvents();
+        /** The clock of everything its wind carries, one for all ({@link BlastGust#at}). */
+        final BlastGust.TickClock gusts;
         final long epoch = playbackEpoch;
         private double lastFrameAge = Double.NaN;
         private long lastFrameNanos;
@@ -104,6 +105,7 @@ public final class ClientNuclear {
         private Active(Detonation d, boolean live, long clientNow, @Nullable Active known) {
             this.d = d;
             this.live = live;
+            this.gusts = new BlastGust.TickClock(d.id(), ClientNuclear::ticked, ClientNuclear::ticksOf);
             // Live: the packet is the server's first anchor. Entry or seek: age starts from the level's game time.
             long start = live ? 0 : Math.max(0, clientNow - d.gameTime());
             if (Replay.active()) {
@@ -594,6 +596,7 @@ public final class ClientNuclear {
         playbackEpoch++;
         stopAll();
         APPROACHES.reset();
+        Foretold.reset();
         Map<Integer, Active> old = new HashMap<>(DETONATIONS);
         DETONATIONS.clear();
         WARNINGS.clear();
@@ -649,6 +652,7 @@ public final class ClientNuclear {
         WARNINGS.values().removeIf(w -> WARNED.getOrDefault(w.strikeId(), w.launchTime()) > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();
+        Foretold.reset();
         NukeFlash.reset();
         NukeMoment.reset();
         WaveCrowd.reset();
@@ -673,6 +677,11 @@ public final class ClientNuclear {
         NukeLight.reset();
     }
 
+    /** The world's tags are others now: what blocks are made of is asked anew. Any thread. */
+    public static void tagsUpdated() {
+        TornMatter.forget();
+    }
+
     public static void radiation(S2C.Radiation p) {
         radiation = p;
     }
@@ -688,7 +697,7 @@ public final class ClientNuclear {
             return;
         }
         var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> a.d.arrivalTicks(
-                Vec3.atCenterOf(piece.pos()).distanceTo(a.d.burst())));
+                Math.sqrt(piece.pos().distToCenterSqr(a.d.burst()))));
         if (receipt == null) {
             if (DIAG) {
                 var repeated = new WaveEvents.Receipt(a.clock.confirmed(), a.events.ordinal(p), p, a.age());
@@ -745,11 +754,14 @@ public final class ClientNuclear {
             boolean surface = i % 2 == 0;
             // each round another one: a detonation's own tables are kept
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
+            WaveLayers.fresh(d);
             new BlastWall(d);
             if (i == 0) CondensationRings.warm();
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
             GroundTremble.warm(d);
+            new FireField(d);
+            RuinClatter.warm(d);
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
@@ -762,12 +774,14 @@ public final class ClientNuclear {
         stopAll();
         FlashSounds.leave();
         DETONATIONS.clear();
+        all = List.of();
         ANCHORS.clear();
         WARNINGS.clear();
         WARNED.clear();
         radiation = null;
         CLOCK.reset();
         APPROACHES.reset();
+        Foretold.reset();
         NukeFlash.reset();
         NukeMoment.reset();
         EyeShields.reset();
@@ -893,6 +907,7 @@ public final class ClientNuclear {
         CLOCK.tick(now);
         ClientClock.tick(level, mc.isPaused());
         APPROACHES.tick();
+        Foretold.tick(level, APPROACHES);
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         GroundChanges.tick();
         Sightline.Heights heights = ground(level);
@@ -968,7 +983,19 @@ public final class ClientNuclear {
     }
 
     public static List<Active> detonations() {
-        return DETONATIONS.isEmpty() ? List.of() : Collections.unmodifiableList(new ArrayList<>(DETONATIONS.values()));
+        // one list until they change: it is asked for every mob, several times a tick
+        if (!same(all, DETONATIONS.values())) all = List.copyOf(DETONATIONS.values());
+        return all;
+    }
+
+    /** What {@link #detonations} gave last. */
+    private static List<Active> all = List.of();
+
+    private static boolean same(List<Active> list, java.util.Collection<Active> now) {
+        if (list.size() != now.size()) return false;
+        int i = 0;
+        for (Active a : now) if (list.get(i++) != a) return false;
+        return true;
     }
 
     public static boolean isEmpty() {

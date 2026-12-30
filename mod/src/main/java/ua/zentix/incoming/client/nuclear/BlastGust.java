@@ -54,7 +54,7 @@ public final class BlastGust implements Fragments.Wind {
      * clock their wind would freeze for about ten seconds. No detonation means no wind.
      */
     static BlastGust at(ClientNuclear.Active a, Vec3 at) {
-        return of(a.d, at, new TickClock(a.d.id(), ClientNuclear::ticked, ClientNuclear::ticksOf));
+        return of(a.d, at, a.gusts);
     }
 
     /**

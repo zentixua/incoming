@@ -6,7 +6,6 @@ import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.base.api.sound.Spectrum;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -144,19 +143,23 @@ public final class Clatter {
 
     public void tick(double now, double ex, double ey, double ez, Propagation.Weather weather, List<Play> out,
                      @org.jetbrains.annotations.Nullable ArrivalTrace trace) {
-        for (Iterator<Event> it = pending.iterator(); it.hasNext(); ) {
-            Event e = it.next();
+        // what stays moves up: taking thousands out of a list one by one moves all the rest each time
+        int stay = 0, all = pending.size();
+        for (int at = 0; at < all; at++) {
+            Event e = pending.get(at);
             double dx = e.x - ex, dy = e.y - ey, dz = e.z - ez, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // sound travels from the site starting when the front reached it
             double travelTicks = 20 * d / Noise.SOUND;
             if (travelTicks > MAX_TICKS && now - e.startTick > MAX_TICKS) {
-                it.remove();
                 if (trace != null) trace.accept(e, e.startTick + travelTicks, false);
                 continue;
             }
-            if (now < e.startTick + travelTicks) continue;
+            if (now < e.startTick + travelTicks) {
+                if (stay != at) pending.set(stay, e);
+                stay++;
+                continue;
+            }
             if (trace != null) trace.accept(e, e.startTick + travelTicks, true);
-            it.remove();
             Bin b = bins[e.kind * QUADRANTS + quadrant(dx, dz)];
             Propagation.level(e.lw, spectra[e.kind], Propagation.Path.over(d, Math.max(0, e.y - ey + Propagation.EAR), weather), scratch);
             // window longer than event: spread its energy over the whole window (quiet quarter's first sound plays in its own tick)
@@ -176,6 +179,7 @@ public final class Clatter {
             b.dist += w * d;
             b.events++;
         }
+        pending.subList(stay, all).clear();
         for (int i = 0; i < bins.length; i++) {
             Bin b = bins[i];
             boolean quiet = Double.isNaN(b.since);

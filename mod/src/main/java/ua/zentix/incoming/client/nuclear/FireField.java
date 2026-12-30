@@ -58,6 +58,10 @@ final class FireField {
     final double[] ignite, arrival;
     /** Total post-wave fires. */
     final double total;
+    /** Points of each ring its fire is heard from, x and z in turn, blocks from the burst: {@link #ARC} apart. */
+    final double[][] points;
+    /** Model points per ring: this many blocks apart around the circumference. */
+    private static final double ARC = 64;
 
     FireField(Detonation d) {
         this.d = d;
@@ -83,6 +87,20 @@ final class FireField {
         this.ignite = ig;
         this.arrival = at;
         this.total = after;
+        this.points = new double[rings][];
+        for (int i = 0; i < rings; i++) if (l[i] > 0) points[i] = around(i);
+    }
+
+    private static double[] around(int ring) {
+        double r = radius(ring), offset = ring * 0.618;
+        int n = (int) Math.max(8, Math.min(96, Math.ceil(2 * Math.PI * r / ARC)));
+        double[] at = new double[2 * n];
+        for (int j = 0; j < n; j++) {
+            double ang = 2 * Math.PI * (j + 0.5) / n + offset;
+            at[2 * j] = Math.cos(ang) * r;
+            at[2 * j + 1] = Math.sin(ang) * r;
+        }
+        return at;
     }
 
     /**

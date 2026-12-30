@@ -115,9 +115,12 @@ public final class Fx {
     public static float density(Vec3 at) {
         Minecraft mc = Minecraft.getInstance();
         float k = mc.options.particles().get() == ParticleStatus.ALL ? 1 : mc.options.particles().get() == ParticleStatus.DECREASED ? 0.6f : 0.3f;
-        double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
-        if (d > 160) k *= (float) Math.max(0.35, 160 / d);
-        return k;
+        return k * away(mc.gameRenderer.getMainCamera().getPosition().distanceTo(at));
+    }
+
+    /** The part of {@link #density} that is the distance's. */
+    public static float away(double d) {
+        return d > 160 ? (float) Math.max(0.35, 160 / d) : 1;
     }
 
     /** Particle count to spawn from {@code n} at a point (at least one if n > 0). */

@@ -649,6 +649,18 @@ public final class ScarQueue {
         return j != null && !j.waitsNeighbours;
     }
 
+    /** Ticks before its wave and behind it that a chunk is not written down for ({@link #savedWithRuins}): with a wave behind time about as long as vanilla itself leaves a chunk between two savings (10 s). */
+    static final int UNSAVED_BEFORE = 160, UNSAVED_AFTER = 40;
+
+    /**
+     * Its ruins come within seconds, so it is written down once, with them. No longer: until then what a player has built there is not on the disk either. A world
+     * killed meanwhile has the chunk as it was before the burst and without its mark ({@code CHUNK_SCAR}): burnt and ruined as it loads, if the world still knows of the burst.
+     */
+    public boolean savedWithRuins(long chunk, long now) {
+        Job j = jobs.get(chunk);
+        return j != null && !j.waitsNeighbours && now >= j.wave - UNSAVED_BEFORE && now <= j.wave + UNSAVED_AFTER;
+    }
+
     /** For {@link NukeDiag}: current queued chunk job state (null no job). */
     @Nullable
     public String diagState(long chunk, long now) {

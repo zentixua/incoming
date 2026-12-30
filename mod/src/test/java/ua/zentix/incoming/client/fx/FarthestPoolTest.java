@@ -91,7 +91,9 @@ class FarthestPoolTest {
                 int born = rnd.nextInt(3 * cap);
                 for (int k = 0; k < born; k++) {
                     double d = 1e4 * rnd.nextDouble();
+                    boolean asked = pool.takes(d, cap, tick, q -> q.d);
                     boolean a = reference(ref, d, cap), b = pool.admit(d, cap, tick, q -> q.d);
+                    assertEquals(b, asked, "asked beforehand the answer is the same, and nobody leaves for it");
                     assertEquals(a, b, "tick " + tick + ": decision on a new one " + d);
                     if (a) {
                         Piece r = new Piece(id, d), m = new Piece(id, d);

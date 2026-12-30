@@ -37,7 +37,8 @@ public final class OpenBoxGameTests {
         for (BlockPos p : BlockPos.betweenClosed(base.offset(-6, -2, -7), base.offset(22, -2, 7))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
         for (int i = 0; i < blocks.length; i++) level.setBlock(base.offset(2 * i, 0, 0), blocks[i], 2);
         Random r = new Random(5);
-        int clear = 0, open = 0;
+        int clear = 0, open = 0, changed = 0, worked = 0;
+        OpenBox.Step allowed = new OpenBox.Step();
         for (int k = 0; k < 40_000; k++) {
             double half = r.nextBoolean() ? 0.1 : 0.05 + 0.5 * r.nextDouble(), height = r.nextBoolean() ? 0.2 : 2 * half;
             Vec3 c = Vec3.atLowerCornerOf(base).add(-4 + 24 * r.nextDouble(), -1 + 7 * r.nextDouble(), -5 + 10 * r.nextDouble());
@@ -50,9 +51,18 @@ public final class OpenBoxGameTests {
                 h.assertTrue(swept.equals(step), "clear, but the sweep changes " + step + " to " + swept + " for " + box);
             }
             if (swept.equals(step)) open++;
+            else changed++;
+            if (OpenBox.step(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, step.x, step.y, step.z, allowed)) {
+                if (!swept.equals(step)) worked++;
+                h.assertTrue(Math.abs(allowed.x - swept.x) < 2e-7 && Math.abs(allowed.y - swept.y) < 2e-7 && Math.abs(allowed.z - swept.z) < 2e-7,
+                        "the step " + step + " is " + allowed.x + ", " + allowed.y + ", " + allowed.z + ", the sweep allows " + swept + " for " + box);
+            } else h.assertTrue(!said, "clear, and yet no answer to the step");
         }
         // what is left stands in the corner of the swept box and out of the way of the step itself
         Incoming.LOG.info("Open box: {} of {} unchanged steps answered", clear, open);
+        // half of the blocks here are full ones: the floor and the stone
+        Incoming.LOG.info("Open box: {} of {} changed steps worked out", worked, changed);
+        h.assertTrue(worked > changed * .5, "worked out " + worked + " of " + changed + " changed steps");
         h.assertTrue(clear > open * .85, "shortcut answered " + clear + " of " + open + " unchanged steps");
         for (BlockPos p : BlockPos.betweenClosed(base.offset(-6, -2, -7), base.offset(22, 0, 7))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
         Vec3 sky = Vec3.atLowerCornerOf(base).add(0, 20, 0);

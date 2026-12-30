@@ -73,7 +73,7 @@ final class TremorSounds {
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
         double strong = 0, shaking = 0, panes = 0, low = 1, body = 1, covered = 0, shown = 0, open = -1;
         boolean mine = false, any = false;
-        AGES.keySet().removeIf(id -> ClientNuclear.detonations().stream().noneMatch(a -> a.d.id() == id));
+        if (!AGES.isEmpty()) AGES.keySet().removeIf(id -> !ClientNuclear.knows(id));
         boolean own = mc.player != null && mc.player.getEyePosition().distanceTo(ear) < OWN;
         double touch = own ? TremorLaw.touch(height(level, mc.player.position())) : 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
@@ -166,7 +166,7 @@ final class TremorSounds {
     /** So many are enough to have the nearest among them, near enough. */
     private static final int MANY = 300;
     /** What was found, and what the search now going on has found: the old stands until the new is whole. */
-    private static List<Vec3> homes = new ArrayList<>(), found = new ArrayList<>();
+    private static List<BlockPos> homes = new ArrayList<>(), found = new ArrayList<>();
     @Nullable private static Vec3 from;
     private static int scanned;
 
@@ -182,10 +182,21 @@ final class TremorSounds {
         int wide = 2 * ACROSS + 1;
         if (may && from != null && scanned < CELLS) {
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+            int x0 = Mth.floor(from.x) - ACROSS, y0 = Mth.floor(from.y) - UP, z0 = Mth.floor(from.z) - ACROSS;
+            // a row of cells is of two or three chunks and mostly of one block, and what is loose is a question to five tags
+            LevelChunk c = null;
+            int cx = Integer.MIN_VALUE, cz = Integer.MIN_VALUE;
+            BlockState last = null;
             for (int i = 0; i < SCAN && scanned < CELLS; i++, scanned++) {
-                m.set(Mth.floor(from.x) - ACROSS + scanned % wide, Mth.floor(from.y) - UP + scanned / (wide * wide), Mth.floor(from.z) - ACROSS + scanned / wide % wide);
-                LevelChunk c = level.getChunkSource().getChunkNow(m.getX() >> 4, m.getZ() >> 4);
-                if (c != null && found.size() < MANY && loose(c.getBlockState(m))) found.add(Vec3.atCenterOf(m));
+                m.set(x0 + scanned % wide, y0 + scanned / (wide * wide), z0 + scanned / wide % wide);
+                if (m.getX() >> 4 != cx || m.getZ() >> 4 != cz) c = level.getChunkSource().getChunkNow(cx = m.getX() >> 4, cz = m.getZ() >> 4);
+                if (c == null || found.size() >= MANY) continue;
+                BlockState s = c.getBlockState(m);
+                if (s == last) continue;
+                if (loose(s)) {
+                    found.add(m.immutable());
+                    last = null;
+                } else last = s;
             }
             if (scanned >= CELLS) homes = found;
         }
@@ -196,8 +207,8 @@ final class TremorSounds {
         }
         // a window that is gone rattles no more
         homes.removeIf(p -> {
-            LevelChunk c = level.getChunkSource().getChunkNow(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4);
-            return c == null || !loose(c.getBlockState(BlockPos.containing(p)));
+            LevelChunk c = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
+            return c == null || !loose(c.getBlockState(p));
         });
         // the nearest, and the nearest of those on another side
         Vec3 near = nearest(ear, null), other = near == null ? null : nearest(ear, near);
@@ -215,12 +226,17 @@ final class TremorSounds {
 
     @Nullable
     private static Vec3 nearest(Vec3 ear, @Nullable Vec3 but) {
-        Vec3 best = null, side = but == null ? null : but.subtract(ear).normalize();
-        for (Vec3 p : homes) {
-            if (side != null && p.subtract(ear).normalize().dot(side) > .5) continue;
-            if (best == null || p.distanceToSqr(ear) < best.distanceToSqr(ear)) best = p;
+        BlockPos best = null;
+        Vec3 side = but == null ? null : but.subtract(ear).normalize();
+        double least = Double.POSITIVE_INFINITY;
+        for (int i = 0, n = homes.size(); i < n; i++) {
+            BlockPos p = homes.get(i);
+            double x = p.getX() + .5 - ear.x, y = p.getY() + .5 - ear.y, z = p.getZ() + .5 - ear.z, far = x * x + y * y + z * z;
+            if (far >= least || side != null && x * side.x + y * side.y + z * side.z > .5 * Math.sqrt(far)) continue;
+            least = far;
+            best = p;
         }
-        return best;
+        return best == null ? null : Vec3.atCenterOf(best);
     }
 
     // ---------------------------------------------------------------- the ceiling of a mine

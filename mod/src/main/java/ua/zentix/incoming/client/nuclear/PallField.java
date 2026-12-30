@@ -121,7 +121,7 @@ public final class PallField {
     /** Ground fire-zone radius, blocks (0 — no fires). */
     private final double fireReach;
     /** Dust layer per node ({@link DustModel}). */
-    private final DustModel.Column[] columns = new DustModel.Column[BINS];
+    private final DustModel.Column[] columns;
     /**
      * Per node: front arrival (ticks), destruction 0..1 (paper), eventual dust top (blocks; haze beneath it),
      * fire-zone share 0..1, water-spray stripping 0..1 and stripping height (blocks).
@@ -132,7 +132,7 @@ public final class PallField {
      * Per node: dust over hard ground relative to soil ({@link DustModel.Surface#PAVED} against the reference; same bins, so the ratio
      * holds at every age): the pall over rock, roofs and snow holds only debris dust.
      */
-    private final double[] paved = new double[BINS];
+    private final double[] paved;
     /**
      * Water beneath ground zero 0..1 ({@code NukeWater.under}: chunk, map tile or sea-level guess), and how much of a
      * "water burst" it is ({@link WaterModel#wetBurst} × that fraction), written by client tick ({@link #water}); land until resolved.
@@ -155,14 +155,15 @@ public final class PallField {
 
     public PallField(Detonation d) {
         this.d = d;
-        double hob = Math.max(0, d.hobMetres()), y = d.yieldKt();
-        DustModel.Surface surface = DustModel.Surface.REFERENCE;
-        double dustM = DustModel.reach(hob, y, d.surface(), d.visibility(), surface, GONE_DEPTH);
+        double hob = Math.max(0, d.hobMetres());
+        WaveLayers made = WaveLayers.of(d);
         // server does not ignite (Detonation.fires) — no fire zone: no haze above it, fire glow or storm
         this.smoke = parcels(d);
         double ignite = smoke.fireRadiusM();
         this.fireReach = d.blocks(ignite);
-        this.reach = Math.max(1, d.blocks(Math.max(dustM, ignite)) * 1.02);
+        this.reach = made.pallReach;
+        this.columns = made.columns;
+        this.paved = made.hard;
         double last = 0;
         for (int i = 0; i < BINS; i++) {
             double rm = d.metres(radius(i)), slant = Math.hypot(rm, hob);
@@ -171,13 +172,9 @@ public final class PallField {
             destroyed[i] = DustModel.destroyed(BlastModel.psi(d.groundOverpressureKpa(radius(i))));
             spray[i] = WaterModel.spray(wind);
             sprayFrom[i] = Math.max(1, d.blocks(WaterModel.sprayHeight(wind)));
-            DustModel.Place at = new DustModel.Place(rm, hob, y, d.surface(), d.visibility());
-            columns[i] = at.column(surface);
-            double soil = columns[i].mass();
-            paved[i] = soil > 0 ? Math.min(1, at.mass(DustModel.Surface.PAVED) / soil) : 1;
             ceiling[i] = Math.max(MIN_TOP_BLOCKS, d.blocks(columns[i].ceiling()));
             fire[i] = ignite <= 0 ? 0 : 1 - smooth(ignite * 0.85, ignite * 1.05, rm);
-            last = Math.max(last, arrival[i] + 20 * d.scale() * settledBy(columns[i]));
+            last = Math.max(last, arrival[i] + 20 * d.scale() * made.settled[i]);
         }
         this.dustEnd = last;
     }
@@ -200,7 +197,7 @@ public final class PallField {
      * Model seconds after the front until the layer is thinner than {@link #GONE_DEPTH} (optical depth only decreases after wave phase), to the
      * nearest second: the frame thread builds pall at detonation.
      */
-    private static double settledBy(DustModel.Column c) {
+    static double settledBy(DustModel.Column c) {
         double positive = c.positive();
         if (c.depth(positive) < GONE_DEPTH) return positive;
         double lo = positive, hi = 6 * 3600;
@@ -255,6 +252,10 @@ public final class PallField {
 
     /** Node i radius, blocks (node centers from 0 to {@link #reach}). */
     double radius(int i) {
+        return radius(i, reach);
+    }
+
+    static double radius(int i, double reach) {
         return (i + 0.5) / BINS * reach;
     }
 

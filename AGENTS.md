@@ -223,7 +223,7 @@ Each names its files in `paths:`; open the one that covers what you edit.
   `gametest.md`, `unit-tests.md`, `trailer.md`, `libraries.md`.
 - Strikes: `strike.md`, `entity.md` (flight), `warhead.md`, `defense.md`, `launcher.md`, `sides.md`, `claims.md`, `progress.md`, `settings.md`, `work.md`
   (tick budget).
-- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
+- Nuclear: `nuclear.md` (server), `nuclear-client.md`, `nuclear-ahead.md` (the tick after a flash), `nuclear-world.md` (ruins, zone behind the wave), `nuclear-flash.md`, `nuclear-shadows.md`, `nuclear-settle.md`, `ground-tremor.md`, `ruins-ahead.md`, `wave-falls.md`, `fallout.md`,
   `grid.md` (blackout).
 - What breaks and burns: `blast.md`, `destruction.md`, `fire.md`.
 - World and neighbours: `server-chunks.md`, `sable.md`, `dh.md`, `voxy.md`, `replay.md`.

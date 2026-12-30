@@ -60,7 +60,7 @@ public final class BlastWall {
     /** No head when its extinction is below this, 1/m (visibility 4 km). */
     static final double GONE = 1e-3;
     /** Layer-table nodes by distance. */
-    private static final int NODES = 256;
+    private static final int NODES = WaveLayers.NODES;
     /** Wall slot parameters ({@link #slot}): the head. */
     public static final int SLOT = 16;
 
@@ -74,13 +74,13 @@ public final class BlastWall {
      * positive phase ends — game front arrival plus local phase ({@link DustModel.Column#positive}), in
      * model seconds (nondecreasing with distance).
      */
-    private final double[] lifted = new double[NODES], phaseEnd = new double[NODES];
+    private final double[] lifted, phaseEnd = new double[NODES];
     /**
      * Per node: optical depth of all lofted material over hard ground ({@link DustModel.Surface#PAVED}: rock, roofs, roads, snow),
      * and the share of dust rising at once behind the front ({@link DustModel.Place#prompt}; the rest develops over
      * {@link DustModel#SALTATION_S}).
      */
-    private final double[] paved = new double[NODES], prompt = new double[NODES];
+    private final double[] paved, prompt;
     /** Positive phase at the table end, model s: beyond the table, wedge end follows front travel over this phase. */
     private final double lastPositive;
     /** Head-billow noise tile, m ({@link #TILE}). */
@@ -90,21 +90,17 @@ public final class BlastWall {
         this.d = d;
         hob = Math.max(0, d.hobMetres());
         ys = Math.cbrt(d.yieldKt() / 15);
-        tableM = Math.max(1, HobBlast.rangeFor(0.2, hob, d.yieldKt()));
-        double positive = 0, first = 0;
+        WaveLayers made = WaveLayers.of(d);
+        tableM = made.wallM;
+        lifted = made.lifted;
+        paved = made.paved;
+        prompt = made.prompt;
         for (int i = 0; i < NODES; i++) {
-            double g = tableM * i / (NODES - 1);
-            DustModel.Place at = new DustModel.Place(g, hob, d.yieldKt(), d.surface(), d.visibility());
-            lifted[i] = at.lifted(DustModel.Surface.REFERENCE);
-            paved[i] = at.lifted(DustModel.Surface.PAVED);
-            prompt[i] = at.prompt(DustModel.Surface.REFERENCE);
-            positive = at.positive();
-            first = Math.max(first, at.first());
-            phaseEnd[i] = arrival(g) + positive;
+            phaseEnd[i] = arrival(tableM * i / (NODES - 1)) + made.positive[i];
             if (i > 0) phaseEnd[i] = Math.max(phaseEnd[i], phaseEnd[i - 1]);
         }
-        lastPositive = positive;
-        tileM = TILE * first;
+        lastPositive = made.positive[NODES - 1];
+        tileM = TILE * made.first;
     }
 
     /** Layer table at {@code groundM} m from ground zero (linear between nodes; no dust beyond the table). */
