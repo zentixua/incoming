@@ -226,6 +226,8 @@ public final class MatterEngine {
 
     /** Compiles the next program an engine needs; false: all are there. */
     static boolean prepare() {
+        // a driver may need longer for each of these than for all the others: those fit beside them
+        if (prepared == 0) { MatterGl.program("adv_m", SLOW); MatterGl.program("adv_m", SOLID, SLOW); MatterGl.program("adv_m"); MatterGl.program("adv_m", SOLID); }
         if (prepared < PROGRAMS.length) MatterGl.program(PROGRAMS[prepared]);
         else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
         else if (prepared == PROGRAMS.length + AMONG.length) MatterGl.program("adv_m", SLOW);

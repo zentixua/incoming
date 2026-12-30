@@ -16,7 +16,6 @@
     "client.BlockChangedMixin",
     "client.ChunkMarksMixin",
     "client.ClientTimerMixin",
-    "client.ClosingMixin",
     "client.EyeShieldPoseMixin",
     "client.FlashRebuildMixin",
     "client.FlashSectionMixin",

@@ -39,40 +39,34 @@ final class MatterDraw {
 
     private final Handing handing = new Handing();
 
-    /** Client tick, and a frame of an event that is there before them: hears whether they are made, or makes them here where no other thread can. */
+    /** Client tick, and a frame of an event that is there before them: goes on with what the loading left undone. */
     void prepare() {
         if (failed || !GL.getCapabilities().OpenGL43) return;
-        MatterWarm.begin(); if (ready) return;
-        if (maker != null) {
-            long frame = net.minecraft.client.Minecraft.getInstance().getFrameTimeNs(); if (frame > MatterGl.HELD && frame != stood) Matter.LOG.info("[matter] a frame of {} ms while the programs are made", frame / 1_000_000);
-            stood = frame; if (!maker.over()) return;
-            take();
-        } else if (MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
+        if (refused != null) { off(String.valueOf(refused.getMessage()), Surroundings.Failure.BROKEN, refused); return; }
+        MatterWarm.begin(); if (!ready && MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
     }
 
-    /** The game loads: another thread begins with them. A driver may hold who calls it for seconds, whatever it says of threads of its own: 21 of 29 s on NVIDIA's. */
-    void load() {
-        if (ready || failed || maker != null || !GL.getCapabilities().OpenGL43) return;
-        maker = Maker.begin(this::hand);
+    /** What was refused while the game loaded: the player is told in the first tick, for no language is there yet. */
+    private @Nullable Throwable refused;
+    private java.util.concurrent.@Nullable CompletableFuture<Void> loaded;
+    /** When the loading began to wait for them, ns; 0: it does not. */
+    private long awaited;
+    /** Between two turns while the game loads, ms: its bar and its window go on; how long it waits for them at most, ns. */
+    private static final long PAUSE = 20, MOST = 60_000_000_000L;
+
+    /** Begins with them while the game loads. A driver may hold the thread for seconds in a call, whatever it says of threads of its own, and a second context with it (NVIDIA): only behind the loading bar nobody sees that. */
+    void load() { if (loaded == null) { loaded = new java.util.concurrent.CompletableFuture<>(); go(); } }
+
+    /** Done once all are there, or {@link #MOST} from now. */
+    java.util.concurrent.CompletableFuture<Void> loaded() { load(); if (awaited == 0) awaited = System.nanoTime(); return loaded; }
+
+    private void go() {
+        if (!GL.getCapabilities().OpenGL43 || failed || loaded.isDone()) { loaded.complete(null); return; }
+        try { ready = ready || hand(); } catch (RuntimeException | OutOfMemoryError x) { refused = x; }
+        boolean late = !ready && refused == null && awaited != 0 && System.nanoTime() - awaited > MOST; if (late) Matter.LOG.warn("[matter] the programs are not all there after a minute: the game goes on, the rest is made in its ticks");
+        if (ready || refused != null || late) { loaded.complete(null); return; }
+        java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::go);
     }
-    private @Nullable Maker maker;
-    /** The last long frame told of, ns. */
-    private long stood;
-
-    /** What the other thread has come to; what it left undone goes on in the client's ticks. */
-    private void take() {
-        Maker was = maker; maker = null; was.close(); ready = was.done();
-        if (was.refused() != null) off(String.valueOf(was.refused().getMessage()), Surroundings.Failure.BROKEN, was.refused());
-    }
-
-    /** Waits for the other thread. */
-    void made() { maker.await(); take(); }
-
-    /** The game closes: no other thread may be in the driver as its window goes. */
-    void quit() { if (maker != null) { maker.close(); maker = null; } }
-
-    /** Another thread makes the programs: until it is over they are its alone. */
-    boolean making() { return maker != null; }
 
     /** Gives the driver more of the programs, as many at once as {@link Handing} lets; true: all are there. */
     private boolean hand() {
@@ -82,7 +76,7 @@ final class MatterDraw {
             // it is waited for: nothing may stand before it at the driver's
             if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return false; }
             boolean all = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
-            if (all) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of {}", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6), Thread.currentThread().getName());
+            if (all) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of {}", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6), "the game's thread");
             return all;
         } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
     }
@@ -213,7 +207,7 @@ final class MatterDraw {
     /** The matter is off: one line in the log and one for the player, and nothing of it stays on the card but, where it may come back, its programs. */
     private void off(String why, Surroundings.Failure kind, @Nullable Throwable x) {
         boolean back = kind == Surroundings.Failure.RESTS; if (!back) rest = null;
-        failed = true; quit(); matter.reset(); if (!back) MatterGl.freeAll();
+        failed = true; matter.reset(); if (!back) MatterGl.freeAll();
         if (x == null) Matter.LOG.warn("[matter] off {}: {}", back ? "until the card is calm" : "for this session", why); else Matter.LOG.error("[matter] off for this session: {}", why, x);
         matter.around.off(kind);
     }

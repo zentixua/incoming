@@ -67,6 +67,22 @@ public final class MatterGame {
     private static final OurSurroundings OURS = new OurSurroundings();
     public static final Matter MATTER = new Matter(OURS);
 
+    /** The last of the game's loading: the smoke's programs, behind its bar. A driver that meets them anew, after an installation, an update of the mod or its own, needs seconds, which would else stop the picture in the world. */
+    public static java.util.concurrent.CompletableFuture<Void> loaded(net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier barrier, net.minecraft.server.packs.resources.ResourceManager resources,
+            net.minecraft.util.profiling.ProfilerFiller prepares, net.minecraft.util.profiling.ProfilerFiller applies, java.util.concurrent.Executor background, java.util.concurrent.Executor game) {
+        return barrier.wait(net.minecraft.util.Unit.INSTANCE).thenComposeAsync(u -> {
+            var all = MATTER.loaded();
+            // a driver that knows them needs a second or less, and there is nothing to tell
+            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS, game).execute(() -> {
+                if (all.isDone()) return;
+                ua.zentix.incoming.Incoming.LOG.info("The game's loading waits for the smoke's programs, once after an update");
+                // the loading screen's font has Latin letters only
+                var bar = net.neoforged.fml.loading.progress.StartupNotificationManager.addProgressBar("Incoming: preparing smoke for this graphics card, once after an update", 0); all.thenRun(bar::complete);
+            });
+            return all;
+        }, game);
+    }
+
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);

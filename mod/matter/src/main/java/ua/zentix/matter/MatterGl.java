@@ -140,7 +140,7 @@ final class MatterGl {
         }
 
         /** After this, ns, it is waited for: a driver may never say that it has done. */
-        private static final long ENOUGH = 60_000_000_000L;
+        private static final long ENOUGH = 180_000_000_000L;
 
         /** Whether the driver has done with it; asks without waiting. */
         private boolean there() {
@@ -179,8 +179,12 @@ final class MatterGl {
         return apart;
     }
 
-    /** Programs the driver is still at. */
-    static int coming() { int n = 0; for (Program p : KEPT.values()) if (!p.there()) n++; return n; }
+    /** Programs the driver is still at, as far as is known: once a call has held the thread the others are asked another time. */
+    static int coming() {
+        int n = 0; long from = System.nanoTime();
+        for (Program p : KEPT.values()) if (p.shader != 0 && (System.nanoTime() - from > Handing.TURN || !p.there())) n++;
+        return n;
+    }
 
     /** For the log. */
     static String compiled() { return String.format(java.util.Locale.ROOT, "%d programs %s, the longest %.1f s (%s)", KEPT.size() + DRAWERS.size(), apart() ? "by the driver's own threads" : "one at a time", took / 1e9, slowest); }

@@ -21,7 +21,6 @@ class MatterWaitsTest {
     private static final Map<String, Integer> KNOWN = Map.of(
             "MatterStream", 8,      // the mapped memory itself: fences asked with no time to wait, but for checks
             "MatterCost", 5,        // stamps, taken once the driver says they are there; whether they are, for the log of calls
-            "Maker", 1,             // a thread and a context of its own
             "Load", 1,              // a frame of many steps, which nobody sees or which shows none of them: no longer than its own bound
             "Costs", 3,             // stamps of the works of a step, taken once the driver says they are there
             "MatterGl", 2,          // a new texture without glClearTexImage; the lab's watch
