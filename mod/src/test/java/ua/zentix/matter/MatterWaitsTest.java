@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class MatterWaitsTest {
     private static final Path ENGINE = Path.of("matter/src/main/java/ua/zentix/matter"), CODE = Path.of("src/main/java/ua/zentix/incoming/client"),
             SCENE = Path.of("effects/src/scene/java/ua/zentix");
-    private static final Pattern WAITS = Pattern.compile("\\bgl(GetBufferSubData|BufferSubData|TexSubImage[23]D|TexImage[23]D|GetTexImage|GetTextureImage|ReadPixels|Finish|MapBuffer|MapBufferRange|UnmapBuffer|ClientWaitSync|GetQueryObject\\w*)\\(");
+    private static final Pattern WAITS = Pattern.compile("\\bgl(GetBufferSubData|BufferSubData|TexSubImage[23]D|TexImage[23]D|GetTexImage|GetTextureImage|ReadPixels|Finish|MapBuffer|MapBufferRange|UnmapBuffer|ClientWaitSync|GetQueryObject\\w*|Generate(Texture)?Mipmap)\\(");       // the levels of a volume some drivers make on the processor: 300 ms a frame
 
     /** Where such calls are and why they do not wait, or never run in the game. */
     private static final Map<String, Integer> KNOWN = Map.of(

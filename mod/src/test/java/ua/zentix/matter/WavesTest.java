@@ -90,4 +90,55 @@ class WavesTest {
         assertTrue(MatterEngine.finest(28, 5, true) < .5, "at the eye");
         assertEquals(MatterEngine.finest(1, 0, false), MatterEngine.finest(0, 0, false), "a veil without depth");
     }
+
+    /** The grains by the eye wake as the front comes near it and not before, nor for one that ends short of it; else they would cost their memory and passes for every far burst. */
+    @Test
+    void theGrainsWakeWhenTheFrontIsNear() {
+        double[] warm = {1, 1, 0}, top = {25, 25, 25};
+        Front law = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, new double[]{0, 0, 0}, top, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        double comes = law.passes(1900); assertEquals(6, comes, 1e-6);
+        assertEquals(0, Waves.crest(law, comes - 3, 1900, 350)); assertEquals(0, Waves.crest(law, comes + 3, 1900, 350)); assertEquals(0, Waves.crest(law, 17, 5000, 350), "it never comes there");
+        assertEquals(25, Waves.crest(law, comes, 1900, 350), 1e-9); assertEquals(25, Waves.crest(law, comes - 1, 1900, 350), 1e-9, "from some way off on");
+    }
+
+    /** The whole lattice of grains is walked while the ring is in it and in no other step; a moment missed at either end would leave a strip of ground without grains. */
+    @Test
+    void theRingIsLookedForWhileItIsThere() {
+        double[] warm = {1, 1, 0}, top = {25, 25, 25};
+        Front law = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, new double[]{1, 1, 1}, top, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        // it comes to 1550 m at 4.25 s and to 2350 m at 8.25 s
+        assertFalse(Waves.over(law, 4.1, 4.2, 1950, 400)); assertTrue(Waves.over(law, 4.2, 4.3, 1950, 400)); assertTrue(Waves.over(law, 6, 6.05, 1950, 400));
+        assertTrue(Waves.over(law, 8.4, 8.45, 1950, 400), "the ring's own breadth"); assertFalse(Waves.over(law, 8.7, 8.8, 1950, 400)); assertFalse(Waves.over(law, 16, 17, 6000, 400), "it ends before");
+        assertTrue(Waves.over(law, 0, .05, 50, 400), "over the burst itself");
+    }
+
+    /** The dust an earlier front has left lies ahead of a later one: cleared as the later one's own, the land stood bare for half a second between two bursts. */
+    @Test
+    void aFrontThatHasGoneByLeavesItsDustToTheNext() {
+        double[] one = {1, 1, 1};
+        Front law = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, one, one, List.of(), new double[0][], new double[0][], new double[0][], one, 60);
+        double gone = law.passes(1950); assertTrue(Waves.trod(law, 1950, gone + .1)); assertFalse(Waves.trod(law, 1950, gone - .1), "still on its way: ahead of it the land is clear"); assertFalse(Waves.trod(law, 5000, 30), "it never came so far");
+    }
+
+    /** Round the eye a front's dust ends over its crest, by the highest ground there: by the ground under an eye in a valley the dust on the hills was cut off. */
+    @Test
+    void theDustEndsOverTheHighestGroundRoundTheEye() {
+        MatterBlocks hill = new MatterBlocks() {
+            @Override public float height(float x, float z) { return Math.hypot(x - 300, z) < 60 ? 140 : 70; }
+            @Override public Dust kind(float x, float z) { return Dust.EARTH; }
+            @Override public boolean full(int x, int y, int z) { return false; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer out) { return true; }
+        };
+        float[] there = MatterEngine.ceiling(hill, 0, 0, 25), flat = MatterEngine.ceiling(hill, -4000, 0, 25);
+        assertEquals(165, there[0], 1e-3); assertEquals(95, flat[0], 1e-3); assertTrue(there[1] > there[0] && flat[1] < 70 + 1.5 * 25);
+    }
+
+    /** One front has the drawn roll: the one about to reach the eye keeps it when another burst goes off, or its dark face would turn into a pale band in a frame. */
+    @Test
+    void theFrontAboutToComeKeepsTheRollWhenAnotherIsBorn() {
+        double[] nothing = {0, 0, 0}, warm = {1, 1, 0};
+        Front law = new Front(new double[]{100, 1000, 4000}, new double[]{0, 2, 17}, new double[]{.5, .5, .5}, nothing, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertTrue(Waves.away(law, 1900, 4.3) < Waves.away(law, 2250, .1)); assertTrue(Waves.away(law, 1900, 12) > Waves.away(law, 2250, 7), "gone by long ago");
+    }
 }
