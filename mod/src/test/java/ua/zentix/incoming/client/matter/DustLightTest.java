@@ -64,7 +64,9 @@ class DustLightTest {
         double through = Math.exp(-.42 * thick * (Math.min(body, wide) + clear * wide)), sky = Math.exp(-.42 * thick * wide / 2);
         double shaded = (key * through + round * sky) / (key + round), shown = Math.pow(shaded, 1 / 2.2);
         assertTrue(shown < .75, "its far side is " + shown + " as bright on the screen as the near one");
-        assertTrue(light.contains("lit = max(open_.x, max(open_.y, open_.z)) * gives; if (lit > BALLLIT)"), "held back by the light it stands in, not by what comes through");
+        assertTrue(light.contains("lit = (max(beyond.x, max(beyond.y, beyond.z)) + shut_) * gives; if (lit > BALLLIT)"), "held back by the light it stands in, not by what comes through");
+        assertTrue(light.contains("mix(NARROW, 1., much) * depth(own, e / max(r, 1e-3), L, 4, much > 0. ? TOP + 1 : 2, min(mix(NEARBY, BODY, much),"), "its own body's shade");
+        assertTrue(light.contains("float smoke = 0.; if (DARK == 1 && near_.w > 1e-6)") && light.contains("much = smoke * off,"), "dust and empty places keep their law, and so does the burst's own cloud");
     }
 
     private static double number(String shader, String name) {

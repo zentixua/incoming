@@ -20,7 +20,7 @@ each spread by a Gaussian to all sides (`far/SmokeTubes`, `FxQuads.tube`, `inclu
 - **Light and colour are the engine's picture law** (`march.csh`: phases, sky, ground, air, shown curve), at four places along the ray that hold equal shares
   of the matter; `TubePass.light` copies the engine's numbers. A change of that law is made here too, or the joint with the engine's smoke shows.
 - **Fire's light** is taken at each pixel, at the place its smoke is seen (`balls`, `fx_balls.glsl`): one value for a whole piece lit pieces by the flame alone,
-  as orange clots in a Grad's raid.
+  as orange clots in a Grad's raid. A trail over 16-48 m wide has a side lit by it and a shaded one (`tubeLit`); its shade comes off the light already held to the ball's own (`ballAt`): off the light before that, a nuclear ball left it one even orange patch.
 - **The four places stand for equal shares of what is seen,** not of the smoke: by smoke the first lay deep in a dense column, which came out dark with a bright rim.
 - **Lumps grow with age and body** (`lumps`, `fx.fsh`): smoke leaves the flame smooth, and a trail one sees through has fewer, wider and softer ones than a dense one.
 - **Clumps move matter, never add it.** Three lengths of a baked noise (`TubeNoise`), the largest as wide as the trail, at the matter's place of birth in the world;
