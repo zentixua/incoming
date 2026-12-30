@@ -394,7 +394,7 @@ public final class NuclearGameTests {
     public static void chunksAgreeOnTheGroundUnderAFloatingPad(GameTestHelper h) {
         var site = new GameTestInfo(h.testInfo.getTestFunction(), Rotation.NONE, h.getLevel(), RetryOptions.noRetries());
         site.setNorthWestCorner(new BlockPos(-6970444, h.absolutePos(BlockPos.ZERO).getY() + 1, -13478972));
-        site.prepareTestStructure();
+        site.prepareTestStructure().placeStructure();
         floatingTowerFalls(new GameTestHelper(site));
         h.succeed();
     }
