@@ -291,7 +291,7 @@ final class Waves {
     private static final double BLOWS = 3.2;
 
     /** Of the time its wind blows: so much after the front its dust is there all along it, for it comes in tongues and over a while (late, LASTS in thrown.glsl). Drawn before that the roll was cut out of cells that held nothing yet. */
-    private static final double DUSTY = .13;
+    private static final double DUSTY = .17;
 
     /** The youngest front that throws, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, and the ground there on the way to {@code x}, {@code z}; null: none runs. */
     float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
