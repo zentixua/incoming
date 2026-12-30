@@ -21,13 +21,17 @@ public final class Split {
     /** Falls at work on their laws in this moment. */
     private static final AtomicInteger falls = new AtomicInteger();
 
+    /** Helpers asked for and not yet done, of all falls: a crew keeps its own for a whole load, and the game must have some of its threads for the world. */
+    private static volatile AtomicInteger busy = new AtomicInteger();
+
     private Split() {}
 
-    /** @param help threads besides a fall's own; {@code room}: where the falls at work and the helpers of one would be more, each works alone */
+    /** @param help threads besides a fall's own; {@code room}: how many the falls at work and all their helpers may be together */
     public static void with(Executor threads, int help, int room) {
         Split.threads = threads;
         Split.help = help;
         Split.room = room;
+        busy = new AtomicInteger();
     }
 
     public static int help() {
@@ -43,6 +47,32 @@ public final class Split {
         falls.decrementAndGet();
     }
 
+    /** Asks for so many helpers, or as many as there are to spare now; 0: none. */
+    private static int ask(int wanted, Runnable work) {
+        AtomicInteger of = busy;
+        int asked = 0;
+        for (int most = Math.min(wanted, help); asked < most; asked++) {
+            if (falls.get() + of.incrementAndGet() > room) {
+                of.decrementAndGet();
+                break;
+            }
+            try {
+                threads.execute(() -> {
+                    try {
+                        work.run();
+                    } finally {
+                        of.decrementAndGet();
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                // the game is on its way out: alone, then
+                of.decrementAndGet();
+                break;
+            }
+        }
+        return asked;
+    }
+
     /** There are threads to spare: as many as {@link #help} and the falls at work now. */
     public static boolean may() {
         return help > 0 && falls.get() + help <= room;
@@ -55,13 +85,9 @@ public final class Split {
     /** All of {@code n} in parts of {@code size}. An error of one part is thrown when all that had begun have ended. */
     public static void each(int n, int size, Part work) {
         int parts = parts(n, size);
-        if (parts > 1 && may()) {
+        if (parts > 1 && help > 0) {
             Job job = new Job(n, size, parts, work);
-            try {
-                for (int k = Math.min(help, parts - 1); k > 0; k--) threads.execute(job);
-            } catch (RejectedExecutionException e) {
-                // the game is on its way out: alone, then
-            }
+            ask(parts - 1, job);
             job.run();
             job.await();
         } else for (int k = 0; k < parts; k++) work.run(k * size, Math.min(n, (k + 1) * size), k);
@@ -83,12 +109,12 @@ public final class Split {
 
         /** {@code parts}: how many the longest of the things has. */
         public Crew(int parts) {
-            alone = parts < 3 || !may();
-            if (alone) return;
+            boolean none = true;
             try {
-                for (int k = Math.min(help, parts - 1); k > 0; k--) threads.execute(this);
-            } catch (RejectedExecutionException e) {
-                // the game is on its way out: alone, then
+                none = parts < 3 || ask(parts - 1, this) == 0;
+            } finally {
+                alone = none;
+                over = none;
             }
         }
 

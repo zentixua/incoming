@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
@@ -70,6 +72,16 @@ class SplitTest {
             });
             for (int n : at) assertEquals(2000, n);
         }
+        assertThrows(IllegalStateException.class, () -> {
+            try (Split.Crew crew = new Split.Crew(7)) {
+                crew.each(7, (from, to, part) -> {
+                    if (part == 3) throw new IllegalStateException("for a test");
+                });
+            }
+        });
+        // closed, it lets its helpers go
+        threads.shutdown();
+        assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(20), () -> threads.awaitTermination(10, TimeUnit.SECONDS)));
     }
 
     /** An error comes out where the work was asked for, and only when no part of it runs any more. */
@@ -92,23 +104,27 @@ class SplitTest {
         }
     }
 
-    /** With no thread to spare beside the falls that are at work each does its own. */
+    /** Falls at work and all their helpers together are no more than there is room for: the rest of the threads is the game's, for the world. */
     @Test
-    void manyFallsAtOnceWorkAlone() {
-        AtomicInteger asked = new AtomicInteger();
-        Split.with(r -> asked.incrementAndGet(), 2, 3);
+    void helpersOfAllFallsShareOneRoom() {
+        List<Runnable> asked = new ArrayList<>();
+        Split.with(asked::add, 2, 4);
+        Split.enter();
         Split.enter();
         try {
+            // one fall has its crew and does other things in parts beside it
+            Split.Crew crew = new Split.Crew(5);
+            assertEquals(2, asked.size());
             parts();
-            assertEquals(2, asked.get());
-            Split.enter();
-            try {
-                parts();
-                assertEquals(2, asked.get());
-            } finally {
-                Split.leave();
-            }
+            assertEquals(2, asked.size());
+            Split.Crew other = new Split.Crew(5);
+            assertTrue(other.alone);
+            crew.close();
+            asked.forEach(Runnable::run);
+            parts();
+            assertEquals(4, asked.size());
         } finally {
+            Split.leave();
             Split.leave();
         }
     }

@@ -15,10 +15,10 @@ final class Cores {
 
     /** Threads that help a fall with its own laws and physics, for one alone uses a single one of those. */
     static int help(int cores, boolean draws) {
-        return Math.clamp(draws ? cores / 2 - 1 : cores / 2, 0, 7);
+        return cores < 3 ? 0 : Math.clamp(draws ? cores / 2 - 1 : cores / 2, 0, 7);
     }
 
-    /** Falls at work and the helpers of one of them are no more than this, or each works alone: many falls share out the cores by themselves. A few that ask for help in one moment may be over it for a millisecond. */
+    /** Falls at work and their helpers are no more than this together: many falls share out the cores by themselves. Less than the game has workers, so some are always left for the world. */
     static int room(int cores, boolean draws) {
         return cores - (draws ? 2 : 1);
     }

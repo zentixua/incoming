@@ -142,7 +142,7 @@ public final class WorkBudget {
      *
      * @param threads the game's own, which may be busy: whoever asks must be able to do without
      * @param help    how many of them one piece of work may ask for
-     * @param room    where the works under way and the helpers of one of them would be more than this, each does without
+     * @param room    how many threads all such work under way and its helpers may keep busy together, less than there are
      */
     public record Helpers(Executor threads, int help, int room) {}
 
