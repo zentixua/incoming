@@ -32,7 +32,7 @@ uniform vec3 PallFireAt0;
 uniform vec3 PallFireAt1;
 // air haze and the frame's fog: extinction, fog start and end, shape
 uniform vec4 Haze;
-// how much of each ball a point sees (BallShadow): half resolution over the frame, and what the eye itself sees, 4 by 4; x: there is such a picture
+// how much of each ball a point sees (BallShadow): half resolution over the frame, and what the eye itself sees, 8 by 8; x: there is such a picture
 uniform sampler2D Sampler5;
 uniform sampler2D Sampler6;
 uniform vec4 BallShade;

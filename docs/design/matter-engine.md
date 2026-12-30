@@ -102,7 +102,7 @@ height at seconds 20 and 30 are within a few percent (measured in the lab with t
 6. **Leaving:** what falls lies down, the air lays the rest down, and what nobody sees goes into the haze: "The account of matter" below.
 
 ### The account of matter
-Every source of matter comes into one account, by kind, and leaves it by three laws: **born = in the air + settled + dispersed**. Each term is counted on the card where it happens (`account.glsl`, by `adv_m.csh`, `src_m.csh`, `wave.csh`) and stands
+Every source of matter comes into one account, by kind, and leaves it by three laws: **born = in the air + settled + dispersed**. Each term is counted on the card where it happens (`account.glsl`, by `adv_m.csh`, `stray.csh` (over the outer border), `src_m.csh`, `wave.csh`) and stands
 in the `[matter]` line with what the account misses. A term can be split by cause by giving it more words. The laws are in `Leaving` and `leaving.glsl`, one set of numbers, and none asks for a cloud's age or for whose matter it is. What leaves in a time is a
 closed function of that time and of what the cell holds, so two steps take what one of their sum takes (`LeavingTest`).
 So they need not be asked at every step: each axis has them, with the mixing, about every .4 s for all the time since, and the rays from the eye are cast as rarely (`Shifts`), in different steps, as weather models call their slow physics (WRF: radiation every `radt` minutes, cumulus every `cudt`, the flow every few seconds; on the errors of such splitting Gross et al. 2018, Mon. Wea. Rev. 146, 3505). At every step they cost a card half as much again as the way of all
