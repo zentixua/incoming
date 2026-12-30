@@ -600,13 +600,17 @@ public final class Frame {
      */
     public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, int[] more, @Nullable Consumer<String> tells) {
         IntArrayList at = new IntArrayList(more);
-        // leaves held nothing: what stands beside those that went has lost no hold
-        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
-            at.add(x[i]);
-            at.add(y[i]);
-            at.add(z[i]);
-        }
+        gone(at);
         return beside(now, was, kept, rubble, at.toIntArray(), tells);
+    }
+
+    /** Adds the places this look has emptied, x, y, z of each. Leaves held nothing: what stands beside those that went has lost no hold. */
+    public void gone(IntArrayList to) {
+        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
+            to.add(x[i]);
+            to.add(y[i]);
+            to.add(z[i]);
+        }
     }
 
     /** The same beside any places a fall has emptied, {@code x, y, z} each. */

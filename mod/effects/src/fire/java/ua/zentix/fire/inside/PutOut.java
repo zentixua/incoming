@@ -32,6 +32,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Craft;
 import ua.zentix.base.api.Moment;
 import ua.zentix.base.api.WorkBudget;
@@ -199,7 +200,7 @@ public final class PutOut {
             c.setData(LEFT, true);
             return 0;
         }
-        for (BlockPos p : fires) level.removeBlock(p, false);
+        BlockWriter.changing(level, () -> { for (BlockPos p : fires) level.removeBlock(p, false); });
         waiting.remove(at);
         if (c.hasData(LEFT)) c.removeData(LEFT);
         return fires.size();

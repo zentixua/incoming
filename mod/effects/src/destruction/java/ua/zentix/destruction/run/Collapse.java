@@ -619,6 +619,8 @@ public final class Collapse {
                 pz.add(keyZ(k));
             }
             Frame old = frame;
+            // the next look does not see them any more, and the end of the fall asks beside all that went (hangs)
+            if (old != null) old.gone(dropped);
             int n = px.size(), m = old == null ? 0 : old.n;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
             int c = n;

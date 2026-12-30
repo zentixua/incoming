@@ -47,7 +47,9 @@ CLOSED = re.compile(rb"java/net/http/|java/net/(?:\w*Socket|\w*URLConnection|Ine
                     rb"|io/netty/bootstrap/|(?<![A-Za-z])(?:define(?:Hidden)?Class|openStream|openConnection)(?![A-Za-z])")
 # Private members by reflection: only those of other mods that it names; the game's go through an access transformer
 PRIVATE = re.compile(rb"setAccessible|ObfuscationReflectionHelper|privateLookupIn")
-PRIVATE_OF_MODS = re.compile(r"ua/zentix/(scene/(view/VoxyDepth|sound/SoundFilters)|incoming/client/VoxyHold)(\$\w+)?\.class")
+PRIVATE_OF_MODS = re.compile(r"ua/zentix/(scene/(view/VoxyDepth|sound/SoundFilters)|incoming/(client/(VoxyHold|replay/FinishedFrames)|compat/FlashbackReplay))(\$\w+)?\.class")
+# Asks whether a player's line has an address of a network, and opens nothing: the name of the address alone, there alone
+ADDRESS, ADDRESS_ASKED = re.compile(rb"java/net/(?:Inet)?SocketAddress"), "ua/zentix/incoming/net/ChunkLine.class"
 JOLT = "META-INF/jolt/"
 NATIVE, PACKED = (".so", ".dll", ".dylib"), (".jar", ".zip", ".gz", ".7z", ".xz", ".tar", ".exe", ".bat", ".cmd", ".jnilib")
 
@@ -65,6 +67,8 @@ def open_contents(jar, where=""):
             raise ValueError(f"Development class in production jar: {where}{name}")
         elif low.endswith(".class") and not name.startswith(JOLT):
             data = jar.read(name)
+            if name == ADDRESS_ASKED:
+                data = ADDRESS.sub(b"", data)
             found = CLOSED.search(data) or not PRIVATE_OF_MODS.fullmatch(name) and PRIVATE.search(data)
             if found:
                 raise ValueError(f"CONTENTS.txt says the mod does not do it: {found[0].decode()} in {where}{name}")
