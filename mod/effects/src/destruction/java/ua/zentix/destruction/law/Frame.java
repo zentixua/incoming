@@ -62,6 +62,8 @@ public final class Frame {
     private static final int FANS = 7;
     /** And the two meet over no less than this share of how wide this half is on the whole (est.): a deck does over all of it, a platform at the end of a gangway does not. */
     private static final double JOINS = .75;
+    /** What reaches out from its hold more than some 120 degrees away from the end of a part, the cosine, lies behind it (est.): the next span does, a neighbour at the side does not. */
+    private static final double BACK = -.5;
     /** Columns of a pier's top looked at: a wall holds more than any deck asks for. */
     private static final int WIDEST = 256;
     /**
@@ -130,6 +132,8 @@ public final class Frame {
     private final double[] glazed;
     /** How far it stood out alone, in shares of its reach: 0 for the half of a span. */
     private final double[] lone;
+    /** How far every block was from its hold when all stood, and which that was. */
+    private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
     private int[] rim = new int[4];
     /** Blocks held by the end of the look where its reach ends, that stood on a foot within it as well. */
@@ -1007,6 +1011,10 @@ public final class Frame {
         poise = new Poise(this);
         poise.next(true);
         ways();
+        wayWas = ways.way.clone();
+        rootWas = new int[n];
+        Arrays.fill(rootWas, -1);
+        for (int i = 0; i < n; i++) root(i, rootWas);
         boolean[] spanned = spanned();
         for (int i = 0; i < n; i++) {
             far[i] = Math.max(far[i], way(i) / (double) WAY);
@@ -1936,54 +1944,91 @@ public final class Frame {
     /**
      * Whether what reaches out here does so alone: a part joined at some way from its holds in which no way from one hold meets that from another on the other side. The nearest hold does not tell: each
      * half of a span cut in its middle is as far from its own pier as before. Told of all that is further out by {@code much} of a reach than it stood alone, and of what is joined to that; null: of none.
-     * What is close to a hold does not count, nor what reaches out from its hold the other way: a deck wider than its pier goes on past it, and the next span is no hold for this one.
+     * What is close to a hold does not count. A deck wider than its pier goes on past it to the next span, which is no hold for this one: so a part that does meet another is asked once more, without
+     * what lies behind it ({@link #BACK}). It is alone if it met the other half so before the event: the free corner of a deck on posts never did, and stands.
      */
     private boolean @Nullable [] lonely(double much) {
-        int[] way = ways.way, q = null, root = null;
-        boolean[] seen = null, lonely = null;
+        int[] way = ways.way, q = null, root = null, seen = null;
+        boolean[] done = null, lonely = null;
+        int asked = 0;
+        boolean again = false;
         for (int s = 0; s < n; s++) if (outgrows(s, much)) {
             if (q == null) {
                 q = new int[n];
                 root = new int[n];
                 Arrays.fill(root, -1);
-                seen = new boolean[n];
+                seen = new int[n];
+                done = new boolean[n];
             }
-            if (seen[s]) continue;
-            int tip = tip(s, way, root);
-            int dx = x[tip] - x[root[tip]], dz = z[tip] - z[root[tip]];
-            seen[s] = true;
-            q[0] = s;
-            int t = 1;
-            boolean meets = false;
-            for (int k = 0; k < t; k++) for (int c = first[q[k]]; c < first[q[k] + 1]; c++) {
-                int e = bonds[c], j = a[e] == q[k] ? b[e] : a[e];
-                if (!on[e]) continue;
-                if (!meets) {
-                    root(q[k], root);
-                    root(j, root);
-                    meets = meets(e, way, root);
-                }
-                if (seen[j] || way[j] < WAY / 2 || way[j] == Integer.MAX_VALUE) continue;
-                root(j, root);
-                if ((x[j] - x[root[j]]) * dx + (z[j] - z[root[j]]) * dz < 0) continue;
-                seen[j] = true;
-                q[t++] = j;
+            if (done[s]) continue;
+            int t = part(s, false, way, root, false, q, seen, ++asked);
+            for (int k = 0; k < Math.abs(t); k++) done[q[k]] = true;
+            if (t < 0) {
+                again = true;
+                continue;
             }
-            if (meets) continue;
+            if (lonely == null) lonely = new boolean[n];
+            for (int k = 0; k < t; k++) lonely[q[k]] = true;
+        }
+        if (!again) return lonely;
+        boolean[] whole = done;
+        int[] old = new int[n];
+        done = new boolean[n];
+        for (int s = 0; s < n; s++) if (whole[s] && !done[s] && (lonely == null || !lonely[s]) && outgrows(s, much)) {
+            int t = part(s, true, way, root, false, q, seen, ++asked);
+            for (int k = 0; k < Math.abs(t); k++) done[q[k]] = true;
+            if (t < 0 || part(s, true, wayWas, rootWas, true, old, seen, ++asked) > 0) continue;
             if (lonely == null) lonely = new boolean[n];
             for (int k = 0; k < t; k++) lonely[q[k]] = true;
         }
         return lonely;
     }
 
+    /**
+     * What is joined to a block at some way from its holds, into {@code q}; {@code onward}: without what lies behind the end of it ({@link #BACK}). How many, less than 0 if it meets what comes from
+     * another hold. {@code before}: over all bonds there were.
+     */
+    private int part(int s, boolean onward, int[] way, int[] root, boolean before, int[] q, int[] seen, int mark) {
+        int dx = 0, dz = 0;
+        if (onward) {
+            int tip = tip(s, way, root, before);
+            dx = x[tip] - x[root[tip]];
+            dz = z[tip] - z[root[tip]];
+        }
+        seen[s] = mark;
+        q[0] = s;
+        int t = 1;
+        boolean meets = false;
+        for (int k = 0; k < t; k++) for (int c = first[q[k]]; c < first[q[k] + 1]; c++) {
+            int e = bonds[c], j = a[e] == q[k] ? b[e] : a[e];
+            if (!before && !on[e]) continue;
+            if (!meets) {
+                if (!before) {
+                    root(q[k], root);
+                    root(j, root);
+                }
+                meets = meets(e, way, root);
+            }
+            if (seen[j] == mark || way[j] < WAY / 2 || way[j] == Integer.MAX_VALUE) continue;
+            if (onward) {
+                if (!before) root(j, root);
+                double jx = x[j] - x[root[j]], jz = z[j] - z[root[j]], dot = jx * dx + jz * dz;
+                if (dot < 0 && dot * dot > BACK * BACK * (jx * jx + jz * jz) * (dx * dx + dz * dz)) continue;
+            }
+            seen[j] = mark;
+            q[t++] = j;
+        }
+        return meets ? -t : t;
+    }
+
     /** Outwards from a block to where no neighbour is farther from the hold, and not over to what comes from another. */
-    private int tip(int i, int[] way, int[] root) {
-        root(i, root);
+    private int tip(int i, int[] way, int[] root, boolean before) {
+        if (!before) root(i, root);
         for (int to = i; ; i = to) {
             for (int c = first[i]; c < first[i + 1]; c++) {
                 int e = bonds[c], j = a[e] == i ? b[e] : a[e];
-                if (!on[e] || way[j] == Integer.MAX_VALUE || way[j] <= way[to]) continue;
-                root(j, root);
+                if (!before && !on[e] || way[j] == Integer.MAX_VALUE || way[j] <= way[to]) continue;
+                if (!before) root(j, root);
                 if (!meets(e, way, root)) to = j;
             }
             if (to == i) return i;

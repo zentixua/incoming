@@ -855,4 +855,17 @@ class FallTest {
         Town t = new Town().box(-6, 12, -6, 6, 12, 6, Stuffs.CONCRETE).box(-1, 0, -1, 1, 11, 1, Stuffs.CONCRETE).box(17, 12, -6, 29, 12, 6, Stuffs.CONCRETE).box(22, 0, -1, 24, 11, 1, Stuffs.CONCRETE).box(7, 12, -4, 16, 12, 4, Stuffs.CONCRETE);
         assertTrue(go("two platforms, the gangway cut", t, box(t, 7, 12, -4, 16, 12, 4)).fell.isEmpty());
     }
+
+    /** A deck on posts that goes on past the outer ones, a hole in it: its free edges and corners hang on their own posts as before, whichever place was struck. */
+    @Test
+    void theEdgesOfADeckOnPostsStand() {
+        for (int[] is : new int[][]{{14, 5}, {16, 5}, {16, 6}, {20, 6}}) {
+            int bay = is[0], over = is[1], wide = 2 * bay + 2 * over + 3, mid = over + bay + bay / 2;
+            Town t = new Town().box(0, 5, 0, wide - 1, 5, wide - 1, Stuffs.CONCRETE);
+            for (int i = 0; i < 3; i++) for (int k = 0; k < 3; k++) t.box(over + i * bay, 0, over + k * bay, over + i * bay + 2, 4, over + k * bay + 2, Stuffs.CONCRETE);
+            assertTrue(go("deck on posts " + bay + " apart, one block mined", t, box(t, mid, 5, mid, mid, 5, mid)).fell.isEmpty());
+            if (bay == 14) assertTrue(go("deck on posts, a hole near its edge", t, box(t, 3, 5, 21, 5, 5, 23)).fell.isEmpty());
+            if (over == 6 && bay == 16) assertTrue(go("deck on posts, a hole by a corner", t, box(t, 40, 5, 18, 42, 5, 20)).fell.isEmpty());
+        }
+    }
 }
