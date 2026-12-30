@@ -1,5 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -8,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.model.Fragility;
@@ -15,6 +18,8 @@ import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.List;
+import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 
 /**
  * Scorched biomes: light pulse dries and burns grass and leaves kilometers beyond wave destruction; their color
@@ -61,12 +66,14 @@ public final class ScorchedBiomes {
         return 0;
     }
 
-    /** Whether biome changes to {@code level}. */
-    static boolean replaces(Holder<Biome> biome, int level) {
+    /** The tier it counts as: only a higher one replaces it; {@link #KEPT}: none does. Of a biome, not of a place: asked once a chunk ({@link #colours}). */
+    static int standing(Holder<Biome> biome) {
         int now = levelOf(biome);
-        if (now > 0) return level > now;
-        return !biome.is(ModTags.NUKE_KEEPS_BIOME) && biome.value().hasPrecipitation() && !Kindling.cured(biome) && biome.value().getBaseTemperature() >= SNOWY;
+        if (now > 0) return now;
+        return !biome.is(ModTags.NUKE_KEEPS_BIOME) && biome.value().hasPrecipitation() && !Kindling.cured(biome) && biome.value().getBaseTemperature() >= SNOWY ? 0 : KEPT;
     }
+
+    private static final int KEPT = 99;
 
     /**
      * Chunk tiers from plan: {@code levels} by cell columns ({@code qz << 2 | qx}, 0 unchanged); {@code from} is
@@ -90,39 +97,77 @@ public final class ScorchedBiomes {
      * @return changed cell count
      */
     public static int write(Registry<Biome> registry, LevelChunkSection[] sections, int minSection, Cells cells) {
-        @SuppressWarnings("unchecked")
-        Holder<Biome>[] ours = (Holder<Biome>[]) new Holder<?>[LEVELS.size()];
+        Colours to = colours(registry, i -> sections[i].getBiomes(), sections.length, minSection, cells);
+        if (to == null) return 0;
+        for (int i = 0; i < sections.length; i++) {
+            Holder<Biome>[] next = to.next[i];
+            if (next == null) continue;
+            sections[i].fillBiomesFromNoise((x, y, z, sampler) -> next[y << 4 | z << 2 | x], null, 0, 0, 0);
+        }
+        return to.changed;
+    }
+
+    /** The scorched biomes of a chunk by section, cells by y, z, x; null: they stay. */
+    public record Colours(@Nullable Holder<Biome>[][] next, int changed) {
+        /** As a section holds them; null: they stay. */
+        @Nullable
+        public PalettedContainer<Holder<Biome>> container(int section, PalettedContainerRO<Holder<Biome>> was) {
+            Holder<Biome>[] to = next[section];
+            if (to == null) return null;
+            PalettedContainer<Holder<Biome>> out = was.recreate();
+            for (int i = 0; i < to.length; i++) out.getAndSetUnchecked(i & 3, i >> 4, i >> 2 & 3, to[i]);
+            return out;
+        }
+    }
+
+    /** What {@link #write} writes. Any thread, over biomes nobody writes into ({@link LevelChunkSection} takes new ones whole). Null: nothing changes. */
+    @Nullable
+    public static Colours colours(Registry<Biome> registry, IntFunction<PalettedContainerRO<Holder<Biome>>> sections, int count, int minSection, Cells cells) {
+        Holder<Biome>[] ours = holders(LEVELS.size());
         for (int i = 0; i < ours.length; i++) {
             ours[i] = registry.getHolder(LEVELS.get(i)).orElse(null);
             // mod data absent (datapack removed biomes): colors unchanged
-            if (ours[i] == null) return 0;
+            if (ours[i] == null) return null;
         }
-        int changed = 0;
+        return colours(ours, ScorchedBiomes::standing, sections, count, minSection, cells);
+    }
+
+    @Nullable
+    static Colours colours(Holder<Biome>[] ours, ToIntFunction<Holder<Biome>> standing, IntFunction<PalettedContainerRO<Holder<Biome>>> sections, int count, int minSection, Cells cells) {
+        int lowest = Integer.MAX_VALUE, changed = 0;
+        for (int c = 0; c < 16; c++) if (cells.levels[c] > 0) lowest = Math.min(lowest, cells.from[c]);
         @SuppressWarnings("unchecked")
-        Holder<Biome>[] next = (Holder<Biome>[]) new Holder<?>[64];
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection s = sections[i];
+        Holder<Biome>[][] out = (Holder<Biome>[][]) new Holder<?>[count][];
+        // a chunk has a few biomes: their answers hold for all its cells
+        Reference2IntOpenHashMap<Holder<Biome>> known = new Reference2IntOpenHashMap<>(8);
+        known.defaultReturnValue(-1);
+        for (int i = 0; i < count; i++) {
             int y0 = (minSection + i) << 4;
+            if (lowest == Integer.MAX_VALUE || y0 + 15 < lowest) continue;
+            PalettedContainerRO<Holder<Biome>> was = sections.apply(i);
+            Holder<Biome>[] next = holders(64);
             boolean any = false;
-            for (int qy = 0; qy < 4; qy++) {
-                for (int qz = 0; qz < 4; qz++) {
-                    for (int qx = 0; qx < 4; qx++) {
-                        Holder<Biome> was = s.getNoiseBiome(qx, qy, qz);
-                        int column = qz << 2 | qx, level = cells.levels[column];
-                        Holder<Biome> now = was;
-                        // cell entirely below column start: underground cave, untouched
-                        if (level > 0 && y0 + (qy << 2) + 3 >= cells.from[column] && replaces(was, level)) {
-                            now = ours[level - 1];
-                            any = true;
-                            changed++;
-                        }
-                        next[qy << 4 | qz << 2 | qx] = now;
-                    }
-                }
+            for (int cell = 0; cell < 64; cell++) {
+                Holder<Biome> biome = was.get(cell & 3, cell >> 4, cell >> 2 & 3);
+                int column = cell & 15, level = cells.levels[column];
+                next[cell] = biome;
+                // cell entirely below column start: underground cave, untouched
+                if (level <= 0 || y0 + (cell >> 4 << 2) + 3 < cells.from[column]) continue;
+                int stands = known.getInt(biome);
+                if (stands < 0) known.put(biome, stands = standing.applyAsInt(biome));
+                if (level <= stands) continue;
+                next[cell] = ours[level - 1];
+                any = true;
+                changed++;
             }
-            if (any) s.fillBiomesFromNoise((x, y, z, sampler) -> next[y << 4 | z << 2 | x], null, 0, 0, 0);
+            if (any) out[i] = next;
         }
-        return changed;
+        return changed == 0 ? null : new Colours(out, changed);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Holder<Biome>[] holders(int n) {
+        return (Holder<Biome>[]) new Holder<?>[n];
     }
 
     /** Apply tiers to world chunk (server thread): true if anything changed, then the viewers wait for {@link #send}. */

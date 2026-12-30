@@ -670,12 +670,12 @@ public final class RuinsAhead {
     }
 
     @SuppressWarnings("unchecked")
-    private static PalettedContainer<BlockState>[] containers(int n) {
+    static PalettedContainer<BlockState>[] containers(int n) {
         return (PalettedContainer<BlockState>[]) new PalettedContainer<?>[n];
     }
 
     @SuppressWarnings("unchecked")
-    private static PalettedContainerRO<Holder<Biome>>[] biomes(int n) {
+    static PalettedContainerRO<Holder<Biome>>[] biomes(int n) {
         return (PalettedContainerRO<Holder<Biome>>[]) new PalettedContainerRO<?>[n];
     }
 

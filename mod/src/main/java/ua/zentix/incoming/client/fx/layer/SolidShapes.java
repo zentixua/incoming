@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.fx.layer;
 
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
-import it.unimi.dsi.fastutil.objects.Reference2ByteOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -19,6 +18,8 @@ import ua.zentix.incoming.Incoming;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * What each block state holds back of a beam of light, as one byte of {@link Solids}: 0 nothing (air, plants, glass, water), {@link #SOLID} a full opaque
@@ -29,20 +30,21 @@ public final class SolidShapes {
     static final int SOLID = 255, LEAF = 127, MOST = 126, BOXES = 4;
     /** Share of the beam that passes where a shape is drawn with holes its box does not have (fence, bars, ladder, chain). */
     private static final float SPARSE = .5f;
-    private static final Reference2ByteOpenHashMap<BlockState> KNOWN = new Reference2ByteOpenHashMap<>();
-    private static final List<float[]> ROWS = new ArrayList<>();
+    /** Asked where a packet is read too ({@code client/FlashBurn}). */
+    private static final ConcurrentHashMap<BlockState, Integer> KNOWN = new ConcurrentHashMap<>();
+    private static final List<float[]> ROWS = new CopyOnWriteArrayList<>();
     private static int texture = -1, uploaded;
     private static boolean full;
 
     private SolidShapes() {}
 
+    /** Any thread. */
     public static int code(BlockState s) {
-        int at = KNOWN.getOrDefault(s, (byte) -2);
-        // −1 is SOLID as a byte, −2 is no shape's number
-        if (at != -2) return at & 255;
-        int c = ask(s);
-        KNOWN.put(s, (byte) c);
-        return c;
+        Integer at = KNOWN.get(s);
+        if (at != null) return at;
+        synchronized (KNOWN) {
+            return KNOWN.computeIfAbsent(s, SolidShapes::ask);
+        }
     }
 
     private static int ask(BlockState s) {
@@ -113,13 +115,14 @@ public final class SolidShapes {
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
             uploaded = -1;
         }
-        if (uploaded != ROWS.size()) {
+        int rows = ROWS.size();
+        if (uploaded != rows) {
             float[] all = new float[4 * 2 * BOXES * (MOST + 2)];
-            for (int i = 0; i < ROWS.size(); i++) System.arraycopy(ROWS.get(i), 0, all, (i + 1) * 8 * BOXES, 8 * BOXES);
+            for (int i = 0; i < rows; i++) System.arraycopy(ROWS.get(i), 0, all, (i + 1) * 8 * BOXES, 8 * BOXES);
             GlStateManager._bindTexture(texture);
             BallGround.packed();
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, 2 * BOXES, MOST + 2, 0, GL11.GL_RGBA, GL11.GL_FLOAT, all);
-            uploaded = ROWS.size();
+            uploaded = rows;
         }
         return texture;
     }
