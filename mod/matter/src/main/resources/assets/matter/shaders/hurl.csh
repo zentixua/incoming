@@ -27,12 +27,16 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 }
 // presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
 // churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(4., 12.);
+const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(2.5, 6.);
+// presentation: behind the front they push only air slower than this, in throws: the reference churns at 11 to 18 m/s of a throw of 50. They push forty times as hard as the dust weighs, and in cells of a metre nothing else slows them: by the
+// eye they went on until the dust stood up as a hill over a head thirty metres up
+const vec2 CHURNS = vec2(.2, .42);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: the mass is held to its place's own height (stands): dust over it comes down as by its weight, dust under it is driven on up, so many times a throw, by the way it has to go and never as for more than MOST_ crests; what is over it is stirred no
-// more. Stopped at one height for all, the mass ended in a lid cut with a ruler. It is dust that is held, not the clear air over it, and within bounds: without them it pumped a circulation of the whole mass and drove its top on at a hundred metres a second
-const float FALLS = 1.6, TAKES = 6., MOST_ = .3; const vec2 LID = vec2(.85, 1.35);
+// more. Stopped at one height for all, the mass ended in a lid cut with a ruler. It is dust that is held, not the clear air over it, and within bounds: without them it pumped a circulation of the whole mass and drove its top on at a hundred metres a second. It ends within these throws (HOLDS), as the weight of the dust takes over: held on, places side by side with other heights drove the air up and down between them, and by the eye, in
+// cells of a metre, the dust stood up in a steep hill of streaks and went over a head thirty metres up
+const float FALLS = 1.6, TAKES = 6., MOST_ = .3; const vec2 LID = vec2(.85, 1.35), HOLDS = vec2(1.2, 2.4);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
 const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
@@ -51,7 +55,7 @@ void main() {
         int n; float y = over(x.y, ground(k, q, n).x);
         if (laden > .001 && open.y > 0. && since > 0. && since < LADEN.y && r > OFF.x * th.z) {
             if (!any_) { u = imageLoad(O, t); any_ = true; }
-            u.y -= DT * laden * smoothstep(2., 6., since / one) * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., y / th.z));
+            u.y -= DT * laden * smoothstep(HOLDS.x, HOLDS.y, since / one) * (1. - smoothstep(LADEN.x, LADEN.y, since)) * smoothstep(OFF.x, OFF.y, r / th.z) * (1. - smoothstep(3., 4., y / th.z));
         }
         if (since > SPENT.y * one || y > 4. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
@@ -75,12 +79,12 @@ void main() {
             }
         }
         if (s <= 0.) continue;
-        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
+        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * (1. - smoothstep(CHURNS.x, CHURNS.y, length(u.xyz) / th.x)) * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
         if (stirs > 0. && lid > 0.) {
             vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
         }
-        float off = at - .95 * high, near_ = smoothstep(.45, .75, at / high) * smoothstep(.3, .7, s) * (1. - smoothstep(SPENT.x, SPENT.y, s));
+        float off = at - .95 * high, near_ = smoothstep(.45, .75, at / high) * smoothstep(.3, .7, s) * (1. - smoothstep(HOLDS.x, HOLDS.y, s));
         if (held * near_ > 0. && open.y > 0. && (only < 0 || only == 1)) { float to = -FALLS * clamp(off, -MOST_, MOST_) * th.y; if (off * (u.y - to) > 0.) u.y += (to - u.y) * held * near_ * min(TAKES * step_, 1.); }
     }
     if (any_) imageStore(O, t, unrounded(u, t));
