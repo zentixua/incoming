@@ -102,6 +102,7 @@ layer call the same three stages; only the player's own view captures.
 - The place aimed at on far land is the pixel under the crosshair (`SightPass`, read back without waiting): the map's heights (`FarTerrain`) are known round the player only,
   and a ray over them passed through a wood 1 km off and struck 800 m behind it. Without a mod that draws far land they are still what the sight has. `TerrainTiles.sight` has the
   ground where the sight rests read next.
-- The ground is read 1 ms a frame, nearest first, and kept while the sight is up. The edge has one width on the screen: distance to the circle over its change to the neighbour
+- The ground is read 1 ms a frame, nearest first, and kept while the sight is up; the zone comes up only when all of it is read, or it jumps off the crowns a moment later. The edge has one width on the screen: distance to the circle over its change to the neighbour
   on the same surface, never `dFdx`. Where something firm hides the land the tint ends without an edge: the line is only where the zone ends.
-- After a change: `tools/spread_zone_gl.py` (crowns and wires leave the circle to the pixel), `SpreadGroundTest`.
+- After a change: `tools/spread_zone_gl.py` (crowns and wires leave the circle to the pixel), `SpreadGroundTest`; the sight led over a wood, film or price:
+  the sandbox's `sight 150` (its options: `commands.md`).
