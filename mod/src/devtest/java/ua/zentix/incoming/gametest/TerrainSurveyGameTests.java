@@ -55,7 +55,8 @@ public final class TerrainSurveyGameTests {
 
     private enum Site {
         DISK(-6400, 0),
-        GENERATOR(0, -6400),
+        // aside in X: straight along Z stand the platforms of this run's other tests, saved on disk
+        GENERATOR(6400, 0),
         NO_WAIT(-6400, -6400),
         HILL(-6400, 6400);
 
