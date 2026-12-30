@@ -36,7 +36,7 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
      */
     public static final float REINFORCED_PSI = 2 * MASONRY_PSI;
     private static final float JITTER_SPAN = 0.3f;
-    /** Threshold variation in {@link #breaksAt}: block fails between threshold × {@code JITTER_MIN} and threshold × {@code JITTER_MAX}. */
+    /** Threshold variation in {@link #jitterAt}: block fails between threshold × {@code JITTER_MIN} and threshold × {@code JITTER_MAX}. */
     public static final float JITTER_MIN = 0.85f, JITTER_MAX = JITTER_MIN + JITTER_SPAN;
 
     public enum Kind {
