@@ -508,6 +508,7 @@ public final class FrightGameTests {
         all.addAll(hidden);
         all.add(shulker);
         int[] hops = new int[held.size()];
+        boolean[] dropped = {false};
         long[] low = new long[held.size()], came = new long[hidden.size()];
         double wave = d.arrivalTicks(held.getFirst().position().distanceTo(d.burst()));
         long t0 = level.getGameTime();
@@ -522,6 +523,11 @@ public final class FrightGameTests {
         });
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
+            // vanilla drops a way now and then, in water too: the swimmer finds the next one from there
+            if (!dropped[0] && swimmer.isInLiquid() && !swimmer.getNavigation().isDone()) {
+                dropped[0] = true;
+                swimmer.getNavigation().stop();
+            }
             for (int i = 0; i < came.length; i++) if (came[i] == 0 && goal(hidden.get(i)).hiding()) came[i] = t;
             for (int i = 0; i < held.size() && t < wave - 30; i++) {
                 Villager v = held.get(i);
@@ -553,6 +559,7 @@ public final class FrightGameTests {
                     for (int i = 0; i < came.length; i++) {
                         Villager v = hidden.get(i);
                         double way = came[i] - runs(v, d);
+                        h.assertTrue(dropped[0], "the swimmer did not swim");
                         Incoming.LOG.info("GameTest fright corner way {} {}: {}", nanos, i, Math.round(way));
                         h.assertTrue(!goal(v).cowering() && inside(h, v), "a free one hides outside the house: " + i + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
                     }
@@ -609,6 +616,33 @@ public final class FrightGameTests {
                     h.assertTrue(shut.isEmpty(), "one pushed off its way gives up a cell of it: " + shut);
                     v.discard();
                 })
+                .thenSucceed();
+    }
+
+    /** A swimmer's head bobs out of the water: the swim until then does not count as standing on one spot. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_fright_bobbing", skyAccess = true, manualOnly = true)
+    public static void whoSwimsIsNotStuckWhenItsHeadComesUp(GameTestHelper h) {
+        BlockPos water = new BlockPos(28, 11, 32);
+        var dry = h.getBlockState(water);
+        h.setBlock(water, Blocks.WATER);
+        Villager v = villager(h, water);
+        v.setNoAi(true);
+        v.setNoGravity(true);
+        StrikeGameTests.afterTest(h, () -> {
+            v.discard();
+            h.setBlock(water, dry);
+        });
+        Headway headway = new Headway();
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(v.isInLiquid(), "not in the water"))
+                .thenExecute(() -> {
+                    headway.begin(v, 0);
+                    for (int now = 0; now <= 40; now++) h.assertFalse(headway.none(v, now), "a swimmer gives up after " + now);
+                    v.setDeltaMovement(Vec3.ZERO);
+                    v.moveTo(v.position().add(0, 1.5, 0));
+                })
+                .thenWaitUntil(() -> h.assertFalse(v.isInLiquid(), "still in the water"))
+                .thenExecute(() -> h.assertFalse(headway.none(v, 41), "gives up as its head comes up"))
                 .thenSucceed();
     }
 

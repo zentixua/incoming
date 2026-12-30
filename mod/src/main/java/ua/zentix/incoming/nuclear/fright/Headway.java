@@ -20,7 +20,7 @@ public final class Headway {
     private static final double OFF = 0.75;
 
     private double x, z;
-    /** Since when it is where it is, and since when with nobody beside it. */
+    /** Since when it is where it is, and since when with nobody beside it and no water about it. */
     private long since, alone;
 
     public void begin(PathfinderMob mob, long now) {
@@ -33,9 +33,9 @@ public final class Headway {
     public boolean none(PathfinderMob mob, long now) {
         if (Math.hypot(mob.getX() - x, mob.getZ() - z) > STEP) begin(mob, now);
         if (now - since < SLOW) return false;
-        // the time two were wedged in a doorway is not counted against the one who has just come free
-        if (!beside(mob).isEmpty()) alone = now;
-        return now - since >= LONG || now - alone >= SECOND && !mob.isInLiquid();
+        // the time two were wedged in a doorway is not counted against the one who has just come free, nor a swim against one whose head bobs up
+        if (mob.isInLiquid() || !beside(mob).isEmpty()) alone = now;
+        return now - since >= LONG || now - alone >= SECOND;
     }
 
     private static List<PathfinderMob> beside(PathfinderMob mob) {

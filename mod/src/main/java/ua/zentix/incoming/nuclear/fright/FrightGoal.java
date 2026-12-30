@@ -417,7 +417,7 @@ public final class FrightGoal extends Goal {
         }
         if (blown) {
             // thrown down by the wave: on its feet again it runs on to the house, if that still stands
-            if (now < up || !mob.onGround() || !Shelters.of(level).admit(now)) return;
+            if (now < up || !footing() || !Shelters.of(level).admit(now)) return;
             blown = false;
             if (Shelters.ruined(level, place.cell())) {
                 giveUp(now);
@@ -456,7 +456,7 @@ public final class FrightGoal extends Goal {
             if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.setMemory(MemoryModuleType.PATH, way);
             return;
         }
-        if (!mob.onGround() || !Shelters.of(level).admit(now)) return;
+        if (!footing() || !Shelters.of(level).admit(now)) return;
         // tries on one spot: one stopped again and again on its way still gets on
         if (tried == null || mob.position().distanceToSqr(tried) > 4) tries = 0;
         tried = mob.position();
@@ -484,7 +484,7 @@ public final class FrightGoal extends Goal {
     private void elsewhere(ServerLevel level, long now) {
         assert place != null;
         Shelters all = Shelters.of(level);
-        if (!mob.onGround() && !mob.isInLiquid() || !all.admit(now)) return;
+        if (!footing() || !all.admit(now)) return;
         if (balks > BALKS) {
             cower();
             return;
@@ -608,7 +608,7 @@ public final class FrightGoal extends Goal {
                 home(level, d, now, false);
                 return;
             }
-            if (!mob.getNavigation().isDone() || !mob.onGround() || !Shelters.of(level).admit(now)) return;
+            if (!mob.getNavigation().isDone() || !footing() || !Shelters.of(level).admit(now)) return;
             if (++tries > TRIES) home(level, d, now, false);
             else go(Shelters.of(level).again(mob, bell, Shelters.REACH, 2, shut));
             return;
@@ -648,7 +648,7 @@ public final class FrightGoal extends Goal {
         assert place != null;
         // synced to every client by itself, those who come later too, and not saved: how low it sits is the client's (client.nuclear.FrightPose)
         if (mob.getPose() == Pose.STANDING) mob.setPose(exposed ? Pose.SITTING : Pose.CROUCHING);
-        if (exposed && blown && now >= up && (mob.onGround() || mob.isInLiquid())) {
+        if (exposed && blown && now >= up && footing()) {
             // thrown out of its corner: it flees as everyone does then
             end();
             return;
@@ -668,7 +668,7 @@ public final class FrightGoal extends Goal {
                 return;
             }
             Shelters.shut(level, mob, place.doors());
-            if (tries < TRIES && mob.getNavigation().isDone() && mob.blockPosition().distManhattan(place.cell()) > 2 && mob.onGround()
+            if (tries < TRIES && mob.getNavigation().isDone() && mob.blockPosition().distManhattan(place.cell()) > 2 && footing()
                     && Shelters.of(level).admit(now)) {
                 tries++;
                 go(Shelters.of(level).again(mob, place.cell(), shut));
@@ -714,7 +714,7 @@ public final class FrightGoal extends Goal {
         }
         if (looks != 0 || stuck(now) || now - since > RUN || from == null || mob.blockPosition().distManhattan(from) <= 2) end();
         else if (!mob.getNavigation().isDone()) Shelters.open(level, mob);
-        else if (now >= next && mob.onGround() && Shelters.of(level).admit(now)) {
+        else if (now >= next && footing() && Shelters.of(level).admit(now)) {
             next = now + CHECK;
             mob.getNavigation().moveTo(Shelters.of(level).again(mob, from, shut), 0.6);
         }
@@ -734,7 +734,7 @@ public final class FrightGoal extends Goal {
             mob.getNavigation().moveTo(way, MobPanic.speed(mob));
             return true;
         }
-        if (mob.onGround() && Shelters.of(level).admit(now)) go(Shelters.of(level).again(mob, aim, Shelters.REACH, near, shut));
+        if (footing() && Shelters.of(level).admit(now)) go(Shelters.of(level).again(mob, aim, Shelters.REACH, near, shut));
         return true;
     }
 
@@ -747,6 +747,11 @@ public final class FrightGoal extends Goal {
         b.eraseMemory(MemoryModuleType.LOOK_TARGET);
         mob.getNavigation().moveTo(path, MobPanic.speed(mob));
         if (b.checkMemory(MemoryModuleType.PATH, MemoryStatus.REGISTERED)) b.setMemory(MemoryModuleType.PATH, path);
+    }
+
+    /** Whether a way can be searched from where it is ({@link Ways#find}): not in a jump or a fall. A swimmer whose way ended would else drift until all is over. */
+    private boolean footing() {
+        return mob.onGround() || mob.isInLiquid();
     }
 
     /** Stands still: nothing it wanted before moves it. */

@@ -95,6 +95,8 @@ Ground fallout and fields: `fallout.md`. Design and deviations: `docs/DESIGN-nuk
 - `Ways` is vanilla's search without steps a body cannot make: vanilla counts free cells, two for a villager of 1.95, so a jump from a dirt path under a ceiling
   two blocks over the counter, a carpet under one and a step aslant past an open door pass for ways. Who makes no headway for a second all the same
   (`Headway`) tries another way or shelter, then cowers in the open till the wave (`FrightGoal.cower`, `Pose.SITTING`); animals stand (GameTest `nuke_fright_corner`).
+  A second alone and on land: a jam in a doorway and a swim are not counted against who comes free of them, and a cell where another who runs stands is not given up
+  (`nuke_fright_wedged`, `nuke_fright_bobbing`).
 - Before fleeing (`nuclear/fright/`): `Frights` takes the pulse's answer who sees the ball (those near a player at once, `first`), `Fright` is the
   pure timing server and client share, `FrightGoal` (−2) stands, runs to a room (`Shelters`: vanilla `HIDE` draws random beds and asks the
   storage every tick) and hides. The brain is in `ModActivities.TAKE_COVER`, renewed every tick: it falls back to the schedule by itself.
