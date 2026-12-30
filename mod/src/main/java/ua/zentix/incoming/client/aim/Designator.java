@@ -251,18 +251,8 @@ public final class Designator {
             p.displayClientMessage(Component.translatable("incoming.target_not_found.aim").withStyle(ChatFormatting.RED), true);
             return;
         }
-        C2S.AimHint hint;
-        if (pk.entity() != null) {
-            hint = new C2S.AimHint(C2S.AimHint.ENTITY, pk.point(), pk.entity().getId(), Vec3.ZERO);
-        } else if (pk.target() instanceof Target.OfSubLevel s) {
-            hint = new C2S.AimHint(C2S.AimHint.AIRCRAFT, pk.point(), 0, s.plotPos());
-        } else if (pk.kind() == TargetPicker.Kind.FAR) {
-            hint = C2S.AimHint.ground(pk.point().x, pk.point().z, OptionalInt.of(Mth.floor(pk.point().y)));
-        } else {
-            hint = new C2S.AimHint(C2S.AimHint.POINT, pk.point(), 0, Vec3.ZERO);
-        }
         Loadout l = loadout().withMode(TargetMode.LOOK);
-        C2S.Fire packet = new C2S.Fire(l, Optional.of(hint), Optional.empty(), Waypoints.NONE, Optional.empty());
+        C2S.Fire packet = new C2S.Fire(l, Optional.of(hint(pk)), Optional.empty(), Waypoints.NONE, Optional.empty());
         if (l.nuclear()) {
             if (new Order(true).problem(p.position(), pk.point()) != null) return;
             heldLook = p.getLookAngle();
@@ -270,6 +260,14 @@ public final class Designator {
         } else {
             PacketDistributor.sendToServer(packet);
         }
+    }
+
+    /** What the server is told of the place or body picked: it finds and checks it on its side. */
+    public static C2S.AimHint hint(TargetPicker.Pick pk) {
+        if (pk.entity() != null) return new C2S.AimHint(C2S.AimHint.ENTITY, pk.point(), pk.entity().getId(), Vec3.ZERO);
+        if (pk.target() instanceof Target.OfSubLevel s) return new C2S.AimHint(C2S.AimHint.AIRCRAFT, pk.point(), 0, s.plotPos());
+        if (pk.kind() == TargetPicker.Kind.FAR) return C2S.AimHint.ground(pk.point().x, pk.point().z, OptionalInt.of(Mth.floor(pk.point().y)));
+        return new C2S.AimHint(C2S.AimHint.POINT, pk.point(), 0, Vec3.ZERO);
     }
 
     private static void holdTick(LocalPlayer p) {

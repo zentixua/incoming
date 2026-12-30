@@ -30,7 +30,7 @@ dust it leaves are the matter engine's (`matter.md`), given by the explosions li
   still glows (`Fireball.glowShare(K, sky)`: 798 → 1200 K, B(T) against the sky's light on smoke `SMOKE_SEEN`·sky from
   `FarView.skyLuminance`; exactly 0 and 1 beyond the 0.02 contrast threshold both ways, between by the log of the
   ratio). B/(B + s) never reaches 1, and the ball carries tons of dust: 0.04 % of it is a dark clump by day.
-  As it melts its own soot goes with the fire and is lit by it (`fx.fsh` `ballSoot`): black, or gone before the fire, it showed the sky as a blue film.
+  As it melts its own soot goes with the fire and is lit by it (`fx_pixel.glsl` `ballSoot`): black, or gone before the fire, it showed the sky as a blue film.
 - The ball's light outward is one flux (`Fireball.emittedLight`: a grey body with the `Radiation` budget ×
   `glowShare(K)`), taken alike by `FxLights`, the world (`FarBlasts.heat` →
   `HeatPass`) and the clouds' glow, independent of sky light (`ShownLightTest`). The body's contrast with day smoke is
@@ -58,7 +58,7 @@ dust it leaves are the matter engine's (`matter.md`), given by the explosions li
 - Frame choice by the model ball (`FxAtlas.fireballFrame`: burning by time, cooling by temperature), size its radius.
   48 frames: 32 burning, equal in time to the simulation, 16 cooling to the last glow (10 frames over 2–3 s showed a
   still silhouette). 256², top never rotates (variety by mirroring u); neighbour frames blend in one fragment along
-  motion vectors (`fireballv_*`, 128², Farneback; `fx.fsh` `fireFrames`) with multiplied alpha: two weighted squares dip
+  motion vectors (`fireballv_*`, 128², Farneback; `fx_pixel.glsl` `fireFrames`) with multiplied alpha: two weighted squares dip
   in brightness.
 - A frame holds all its matter (`half` × r): a circle cut the cooling soot into a ghost sphere
   (`FxAtlasTest.fireballFramesHoldAllTheirMatter`). Render 512², 256 samples, no adaptive sampling

@@ -21,7 +21,6 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
 
-
 /**
  * Litter right by the camera: when a conventional blast front passes the player, all light matter around them (within {@link #REACH} m)
  * shudders at once and flies away from the blast in one breath — grass and turf, canopy leaves, sand, gravel and soil grit,
