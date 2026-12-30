@@ -255,8 +255,8 @@ public final class FrightGameTests {
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(!goal(v).covering() && !v.getNavigation().isDone(), "does not run"))
                 .thenExecuteAfter(5, () -> {
-                    // as AcquirePoi does, then as a door near its way does
-                    v.getNavigation().createPath(java.util.Set.of(h.absolutePos(new BlockPos(8, 12, 60))), 1);
+                    // as AcquirePoi does, then as a door near its way does; its set too: the navigation asks it for null if the villager has not strolled yet
+                    v.getNavigation().createPath(new java.util.HashSet<>(List.of(h.absolutePos(new BlockPos(8, 12, 60)))), 1);
                     v.getNavigation().recomputePath();
                 })
                 .thenExecuteAfter(90, () -> h.assertTrue(goal(v).hiding() && inside(h, v), "led away to " + h.relativePos(v.blockPosition()) + " " + goal(v)))
