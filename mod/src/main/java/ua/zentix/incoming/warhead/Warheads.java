@@ -445,9 +445,9 @@ public final class Warheads {
                                 true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
                 this.holed = holed;
                 this.face = support.orElse(null);
-                area.struckBy(direct);
                 StrikeRules may = area.rules();
                 this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+                area.struckBy(direct, cause);
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
                 this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {
@@ -514,7 +514,7 @@ public final class Warheads {
                         Math.sqrt(pool.cells() / Math.PI)), cause);
             }
             unit(level, area, ImpactCost.Kind.DEBRIS, "Debris",
-                    l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
+                    l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner, cause));
             FragmentModel fragments = FragmentModel.of(weapon.spec());
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
             if (fragments != null && !inPlots) FragmentStrike.queue(level, area, this::happened, fragments, pos, axis, seed, direct, owner,
@@ -638,9 +638,9 @@ public final class Warheads {
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
                                 WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos), open));
 
-                area.struckBy(direct);
                 StrikeRules may = area.rules();
                 this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+                area.struckBy(direct, cause);
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
                 this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {

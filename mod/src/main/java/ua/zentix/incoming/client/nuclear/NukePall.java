@@ -281,7 +281,7 @@ public final class NukePall {
          * light; zero once the sun is below the horizon of {@link Sight#SUN_TOP}.
          */
         final float[] top = new float[3];
-        /** Share of the sun's beam that weather, the horizon and the frame's exposure leave. */
+        /** Share of the sun's beam that weather and the horizon leave; the frame's exposure is not in it. */
         float beam;
         /** Eye altitude above sea level (the world's, {@code Sea.of}), blocks: the shader's sun height is p.y plus it. */
         float eyeUp;
@@ -365,7 +365,7 @@ public final class NukePall {
         into.exposure = (float) NukeLight.frameExposure();
         // daylight on matter under the flash: the same one exposure (DESIGN fireball-light §4.1), 1 without a flash or at night
         float daylight = (float) NukeLight.daylight();
-        into.beam = up ? weather * daylight : 0;
+        into.beam = up ? weather : 0;
         for (int c = 0; c < 3; c++) {
             into.sky[c] *= daylight;
             into.top[c] *= daylight;
@@ -465,8 +465,8 @@ public final class NukePall {
     }
 
     /**
-     * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0) and the share of its beam that weather, the
-     * horizon of a detonation's top and the frame's exposure leave (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.scene.light.Daylight}.
+     * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0), the share of its beam that weather and the
+     * horizon of a detonation's top leave, and the share of all daylight, the sky's too, that the frame shows under a flash (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.scene.light.Daylight}.
      * Changes no frame.
      */
     public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {
@@ -476,5 +476,6 @@ public final class NukePall {
         out[0] = s.sx;
         out[1] = s.sy;
         out[2] = s.beam;
+        out[3] = (float) NukeLight.daylight();
     }
 }

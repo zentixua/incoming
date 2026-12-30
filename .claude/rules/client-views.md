@@ -4,7 +4,6 @@ paths:
   - "mod/effects/src/scene/java/ua/zentix/scene/view/SecondaryViews.java"
   - "mod/src/main/java/ua/zentix/incoming/client/fx/layer/LayerView.java"
   - "mod/src/test/java/ua/zentix/scene/view/SecondaryViewsTest.java"
-  - "mod/src/test/java/ua/zentix/incoming/client/far/TrailViewsTest.java"
   - "mod/src/devtest/java/ua/zentix/incoming/scenario/ViewFxScenario.java"
 ---
 
@@ -31,7 +30,6 @@ view keeps (`FxViews.keep`): `LayerView` ours, the plain scene its distances, li
 - `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake to the
   player.
 - Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
-  Views of one frame time reuse the first one's trail point laws (`FarFlightView.LAW_T`; `TrailViewsTest`).
 - Keep initializer sentinels: bloom texture/FBO arrays start at -1 (`FxBloom.State`), never zero (the default framebuffer).
 - The GPU watch is per session, not per view (`client-fx.md`).
 - Fixture: `tools/client_scenario.sh viewfx vista` (`INCOMING_VIEWFX_FEEDS=4` four TVs, `INCOMING_VIEWFX_STRIKES=100`

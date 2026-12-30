@@ -9,7 +9,7 @@ paths:
 
 # Chunks, tickets and server tick
 
-Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls behind it.
+Never reading unloaded chunks from tick: AGENTS.md.
 
 ## Ground (`util/Terrain`, `util/TerrainSurvey`)
 - `Terrain.estimate` returns height + source; the caller chooses `Allowed` (`CHUNK` in world, `FLIGHT` outside,
@@ -33,8 +33,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 ## Tickets (`strike/AreaLoader`, `strike/ArrivalTickets`)
 - A region ticket ticks by level, not neighbour readiness: an edge beehive or trial spawner then reads a generating
   neighbour synchronously. `AreaLoader` places a load-only ticket at once and grows the region ticket over
-  ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings,
-  lower priority: projectiles or a nuclear site wait in vain.
+  ready squares only. Rejected: capping loading chunks, waiting for the whole area, level-33 rings,
+  lower priority: projectiles wait in vain.
 - Tickets apply at once (`DistanceManager.runAllUpdates`), not `runDistanceManagerUpdates` (copies the chunk map per new
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
@@ -48,6 +48,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
   null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
   refMap, Mojang names).
+- All worlds make chunks on one small pool in turn; levels order only within a world. While the server thread waits for a chunk, all others give
+  way where we hold areas (`work/GiveWay`; `tools/portal.py`).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
   tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout.
@@ -82,5 +84,5 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   (`LateLightGameTests`, `light_late_*`). Sable plot chunks skip vanilla light leases.
 
 ## Diagnostics
-- "Can't keep up … N ms behind" is cumulative lag since the previous line, not one pause. Disk chunk parsing and FULL
-  promotion run on the server thread: a dense-city teleport takes seconds without the mod too.
+- "Can't keep up … N ms behind" is lag since the previous line, not one pause. Disk chunk parsing and FULL
+  promotion run on the server thread: a dense-city teleport takes seconds in vanilla too.

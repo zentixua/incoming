@@ -83,12 +83,12 @@ final class TubePass {
 
     /** The sun, the sky and the air as the engine is told them ({@code OurSurroundings.sky}, {@code WorldLight.sky}, {@code MatterPicture.near}). */
     static void light(ShaderInstance s, ClientLevel level, FarView view, FxFrame.Fog fog) {
-        float[] at = new float[3], sun = new float[3], sky = new float[3], open = new float[3], haze = new float[3];
+        float[] at = new float[4], sun = new float[3], sky = new float[3], open = new float[3], haze = new float[3];
         NukePall.sun(level, view.camera(), view.partial(), at);
         Vector3f o = WorldLight.open(Minecraft.getInstance().gameRenderer.lightTexture(), level, view.partial(), new Vector3f());
         for (int c = 0; c < 3; c++) {
-            open[c] = (float) Math.pow(Math.max(o.get(c), 0), 2.2);
-            haze[c] = (float) Math.pow(Math.max(fog.color[c], 0), 2.2);
+            open[c] = (float) Math.pow(Math.max(o.get(c), 0), 2.2) * at[3];
+            haze[c] = (float) Math.pow(Math.max(fog.color[c], 0), 2.2) * at[3];
         }
         Daylight.part(at[1], at[2], open, sun, sky);
         for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
@@ -98,7 +98,7 @@ final class TubePass {
         s.safeGetUniform("TubeSunC").set(sun[0], sun[1], sun[2]);
         s.safeGetUniform("TubeSkyC").set(sky[0], sky[1], sky[2]);
         Vector3f map = WorldLight.lightmap(Minecraft.getInstance().gameRenderer.lightTexture(), new Vector3f());
-        s.safeGetUniform("TubeOpen").set((float) Math.pow(Math.max(map.x, 0), 2.2), (float) Math.pow(Math.max(map.y, 0), 2.2), (float) Math.pow(Math.max(map.z, 0), 2.2));
+        s.safeGetUniform("TubeOpen").set((float) Math.pow(Math.max(map.x, 0), 2.2) * at[3], (float) Math.pow(Math.max(map.y, 0), 2.2) * at[3], (float) Math.pow(Math.max(map.z, 0), 2.2) * at[3]);
         s.safeGetUniform("FxPixel").set((float) view.pixel());
         float[] a = {(float) air.haze(), (float) air.clean(), (float) air.weather(), (float) (1 / Sight.HAZE_HEIGHT)}, near = near(sun, sky, a, haze), thick = fog.thick(view.world());
         s.safeGetUniform("TubeAir").set(a[0], a[1], a[2], a[3]);

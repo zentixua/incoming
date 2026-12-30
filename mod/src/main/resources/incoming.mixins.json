@@ -7,6 +7,9 @@
   "mixins": [
     "level.BlockEntityTickerRemovalMixin",
     "level.AutosavePaceMixin",
+    "level.ChunkMapGiveWayMixin",
+    "level.ChunkStepMixin",
+    "level.ChunkWaitMixin",
     "net.PlayerChunkSenderMixin",
     "sable.SubLevelSplitGuardMixin"
   ],
