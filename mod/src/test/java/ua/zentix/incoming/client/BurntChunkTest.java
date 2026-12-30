@@ -228,8 +228,36 @@ class BurntChunkTest {
         assertEquals(0, apart[2]);
         // a house that fell sooner fell burnt: what it lacks is no difference, what the flash still changed is
         java.util.BitSet[] fallen = {null, new java.util.BitSet(), null};
-        assertEquals(false, BurntAhead.any(BurntAhead.apart(foreseen, live, fallen, new int[3])));
-        assertEquals(SectionMarks.SELF, BurntAhead.apart(foreseen, live, fallen, new int[] {0, SectionMarks.SELF | SectionMarks.COLOURS, 0})[1]);
+        assertEquals(false, BurntAhead.any(BurntAhead.apart(foreseen, live, fallen, new int[3], new int[3])));
+        assertEquals(SectionMarks.SELF, BurntAhead.apart(foreseen, live, fallen, new int[] {0, SectionMarks.SELF | SectionMarks.COLOURS, 0}, new int[3])[1]);
+    }
+
+    /**
+     * Plants foreseen as left to the fire burn away at once where there is no room for more fires. Beside the player the flash is written block by block, into the very sections the foreseen chunk shares
+     * with the world: compared with themselves they were as foreseen, and the plants were drawn on.
+     */
+    @Tag("regression")
+    @Test
+    void whatIsWrittenIntoASharedSectionIsNotAsForeseen() {
+        LevelChunkSection[] live = lawn();
+        S2C.FlashBurnt told = packet(cell(0, 3, 4, 7, 0));
+        @SuppressWarnings("unchecked")
+        Holder<Biome>[][] next = (Holder<Biome>[][]) new Holder<?>[3][];
+        next[2] = singedCells();
+        PalettedContainerRO<Holder<Biome>>[] from = RuinsAhead.biomes(3);
+        for (int i = 0; i < 3; i++) from[i] = live[i].getBiomes();
+        BurntChunk made = BurntChunk.of(null, EmptyBlockGetter.INSTANCE, 0, 0, 0, live, from, told, new ua.zentix.incoming.nuclear.world.ScorchedBiomes.Colours(next, 64));
+        LevelChunkSection[] burnt = made.burnt(live, made.recoloured(live));
+        // section 1 is the world's own, section 2 has its blocks under other colours
+        int[] changed = {SectionMarks.around(4 << 8 | 7 << 4 | 3), SectionMarks.around(5 << 8), SectionMarks.around(1 << 8)};
+        live[0].setBlockState(3, 4, 7, dirt);
+        live[1].setBlockState(0, 5, 0, air);
+        live[2].setBlockState(0, 1, 0, plank);
+        made.colour(live);
+        int[] apart = BurntAhead.apart(burnt, live, null, changed, made.masks());
+        assertEquals(0, apart[0], "as foreseen");
+        assertEquals(changed[1], apart[1]);
+        assertEquals(changed[2], apart[2]);
     }
 
     @Test
