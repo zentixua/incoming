@@ -35,7 +35,8 @@ while true; do
     printf '%s\t%s\t%s\n' "$b" "$name" "$link"
   done)
   mine=$(printf '%s\n' "$checks" | awk -F'\t' -v re="$need" '$2 ~ re')
-  if [ "$(printf '%s\n' "$mine" | grep -c .)" -ge 1 ] && ! printf '%s\n' "$mine" | grep -q '^pending'; then
+  if [ "$(printf '%s\n' "$mine" | grep -c .)" -ge 1 ] && ! printf '%s\n' "$mine" | grep -q '^pending' &&
+      ! printf '%s\n' "$checks" | grep -q $'^pending\tdraft\t'; then # a late push has cancelled Итог and is asking for the draft state
     if ! printf '%s\n' "$mine" | grep -qv '^pass'; then
       echo "PR $pr (${sha:0:8}): Итог is green after $(( ($(date +%s) - started) / 60 )) min of waiting"; exit 0
     fi
@@ -50,7 +51,7 @@ while true; do
   fi
   # checks not yet present: after 5 min, say what is pending (one line, not every iteration)
   if [ -z "$mine" ] && [ $quiet = 0 ] && [ $(( $(date +%s) - started )) -gt 300 ]; then
-    echo "$(date +%T) no checks for ${sha:0:8} after 5 min (mergeable=$mergeable; a draft gets none until it is ready) — still waiting"; quiet=1
+    echo "$(date +%T) no checks for ${sha:0:8} after 5 min (mergeable=$mergeable; a draft gets no Итог until it is ready) — still waiting"; quiet=1
   fi
   sleep 60
 done

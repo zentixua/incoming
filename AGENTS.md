@@ -57,7 +57,7 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
   has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 - **A clean number never clears a fault that is seen or heard; a verdict holds only for what was run:** that build, view and settings.
 
-**Work and merge.** Branch, code, draft PR (no CI yet), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
+**Work and merge.** Branch, code, draft PR (CI builds only a ready one), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
 - **GitHub stops the whole account at about 500 writes an hour** (pull requests, comments, reviews, merges; all sessions together), for everybody at once. One pull
   request for a batch of small changes; commits gathered into one push; state and report are edits of the pull request's description, a comment only for what

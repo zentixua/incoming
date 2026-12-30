@@ -7,12 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -43,6 +46,40 @@ class GreatFallTest {
         assertTrue(m.find(), c.waits());
         assertTrue(Integer.parseInt(m.group(1)) < 1500, c.waits());
         c.free();
+    }
+
+    /** How many threads help, and whether they come at all, changes how late a fall is and not where one block of it ends. */
+    @Test
+    void aFallIsTheSameWithAnyNumberOfThreads() {
+        long alone = digest(0);
+        ExecutorService threads = Executors.newFixedThreadPool(3);
+        try {
+            Split.with(threads, 3, 64);
+            assertEquals(alone, digest(3));
+        } finally {
+            Split.with(r -> {}, 0, 0);
+            threads.shutdown();
+        }
+    }
+
+    private static long digest(int help) {
+        assertEquals(help, Split.help());
+        Town t = Buildings.core(21, 21, 12, 9, 6, 3, false);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 5);
+        c.open();
+        for (int x = 0; x < 21; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 14; z++) c.remove(x, y, z, 0, 0, 0, false);
+        c.close();
+        long digest = 1;
+        int most = 0;
+        for (int k = 0; k < 400 && c.active(); k++) {
+            c.step();
+            most = Math.max(most, c.pieces.size());
+            digest = LookBench.digest(digest, c);
+            c.taken();
+        }
+        c.free();
+        assertTrue(most > 600, "too few pieces to share out: " + most);
+        return digest;
     }
 
     /** The physics gives way while a house is let go: the step ends with the error, and the end without motion finds every block that left. */
