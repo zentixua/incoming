@@ -117,7 +117,7 @@ final class Givers {
     /**
      * Looks from the eye: from now on old matter gives way if a fresh cloud is near and there is such matter far behind it, or a front's anywhere. It goes on so till {@link #yielded}.
      * True: from here on the old is to take the wider cells on itself, for that began or a fresh cloud came near where there was none. A great burst's own smoke, as it grew old, gave way to what was still young of it and
-     * did so for minutes, with nothing fresh near: by that beginning alone a strike two minutes after it was born in the old smoke's cells, and lay as a low heap. It is said until it is {@link #handed}.
+     * did so for minutes, with nothing fresh near: by that beginning alone a blast two minutes after it was born in the old smoke's cells, and lay as a low heap. It is said until it is {@link #handed}.
      */
     boolean look(float x, float y, float z) {
         boolean gave = yields(), was = near; eyeX = x; eyeY = y; eyeZ = z; float d = Float.MAX_VALUE;
