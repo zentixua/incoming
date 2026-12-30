@@ -127,6 +127,8 @@ class GreatFallTest {
         for (int i = -7; i <= 7; i++) for (int j = -7; j <= 7; j++) for (int k = -7; k <= 7; k++)
             if (i * i + j * j + k * k <= 49 && c.at(x + i, y + j, z + k).solid()) c.remove(x + i, y + j, z + k, i * 3, 3 + j, k * 3, (i + j + k & 1) == 0);
         c.close();
+    }
+
     /** Nine towers wall to wall, 300,000 blocks, with nothing left of their ground floor: the way to the land was given up after 120,000 blocks, and what has more was taken to stand. */
     @Test
     void towersWallToWallFallWithoutTheirFoot() {
