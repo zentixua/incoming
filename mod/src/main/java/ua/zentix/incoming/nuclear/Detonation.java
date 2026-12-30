@@ -598,7 +598,19 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
             return ARRIVAL.computeIfAbsent(d, x -> ArrivalTable.of(x.yieldKt, x.groundHob(), Math.max(1000, x.metres(tableRange(x)))));
         }
 
+        /** The detonation asked last and its front: a wave asks for thousands of arrivals in a row, and the map's key is all seventeen fields, hashed and compared at every one. */
+        private record Asked(Detonation of, FrontProfile front) {}
+        private static volatile @org.jetbrains.annotations.Nullable Asked asked;
+
         static FrontProfile front(Detonation d) {
+            Asked last = asked;
+            if (last != null && last.of == d) return last.front;
+            FrontProfile front = made(d);
+            asked = new Asked(d, front);
+            return front;
+        }
+
+        private static FrontProfile made(Detonation d) {
             // model near epicenter: flash and fireball unchanged; beyond dust wall (0.3 psi), only sound
             return FRONT.computeIfAbsent(d, x -> FrontProfile.of(x.arrival(), x.scale, FrontProfile.slowFrom(x.fireballRadius()),
                     x.slantOf(x.groundRange(HIT_KPA)), tableRange(x), x.wave * FrontProfile.SOUND_SPEED));

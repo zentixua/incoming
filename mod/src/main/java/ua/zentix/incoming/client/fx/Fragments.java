@@ -250,6 +250,13 @@ public final class Fragments {
         return true;
     }
 
+    /** Whether a new piece {@code away} blocks from the eye would get a slot now: asked before what it needs is worked out. */
+    public static boolean takes(double away) {
+        if (rehearsing) return true;
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return LIVE.takes(away * away, cap(), tick, f -> eye.distanceToSqr(f.x(), f.y(), f.z()));
+    }
+
     /** Pieces are made and flown a few ticks: none is counted or seen ({@link StrikeRehearsal}). */
     private static boolean rehearsing;
     /** Of them given to the game's own list so far, and at most. */

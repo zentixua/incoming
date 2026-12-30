@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.fx;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.PriorityQueue;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
@@ -17,10 +16,11 @@ import java.util.function.ToDoubleFunction;
  * @param <T> piece
  */
 final class FarthestPool<T> {
-    private record Ranked<T>(T item, double d) {}
-
     private final List<T> live = new ArrayList<>();
-    private final PriorityQueue<Ranked<T>> far = new PriorityQueue<>((a, b) -> Double.compare(b.d, a.d));
+    /** The heap, the farthest first: pieces and their distances as they were asked this tick. One room for good: at a wave it is made anew every tick, of all pieces. */
+    private Object[] far = new Object[64];
+    private double[] away = new double[64];
+    private int ranked;
     private final Predicate<T> alive;
     private final Consumer<T> remove;
     /** Tick the heap was built; pieces evicted that tick (already out of the heap, retained in the list until {@link #purge}). */
@@ -43,39 +43,81 @@ final class FarthestPool<T> {
      * the farthest piece beyond {@code d} is evicted); false otherwise. {@code distance} is a piece's squared distance.
      */
     boolean admit(double d, int cap, long tick, ToDoubleFunction<T> distance) {
+        if (!takes(d, cap, tick, distance)) return false;
+        if (size() < cap) return true;
+        @SuppressWarnings("unchecked") T top = (T) far[0];
+        leave();
+        if (alive.test(top)) remove.accept(top);
+        evicted++;
+        return true;
+    }
+
+    /** What {@link #admit} would answer, and nothing gives way yet. */
+    boolean takes(double d, int cap, long tick, ToDoubleFunction<T> distance) {
         if (size() < cap) return true;
         if (farTick != tick) {
-            far.clear();
-            for (T t : live) far.add(new Ranked<>(t, distance.applyAsDouble(t)));
+            empty();
+            for (T t : live) rank(t, distance.applyAsDouble(t));
             farTick = tick;
         }
         // heap contains every listed piece not yet evicted (only purge cleans the list and resets the heap); as with
         // scanning, a self-expired piece not yet purged may be the farthest: its slot is freed without remove
-        Ranked<T> top = far.peek();
-        if (top == null || top.d <= d) return false;
-        far.poll();
-        if (alive.test(top.item)) remove.accept(top.item);
-        evicted++;
-        return true;
+        return ranked > 0 && away[0] > d;
+    }
+
+    private void rank(T item, double d) {
+        if (ranked == far.length) {
+            far = java.util.Arrays.copyOf(far, 2 * ranked);
+            away = java.util.Arrays.copyOf(away, 2 * ranked);
+        }
+        int i = ranked++;
+        for (int up; i > 0 && away[up = (i - 1) >> 1] < d; i = up) {
+            far[i] = far[up];
+            away[i] = away[up];
+        }
+        far[i] = item;
+        away[i] = d;
+    }
+
+    /** The farthest leaves the heap. */
+    private void leave() {
+        Object item = far[--ranked];
+        double d = away[ranked];
+        far[ranked] = null;
+        if (ranked == 0) return;
+        int i = 0;
+        for (int down; (down = 2 * i + 1) < ranked; i = down) {
+            if (down + 1 < ranked && away[down + 1] > away[down]) down++;
+            if (away[down] <= d) break;
+            far[i] = far[down];
+            away[i] = away[down];
+        }
+        far[i] = item;
+        away[i] = d;
+    }
+
+    private void empty() {
+        java.util.Arrays.fill(far, 0, ranked, null);
+        ranked = 0;
     }
 
     /** New piece at squared distance {@code d} (after {@link #admit}). */
     void add(T item, double d, long tick) {
         live.add(item);
-        if (farTick == tick) far.add(new Ranked<>(item, d));
+        if (farTick == tick) rank(item, d);
     }
 
     /** Tick: the list retains pieces accepted by {@code keep} (evicted ones are already dead). */
     void purge(Predicate<T> keep) {
         live.removeIf(keep.negate());
         evicted = 0;
-        far.clear();
+        empty();
         farTick = Long.MIN_VALUE;
     }
 
     void clear() {
         live.clear();
-        far.clear();
+        empty();
         farTick = Long.MIN_VALUE;
         evicted = 0;
     }

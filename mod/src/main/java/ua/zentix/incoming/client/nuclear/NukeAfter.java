@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Burning city (DESIGN-nuke §5): fire roar from all burning locations, wind drawn into fire, crackling and late
@@ -60,8 +61,6 @@ final class NukeAfter {
     private static final double WIND_AT = Math.toRadians(50);
     /** Wind into fire: sink strength ∑ s / d from fires within {@link #WIND_RANGE}; full at 5000 fires 100 blocks away. */
     private static final double WIND_RANGE = 1500, WIND_REF = 5000 / 100.0, WIND_VOLUME = 0.3;
-    /** Model points per ring: this many blocks apart around the circumference. */
-    private static final double ARC = 64;
     /** Recalculate strength once per this many ticks (loop volume transitions smoothly between them). */
     private static final int EVERY = 5;
     /** Collapses: nearby ruin locations (maximum distance), number retained, initial rate and decay. */
@@ -76,6 +75,10 @@ final class NukeAfter {
     private final RandomSource random;
     @Nullable
     private FireField field;
+    private final CompletableFuture<FireField> made;
+    /** Ticks its making was waited for, and at most. */
+    private int waited;
+    private static final int WAITS = 2;
     private List<FireField.Secondary> secondaries = List.of();
     private int nextSecondary = -1;
     private final AmbientLoop[] roar = new AmbientLoop[QUADRANTS];
@@ -103,12 +106,14 @@ final class NukeAfter {
         this.a = a;
         this.d = a.d;
         this.random = RandomSource.create(d.seed() ^ 0xAF7E5L);
+        this.made = CompletableFuture.supplyAsync(() -> new FireField(a.d), net.minecraft.Util.backgroundExecutor());
     }
 
-    /** Fire model on first need (detonation radii are calculated from tables). */
+    /** Fire model: a worker makes it as the burst is told (thousands of points round it); who needs it sooner makes it at once. */
     private FireField field() {
         if (field == null) {
-            field = new FireField(d);
+            FireField ready = made.exceptionally(e -> null).getNow(null);
+            field = ready != null ? ready : new FireField(d);
             secondaries = field.secondaries();
         }
         return field;
@@ -124,6 +129,11 @@ final class NukeAfter {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
+        // nothing burns yet in the tick of the flash itself, and the frame has all else to do
+        if (field == null && !made.isDone() && waited < WAITS) {
+            waited++;
+            return;
+        }
         FireField f = field();
         double t = a.ticks(0);
         if (nextSecondary < 0) {
@@ -138,7 +148,8 @@ final class NukeAfter {
             end();
             return;
         }
-        if ((long) t % EVERY == 0) measure(level, f, t, ear, field);
+        if ((long) t % EVERY == 0 || waited > 0) measure(level, f, t, ear, field);
+        waited = 0;
         sound(ear);
         if (field) secondaries(level, t);
         collapses(t);
@@ -177,12 +188,10 @@ final class NukeAfter {
         for (int i = 0; i < f.fires.length; i++) {
             double burning = f.burning(i, t);
             if (burning <= 0) continue;
-            double r = FireField.radius(i);
-            int n = (int) Math.max(8, Math.min(96, Math.ceil(2 * Math.PI * r / ARC)));
-            double each = burning / n, offset = i * 0.618;
-            for (int j = 0; j < n; j++) {
-                double ang = 2 * Math.PI * (j + 0.5) / n + offset;
-                double x = b.x + Math.cos(ang) * r, z = b.z + Math.sin(ang) * r;
+            double[] points = f.points[i];
+            double each = burning / (points.length / 2);
+            for (int j = 0; j < points.length; j += 2) {
+                double x = b.x + points[j], z = b.z + points[j + 1];
                 // local chunks show actual fire: the model there is for comparison only
                 // the model counts every column as fueled: weigh it by the storm's terrain survey
                 double fueled = each * a.storm.fuelAt(x, z);

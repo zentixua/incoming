@@ -259,7 +259,18 @@ public final class GroundTremble {
     private void pinch(ClientLevel level, Leak l, boolean mine, double shaking) {
         double some = Fx.density(new Vec3(l.x, l.y, l.z));
         int n = (int) Math.round(some * (mine ? 13 + 26 * shaking * l.share + random.nextInt(8) : 9 + random.nextInt(8)));
-        for (int k = 0; k < n; k++) grit(level, l.of, l.at, l.x + .09 * random.nextGaussian(), l.y, l.z + .09 * random.nextGaussian(), !mine);
+        // the grains of a pinch fall down one column of blocks, two at most
+        int column = Integer.MIN_VALUE, row = 0;
+        double under = 0;
+        for (int k = 0; k < n; k++) {
+            double x = l.x + .09 * random.nextGaussian(), z = l.z + .09 * random.nextGaussian();
+            if (Mth.floor(x) != column || Mth.floor(z) != row) {
+                column = Mth.floor(x);
+                row = Mth.floor(z);
+                under = floor(level, x, l.y, z);
+            }
+            grit(level, l.of, l.at, x, l.y, z, under, !mine);
+        }
         // what lies on a roof goes with the wind that is; no wind comes down a mine
         float big = (mine ? .24f : .34f) + .14f * random.nextFloat();
         Fx.veil(dust(l.of, level, l.at)).size(big, 2.6f * big).life(45 + random.nextInt(35)).alpha((mine ? .26f : .36f) * (.6f + .4f * random.nextFloat())).wind(mine ? 0 : .5f)
@@ -274,11 +285,11 @@ public final class GroundTremble {
     }
 
     /** A crumb of that block lets go at the place. */
-    private void grit(ClientLevel level, BlockState of, BlockPos at, double x, double y, double z, boolean roof) {
+    private void grit(ClientLevel level, BlockState of, BlockPos at, double x, double y, double z, double under, boolean roof) {
         // right before the eye a grain is a sheet of squares
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         if (Math.hypot(x - eye.x, z - eye.z) < CLOSE) return;
-        Minecraft.getInstance().particleEngine.add(new Grit(level, x, y, z, Pebble.of(of), at, floor(level, x, y, z), roof));
+        Minecraft.getInstance().particleEngine.add(new Grit(level, x, y, z, Pebble.of(of), at, under, roof));
     }
 
     /** Height of the first thing under a place that a crumb falls on. */
@@ -378,7 +389,8 @@ public final class GroundTremble {
             BlockState s = level.getBlockState(c);
             double chance = shaking * looseness(s);
             if (random.nextDouble() >= chance) continue;
-            grit(level, s, c, c.getX() + random.nextDouble(), c.getY() - .02, c.getZ() + random.nextDouble(), false);
+            double x = c.getX() + random.nextDouble(), y = c.getY() - .02, z = c.getZ() + random.nextDouble();
+            grit(level, s, c, x, y, z, floor(level, x, y, z), false);
         }
     }
 

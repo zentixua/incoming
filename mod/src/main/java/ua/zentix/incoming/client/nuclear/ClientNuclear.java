@@ -26,7 +26,6 @@ import ua.zentix.incoming.util.StrikeClock;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -75,6 +74,8 @@ public final class ClientNuclear {
         /** Detonation age shown on this client ({@link AgeClock}). */
         final AgeClock clock;
         final WaveEvents events = new WaveEvents();
+        /** The clock of everything its wind carries, one for all ({@link BlastGust#at}). */
+        final BlastGust.TickClock gusts;
         final long epoch = playbackEpoch;
         private double lastFrameAge = Double.NaN;
         private long lastFrameNanos;
@@ -104,6 +105,7 @@ public final class ClientNuclear {
         private Active(Detonation d, boolean live, long clientNow, @Nullable Active known) {
             this.d = d;
             this.live = live;
+            this.gusts = new BlastGust.TickClock(d.id(), ClientNuclear::ticked, ClientNuclear::ticksOf);
             // Live: the packet is the server's first anchor. Entry or seek: age starts from the level's game time.
             long start = live ? 0 : Math.max(0, clientNow - d.gameTime());
             if (Replay.active()) {
@@ -673,6 +675,11 @@ public final class ClientNuclear {
         NukeLight.reset();
     }
 
+    /** The world's tags are others now: what blocks are made of is asked anew. Any thread. */
+    public static void tagsUpdated() {
+        TornMatter.forget();
+    }
+
     public static void radiation(S2C.Radiation p) {
         radiation = p;
     }
@@ -688,7 +695,7 @@ public final class ClientNuclear {
             return;
         }
         var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> a.d.arrivalTicks(
-                Vec3.atCenterOf(piece.pos()).distanceTo(a.d.burst())));
+                Math.sqrt(piece.pos().distToCenterSqr(a.d.burst()))));
         if (receipt == null) {
             if (DIAG) {
                 var repeated = new WaveEvents.Receipt(a.clock.confirmed(), a.events.ordinal(p), p, a.age());
@@ -968,7 +975,19 @@ public final class ClientNuclear {
     }
 
     public static List<Active> detonations() {
-        return DETONATIONS.isEmpty() ? List.of() : Collections.unmodifiableList(new ArrayList<>(DETONATIONS.values()));
+        // one list until they change: it is asked for every mob, several times a tick
+        if (!same(all, DETONATIONS.values())) all = List.copyOf(DETONATIONS.values());
+        return all;
+    }
+
+    /** What {@link #detonations} gave last. */
+    private static List<Active> all = List.of();
+
+    private static boolean same(List<Active> list, java.util.Collection<Active> now) {
+        if (list.size() != now.size()) return false;
+        int i = 0;
+        for (Active a : now) if (list.get(i++) != a) return false;
+        return true;
     }
 
     public static boolean isEmpty() {
