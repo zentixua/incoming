@@ -117,10 +117,10 @@ public final class WaveFalls {
     private static final double WHITE = .4;
 
     /** The near house in this chunk breaks before anybody sees the land under it burnt. */
-    static boolean fallsUnseen(long chunk) {
+    static boolean fallsUnseen(long chunk, int strike) {
         for (Event e : EVENTS.values()) {
             Standing s = e.d == null ? null : e.standing.get(chunk);
-            if (s != null && s.part.near != null && !s.blown && !s.voxy && s.breaks <= WHITE) return true;
+            if (s != null && s.part.strike == strike && s.part.near != null && !s.blown && !s.voxy && s.breaks <= WHITE) return true;
         }
         return false;
     }

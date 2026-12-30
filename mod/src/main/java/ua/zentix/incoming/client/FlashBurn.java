@@ -1,11 +1,15 @@
 package ua.zentix.incoming.client;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,10 +20,15 @@ import net.minecraft.world.level.lighting.LightEngine;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.client.nuclear.FlashMarksClient;
+import ua.zentix.incoming.client.replay.Replay;
+import ua.zentix.incoming.compat.FlashbackReplay;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.ScorchedBiomes;
 import ua.zentix.matter.blocks.ClientGas;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Land a flash has burnt, chunk by chunk as the server tells it ({@link S2C.FlashBurnt}): hundreds of chunks within a few ticks, each with some dozens of blocks that are only another turf or a plant
@@ -47,7 +56,8 @@ final class FlashBurn {
         ClientLevel level = Minecraft.getInstance().level;
         int x = ChunkPos.getX(p.chunk()), z = ChunkPos.getZ(p.chunk());
         LevelChunk chunk = level == null ? null : level.getChunkSource().getChunk(x, z, false);
-        if (chunk == null) {
+        // a replay's own server has the blocks and colours from the game's packets beside this one ({@link #recorded})
+        if (chunk == null || Replay.active()) {
             marks.run();
             return;
         }
@@ -59,12 +69,35 @@ final class FlashBurn {
             COLOURED.add(p.chunk());
             for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
         }
+        FlashbackReplay.also(() -> recorded(level, chunk, p));
         RuinsAhead.burnt(chunk, masks);
         VoxyIngest.changed(chunk, masks);
         for (int i = 0; i < masks.length; i++) if ((masks[i] & SectionMarks.ALL) != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) DRAWN.add(SectionPos.asLong(x + dx, chunk.getMinSection() + i + dy, z + dz));
         }
         marks.run((sx, sy, sz) -> DRAWN.add(SectionPos.asLong(sx, sy, sz)));
+    }
+
+    /** The same as the game would have sent it, for a recording: what the server says, not what the client has made of it. */
+    private static List<Packet<?>> recorded(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p) {
+        List<Packet<?>> out = new ArrayList<>();
+        var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+        LevelChunkSection[] told = new LevelChunkSection[chunk.getSectionsCount()];
+        ShortOpenHashSet[] cells = new ShortOpenHashSet[told.length];
+        for (int c : p.cells()) {
+            int i = RuinPlan.sectionOf(c), state = RuinPlan.state(c);
+            if (i >= told.length || state >= p.states().size()) continue;
+            if (told[i] == null) {
+                told[i] = new LevelChunkSection(biomes);
+                cells[i] = new ShortOpenHashSet();
+            }
+            int x = c & 15, y = c >> 8 & 15, z = c >> 4 & 15;
+            told[i].setBlockState(x, y, z, p.states().get(state), false);
+            cells[i].add((short) (x << 8 | z << 4 | y));
+        }
+        for (int i = 0; i < told.length; i++) if (told[i] != null) out.add(new ClientboundSectionBlocksUpdatePacket(SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(i)), cells[i], told[i]));
+        if (p.levels().length > 0) out.add(ClientboundChunksBiomesPacket.forChunks(List.of(chunk)));
+        return out;
     }
 
     private static void begin(ClientLevel level) {

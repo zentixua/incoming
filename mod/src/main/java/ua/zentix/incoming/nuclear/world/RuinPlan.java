@@ -861,12 +861,16 @@ public final class RuinPlan {
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash(), !one);
         if (one) {
             S2C.FlashBurnt packet = burnt(chunk, standing, recoloured);
+            toldWhole = standing == null && packet.cells().length == cells.length;
             for (ServerPlayer p : viewers) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
         }
         int lit = light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
         return lit;
     }
+
+    /** All of this layer went to who holds the chunk as it was written: nothing of it waits for the world's next tick. */
+    boolean toldWhole;
 
     /** Who gets the burnt land as one packet: all who have the chunk, where it ticks and does not go to them whole anyway. */
     private static List<ServerPlayer> burntFor(ServerLevel level, LevelChunk chunk) {

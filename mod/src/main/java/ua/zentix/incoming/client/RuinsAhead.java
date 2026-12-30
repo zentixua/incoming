@@ -79,6 +79,7 @@ public final class RuinsAhead {
     private static final int EARLY = 2;
     /** Ruins that came and are kept from the eye for the front are shown so long after their time whatever happens, ticks. */
     private static final int AT_LAST = 20;
+    private static final long HOLDS = 1_000_000_000L;
     /** Ticks between two looks at what the flash did to the chunks. */
     private static final int LOOK = 2;
 
@@ -142,6 +143,8 @@ public final class RuinsAhead {
         private final LongOpenHashSet owed = new LongOpenHashSet();
         /** Sections the flash has burnt that nobody will see so: the chunk falls while the picture is still white, and they are drawn with that ({@link #hold}). */
         private final LongOpenHashSet burnt = new LongOpenHashSet();
+        /** Since when they wait, ns: no longer than {@link #HOLDS}, whatever becomes of the blow. */
+        private long held;
         /** The server said that its houses stay ({@link #stand}). */
         private boolean kept;
         /** What the ruins change in each section ({@link SectionMarks#bit}); null: not compared yet. */
@@ -337,7 +340,9 @@ public final class RuinsAhead {
     /** Whether the drawing of a burnt section waits for the blow, a moment from now ({@link WaveFalls#fallsUnseen}): built burnt first it was built twice, and seen once. */
     static boolean hold(int x, int y, int z) {
         Twin t = twin(x, z);
-        if (t == null || t.stage != STANDS || t.arrived || !WaveFalls.fallsUnseen(ChunkPos.asLong(x, z))) return false;
+        if (t == null || t.stage != STANDS || t.arrived || !WaveFalls.fallsUnseen(ChunkPos.asLong(x, z), t.strike)) return false;
+        if (t.burnt.isEmpty()) t.held = System.nanoTime();
+        if (builder != null) builder.incoming$stale(x, y, z);
         t.burnt.add(SectionPos.asLong(x, y, z));
         return true;
     }
@@ -764,7 +769,7 @@ public final class RuinsAhead {
             LevelChunk live = live(level, t);
             if (live == null) continue;
             if (t.stage != STANDS) continue;
-            if (!t.burnt.isEmpty() && t.timed && looked > t.due) release(t);
+            if (!t.burnt.isEmpty() && System.nanoTime() - t.held > HOLDS) release(t);
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
                 t.marks = marks;
