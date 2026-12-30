@@ -196,6 +196,17 @@ final class RuinWindow {
         return solid[wz * SIDE + wx];
     }
 
+    /** Lowest support top of chunk {@code k}, empty columns aside; {@code Integer.MAX_VALUE} — none, or the chunk is not in the window. */
+    int low(int k) {
+        int low = Integer.MAX_VALUE;
+        if (!present(k)) return low;
+        for (int i = 0; i < 256; i++) {
+            int s = solid(((k % 3) << 4) + (i & 15), ((k / 3) << 4) + (i >> 4));
+            if (s != Integer.MIN_VALUE) low = Math.min(low, s);
+        }
+        return low;
+    }
+
     /** Whether chunk {@code k} is in the window. */
     boolean present(int k) {
         return shots[k] != null;
