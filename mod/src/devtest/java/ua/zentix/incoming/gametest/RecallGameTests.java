@@ -17,7 +17,7 @@ import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.SalvoData;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.strike.Waypoints;
@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Own release ({@link ServerActions#recall}): only own strikes, self-destruction; nuclear and unguided - do not respond. */
+/** Own release ({@link StandDown#recall}): only own strikes, self-destruction; nuclear and unguided - do not respond. */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class RecallGameTests {
@@ -99,7 +99,7 @@ public final class RecallGameTests {
             if (line.startsWith("Stand down")) lines.add(line);
         }));
 
-        ServerActions.Recalled r = ServerActions.recall(level.getServer(), a, "check");
+        StandDown.Recalled r = StandDown.recall(level.getServer(), a, "check");
         h.assertTrue(mine.isRemoved(), "own missile did not self-destruct in flight");
         h.assertTrue(!bomber.isRemoved() && bomber.hasReleased(), "B-2 did not turn away before release: removed " + bomber.isRemoved());
         h.assertTrue(onRail.isRemoved() && launcher.isRemoved(), "own missile on the rail or launcher remained");

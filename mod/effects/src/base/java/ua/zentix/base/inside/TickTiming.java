@@ -1,15 +1,12 @@
 package ua.zentix.base.inside;
 
-import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.util.profiling.metrics.MetricCategory;
 
-import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
-import java.util.function.LongToIntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -22,9 +19,11 @@ public final class TickTiming implements ProfilerFiller {
     final TickReserve reserve = new TickReserve();
     private final LongSupplier time;
     private ProfilerFiller previous, installed;
-    private BooleanSupplier savingOnly = () -> false;
-    private long started, optionalStarted, optionalNanos;
-    private int depth, optionalDepth = -1;
+    private Unloads unloads = Unloads.NONE;
+    private long started, unloadStarted, optionalNanos;
+    /** Depth of the running chunk_unload section, −1: none; chunks it found to drop; unload callbacks it must run. */
+    private int depth, unloadDepth = -1, drops;
+    private boolean overdue;
     private int chunkUnloadSections;
     private boolean unloadDebt;
     boolean active;
@@ -38,20 +37,33 @@ public final class TickTiming implements ProfilerFiller {
         this.time = time;
     }
 
+    /** What {@code ChunkMap.processUnloads} works on in the world that ticks now. */
+    public interface Unloads {
+        Unloads NONE = new Unloads() {
+            @Override public int drops() { return 0; }
+            @Override public boolean overdue() { return false; }
+        };
+
+        /** Chunks waiting to be dropped, those generation still holds included. */
+        int drops();
+
+        /** More callbacks wait than vanilla leaves for a tick with time. */
+        boolean overdue();
+    }
+
     void begin(MinecraftServer server) {
-        begin(() -> false);
+        begin();
         active = true;
         previous = server.getProfiler();
         installed = ProfilerFiller.tee(previous, this);
         server.profiler = installed;
     }
 
-    public void begin(BooleanSupplier savingOnly) {
-        this.savingOnly = savingOnly;
+    public void begin() {
         started = time.getAsLong();
         optionalNanos = 0;
         depth = 0;
-        optionalDepth = -1;
+        unloadDepth = -1;
         chunkUnloadSections = 0;
         unloadDebt = false;
         active = false;
@@ -59,21 +71,18 @@ public final class TickTiming implements ProfilerFiller {
 
     void level(ServerLevel level) {
         var map = level.getChunkSource().chunkMap;
-        LongToIntFunction generationRefs = pos -> {
-            var holder = map.getUpdatingChunkIfPresent(pos);
-            return holder == null ? 0 : holder.getGenerationRefCount();
-        };
-        savingOnly = () -> !hasMandatoryUnloads(map.toDrop, generationRefs, map.unloadQueue);
+        level(new Unloads() {
+            @Override public int drops() { return map.toDrop.size(); }
+            @Override public boolean overdue() { return TickTiming.overdue(map.unloadQueue); }
+        });
     }
 
-    /** Match processUnloads with hasTime=false: removable holders, or queued callbacks beyond 2000. */
-    static boolean hasMandatoryUnloads(LongSet toDrop, LongToIntFunction generationRefs, Iterable<?> unloadQueue) {
-        for (var it = toDrop.iterator(); it.hasNext(); ) {
-            // Missing holders are stale IDs that vanilla removes; generation-held entries are left alone.
-            if (generationRefs.applyAsInt(it.nextLong()) == 0) return true;
-        }
-        // pendingUnloads may only be waiting on save futures. Even ready callbacks below this threshold wait
-        // for hasTime. Stop counting at the threshold rather than walking an arbitrarily large queue twice.
+    void level(Unloads unloads) {
+        this.unloads = unloads;
+    }
+
+    /** As processUnloads with hasTime=false: it runs what is over 2000. A walk of the queue, for it knows no size of its own, no further than it must. */
+    static boolean overdue(Iterable<?> unloadQueue) {
         int queued = 0;
         for (Object ignored : unloadQueue) if (++queued > 2000) return true;
         return false;
@@ -86,7 +95,7 @@ public final class TickTiming implements ProfilerFiller {
         }
         previous = installed = null;
         active = false;
-        savingOnly = () -> false;
+        unloads = Unloads.NONE;
     }
 
     public long mandatoryNanos(long ownNanos) {
@@ -108,23 +117,23 @@ public final class TickTiming implements ProfilerFiller {
 
     @Override public void push(String name) {
         depth++;
-        if (optionalDepth < 0 && "chunk_unload".equals(name)) {
+        if (unloadDepth < 0 && "chunk_unload".equals(name)) {
             chunkUnloadSections++;
-            if (savingOnly.getAsBoolean()) {
-                optionalDepth = depth;
-                optionalStarted = time.getAsLong();
-            } else {
-                unloadDebt = true;
-            }
+            unloadDepth = depth;
+            drops = unloads.drops();
+            overdue = unloads.overdue();
+            unloadStarted = time.getAsLong();
         }
     }
 
     @Override public void push(Supplier<String> name) { depth++; }
 
     @Override public void pop() {
-        if (optionalDepth >= 0 && depth == optionalDepth) {
-            optionalNanos += time.getAsLong() - optionalStarted;
-            optionalDepth = -1;
+        if (unloadDepth >= 0 && depth == unloadDepth) {
+            // vanilla passes over chunks that generation holds and drops up to 200 others with time or without: fewer are left when there was one
+            if (overdue || unloads.drops() < drops) unloadDebt = true;
+            else optionalNanos += time.getAsLong() - unloadStarted;
+            unloadDepth = -1;
         }
         depth--;
     }

@@ -8,7 +8,6 @@ import ua.zentix.base.api.BlackBody;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLayer;
 import ua.zentix.incoming.client.fx.layer.RingPass;
-import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 /** The frame's condensation rings for the effects layer: {@link CondensationRings} of the detonations nearest to the eye, and the light they stand in. */
 public final class NukeRings {
@@ -16,7 +15,7 @@ public final class NukeRings {
 
     private static final RingPass.Frame FRAME = new RingPass.Frame();
     private static final NukePall.Sky SKY = new NukePall.Sky();
-    private static final double[] BALL = new double[4], CENTRE = new double[3], BEAM = new double[3];
+    private static final double[] BALL = new double[4], BEAM = new double[3];
     private static final Vector4f COLUMN = new Vector4f();
     private static final java.util.List<ClientNuclear.Active> NEAR = new java.util.ArrayList<>();
     /** Off only for a measurement as a pair (the dev client's and the sandbox's {@code diag rings=0}). */
@@ -49,13 +48,12 @@ public final class NukeRings {
             int rows = a.rings().write(a.seconds(partial), eye, column, f.table, 1 + f.rows);
             for (int i = 0; i < rows; i++) top = Math.max(top, f.table[(1 + f.rows + i) * CondensationRings.TEXELS * 4 + 1]);
             f.rows += rows;
-            MushroomModel.Shape s = NukeBall.shape(a, partial);
-            if (s == null) continue;
+            NukeBall.Now now = NukeBall.now(a, partial);
+            if (now == null) continue;
             // presentation: the mist is lit by the fire that is seen in the cloud, not by its dark skin, whose light is gone at 6 s of 15 kt while the cap still glows
-            double kelvin = NukeBall.fire(s, a.d.yieldKt(), a.d.surface());
+            double kelvin = NukeBall.fire(now.shape(), a.d.yieldKt(), a.d.surface());
             BlackBody.light(kelvin, BALL);
-            NukeBall.centre(a, s, CENTRE);
-            f.put(RingPass.BALL + column, CENTRE[0] - eye.x, CENTRE[1] - eye.y, CENTRE[2] - eye.z, a.d.blocks(s.capR()));
+            f.put(RingPass.BALL + column, now.centre().x - eye.x, now.centre().y - eye.y, now.centre().z - eye.z, a.d.blocks(now.shape().capR()));
             f.put(RingPass.LIGHT + column, BALL[0], BALL[1], BALL[2], shown(kelvin));
         }
         NEAR.clear();
