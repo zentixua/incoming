@@ -114,20 +114,6 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         data = d;
     }
 
-    /** Pattern loaded and in video memory: the ball uses it, otherwise it is even. */
-    public static boolean ready() {
-        return data != null;
-    }
-
-    /**
-     * Frame position for rise distance {@code rise} (ball radii): index plus fraction along the frame distance (linear between frames,
-     * clamped at the ends).
-     */
-    public static double frame(double rise) {
-        Data d = data;
-        return d == null ? 0 : frame(d.rises, rise);
-    }
-
     public static double frame(float[] rises, double rise) {
         if (rise <= rises[0]) return 0;
         for (int i = 0; i < rises.length - 1; i++) {
@@ -140,12 +126,6 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
     public static float[] rises() {
         Data d = data;
         return d == null ? null : d.rises;
-    }
-
-    /** Frames in the texture (0 — not loaded). */
-    public static int frames() {
-        Data d = data;
-        return d == null ? 0 : d.rises.length;
     }
 
     /** Bind for {@code fx_nuke_ball}: unit {@link #UNIT}, sampler {@code PallBall}. */

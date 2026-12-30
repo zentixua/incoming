@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.sound;
 
 import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.OwnSources;
-import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -458,39 +457,6 @@ public final class ClientSounds {
         play(s);
     }
 
-    /**
-     * Nuclear impact on the ears: like {@link #atEar}, but controlled by “Master Volume” — it should not get
-     * quieter because the player lowered “Ambient”.
-     *
-     * @return sound handed over
-     */
-    public static SoundInstance atEarLoud(SoundEvent event, Vec3 source, float volume, float pitch) {
-        return atEar(event, source, volume, pitch, SoundSource.MASTER);
-    }
-
-    /** Like {@link #atEarLoud(SoundEvent, Vec3, float, float)}, but seed selects recording (terrain echoes repeat it). */
-    public static SoundInstance atEarLoud(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        SoundInstance s = loudShot(event, source, volume, pitch, seed);
-        play(s);
-        return s;
-    }
-
-    /**
-     * Sound {@link #atEarLoud(SoundEvent, Vec3, float, float, long)}, not yet handed to the engine ({@link #start}):
-     * anyone awaiting its start sets up waiting before {@code play} (terrain echoes).
-     */
-    public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        return shot(event, source, volume, pitch, SoundSource.MASTER, RandomSource.create(seed));
-    }
-
-    /**
-     * Sound {@link #atEar(SoundEvent, Vec3, float, float, long)} (seed-selected recording, “Ambient” category), not
-     * yet handed to the engine ({@link #start}): anyone awaiting its start sets up waiting before {@code play}.
-     */
-    public static SoundInstance shot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        return shot(event, source, volume, pitch, SoundSource.AMBIENT, RandomSource.create(seed));
-    }
-
     /** Hand sound to the engine. */
     public static void start(SoundInstance sound) {
         play(sound);
@@ -498,14 +464,6 @@ public final class ClientSounds {
 
     private static SoundInstance atEar(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category) {
         return atEar(event, source, volume, pitch, category, RANDOM);
-    }
-
-    /**
-     * Like {@link #atEar(SoundEvent, Vec3, float, float)}, but seed selects a recording from event variants:
-     * perspectives of one blast with the same seed use the same recording (perspective events have equal variant counts).
-     */
-    public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        atEar(event, source, volume, pitch, SoundSource.AMBIENT, RandomSource.create(seed));
     }
 
     private static SoundInstance atEar(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category, RandomSource random) {
@@ -520,16 +478,6 @@ public final class ClientSounds {
         float highs = Ear.farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
         return new Shot(event.getLocation(), category, volume, pitch, random, SoundInstance.Attenuation.NONE, Ear.toward(ear, source), false,
                 SoundFilters.blockedGain(open), highs);
-    }
-
-    /**
-     * Like {@link #atEar(SoundEvent, Vec3, float, float, long)}, but caller supplies the path filter (distant blast:
-     * {@link Outdoor} already computed intervening hill, ground, weather): no block ray or own air.
-     */
-    public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        play(new Shot(event.getLocation(), SoundSource.AMBIENT, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                Ear.toward(ear, source), false, gain, highs));
     }
 
     private static void play(SoundInstance sound) {

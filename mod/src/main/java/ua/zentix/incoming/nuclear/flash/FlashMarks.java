@@ -156,13 +156,6 @@ public record FlashMarks(List<Layer> layers) {
         return layers.isEmpty();
     }
 
-    /** Face count across all layers (scorch and silhouettes). */
-    public int size() {
-        int n = 0;
-        for (Layer l : layers) n += l.chars.length + l.shadows.length;
-        return n;
-    }
-
     /**
      * Charred faces of {@code detonation} replace its previous faces (chunk ruins rebuilt); layer silhouettes
      * remain.

@@ -446,11 +446,6 @@ public final class NukePall {
         FireStorms.enabled = on;
     }
 
-    /** Pall extinction at camera, 1/block (for the scenario line). */
-    public static float sigma() {
-        return sigma;
-    }
-
     /** Scenario line: pall at camera and in frame. */
     public static String describe() {
         NukePass.Frame f = FRAME;

@@ -177,11 +177,6 @@ public final class WaterModel {
         }
 
         /** Radius semi-axis of the crown's section, m: from the middle of the wall to its outer edge. */
-
-        /** Outer edge of the crown or wall, m. */
-        public double outer() {
-            return Math.max(mid + half, crownR);
-        }
     }
 
     /**

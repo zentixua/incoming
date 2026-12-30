@@ -20,7 +20,6 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
-import ua.zentix.incoming.warhead.GroundMaterial;
 
 import java.util.Locale;
 
@@ -86,10 +85,6 @@ public final class NearLitter {
     };
 
     private NearLitter() {}
-
-    public static String describe() {
-        return last;
-    }
 
     /** Material at the site: law surface and piece material; null — nothing (water, air). */
     record Cover(DustModel.Surface surface, Fragments.Kind kind, BlockState torn, boolean pieces) {}

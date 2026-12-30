@@ -77,11 +77,6 @@ public final class FlashAftermath {
 
     private FlashAftermath() {}
 
-    /** {@code SCENARIO} line: EMP arcs found for the latest detonation and smoke-wisp locations. */
-    public static String describe() {
-        return "emp arcs " + lastArcs + ", scorch smoke " + puffs + " puffs";
-    }
-
     /**
      * Live detonation: EMP and smoke wisps. {@code blackout} is the radius in which the server blacks out the grid ({@code Blackouts.nukeRadius}); 0 —
      * no blackout (disabled in settings), so lamps do not short out: otherwise they would "burn out" yet stay lit.

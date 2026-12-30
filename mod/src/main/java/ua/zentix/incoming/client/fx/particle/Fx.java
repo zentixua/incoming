@@ -198,14 +198,6 @@ public final class Fx {
             this.budget = kind.budget;
         }
 
-        public Spec copy() {
-            try {
-                return (Spec) clone();
-            } catch (CloneNotSupportedException e) {
-                throw new AssertionError(e);
-            }
-        }
-
         public Spec vel(double x, double y, double z) {
             vx = x;
             vy = y;
@@ -251,49 +243,6 @@ public final class Fx {
             return this;
         }
 
-        public Spec color(float r, float g, float b) {
-            r0 = r1 = r;
-            g0 = g1 = g;
-            b0 = b1 = b;
-            return this;
-        }
-
-        /** Colour from {@code from} to {@code to} (r, g, b in 0..1). */
-        public Spec color(float[] from, float[] to) {
-            r0 = from[0];
-            g0 = from[1];
-            b0 = from[2];
-            r1 = to[0];
-            g1 = to[1];
-            b1 = to[2];
-            return this;
-        }
-
-        /**
-         * Colour already includes open-sky light:
-         * lightmap does not darken it; frame fireball light is not added — already in the colour. Under a roof,
-         * darkens by local skylight and block light, like the lightmap relative to open sky.
-         */
-        public Spec prelit() {
-            prelit = true;
-            return this;
-        }
-
-        /**
-         * Emissive matter (fire, sparks) is {@code k} times brighter than screen white; displayed colour is clipped ({@code Sight.onScreen}):
-         * bloom ({@code FxBloom}) takes the clipped part. 1 — light as displayed.
-         */
-        public Spec hdr(double k) {
-            hdr = (float) Math.max(1, k);
-            return this;
-        }
-
-        /** Colour changes by {@code f^curve} over life fraction: > 1 keeps the initial colour longer. */
-        public Spec colorCurve(float curve) {
-            colorCurve = curve;
-            return this;
-        }
-
         public Spec alpha(float a) {
             alpha = a;
             return this;
@@ -305,23 +254,9 @@ public final class Fx {
             return this;
         }
 
-        /** Invisible for the first {@code after} ticks, then appears over {@code ticks} (smoke emerging from the fireball). */
-        public Spec fadeIn(int ticks, int after) {
-            fadeIn = ticks;
-            fadeAfter = Math.max(0, after);
-            return this;
-        }
-
         /** Life fraction where fading starts. */
         public Spec fadeFrom(float f) {
             fadeFrom = Math.min(f, 0.99f);
-            return this;
-        }
-
-        /** Incandescence: internal fire glow (0..1), fading over {@code ticks}. */
-        public Spec glow(float g, float ticks) {
-            glow = g;
-            glowTicks = ticks;
             return this;
         }
 
@@ -339,12 +274,6 @@ public final class Fx {
 
         public Spec gravity(float g) {
             gravity = g;
-            return this;
-        }
-
-        /** Billow rises with its trail ({@link Thermal}). */
-        public Spec thermal(@Nullable Thermal t) {
-            thermal = t;
             return this;
         }
 
@@ -390,25 +319,6 @@ public final class Fx {
          */
         public Spec smooth() {
             smooth = true;
-            return this;
-        }
-
-        /**
-         * Billow from a chain spaced by {@code gap} blocks along path {@code (dx, dy, dz)} (trail volume billows: one per nozzle
-         * path per tick). Visible only when overlapping neighbours on screen — looking along the trail; from the side, a screen gap
-         * between billows makes it fade, leaving only the trail ({@link FxParticle#chainShare}). Otherwise young billows,
-         * smaller than one tick's path, would form a chain of light dots on a thin trail. Step 0 disables the rule.
-         */
-        public Spec chain(double dx, double dy, double dz, double gap) {
-            double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (len < 1e-6 || gap <= 0) {
-                chainGap = 0;
-                return this;
-            }
-            chainX = (float) (dx / len);
-            chainY = (float) (dy / len);
-            chainZ = (float) (dz / len);
-            chainGap = (float) gap;
             return this;
         }
 

@@ -114,12 +114,6 @@ final class NukeAfter {
         return field;
     }
 
-    /** Whether anything from this detonation is still burning (burning-city sound). */
-    boolean burning() {
-        double t = a.ticks(0);
-        return t > 0 && t < field().endTicks() && field().total > 0;
-    }
-
     void tick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;

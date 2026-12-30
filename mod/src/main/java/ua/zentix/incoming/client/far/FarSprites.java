@@ -131,10 +131,6 @@ public final class FarSprites {
         models.begin();
     }
 
-    public boolean isEmpty() {
-        return counts[0] + counts[1] + counts[2] == 0;
-    }
-
     /** How much of each (discs, lights, models) is in the frame — in out, without allocating memory. */
     void counts(int[] into) {
         System.arraycopy(counts, 0, into, 0, counts.length);
@@ -320,22 +316,6 @@ public final class FarSprites {
     /** A baked thermal has a top: a random rotation of the ball would point the flame sideways and down. */
     static float fireballRotation() {
         return 0;
-    }
-
-    /**
-     * Glare and veil of a bright body ({@link #light}) without the body itself: the body is drawn by the volume (a nuke
-     * fireball —
-     * in the nuclear light pass, {@code fx_nuke_ball}); the light at the eye is here, with the body's visibility probe ({@link
-     * SourceProbes}: world,
-     * pall and dust wall, mushrooms in front of it).
-     *
-     * @param seen  brightness of the body against the white screen (with eye adaptation and air)
-     * @param shown the body on screen (share of white): glare and veil are not brighter
-     * @param out   numbers of {@link Sight#light} (5)
-     */
-    public void eyeLight(double dx, double dy, double dz, double radius, double seen, double pixel, float r, float g, float b, double shown,
-                         double[] out) {
-        eyeLight(dx, dy, dz, radius, seen, pixel, r, g, b, shown, 1, out);
     }
 
     /**

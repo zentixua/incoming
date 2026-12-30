@@ -39,11 +39,6 @@ public final class ArrivalTable {
         return new ArrivalTable(r, t);
     }
 
-    /** Last node's range, m. */
-    public double maxRange() {
-        return range[NODES];
-    }
-
     /** Front arrival time at range R, s. */
     public double arrivalSeconds(double rangeM) {
         if (rangeM <= 0) return 0;

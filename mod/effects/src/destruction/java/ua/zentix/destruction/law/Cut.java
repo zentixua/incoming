@@ -32,13 +32,6 @@ public enum Cut {
         this.factor = factor;
     }
 
-    /** M for a cut {@code r} m deep. */
-    double factor(double r) {
-        int i = 0;
-        while (i < bounds.length && (i == 0 && firstInclusive ? r > bounds[0] : r >= bounds[i])) i++;
-        return factor[i];
-    }
-
     /** Metres of this material {@code kg} of TNT cuts, placed with factor {@code c}. */
     public double depth(double kg, double c) {
         if (!(kg > 0)) return 0;

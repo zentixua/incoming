@@ -130,10 +130,6 @@ public class LauncherEntity extends Entity implements Launcher {
         return rack(weapon).elevation();
     }
 
-    public static int slots(WeaponType weapon) {
-        return rack(weapon).slots();
-    }
-
     /** MLRS rack: 4 rows of 10 tubes, tube spacing and length (blocks). */
     public static final int ROCKET_COLUMNS = 10, ROCKET_ROWS = 4;
     public static final float TUBE_PITCH = 0.3f, TUBE_LENGTH = 3.2f;

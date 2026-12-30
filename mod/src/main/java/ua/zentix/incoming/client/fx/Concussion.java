@@ -161,11 +161,6 @@ public final class Concussion {
         return Mth.clamp(screenEffects, 0, 1) * Mth.clamp(distortion, 0, 1);
     }
 
-    /** Last hit and current level (client scenario line). */
-    public static String describe() {
-        return String.format(Locale.ROOT, "%s level %.3f", last, level(ticks));
-    }
-
     public static void tick() {
         ticks++;
         HITS.removeIf(h -> (ticks - h.from) / 20 >= h.seconds);

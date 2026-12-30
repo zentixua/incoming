@@ -235,16 +235,6 @@ final class SlabBreach {
     }
 
     /**
-     * Breach ray from {@code o} along {@code (dx, dy, dz)}: obstacle blocks in {@code path}. Result distance from
-     * {@code o.at()} to void exit beyond obstacle (breach); −1 if no breach (path sum >1, impenetrable, excess
-     * pre-contact void, unready chunk, world edge); {@code liquid[0]} marks fluid exit (wave stops).
-     */
-    static double march(ServerLevel level, Origin o, double dx, double dy, double dz, Explosion e, ExplosionDamageCalculator damage,
-                        LongArrayList path, boolean[] liquid) {
-        return march(level, o, dx, dy, dz, e, damage, path, liquid, null);
-    }
-
-    /**
      * Same; non-null {@code used} gives sum of obstacle paths divided by respective breach radius ({@code
      * used[0]}) and geometric shape path ({@code used[1]}, world metres) until exit/stop.
      */

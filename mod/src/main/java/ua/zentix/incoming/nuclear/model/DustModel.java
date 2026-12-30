@@ -79,25 +79,6 @@ public final class DustModel {
         K_MIX = sum;
     }
 
-    /**
-     * Dust-bin mixture share still airborne after {@code seconds} in a layer {@code height} m tall: each bin settles from
-     * the mixed layer with e-folding time height / settling speed ({@link #SETTLE}). Conventional explosion clouds
-     * ({@code client/fx/smoke/CloudModel}).
-     */
-    public static double aloft(double seconds, double height) {
-        return airborne(Math.max(seconds, 0) / Math.max(height, 1));
-    }
-
-    /**
-     * Mass share of the bin mixture still airborne when ∫dt/h (s/m, h — mixed-layer height) reaches {@code settled}:
-     * Σ share·e^(−v·∫dt/h).
-     */
-    public static double airborne(double settled) {
-        double sum = 0;
-        for (int i = 0; i < SHARE.length; i++) sum += SHARE[i] * Math.exp(-SETTLE[i] * Math.max(settled, 0));
-        return sum;
-    }
-
     /** Schlichting plate roughness K_s, m (Gaj &amp; Small, eq. 7). */
     static final double ROUGHNESS = 0.05;
     /** Soil enters suspension at u* this many entrainment thresholds (Owen 1964, via Gaj &amp; Small §3.2). */

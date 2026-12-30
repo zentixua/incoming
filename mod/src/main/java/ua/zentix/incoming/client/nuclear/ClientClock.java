@@ -86,11 +86,6 @@ public final class ClientClock {
         return same && counted > was ? (counted - was) * AIR_TICKS_PER_CLOCK_TICK : 0;
     }
 
-    /** Clock now with every jump, world-clock ticks (1000 an hour): what nobody sees change. */
-    public static double now() {
-        return ticks;
-    }
-
     /** Clock now without jumps, world-clock ticks. */
     public static double rateClock() {
         return rate;

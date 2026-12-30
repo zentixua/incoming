@@ -179,11 +179,6 @@ public final class FarModels {
         shelfX = shelfY = shelfH = 0;
     }
 
-    /** Models in frame. */
-    public int count() {
-        return count;
-    }
-
     /** The model of this size at range d is wider than a tile's perspective takes (60°): it is drawn in the world instead ({@code FarFlightView#near}). */
     public static boolean tooNear(double size, double d) {
         return d < 2 * TILE_RADIUS * size;

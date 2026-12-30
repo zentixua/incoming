@@ -110,16 +110,6 @@ public final class Cell {
         return charred;
     }
 
-    /** 0..1: soot of other blocks' smoke on it. */
-    public double soot() {
-        return soot;
-    }
-
-    /** 0..1: how its char glows. */
-    public double ember() {
-        return ember;
-    }
-
     /** All that is seen of it, in few steps so that it is told seldom: charred 0..4, soot 0..3, ember 0..2, flames 0..3, soaked ({@link Looks}). 0: nothing. */
     public int looks() {
         double glow = ember * charred;

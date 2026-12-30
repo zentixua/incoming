@@ -86,10 +86,6 @@ public final class TerrainEcho {
      */
     public record Reflection(double x, double y, double z, double azimuth, double delay, double energy, double extraPath, double distance,
                              double early, double spread) {
-        /** Gain (amplitude) relative to direct impact. */
-        public double gain() {
-            return Math.sqrt(energy);
-        }
     }
 
     /** Ray step at distance r: farther means larger (distant slope already subtends a small angle). */

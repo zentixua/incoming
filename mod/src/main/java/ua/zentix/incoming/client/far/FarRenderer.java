@@ -41,11 +41,6 @@ public final class FarRenderer {
 
     private static volatile boolean scenarioHidden;
 
-    /** Client scenarios only: true draws no distant visuals (a clean background frame for a frame probe). */
-    public static void scenarioHidden(boolean on) {
-        scenarioHidden = on;
-    }
-
     /**
      * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
      * sources get visibility probes for their glare and veil ({@code probes}).

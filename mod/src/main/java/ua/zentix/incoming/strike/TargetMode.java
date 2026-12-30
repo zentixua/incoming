@@ -2,7 +2,6 @@ package ua.zentix.incoming.strike;
 
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ByIdMap;
@@ -38,9 +37,5 @@ public enum TargetMode implements StringRepresentable {
     @Override
     public String getSerializedName() {
         return name;
-    }
-
-    public Component displayName() {
-        return Component.translatable("incoming.target_mode." + name);
     }
 }

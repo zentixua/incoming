@@ -6,7 +6,6 @@ import ua.zentix.base.api.Stability;
 
 import ua.zentix.base.api.Air;
 
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.StandardAtmosphere;
 
@@ -482,10 +481,5 @@ public final class TrailModel {
         double[] table = new double[out.size()];
         for (int i = 0; i < table.length; i++) table[i] = out.get(i);
         return table;
-    }
-
-    /** This engine has no trail at all (neither smoke nor water). */
-    public static boolean none(@Nullable Trail t) {
-        return t == null || t.motor().smokeFlow() <= 0 && t.motor().waterFlow() <= 0;
     }
 }

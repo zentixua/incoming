@@ -287,17 +287,6 @@ public final class BlastEffects {
         }
 
         /**
-         * Screen flash: light is instantaneous; strength follows {@link FlashFalloff} by distance, view direction and line of sight
-         * from the camera (on board a projectile and in the observer camera — from where the player looks, rather than their body), and by light
-         * around the eye: by day under open sky the screen barely brightens ({@link FlashFalloff#daylight}); at night and under cover — a flash.
-         *
-         * @param near within this distance — full strength, blocks
-         */
-        void flash(ClientLevel level, double near, double range, float decay) {
-            flash(level, pos, near, range, decay);
-        }
-
-        /**
          * Flash from the cloud model: light is the detonation products fireball ({@link CloudModel#heBall}, full strength within its
          * radius; beyond it the veil falls as radius/d and vanishes below {@link Flash#FLOOR}), fading as
          * the ball cools (black body from {@link CloudModel#HE_BALL_HOT} to {@link CloudModel#HE_BALL_END} over its lifetime),

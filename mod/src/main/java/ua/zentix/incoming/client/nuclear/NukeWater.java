@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.nuclear;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -19,7 +18,6 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 
-import java.util.Locale;
 import java.util.OptionalInt;
 
 /**
@@ -242,27 +240,5 @@ public final class NukeWater {
             most = Math.max(most, Math.max(dark[i], foam[i]));
         }
         return most > 0.004f;
-    }
-
-    /**
-     * Scenario line: water decal, spray locations per tick, spray and ground-mist particles; per detonation — water beneath it, column
-     * (top, outer radius, water fraction not yet fallen; model m), base surge, wall head.
-     */
-    public static String describe() {
-        StringBuilder sb = new StringBuilder();
-        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            double t = a.seconds(0);
-            WaterModel.Column c = a.water.wet() > 0 ? WaterModel.column(t, a.d.yieldKt()) : null;
-            String column = c == null ? "none" : String.format(Locale.ROOT, "top %.0f m, r %.0f m, water %.2f", c.top(), c.outer(), c.water());
-            BlastWall.Wall w = a.wall.wall(t);
-            sb.append(String.format(Locale.ROOT, " [#%d t=%.1fs wet=%.2f (%s) column %s, surge r %.0f m, wall=%.0f]", a.d.id(),
-                    t, a.water.wet(), a.water.source(), column, WaterModel.surgeRadius(t, a.d.yieldKt()) * (a.water.wet() > 0 ? 1 : 0),
-                    w.head()));
-        }
-        Minecraft mc = Minecraft.getInstance();
-        int live = mc.level == null ? 0 : ua.zentix.incoming.client.fx.particle.FxPool.INSTANCE.live(FxBudget.SPRAY);
-        int dust = mc.level == null ? 0 : ua.zentix.incoming.client.fx.particle.FxPool.INSTANCE.live(FxBudget.GROUND);
-        return String.format(Locale.ROOT, "decal %s, spray spots %d, spray particles %d, ground dust particles %d%s", WaterDecal.describe(), lastSpots,
-                live, dust, sb);
     }
 }

@@ -325,9 +325,4 @@ public final class Scene {
      * @param view   one of several recordings of the same moment (near, far): they add as one sound. The variants of all of them must match by number
      */
     public record Take(SoundEvent sound, double volume, float pitch, boolean view) {}
-
-    /** One event heard in several recordings at once, in {@code after} s: the caller knows how loud it comes. Many events share one mix. */
-    public static void sound(List<Take> takes, Vec3 at, double after) {
-        if (!takes.isEmpty()) Senses.sound(List.copyOf(takes), at, 0, after);
-    }
 }

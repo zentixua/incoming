@@ -779,11 +779,6 @@ public final class HeatPass {
         return true;
     }
 
-    /** This frame's area (after {@link #needed}; checks). */
-    static HeatArea area() {
-        return AREA;
-    }
-
     /**
      * Pass: frame copy, full-frame output. {@code scene} is world distance, {@code view} view from eye,
      * {@code pixel} pixel angle, rad; {@code haze} frame haze/fog.

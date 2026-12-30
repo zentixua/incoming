@@ -285,11 +285,6 @@ public final class Cut {
         return n;
     }
 
-    /** {@code null}: nothing of it is seen to go. */
-    public static @Nullable Cut of(Cells c, Vec3 burst) {
-        return of(c, burst, c.size);
-    }
-
     /** {@code grain}: the smallest thing cut, blocks; finer cells only tell how it looks. */
     public static @Nullable Cut of(Cells c, Vec3 burst, int grain) {
         c.gone.clear(c.states.length, Math.max(c.states.length, c.gone.length()));

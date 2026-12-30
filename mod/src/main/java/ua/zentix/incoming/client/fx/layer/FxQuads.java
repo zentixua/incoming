@@ -11,7 +11,6 @@ import org.lwjgl.system.MemoryUtil;
 import java.util.Arrays;
 import ua.zentix.incoming.client.far.SmokeTubes;
 import ua.zentix.scene.view.SceneDepth;
-import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.FxViews;
 
 /**
@@ -849,11 +848,6 @@ public final class FxQuads implements SmokeTubes.Out {
             runs[p][at[p]++] = i - from;
         }
         return runs;
-    }
-
-    /** Sort key (distance) of quad i in writing order (checks). */
-    public float key(int i) {
-        return keys[i];
     }
 
     /** Part of quad i in the write order (checks). */

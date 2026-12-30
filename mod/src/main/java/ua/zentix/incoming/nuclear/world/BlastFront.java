@@ -23,7 +23,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.progress.Progress;
 import ua.zentix.incoming.registry.ModAttachments;
@@ -106,11 +105,6 @@ final class BlastFront {
     private final ArrayDeque<Hit> hits = new ArrayDeque<>();
     /** Craft caught by front awaiting explosion: by arrival tick. */
     private final ArrayDeque<AircraftHit> aircraft = new ArrayDeque<>();
-
-    /** Hits awaiting budget. */
-    int pending() {
-        return hits.size() + aircraft.size();
-    }
 
     /**
      * Last game tick of {@code d}'s front: its arrival at the last hit reach ({@link Detonation#blastReach}) plus the

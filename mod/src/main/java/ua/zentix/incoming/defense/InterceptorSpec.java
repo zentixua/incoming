@@ -150,10 +150,6 @@ public record InterceptorSpec(double radarRange, double engageRange, int railTic
      * @param exhaust products' exhaust speed, m/s (est.: a cool gas-generator propellant, about half a rocket motor's)
      */
     public record TipJets(double thrust, double arm, double exhaust) {
-        /** Products blown out per second by one jet, kg/s. */
-        public double flow() {
-            return thrust / exhaust;
-        }
 
         /** Where the jets sit along a body {@code length} long, as a share of half its length ahead of the centre. */
         public double station(double length) {

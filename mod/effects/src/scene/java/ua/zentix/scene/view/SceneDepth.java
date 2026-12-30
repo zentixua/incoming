@@ -17,7 +17,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL21;
@@ -477,14 +476,6 @@ public final class SceneDepth {
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, layerDraw);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, layerRead);
         layerDraw = -1;
-    }
-
-    /**
-     * The previous frame's distance texture (as {@link #update} returned it then); −1 — none: the previous update failed, or the
-     * frame size changed since.
-     */
-    public static int previous() {
-        return previousValid ? TEXTURES[1 - current] : -1;
     }
 
     private static final float[] SKY_DISTANCE = {1e9f, 1e9f, 0f, 0f};

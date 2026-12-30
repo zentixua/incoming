@@ -11,7 +11,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
@@ -38,7 +37,6 @@ import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Local;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -115,12 +113,6 @@ public final class NuclearStrikes {
         if (!level.addFreshEntity(icbm)) return false;
         icbm.showStrike(schedule(level, target, surface, yieldKt, airBurst, pad, owner, flightTicks, 0, true, round).id());
         return true;
-    }
-
-    /** Ordered ground pad: the order has already waited for LaunchPlaces, with the usual virtual timeout fallback. */
-    public static boolean launchAt(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst,
-                                   ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks) {
-        return launchAt(level, target, surface, yieldKt, airBurst, from, owner, flightTicks, 0, null);
     }
 
     /** Same as order round {@code round}, after {@code prepTicks} of preparation. */

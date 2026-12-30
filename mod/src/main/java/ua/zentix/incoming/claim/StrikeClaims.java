@@ -29,16 +29,6 @@ public final class StrikeClaims implements BlockGate {
         this.query = query;
     }
 
-    /** The real {@code Detonate} of this strike removed a position in {@code chunk} ({@link ChunkPos#toLong}). */
-    public void deny(long chunk) {
-        denied.add(chunk);
-    }
-
-    /** Chunk denied by this strike's real explosion. */
-    public boolean denied(long chunk) {
-        return denied.contains(chunk);
-    }
-
     /** Whether the strike may change {@code pos}. */
     @Override
     public boolean allows(ServerLevel level, BlockPos pos) {

@@ -133,13 +133,6 @@ public final class Claims {
         return true;
     }
 
-    /** Log fragment: events, positions offered and refused, handler time since the last call; resets the counters. */
-    public static String drain() {
-        String s = String.format(java.util.Locale.ROOT, "claim queries %d (%d positions, %d refused, %.1f ms)", events, offered, refused, nanos / 1e6);
-        events = offered = refused = nanos = 0;
-        return s;
-    }
-
     /** Counters without resetting (tests): events, offered, refused. */
     public static long[] counters() {
         return new long[] {events, offered, refused, nanos};

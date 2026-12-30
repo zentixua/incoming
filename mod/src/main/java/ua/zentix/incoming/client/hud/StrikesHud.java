@@ -60,10 +60,6 @@ public final class StrikesHud {
         return f.targetLost() ? Component.translatable("incoming.hud.target_lost") : f.targetLabel();
     }
 
-    public static String clock(double seconds) {
-        return Countdown.clock(seconds);
-    }
-
     /**
      * Corner frames sized by the body's angular size in this frame (frame matrix, including zoom): yellow around the
      * projectile where the client draws it, red around its target, grey if that is lost, with its name below. Zoom scales

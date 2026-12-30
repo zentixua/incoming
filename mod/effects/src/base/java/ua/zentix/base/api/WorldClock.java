@@ -163,11 +163,6 @@ public final class WorldClock extends SavedData {
         return level.getServer() == null ? null : get(level.getServer()).jumps.get(level.dimension().location().toString());
     }
 
-    /** What an event clock reads in {@code level} now. */
-    public static Reading reading(Level level) {
-        return new Reading(level.getGameTime(), rateClock(level), counted(level));
-    }
-
     /**
      * One moment of a dimension's clocks: game time (real time), the clock without jumps and the counted jumps, ticks.
      */
@@ -175,22 +170,6 @@ public final class WorldClock extends SavedData {
 
     /** Span of {@link #lastSecond}, server ticks. */
     public static final int PACE_TICKS = 20;
-
-    /**
-     * World-clock ticks over the last {@link #PACE_TICKS} server ticks ({@link #PACE_TICKS} under a vanilla day; less under a
-     * slow day; more across a sleep): paces game-tick timers (effect durations) to the clock.
-     */
-    public static double lastSecond(Level level) {
-        if (level.getServer() == null) return PACE_TICKS;
-        WorldClock c = get(level.getServer());
-        if (c.recentAt == Long.MIN_VALUE) return PACE_TICKS;
-        long oldest = c.recentAt - PACE_TICKS;
-        int filled = (int) Math.min(PACE_TICKS, c.filled);
-        if (filled < PACE_TICKS) return PACE_TICKS;
-        // whole ticks: a timer sampled on every PACE_TICKS-th game tick keeps the fractions of a slow day (successive windows
-        // telescope); sampling on its own remainder would not (BurnsEffect)
-        return Math.floor(c.ticks) - Math.floor(c.recent[(int) Math.floorMod(oldest, (long) c.recent.length)]);
-    }
 
     /**
      * World-clock ticks per server tick over the last {@link #PACE_TICKS} ticks: 1 under a vanilla day (and a stopped one

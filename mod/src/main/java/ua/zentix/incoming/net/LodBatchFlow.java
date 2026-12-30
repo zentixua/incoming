@@ -135,9 +135,4 @@ public final class LodBatchFlow {
     public long window() {
         return window;
     }
-
-    /** Mark-to-acknowledgement time of the last acknowledgement, -1 before the first. */
-    public long lastDelayNanos() {
-        return lastDelayNanos;
-    }
 }

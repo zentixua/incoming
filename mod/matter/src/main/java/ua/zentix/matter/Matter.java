@@ -222,9 +222,6 @@ public final class Matter {
         /** What it comes of: every giver of the mods and libraries says it. */
         public Event by(Cause cause) { this.cause = cause; return this; }
 
-        /** Null: nobody has said, as in a lab. */
-        public @Nullable Cause cause() { return cause; }
-
         public MatterSource source() { return source; }
         public Vec3 at() { return at; }
         /** The air's clock at its beginning, s. */
@@ -262,9 +259,6 @@ public final class Matter {
 
         private Body(Solid solid, Solid.Motion motion) { this.solid = solid; this.motion = motion; }
 
-        /** It moves by a clock of its own, s; NaN: the clock has forgotten it, and it goes on by the air's. */
-        public Body clock(DoubleSupplier time) { clock = time; return this; }
-
         /**
          * It moves no more: blocks stand in its place now. Its {@link Solid.Motion} is asked a last time; the air stays shut there until the blocks
          * changed by now are read, a second at most.
@@ -279,7 +273,6 @@ public final class Matter {
 
         /** Whether it still stands in the air's way. */
         public boolean live() { return live; }
-        public Solid solid() { return solid; }
 
         /** Its pose at {@code t} of the air's clock, which stands at {@code now}, s; {@code when} by the air's clock. */
         private Solid.Pose pose(double t, double now) {
@@ -608,11 +601,6 @@ public final class Matter {
 
     /** The largest cell a metre from the eye of matter that gives way ({@link Event#aside}) now, m; infinite where the engine cannot run, not yet, or the effects are off. Checks make the engine without waiting for its programs: there it runs before they are ready. */
     public double cell() { return !pass.ready() && !EXACT || pass.failed() || off ? Double.POSITIVE_INFINITY : pass.cost().angle() * (engine == null ? 1 : engine.tight(true)); }
-
-    /** For measurements: the card's time of the last measured frame and how much larger than set its cells are; "failed", "idle". */
-    public String describe() {
-        return failed() ? "failed" : !any() ? "idle" : String.format(java.util.Locale.ROOT, "gpu %.2f ms, cells × %.2f", pass.cost().last, pass.cost().coarser);
-    }
 
     /** The player's view. */
     public MatterView view() { return pass.own; }

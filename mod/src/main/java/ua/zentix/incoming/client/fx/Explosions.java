@@ -9,7 +9,6 @@ import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.nuclear.model.FuelPool;
-import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * Conventional blast solids as {@link Fx} particles: burning pieces with smoky tails (if fuel was present), sparks. Crater
@@ -120,10 +119,6 @@ final class Explosions {
         double y = minUp + (1 - minUp) * rnd.nextDouble();
         double a = rnd.nextDouble() * Mth.TWO_PI, h = Math.sqrt(1 - y * y);
         return new Vec3(Math.cos(a) * h, y, Math.sin(a) * h);
-    }
-
-    static int rgb(GroundMaterial m) {
-        return (int) (m.r * 255) << 16 | (int) (m.g * 255) << 8 | (int) (m.b * 255);
     }
 
 }

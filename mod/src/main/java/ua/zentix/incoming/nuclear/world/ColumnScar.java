@@ -4,12 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.RandomizableContainer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.PoiRecords;
 
 /**
@@ -98,12 +95,5 @@ public final class ColumnScar {
         if (!old.is(with.getBlock())) PoiRecords.recordIfMissing(level, pos, old);
         ua.zentix.incoming.work.BlockLighting.changed(level, pos);
         level.setBlock(pos, with, FLAGS);
-    }
-
-    /** Thermal fluence at a point with terrain and building shadows ({@link ThermalShadow}), cal/cm². */
-    static double lit(Level level, Detonation d, BlockPos pos) {
-        Vec3 p = Vec3.atCenterOf(pos).add(0, 0.5, 0);
-        double share = ThermalShadow.share(level, d, p);
-        return share > 0 ? share * d.fluence(p) : 0;
     }
 }

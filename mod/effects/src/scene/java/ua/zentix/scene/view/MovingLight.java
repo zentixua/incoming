@@ -6,7 +6,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
-import java.util.Locale;
 
 /**
  * Light carried by entities near the eye ({@link DynamicLights}: a held torch with LambDynamicLights) over the light engine's
@@ -158,12 +157,5 @@ public final class MovingLight {
             v += w * GRID[((gk + dk) * POINTS + gj + dj) * POINTS + gi + di];
         }
         return v;
-    }
-
-    /** Debug line part: sources, questions, highest level, CPU time and upload. */
-    public static String describe() {
-        if (sources < 0) return "moving light: no LambDynamicLights";
-        return String.format(Locale.ROOT, "moving light: sources %d, asked %d, highest %.1f, %.3f ms, uploaded %d B", sources, asked,
-                highest, nanos / 1e6, uploaded);
     }
 }

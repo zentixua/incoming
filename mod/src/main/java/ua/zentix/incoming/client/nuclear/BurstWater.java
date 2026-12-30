@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.nuclear;
 
 import ua.zentix.incoming.nuclear.model.WaterModel;
 
-import java.util.Locale;
 
 /**
  * Water beneath the detonation ({@link NukeWater#resolve}): whether ground zero is over water and how much of a "water burst" it is
@@ -40,10 +39,5 @@ final class BurstWater {
 
     boolean settled() {
         return source != null;
-    }
-
-    /** Source of knowledge about water beneath ground zero (for the scenario line); "?" — still resolving. */
-    String source() {
-        return source == null ? "?" : source.name().toLowerCase(Locale.ROOT);
     }
 }

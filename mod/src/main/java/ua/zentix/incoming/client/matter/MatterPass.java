@@ -54,9 +54,6 @@ public final class MatterPass {
         return why == null ? null : OurSurroundings.said(why);
     }
 
-    /** {@link Matter#describe} (the bench reads it once a second). */
-    public static String describe() { return MatterGame.MATTER.describe(); }
-
     /** {@link Matter#drawn}. */
     public static void drawn() { MatterGame.MATTER.drawn(); }
 

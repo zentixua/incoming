@@ -46,16 +46,6 @@ final class RuinWindow {
         this(centre, minY, maxY, shots, view, null);
     }
 
-    /**
-     * Window of live snapshots where {@code removed} (world {@link net.minecraft.core.BlockPos#asLong} → state before
-     * removal) puts back what a conventional strike took out: the world as it stood. Snapshot heightmaps rise over put-back
-     * blocks. Missing chunks stay mass.
-     */
-    static RuinWindow restoring(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view,
-                                it.unimi.dsi.fastutil.longs.Long2ObjectMap<BlockState> removed) {
-        return new RuinWindow(centre, minY, maxY, shots, view, removed);
-    }
-
     @SuppressWarnings("unchecked")
     private RuinWindow(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view,
                        @org.jetbrains.annotations.Nullable it.unimi.dsi.fastutil.longs.Long2ObjectMap<BlockState> removed) {

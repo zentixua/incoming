@@ -253,10 +253,6 @@ public final class Share {
         return taken[i];
     }
 
-    public synchronized int refused() {
-        return refused;
-    }
-
     /** For the log: how many chunks were cut how coarse, and from where on. */
     @Override
     public synchronized String toString() {

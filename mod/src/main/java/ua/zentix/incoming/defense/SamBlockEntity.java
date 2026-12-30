@@ -95,11 +95,6 @@ public class SamBlockEntity extends BlockEntity {
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.SAM.get(), (be, side) -> be.stock.loader());
     }
 
-    @Nullable
-    public UUID owner() {
-        return owner;
-    }
-
     public void setOwner(@Nullable UUID owner) {
         this.owner = owner;
         setChanged();

@@ -166,24 +166,6 @@ final class Collapse {
         return c;
     }
 
-    /**
-     * What lost support after a conventional strike (any thread): the same law over window {@code w} (the world as it
-     * stood: live snapshots with the strike's removals restored, {@link RuinWindow#restoring}) with the strike's removals as window fractures {@code blasts} (index {@code k = (dz + 1) * 3 + dx + 1}, null
-     * where nothing broke). No third wave round (that is the nuclear wave reaching remnants), no cascade through structure
-     * that had no support within the spans before the strike (see {@link #support}) and no debris landing
-     * ({@link #landed} stays empty: the caller drops the blocks).
-     */
-    static Collapse solve(RuinWindow w, Blast[] blasts) {
-        Collapse c = new Collapse(w, null, blasts, null, true);
-        c.run();
-        return c;
-    }
-
-    /** Snapshot IDs used to build chunk window. */
-    RuinWindow.Stamp stamp() {
-        return w.stamp();
-    }
-
     Blast blast() {
         return blasts[4];
     }

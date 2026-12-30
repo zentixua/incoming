@@ -450,11 +450,6 @@ public final class ScarQueue {
         return n;
     }
 
-    /** For tests: unseen background-plan windows being assembled ({@link #assembling}). */
-    int assemblingForTest() {
-        return assembling.size();
-    }
-
     /** For tests: jobs by state, and detonations still ahead of them in total. */
     String censusForTest(long now) {
         int neighbours = 0, held = 0, inBackground = 0, ready = readySeen.size() + readyUnseen.size(), due = 0, later = 0;

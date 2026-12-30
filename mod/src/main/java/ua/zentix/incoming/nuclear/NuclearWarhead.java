@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -60,14 +59,6 @@ public final class NuclearWarhead {
     private static final long SCENARIO_SEED = 0x5CE7A510L;
 
     private NuclearWarhead() {}
-
-    /**
-     * @param target   aim point (ground beneath epicenter from heightmap)
-     * @param airBurst airburst at optimal height; otherwise surface burst
-     */
-    public static Detonation detonate(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner) {
-        return detonate(level, target, yieldKt, airBurst, owner, (RoundRef) null);
-    }
 
     /** Same, as order round {@code round} ({@link NuclearDetonationEvent} carries its ids; the caller ends the round). */
     public static Detonation detonate(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner, @Nullable RoundRef round) {

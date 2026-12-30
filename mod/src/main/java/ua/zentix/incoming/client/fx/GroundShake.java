@@ -41,10 +41,6 @@ public final class GroundShake {
 
     private GroundShake() {}
 
-    public static String describe() {
-        return last;
-    }
-
     /**
      * Ground wave source {@code source} at {@code pos} occurred at (server) game tick {@code sourceTick}: impulse and rumble —
      * when the wave reaches the player's feet; {@code seed} — impulse pattern.

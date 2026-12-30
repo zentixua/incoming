@@ -186,33 +186,6 @@ public final class OwnSources {
     }
 
     /**
-     * Queue a track: plays {@code after} ticks after {@code anchor}, from {@code azimuth} (barrier toward it sampled
-     * at ear when voice starts). {@code owner} owns the voice (remove all with {@link #stop}).
-     *
-     * @return false — no slots or OpenAL not ready
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, false);
-    }
-
-    /**
-     * Like {@link #play(Object, Anchor, double, double, float, short[], int)}; {@code whole} starts a late voice at
-     * the beginning rather than middle (a client frame can exceed the front duration in the track).
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, whole, false);
-    }
-
-    /**
-     * Like {@link #play(Object, Anchor, double, double, float, short[], int, boolean)}; {@code before} marks the wave's
-     * own impact: heard with the ear as it was before the wave ({@link SoundFilters.Hearing#before}).
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole,
-                               boolean before) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, whole, before, null);
-    }
-
-    /**
      * Like {@link #play(Object, Anchor, double, double, float, short[], int, boolean, boolean)}; {@code mix} is blast-mix
      * factor ({@link Mix}): voice gain is {@code gain} × it, every frame.
      */

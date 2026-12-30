@@ -354,23 +354,6 @@ public final class FarBlasts {
         return cloud(level, source, model, pos, ground, p.seed(), source, resent);
     }
 
-    /**
-     * The fire {@code model} of explosion {@code source} at {@code at}: an event — its ball and light, the rumble far away. Returns the
-     * model.
-     */
-    public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed) {
-        return cloud(level, source, model, at, ground, seed, source);
-    }
-
-    /**
-     * As {@link #cloud(ClientLevel, BlastSource, CloudModel, Vec3, GroundMaterial, long)}, but the rumble at a distance — from
-     * {@code voice} ({@link Event#voice}): for a cloud without a charge of its own, the event's sound is the voice's own.
-     */
-    public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed,
-                                   BlastSource voice) {
-        return cloud(level, source, model, at, ground, seed, voice, null);
-    }
-
     /** Same for a strike resent at its age ({@link Resent}), or a live one ({@code resent} null). */
     public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed,
                                    BlastSource voice, @Nullable Resent resent) {
@@ -434,16 +417,6 @@ public final class FarBlasts {
      */
     public static double arrivalTicks(@Nullable ChemicalFront front, double d) {
         return front == null ? d / Acoustics.SPEED : 20 * front.arrivalSeconds(d);
-    }
-
-    /**
-     * An airburst ({@code S2C.Intercept}: an air-defence missile's warhead, charge {@code source}) — the same as a ground explosion, at
-     * its own height above the terrain ({@link #heightAbove}): no crater, no fuel; flash, product ball, a small soot cloud, rumble
-     * at a distance. The model — for whoever draws the burst up close (null — no world).
-     */
-    @Nullable
-    public static CloudModel airburst(Vec3 pos, BlastSource source, long seed) {
-        return airburst(pos, source, seed, null);
     }
 
     /** Same for a burst resent at its age ({@link Resent}), or a live one ({@code resent} null). */

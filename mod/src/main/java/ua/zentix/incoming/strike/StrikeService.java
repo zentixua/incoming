@@ -113,15 +113,6 @@ public final class StrikeService {
         return launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, lane, round, ordered);
     }
 
-    /**
-     * Launch for already known player (designator, player command), like {@link #launch} without player-list
-     * search (GameTest shooter is NeoForge {@code FakePlayer}, absent from list).
-     */
-    public static Result launchBy(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                  ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from) {
-        return launchBy(level, weapon, target, point, approachYaw, shooter, siren, nuke, via, from, null);
-    }
-
     /** {@link #launchBy} as order round {@code round}. */
     public static Result launchBy(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
                                   ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
@@ -206,16 +197,6 @@ public final class StrikeService {
             Orders.released(level, round, weapon, owner, p.position(), point);
         }
         return new Result(true, eta);
-    }
-
-    /**
-     * ICBM strikes coordinates without following moving target; launch itself raises warning.
-     *
-     * @param flightTicks launch-to-detonation flight (world setting; non-operator strike at least 90 s, {@link
-     * NuclearKeys})
-     */
-    public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter, int flightTicks) {
-        return launchIcbm(level, target, point, nuke, shooter, shooter == null ? null : shooter.getUUID(), null, flightTicks);
     }
 
     /** ICBM at an ordered pad, retaining the owner even when they are offline. */

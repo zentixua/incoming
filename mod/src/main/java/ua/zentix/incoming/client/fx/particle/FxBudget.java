@@ -33,11 +33,6 @@ public enum FxBudget {
         this.limit = limit;
     }
 
-    /** Maximum simultaneous particles per group. */
-    public int limit() {
-        return limit;
-    }
-
     /** Total slots across all groups — pool size. */
     static int total() {
         int sum = 0;

@@ -33,10 +33,6 @@ public class ValueSlider extends AbstractSliderButton {
         updateMessage();
     }
 
-    public int current() {
-        return current;
-    }
-
     /** Words anew: what they say hangs on more than the value. */
     public void refresh() {
         updateMessage();

@@ -32,21 +32,6 @@ public final class HudDraw {
         }
     }
 
-    /** Outlined circle of thickness {@code width}: area boundary (salvo spread, video range). */
-    public static void ring(GuiGraphics g, float cx, float cy, float r, int width, int color) {
-        if (r < 1) return;
-        int steps = (int) Math.max(24, Math.min(360, 2 * Math.PI * r / 6));
-        for (int pass = 0; pass < 2; pass++) {
-            for (int i = 0; i < steps; i++) {
-                double a0 = 2 * Math.PI * i / steps, a1 = 2 * Math.PI * (i + 1) / steps;
-                float x0 = cx + (float) (Math.cos(a0) * r), y0 = cy + (float) (Math.sin(a0) * r);
-                float x1 = cx + (float) (Math.cos(a1) * r), y1 = cy + (float) (Math.sin(a1) * r);
-                if (pass == 0) line(g, x0, y0, x1, y1, width + 2, HALO);
-                else line(g, x0, y0, x1, y1, width, color);
-            }
-        }
-    }
-
     /** Circle filled with {@code color} (translucency reveals the area below), by rows within the screen. */
     public static void disc(GuiGraphics g, float cx, float cy, float r, int color) {
         int y0 = Math.max(Math.round(cy - r), 0), y1 = Math.min(Math.round(cy + r), g.guiHeight());
@@ -73,42 +58,6 @@ public final class HudDraw {
             if (a < Math.min(ia, b)) g.fill(a, y, Math.min(ia, b), y + 1, color);
             if (Math.max(ib, a) < b) g.fill(Math.max(ib, a), y, b, y + 1, color);
         }
-    }
-
-    /** Dotted line: one dot every 6 pixels. */
-    public static void dotted(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
-        double dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
-        int steps = (int) Math.min(400, len / 6);
-        for (int i = 1; i < steps; i++) {
-            int x = x0 + (int) (dx * i / steps), y = y0 + (int) (dy * i / steps);
-            g.fill(x, y, x + 1, y + 1, color);
-        }
-    }
-
-    /** Square target frame with side {@code 2r + 1}. */
-    public static void box(GuiGraphics g, int x, int y, int r, int color) {
-        g.fill(x - r, y - r, x + r + 1, y - r + 1, color);
-        g.fill(x - r, y + r, x + r + 1, y + r + 1, color);
-        g.fill(x - r, y - r, x - r + 1, y + r + 1, color);
-        g.fill(x + r, y - r, x + r + 1, y + r + 1, color);
-    }
-
-    /**
-     * Flying object icon on a north-up map: aircraft arrow along Minecraft {@code yaw} (0° south, +Z),
-     * with {@link #HALO} outline.
-     */
-    public static void heading(GuiGraphics g, int x, int y, float yaw, int color) {
-        g.pose().pushPose();
-        g.pose().translate(x, y, 0);
-        // Minecraft heading: 0° toward +Z (down the map), clockwise toward −X; clockwise screen rotation is positive.
-        g.pose().mulPose(Axis.ZP.rotationDegrees(yaw + 180));
-        g.fill(-2, -8, 2, 7, HALO);
-        g.fill(-7, -2, 7, 2, HALO);
-        g.fill(-4, 3, 4, 7, HALO);
-        g.fill(-1, -7, 1, 6, color);
-        g.fill(-6, -1, 6, 1, color);
-        g.fill(-3, 4, 3, 6, color);
-        g.pose().popPose();
     }
 
     /** Frame corners (x0, y0)–(x1, y1), outlined black: a quarter of the shorter side, 2 to 9 pixels. */

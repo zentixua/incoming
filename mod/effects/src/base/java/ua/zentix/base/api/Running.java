@@ -35,11 +35,6 @@ public final class Running {
         return Events.start(level, type, cause, at, reach, 0, state);
     }
 
-    /** The same for an event {@code age} ticks old already: one read from a save. */
-    public static <S> Event<S> resume(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
-        return Events.start(level, type, cause, at, reach, age, state);
-    }
-
     /** The server's hold of an event. */
     public interface Event<S> {
         /** What {@link Shown#id} says on the clients: a payload of the part's own names the event by it. */

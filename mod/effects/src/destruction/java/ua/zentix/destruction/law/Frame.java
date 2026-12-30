@@ -1288,11 +1288,6 @@ public final class Frame {
         return touched[node];
     }
 
-    /** Held by the ground or by what lies outside the look. */
-    public boolean held(int node) {
-        return fixed[node];
-    }
-
     public boolean stands(int node) {
         return here[node];
     }

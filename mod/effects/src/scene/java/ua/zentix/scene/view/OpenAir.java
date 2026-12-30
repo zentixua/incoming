@@ -497,47 +497,9 @@ public final class OpenAir {
         return Math.floorMod(c, size);
     }
 
-    /** Whether world block (x, y, z) is inside this frame's window. */
-    static boolean inside(int x, int y, int z) {
-        return x >= x0 && x < x0 + SIZE_XZ && y >= y0 && y < y0 + SIZE_Y && z >= z0 && z < z0 + SIZE_XZ;
-    }
-
     /** Whether this frame's window holds block light: from the light engine or carried by entities ({@link MovingLight}). */
     public static boolean lamps() {
         return ready && (lit > 0 || MovingLight.lit());
-    }
-
-    /**
-     * Debug line part: the window's block light (voxels lit by the light engine, level at the eye block from it and as uploaded
-     * with moving light), and {@link MovingLight}.
-     */
-    public static String describe() {
-        if (!ready) return "lamps: no window";
-        int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
-        boolean in = inside(ex, ey, ez);
-        int block = in ? stored(slot(ex, SIZE_XZ), slot(ey, SIZE_Y), slot(ez, SIZE_XZ), 1) / 17 : 0;
-        int sky = in ? stored(slot(ex, SIZE_XZ), slot(ey, SIZE_Y), slot(ez, SIZE_XZ), 0) / 17 : 15;
-        // the shader's numbers at the eye block (pall.glsl: pallLampLight, pallKeepLamps), from the same lightmap on the CPU:
-        // block light's linear luminance and the share of a lit surface's light kept under a full pall shadow
-        com.mojang.blaze3d.platform.NativeImage lm = net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture().lightPixels;
-        double dark = luminance(lm, 0, 0), fromBlocks = luminance(lm, block, 0) - dark, both = luminance(lm, block, sky) - dark;
-        double kept = both > 1e-5 ? Math.min(Math.max(fromBlocks, 0) / both, 1) : 0;
-        return String.format(java.util.Locale.ROOT,
-                "lamps: %s, lit voxels %d, at eye block light %d (light engine %d) sky %d: lamp light %.3f, kept under full shadow %.2f; %s",
-                lamps() ? "on" : "off", lit, block, blockAt(ex, ey, ez), sky, fromBlocks, kept, MovingLight.describe());
-    }
-
-    /** Linear luminance (pall units) of lightmap texel (block, sky) as Minecraft lights a white block with it. */
-    private static double luminance(com.mojang.blaze3d.platform.NativeImage lm, int block, int sky) {
-        int c = lm.getPixelRGBA(block, sky);
-        return 0.2126 * Math.pow((c & 0xFF) / 255.0, 2.2) + 0.7152 * Math.pow((c >> 8 & 0xFF) / 255.0, 2.2)
-                + 0.0722 * Math.pow((c >> 16 & 0xFF) / 255.0, 2.2);
-    }
-
-    /** Debug: block light / 15 the light engine put at eye block (x, y, z), −1 outside the window. */
-    static int blockAt(int x, int y, int z) {
-        if (!ready || !inside(x, y, z)) return -1;
-        return stored(slot(x, SIZE_XZ), slot(y, SIZE_Y), slot(z, SIZE_XZ), 1) / 17;
     }
 
     public static int texture() {
@@ -548,12 +510,6 @@ public final class OpenAir {
     public static @Nullable Vec3 window(int[] low) {
         low[0] = x0; low[1] = y0; low[2] = z0;
         return ready && texture >= 0 ? eye : null;
-    }
-
-    /** The window's texture as programs are compiled for, before a world can fill it. */
-    public static int warm() {
-        ensure();
-        return texture;
     }
 
     private static boolean ensure() {

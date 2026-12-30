@@ -94,29 +94,9 @@ public final class FireStorm {
     /** Smoke rise speed in the column, m/s (tens in a firestorm). */
     static final double UPDRAFT_MS = 25;
 
-    /** Column drift at height {@code h} above ground, blocks per unit wind-to-rise ratio ({@code fireBend}). */
-    static double bend(double h, double hb) {
-        double x = Math.max(h, 0);
-        return x * (1 + x / hb);
-    }
-
     /** Column half-width at height {@code h}, blocks ({@code fireWidth}). */
     static double width(double h, double cell) {
         return PILLAR * cell + SPREAD * Math.max(h, 0);
-    }
-
-    /** Map level where cell width is {@code w} ({@code fireLod}). */
-    static double lod(double w, double cell) {
-        return log2(Math.max(2 * w / cell, 1));
-    }
-
-    /** Vertical column profile: from lowlands (up to 40 blocks below ground zero) to the top, spreading into haze ({@code fireColumn}). */
-    static double column(double h, double top) {
-        return smooth(-40, 0, h) * (1 - smooth(0.65 * top, top, h));
-    }
-
-    private static double log2(double x) {
-        return Math.log(x) / Math.log(2);
     }
 
     // ---------------------------------------------------------------- time
@@ -611,11 +591,6 @@ public final class FireStorm {
         if (i < 0 || j < 0 || i >= g.side || j >= g.side) return 1;
         int k = Arrays.binarySearch(g.index, j * g.side + i);
         return k < 0 ? 1 : fuel[k];
-    }
-
-    /** Ground beneath whirl {@code i}, blocks (not sampled — ground zero). */
-    double whirlGround(int i) {
-        return i < whirlGround.length && !Double.isNaN(whirlGround[i]) ? whirlGround[i] : d.groundY();
     }
 
     /** Map half-side, blocks (0 — no grid). */

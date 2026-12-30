@@ -34,10 +34,6 @@ final class Wire {
         return data[at++] & 255;
     }
 
-    boolean more() {
-        return at < data.length;
-    }
-
     void number(int v) {
         while ((v & ~127) != 0) {
             put(v & 127 | 128);

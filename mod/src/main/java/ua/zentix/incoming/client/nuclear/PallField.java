@@ -263,11 +263,6 @@ public final class PallField {
         return columns[i];
     }
 
-    /** Node i's dust over hard ground relative to soil. */
-    double paved(int i) {
-        return paved[i];
-    }
-
     /**
      * The detonation's clock ({@code NukeClock}) for real client ticks since detonation, in ticks: real through the show,
      * the world clock after ({@code ClientNuclear.Active}). Fire, its smoke and its light follow it; dust and spray do not.
@@ -481,11 +476,6 @@ public final class PallField {
     record Band(double ticks, float[] carried, double length, int first, int last) {
         boolean drawn() {
             return last >= 0;
-        }
-
-        /** Travel of node j's parcel past the fire zone's downwind edge, blocks. */
-        double at(int j) {
-            return length * j / (BINS - 1);
         }
 
         /** Strength of the parcel that has travelled {@code along} blocks, linear between nodes. */

@@ -690,23 +690,6 @@ public final class ServerActions {
         return ok;
     }
 
-    /**
-     * Fixed launcher {@code at}'s order for {@code owner} (may be offline; null unowned): log and launch from it,
-     * one projectile or salvo like player order; launcher checks owner permissions/inventory ({@code
-     * launcher.LauncherOrders}) and pays one projectile at a time ({@link StrikeService#launch}).
-     *
-     * @return true if launched (salvo started)
-     */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at) {
-        return fromLauncher(level, who, owner, l, aim, via, at, null);
-    }
-
-    /** Same; {@code feedback} receives a listener's refusal (the launcher's status). */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
-                                       @Nullable Consumer<Component> feedback) {
-        return fromLauncher(level, who, owner, l, aim, via, at, feedback, null);
-    }
-
     /** Same; {@code made} receives the answered order, as in {@link #strike}. */
     public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
                                        @Nullable Consumer<Component> feedback, @Nullable Consumer<Order> made) {

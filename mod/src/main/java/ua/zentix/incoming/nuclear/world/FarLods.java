@@ -750,9 +750,4 @@ public final class FarLods {
     public long[] zoneStats() {
         return zone.stats();
     }
-
-    /** For tests: await in-flight reads, headers, squares. */
-    public boolean busy() {
-        return !queued.isEmpty() || !reading.isEmpty() || scanning > 0 || zone.busy() || ringsFeeding();
-    }
 }

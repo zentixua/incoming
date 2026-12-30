@@ -162,6 +162,4 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
         double theirs = next(coarser, ms - asides * step, (1 - asides) * step, frame, budget);
         return new double[] {theirs > coarser ? theirs : aside >= most ? all : coarser, Math.min(own, most)};
     }
-
-    void close() { GL15.glDeleteQueries(queries); }
 }

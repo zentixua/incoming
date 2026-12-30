@@ -338,10 +338,6 @@ public final class FragmentStrike implements UnitQueue.Job {
         return glassBroken;
     }
 
-    public int chipped() {
-        return chipped;
-    }
-
     /** A body in the list: its box at the moment of the explosion and what hit it. */
     private static final class Body {
         final LivingEntity entity;
