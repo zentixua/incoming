@@ -72,6 +72,7 @@ public class OurLand implements Land {
     }
 
     @Override public Dust farKind(int x, int z) { return far(TerrainTiles::color, x, z).dust; }
+    @Override public boolean farKnown(int x, int z) { return TerrainTiles.color(x, z) >= 0; }
     @Override public Dust kind(BlockState block) { return ground(block).dust; }
     @Override public int sea(ClientLevel level) { return Sea.of(level); }
 

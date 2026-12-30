@@ -284,6 +284,54 @@ class PairsTest {
         }
     }
 
+    /**
+     * The same where a step takes {@code spell} s of the clock, the card's or the thread's: five times a second as many begin as are done in {@link Load#FULL}, and none while the last is under way. The most the solver was behind once it goes, and the mean step, s.
+     */
+    private static double[] weak(double away, double spell, double crossed) {
+        double end = 0, done = 0, most = 0; int steps = 0;
+        for (double now = .2, last = 0; now < away; last = now, now += .2) {
+            if (now < done) continue; double behind = now - end - .2;
+            for (int k = 0; k < 6 && done < now + .08 && Pairs.begins(now, end, Matter.AWAY); k++) { double owed = now + Matter.AWAY + .05 - end; end += behind > .2 ? Math.max(owed, .1) : Matter.longer(Math.min(owed, .4), crossed); done = Math.max(now, done) + spell; steps++; }
+            if (now > 2) most = Math.max(most, now - end);
+        }
+        return new double[]{most, end / steps};
+    }
+
+    /** On a laptop whose steps took a third of a second each and brought a tenth, 37 s behind another window were 11 s of smoke: what should have gone still stood. */
+    @Test
+    void aHiddenGameKeepsPaceOnAWeakCard() {
+        for (double spell : new double[]{.01, .15, .35, .8}) for (double crossed : new double[]{5, 15, 30}) for (double away : new double[]{5, 37, 145}) {
+            double[] w = weak(away, spell, crossed); String is = away + " s hidden, " + spell + " s a step, " + crossed + " cells a second: " + java.util.Arrays.toString(w);
+            assertTrue(w[0] <= .21 + spell, is); assertTrue(spell > .1 || w[1] <= .4, is);
+        }
+    }
+
+    /** A step in sight that takes longer than it brings is as long as it takes: from any delay the solver is at the clock after one, and stays there; at half a second a step and more it is late by what that is over .4 s. */
+    @Test
+    void aStepAsLongAsItTakesKeepsTheClock() {
+        for (double spell : new double[]{.1, .2, .5, 1.2}) { double now = 40, end = 37.5; for (int k = 0; k < 20; k++) { end += Matter.covers(now, end, spell); now += spell; assertTrue(now - end < Math.max(spell - .4, 0) + .05 && end - now < .05, spell + " s a step: " + (now - end) + " s behind after " + k); } }
+    }
+
+    /** Long steps in sight are for a while after a time nobody saw: a burst ends that for good, and so does a clock set back in another world. */
+    @Test
+    void longStepsInSightAreForAWhile() {
+        Matter.After a = new Matter.After(); assertFalse(a.now(5)); a.unseen(600); assertTrue(a.now(600)); assertTrue(a.now(609)); assertFalse(a.now(610)); assertFalse(a.now(605), "over is over");
+        a.unseen(600); a.met(601, true, 600.9); assertFalse(a.now(601)); assertTrue(a.young(609)); assertFalse(a.young(611));
+        // a burst of the hidden time does not end it, whenever it is met; one after it does, though no frame met anything between, for the smoke was gone
+        a.clear(); assertFalse(a.young(601)); a.met(600, false, Double.NaN); a.met(601, true, 600.2); assertTrue(a.now(601)); assertFalse(a.young(601)); a.met(601.1, true, 601.05); assertFalse(a.now(601.1)); a.met(602, true, 595); assertTrue(a.young(610), "an older one told later makes it no older");
+        a.clear(); a.unseen(700); assertTrue(a.now(701)); assertFalse(a.now(0), "another world"); assertFalse(a.now(701));
+    }
+
+    /** A card too slow for all strides of a gap takes fewer and longer ones: the crossing ends within a second or with the step that second ends in, or with as many as 6 s each need where that takes longer, where the clock is. */
+    @Test
+    void aGapIsCrossedInASecondOnAnyCard() {
+        for (double each : new double[]{.004, .04, .15, .4, .9}) for (double gap : new double[]{1.5, 5, 37, 145}) {
+            double[] s = Matter.strides(gap); double from = gap, now = gap, end = 0; int done = 0; String is = gap + " s, " + each + " s a step";
+            while (done < s.length) { double owed = now + .05 - end; s = Matter.fewer(s, done, now - from, owed, 6); end += s[done] * Matter.stretch(s, done, owed); done++; now += each; }
+            assertEquals(now - each + .05, end, 1e-6, is); assertTrue(now - from <= Math.max(Matter.CROSSES_IN + 2 * each, (Math.ceil(gap / 6) + Matter.ENDS + 2) * each), is + ": " + (now - from)); if (each < .03) assertEquals(Matter.strides(gap).length, done, is);
+        }
+    }
+
     /** The ticks that a long frame owes come at once before the next: the matter is not moved on in them, or the frame would be longer still. */
     @Test
     void owedTicksAreNoHiddenGame() {
