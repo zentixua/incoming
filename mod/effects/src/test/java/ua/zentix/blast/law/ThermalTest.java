@@ -1,6 +1,7 @@
 package ua.zentix.blast.law;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.base.api.LocalWind;
 import ua.zentix.base.api.SiteAir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,6 +26,25 @@ class ThermalTest {
             }
             assertEquals(early.topZ(), top);
             assertEquals(early.maxRise(), fastest);
+        }
+    }
+
+    /** A puff's place and width by one look into the tables are those of the laws one by one: in calm, in wind over a field and among houses, past the table's end too. */
+    @Test
+    void oneLookTellsWhatTheLawsTell() {
+        LocalWind houses = new LocalWind(64, 1, 8, 5.6, .8, 2, .3, 60);
+        SiteAir[] airs = {SiteAir.STANDARD, new SiteAir(.012, 3, -4, .14, 3, .5), new SiteAir(.02, -6, 2, .3, 5, .5, houses), new SiteAir(.012, 9, 1, .1, 0, .5, houses)};
+        double[] at = new double[5];
+        for (SiteAir air : airs) for (double heat : new double[]{0, 1e5, 1e8}) {
+            Thermal asked = new Thermal(Thermal.buoyancy(heat), 5, .1, air), laws = new Thermal(Thermal.buoyancy(heat), 5, .1, air);
+            for (double t = 0; t < 700; t += t < 5 ? .013 : 1.37) {
+                asked.at(t, at, 1);
+                assertEquals(laws.driftX(t), at[1], 1e-9 * (1 + Math.abs(at[1])));
+                assertEquals(laws.height(t), at[2], 0);
+                assertEquals(laws.driftZ(t), at[3], 1e-9 * (1 + Math.abs(at[3])));
+                double sigma = Math.sqrt(laws.sigmaH(t) * laws.sigmaV(t));
+                assertEquals(sigma, at[4], 1e-3 * sigma, "at " + t + " s of " + heat + " J");
+            }
         }
     }
 
