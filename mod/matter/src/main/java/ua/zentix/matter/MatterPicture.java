@@ -623,7 +623,7 @@ public final class MatterPicture {
         System.arraycopy(su, 0, across, 3 * late, 3); System.arraycopy(sv, 0, upward, 3 * late, 3);
         double front = 0, deep = 0;     // from the first of the matter on the sun's way to the last
         for (int i = 0; i < 3; i++) { front += Math.max(sun[i] * (double) box0[i], sun[i] * (double) box1[i]); deep += Math.abs(sun[i]) * ((double) box1[i] - box0[i]); }
-        float[] whole = at.clone();
+        float[] whole = at.clone(), roll = ROLLS ? e.roll(to) : null;
         for (int n = 0; n <= NEAR; n++) {
             int s = first + n; float half = n < NEAR ? 96 << 2 * n : whole[3], x = whole[3] / half; on[s] = n == NEAR ? 1 : Math.clamp((x - 1.5f) / 1.5f, 0, 1);
             if (on[s] <= 0) continue;
@@ -632,7 +632,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); if (roll == null || roll[6] > 0) shade.f3("EDGE", 0, 0, 0); else shade.f3("EDGE", roll[0], roll[1], roll[2]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
@@ -802,7 +802,7 @@ public final class MatterPicture {
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
-            if (!f) { grains.tell(q); float[] roll = ROLLS ? e.roll(shown) : null; float[] ceiling = roll == null ? NO_CEILING : e.ceiling(roll[4]); q.f2("CEILING", ceiling[0], ceiling[1]); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); } }
+            if (!f) { grains.tell(q); float[] roll = ROLLS ? e.roll(shown) : null; float[] ceiling = roll == null ? NO_CEILING : e.ceiling(roll[4]); q.f2("CEILING", ceiling[0], ceiling[1]); q.f("SPRAY", roll == null ? 0 : roll[9]); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); } }
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

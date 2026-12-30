@@ -62,6 +62,9 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return false;
     }
 
+    /** Whether what it throws is spray, as over open sea: its wall is drawn white, not of earth. */
+    public boolean sprays() { return throwing() && dusts.contains(Dust.WATER); }
+
     /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same): early quickly, then as the wind dies. */
     public static double rising(double s) {
         double x = Math.max(0, Math.min(1, s)), y = 1 - x;
