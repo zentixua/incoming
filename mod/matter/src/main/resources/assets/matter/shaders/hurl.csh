@@ -9,9 +9,14 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
 // presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
-// presentation: the hump of the roll (thrown.glsl). No push lifts a layer so much wider than it is high, so air is let in under the top of the dust as fast as that is to rise (GAIN: the pressure takes back more than half of it), and
-// CLOSED of it taken out again as high above, or it ran out behind and blew the dust back from the foot; PUSH: what holds it ahead meanwhile, in parts of the throw
-const float GAIN = 2.6, CLOSED = .8, PUSH = 1.;
+// The motion the hump gives the layer over it, at an age and height (crests): ahead in parts of the throw, and up in crests in the time the wind blows. Up it grows from the ground to the dust's top and is spent at twice that height.
+// The air gets it as its place on the way changes, and with it as much room as that motion needs (u.w below): by a push alone the pressure undid it, by room alone it ran out behind and blew the dust back from the foot
+// presentation: LIFTS: the few sweeps of the pressure leave about half of the way up (est., by the lab); RUNS, SPENT_: how fast ahead and till when
+const float LIFTS = 2.3, RUNS = .55, SPENT_ = .95;
+vec2 rides(float s, float y, float high) {
+    if (s <= 0. || s >= CLIMBS + SETTLES) return vec2(0); vec2 h_ = hump(s, high); float n = max(y, 0.) / h_.x, up = n < 1. ? n : max(2. - n, 0.);
+    return vec2(RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n), LIFTS * h_.y * up);
+}
 const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = 1.3, WILD = 90.;
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction, never over free fall. It counts so many seconds after the front, up to four crests high and farther than so many crests
 // from the burst: the cloud and its stem have a law of their own (force.csh)
@@ -40,16 +45,23 @@ void main() {
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         float old = 1. - smoothstep(LADEN.x, LADEN.y, since), away = smoothstep(OFF.x, OFF.y, r / th.z), DTY = DT / cs.y;
         if (laden > .001 && open.y > 0.) u.y -= DT * laden * old * away * (1. - smoothstep(3., 4., at));
-        if (dust > .001 && since < 4. * cs.y) { float e = 1. / (1. + DRAG * DTY * min(dust * 20., 1.) * (1. - smoothstep(1.5, 2.5, at))); if (only < 0 || only == 0) u.x *= e; if (only < 0 || only == 2) u.z *= e; }
+        if (dust > .001 && since > CLIMBS * cs.y && since < 4. * cs.y) { float e = 1. / (1. + DRAG * DTY * min(dust * 20., 1.) * (1. - smoothstep(1.5, 2.5, at))); if (only < 0 || only == 0) u.x *= e; if (only < 0 || only == 2) u.z *= e; }
         {
-            float s = since / cs.y - late(q, th.z), lifts = 1. - whole_(th, h.x);
-            if (s > 0. && s < CLIMBS + SETTLES && lifts > 0.) {
-                vec2 u_ = hump(s, humps(q, th.z)); float top = max(u_.x * th.z, h.y), in_ = clamp((top - y) / h.y + .5, 0., 1.), over_ = clamp((2. * top - y) / h.y + .5, 0., 1.) - in_;
-                if (in_ + over_ > 0. && sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0));
-                if (in_ + over_ > 0. && sky > 0.) {
-                    if (only < 0) u.w += GAIN * lifts * (in_ - CLOSED * over_) * u_.y * th.z / cs.y / top;
-                    vec2 dir = q / max(r, 1.); float left = max(1. - s / CLIMBS, 0.), ahead = PUSH * th.x * (.4 + .6 * left), is = dot(u.xz, dir), g = clamp(8. * DT, 0., 1.) * in_ * lifts * left * max(ahead - is, 0.);
-                    if (only < 0 || only == 0) u.x += g * dir.x * step(.001, open.x); if (only < 0 || only == 2) u.z += g * dir.y * step(.001, open.z);
+            float lifts = 1. - whole_(th, h.x), s = since / cs.y - late(q, th.z), step_ = (WAGE[k].y - WAGE[k].x) / cs.y, high = humps(q, th.z);
+            if (lifts > 0. && s > -.5 * h.x / (cs.y * 50.) && s - step_ < CLIMBS + SETTLES) {
+                if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0));
+                if (sky > 0.) {
+                    vec2 dir = q / max(r, 1.); float unit = th.z / cs.y;
+                    for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) {
+                        vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float sa = s + (cs.x - course(k, length(qa)).x) / cs.y, ya = (y - (a == 1 ? .5 * h.y : 0.)) / th.z;
+                        vec2 now = rides(sa, ya, high), was = rides(sa - step_, ya, high);
+                        u[a] += lifts * (a == 1 ? (now.y - was.y) * unit : (now.x - was.x) * th.x * dir[a >> 1]);
+                    }
+                    if (only < 0) {
+                        // what the motion given needs, or the pressure would take it for a fault and undo it: by its difference over the cell, level and upright
+                        float s0 = s + (cs.x - course(k, max(r - .5 * h.x, 0.)).x) / cs.y, s1 = s + (cs.x - course(k, r + .5 * h.x).x) / cs.y;
+                        u.w += lifts * ((rides(s1, at, high).x - rides(s0, at, high).x) * th.x / h.x + (rides(s, at + .5 * h.y / th.z, high).y - rides(s, at - .5 * h.y / th.z, high).y) * unit / h.y);
+                    }
                 }
             }
         }
@@ -62,7 +74,7 @@ void main() {
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * lump + (a == 1 ? UP * th.y * lump : 0.) + WHIRLS * min(th.x, WILD) * eddies(p, th.z, h.x)[a];
+            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * min(th.x, WILD) * eddies(p, th.z, h.x)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }

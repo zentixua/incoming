@@ -24,12 +24,12 @@ float stands(vec2 q, float top) {
 }
 // The roll: dust is cut from the ground at the foot of the front and rides up over a hump that runs along under it, slows, tips over the crest and stays behind. So it is born FOOT of a crest high and not in its whole
 // height, or no lump would ever be low on the face and later high; the hump lifts it to RISES of a crest within CLIMBS of the time the wind blows. Cells too wide to tell a face stamp it whole
-const float FOOT = .2, RISES = 1., CLIMBS = .42;
+const float FOOT = .3, RISES = .66, CLIMBS = .5;
 float whole_(vec4 th, float cell) { return smoothstep(.3, .6, cell / th.z); }
 // How high the hump lifts the dust at a place, in crests: more even than the stamp, or it makes mountains
 float humps(vec2 q, float top) { return RISES * mix(1., stands(q, top), .45); }
 // The top of the dust over it at an age in parts of that time, in crests, and how fast it goes up, crests in the time the wind blows: up, slower and slower, then a part of it (SINKS) down again behind the crest
-const float SINKS = .3, SETTLES = 1.;
+const float SINKS = .4, SETTLES = 1.;
 vec2 hump(float s, float high) {
     high = max(high, FOOT); if (s < CLIMBS) { float b = 1. - max(s, 0.) / CLIMBS; return vec2(FOOT + (high - FOOT) * (1. - b * b), 2. * (high - FOOT) * b / CLIMBS); }
     float b = (s - CLIMBS) / SETTLES, down = SINKS * (high - FOOT); return b < 1. ? vec2(high - down * b * b * (3. - 2. * b), -6. * down * b * (1. - b) / SETTLES) : vec2(high - down, 0.);
