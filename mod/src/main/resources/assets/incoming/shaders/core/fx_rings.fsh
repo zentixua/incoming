@@ -71,27 +71,29 @@ float ringBefore(int column, vec3 dir, float t) {
 
 // The frame with mist of depth tau at distance t laid over it: seen, its light and transmittance so far; glow, linear, what it adds to the open sky; nuke, the frame's balls on this pixel
 vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t, float tau, vec3 behind, vec2 uv, float end, float pixel, float pane) {
+    // what the balls before the mist let through: their light is before it too, and mist behind a ball takes none of it. Left out, half a ball had a dark band where the far side of its ring lay
+    float through = 1.0;
     if (nuke.a < 0.999) {
         for (int i = 0; i < 4; i++) {
             vec4 look = ringFrame(RINGS_NUKE_LOOK + i);
             if (look.x <= 0.0) continue;
             vec2 b = nukeBall(ringFrame(RINGS_NUKE_AT + i), dir, pixel);
             // a ball hides what is behind it; one thousands of whites bright blinds through the mist before it too
-            float hides = 1.0;
-            if (t < b.x) hides = look.y;
-            tau *= 1.0 - b.y * look.x * hides;
+            if (t < b.x) tau *= 1.0 - b.y * look.x * look.y;
+            else through *= 1.0 - b.y * look.x;
         }
     }
-    if (tau < 2e-4) return seen;
+    through = max(through, nuke.a);
+    if (tau * through < 2e-4) return seen;
     float tr = exp(-tau), cover = 1.0 - tr, air = pallAir(ringFrame(RINGS_AIR), t, dir.y), open = float(end > 1e8);
-    vec4 matter = vec4(0.0, 0.0, 0.0, 1.0);
+    vec4 matter = vec4(0.0, 0.0, 0.0, 1.0), balls = vec4(nuke.rgb, (1.0 - through) / max(1.0 - nuke.a, 1e-3));
     vec3 skyLight = ringFrame(RINGS_SKY_LIGHT).rgb;
-    open *= nuke.a;
+    open *= nuke.a / max(through, 1e-3);
     float shown = ringMatter();
     if (shown > 0.0) {
         // what of the engine's picture stands behind the mist: the glowing body, if it is there
         float past = texelFetch(MatterSeen, ivec2(uv * vec2(textureSize(MatterSeen, 0))), 0).a;
-        vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, vec4(nuke.rgb, 0.0), uv, t, min(end, 15600.0));
+        vec4 front = matterFrontSeen(MatterFront, MatterSeen, MatterOthers, balls, uv, t, min(end, 15600.0));
         open *= mix(1.0, clamp(past / max(front.a, 1e-3), 0.0, 1.0), shown);
         // toward a glowing body mist takes away only what it throws aside and back
         tau *= 1.0 - RINGS_FORWARD_SHARE * ringBefore(ball, dir, t) * shown * clamp(1.0 - past / max(front.a, 1e-3), 0.0, 1.0);
@@ -99,6 +101,7 @@ vec4 ringLaid(vec4 seen, inout vec3 glow, vec4 nuke, int ball, vec3 dir, float t
         cover = 1.0 - tr;
         matter = vec4(front.rgb * shown, mix(1.0, front.a, shown));
     }
+    matter = vec4(matter.rgb + matter.a * balls.rgb * balls.a, matter.a * through);
     // Mist scatters all it takes: of a sky as bright on every side as behind it it gives back what it took. So before the open sky it takes nothing away, whoever painted that
     // sky (the flash, a shader pack), and the sun and the ball come on top; what it hides of a cloud or the land it covers with the sky's own light
     vec3 own = PALL_MIST_W * ringLight(ball, dir, t, skyLight), far = pallAirLightOf(dir, ringFrame(RINGS_AIR_SKY).rgb, ringFrame(RINGS_AIR_FOG));

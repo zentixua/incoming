@@ -594,8 +594,11 @@ public final class Blasts {
                 Blast blast = answer(laws, w);
                 if (heap != null) for (long l : heap) {
                     BlockPos p = BlockPos.of(l);
-                    if (blast != null && level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT))
-                        BlockWriter.changing(level, () -> BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)));
+                    if (blast != null && level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null && level.getBlockState(p).is(Blocks.TNT)) {
+                        // at the edge of the land in memory the neighbours are not asked: that would load the chunk they are in
+                        int flags = held(level, p) ? Block.UPDATE_CLIENTS : Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+                        BlockWriter.changing(level, () -> BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), flags)));
+                    }
                     g.until.remove(l);
                 }
                 if (blast == null) return;
@@ -604,6 +607,12 @@ public final class Blasts {
             });
             return true;
         });
+    }
+
+    /** Whether all that may react to a change here is in memory: the blocks beside it, and what wire beside it asks in its turn. */
+    private static boolean held(ServerLevel level, BlockPos p) {
+        for (int x = -2; x <= 2; x += 2) for (int z = -2; z <= 2; z += 2) if (level.getChunkSource().getChunkNow(p.getX() + x >> 4, p.getZ() + z >> 4) == null) return false;
+        return true;
     }
 
     /** Leaves of the list what claims, other listeners and the author let go. */

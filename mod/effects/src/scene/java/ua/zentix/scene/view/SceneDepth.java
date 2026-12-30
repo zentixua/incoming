@@ -369,7 +369,7 @@ public final class SceneDepth {
         }
     }
 
-    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first strike. */
+    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first blast. */
     public static void quiet() {
         land(LodDepth.current(LOD));
     }
