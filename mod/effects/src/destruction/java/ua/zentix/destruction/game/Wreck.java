@@ -242,6 +242,11 @@ public final class Wreck {
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
+    /** Whether all of the chunk is in its window. */
+    boolean sees(ChunkPos at) {
+        return shot.holds(at.getMiddleBlockPosition(0), 8);
+    }
+
     /** Whether the places the two look at meet. */
     boolean meets(Wreck w) {
         return w != this && w.level == level && Math.abs(w.centre.getX() - centre.getX()) < 2 * SEEN && Math.abs(w.centre.getZ() - centre.getZ()) < 2 * SEEN;
