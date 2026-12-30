@@ -23,11 +23,6 @@ import java.util.Set;
  * {@code MOTION_BLOCKING} heightmap (no others arrive on the client) and water depth. Read client world only on the game thread.
  */
 final class LoadedChunksTerrain implements TerrainSource {
-    /** Water deeper than this has the same map darkness. */
-    private static final int MAX_WATER_DEPTH = 16;
-    /** Blocks to search downward for a coloured block below transparent ones (glass, light). */
-    private static final int MAX_COLORLESS = 8;
-
     /**
      * Chunks ({@link ChunkPos#asLong}) received since last tick and their world: a tile built beforehand has holes
      * and must be reread, without waiting for the incomplete-tile timer (chunks arrive over seconds after login).
@@ -85,29 +80,35 @@ final class LoadedChunksTerrain implements TerrainSource {
     public Reader open(ClientLevel level) {
         return new Reader() {
             private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-
+            /** The chunk of the last column: a tile is read along its rows. */
             @Nullable
+            private LevelChunk chunk;
+            private long at = ChunkPos.INVALID_CHUNK_POS;
+
             @Override
-            public Column column(int x, int z) {
-                if (!level.hasChunk(x >> 4, z >> 4)) return null;
-                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-                int bottom = Math.max(level.getMinBuildHeight(), top - MAX_COLORLESS);
+            public int column(int x, int z) {
+                long now = ChunkPos.asLong(x >> 4, z >> 4);
+                if (now != at) {
+                    at = now;
+                    chunk = level.getChunkSource().getChunk(x >> 4, z >> 4, false);
+                }
+                if (chunk == null) return 0;
+                int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
+                int bottom = Math.max(level.getMinBuildHeight(), top - Column.MAX_COLORLESS);
                 for (int y = top - 1; y >= bottom; y--) {
-                    BlockState state = level.getBlockState(pos.set(x, y, z));
+                    BlockState state = chunk.getBlockState(pos.set(x, y, z));
                     MapColor color = state.getMapColor(level, pos);
                     if (color == MapColor.NONE) continue;
                     // where dust lies under a canopy, as FarTerrain.dust reads the chunk
-                    int ground = DustTop.top(level.getChunk(x >> 4, z >> 4), x, z) + 1;
-                    int canopy = Math.max(0, y + 1 - ground);
-                    return new Column(y + 1, color, state.getFluidState().is(FluidTags.WATER) ? waterDepth(level, x, y, z) : 0,
-                            canopy <= LssColumns.MAX_CANOPY ? canopy : -1);
+                    int canopy = Math.max(0, y - DustTop.top(chunk, x, z));
+                    return Column.pack(y + 1, color.id, state.getFluidState().is(FluidTags.WATER) ? waterDepth(chunk, x, y, z) : 0, canopy);
                 }
-                return null;
+                return 0;
             }
 
-            private int waterDepth(ClientLevel level, int x, int surface, int z) {
+            private int waterDepth(LevelChunk chunk, int x, int surface, int z) {
                 int depth = 1;
-                while (depth < MAX_WATER_DEPTH && level.getFluidState(pos.set(x, surface - depth, z)).is(FluidTags.WATER)) depth++;
+                while (depth < Column.MAX_WATER_DEPTH && chunk.getFluidState(pos.set(x, surface - depth, z)).is(FluidTags.WATER)) depth++;
                 return depth;
             }
 

@@ -43,7 +43,7 @@ import java.util.Locale;
  * An explosion packet is one event, the same up close and far away: its smoke and dust go to the matter engine ({@code MatterGame}),
  * its fire is the explosion model ({@link CloudModel}: charge, fuel and air) and drawn here
  * (fuel in the crater burns as fire on the server's blocks, one fire among the client's fires, {@code FireSmoke.pool}).
- * The fireball — frames of {@code fx/particle/fireball} (a combustion
+ * The fireball — frames of {@code textures/fireball} (a combustion
  * simulation in Blender, colour — black body of the temperature field), sized and timed by the model's ball (the fuel ball by CCPS,
  * or the ball of detonation products, then cooling as air is drawn in), brightness — black body at its temperature ({@link BlackBody}): by day
  * the fuel ball (~1500 K) is on the order of a white wall, the detonation-product flash (~3000 K) is hundreds of times that.

@@ -234,7 +234,7 @@ public final class RedstoneReviewGameTests {
                     h.assertTrue(h.getBlockState(samDust).getValue(RedStoneWireBlock.POWER) == 15, "SAM dust is not powered");
                     h.assertTrue(h.getBlockState(substationDust).getValue(RedStoneWireBlock.POWER) == 15, "substation dust is not powered");
                     ColumnScar.replace(level, h.absolutePos(samPos), h.getBlockState(samPos), Blocks.AIR.defaultBlockState());
-                    ColumnScar.replaceKeeping(level, h.absolutePos(substation), h.getBlockState(substation), Blocks.AIR.defaultBlockState());
+                    ColumnScar.replace(level, h.absolutePos(substation), h.getBlockState(substation), Blocks.AIR.defaultBlockState());
                 })
                 .thenIdle(21)
                 .thenExecute(() -> {

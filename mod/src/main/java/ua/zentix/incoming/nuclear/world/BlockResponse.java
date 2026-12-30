@@ -1,8 +1,6 @@
 package ua.zentix.incoming.nuclear.world;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -35,9 +33,8 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
      * datum on both.
      */
     public static final float REINFORCED_PSI = 2 * MASONRY_PSI;
-    private static final float JITTER_SPAN = 0.3f;
-    /** Threshold variation in {@link #jitterAt}: block fails between threshold × {@code JITTER_MIN} and threshold × {@code JITTER_MAX}. */
-    public static final float JITTER_MIN = 0.85f, JITTER_MAX = JITTER_MIN + JITTER_SPAN;
+    /** The weakest block of a kind breaks at this share of its threshold (how far a charge can break anything at all: {@code Warheads}). */
+    public static final float WEAKEST = 0.85f;
 
     public enum Kind {
         /** Unaffected by wave (air, liquid, indestructible). */
@@ -68,18 +65,6 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
 
     public static void onTagsUpdated(TagsUpdatedEvent e) {
         if (e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) clearCache();
-    }
-
-    /**
-     * Block-threshold multiplier at {@code pos} ({@code JITTER_MIN}…{@code JITTER_MAX}): mod explosions
-     * derive variation from position hash, so same block at same place breaks identically.
-     */
-    public static float jitterAt(BlockPos pos) {
-        return jitter(Mth.murmurHash3Mixer(Long.hashCode(pos.asLong())));
-    }
-
-    private static float jitter(int seed) {
-        return JITTER_MIN + JITTER_SPAN * ((seed * 0x9E3779B9 >>> 8) & 0xFFFF) / 65535f;
     }
 
     private static BlockResponse classify(BlockState s) {
