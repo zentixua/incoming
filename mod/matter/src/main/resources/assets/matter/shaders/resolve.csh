@@ -32,6 +32,8 @@ float sceneAt(ivec2 q) {
 // Over far ground a ray ends a tenth of its way further than the one a pixel under it, so by the distance alone no two rays there and no past belonged together, and the foot of far dust
 // blinked with each lone ray. Ends of one height within what a pixel and a half spans are one ground. a, b: the scene's distances; da, db: how far those rays rise a metre
 bool ground(float a, float da, float b, float db) { return max(a, b) < .99 * REACH && abs(a * da - b * db) <= 1.5 * PIX.z * min(a, b); }
+// What a ray so many pixels off counts, along each side: the quadratic B-spline, as wide as three rays of the sparse picture. Those a pixel sees sum up to the same wherever it lies among them, and their mean goes evenly from pixel to pixel
+float bell(int i) { float a = abs(float(i)) * .5; return a < .5 ? .75 - a * a : .5 * (1.5 - a) * (1.5 - a); }
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, all_ = ivec2(PIX.xy) - 1, low = AREA.xy, hi = AREA.zw - 1; if (any(greaterThan(q, all_))) return;
     uint near = tileOf(q); if ((near & (NEAR | NEAR_OLD)) == 0u) return;      // nothing here, nor in the frame whose picture this one replaces
@@ -83,7 +85,7 @@ void main() {
         ivec2 p = clamp(q + ivec2(i, j), low, hi); if (!rayed(p)) continue; vec4 v = texelFetch(NOW, p, 0); vec2 a = texelFetch(AUX, p, 0).xy; if (!alike(a, v.a, x.xy, c.a) && !ground(a.y, rise.z + dot(vec2(p - q), rise.xy), x.y, rise.z)) continue;
         float r2 = float(i * i + j * j), g = later(p, MIX.y, MIX.x) ? 1. : 0.;
         float l = haze > 0. ? together(v, a.x, c, x.x) : 1.;
-        if (max(abs(i), abs(j)) <= 2) { float o = mix(1., l, haze), w = o * exp(-.7 * r2); m += o * v; m2 += o * v * v; n += o; soft += w * v; sw += w; m1 += g * o * v; n1 += g * o; s1 += g * w; }
+        if (max(abs(i), abs(j)) <= 2) { float o = mix(1., l, haze), w = o * exp(-.7 * r2); o *= bell(i) * bell(j); m += o * v; m2 += o * v * v; n += o; soft += w * v; sw += w; s1 += g * w; m1 += g * o * v; n1 += g * o; }
         if (broad > 0.) { float u = l * exp(-.35 * r2); ws += u * v; wsn += u; ws1 += g * u; }
     }
     if (n < .01) { n = sw = 1.; n1 = s1 = later(q, MIX.y, MIX.x) ? 1. : 0.; m = soft = c; m2 = c * c; }
@@ -125,8 +127,9 @@ void main() {
         if (s > .05) { old /= s; age *= 1. / s; if (s < .6) age *= s; } else age = 0.;
     }
     float fast = broad * smoothstep(.01, .04, moved * PIX.z), wide = mix(mix(2.6, 1.3, clamp(moved * .5, 0., 1.)), .3, fast);   // pasts of near and far lobes side by side are a net too: a fast picture keeps to the window
-    vec4 lo = m - dev * wide - .004, up = m + dev * wide + .004, kept = clamp(old, lo, up);
-    age *= 1. - .75 * clamp(length((old - kept) / (abs(up - lo) + .02)), 0., 1.);
+    // The past gives way to the window towards its mean, all of it by one share: light and cover are one colour, and held each to bounds of its own they came apart, red and green dots along the edge of a cap
+    vec4 most_far = dev * wide + .004, off = abs(old - m) / most_far, kept = m + (old - m) / max(max(max(off.r, off.g), max(off.b, off.a)), 1.);
+    age *= 1. - .75 * clamp(length((old - kept) / (2. * most_far + .02)), 0., 1.);
     float fresh = mix(own ? 1. : HALF.x == 2 ? .25 : .5, .5, broad * slides); age = min(age + fresh, mix(KEEP, min(KEEP, 8.), clamp(moved * .5, 0., 1.)));   // a moving past is resampled each frame: a shorter one stays sharp
     // with no past yet (a quick look round) each lone bright ray, and each few that agree, stood as a dot: until there is one the whole window speaks
     if (broad > 0.) soft = mix(soft, mix(mix(wf, wm, clamp(age - .5, 0., 1.)), ws, clamp((age - 1.) / 4., 0., 1.) * (1. - fast)), broad);
