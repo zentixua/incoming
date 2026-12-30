@@ -17,6 +17,7 @@ import ua.zentix.base.inside.Facts;
 import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Lanes;
+import ua.zentix.base.inside.Refusals;
 import ua.zentix.base.inside.SeaLevels;
 import ua.zentix.base.inside.TickTrace;
 
@@ -38,6 +39,7 @@ public final class Base {
         Lanes.register(bus);
         TickTrace.register(bus);
         Events.register(bus);
+        Refusals.register(bus);
         SeaLevels.register(bus);
         Hush.register();
         Cleared.AIR.register(bus);

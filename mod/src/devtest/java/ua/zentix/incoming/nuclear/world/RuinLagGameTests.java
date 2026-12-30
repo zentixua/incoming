@@ -6,6 +6,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.storage.ChunkSerializer;
 import net.minecraft.world.phys.Vec3;
@@ -206,6 +208,94 @@ public final class RuinLagGameTests {
                     String.format(java.util.Locale.ROOT, "%.1f", t / 1e6 / n), n, removed, changed, Long.toHexString(digest));
         }
         h.succeed();
+    }
+
+    /**
+     * Runs only alone ({@code -PgametestOnly=nuke_mixed_digest}): the plans of land with a little of everything, over whole, absent and already ruined
+     * neighbours, as one digest for each distance. A change of the solvers that is to change nothing keeps them.
+     */
+    @GameTest(template = "range", batch = "nuke_mixed_digest", timeoutTicks = 60_000, skyAccess = true, manualOnly = true)
+    public static void mixedLandDigest(GameTestHelper h) {
+        if (!System.getProperty("incoming.gametest.only", "").equals("nuke_mixed_digest")) {
+            h.succeed();
+            return;
+        }
+        ServerLevel level = h.getLevel();
+        ChunkPos mid = new ChunkPos(70_000, 70_000);
+        int r = 2, seen = r + 2 * RuinPlanner.REACH;
+        for (int x = -seen; x <= seen; x++) for (int z = -seen; z <= seen; z++) mixed(level.getChunk(mid.x + x, mid.z + z), x, z);
+        for (int away : new int[]{4, 20, 60}) {
+            Detonation d = new Detonation(700 + away, new Vec3(mid.getMiddleBlockX() + away * 16, 65, mid.getMiddleBlockZ() - 40), 65, 15, true, level.getGameTime(), 0, 0, 20000, 42, 1f, false, 0.35f, 0, false);
+            long[] digest = new long[3];
+            for (int way = 0; way < 3; way++) {
+                RuinContext ctx = new RuinContext(level, d);
+                for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+                    RuinContext.Grid g = ctx.grid(level, new ChunkPos(mid.x + x, mid.z + z), false);
+                    // an absent neighbour is mass; a ruined one is read through its plan's old blocks
+                    if (way == 1) for (int k = 0; k < g.shots().length; k += 7) if (k != g.shots().length / 2) g.shots()[k] = null;
+                    if (way == 2) for (int k : new int[]{6, 8, 11, 17}) {
+                        ChunkPos at = new ChunkPos(mid.x + x + k % 5 - 2, mid.z + z + k / 5 - 2);
+                        RuinContext.Grid of = ctx.grid(level, at, false);
+                        RuinPlan own = RuinPlanner.finish(of, Collapse.solve(of));
+                        g.shots()[k] = ChunkShot.take(ruined(level, own, level.getChunk(at.x, at.z)), new RuinContext.Applied(own.oldBlocks(), new short[256]), null);
+                    }
+                    RuinPlan plan = RuinPlanner.finish(g, Collapse.solve(g));
+                    digest[way] = digest[way] * 31 + plan.fireCount() * 7L + plan.fluidTickCount() * 13L + plan.outsideCount();
+                    for (var section : plan.testAppliedCopy(level, level.getChunk(mid.x + x, mid.z + z))) {
+                        for (int c = 0; c < 4096; c++) digest[way] = digest[way] * 31 + net.minecraft.world.level.block.Block.getId(section.getBlockState(c & 15, c >> 8, c >> 4 & 15));
+                    }
+                }
+            }
+            Incoming.LOG.info("MIXED {} psi: whole {}, neighbours absent {}, ruined {}", Math.round(d.psi(Vec3.atCenterOf(new BlockPos(mid.getMiddleBlockX(), 66, mid.getMiddleBlockZ())))),
+                    Long.toHexString(digest[0]), Long.toHexString(digest[1]), Long.toHexString(digest[2]));
+            h.assertTrue(digest[0] == digest[2], "a ruined neighbour's old blocks give another plan than the neighbour whole");
+        }
+        h.succeed();
+    }
+
+    /** The chunk as this plan leaves it, beside the world's own. */
+    private static LevelChunk ruined(ServerLevel level, RuinPlan plan, LevelChunk chunk) {
+        LevelChunk out = new LevelChunk(level, chunk.getPos(), net.minecraft.world.level.chunk.UpgradeData.EMPTY, new net.minecraft.world.ticks.LevelChunkTicks<>(),
+                new net.minecraft.world.ticks.LevelChunkTicks<>(), 0, plan.testAppliedCopy(level, chunk), null, null);
+        net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(out, java.util.Set.of(RuinPlan.HEIGHTMAP_TYPES));
+        out.getSkyLightSources().fillFrom(out);
+        return out;
+    }
+
+    /** Hills, pools, trees, piers, halls and things that hang on others, drawn from the place. */
+    private static void mixed(LevelChunk chunk, int cx, int cz) {
+        BlockState[] walls = java.util.stream.Stream.of(Blocks.BRICKS, Blocks.STONE_BRICKS, Blocks.OAK_PLANKS, Blocks.LIGHT_GRAY_CONCRETE, Blocks.TERRACOTTA, Blocks.OBSIDIAN, Blocks.SAND,
+                Blocks.OAK_LOG, Blocks.STONE, Blocks.IRON_BLOCK).map(net.minecraft.world.level.block.Block::defaultBlockState).toArray(BlockState[]::new);
+        BlockState[] things = java.util.stream.Stream.of(Blocks.CHEST, Blocks.TORCH, Blocks.WHITE_CARPET, Blocks.OAK_FENCE, Blocks.GLASS_PANE, Blocks.REDSTONE_LAMP, Blocks.HAY_BLOCK, Blocks.LADDER,
+                Blocks.OAK_DOOR, Blocks.WALL_TORCH, Blocks.OAK_STAIRS, Blocks.WHITE_WOOL).map(net.minecraft.world.level.block.Block::defaultBlockState).toArray(BlockState[]::new);
+        java.util.Random at = new java.util.Random(cx * 341873128712L + cz * 132897987541L);
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            int wx = cx * 16 + x, wz = cz * 16 + z, top = 64 + (int) (6 * Math.sin(wx / 19.0) + 6 * Math.cos(wz / 23.0));
+            for (int y = chunk.getMinBuildHeight(); y < top; y++) put(chunk, x, y, z, y < -60 ? Blocks.BEDROCK.defaultBlockState() : y < top - 4 ? Blocks.STONE.defaultBlockState() : Blocks.DIRT.defaultBlockState());
+            put(chunk, x, top, z, Blocks.GRASS_BLOCK.defaultBlockState());
+            for (int y = top + 1; y <= 60; y++) put(chunk, x, y, z, Blocks.WATER.defaultBlockState());
+            if (at.nextInt(3) == 0 && top >= 60) put(chunk, x, top + 1, z, Blocks.SHORT_GRASS.defaultBlockState());
+        }
+        for (int n = 0; n < 4; n++) {
+            int x0 = at.nextInt(12), z0 = at.nextInt(12), high = 3 + at.nextInt(40), side = 2 + at.nextInt(8), kind = at.nextInt(4);
+            BlockState wall = walls[at.nextInt(walls.length)], roof = walls[at.nextInt(walls.length)];
+            for (int y = 60; y < 60 + high; y++) for (int x = x0; x < Math.min(16, x0 + side); x++) for (int z = z0; z < Math.min(16, z0 + side); z++) {
+                boolean edge = x == x0 || z == z0 || x == x0 + side - 1 || z == z0 + side - 1, floor = y % 5 == 0 || y == 59 + high;
+                BlockState st = switch (kind) {
+                    case 0 -> floor ? roof : edge ? wall : at.nextInt(9) == 0 ? things[at.nextInt(things.length)] : Blocks.AIR.defaultBlockState();
+                    case 1 -> y == 59 + high ? roof : (x - x0) % 5 == 0 && (z - z0) % 5 == 0 ? wall : null;
+                    case 2 -> x == x0 + side / 2 && z == z0 + side / 2 ? Blocks.SPRUCE_LOG.defaultBlockState() : y > 60 + high / 2 && at.nextInt(4) > 0 ? Blocks.SPRUCE_LEAVES.defaultBlockState() : null;
+                    default -> floor || edge ? wall : y < 60 + high / 2 ? Blocks.WATER.defaultBlockState() : null;
+                };
+                if (st != null) put(chunk, x, y, z, st);
+            }
+        }
+        net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(chunk, java.util.Set.of(RuinPlan.HEIGHTMAP_TYPES));
+        chunk.getSkyLightSources().fillFrom(chunk);
+    }
+
+    private static void put(LevelChunk chunk, int x, int y, int z, BlockState st) {
+        chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x, y & 15, z, st, false);
     }
 
     private static int[] tops(LevelChunk chunk) {

@@ -92,11 +92,6 @@ public record Article(double dryMass, double launchMass, double length, double d
         public double propellant() {
             return flow() * burn;
         }
-
-        /** Total impulse, N·s. */
-        public double impulse() {
-            return thrust * burn;
-        }
     }
 
     /**

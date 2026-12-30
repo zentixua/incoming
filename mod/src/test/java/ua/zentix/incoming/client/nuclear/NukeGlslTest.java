@@ -152,7 +152,7 @@ class NukeGlslTest {
             ua.zentix.incoming.nuclear.model.FlashLight.world(s, kt, true, rgb);
             double d = Math.hypot(range, s.capY()), vy = s.capY() / d, flat = range / d, sd = Sight.KOSCHMIEDER * d / ThermalModel.VISIBILITY_CLEAR, e = rgb[3] * s.capR() * s.capR() / (d * d), wide = s.capR() / d;
             // the frame's exposure as the eye has followed the flash (NukeLight): daylight and the ball's light in one measure
-            double r = Sight.exposure(1, e) / Sight.exposure(1, 0), day = NukeLight.daylightGain(r, 1), ball = Sight.exposure(1, e) * NukeLight.ballGain(r, 1);
+            double r = Sight.exposure(1, e) / Sight.exposure(1, 0), day = NukeLight.daylightGain(r, 1, 0, 1), ball = Sight.exposure(1, e) * NukeLight.ballGain(r, 1, 0, 1);
             double[] lit = new double[2], shade = new double[2];
             for (int k = 0; k < 2; k++) {
                 double nv = k == 0 ? flat : vy, ny = k, c = cosine.call(Map.of("nv", nv, "wide", wide)), direct = Math.exp(-sd);

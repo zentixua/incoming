@@ -36,7 +36,7 @@ class FxQuadsGlowTest {
             Arrays.fill(base, y * FxAtlas.WIDTH + Math.round(disc.u0() * FxAtlas.WIDTH), y * FxAtlas.WIDTH + Math.round(disc.u1() * FxAtlas.WIDTH), 0xFFFFFFFF);
         }
         FxAtlas.emissionFrom(base);
-        glow = GlslFunction.parse(Files.readString(SHADERS.resolve("core/fx.fsh")).replaceAll("//[^\n]*", ""), "glowAlpha");
+        glow = GlslFunction.parse(Files.readString(SHADERS.resolve("include/fx_pixel.glsl")).replaceAll("//[^\n]*", ""), "glowAlpha");
         mag = GlslFunction.parse(Files.readString(SHADERS.resolve("include/bloom.glsl")).replaceAll("//[^\n]*", ""), "bloomMag");
     }
 

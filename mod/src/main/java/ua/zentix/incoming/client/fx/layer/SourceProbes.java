@@ -121,18 +121,12 @@ public final class SourceProbes {
     /** Visibility texture and framebuffer with at least {@code need} rows (grows, never shrinks). */
     private boolean ensure(int need) {
         if (fbo >= 0 && need <= rows) return true;
-        if (texture < 0) texture = GlStateManager._genTexture();
         if (fbo < 0) fbo = GlStateManager.glGenFramebuffers();
         rows = Math.max(need, 2 * rows);
-        GlStateManager._bindTexture(texture);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_R8, WIDTH, rows, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, null);
+        texture = PassTargets.texture(texture, GL30.GL_R8, WIDTH, rows, GL11.GL_NEAREST);
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, texture, 0);
-        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
+        boolean ok = PassTargets.attach(fbo, texture);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous);
         if (!ok) {
             Incoming.LOG.error("Effects layer: source probe texture {}×{} not created, glare of hidden fire is not dimmed", WIDTH, rows);
             rows = 0;

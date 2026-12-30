@@ -94,27 +94,38 @@ public final class WaterDecal {
 
     @Nullable
     static ShaderInstance shader;
-    private static double[][] RING = new double[RINGS][4];
-    private static Waters[] KNOWN = new Waters[RINGS];
+
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        double[][] RING = new double[RINGS][4];
+        Waters[] KNOWN = new Waters[RINGS];
+        ByteBuffer PIXELS = BufferUtils.createByteBuffer(SAMPLES * RINGS * 4);
+        int count, texture = -1, lastCount;
+        boolean wanted;
+
+        void close() {
+            FxViews.textures(texture);
+        }
+    }
+
+    private static State S = new State();
+
     private static final String[] RING_UNIFORMS = {"Ring0", "Ring1", "Ring2", "Ring3"};
     /** The rings' maps as they lie in {@link #waters}, a quarter each, and what they were taken from; the same for every view. */
     private static final Waters[] LAID = new Waters[RINGS];
     private static final int[] LAID_VERSION = new int[RINGS];
     private static final ByteBuffer SHARES = BufferUtils.createByteBuffer(WATERS * WATERS);
     private static int waters = -1;
-    private static ByteBuffer PIXELS = BufferUtils.createByteBuffer(SAMPLES * RINGS * 4);
     private static final Matrix4f INV_PROJ = new Matrix4f(), INV_VIEW = new Matrix4f();
     private static final Vector4f HAZE = new Vector4f();
-    private static int count, texture = -1, lastCount;
-    private static boolean wanted;
 
     private WaterDecal() {}
 
     /** The world is left: the maps of its bursts go with it. */
     static void forget() {
-        java.util.Arrays.fill(KNOWN, null);
+        java.util.Arrays.fill(S.KNOWN, null);
         java.util.Arrays.fill(LAID, null);
-        count = 0;
+        S.count = 0;
     }
 
     /** Distance behind the front for profile sample {@code i} of {@code length}, blocks: denser near front. */
@@ -125,15 +136,15 @@ public final class WaterDecal {
 
     /** Frame start: no rings yet; whether needed (shader exists, dimension has sky, camera outside water). */
     static void begin(@Nullable ClientLevel level, Camera camera) {
-        lastCount = count;
-        count = 0;
-        wanted = shader != null && level != null && level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling()
+        S.lastCount = S.count;
+        S.count = 0;
+        S.wanted = shader != null && level != null && level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling()
                 && camera.getFluidInCamera() == FogType.NONE;
     }
 
     /** Rings needed this frame (otherwise skip profile computation). */
     public static boolean wanted() {
-        return wanted && count < RINGS;
+        return S.wanted && S.count < RINGS;
     }
 
     /**
@@ -142,32 +153,32 @@ public final class WaterDecal {
      */
     public static boolean ring(double x, double z, double radius, double length, float[] dark, float[] foam, @Nullable Waters known) {
         if (!ring(x, z, radius, length, dark, foam, false)) return false;
-        KNOWN[count - 1] = known;
+        S.KNOWN[S.count - 1] = known;
         return true;
     }
 
     /** Conventional water blast: patchy — lace-like foam with capped opacity; nuclear whitecaps unchanged. */
     public static boolean ring(double x, double z, double radius, double length, float[] dark, float[] foam, boolean patchy) {
         if (!wanted()) return false;
-        int row = count++;
-        KNOWN[row] = null;
-        RING[row][0] = x;
-        RING[row][1] = z;
-        RING[row][2] = radius;
-        RING[row][3] = Math.max(1, length);
+        int row = S.count++;
+        S.KNOWN[row] = null;
+        S.RING[row][0] = x;
+        S.RING[row][1] = z;
+        S.RING[row][2] = radius;
+        S.RING[row][3] = Math.max(1, length);
         for (int i = 0; i < SAMPLES; i++) {
             int at = (row * SAMPLES + i) * 4;
-            PIXELS.put(at, (byte) Math.round(Math.max(0, Math.min(1, dark[i])) * 255));
-            PIXELS.put(at + 1, (byte) Math.round(Math.max(0, Math.min(1, foam[i])) * 255));
-            PIXELS.put(at + 2, (byte) (patchy ? 255 : 0));
-            PIXELS.put(at + 3, (byte) 255);
+            S.PIXELS.put(at, (byte) Math.round(Math.max(0, Math.min(1, dark[i])) * 255));
+            S.PIXELS.put(at + 1, (byte) Math.round(Math.max(0, Math.min(1, foam[i])) * 255));
+            S.PIXELS.put(at + 2, (byte) (patchy ? 255 : 0));
+            S.PIXELS.put(at + 3, (byte) 255);
         }
         return true;
     }
 
     /** There is something to draw. */
     static boolean active() {
-        return count > 0 && shader != null;
+        return S.count > 0 && shader != null;
     }
 
     /**
@@ -176,17 +187,17 @@ public final class WaterDecal {
      */
     static void draw(RenderLevelStageEvent e, FarView view, int scene, FxFrame.Fog fog) {
         ShaderInstance s = shader;
-        if (s == null || count == 0 || scene < 0) return;
+        if (s == null || S.count == 0 || scene < 0) return;
         upload();
-        for (int i = 0; i < count; i++) lay(i);
-        for (int i = 0; i < RINGS; i++) if (i >= count) KNOWN[i] = null;
+        for (int i = 0; i < S.count; i++) lay(i);
+        for (int i = 0; i < RINGS; i++) if (i >= S.count) S.KNOWN[i] = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) NearWater.read(mc.level, mc.player.getX(), mc.player.getZ());
         Camera camera = e.getCamera();
         var cam = camera.getPosition();
         RenderSystem.setShader(() -> s);
         RenderSystem.setShaderTexture(0, scene);
-        RenderSystem.setShaderTexture(1, texture);
+        RenderSystem.setShaderTexture(1, S.texture);
         RenderSystem.setShaderTexture(2, Math.max(waters, 0));
         RenderSystem.setShaderTexture(3, NearWater.texture());
         s.safeGetUniform("Near").set(NearWater.place(cam.x), NearWater.place(cam.z), (float) (NearWater.middleX() - cam.x), (float) (NearWater.middleZ() - cam.z));
@@ -196,7 +207,7 @@ public final class WaterDecal {
         s.safeGetUniform("CamY").set((float) cam.y);
         // the world's sea level (Sea.of): first air above still sea water
         double sea = ua.zentix.incoming.client.fx.ClientAir.now().sea() - 1 + SURFACE;
-        s.safeGetUniform("WaterParams").set((float) (0.8 * view.world()), (float) (sea - cam.y), (float) count, view.ambient());
+        s.safeGetUniform("WaterParams").set((float) (0.8 * view.world()), (float) (sea - cam.y), (float) S.count, view.ambient());
         Vector4f haze = fog.haze(view.range(), HAZE);
         s.safeGetUniform("Haze").set(haze.x, haze.y, haze.z, haze.w);
         s.safeGetUniform("Pixel").set((float) view.pixel());
@@ -204,7 +215,7 @@ public final class WaterDecal {
         s.safeGetUniform("Pack").set(pack ? PACK_DROP : 0f, pack ? PACK_STEP : 0f, pack ? PACK_JITTER : 0f, pack ? PACK_RISE : 0f);
         s.safeGetUniform("Shift").set(pack ? PACK_SHIFT : 0f, SURE);
         for (int i = 0; i < RINGS; i++) {
-            double[] r = RING[i];
+            double[] r = S.RING[i];
             s.safeGetUniform(RING_UNIFORMS[i]).set((float) (r[0] - cam.x), (float) (r[1] - cam.z), (float) r[2], (float) r[3]);
         }
         RenderSystem.disableDepthTest();
@@ -224,12 +235,12 @@ public final class WaterDecal {
 
     /** Half a side of ring {@code i}'s map; 0 — none, or no ring. */
     private static float half(int i) {
-        return i < count && KNOWN[i] != null ? (float) KNOWN[i].half() : 0f;
+        return i < S.count && S.KNOWN[i] != null ? (float) S.KNOWN[i].half() : 0f;
     }
 
     /** Ring {@code i}'s map into its quarter of the texture, if it is not the one lying there. */
     private static void lay(int i) {
-        Waters w = KNOWN[i];
+        Waters w = S.KNOWN[i];
         if (w == null || w == LAID[i] && w.version() == LAID_VERSION[i]) return;
         LAID[i] = w;
         LAID_VERSION[i] = w.version();
@@ -259,66 +270,40 @@ public final class WaterDecal {
 
     /** Frame profiles to texture (custom 64×4 RGBA8: darkness, foam; allocate once, then update pixels only). */
     private static void upload() {
-        boolean fresh = texture < 0;
+        boolean fresh = S.texture < 0;
         if (fresh) {
-            texture = GlStateManager._genTexture();
-            GlStateManager._bindTexture(texture);
+            S.texture = GlStateManager._genTexture();
+            GlStateManager._bindTexture(S.texture);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
         }
-        GlStateManager._bindTexture(texture);
+        GlStateManager._bindTexture(S.texture);
         unpacked();
-        PIXELS.position(0);
+        S.PIXELS.position(0);
         if (fresh) {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, SAMPLES, RINGS, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, PIXELS);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, SAMPLES, RINGS, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, S.PIXELS);
         } else {
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SAMPLES, RINGS, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, PIXELS);
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SAMPLES, RINGS, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, S.PIXELS);
         }
     }
 
     /** For the scenario line: water rings in the previous frame. */
     public static String describe() {
-        return String.format(Locale.ROOT, "%d ring(s)%s", lastCount, shader == null ? " (no shader)" : "");
+        return String.format(Locale.ROOT, "%d ring(s)%s", S.lastCount, shader == null ? " (no shader)" : "");
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private double[][] RING = new double[RINGS][4];
-        private Waters[] KNOWN = new Waters[RINGS];
-        private ByteBuffer PIXELS = BufferUtils.createByteBuffer(SAMPLES * RINGS * 4);
-        private int count;
-        private int texture = -1;
-        private int lastCount;
-        private boolean wanted;
+        private State own = new State();
 
-        void close() {
-            FxViews.textures(texture);
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            double[][] oldRING = WaterDecal.RING;
-            WaterDecal.RING = RING;
-            RING = oldRING;
-            Waters[] oldKNOWN = WaterDecal.KNOWN;
-            WaterDecal.KNOWN = KNOWN;
-            KNOWN = oldKNOWN;
-            ByteBuffer oldPIXELS = WaterDecal.PIXELS;
-            WaterDecal.PIXELS = PIXELS;
-            PIXELS = oldPIXELS;
-            int oldcount = WaterDecal.count;
-            WaterDecal.count = count;
-            count = oldcount;
-            int oldtexture = WaterDecal.texture;
-            WaterDecal.texture = texture;
-            texture = oldtexture;
-            int oldlastCount = WaterDecal.lastCount;
-            WaterDecal.lastCount = lastCount;
-            lastCount = oldlastCount;
-            boolean oldwanted = WaterDecal.wanted;
-            WaterDecal.wanted = wanted;
-            wanted = oldwanted;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }

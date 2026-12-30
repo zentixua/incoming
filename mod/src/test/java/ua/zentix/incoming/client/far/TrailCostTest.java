@@ -24,8 +24,6 @@ class TrailCostTest {
     @Tag("manual")
     @Test
     void raidCost() throws Exception {
-        // -Dtrailcost.alone=true: every view works out the trail law itself (the cost without the frame's shared law)
-        FarFlightView.share = !Boolean.getBoolean("trailcost.alone");
         try (TrailRaid raid = new TrailRaid()) {
             long horizon = TrailRaid.LAUNCH + 900;
             raid.sample(horizon);
@@ -61,8 +59,6 @@ class TrailCostTest {
             Arrays.sort(feedTail);
             System.out.printf(Locale.ROOT, "TRAILCOST with four feeds: player's view median %.3f ms, four feeds median %.3f ms, p90 %.3f ms%n",
                     tail[tail.length / 2] / 1e6, feedTail[feedTail.length / 2] / 1e6, feedTail[feedTail.length * 9 / 10] / 1e6);
-        } finally {
-            FarFlightView.share = true;
         }
     }
 

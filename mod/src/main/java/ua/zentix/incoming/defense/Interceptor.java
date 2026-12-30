@@ -312,8 +312,9 @@ public final class Interceptor {
     /**
      * Predicted meeting point for the missile at {@code from} (coasting: where its motor will light): the first instant at which the distance the motor carries the missile straight on
      * ({@link InterceptorSpec#speed} on a level path: still coasting, accelerating, then at full speed) covers the distance to the target
-     * flying straight on, so the aim holds still while the missile coasts and accelerates; at full speed it is {@link
-     * Homing#lead}. A target the missile cannot reach within its fuel is aimed at directly. Lead from the target's tick-start position: the same instant as this missile's
+     * flying straight on, so the aim holds still while the missile coasts and accelerates. Aimed at the target itself, a missile much faster than a crossing target
+     * needs an ever sharper turn at the end: at real speeds (50 blocks/tick against 12.5) it passed cruise missiles 10–40 blocks away.
+     * A target the missile cannot reach within its fuel is aimed at directly. Lead from the target's tick-start position: the same instant as this missile's
      * position (the fuze compares this tick's segments of both; aiming from the end-of-tick position led one target
      * step too far).
      */
