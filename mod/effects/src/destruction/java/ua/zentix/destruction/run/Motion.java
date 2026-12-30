@@ -16,6 +16,9 @@ public interface Motion {
     /** What a ball of radius {@code r} touches must stand before the next step. */
     void near(float x, float y, float z, float r);
 
+    /** What the piece can touch in the next step, of {@code dt} s, must stand before it. */
+    void near(Piece p, float dt);
+
     void add(Piece p);
 
     void remove(Piece p);
@@ -35,6 +38,9 @@ public interface Motion {
     void remove(Hull h);
 
     void step(float dt);
+
+    /** What it holds, for the log. */
+    String holds();
 
     /** Frees the native side. */
     void close();
