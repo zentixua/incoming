@@ -288,6 +288,9 @@ void main() {
 #endif
     float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     phases = packed_(ph);
+#ifdef VAST
+    ends(d);
+#endif
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); if ((met_ & MAY) == 0u) stop = 0.;
     // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
     // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
@@ -591,6 +594,8 @@ void main() {
 #ifdef VAST
             // the haze before the wave far off takes its rust: with the violet of an evening's air the crest was cream and the face slate
             veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), .75 * min(wave_, 1.));
+            // presentation: what lies before a wave a kilometre off and more hides it sooner than clean air: each row of its hills stands paler than the one before it, and its edges go into the air
+            air *= exp(-min(wave_, 1.) * (1. - smoothstep(4., 6., (EYE.y + d.y * s - CREST.y) / max(CREST.x, 1.))) * max(s - 700., 0.) / 3500.);
 #endif
             if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
