@@ -34,7 +34,7 @@ import ua.zentix.sandbox.SandboxPart;
 /**
  * One street from the eye to the horizon and a missile at its end: {@code street <chunks> [rows] [wide] [floors of towers]} builds a new one, {@code streetlaunch <kt> <blocks>} sends the missile, {@code streetnext} is
  * the effect of its burst,
- * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|glass|late|claim|walls|sheer <n>|city|shake} ({@code blue}: stained windows in the streets built from now on; {@code glass}: four kinds of them, house by house), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
+ * {@code birches [chunks]} a birch wood instead, {@code falls keep|now|info|reload|all|far|blue|glass|late|claim|walls|whole|sheer <n>|city|shake} ({@code blue}: stained windows in the streets built from now on; {@code glass}: four kinds of them, house by house), {@code fallsplay <s> [pace]}: the pieces again from this second after the burst, 0 stands still.
  */
 @SandboxPart.Here
 final class StreetPart implements SandboxPart {
@@ -336,6 +336,11 @@ final class StreetPart implements SandboxPart {
                             long there = STOOD.entrySet().stream().filter(w -> level.getBlockState(w.getKey()) == w.getValue()).count();
                             Incoming.LOG.info("STREET walls: {} of {} blocks stand, on the server {}", shown, of, there);
                         });
+                    }
+                    // of the chunks whose pieces have flown since it was asked first, in how many a house was still seen: none, wherever the player went meanwhile
+                    case "whole" -> {
+                        if (WaveFalls.watched == null) WaveFalls.watched = new int[2];
+                        Incoming.LOG.info("STREET whole: {} of {} chunks after their blow", WaveFalls.watched[1], WaveFalls.watched[0]);
                     }
                     case "blue" -> blue ^= true;
                     case "glass" -> mixed ^= true;

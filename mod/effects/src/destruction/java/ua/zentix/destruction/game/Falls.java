@@ -94,6 +94,8 @@ public final class Falls {
 
     /** One chunk a tick, once those round it are there. */
     private void lay() {
+        // first all that flew, or a building would be judged with half its rubble in place
+        boolean flies = left.stream().anyMatch(l -> Aloft.flies(l.chunk) && ready(l));
         for (int i = 0; i < left.size(); i++) {
             Left l = left.get(i);
             ChunkPos p = l.chunk.getPos();
@@ -102,11 +104,42 @@ public final class Falls {
                 left.remove(i--);
                 continue;
             }
-            if (!BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(p.getMiddleBlockPosition(0))) continue;
+            if (!ready(l) || flies && !Aloft.flies(l.chunk)) continue;
+            if (Aloft.flies(l.chunk)) {
+                DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
+                return;
+            }
+            // only once the building round it can be seen: what is not in memory holds. The chunk keeps its places till then
+            if ((l.level.getServer().getTickCount() + i) % EVERY != 0 || !seen(l.level, p)) continue;
             left.remove(i);
-            DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down lie down at {}", Aloft.lay(l.level, l.chunk), p);
+            Cause on = Cause.of(Base.id("fall"), null, null, Aloft.rules(l.chunk));
+            var holes = Aloft.cut(l.chunk);
+            if (holes.isEmpty()) return;
+            Wreck w = at(l.level, p.getMiddleBlockPosition(BlockPos.getY(holes.keySet().iterator().nextLong())), on);
+            // those it sees with the building round them go on with it: a building is judged by all it has lost. The rest have a fall of their own
+            for (int k = left.size() - 1; k >= 0; k--) {
+                Left m = left.get(k);
+                ChunkPos q = m.chunk.getPos();
+                if (m.level != l.level || !w.sees(q) || Aloft.flies(m.chunk) || !Aloft.rules(m.chunk).equals(on.may()) || l.level.getChunkSource().getChunkNow(q.x, q.z) != m.chunk || !seen(l.level, q)) continue;
+                left.remove(k);
+                holes.putAll(Aloft.cut(m.chunk));
+            }
+            w.resume(holes);
             return;
         }
+    }
+
+    private static boolean ready(Left l) {
+        return BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(l.chunk.getPos().getMiddleBlockPosition(0));
+    }
+
+    /** Ticks. */
+    private static final int EVERY = 20;
+
+    private static boolean seen(ServerLevel level, ChunkPos at) {
+        int far = Wreck.REACH >> 4;
+        for (int z = -far; z <= far; z++) for (int x = -far; x <= far; x++) if (level.getChunkSource().getChunkNow(at.x + x, at.z + z) == null) return false;
+        return true;
     }
 
     /** For tests: {@link Wreck#early} of the fall there. */
@@ -172,7 +205,7 @@ public final class Falls {
                 w.finish(System.nanoTime() + patience);
                 continue;
             }
-            w.free();
+            w.closes();
             all.remove(i--);
             if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f in %d looks, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
                     w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.anew, w.nsPhysics / 1e6, w.longest / 1e6, w.late);

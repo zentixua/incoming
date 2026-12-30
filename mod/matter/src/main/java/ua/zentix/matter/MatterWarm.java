@@ -74,6 +74,7 @@ final class MatterWarm {
 
     private static void rehearse(@Nullable ClientLevel world, Surroundings around, long time) {
         if (left == 0 || met && world == null || !anew()) return;
+        waited = time > 0;
         ClientLevel level = met ? world : null; boolean done = false;
         BlockPos p = level == null ? NOWHERES : Minecraft.getInstance().gameRenderer.getMainCamera().getBlockPosition();
         if (level != null && level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) { stop(); return; }
@@ -150,7 +151,7 @@ final class MatterWarm {
         }
         int x = Math.floorDiv(p.getX(), 1024) * 1024, z = Math.floorDiv(p.getZ(), 1024) * 1024; float ex = p.getX() - x, ey = p.getY(), ez = p.getZ() - z;
         if (!bare) { blocks.frame(level, x, z, Vec3.atCenterOf(p)); blocks.roofed();       // the longer way of reading
-            land(ex, ez); MatterCalls.mark("land"); }
+            land(ex, ez); if (!waited) wide(ex, ez); MatterCalls.mark("land"); }
         engine.eye(ex, ey, ez); engine.law.ground = ey; engine.law.confinement = .1f;      // its program is there for a host that wants it
         // a step takes some frames, as in the game
         if (engine.busy()) { if (!bare) blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
@@ -176,7 +177,16 @@ final class MatterWarm {
         long from = System.nanoTime();
         do { double r = 24 * Math.pow(1.05, asked % 80), a = 2.4 * asked++; float x = ex + (float) (r * Math.cos(a)), z = ez + (float) (r * Math.sin(a)); blocks.height(x, z); blocks.kind(x, z); } while (System.nanoTime() - from < LOOK);
     }
-    /** A frame's time for that, ns. */
+    /** An event waits for the rehearsal. */
+    private static boolean waited;
+
+    /**
+     * The surfaces under the widest cells round the eye. A great burst's first step asks for hundreds of thousands of them, more than all else that prepares it: met for the first time that takes
+     * about twice as long as later, a dozen frames more at {@link Matter#BLIND} each, and the first burst of a session had its dust later than the next.
+     */
+    private static void wide(float ex, float ez) { long from = System.nanoTime(); blocks.await(ex, ez, () -> System.nanoTime() - from > LOOK); }
+
+    /** A frame's time for each of the two, ns. */
     private static final long LOOK = 1_000_000;
 
     /** Share of the step the frames have come to. */
