@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FireStormLaw;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
@@ -170,19 +171,19 @@ class PallFieldTest {
     void headAndPallAreOneLayer() {
         PallField p = new PallField(withoutFires(CALM));
         BlastWall w = new BlastWall(CALM);
-        float[] s = new float[BlastWall.SLOT];
         int checked = 0;
         for (double metres : new double[]{1000, 1500, 2500}) {
             int i = (int) (metres / p.reach() * PallField.BINS);
             double r = p.radius(i), arrival = arrival(p, i);
             for (double t = arrival / 20 + 0.02; t < arrival / 20 + 6 * p.layer(i).positive(); t += 0.02) {
-                if (!w.slot(t, s)) continue;
-                double u = (s[0] - r) / s[1], ticks = 20 * t;
+                BlastWall.Head s = w.head(t);
+                if (s == null) continue;
+                double u = (s.edge() - r) / s.length(), ticks = 20 * t;
                 if (u < 0.05) continue;
-                double head = BlastWall.tau(s, r, 0, 0, Double.POSITIVE_INFINITY, 0);
-                double pall = p.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, ticks, PallField.Water.DRY);
+                double head = s.tau(r, 0, 0, Double.POSITIVE_INFINITY, 0, 0);
+                double pall = p.over(r, 0, ticks, PallField.Water.DRY).tau(0, Double.POSITIVE_INFINITY, 0);
                 // the head rises with saltation development behind the front (BlastWall.develop): the layer as it develops
-                double layer = p.layer(i).depth(t - arrival / 20) * BlastWall.develop(u, s[9], s[10]);
+                double layer = p.layer(i).depth(t - arrival / 20) * BlastWall.develop(u, s.grows(), s.prompt());
                 assertEquals(layer, head + pall, 0.2 * layer, metres + " m, u = " + u + ": head " + head + " + pall " + pall);
                 if (u > 0.9 && metres > 2000) assertEquals(layer, head + pall, 0.06 * layer, metres + " m, u = " + u + ": joint");
                 if (u < 0.9) assertEquals(0, pall, 1e-12, "pall in the wedge of the head");
@@ -201,12 +202,12 @@ class PallFieldTest {
     void layerFollowsHillsNotValleys() {
         PallField p = new PallField(GROUND);
         double ticks = GROUND.arrivalTicks(1400) + 20 * 10;
-        assertTrue(p.sigma(1400, 0, 2, 0, ticks, PallField.Water.DRY) > 0);
-        assertEquals(p.sigma(1400, 0, 2, 0, ticks, PallField.Water.DRY), p.sigma(1400, 0, 40, 38, ticks, PallField.Water.DRY), 1e-12);
-        assertEquals(p.sigma(1400, 0, -20, 0, ticks, PallField.Water.DRY), p.sigma(1400, 0, -20, -30, ticks, PallField.Water.DRY), 1e-12);
+        assertTrue(p.over(1400, 0, ticks, PallField.Water.DRY).sigma(2, 0) > 0);
+        assertEquals(p.over(1400, 0, ticks, PallField.Water.DRY).sigma(2, 0), p.over(1400, 0, ticks, PallField.Water.DRY).sigma(40, 38), 1e-12);
+        assertEquals(p.over(1400, 0, ticks, PallField.Water.DRY).sigma(-20, 0), p.over(1400, 0, ticks, PallField.Water.DRY).sigma(-20, -30), 1e-12);
     }
 
-    /** Vertical thickness ({@link PallField#tau}) - the integral of the attenuation along the height: above the eye and below it to the ground, and on the hill. */
+    /** Vertical thickness ({@link PallField.Over#tau}) - the integral of the attenuation along the height: above the eye and below it to the ground, and on the hill. */
     @Tag("manual")
     @Test
     void verticalDepthIsTheIntegral() {
@@ -217,11 +218,11 @@ class PallFieldTest {
                 for (double floor : new double[]{-30, 0, 38}) {
                     for (double eye : new double[]{floor + 2, floor + 60}) {
                         double up = 0, down = 0, ds = 0.05;
-                        for (double h = eye + ds / 2; h < eye + 2000; h += ds) up += p.sigma(metres, 0, h, floor, ticks, PallField.Water.DRY) * ds;
-                        for (double h = floor + ds / 2; h < eye; h += ds) down += p.sigma(metres, 0, h, floor, ticks, PallField.Water.DRY) * ds;
+                        for (double h = eye + ds / 2; h < eye + 2000; h += ds) up += p.over(metres, 0, ticks, PallField.Water.DRY).sigma(h, floor) * ds;
+                        for (double h = floor + ds / 2; h < eye; h += ds) down += p.over(metres, 0, ticks, PallField.Water.DRY).sigma(h, floor) * ds;
                         String at = metres + " m, " + age + " s, floor " + floor + ", eye " + eye;
-                        double tu = p.tau(metres, 0, eye, Double.POSITIVE_INFINITY, floor, ticks, PallField.Water.DRY);
-                        double td = p.tau(metres, 0, floor, eye, floor, ticks, PallField.Water.DRY);
+                        double tu = p.over(metres, 0, ticks, PallField.Water.DRY).tau(eye, Double.POSITIVE_INFINITY, floor);
+                        double td = p.over(metres, 0, ticks, PallField.Water.DRY).tau(floor, eye, floor);
                         assertEquals(up, tu, 0.005 * up + 1e-6, at + ": above the eye");
                         assertEquals(down, td, 0.005 * down + 1e-6, at + ": under the eye");
                     }
@@ -244,7 +245,7 @@ class PallFieldTest {
     private static double hiroshimaLight(PallField p, double metres, double age) {
         int i = (int) (metres / p.reach() * PallField.BINS);
         double ticks = arrival(p, i) + 20 * age;
-        return groundLight(p.tau(p.radius(i), 0, 0, Double.POSITIVE_INFINITY, 0, ticks, PallField.Water.DRY));
+        return groundLight(p.over(p.radius(i), 0, ticks, PallField.Water.DRY).tau(0, Double.POSITIVE_INFINITY, 0));
     }
 
     /**
@@ -278,8 +279,8 @@ class PallFieldTest {
 
     /** Haze of the fires on the ground at (dx, dz) at {@code ticks} client ticks, 1/block: what they add to the same burst's dust. */
     static double haze(PallField p, double dx, double dz, double ticks) {
-        return p.sigma(dx, dz, 0, 0, ticks, PallField.Water.DRY)
-                - new PallField(withoutFires(p.detonation())).sigma(dx, dz, 0, 0, ticks, PallField.Water.DRY);
+        return p.over(dx, dz, ticks, PallField.Water.DRY).sigma(0, 0)
+                - new PallField(withoutFires(p.detonation())).over(dx, dz, ticks, PallField.Water.DRY).sigma(0, 0);
     }
 
     /** Haze over the centre of the fire zone at {@code ticks} client ticks, 1/block. */
@@ -289,20 +290,20 @@ class PallFieldTest {
 
     /**
      * Fire haze lives the city's burning on the detonation clock ({@link PallField#clock}): hours on real time (a stopped day,
-     * a day-length mod), gone once the fires are out ({@link FireStorm#OUT_S}); the dust settles on its own real time.
+     * a day-length mod), gone once the fires are out ({@link FireStormLaw#OUT_S}); the dust settles on its own real time.
      */
     @Test
     void hazeBurnsItsHoursOnTheDetonationClock() {
         PallField p = new PallField(GROUND);
         assertTrue(haze(p, 20 * 600) > 0, "10 minutes: the city burns");
         assertTrue(haze(p, 20 * 6 * 3600) > 0, "6 hours: still smouldering");
-        assertEquals(0, haze(p, 20 * (FireStorm.OUT_S + 1)), 1e-12, "burnt out");
+        assertEquals(0, haze(p, 20 * (FireStormLaw.OUT_S + 1)), 1e-12, "burnt out");
         assertTrue(p.visible(20 * 6 * 3600));
         // fires out: the last smoke parcels drift away downwind and thin out within hours (the air in real time)
         double gone = -1;
-        for (double t = FireStorm.OUT_S; t < FireStorm.OUT_S + 12 * 3600 && gone < 0; t += 600) if (!p.visible(20 * t)) gone = t;
+        for (double t = FireStormLaw.OUT_S; t < FireStormLaw.OUT_S + 12 * 3600 && gone < 0; t += 600) if (!p.visible(20 * t)) gone = t;
         assertTrue(gone > 0, "the smoke never leaves");
-        assertEquals(0, haze(p, 20 * (FireStorm.OUT_S + 600)), 1e-12, "the smoke has left the burnt-out zone");
+        assertEquals(0, haze(p, 20 * (FireStormLaw.OUT_S + 600)), 1e-12, "the smoke has left the burnt-out zone");
     }
 
     /**
@@ -381,11 +382,11 @@ class PallFieldTest {
         assertTrue(k > 0.9 && k < 1, "dust of node i - from the arrival of the front: " + k);
         w[0] *= k;
         w[1] *= k;
-        double s = p.sigma(w[0] + ux * r, w[1] + uz * r, 0, 0, ticks, PallField.Water.DRY);
+        double s = p.over(w[0] + ux * r, w[1] + uz * r, ticks, PallField.Water.DRY).sigma(0, 0);
         assertTrue(s >= dust[0] * 0.98, "dust on the ground " + s + " < node " + dust[0]);
         assertTrue(s <= dust[0] + haze[0] * 1.01 + 1e-9);
         // above pall - nothing
-        assertEquals(0, p.sigma(w[0] + ux * r, w[1] + uz * r, dust[1] * 2 + 400, 0, ticks, PallField.Water.DRY), 1e-12);
+        assertEquals(0, p.over(w[0] + ux * r, w[1] + uz * r, ticks, PallField.Water.DRY).sigma(dust[1] * 2 + 400, 0), 1e-12);
         assertTrue(w[0] > 0 && w[1] > 0, "wind at 0,5 rad - drift along +x and +z");
     }
 
@@ -409,8 +410,8 @@ class PallFieldTest {
         double ux = Math.cos(GROUND.windDir()), uz = Math.sin(GROUND.windDir());
         for (int side : new int[]{1, -1}) {
             double back = side * p.radius(behind), ahead = side * p.radius(i + 2);
-            assertTrue(p.sigma(ux * back, uz * back, 0, 0, ticks, PallField.Water.DRY) > 0, "behind the front there is dust, side " + side);
-            assertEquals(0, p.sigma(ux * ahead, uz * ahead, 0, 0, ticks, PallField.Water.DRY), 1e-12, "there is no dust in front of the front, side " + side);
+            assertTrue(p.over(ux * back, uz * back, ticks, PallField.Water.DRY).sigma(0, 0) > 0, "behind the front there is dust, side " + side);
+            assertEquals(0, p.over(ux * ahead, uz * ahead, ticks, PallField.Water.DRY).sigma(0, 0), 1e-12, "there is no dust in front of the front, side " + side);
         }
         // head - at the very front, in a ring around the epicenter
         BlastWall wall = new BlastWall(GROUND);
@@ -502,21 +503,21 @@ class PallFieldTest {
         PallField.Water east = (dx, dz) -> dx > 400 ? 1 : 0;
         double qx = w[0] + 300, qz = w[1];
         assertTrue(qx > 400, "point above water");
-        double dust = p.sigma(qx, qz, 0, 0, ticks, PallField.Water.DRY);
+        double dust = p.over(qx, qz, ticks, PallField.Water.DRY).sigma(0, 0);
         assertTrue(dust > 0);
-        assertEquals(dust, p.sigma(qx, qz, 0, 0, ticks, east), 1e-12, "dust blown onto the water - dust");
-        assertEquals(0, p.mist(qx, qz, 0, 0, ticks, east), 1e-12);
+        assertEquals(dust, p.over(qx, qz, ticks, east).sigma(0, 0), 1e-12, "dust blown onto the water - dust");
+        assertEquals(0, p.over(qx, qz, ticks, east).mist(0, 0), 1e-12);
         // raised in (600, 0) above the water - splashes, no dust
         double mx = w[0] + 600;
-        assertTrue(p.mist(mx, w[1], 0, 0, ticks, east) > 0);
-        assertEquals(p.mist(mx, w[1], 0, 0, ticks, east), p.sigma(mx, w[1], 0, 0, ticks, east), 1e-12, "there is no dust above the water");
+        assertTrue(p.over(mx, w[1], ticks, east).mist(0, 0) > 0);
+        assertEquals(p.over(mx, w[1], ticks, east).mist(0, 0), p.over(mx, w[1], ticks, east).sigma(0, 0), 1e-12, "there is no dust above the water");
         // sea to −x from x = 100: raised to (50, 0) above the water, washed ashore
         PallField.Water west = (dx, dz) -> dx < 100 ? 1 : 0;
         double bx = w[0] + 50;
         assertTrue(bx > 100, "point above land");
-        double mist = p.mist(bx, w[1], 0, 0, ticks, west);
+        double mist = p.over(bx, w[1], ticks, west).mist(0, 0);
         assertTrue(mist > 0, "splashes washed ashore - splashes");
-        assertEquals(mist, p.sigma(bx, w[1], 0, 0, ticks, west), 1e-12);
+        assertEquals(mist, p.over(bx, w[1], ticks, west).sigma(0, 0), 1e-12);
     }
 
     /**
@@ -559,8 +560,8 @@ class PallFieldTest {
         // over land at the edge of the wave (water under the pall is not important) - fog; beyond the edge - no
         double[] w = new double[2];
         p.drift(20 * 120, w);
-        assertTrue(p.mist(w[0] + 0.9 * r, w[1], 0, 0, 20 * 120, PallField.Water.DRY) > 0.5 * s[2]);
-        assertEquals(0, p.mist(w[0] + 1.1 * r, w[1], 0, 0, 20 * 120, PallField.Water.DRY), 1e-12);
+        assertTrue(p.over(w[0] + 0.9 * r, w[1], 20 * 120, PallField.Water.DRY).mist(0, 0) > 0.5 * s[2]);
+        assertEquals(0, p.over(w[0] + 1.1 * r, w[1], 20 * 120, PallField.Water.DRY).mist(0, 0), 1e-12);
         // half “watery” - half as often
         p.water(1, 0.5);
         assertTrue(p.surge(20 * 120, s));
@@ -576,8 +577,8 @@ class PallFieldTest {
         assertEquals(0, p.paperRate(600, 0, 20 * 30, sea), 1e-12);
         assertEquals(0, p.ashRate(1000, 0, 20 * 60 * 8, sea), 1e-12);
         double late = 20 * 60 * 8;
-        assertTrue(p.sigma(1000, 0, 0, 0, late, PallField.Water.DRY) > 0, "over land haze and dust");
-        assertEquals(0, p.sigma(1000, 0, 0, 0, late, sea), 1e-12, "over the sea the spray fell long ago");
+        assertTrue(p.over(1000, 0, late, PallField.Water.DRY).sigma(0, 0) > 0, "over land haze and dust");
+        assertEquals(0, p.over(1000, 0, late, sea).sigma(0, 0), 1e-12, "over the sea the spray fell long ago");
     }
 
     /** The pall over hard ground where dust was lofted holds only debris dust ({@link PallField#soil}): thinner, never thicker. */
@@ -596,7 +597,7 @@ class PallFieldTest {
                 return 1;
             }
         };
-        double soil = p.sigma(CALM.blocks(800), 0, 2, 0, ticks, PallField.Water.DRY), rock = p.sigma(CALM.blocks(800), 0, 2, 0, ticks, hard);
+        double soil = p.over(CALM.blocks(800), 0, ticks, PallField.Water.DRY).sigma(2, 0), rock = p.over(CALM.blocks(800), 0, ticks, hard).sigma(2, 0);
         assertTrue(soil > 0 && rock < 0.3 * soil, soil + " vs " + rock);
     }
 }

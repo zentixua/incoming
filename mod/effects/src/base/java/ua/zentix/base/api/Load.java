@@ -14,9 +14,6 @@ import org.jetbrains.annotations.Nullable;
  * @param face    the face it meets first; null with no way
  */
 public record Load(double peak, double impulse, double seconds, Vec3 way, @Nullable Direction face) {
-    /** {@code kg} TNT that lies on the face of a block, or stands in it. */
-    public record Contact(double kg, Vec3 at, Direction face) {}
-
     /** The push as a function of place, for wide sweeps such as glass. Any thread; allocates nothing. */
     public interface Field {
         /** Fills {@code out} with peak (Pa), impulse (Pa·s) and arrival (s); false: nothing comes there. */

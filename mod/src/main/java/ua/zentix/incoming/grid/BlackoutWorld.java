@@ -13,7 +13,6 @@ import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +20,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -35,7 +33,6 @@ import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearTickets;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
-import ua.zentix.incoming.util.Palettes;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
@@ -89,11 +86,8 @@ public final class BlackoutWorld {
     private long slowLogged = Long.MIN_VALUE / 2;
     /** Chunks closer than this to a player (chunks, maximum axis distance) are queued before the others. */
     static final int NEAR_CHUNKS = 8;
-    /**
-     * Scanning a chunk's section blocks costs this many palette lamps: the palette remembers converted states too, so a
-     * chunk with no lamps left may need a scan (≈0.2 ms per city chunk).
-     */
-    private static final int SCAN_COST = 128;
+    /** Looking through a chunk's sections costs this many palette lamps (≈0.07 ms per city chunk): even if none is left, some palettes only tell by it. */
+    private static final int SCAN_COST = 64;
     /** Ticks between scans of Sable craft plots ({@link #relightPlots}). */
     public static final int PLOT_SCAN = 100;
     /** District sound is sent to players closer than this (horizontal blocks). */
@@ -511,22 +505,8 @@ public final class BlackoutWorld {
                 for (int cz = Mth.floor(c.z - r) >> 4; cz <= Mth.floor(c.z + r) >> 4; cz++) {
                     // do not touch (or load) a chunk in another plot or outside a plot
                     if (Craft.containing(level, new ChunkPos(cx, cz)) != sub) continue;
-                    if (!(level.getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk chunk) || !ChunkLights.anyUnlit(chunk.getSections())) continue;
-                    int x0 = cx << 4, z0 = cz << 4;
-                    LevelChunkSection[] sections = chunk.getSections();
-                    for (int i = 0; i < sections.length; i++) {
-                        LevelChunkSection section = sections[i];
-                        if (section.hasOnlyAir() || !Palettes.contains(section.getStates(), GridLights::isUnlit)) continue;
-                        int y0 = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
-                        for (int y = 0; y < 16; y++) {
-                            for (int z = 0; z < 16; z++) {
-                                for (int x = 0; x < 16; x++) {
-                                    BlockState state = section.getBlockState(x, y, z);
-                                    if (GridLights.isUnlit(state)) relight.add(BlockPos.asLong(x0 + x, y0 + y, z0 + z));
-                                }
-                            }
-                        }
-                    }
+                    if (!(level.getChunk(cx, cz, ChunkStatus.FULL, false) instanceof LevelChunk chunk)) continue;
+                    ChunkLights.convert(chunk, false, Integer.MAX_VALUE, 0, null, (section, b, p, to) -> relight.add(p.asLong()));
                 }
             }
         }

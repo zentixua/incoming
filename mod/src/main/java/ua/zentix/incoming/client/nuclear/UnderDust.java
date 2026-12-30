@@ -29,7 +29,7 @@ final class UnderDust {
         out.zero();
         if (seconds <= 0) return;
         if (wave == null || sea != overWater) wave = NuclearHaze.wave(d, sea = overWater).wave();
-        double edge = d.blocks(wall.head(seconds)), length = d.blocks(wall.length(seconds)), behind = Math.max(edge - length, wave.r()[0]);
+        double edge = d.blocks(wall.shock(seconds)), length = d.blocks(wall.length(seconds)), behind = Math.max(edge - length, wave.r()[0]);
         if (edge <= behind || edge <= drift) return;
         Amounts dust = wave.lifted((sea ? Ground.WATER : Ground.TURF).dust, behind, 0, wave.end());
         out.set((float) (edge - drift), (float) (edge - behind), (float) (dust.fine() + dust.coarse() + dust.mist()), (float) wave.topAt(behind));
