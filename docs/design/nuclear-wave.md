@@ -34,4 +34,4 @@ The cells hold all the dust and move it. At 2 m by the eye and a third of a cres
 - **The roll stands on one height of the ground**, that on the way to the eye: over hills its sides are drawn too high or too low.
 
 ## Cost
-The march over a great wave takes 112 registers on AMD, by day and by night, of 96 without the grains and the roll; what else it draws stays at 96. The grains take 176 MB of the card's memory, only from the first wave that throws dust on (`Grains.make`). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.
+The march over a great wave takes 112 registers on AMD, by day and by night; without the grains and the roll it took 96 by day. The grains take 176 MB of the card's memory, only from the first wave that throws dust on (`Grains.make`). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.

@@ -91,7 +91,9 @@ const float AWAY = .4;
 // What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
 // presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
 // evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
-const vec3 BROWNS = vec3(.8, .59, .32); const float ROUNDS = 1.7;
+// By the eye (BY_EYE) there is less of it, and it is nearer to olive: with the far one near dust was mauve. SUNSET: the sky over a low sun is bright and yellow at its foot, and that is what lights a wave's sides; the game's evening
+// light is a grey, and dust under it was mauve again
+const vec3 BROWNS = vec3(.8, .64, .26), BY_EYE = vec3(.45, .48, .14), SUNSET = vec3(1, .95, .5); const float ROUNDS = 1.7;
 // So much of it at most; by night, when the ball is all the light there is, the face stood orange down to its foot
 #ifdef NIGHT
 #define ROUND_CAP mix(.55, .1, night)
@@ -533,12 +535,12 @@ void main() {
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
 #ifdef VAST
-                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, ROUND_CAP)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, ROUND_CAP * smoothstep(0., 350., s))), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
 #else
                 * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
 #endif
 #ifdef VAST
-                gl *= mix(vec3(1), BROWNS, laid);
+                gl *= mix(vec3(1), mix(BY_EYE, BROWNS, smoothstep(60., 350., s)), laid);
 #endif
                 READ(1); }
             vec4 ph = whole(phases);
@@ -549,6 +551,9 @@ void main() {
             vec3 fade = sqrt((1.001 - al) * (1. - .6 * al)), sky = SKYC * pow(vec3(max(li.y, 1e-3)), 3. * fade / (fade.r + fade.g + fade.b));
             // a low sun leaves the half of the sky behind it bright and the other dim, and matter in the shade of its own body looks at the dim one. By an even sky it was lit from every side alike: flat, and four fifths of all its light
             sky *= 1. - (1. - AWAY) * clamp(1.2 - 2. * SUN.y, 0., 1.) * smoothstep(0., .05, SUN.y) * SUNC.g / (SUNC.g + SKYC.g + 1e-4) * (1. - exp(-li.x));
+#if defined(VAST) && !defined(NIGHT)
+            sky *= mix(vec3(1), SUNSET, laid * clamp(1.5 - 5. * SUN.y, 0., 1.));
+#endif
             vec3 up = vec3(.20, .19, .14), last = LAST;
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
