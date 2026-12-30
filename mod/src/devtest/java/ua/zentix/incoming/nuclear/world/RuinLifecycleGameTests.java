@@ -297,29 +297,37 @@ public final class RuinLifecycleGameTests {
         jobs.put(pos.toLong(), job.newInstance(pos.toLong(), false));
         boolean waits, free;
         try {
-            save(level, chunk, beside);
+            save(level, beside, chunk);
             waits = chunk.isUnsaved();
             free = !beside.isUnsaved();
         } finally {
             jobs.remove(pos.toLong());
         }
-        save(level, chunk, beside);
         h.assertTrue(waits && free, "burnt chunk kept for its ruins: " + waits + ", the one beside it saved: " + free);
-        h.assertTrue(!chunk.isUnsaved(), "not saved once no ruins are on the way");
-        h.succeed();
+        // work of ours that waits leaves vanilla one chunk a tick
+        h.runAfterDelay(2, () -> {
+            try {
+                save(level, chunk);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            h.assertTrue(!chunk.isUnsaved(), "not saved once no ruins are on the way");
+            h.succeed();
+        });
     }
 
-    /** Vanilla's pass over changed chunks, some a call, with all the time there is. */
+    /** Vanilla's pass over changed chunks, these and no others, with all the time there is. */
     private static void save(net.minecraft.server.level.ServerLevel level, net.minecraft.world.level.chunk.LevelChunk... chunks) throws ReflectiveOperationException {
         var map = level.getChunkSource().chunkMap;
         ((it.unimi.dsi.fastutil.longs.Long2LongMap) field(map, "chunkSaveCooldowns").get(map)).clear();
         var pass = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
         pass.setAccessible(true);
+        for (var other : map.getChunks()) if (other.getLatestChunk() != null) other.getLatestChunk().setUnsaved(false);
         for (var c : chunks) {
             c.setUnsaved(true);
             map.getVisibleChunkIfPresent(c.getPos().toLong()).refreshAccessibility();
         }
-        for (int i = 0; i < 50; i++) pass.invoke(map, (java.util.function.BooleanSupplier) () -> true);
+        pass.invoke(map, (java.util.function.BooleanSupplier) () -> true);
     }
 
     // Test-only fixture injection: delayed completion and estimated byte counts without a large world/allocation.

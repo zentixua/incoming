@@ -351,6 +351,8 @@ public final class BurntAhead {
             LongOpenHashSet reaches = new LongOpenHashSet();
             FlashBurn.reached(level, l.live.getPos(), lowest, masks, reaches);
             FlashBurn.reached(level, l.live.getPos(), lowest, marks, reaches);
+            // over the roofs nothing is drawn, before and after
+            reaches.removeIf((long s) -> empty(level, s));
             l.reaches = reaches;
             // a neighbour's edge may be built already, without this
             for (long s : reaches) outdated(s);
@@ -359,6 +361,13 @@ public final class BurntAhead {
             int[] other = apart(was.getSections(), l.chunk.getSections());
             if (any(other)) RuinsAhead.burnt(l.live, other);
         }
+    }
+
+    private static boolean empty(ClientLevel level, long s) {
+        int i = SectionPos.y(s) - level.getMinSection();
+        if (i < 0 || i >= level.getSectionsCount()) return true;
+        LevelChunk live = level.getChunkSource().getChunk(SectionPos.x(s), SectionPos.z(s), false), burnt = blocks(SectionPos.x(s), SectionPos.z(s));
+        return (live == null || live.getSection(i).hasOnlyAir()) && (burnt == null || burnt.getSection(i).hasOnlyAir());
     }
 
     /** By section, what differs between the two and what that touches ({@link SectionMarks#bit}, {@link SectionMarks#COLOURS}). */
