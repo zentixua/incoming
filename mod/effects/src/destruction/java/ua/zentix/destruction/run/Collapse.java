@@ -596,7 +596,6 @@ public final class Collapse {
         boolean asked = asked();
         if (px.isEmpty() && !asked && !(tore && frame != null)) return;
         if (!falls) {
-
             px.clear();
             py.clear();
             pz.clear();
@@ -745,6 +744,8 @@ public final class Collapse {
         hulls(List.of());
         pieces.clear();
         if (solids != null) solids.close();
+        // asked again it would answer from memory that is no longer there, and the game stops
+        solids = null;
     }
 
     // ---- pieces ----

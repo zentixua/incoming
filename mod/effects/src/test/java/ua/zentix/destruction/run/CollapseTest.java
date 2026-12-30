@@ -148,6 +148,8 @@ class CollapseTest {
         assertTrue(w.gone.size() > 1200 && w.lies.size() > 150);
         for (long k : w.gone) assertTrue((k >> 40) - 4096 < 24, "the far end stands");
         c.free();
+        // a log may ask after the end: the physics is gone, and a question to it would stop the whole game
+        assertFalse(c.waits().contains("bodies"), c.waits());
     }
 
     /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */

@@ -11,8 +11,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.neoforged.fml.loading.LoadingModList;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.net.S2C;
 
 import java.util.List;
 import java.util.Map;
@@ -86,6 +88,16 @@ class WaveFallsTest {
         assertEquals(null, left[2]);
         assertTrue(RuinsAhead.houses(new LevelChunkSection[] {deep, top}, RuinsAhead.left(new LevelChunkSection[] {deep, top}, -4, copy)));
         assertFalse(RuinsAhead.houses(new LevelChunkSection[] {deep, ruin}, RuinsAhead.left(new LevelChunkSection[] {deep, ruin}, -4, copy)), "stone deep down is no house");
+    }
+
+    /** The pictures that went with their walls belong to a world: with two bursts at once they outlived it, and kept all of its chunks in memory. */
+    @Test
+    void picturesGoWithTheirWorld() {
+        for (int strike = 1; strike <= 2; strike++)
+            WaveFalls.EVENTS.put(strike, new WaveFalls.Event(new S2C.RuinAhead.Of(strike, Vec3.ZERO, 64, 0)));
+        WaveFalls.UNHUNG.put(0L, List.of());
+        WaveFalls.clear();
+        assertTrue(WaveFalls.UNHUNG.isEmpty());
     }
 
     /**

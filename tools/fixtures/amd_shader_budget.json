@@ -5,25 +5,25 @@
   "far_model": {
    "code_vert": 2388,
    "code_frag": 460,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "fx": {
-   "code_vert": 13128,
+   "code_vert": 8240,
    "code_frag": 16936,
-   "memory_mb": 72,
+   "memory_mb": 73,
    "scratch": 0
   },
   "fx_bloom": {
    "code_vert": 476,
    "code_frag": 740,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "fx_bloom_down": {
    "code_vert": 476,
    "code_frag": 824,
-   "memory_mb": 58,
+   "memory_mb": 57,
    "scratch": 0
   },
   "fx_bloom_gather": {
@@ -35,7 +35,7 @@
   "fx_bloom_up": {
    "code_vert": 476,
    "code_frag": 648,
-   "memory_mb": 58,
+   "memory_mb": 57,
    "scratch": 0
   },
   "fx_half_composite": {
@@ -64,38 +64,38 @@
   },
   "fx_nuke": {
    "code_vert": 476,
-   "code_frag": 34080,
-   "memory_mb": 97,
+   "code_frag": 34560,
+   "memory_mb": 102,
    "scratch": 0
   },
   "fx_nuke_ball": {
    "code_vert": 476,
-   "code_frag": 44552,
-   "memory_mb": 81,
+   "code_frag": 14920,
+   "memory_mb": 62,
    "scratch": 0
   },
   "fx_nuke_hand": {
    "code_vert": 476,
-   "code_frag": 5208,
-   "memory_mb": 60,
+   "code_frag": 6276,
+   "memory_mb": 59,
    "scratch": 0
   },
   "fx_nuke_shadow": {
    "code_vert": 476,
-   "code_frag": 19576,
-   "memory_mb": 76,
+   "code_frag": 20264,
+   "memory_mb": 77,
    "scratch": 0
   },
   "fx_nuke_soft": {
    "code_vert": 476,
-   "code_frag": 16828,
-   "memory_mb": 67,
+   "code_frag": 17828,
+   "memory_mb": 68,
    "scratch": 0
   },
   "fx_probe": {
    "code_vert": 984,
-   "code_frag": 9124,
-   "memory_mb": 62,
+   "code_frag": 4244,
+   "memory_mb": 59,
    "scratch": 0
   },
   "fx_rings": {
@@ -107,37 +107,43 @@
   "fx_water": {
    "code_vert": 476,
    "code_frag": 9728,
-   "memory_mb": 66,
+   "memory_mb": 65,
    "scratch": 0
   },
   "nuke_flare": {
    "code_vert": 2064,
    "code_frag": 2136,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "program/concussion": {
    "code_vert": 620,
    "code_frag": 1004,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "program/flash_eye": {
    "code_vert": 588,
    "code_frag": 512,
-   "memory_mb": 58,
+   "memory_mb": 57,
    "scratch": 0
   },
   "scene_depth": {
    "code_vert": 476,
    "code_frag": 3184,
-   "memory_mb": 59,
+   "memory_mb": 58,
    "scratch": 0
   },
   "scene_see": {
    "code_vert": 476,
    "code_frag": 504,
-   "memory_mb": 58,
+   "memory_mb": 57,
+   "scratch": 0
+  },
+  "spread_zone": {
+   "code_vert": 476,
+   "code_frag": 12336,
+   "memory_mb": 74,
    "scratch": 0
   }
  }

@@ -122,14 +122,14 @@ class LoudnessTest {
         Noise.Rocket motor = WeaponType.MISSILE.spec().airframe().noise().motor();
         double lw = motor.power(FlightPhase.BOOST, 0);
         double v5 = launchVolume(lw, 5), v15 = launchVolume(lw, 15), v25 = launchVolume(lw, 25);
-        assertTrue(Loudness.Law.ROCKET.gain(level(lw, Spectra.LAUNCH_BOOSTER, 25), BIG[0]) > 1, "in 25 m - louder than measurements");
+        assertTrue(Loudness.Law.JET.gain(level(lw, Spectra.LAUNCH_BOOSTER, 25), BIG[0]) > 1, "in 25 m - louder than measurements");
         // and a launch beyond the hill stays there: by the law of engines it played at 400 m as loud as at the launcher
         assertTrue(20 * Math.log10(v25 / launchVolume(lw, 400)) > 5, "far launch");
         assertTrue(v5 > v15 && v15 > v25, "in 5 m " + v5 + ", in 15 m " + v15 + ", in 25 m " + v25);
     }
 
     private static double launchVolume(double lw, double d) {
-        return Loudness.motor(Loudness.Law.ROCKET.gain(level(lw, Spectra.LAUNCH_BOOSTER, d), BIG[0]));
+        return Loudness.motor(Loudness.Law.JET.gain(level(lw, Spectra.LAUNCH_BOOSTER, d), BIG[0]));
     }
 
     private static double level(double lw, Spectrum spectrum, double d) {

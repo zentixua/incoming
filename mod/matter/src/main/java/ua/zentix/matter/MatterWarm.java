@@ -69,7 +69,7 @@ final class MatterWarm {
      */
     private static boolean met, bare;
 
-    /** Of a frame while an event waits, ns: at one piece a frame a strike in the first seconds after a player came in stood for seconds without its smoke. */
+    /** Of a frame while an event waits, ns: at one piece a frame a blast in the first seconds after a player came in stood for seconds without its smoke. */
     private static final long WAITED = 25_000_000;
 
     private static void rehearse(@Nullable ClientLevel world, Surroundings around, long time) {

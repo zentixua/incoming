@@ -30,7 +30,7 @@ public final class Base {
     public static final Logger LOG = LogUtils.getLogger();
 
     public Base(IEventBus bus) {
-        // the first asking wakes the recorder's classes, a tenth of a second: not in the first strike's tick
+        // the first asking wakes the recorder's classes, a tenth of a second: not in the first blast's tick
         Trace.on();
         Facts.register(bus);
         Lanes.register(bus);
