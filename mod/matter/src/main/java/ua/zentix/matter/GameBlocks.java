@@ -61,8 +61,8 @@ final class GameBlocks implements WorldBlocks {
 
     /** Events change blocks every frame: only the chunks they name are asked again. */
     private void forget() {
-        long now = ClientGas.land().changes(), t = System.nanoTime();
-        if (farAt != now && !ClientGas.land().since(farAt, (x0, z0, x1, z1) -> far.changed(x0, z0, x1, z1, t))) far.drop();
+        long now = ClientGas.land().changes(), t = System.nanoTime(); int r = ClientGas.land().round();
+        if (farAt != now && !ClientGas.land().since(farAt, (x0, z0, x1, z1) -> { if (x0 <= x1) far.changed(x0 - r, z0 - r, x1 + r, z1 + r, t); })) far.drop();
         farAt = now; far.frame(t); if (datums != ClientGas.datums()) { datums = ClientGas.datums(); far.back(); }
     }
 

@@ -25,6 +25,9 @@ public interface Land {
     /** Ground (first air) where no chunk is loaded; NaN: not known. */
     default double far(int x, int z) { return Double.NaN; }
 
+    /** So far round a place its {@link #far} height asks, blocks. */
+    default int round() { return 0; }
+
     /** The kind of ground there. */
     default Dust farKind(int x, int z) { return Dust.EARTH; }
 

@@ -86,6 +86,9 @@ public class OurLand implements Land {
         return GroundChanges.head();
     }
 
+    /** A tower's foot is looked for round it ({@link #low}). */
+    @Override public int round() { return SceneDepth.landBeyond() ? 0 : ROUND_TOWER; }
+
     @Override public boolean since(long changes, Area to) { return GroundChanges.since(changes, to::changed); }
     @Override public boolean passes(BlockState block) { return Land.super.passes(block) || block.is(OLD_PASSES); }
     @Override public boolean holds(BlockState block) { return Land.super.holds(block) || block.is(OLD_HOLDS); }

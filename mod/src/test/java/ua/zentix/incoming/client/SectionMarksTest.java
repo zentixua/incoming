@@ -200,5 +200,11 @@ class SectionMarksTest {
         GroundChanges.chunk(3, 4);
         GroundChanges.heightsSince(from, (a, b, c, d) -> heights[0]++);
         assertEquals(1, heights[0], "a house fell there in the same tick");
+        long passed = GroundChanges.head();
+        GroundChanges.chunk(3, 4);
+        GroundChanges.chunk(3, 4);
+        heights[0] = 0;
+        GroundChanges.heightsSince(passed, (a, b, c, d) -> heights[0]++);
+        assertEquals(1, heights[0], "and more of it after a reader has passed, still in the same tick: once more, and only once");
     }
 }
