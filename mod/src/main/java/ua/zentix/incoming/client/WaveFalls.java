@@ -263,7 +263,7 @@ public final class WaveFalls {
         }
     }
 
-    private static final class Event {
+    static final class Event {
         S2C.RuinAhead.Of at;
         /** None before the first pieces: without Sodium, or on a card that cannot, there are never any. */
         @Nullable Sweep sweep;
@@ -377,7 +377,7 @@ public final class WaveFalls {
         }
     }
 
-    private static final Map<Integer, Event> EVENTS = new HashMap<>();
+    static final Map<Integer, Event> EVENTS = new HashMap<>();
     private static final ConcurrentLinkedQueue<S2C.RuinAhead> GOT = new ConcurrentLinkedQueue<>();
     private static final ArrayDeque<Due> TODO = new ArrayDeque<>();
     /** Strikes that ended or were called off: what is still on its way for them is of no use. */
@@ -465,9 +465,11 @@ public final class WaveFalls {
     }
 
     /** Another world, or none. */
-    private static void clear() {
+    static void clear() {
         for (Event e : EVENTS.values()) leave(e);
         EVENTS.clear();
+        // they are of the world that is left, and would hold all of it
+        UNHUNG.clear();
         for (S2C.RuinAhead p; (p = GOT.poll()) != null; ) lost(p);
         for (Due d : TODO) {
             d.done();
@@ -1055,7 +1057,7 @@ public final class WaveFalls {
     }
 
     /** By chunk, the pictures and frames that went with their wall. The server lets them go when it writes the ruins; if it keeps the chunk they are back ({@link #stays}). */
-    private static final Map<Long, List<HangingEntity>> UNHUNG = new HashMap<>();
+    static final Map<Long, List<HangingEntity>> UNHUNG = new HashMap<>();
 
     private static void unhung(ClientLevel level, ChunkPos at) {
         List<HangingEntity> gone = Hung.loose(level, at);
