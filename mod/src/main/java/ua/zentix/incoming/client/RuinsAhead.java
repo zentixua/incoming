@@ -1028,7 +1028,9 @@ public final class RuinsAhead {
             for (int i = 0; i < was.length; i++) {
                 LevelChunkSection now = live.getSection(i);
                 // the flash has given the ground other colours since
-                if (now != was[i] && now.getBiomes() != was[i].getBiomes()) ((SectionBiomes) now).incoming$biomes(was[i].getBiomes());
+                if (now == was[i] || now.getBiomes() == was[i].getBiomes()) continue;
+                if (now instanceof SectionBiomes ready) ready.incoming$biomes(was[i].getBiomes());
+                else live.getSections()[i] = new LevelChunkSection(now.getStates(), was[i].getBiomes());
             }
         }
         t.own = null;

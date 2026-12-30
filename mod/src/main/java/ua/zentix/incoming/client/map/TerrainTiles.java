@@ -387,10 +387,8 @@ public final class TerrainTiles {
                 GroundChanges.all();
             }
             // ground surveys that keep what they read learn where it changed (a source marks one chunk per level-0 tile it changed)
-            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> {
-                arrived(layer, chunkX, chunkZ);
-                GroundChanges.tile(chunkX, chunkZ, SIZE);
-            });
+            // (the client's own chunks are in the log one by one as they come: a whole tile for each had all the land round a town read anew at every tick of a flash)
+            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> arrived(layer, chunkX, chunkZ));
             else layer.source.changes(current, (chunkX, chunkZ) -> {
                 changed(layer, chunkX, chunkZ);
                 GroundChanges.tile(chunkX, chunkZ, SIZE);
