@@ -236,6 +236,7 @@ neoForge {
             client()
             // multiplayer (tools/mp_scenario.sh): each client has its own directory and nickname
             gameDirectory = project.file(scenarioDir)
+            programArguments.addAll '--mixin.config', 'incoming-rig-client.mixins.json'
             if (project.findProperty('scenarioUser')) programArguments.addAll '--username', project.findProperty('scenarioUser')
             if (System.getenv('INCOMING_MP_PORT')) systemProperty 'incoming.mp.port', System.getenv('INCOMING_MP_PORT')
             if (System.getenv('INCOMING_MP_BURST')) systemProperty 'incoming.mp.burst', System.getenv('INCOMING_MP_BURST')

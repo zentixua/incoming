@@ -4,6 +4,5 @@
   "package": "ua.zentix.incoming.rig.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["SaveAttachmentsMixin", "SaveChunksMixin", "SaveDataMixin", "SaveEntitiesMixin", "SavePlayersMixin", "SaveServerMixin", "ServerChunkCacheMixin", "TickingBlockEntityMixin"],
-  "client": ["OldWorldMixin"],
   "injectors": { "defaultRequire": 1 }
 }
