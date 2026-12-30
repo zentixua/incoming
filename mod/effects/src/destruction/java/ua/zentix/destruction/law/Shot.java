@@ -31,11 +31,6 @@ final class Shot implements Cells {
     }
 
     @Override
-    public boolean gone(int x, int y, int z) {
-        return of.gone(x, y, z);
-    }
-
-    @Override
     public boolean loosened(int x, int y, int z) {
         return of.loosened(x, y, z);
     }
