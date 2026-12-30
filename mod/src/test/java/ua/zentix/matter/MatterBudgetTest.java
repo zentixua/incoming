@@ -126,6 +126,16 @@ class MatterBudgetTest {
         }
     }
 
+    /** The stem of a burst two minutes old, five kilometres off (its own cells 31 m, radius asked for 1448 m): it held sixty bricks in cells of 64 m while a strike beside the eye had none for its own. With something fresh near it goes to 128 m, no wider; without, it stays. */
+    @Test
+    void anOldStemGivesWayToAStrikeAndKeepsItsShape() {
+        float own = 31.4f, r = 1448;
+        assertEquals(own * 10.7f / 3, MatterEngine.column(own, r, 1, 10.7f, false), .1, "nothing fresh is near");
+        float gives = MatterEngine.column(own, r, 1, 64, true); assertTrue(gives > 128 / .74 && gives < 256, "cells of 128 m from foot to top: " + gives);
+        for (float far = 1; far < 64; far *= 1.1f) assertTrue(MatterEngine.column(own, r, 1, far, true) <= MatterEngine.column(own, r, 1, far * 1.1f, true), "never finer as it gives more way: " + far);
+        assertEquals(own, MatterEngine.column(own, r, 2, 1, true), 1e-3, "a young one spares its cells from the shortage as before");
+    }
+
     /** A step prepared in a frame of a second, after which the clock is set back: it still ends in its own time. All smoke stood still for good. */
     @Test
     void aLongFrameWhileAStepIsPreparedDoesNotStopIt() {
