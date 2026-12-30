@@ -97,7 +97,7 @@ scene() {
     salvo) echo "now 30 75 incoming salvo missile 30 45 at 0 65 -90 from 0 -1500" ;;
     raid) echo "now 0 180 incoming salvo drone 12 50 at 0 65 -90 from 300 -900;; @15 incoming salvo rocket 30 40 at -30 65 -80 from -500 -2500;; @35 incoming salvo missile 8 40 at 20 65 -100 from 200 -1500;; @55 incoming salvo loiter 6 30 at 0 65 -70 from 300 -800;; @75 incoming salvo shahed_238 8 50 at 0 65 -90 from 0 -1500;; @95 incoming salvo rocket 30 40 at 30 65 -90 from 500 -2500;; @115 incoming salvo missile 8 40 at -20 65 -100 from -200 -1500;; @135 incoming salvo drone 12 50 at 0 65 -90 from -300 -900" ;;
     tower) echo "now 50 50 incoming salvo missile 12 5 at 0 68 -61 from 0 1500" ;;
-    fire) echo "now 45 45 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500;; @8 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500" ;;
+    fire) echo "now 75 45 incoming salvo drone 24 45 at 0 65 -80 from 0 -900;; @20 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500" ;;
     near) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15" ;;
     far) echo "flash 0 25 incoming nuke now at 0.5 65 -6000.5 15" ;;
     city) echo "flash 0 25 incoming nuke now at 0.5 65 -4500.5 1000" ;;

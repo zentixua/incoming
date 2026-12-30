@@ -79,7 +79,7 @@ def matrix(title, scenes, columns, digits, least):
     names = collections.Counter()
     for c in columns.values(): names.update(c)
     rows = []
-    for name in sorted(names, key=lambda n: (n == "game", -max(c[n] for c in columns.values()))):
+    for name in sorted(names, key=lambda n: (n.startswith("game"), -max(c[n] for c in columns.values()))):
         if max(c[name] for c in columns.values()) < least: continue
         rows.append([name] + [show(columns[s][name], digits) if columns[s][name] else "" for s in scenes])
     rows.append(["**all**"] + [show(sum(columns[s].values()), digits) for s in scenes])
@@ -122,8 +122,12 @@ def report(folder):
     matrix("Background threads, processor ms a second (1000: one core)", scenes, {s: systems(data[s], "cpu", "background", None, whole) for s in scenes}, 0, 2)
     print("### Threads, processor ms a second\n")
     rows = [["the whole game, by the system's own count"] + second("cpu_all_ms", 1)]
+    known = {s: 0 for s in scenes}
     for t in ("render", "server", "background", "collector", "compiler"):
-        rows.append([t] + [show(sum(systems(data[s], "cpu", t, None, whole).values()), 0) for s in scenes])
+        part = {s: sum(systems(data[s], "cpu", t, None, whole).values()) for s in scenes}
+        rows.append([t] + [show(part[s], 0) for s in scenes])
+        for s in scenes: known[s] += part[s]
+    rows.append(["the rest: a processor that draws, the profiler"] + [show(max(0, mean(data[s], lambda r: r["n"]["cpu_all_ms"] / r["n"]["seconds"]) - known[s]), 0) for s in scenes])
     table([""] + scenes, rows)
 
     def garbage(thread):
@@ -173,8 +177,8 @@ def beside(folders):
     all_data = [read(f) for f in folders]
     scenes = [s for s in ORDER if all(s in d for d in all_data)]
     keys = [("frames a second", lambda r: r["n"]["frames"] / r["n"]["seconds"]), ("frame, 95 of 100 under, ms", lambda r: r["n"]["frame_p95"]), ("card, ms a frame", lambda r: sum(p["card_ms"] for p in r["piece"].values())),
-            ("client tick, ms", lambda r: r["n"]["tick_mean"]), ("our time on the render thread, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "render" and x[3] not in ("game", "the bench itself")) / r["n"]["seconds"]),
-            ("our background time, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "background" and x[3] not in ("game", "the bench itself")) / r["n"]["seconds"]),
+            ("client tick, ms", lambda r: r["n"]["tick_mean"]), ("our time on the render thread, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "render" and not x[3].startswith(("game", "the bench"))) / r["n"]["seconds"]),
+            ("our background time, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "background" and not x[3].startswith(("game", "the bench"))) / r["n"]["seconds"]),
             ("garbage, MB/s", lambda r: r["n"]["bytes_all"] / 2 ** 20 / r["n"]["seconds"]), ("draw calls a frame", lambda r: sum(p.get("draws", 0) for p in r["piece"].values()))]
     rows = []
     for s in scenes:

@@ -24,7 +24,7 @@ class BenchProfile {
             {"nuke-sound", "incoming.client.nuclear.NukeSounds", "incoming.client.nuclear.NukeEchoes", "incoming.client.nuclear.TremorSounds", "incoming.client.nuclear.WaveVoice", "incoming.client.nuclear.FlashSounds",
                     "incoming.client.nuclear.FrightVoices", "incoming.client.nuclear.Deafness", "incoming.client.nuclear.AnimalSilence", "incoming.client.nuclear.Geiger"},
             {"nuke-air", "incoming.client.nuclear"},
-            {"smoke", "matter.", "incoming.client.matter", "incoming.client.fx.smoke", "incoming.client.fx.layer.NukePass", "incoming.client.fx.layer.TubePass", "incoming.client.fx.layer.TubeNoise", "incoming.client.fx.layer.PallAir",
+            {"smoke", "matter.", "incoming.client.matter", "incoming.client.fx.smoke", "incoming.client.fx.layer.TubePass", "incoming.client.fx.layer.TubeNoise", "incoming.client.fx.layer.PallAir",
                     "incoming.client.far.SmokeTubes"},
             {"fx-passes", "incoming.client.fx.layer"},
             {"far", "incoming.client.far", "incoming.client.replay", "incoming.client.lod", "incoming.client.Voxy", "incoming.client.LssVoxyWatch", "incoming.client.ClientLodBatches"},
@@ -44,6 +44,10 @@ class BenchProfile {
     };
     /** Between the caller and the work: whoever called them pays. */
     private static final List<String> COMMON = List.of("base.", "incoming.util", "incoming.work", "incoming.client.IncomingClient", "incoming.client.ClientTicks");
+    /** The game's own work, by whatever of it is on the stack: a burst makes the game load, light and send chunks, and that is asked by us though nothing of ours is on the stack. */
+    private static final String[][] GAME = {{"light", "net.minecraft.world.level.lighting.", "net.minecraft.server.level.ThreadedLevelLightEngine"}, {"building sections", "net.minecraft.client.renderer.chunk.", "net.caffeinemc.mods.sodium.client.render.chunk.compile"},
+            {"chunks, made and read", "net.minecraft.world.level.chunk.status", "net.minecraft.world.level.chunk.storage", "net.minecraft.world.level.levelgen", "net.minecraft.server.level.ChunkMap", "net.minecraft.server.level.ChunkTaskPriorityQueue", "net.minecraft.server.level.ChunkGenerationTask", "net.minecraft.server.level.DistanceManager"},
+            {"network", "net.minecraft.network.", "io.netty."}, {"entities", "net.minecraft.world.entity."}};
     private static final Map<String, String> KNOWN = new HashMap<>();
 
     private static String system(String type) {
@@ -63,7 +67,8 @@ class BenchProfile {
     }
 
     private static Whose whose(RecordedStackTrace trace) {
-        String system = null, method = null, common = null;
+        String system = null, method = null, common = null, shared = null;
+        int part = GAME.length;
         boolean driver = false, tick = false, wrapped = false;
         for (RecordedFrame f : trace.getFrames()) {
             if (f.getMethod() == null || f.getMethod().getType() == null) continue;
@@ -74,16 +79,25 @@ class BenchProfile {
             if (system == null && type.startsWith("org.lwjgl.opengl")) driver = true;
             if (system == null && type.startsWith("ua.zentix.")) {
                 String s = system(type);
-                if (s.isEmpty()) { if (common == null) common = shorter(f); }
+                if (s.isEmpty()) { if (common == null) { common = shorter(f); shared = type.startsWith("ua.zentix.incoming.work") ? "work" : type.startsWith("ua.zentix.base") ? "base" : "other of ours"; } }
                 else { system = s; method = shorter(f); }
             } else if (system == null && !wrapped && (name.contains("$incoming$") || name.contains("$zentix") || name.contains("$matter$"))) { system = "mixins"; method = shorter(f); }
+            for (int i = 0; i < part; i++) for (int k = 1; k < GAME[i].length; k++) if (i < part && type.startsWith(GAME[i][k])) part = i;
             if (type.equals("net.minecraft.client.Minecraft") && name.equals("tick")) tick = true;
         }
-        if (system == null) { system = common == null ? "game" : "other of ours"; method = common; }
+        if (system == null) { system = common != null ? shared : part < GAME.length ? "game: " + GAME[part][0] : "game"; method = common; }
         return new Whose(system, method == null ? "" : method, driver, tick);
     }
 
-    private static String thread(RecordedThread t) {
+    /** The machine's own threads and the driver's have no Java name: they are known by what is on their stack. */
+    private static String thread(RecordedThread t, RecordedStackTrace trace) {
+        if (t == null || t.getJavaName() == null) for (RecordedFrame f : trace.getFrames()) {
+            if (f.getMethod() == null) continue;
+            String n = f.getMethod().getType().getName() + "." + f.getMethod().getName();
+            if (n.contains("CompileBroker") || n.contains("Compilation::") || n.contains("Compile::")) return "compiler";
+            if (n.contains("GCThread") || n.contains("WorkerThread::run") || n.contains("G1")) return "collector";
+            if (n.contains("gallium") || n.contains("llvmpipe") || n.contains("swrast")) return "drawing";
+        }
         if (t == null) return "other";
         String n = Objects.requireNonNullElse(t.getJavaName(), Objects.requireNonNullElse(t.getOSName(), "other"));
         if (n.equals("Render thread") || n.equals("main") || t.getJavaThreadId() == 1) return "render";
@@ -106,19 +120,19 @@ class BenchProfile {
                 if (at < from || at > to || e.getStackTrace() == null) continue;
                 String type = e.getEventType().getName();
                 if (type.equals("jdk.ExecutionSample")) {
-                    String t = thread(e.getThread("sampledThread"));
+                    String t = thread(e.getThread("sampledThread"), e.getStackTrace());
                     Whose w = whose(e.getStackTrace());
                     String where = t.equals("render") ? w.tick ? "tick" : "frame" : "-", key = t + "\t" + where + "\t" + w.system;
                     double[] c = cpu.computeIfAbsent(key, k -> new double[2]);
                     c[0] += ms; if (w.driver) c[1] += ms;
-                    if (!w.system.equals("game") && !w.system.equals("the bench itself")) methods.merge(key + "\t" + w.method, ms, Double::sum);
+                    if (!w.system.startsWith("game") && !w.system.equals("the bench itself")) methods.merge(key + "\t" + w.method, ms, Double::sum);
                 } else if (type.equals("jdk.ObjectAllocationInNewTLAB") || type.equals("jdk.ObjectAllocationOutsideTLAB")) {
-                    String t = thread(e.getThread());
+                    String t = thread(e.getThread(), e.getStackTrace());
                     Whose w = whose(e.getStackTrace());
                     double n = type.endsWith("InNewTLAB") ? e.getLong("tlabSize") : e.getLong("allocationSize");
                     whole.merge(t, n, Double::sum);
                     bytes.merge(t + "\t" + (t.equals("render") ? w.tick ? "tick" : "frame" : "-") + "\t" + w.system, n, Double::sum);
-                    if (!w.system.equals("game")) makers.merge(t + "\t" + w.system + "\t" + w.method + "\t" + e.getClass("objectClass").getName(), n, Double::sum);
+                    if (!w.system.startsWith("game")) makers.merge(t + "\t" + w.system + "\t" + w.method + "\t" + e.getClass("objectClass").getName(), n, Double::sum);
                 }
             }
         }
