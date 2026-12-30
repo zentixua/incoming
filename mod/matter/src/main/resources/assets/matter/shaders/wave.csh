@@ -30,8 +30,8 @@ void lift() {
         vec4 t = course(k, r), th = thrown(k, r); float broad = wide(th, h.x), heap = broad > 0. ? far(q, th.z) : 0.; if (th.y > 0.) t.x += late(q, th.z) * t.y; float share = th.y > 0. ? clamp((WAGE[k].y - t.x) / (LASTS * t.y), 0., 1.) - clamp((WAGE[k].x - t.x) / (LASTS * t.y), 0., 1.) : lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1.; if (lo >= g.x + max(top * (th.y > 0. ? max(HEAPED, TALL) : 1.), h.y)) continue;
-        if (th.y > 0.) { float foot = footing(bi, vec3(x.x, g.x + .1, x.z)); if (foot != h.x) { broad = wide(th, foot); heap = broad > 0. ? far(q, th.z) : 0.; } if (lo >= g.x + max(top * tallest(th, foot), h.y)) continue; }
-        if (th.y > 0.) { stood = mix(min(mix(FOOT, STAMPED * stands(q, th.z), whole_(th, foot)), TALL), heap, broad); top = max(max(stood * g.w, h.y), .5); }
+        if (th.y > 0.) { float foot = footing(bi, vec3(x.x, g.x + .1, x.z)); if (foot != h.x) { broad = wide(th, foot); heap = broad > 0. ? far(q, th.z) : 0.; } if (lo >= g.x + max(top * tallest(th, foot), h.y)) continue;
+            stood = mix(min(mix(FOOT, STAMPED * stands(q, th.z), whole_(th, foot)), TALL), heap, broad); top = max(max(stood * g.w, h.y), .5); }
         low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
