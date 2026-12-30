@@ -566,7 +566,7 @@ public final class FxQuads implements SmokeTubes.Out {
      * that texture ({@code HalfRect}), rows from {@code row}. Each run by its program ({@link HalfPass#runs}).
      */
     void drawRange(LayerPrograms s, int from, int to, int halfDepth, int split, int cut, int tile, int rect, int row) {
-        HalfPass.runs(this, from, to, split, (tubes, a, b) -> {
+        HalfPass.runs(this, from, to, split, halfDepth >= 0 ? 2 : 1, (tubes, a, b) -> {
             ShaderInstance program = s.of(tubes);
             passBegin(program, halfDepth, split, cut, tile, rect, row);
             elements(a, b);
@@ -782,7 +782,7 @@ public final class FxQuads implements SmokeTubes.Out {
      */
     boolean drawGlow(LayerPrograms s, float pixel) {
         if (glowFrom >= n) return false;
-        HalfPass.runs(this, glowFrom, n, 0, (tubes, a, b) -> {
+        HalfPass.runs(this, glowFrom, n, 0, pixel, (tubes, a, b) -> {
             ShaderInstance program = s.of(tubes);
             apply(program, 1, pixel, -1, 0, HalfPass.TILE, false, 0);
             elements(a, b);

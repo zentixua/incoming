@@ -24,7 +24,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   The layer sorts all quads far to near, one premultiplied blend (sparks and flashes alpha 0, flame covers and glows).
 - Two programs draw its quads: `fx` with smoke tubes, `fx_plain` without (`LayerPrograms`; both are `include/fx_corner.glsl` and `fx_pixel.glsl`). A card keeps the registers
   of a program's dearest branch for every pixel: 117 with the tubes, 48 without. So a stretch of the sorted quads where no tube draws in this pass goes by
-  `fx_plain` when it covers a quarter of the frame (`HalfPass.runs`); a new dear branch goes beside the tubes, never into `fx_pixel.glsl` (`tools/amd_shader_check.py --only '^fx'`).
+  `fx_plain` when it covers as many pixels as a quarter of the frame (`HalfPass.runs`); a new dear branch goes beside the tubes, never into `fx_pixel.glsl` (`tools/amd_shader_check.py --only '^fx'`).
 - Hardware depth misses DH/Voxy LODs: the layer reads world distance behind a pixel (`SceneDepth`, LOD depth included).
   Never cache a GL attachment by texture name (`SceneDepthLayerTest`): a GUI-scale change recreates the main target
   under the freed name (IDE runs hide it with random names).

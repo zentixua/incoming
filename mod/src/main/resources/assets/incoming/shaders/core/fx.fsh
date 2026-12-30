@@ -36,7 +36,7 @@ const int TUBE_NODES = 4;
 // The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
 // smoke is taken at a few places that stand for an equal share of what is seen each, near to far, each with its own clump, shade and light: the law of the
 // matter engine's picture (matter/march.csh), with what the engine reads from its cells worked out from the line
-vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
+vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at) {
     vec4 ray = tubeRay(tubeA, tubeB, way, world);
     at = ray.z;
     float from = tubeStep(-ray.z / ray.w), to = tubeStep((world - ray.z) / ray.w), ext = mix(tubeAt.w, tubeOn.w, ray.y);
@@ -93,6 +93,11 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
         if (nodes > 1) noise = tubeNoise(TubeNoise, tubeAt.xyz + tubeOn.xyz * q + x - axis * (len * q), width, blur * s + 0.09 * slant * width * (1.0 - 0.8 * torn * (1.0 - smoothstep(1.5, 4.0, slant))) + 0.15 * (1.0 - body) * (1.0 - torn) * width, tubeLook.z, TubeSun);
         float detail = pow(max(noise.z, 1e-4), 1.0 / (1.0 + lean)) * tubeLook.w, rough = tubeRough(out2 + beyond * beyond) * (1.0 + 0.25 * lean) * lumps * detail;
         float part = tubeEvened(layer, tubeUneven(torn, rough, detail)) * tubeClump(torn, rough, noise.x, detail), cover = through * (1.0 - exp(-part));
+        if (coverOnly) {
+            sum.w += cover * s;
+            through -= cover;
+            continue;
+        }
         // the lump's own shade: more or less matter on the way to the sun, over a fifth of the trail's width; a hollow lies in its lumps' shade
         float held = min(centre * 0.0798 / sigma * width * exp(-0.5 * out2), 1.5), more = 1.3 * rough * noise.y * 0.25 * width * held, pit = 0.8 * max(-noise.x, 0.0) * detail * held;
         more *= 1.2 / (1.2 + abs(more));
@@ -107,6 +112,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, out float at) {
     }
     float cover = 1.0 - through;
     at = sum.w / max(cover, 1e-5);
+    if (coverOnly) return vec4(0.0, 0.0, 0.0, cover);
     // the light of flames and fireballs, at the place the smoke is seen: one for a whole piece lit pieces by the flame alone, as clots
     vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire = balls(way * at, thick * smoothstep(16.0, 48.0, 2.355 * wide));
     vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0));
@@ -131,7 +137,8 @@ void main() {
             if (pallHand(world)) discard;
             world *= slant;
         }
-        tex = tubeSmoke(way, world, FxPixel * FxGlowPass.y, at);
+        // the glow pass takes of smoke only what it hides
+        tex = tubeSmoke(way, world, FxPixel * FxGlowPass.y, FxGlowPass.x > 0.5, at);
         if (tex.a < 0.001) discard;
         placeAt = way * at;
         viewAt = at / slant;

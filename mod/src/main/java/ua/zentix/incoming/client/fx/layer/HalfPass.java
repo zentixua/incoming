@@ -467,9 +467,10 @@ final class HalfPass {
 
     /**
      * Sorted places from..to of the frame's quads in runs for the layer's two programs ({@link LayerPrograms#runs}): a tube counts only where it draws in this pass
-     * ({@code split} as in {@link FxQuads#drawRange}), and a stretch without one is worth a program of its own from a quarter of the frame on.
+     * ({@code split} as in {@link FxQuads#drawRange}), and a stretch without one is worth a program of its own from as many pixels
+     * as a quarter of the frame has; {@code pixel}: how many of the frame's one of the pass is across. Another program costs the processor some 20 µs.
      */
-    static void runs(FxQuads q, int from, int to, int split, LayerPrograms.Run run) {
+    static void runs(FxQuads q, int from, int to, int split, float pixel, LayerPrograms.Run run) {
         if (to <= from) return;
         if (q.tubes() == 0 || !screened) {
             run.draw(q.tubes() > 0, from, to);
@@ -479,7 +480,7 @@ final class HalfPass {
         int[] t = tiles;
         LayerPrograms.runs(from, to, k -> trails[k] != 0 && (PLAN.where[k] & here) != 0 && t[4 * k] <= t[4 * k + 2],
                 k -> (PLAN.where[k] & here) == 0 ? 0 : Math.max(0, t[4 * k + 2] - t[4 * k] + 1) * Math.max(0, t[4 * k + 3] - t[4 * k + 1] + 1),
-                PLAN.tilesX * PLAN.tilesY / 4, run);
+                (int) (PLAN.tilesX * PLAN.tilesY / 4 * pixel * pixel), run);
     }
 
     private static void layerBlend() {

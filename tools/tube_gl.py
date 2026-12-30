@@ -165,7 +165,7 @@ class Smoke:
         shader = (CORE / "fx.fsh").read_text()
         body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("void main()")].replace("flat in", "uniform")
         main = ("in vec2 uv;out vec4 o;uniform vec2 T;"
-                "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,at);}")
+                "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,false,at);}")
         self.w, self.h = w, h
         self.program = compileProgram(compileShader(VERT, g.GL_VERTEX_SHADER), compileShader(HEAD + body + main, g.GL_FRAGMENT_SHADER), validate=False)
         g.glUseProgram(self.program)
