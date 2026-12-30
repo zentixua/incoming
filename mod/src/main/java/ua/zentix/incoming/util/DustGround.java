@@ -102,19 +102,4 @@ public final class DustGround {
     public static int kind(short cell) {
         return cell & 3;
     }
-
-    /**
-     * Surface height at (dx, dz) from the blast point by the nearest read column: its direction, the band nearest in log radius
-     * (inside 3 m the first, past 48 m the last); NaN where that column was not read.
-     */
-    public static double nearest(short[] cells, double dx, double dz) {
-        double a = Math.atan2(dz, dx);
-        int k = Math.floorMod((int) Math.floor(a / (2 * Math.PI) * SECTORS), SECTORS);
-        double r = Math.hypot(dx, dz);
-        int b = 0;
-        for (int i = 1; i < BANDS.length; i++)
-            if (r > Math.sqrt(BANDS[i - 1] * BANDS[i])) b = i;
-        short cell = cells[k * BANDS.length + b];
-        return known(cell) ? surface(cell) : Double.NaN;
-    }
 }
