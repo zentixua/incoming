@@ -77,7 +77,7 @@ class FalloutModelTest {
     }
 
     /**
-     * Change 8 of time.md §9 by the review probe's numbers ({@code r2_p4.py} §2): a 15 kt surface burst in the reference wind
+     * Rule 4 of time.md §8.3 by the review probe's numbers ({@code r2_p4.py} §2): a 15 kt surface burst in the reference wind
      * peaks at 1.5·10⁵ R/h at H+1 at ground zero; its trace still lands above the floor 270 km downwind, 11.24 h after the burst
      * (the probe's 1 % search steps read 271 km, 11.3 h);
      * ground zero falls below the floor after 9.55·10⁵ world hours, 109 world years (1.5 real years on a vanilla day).
