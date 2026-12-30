@@ -642,6 +642,11 @@ public final class Collapse {
                 public boolean loosened(int x, int y, int z) {
                     return torn.contains(key(x, y, z));
                 }
+
+                @Override
+                public boolean gone(int x, int y, int z) {
+                    return old != null && now.get(x, y, z) != Changed.NONE;
+                }
             }, sx, sy, sz, c, reach);
             if (why != null) frame.tells();
             if (old != null) {
@@ -909,11 +914,19 @@ public final class Collapse {
             }
             if (why != null && !frame.crushed.isEmpty()) why.accept(frame.crushed.size() + " blocks crushed");
             frame.crushed.clear();
+            IntArrayList over = new IntArrayList();
             for (Frame.Loose l : frame.loose) {
                 tell(l);
                 fallen(l);
+                for (int i : l.nodes()) if (frame.passed[i]) {
+                    over.add(frame.x[i]);
+                    over.add(frame.y[i]);
+                    over.add(frame.z[i]);
+                }
             }
             frame.loose.clear();
+            // what went reached over the end of the look: what is beyond and has no way to the land without it comes down with it, not only when all is still
+            if (!over.isEmpty()) drop(Frame.beside(this::at, first, this::kept, this::loose, over.toIntArray(), why));
         }
         if (steps % 6 == 0) slip();
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();

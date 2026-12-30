@@ -83,13 +83,10 @@ public final class Frame {
     /** What hung in the air before is held once in so many blocks. */
     private static final int HELD = 16;
     /**
-     * Blocks looked at, streets and the houses beside included; a building that is larger is looked at to the end of the reach all the same, up to {@link #WHOLE}, for one cut through is held by the cut. The load is worked out
-     * over all of them at once, by conjugate gradients with a coarse grid over them ({@link Coarse}), so time and memory grow with the number and no faster: a look of 115,000 takes 0.5 s and 40 MB, one of
-     * 409,000 1.8 s and 160 MB, on the laws' own thread. What is larger still is held where the look stopped, if something holds it there.
+     * Most standing blocks looked at. The end of a look bears nothing of what stands without it: whole columns are looked at, so a building stands there as it stood, and what goes over the end takes along
+     * what is beyond and has no way to the land without it ({@link #passed}, {@link #beside}). {@link #WHOLE}: with those already gone, and the most that is followed to find such a way.
      */
     public static final int MOST = 120_000, WHOLE = 400_000;
-    /** A place is inside a building if a part of it is so near over or under it, blocks: a room, a roof, a balcony over another. A street is not. */
-    private static final int ROOM = 8;
     /** How far under the event and over it a look goes, blocks: under a tower to its top. */
     private static final int UNDER = 64, OVER = 512;
     /** Rounds after which a load is given up: a building takes tens. One that is not known breaks nothing: what is still missing would be taken for load. */
@@ -130,6 +127,8 @@ public final class Frame {
     private final double[] far;
     /** The same with glass as a hold like others, {@link #STEP} away. */
     private final double[] glazed;
+    /** The look ended beside it and it stands without what is there: does it go, what is there may have lost its way to the land. */
+    public final boolean[] passed;
     /** How far it stood out from what is held from both ends, or from a hold, in shares of its reach: 0 within a span. */
     private final double[] lone;
     private final int m;
@@ -391,6 +390,7 @@ public final class Frame {
         long[] seen = new long[(w * h * d >> 6) + 1];
         Way way = new Way(), next = new Way();
         IntArrayList all = new IntArrayList();
+        int standing = 0;
         LongOpenHashSet ends = new LongOpenHashSet();
         for (int i = 0; i < seeds; i++) for (int k = -1; k < 6; k++) {
             int cx = sx[i] + (k < 0 ? 0 : SIDE[k][0]) - x0, cy = sy[i] + (k < 0 ? 0 : SIDE[k][1]) - y0, cz = sz[i] + (k < 0 ? 0 : SIDE[k][2]) - z0;
@@ -399,13 +399,13 @@ public final class Frame {
             if ((seen[id >> 6] >> id & 1) != 0 || !part(cells.at(cx + x0, cy + y0, cz + z0))) continue;
             seen[id >> 6] |= 1L << id;
             all.add(id);
-            way.add(id, 0, false, inside(cells, ground, cx + x0, cy + y0, cz + z0));
+            way.add(id, 0, false);
+            if (!cells.gone(cx + x0, cy + y0, cz + z0)) standing++;
         }
-        while (!way.at.isEmpty() && all.size() < WHOLE) {
-            while (!way.at.isEmpty() && all.size() < WHOLE) {
+        while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
+            while (!way.at.isEmpty() && standing < MOST && all.size() < WHOLE) {
                 int id = way.at.popInt(), leafy = way.leafy.popInt(), cy = id % h, cz = id / h % d, cx = id / h / d;
-                boolean paved = way.paved.popInt() != 0, in = way.in.popInt() != 0;
-                if (!in && all.size() >= MOST) continue;
+                boolean paved = way.paved.popInt() != 0;
                 // the ground is not looked into: it holds
                 if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
                 boolean over = cx < reach || cz < reach || cx >= w - reach || cz >= d - reach;
@@ -425,12 +425,10 @@ public final class Frame {
                     // a street lies on its ground, block by block: along it no house leans on another
                     boolean along = rests && o[1] == 0 && ground.is(nx + x0, ny + y0 - 1, nz + z0);
                     if (along && paved) continue;
-                    // up and down it is the same building
-                    boolean on = in && (o[0] == 0 && o[2] == 0 || inside(cells, ground, nx + x0, ny + y0, nz + z0));
-                    if (!on && all.size() >= MOST) continue;
                     seen[j >> 6] |= 1L << j;
                     all.add(j);
-                    (o[0] == 0 && o[2] == 0 ? way : next).add(j, crown ? leafy + 1 : 0, along, on);
+                    if (!cells.gone(nx + x0, ny + y0, nz + z0)) standing++;
+                    (o[0] == 0 && o[2] == 0 ? way : next).add(j, crown ? leafy + 1 : 0, along);
                 }
             }
             Way empty = way;
@@ -453,12 +451,6 @@ public final class Frame {
         return of(cells, ground, at, ends);
     }
 
-    private static boolean inside(Cells cells, Ground ground, int x, int y, int z) {
-        for (int d = 1; d <= ROOM; d++) if (holds(cells.at(x, y + d, z))) return true;
-        for (int d = 1; d <= ROOM && !ground.is(x, y - d, z); d++) if (holds(cells.at(x, y - d, z))) return true;
-        return false;
-    }
-
     /** Built down to the ground without a gap. */
     private static boolean stands(Cells cells, Ground ground, int x, int y, int z) {
         for (int down = 1; down <= UNDER + OVER; down++) {
@@ -468,15 +460,14 @@ public final class Frame {
         return false;
     }
 
-    /** Blocks on a look's way, with the steps through a crown since the last wood, whether the last step went along the ground, and whether it never left the building. */
+    /** Blocks on a look's way, with the steps through a crown since the last wood, and whether the last step went along the ground. */
     private static final class Way {
-        final IntArrayList at = new IntArrayList(), leafy = new IntArrayList(), paved = new IntArrayList(), in = new IntArrayList();
+        final IntArrayList at = new IntArrayList(), leafy = new IntArrayList(), paved = new IntArrayList();
 
-        void add(int id, int steps, boolean along, boolean inside) {
+        void add(int id, int steps, boolean along) {
             at.add(id);
             leafy.add(steps);
             paved.add(along ? 1 : 0);
-            in.add(inside ? 1 : 0);
         }
     }
 
@@ -715,10 +706,13 @@ public final class Frame {
             lost[i] = !ground.cut.isEmpty() && ground.cut.contains(Ground.key(x[i], y[i], z[i]));
             if (is != Ground.NONE) fix(i, is == Ground.FLOATS ? HUNG : GROUND);
         }
-        // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
+        // where the look stopped the building goes on; what has a way to the ground in here stands by that. A leaf is held by the wood of the next tree, not by its leaves
+        boolean[] own = founded();
+        passed = new boolean[n];
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
             if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && (holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2])) || ends.contains(Ground.key(x[i], y[i], z[i])))) {
-                fix(i, ENDS);
+                if (own[i]) passed[i] = true;
+                else fix(i, ENDS);
                 break;
             }
         }
@@ -833,6 +827,24 @@ public final class Frame {
         }
         // nobody has to take a block for these to go
         changed |= !ground.cut.isEmpty();
+    }
+
+    /** What is joined to the ground within the look by what bears. */
+    private boolean[] founded() {
+        boolean[] own = new boolean[n];
+        int[] q = new int[n];
+        int t = 0;
+        for (int i = 0; i < n; i++) if (fixed[i]) {
+            own[i] = true;
+            q[t++] = i;
+        }
+        for (int k = 0; k < t; k++) for (int c = 0; c < 6; c++) {
+            int j = at(x[q[k]] + SIDE[c][0], y[q[k]] + SIDE[c][1], z[q[k]] + SIDE[c][2]);
+            if (j < 0 || own[j] || slight(j) || stuff[j].form() == Stuff.Form.CROWN || SIDE[c][1] == 0 && torn[j] != torn[q[k]]) continue;
+            own[j] = true;
+            q[t++] = j;
+        }
+        return own;
     }
 
     private static final int OUTSIDE = -1;

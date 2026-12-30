@@ -300,7 +300,7 @@ class StandsTest {
 
     /**
      * A tower larger than a look once was. The look ended inside it, that end was a hold, and the next look judged the tower by what the first had left it to bear: one block mined and another look, as when
-     * a fall beside comes to its end, took 83,000 blocks. A look sees all of it and measures it as it stood when the fall began.
+     * a fall beside comes to its end, took 83,000 blocks. The end of a look bears nothing now of what stands without it, and a second look measures the tower as it stood when the fall began.
      */
     @Test
     void aSecondLookTakesNothing() {
