@@ -29,6 +29,8 @@ uniform vec3 TubeSunC;
 uniform vec3 TubeSkyC;
 // the light map under the open sky, linear
 uniform vec3 TubeOpen;
+// the most light of a great burst with the flash off (Detonated.wide), 0: no end
+uniform float TubeMost;
 uniform float FxPixel;
 const float TUBE_MODE = 52.0 / 127.0;
 const int TUBE_NODES = 4;
@@ -45,7 +47,8 @@ float tubeLit(vec3 c, float centre, vec3 axis, vec3 to) {
 // behind it lights the far one. `small`, of flames and fireballs: display values (ballAt). `burst`, linear: a great burst's light, by the matter engine's law for its smoke (light.csh, great_ and `beyond`): what the ball gives a wall
 // there, held back over TUBE_HELD (BALLLIT) by the light the place stands in. For the lower part of a launch's column is the engine's and the upper a tube's, and they meet: taken for a display value and raised to the power of one, that
 // light lost its green and blue, and the tube burnt an even red orange beside grey smoke
-const float TUBE_HELD = 0.12;
+// TUBE_WITHIN, and the folds twice: what the engine's picture leaves of it in a wide body (march.csh, WITHIN, pow(fold, 2))
+const float TUBE_HELD = 0.12, TUBE_WITHIN = 0.7;
 void tubeBalls(vec3 p, vec3 c, float centre, vec3 axis, float wide, float folds, out vec3 small, out vec3 burst) {
     small = vec3(0.0);
     burst = vec3(0.0);
@@ -54,14 +57,23 @@ void tubeBalls(vec3 p, vec3 c, float centre, vec3 axis, float wide, float folds,
         float r = FxBalls[i].w;
         if (r <= 0.0) continue;
         vec3 to, add = ballAt(i, p, to), v = FxBalls[i].xyz - p;
-        float great = smoothstep(40.0, 100.0, r), lit = 1.0;
-        if (wide > 0.0) lit = mix(1.0, folds * tubeLit(c, centre, axis, to), wide);
+        float great = smoothstep(40.0, 100.0, r), lit = 1.0, calm = 1.0;
+        if (wide > 0.0) {
+            float shade = tubeLit(c, centre, axis, to);
+            lit = mix(1.0, folds * shade, wide);
+            calm = mix(1.0, sqrt(min(folds, 1.0)) * shade, wide);
+        }
         vec3 falls = FxBallLight[i].rgb * (great * min(r * r / max(dot(v, v), 1e-4), 1.0));
-        small += add * (lit * (1.0 - great));
+        small += add * (calm * (1.0 - great));
+        float most = max(max(falls.r, falls.g), falls.b);
+        if (TubeMost > 0.0 && most > TubeMost) {
+            falls *= TubeMost / most;
+            most = TubeMost;
+        }
         burst += falls * lit;
-        open += max(max(falls.r, falls.g), falls.b);
+        open += most;
     }
-    burst *= pow(max(open * max(max(tubeAlbedo.r, tubeAlbedo.g), tubeAlbedo.b) / TUBE_HELD, 1.0), -0.6);
+    burst *= mix(1.0, TUBE_WITHIN * folds, wide) * pow(max(open * max(max(tubeAlbedo.r, tubeAlbedo.g), tubeAlbedo.b) / TUBE_HELD, 1.0), -0.6);
 }
 
 // The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
@@ -137,7 +149,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
         float sun = tubeOut(c, centre, sunSide, sunF) * beam;
         sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
         float open = (0.28 * exp(-0.42 * tubeOut(c, centre, upSide, upF)) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
-        folds += cover * exp(-0.9 * pit);
+        folds += cover * min(exp(-0.4 * more - 1.6 * pit), 1.1);
         sum += cover * vec4(dot(phase, exp(-sun * vec4(1.0, 0.4, 0.16, 0.064))), open * (1.0 - dim * (1.0 - exp(-sun))),
                 exp(-0.42 * tubeOut(c, centre, -upSide, upF)), s);
         through -= cover;

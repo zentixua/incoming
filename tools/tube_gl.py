@@ -231,10 +231,11 @@ check(shaded < .88 * lit, f"a wide trail beside a nuclear ball: its shaded side 
 # and in the light the matter engine gives its smoke at that place (light.csh, beyond): the two are one column
 smoke.set(TubeSunC=(0, 0, 0), TubeSkyC=(0, 0, 0), TubeOpen=(0, 0, 0))
 bare = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
-engine = (CORE.parents[6] / "matter/src/main/resources/assets/matter/shaders/light.csh").read_text()
-hold = float(re.search(r"BALLLIT = ([.\d]+)", engine)[1])
+engine = (CORE.parents[6] / "matter/src/main/resources/assets/matter/shaders/light.csh")
+hold = float(re.search(r"BALLLIT = ([.\d]+)", engine.read_text())[1])
 falls = np.array((170, 80, 23)) * 218 ** 2 / (1500 ** 2 + 1100 ** 2)
-want = falls * (max(falls) * .93 / hold) ** -.6 * .93 / (1.25 - .25 * .93)
+within = float(re.search(r"WITHIN = ([.\d]+)", engine.with_name("march.csh").read_text())[1])
+want = falls * (max(falls) * .93 / hold) ** -.6 * within * .93 / (1.25 - .25 * .93)
 got = (bare[60:120, 174:184, :3] / bare[60:120, 174:184, 3:]).max((0, 1)) ** 2.2
 check(all(abs(got / want - 1) < .3), f"its brightest is {np.round(got, 2)}, the engine's smoke there {np.round(want, 2)}")
 
