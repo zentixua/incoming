@@ -775,28 +775,28 @@ public final class Frame {
     /**
      * What this fall left without a hold: asked once all is still, of all that stands beside what has gone, whoever was to hold it, the ground, the building beyond the look.
      * The way to the land is looked for in the world as it is now, and for what has none in the world as it was before the event ({@code was}): what had none then either
-     * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each.
+     * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each;
+     * walked as they lie, so nothing asked here may change them or this frame.
      */
-    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, int[] more, @Nullable Consumer<String> tells) {
-        int[] at = Arrays.copyOf(more, more.length + 3 * emptied());
-        gone(IntArrayList.wrap(at, more.length));
-        return beside(now, was, kept, rubble, at, tells);
-    }
-
-    private int emptied() {
-        int many = 0;
-        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) many++;
-        return many;
+    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, IntArrayList more, @Nullable Consumer<String> tells) {
+        // in place: a long fall asks this again and again, and both lists are long by then
+        Beside ask = new Beside(now, was, kept, rubble, tells);
+        for (int i = 0; i < more.size(); i += 3) ask.at(more.getInt(i), more.getInt(i + 1), more.getInt(i + 2));
+        gone(ask);
+        return ask.all;
     }
 
     /** Adds the places this look has emptied, x, y, z of each. Leaves held nothing: what stands beside those that went has lost no hold. */
     public void gone(IntArrayList to) {
-        to.ensureCapacity(to.size() + 3 * emptied());
-        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
-            to.add(x[i]);
-            to.add(y[i]);
-            to.add(z[i]);
-        }
+        gone((px, py, pz) -> {
+            to.add(px);
+            to.add(py);
+            to.add(pz);
+        });
+    }
+
+    private void gone(Place to) {
+        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) to.at(x[i], y[i], z[i]);
     }
 
     /**
@@ -845,24 +845,46 @@ public final class Frame {
 
     /** The same beside any places a fall has emptied, {@code x, y, z} each. */
     public static LongOpenHashSet beside(Cells now, Cells was, Kept kept, Kept rubble, int[] at, @Nullable Consumer<String> tells) {
-        LongOpenHashSet all = new LongOpenHashSet(), left = new LongOpenHashSet();
-        Ground land = new Ground(now, NOTHING, BOTTOM, WIDE), old = new Ground(was, NOTHING, BOTTOM, WIDE);
-        Hold hold = new Hold(now, land::lies, NOWHERE, rubble::at), held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
-        for (int i = 0; i < at.length; i += 3) for (int k = 0; k < 18; k++) {
-            int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
-            LongOpenHashSet more = hold.lost(at[i] + o[0], at[i + 1] + o[1], at[i + 2] + o[2]);
-            if (more == null) continue;
-            // what lies on something that hangs on is left with it
-            boolean on = false;
-            for (int q = 0; q < hold.onto.size() && !on; q++) on = left.contains(hold.onto.getLong(q));
-            if (!on && !hung(more, old, held, kept)) {
-                all.addAll(more);
-                continue;
-            }
-            left.addAll(more);
-            if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + at[i] + " " + at[i + 1] + " " + at[i + 2] + ": left");
+        Beside ask = new Beside(now, was, kept, rubble, tells);
+        for (int i = 0; i < at.length; i += 3) ask.at(at[i], at[i + 1], at[i + 2]);
+        return ask.all;
+    }
+
+    /** Takes emptied places one by one, in an order that is part of the answer, and gathers in {@link #all} what has no hold beside them. */
+    private static final class Beside implements Place {
+        final LongOpenHashSet all = new LongOpenHashSet();
+        private final LongOpenHashSet left = new LongOpenHashSet();
+        private final Ground old;
+        private final Hold hold, held;
+        private final Kept kept;
+        @Nullable private final Consumer<String> tells;
+
+        Beside(Cells now, Cells was, Kept kept, Kept rubble, @Nullable Consumer<String> tells) {
+            Ground land = new Ground(now, NOTHING, BOTTOM, WIDE);
+            old = new Ground(was, NOTHING, BOTTOM, WIDE);
+            hold = new Hold(now, land::lies, NOWHERE, rubble::at);
+            held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
+            this.kept = kept;
+            this.tells = tells;
         }
-        return all;
+
+        @Override
+        public void at(int x, int y, int z) {
+            for (int k = 0; k < 18; k++) {
+                int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
+                LongOpenHashSet more = hold.lost(x + o[0], y + o[1], z + o[2]);
+                if (more == null) continue;
+                // what lies on something that hangs on is left with it
+                boolean on = false;
+                for (int q = 0; q < hold.onto.size() && !on; q++) on = left.contains(hold.onto.getLong(q));
+                if (!on && !hung(more, old, held, kept)) {
+                    all.addAll(more);
+                    continue;
+                }
+                left.addAll(more);
+                if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + x + " " + y + " " + z + ": left");
+            }
+        }
     }
 
     /**
