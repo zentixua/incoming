@@ -25,21 +25,21 @@ class FireballLightTest {
         assertEquals(0, NukeLight.dayShare(0.12), 1e-12);
         // 15 kt at 2 km, 0.5 s: the ball's light ~158 noons, eye exposure 1/159 of the unflashed one
         double r = 1 / 159.0;
-        double daylight = NukeLight.daylightGain(r, 1), ball = NukeLight.ballGain(r, 1);
+        double daylight = NukeLight.daylightGain(r, 1, 0, 1), ball = NukeLight.ballGain(r, 1, 0, 1);
         assertEquals(Math.sqrt(r) / (1 + (1 / Math.sqrt(r) - 1) / NukeLight.BLINDING), daylight, 1e-12, "by day the ordinary light steps back by the square root, and further where that leaves the lit side far over white");
-        assertEquals(1, NukeLight.daylightGain(0.8, 1) / Math.sqrt(0.8), 0.03, "a light no stronger than the day: the square root");
+        assertEquals(1, NukeLight.daylightGain(0.8, 1, 0, 1) / Math.sqrt(0.8), 0.03, "a light no stronger than the day: the square root");
         // one exposure (review 3, M1): the ball's light in eye units (× E = E0·r) and the daylight (× E0) reach the same frame
         // exposure, for any follow share, any day share
         double e0 = 1, e = e0 * r;
-        assertEquals(e0 * NukeLight.daylightGain(r, 1), e * NukeLight.ballGain(r, 1), 1e-12, "by day: one frame exposure");
+        assertEquals(e0 * NukeLight.daylightGain(r, 1, 0, 1), e * NukeLight.ballGain(r, 1, 0, 1), 1e-12, "by day: one frame exposure");
         // at night both keep the earlier exposures (daylight unflashed, the ball's light at the eye's)
-        assertEquals(1, NukeLight.daylightGain(r, 0) * NukeLight.ballGain(r, 0), 1e-12);
+        assertEquals(1, NukeLight.daylightGain(r, 0, 0, 1) * NukeLight.ballGain(r, 0, 0, 1), 1e-12);
         assertTrue(ball * 158 * r > 3 && ball * 158 * r < NukeLight.BLINDING, "faces toward the ball blow out white (" + ball * 158 * r + " whites)");
         // at night nothing changes: the dark-adapted view already takes the ball's light in full
-        assertEquals(1, NukeLight.daylightGain(r, 0), 1e-12);
-        assertEquals(1, NukeLight.ballGain(r, 0), 1e-12);
+        assertEquals(1, NukeLight.daylightGain(r, 0, 0, 1), 1e-12);
+        assertEquals(1, NukeLight.ballGain(r, 0, 0, 1), 1e-12);
         // without a flash, or once the eye has caught up, the frame is the unflashed one
-        assertEquals(1, NukeLight.daylightGain(NukeLight.ratio(1, 1), 1), 1e-12);
+        assertEquals(1, NukeLight.daylightGain(NukeLight.ratio(1, 1), 1, 0, 1), 1e-12);
         assertEquals(1, NukeLight.ratio(2, 1), 1e-12, "a ratio never brightens the day");
     }
 
@@ -69,9 +69,9 @@ class FireballLightTest {
     @Test
     void aNearFacingLookClearsWithinASecondAFarOrTurnedOneSooner() {
         // Artem 27.11: the films stay white for seconds; ours follows the dose at the eye, the same in creative and survival
-        double near = NukeFlash.whiteSeconds(58, 1, 0, NukeFlash.gaze(10, true), 0.4f);
-        double turned = NukeFlash.whiteSeconds(58, 1, 0, NukeFlash.gaze(120, true), 0.4f);
-        double far = NukeFlash.whiteSeconds(19, 1, 0, NukeFlash.gaze(10, true), 0.4f);
+        double near = whiteSeconds(58, 1, 0, NukeFlash.gaze(10, true), 0.4f);
+        double turned = whiteSeconds(58, 1, 0, NukeFlash.gaze(120, true), 0.4f);
+        double far = whiteSeconds(19, 1, 0, NukeFlash.gaze(10, true), 0.4f);
         assertTrue(near >= 0.4 && near <= 1.2, "near and facing: under a second of near white as it clears, " + near);
         assertTrue(turned < 0.5, "turned away: brief, " + turned);
         assertTrue(far < near * 0.75, "far: shorter, " + far);
@@ -231,16 +231,16 @@ class FireballLightTest {
         assertTrue(mt[0] < 2.5 && mt[1] < 1.6, "a megaton's lasting light is followed: " + mt[0] + ", " + mt[1] + " whites");
         double[] kt = run(flash, new double[]{0.5, 0.9});
         for (int i = 0; i < kt.length; i++) {
-            double f = new double[]{80, 17.9}[i], r = 1 / (1 + f), sqrt = f * r * NukeLight.ballGain(r, 1, 0);
+            double f = new double[]{80, 17.9}[i], r = 1 / (1 + f), sqrt = f * r * NukeLight.ballGain(r, 1, 0, 1);
             assertTrue(kt[i] > 0.8 * sqrt, "a 15 kt flash keeps nearly its square-root look: " + kt[i] + " against " + sqrt);
         }
-        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0) / Math.pow(0.01, NukeLight.FOLLOW_DAY) * (1 + 9 / NukeLight.BLINDING), 1e-12, "no slow share: the square root");
-        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1) * (1 + (Math.pow(0.01, NukeLight.FOLLOW_LASTING - 1) - 1) / NukeLight.BLINDING), 1e-12, "fully adapted: the lasting share");
-        assertEquals(1, NukeLight.daylightGain(0.01, 0, 1), 1e-12, "the night as before");
+        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0, 1) / Math.pow(0.01, NukeLight.FOLLOW_DAY) * (1 + 9 / NukeLight.BLINDING), 1e-12, "no slow share: the square root");
+        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1, 1) * (1 + (Math.pow(0.01, NukeLight.FOLLOW_LASTING - 1) - 1) / NukeLight.BLINDING), 1e-12, "fully adapted: the lasting share");
+        assertEquals(1, NukeLight.daylightGain(0.01, 0, 1, 1), 1e-12, "the night as before");
         double a = 1;
         for (int i = 0; i < 60 * 20; i++) a = NukeLight.adapt(a, 0, 1 / 60.0);
         assertTrue(a < 0.01, "back in daylight the adaptation fades within 20 s: " + a);
-        assertEquals(1, NukeLight.daylightGain(1, 1, 1), 1e-12, "and an adapted eye without a flash sees the plain day");
+        assertEquals(1, NukeLight.daylightGain(1, 1, 1, 1), 1e-12, "and an adapted eye without a flash sees the plain day");
     }
 
     /** The ball's light on screen in whites (noon whites at the eye × ball gain × r) at the given seconds, the slow state stepped at 60 fps. */
@@ -250,7 +250,7 @@ class FireballLightTest {
         for (double t = 0; t <= at[at.length - 1] + 1e-9; t += dt) {
             double f = interp(curve, t), r = 1 / (1 + f);
             slow = NukeLight.adapt(slow, Math.log(1 / r), dt);
-            for (int i = 0; i < at.length; i++) if (Math.abs(t - at[i]) < dt / 2) out[i] = f * r * NukeLight.ballGain(r, 1, slow);
+            for (int i = 0; i < at.length; i++) if (Math.abs(t - at[i]) < dt / 2) out[i] = f * r * NukeLight.ballGain(r, 1, slow, 1);
         }
         return out;
     }
@@ -286,5 +286,12 @@ class FireballLightTest {
             if (source.charAt(i) == '}' && --depth == 0) return source.substring(from, i + 1);
         }
         throw new AssertionError(head);
+    }
+
+    /** Seconds the view stays near white (lift at least {@code white}) after the pulse maximum. */
+    private static double whiteSeconds(double seconds, float k, float dark, float gaze, float white) {
+        double t = 0;
+        while (t < seconds && NukeFlash.look(t, seconds, k, dark, gaze)[1] >= white) t += 0.05;
+        return t;
     }
 }

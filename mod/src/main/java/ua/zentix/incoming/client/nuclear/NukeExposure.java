@@ -117,26 +117,6 @@ public final class NukeExposure {
     }
 
     /**
-     * Matter on screen ({@code pallShown} in {@code pall.glsl}): light as matter (light / cover), above-white light goes into pixel coverage in the
-     * same hue, toward white by {@code CROSS}, screen, shoulder above 0.6 in the brightest channel; × pixel coverage.
-     */
-    static void shown(double[] light, double cover, double[] out) {
-        double shownCover = cover;
-        double[] medium = new double[3];
-        for (int c = 0; c < 3; c++) medium[c] = light[c] / Math.max(cover, 1e-4);
-        double lum = 0.2126 * medium[0] + 0.7152 * medium[1] + 0.0722 * medium[2];
-        if (lum > 1 && cover > 1e-4) {
-            shownCover = Math.min(cover * lum, 1);
-            for (int c = 0; c < 3; c++) medium[c] *= cover / shownCover;
-        }
-        double white = PallLight.CROSS * Math.max(0.2126 * medium[0] + 0.7152 * medium[1] + 0.0722 * medium[2] - 1, 0);
-        double[] d = new double[3];
-        for (int c = 0; c < 3; c++) d[c] = PallLight.display(medium[c] + white);
-        double m = Math.max(d[0], Math.max(d[1], d[2])), k = m <= 0.6 ? 1 : (0.6 + 0.4 * (1 - Math.exp(-(m - 0.6) / 0.4))) / m;
-        for (int c = 0; c < 3; c++) out[c] = d[c] * k * shownCover;
-    }
-
-    /**
      * Frame overexposure relative to the set exposure (≥ 1): {@code peak} is the ratio of camera flash light at the second maximum
      * to the light the frame is set for (≥ 1); {@code after} is game seconds after maximum (negative before it).
      */
@@ -144,11 +124,5 @@ public final class NukeExposure {
         double k = Math.max(peak, 1);
         if (after <= 0) return k;
         return Math.pow(k, Math.exp(-after / ADAPT_S));
-    }
-
-    /** Seconds after maximum until frame overexposure {@link #overexposure} falls to {@code x} (> 1). */
-    public static double settled(double peak, double x) {
-        if (peak <= x) return 0;
-        return ADAPT_S * Math.log(Math.log(peak) / Math.log(x));
     }
 }

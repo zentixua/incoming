@@ -203,6 +203,8 @@ public final class NukeRenderer {
             float amber = NukeSky.amber(a, cam, partial);
             if (amber <= 0.004f) continue;
             Vector3f dir = a.d.burst().subtract(cam).normalize().toVector3f();
+            // the eye in the very place of the burst
+            if (dir.equals(0, 0, 0)) dir.y = 1;
             if (dome == null) dome = dome();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.setShaderColor(1, 1, 1, amber * DOME_MOST);
