@@ -8,7 +8,7 @@ layout(rgba16f, binding = 0) uniform writeonly image2D O;
 layout(binding = 2) uniform sampler3D S;    // look.csh
 uniform int HIGH;                           // the solution's half of it
 vec4 dense(vec3 at) { return textureLod(S, halfAt(at, HIGH), 0.); }
-uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE, AHEAD, DEEP; uniform int ROW, WHOLE;     // m from the first matter to the centre, and to the last matter; first row of the square
+uniform vec4 AT; uniform vec3 SUN, SU, SV; uniform float SIZE, AHEAD, DEEP; uniform int ROW, WHOLE; uniform vec3 EDGE;     // m from the first matter to the centre, and to the last matter; first row of the square; a front that throws: the burst across, how far its edge has run (0: none)
 #define READ(n)
 #include walk
 void main() {
@@ -20,7 +20,9 @@ void main() {
         float te = min(ahead((lo + step(0., d) * size - o) * inv, t), end);
         if (!any_) { t = max(te, t + 1e-2) + 1e-3; continue; }
         int c = int(ceil((te - t) / CELL[l].x)); float s = (te - t) / float(max(c, 1));
-        for (int i = 0; i < c; i++) { float x = t + (float(i) + .5) * s; vec4 v = dense(atlas(b, o + d * x)) * s; float e = v.w; hue += v.rb; all += e; if (e > .003 * s) { if (z <= 0.) f0 = x; z = x; } if (tau >= 12.) continue; if (tau < .02 && tau + e >= .02) a = x; tau += e; m += e * x; }
+        for (int i = 0; i < c; i++) { float x = t + (float(i) + .5) * s; vec4 v = dense(atlas(b, o + d * x)) * s;
+            // the front's brown dust reaches ahead of it in wide cells; the picture leaves it out there (march.csh), and its shadow lay on clear land before the far end of the bank as a black fringe. Less the few metres after which the drawn dust begins, and half a texel, over which the shadow is spread
+            if (EDGE.z > 0. && v.b < .74 * v.r && distance((o + d * x).xz, EDGE.xy) > EDGE.z - 8. - AT.w / SIZE) continue; float e = v.w; hue += v.rb; all += e; if (e > .003 * s) { if (z <= 0.) f0 = x; z = x; } if (tau >= 12.) continue; if (tau < .02 && tau + e >= .02) a = x; tau += e; m += e * x; }
         t = te + 1e-3;
     }
     if (tau > 0.) m /= tau; float w_ = 1. - exp(-.42 * tau); if (z <= 0.) f0 = z = a;

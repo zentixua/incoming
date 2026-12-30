@@ -5,6 +5,7 @@ import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.matter.source.Front;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GroundWaveTest {
@@ -40,5 +41,18 @@ class GroundWaveTest {
         assertEquals("wave", GroundWave.left(w, 30).dusts().get(turf).name(), "one who comes later sees the same dust");
         assertEquals(49, GroundWave.thrown(50), 2);
         assertTrue(GroundWave.thrown(550) < 91);
+    }
+
+    /** Over a lake the wall that has come from land is still a wall: a meadow's dust, a little less. Over open sea it is spray, and its wall is white. */
+    @Test
+    void overALakeTheWallStaysAndOverTheSeaItIsSpray() {
+        Front land = GroundWave.nuclear(15, 0, true, 20_000, 100, false), sea = GroundWave.nuclear(15, 0, true, 20_000, 100, true); double[] r = land.r(); int turf = Ground.TURF.ordinal(), water = Ground.WATER.ordinal();
+        for (int i = 0; i < r.length - 1; i++) if (r[i] < 2500) {
+            double lake = land.fine()[water][i] + land.coarse()[water][i], meadow = land.fine()[turf][i] + land.coarse()[turf][i];
+            // nearer to the burst a meadow gives its torn soil too, which a lake has not
+            assertTrue(lake > (r[i] < 900 ? 10 : .7 * meadow), r[i] + " m: " + lake + " of " + meadow);
+            assertEquals(0, sea.fine()[water][i] + sea.coarse()[water][i], 0, r[i] + " m: earth over the sea");
+        }
+        assertFalse(land.sprays()); assertTrue(sea.sprays());
     }
 }

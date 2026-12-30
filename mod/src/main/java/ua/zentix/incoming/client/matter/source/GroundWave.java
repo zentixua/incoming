@@ -62,7 +62,7 @@ public final class GroundWave {
                 // spray comes as optical depth already
                 double spray = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
                 Amounts a = g == Ground.WATER ? sea ? Amounts.matter(0, 0, 0, spray) : Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
-                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : 0;
+                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : g == Ground.WATER && !sea ? litter * SHORE : 0;
                 int k = g.ordinal();
                 fine[k][i] = a.fine() + loose * HANGS;
                 coarse[k][i] = a.coarse() + loose * (1 - HANGS);
@@ -100,6 +100,8 @@ public final class GroundWave {
      * millimetre of ground. Most of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays: an eye in it sees 10 to 30 m for the first half minute, as there.
      */
     static final double LITTER = 15, HANGS = .3;
+    /** presentation: so much of that the wave still carries where it has come from land over a lake or a river. With the spray alone, a fifth of a meadow's dust, the wall over water had holes and blue water shone through it. */
+    static final double SHORE = .8;
     /**
      * Fastest throw of the dust behind the front, m/s (est.: nearer to the burst the wind outruns what grains can follow in the tenths of a second it takes), and for what share of
      * the positive phase it flies up. presentation: Silo S3E09, 50 m/s and .5 s where the law gives 50 m/s and .86 s.
