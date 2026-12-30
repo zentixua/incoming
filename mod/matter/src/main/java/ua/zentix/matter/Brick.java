@@ -48,6 +48,8 @@ final class Brick {
     float clear = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
+    /** Coarser cells are asked for where it is. */
+    boolean fine;
     /** Its matter gives way to all other ({@link Givers}). */
     boolean aside;
     /** And that for being old and far ({@link Givers#far}). */

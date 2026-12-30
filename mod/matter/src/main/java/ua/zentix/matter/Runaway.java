@@ -13,7 +13,7 @@ final class Runaway {
     static final double MORE = 1.1, SOME = 20;
     /** Air this fast, m/s, is a source's for hundredths of a second: longer than {@link #LONG}, s, after the last violent one it is nobody's. */
     static final double FAST = 250, LONG = .4;
-    /** A cloud kilometres high drives its ring faster than that for seconds by its own lift, but not faster than sound, m/s. */
+    /** A cloud kilometres high drives its ring faster than that for seconds by its own lift: as fast as sound, m/s, or as its law asks ({@link MatterEngine#asks}). */
     static final double SOUND = 340;
     static final double AGAIN = 10;
     /** What was given and is not held any more never comes back: so much of what was given, over {@link #SOME}, less missing than at any reading in the {@link #WINDOW} seconds before was made. */
