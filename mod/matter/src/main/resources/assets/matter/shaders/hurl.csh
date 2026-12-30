@@ -17,7 +17,7 @@ vec2 rides(float s, float y, float high) {
     if (s <= 0. || s >= CLIMBS + SETTLES) return vec2(0); vec2 h_ = hump(s, high); float n = max(y, 0.) / h_.x, up = n < 1. ? min(max(y, 0.) / WHOLE, 1.) : max(2. - n, 0.);
     return vec2(RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n), LIFTS * h_.y * up);
 }
-const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = 1.3, WILD = 90.;
+const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = .45, WILD = 90.;
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction, never over free fall. It counts so many seconds after the front, up to four crests high and farther than so many crests
 // from the burst: the cloud and its stem have a law of their own (force.csh)
 const float HEAVY = 15.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
@@ -34,7 +34,7 @@ vec3 eddies(vec3 x, float top, float cell, int seed) {
     vec3 e = 3. * told.x * cross(slope(97 + seed, p), slope(98 + seed, p)) + 2. * told.y * cross(slope(99 + seed, o), slope(100 + seed, o)); return e / sqrt(1. + .25 * dot(e, e));
 }
 // presentation: the murk behind the front does not calm: whirls go on pushing the air of its dust, TURNS sets in turn in the time the wind blows, by STIRS throws in that time; from FROM on, they die at TO
-const float TURNS = 2., STIRS = 1.5, FROM = .35, TO = 6.;
+const float TURNS = .7, STIRS = .5, FROM = .35, TO = 6.;
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
     vec4 s0 = texelFetch(S, t, 0); float dust = s0.y + s0.z, laden = 0.;
@@ -72,7 +72,7 @@ void main() {
             float turn = age * TURNS, much = DTY * STIRS * min(dust * 20., 1.) * smoothstep(FROM, 2. * FROM, age) * (1. - smoothstep(.5 * TO, TO, age)) * (1. - smoothstep(.7, 1.2, at)); int n_ = 4 * int(turn);
             if (much > 0.) {
                 vec3 e = min(th.x, WILD) * mix(eddies(x, th.z, h.x, n_), eddies(x, th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn))); 
-                for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += much * e[a];
+                for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += much * e[a] * (a == 1 ? .3 : 1.);
             }
         }
         // each level side of the cell by its own place: taken from the middle the wave stood half a cell too near on one side of the burst and too far on the other
@@ -84,7 +84,7 @@ void main() {
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * min(th.x, WILD) * eddies(p, th.z, h.x, 0)[a];
+            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .5 : 1.) * min(th.x, WILD) * eddies(p, th.z, h.x, 0)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }
