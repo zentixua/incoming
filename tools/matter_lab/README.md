@@ -43,6 +43,8 @@ How close, on the CPU, matter of the same cells: a Shahed and a missile at .4 s 
 
 The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench` and such) step it by themselves: they judge its laws, not a take.
 
+- **A strike after a burst:** `states=119`, then `state=… strikes=120/grad/0/4870 dist=5000 azimuth=0 stand=2 shots=121,123,130`, and the same alone with `burst=0 strikes=1/…`: a line `OUTLINE` a shot, how high and wide its smoke is, over how many m its edge fades, the longest upright piece of its left and right side, its cells and `tight`.
+
 ## The engine itself
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
