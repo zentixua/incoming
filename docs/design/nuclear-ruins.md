@@ -28,7 +28,8 @@ advance, on site, from disk and in any chunk order.
 
 ## Support (`Collapse`)
 - 0-1 traversal from supports (up 0, sideways and down +1, ≤ 8). Supports: bearing blocks at the window bottom no higher
-  than the lowest original surface and below every first- and second-round break, plus fixed blocks (strength < 0 or
+  than their chunk's ground (the lowest land of the chunk and the eight around it, under a roof or a platform what lies below the air,
+  and below the chunk's own first- and second-round breaks: the same for every plan that sees them), plus fixed blocks (strength < 0 or
   ≥ 50, `Props.fixed`).
 - A block holds within `Props.span`; ground inside structures (masonry) holds only if its support did not lengthen.
   Masonry that held as a row between supports and no longer does becomes a cantilever and falls. Its fall repairs
