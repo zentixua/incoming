@@ -1,7 +1,6 @@
 package ua.zentix.incoming.guidance;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -104,13 +103,13 @@ public class MissileAutopilot implements Pilot {
     @Override
     public void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg) {
         Bearing b = Bearing.of(c.position(), aim);
-        Bearing n = Bearing.of(c.position(), nav);
+        Bearing n = nav == aim ? b : Bearing.of(c.position(), nav);
         WeaponSpec.Handling h = air.handling();
         if (c.phase() == FlightPhase.CLIMB) {
             // Turbine gains thrust; missile transitions from ascent to terrain-hugging descent.
             c.throttle(air, air.cruiseSpeed());
             double terrain = terrain(c, aim, nav, cruiseTurn, finalLeg);
-            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, h.cruise());
+            c.holdAltitude(Math.max(terrain + CLIMB_ABOVE_RELIEF, aim.y + air.cruiseHeight()), h, cruiseTurn.envelope());
             // Turbine at cruise: climb speed is slightly lower (altitude/speed exchange); allow 5% for it.
             if (c.speed() >= air.cruiseSpeed() * 0.95 && c.phaseAge() > 40) c.setPhase(FlightPhase.CRUISE);
         }
@@ -133,7 +132,7 @@ public class MissileAutopilot implements Pilot {
         // way from the path to the target, so it runs above the straight line to it: a line clear at the commit stays
         // clear.
         if (c.phase() == FlightPhase.POP_UP) {
-            boolean masked = sight.masked(c, aim, b, air.reachPad(), h.dive(), air.diveSpeed());
+            boolean masked = sight.masked(c, aim, b, air.reachPad(), diveTurn.envelope(), air.diveSpeed());
             double reach = commit(c, aim, b);
             if (sight.forced() || (!masked && !Double.isNaN(reach))) {
                 arrival = Double.isNaN(reach) ? Math.min(air.impactAngle(), b.pitch()) : reach;
@@ -150,7 +149,7 @@ public class MissileAutopilot implements Pilot {
             case CRUISE -> {
                 c.throttle(air, air.cruiseSpeed());
                 double terrain = terrain(c, aim, nav, turn, finalLeg);
-                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), h, h.cruise());
+                c.holdAltitude(Math.max(terrain + air.cruiseHeight(), aim.y + air.cruiseHeight()), h, cruiseTurn.envelope());
             }
             case POP_UP -> {
                 // Popup: spec maximum climb angle (negative nose-up pitch), turbine at cruise; climbing reduces speed.
@@ -161,7 +160,7 @@ public class MissileAutopilot implements Pilot {
                 // Speed first: the arc is steered with the speed it is flown at.
                 c.throttle(air, air.diveSpeed());
                 if (Double.isNaN(arrival)) arrival = Math.max(c.flight().pitch(), b.pitch());
-                c.flight().lineDive(b.horizontal(), c.position().y - aim.y, arrival, b.pitch(), b.distance(), c.speed(), h.dive());
+                c.flight().lineDive(b.horizontal(), c.position().y - aim.y, arrival, b.pitch(), b.distance(), c.speed(), diveTurn.envelope());
             }
             default -> {}
         }
@@ -175,8 +174,8 @@ public class MissileAutopilot implements Pilot {
      * never flown and the dive came down 20 blocks beside the target.
      */
     private WeaponSpec.Envelope pull(Craft c, Bearing toNav) {
-        WeaponSpec.Envelope e = air.handling().cruise();
-        double off = Math.toRadians(Math.abs(Mth.wrapDegrees(toNav.yaw() - c.flight().yaw())));
+        WeaponSpec.Envelope e = cruiseTurn.envelope();
+        double off = Math.toRadians(Math.abs(FlightController.wrapDegrees(toNav.yaw() - c.flight().yaw())));
         double turn = c.speed() * c.flight().forward().horizontalDistance() * off / cruiseTurn.ticks();
         double left = Math.max(e.accel() * Autopilot.PULL_SHARE, Math.sqrt(Math.max(0, e.accel() * e.accel() - turn * turn)));
         return new WeaponSpec.Envelope(left, e.roll(), e.lag(), e.jerk(), e.steering(), e.floor(), e.rollOnset());
@@ -205,7 +204,7 @@ public class MissileAutopilot implements Pilot {
      * it still reaches), or once the aim lies inside the arc's circle (proportional navigation from here).
      */
     private double commit(Craft c, Vec3 aim, Bearing b) {
-        WeaponSpec.Envelope dive = air.handling().dive();
+        WeaponSpec.Envelope dive = diveTurn.envelope();
         double v = c.speed(), vd = Math.max(air.diveSpeed(), v), pitch = c.flight().pitch();
         double lead = v * dive.delay(dive.accel()), down = Math.toRadians(pitch);
         double[] line = FlightController.arrivalLine(b.horizontal() - lead * Math.cos(down), c.position().y - aim.y - lead * Math.sin(down),

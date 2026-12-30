@@ -126,7 +126,7 @@ public class DroneAutopilot implements Pilot {
     @Override
     public void fly(Craft c, Vec3 aim, Vec3 nav, boolean finalLeg) {
         Bearing b = Bearing.of(c.position(), aim);
-        Bearing n = Bearing.of(c.position(), nav);
+        Bearing n = nav == aim ? b : Bearing.of(c.position(), nav);
         FlightPhase ph = c.phase();
         WeaponSpec.Handling h = air.handling();
         Autopilot.Turn turn = ph == FlightPhase.TERMINAL ? diveTurn : cruiseTurn;
@@ -135,7 +135,7 @@ public class DroneAutopilot implements Pilot {
             // Propeller at full RPM; speed after booster falls toward cruise.
             c.throttle(air, air.cruiseSpeed());
             double terrain = terrain(c, aim, nav, turn, finalLeg);
-            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), h, h.cruise());
+            c.holdAltitude(Math.max(cruiseAlt, terrain + ABOVE_RELIEF), h, cruiseTurn.envelope());
             if (c.phaseAge() > 60 && Math.abs(cruiseAlt - c.position().y) < 6) c.setPhase(FlightPhase.CRUISE);
         }
         // Target inside turning circle: cancel dive, continue straight while climbing, and approach again.
@@ -146,7 +146,7 @@ public class DroneAutopilot implements Pilot {
         // above the clear line.
         boolean window = (c.phase() == FlightPhase.CRUISE || c.phase() == FlightPhase.CLIMB) && finalLeg && b.pitch() >= DIVE_PITCH && !outOfTurn
                 && Autopilot.onCourse(c, n, cruiseTurn);
-        boolean masked = window && sight.masked(c, aim, b, air.reachPad(), h.dive(), air.diveSpeed());
+        boolean masked = window && sight.masked(c, aim, b, air.reachPad(), diveTurn.envelope(), air.diveSpeed());
         if (!window) {
             sight.forget();
             pathWait = 0;
@@ -165,10 +165,10 @@ public class DroneAutopilot implements Pilot {
             double desired = Math.max(Math.max(Math.max(terrain, obstacleTop) + ABOVE_RELIEF, cruiseAlt), aim.y + ABOVE_TARGET);
             // A cancelled dive levels out within its dive envelope (FlightController.flown): at the cruise load a
             // steep nose keeps descending for dozens of blocks and meets the ground beside the target (DroneDiveTest).
-            c.holdAltitude(desired, h, h.cruise());
+            c.holdAltitude(desired, h, cruiseTurn.envelope());
         } else if (c.phase() == FlightPhase.TERMINAL) {
             c.throttle(air, air.diveSpeed());
-            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), h.dive(), overObstacle);
+            c.flight().arcPitch(b.pitch(), c.speed(), b.distance(), diveTurn.envelope(), overObstacle);
         }
         Autopilot.steer(c, outOfTurn, n, c.phase() == FlightPhase.TERMINAL ? diveTurn : cruiseTurn);
     }
