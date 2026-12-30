@@ -162,6 +162,38 @@ public final class MatterEngine {
     /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
     int crosses(double dt) { double wind = ALOFT * Math.hypot(law.windX, law.windZ), way = Math.max(wind, Math.min(topSpeed, 10 + 3 * wind)) * dt / 3; int l = 0; while (l < grid.deep - 1 && MatterGrid.ACROSS[l] < way) l++; return l; }
 
+    /** No cells finer than this level in the step begun last, for its length ({@link #widen}). */
+    private int least;
+    private int finest() { return Math.max(law.finest, least); }
+
+    /**
+     * The finest level whose cells a step of {@code dt} s, cut into {@code parts}, can carry the matter through: the gas goes at most {@link #EXACTLY} of them in a part. Far past that the ways of the matter cross and cells give more than they hold: with cells of 2 m left in steps of 3 s
+     * two bricks made a twentieth of all the smoke there was ({@code run.sh slow … gaps=7.4 still=1 bursts=.3}). {@code crossing}: by level, cells a second that its fastest gas crosses; in wider cells it crosses as many fewer.
+     */
+    static int carried(double[] crossing, double dt, double parts, int deep) {
+        for (int l = 0; l < deep - 1; l++) {
+            double most = 0; for (int k = 0; k < deep; k++) most = Math.max(most, k >= l ? crossing[k] : crossing[k] * across(k) / across(l));
+            if (most * dt <= EXACTLY * parts) return l;
+        }
+        return deep - 1;
+    }
+    /** So many cells the gas may cross in a part of a long step: with six, as where parts are short, a hundredth of all smoke was made in a pause of seven seconds, with three a thousandth. */
+    private static final double EXACTLY = 3;
+    /** Of a cell of the level, the side that gas crosses first, m, as {@link #crossed} counts it. */
+    private static double across(int l) { return Math.max(Math.min(MatterGrid.ACROSS[l], MatterGrid.UP[l]), FINEST); }
+
+    /** Whether a step is so long that its parts and its cells are {@link #EXACTLY}'s. */
+    private static boolean lasts(double dt) { return dt > Matter.LONGEST_STEP + 1e-3; }
+
+    /** Before a long step the cells too fine for it go, all at once, and their parents take what they hold. Left to go as any that are finer than asked for, they stayed for several such steps. The walls of a room keep theirs, and so does a great burst's air ({@link #shared(double[], int[], double)}): its cloud stood a tenth lower. */
+    private void widen(float dt) {
+        least = 0; if (shared || !lasts(dt) || bare()) return;
+        least = carried(crossing, dt, most(), grid.deep); if (least == 0) return;
+        for (int l = 0; l < least; l++) for (Brick b : List.copyOf(grid.levels.get(l))) if (levelFor(b) > l && grid.loose(b)) grid.drop(b);
+        // the readings are of the cells there were: from here on their gas goes through the wider ones
+        crossed = 0; for (int l = 0; l < grid.deep; l++) { if (l < least) { crossing[least] = Math.max(crossing[least], crossing[l] * across(l) / across(least)); if (grid.levels.get(l).isEmpty()) crossing[l] = 0; } crossed = Math.max(crossed, crossing[l]); }
+    }
+
     /** The longest step of a gap crossed in few ({@link Matter#fewer}), s: the wind crosses at most three of the widest cells there are in it ({@link #crosses}), and no longer than those of a gap of two and a half minutes: in steps of 12 s fires made a tenth more smoke than they gave ({@code run.sh slow … still=1}). */
     double longest() { return Math.min(6, 3 * MatterGrid.ACROSS[grid.deep - 1] / Math.max(ALOFT * Math.hypot(law.windX, law.windZ), 1)); }
 
@@ -734,9 +766,9 @@ public final class MatterEngine {
 
     private int levelFor(float x, float y, float z, float slack, float grain, float widest, float held, float tight) {
         float d = (float) Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ));
-        int l = law.finest;
+        int l = finest();
         while (l < grid.deep - 1 && (MatterGrid.ACROSS[l + 1] < law.angle * tight / slack * d || MatterGrid.ACROSS[l + 1] <= grain)) l++;
-        while (l > law.finest && MatterGrid.ACROSS[l] > widest) l--;
+        while (l > finest() && MatterGrid.ACROSS[l] > widest) l--;
         while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // walls hold in an unseen past too, whose cells are wider
         return l;
     }
@@ -776,7 +808,7 @@ public final class MatterEngine {
         int l = open(s.x(), s.y(), s.z(), givers.far(s.x(), s.y(), s.z(), 0, 0) ? 2 : s.aside() ? 1 : 0); float size = (float) Math.cbrt(s.volume()) * .6f;
         while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= size / 9) l++;
         // a jet wider than its cells keeps its push: born in cells as wide as its half it lost it, and where the cells grow with the distance the trail below ran away from the one above
-        while (s.aside() && l > law.finest && MatterGrid.ACROSS[l] > JET * Math.max(aside * dear, 1) * s.shape().radius()) l--;
+        while (s.aside() && l > finest() && MatterGrid.ACROSS[l] > JET * Math.max(aside * dear, 1) * s.shape().radius()) l--;
         float held = born(s); while (l > 0 && MatterGrid.ACROSS[l] > held) l--;       // a wide ball in a room too
         return l;
     }
@@ -973,7 +1005,7 @@ public final class MatterEngine {
     double leads() { return 2 * grid.slots * each / LOOKS * .05; }
 
     /** The same where no step goes: true once all of it is there. */
-    boolean ahead() { began = false; empty = true; if (soonVast) { vast = true; deepen(); } boolean all = look(LOOKS); waves.anew(); return all; }
+    boolean ahead() { began = false; empty = true; least = 0; if (soonVast) { vast = true; deepen(); } boolean all = look(LOOKS); waves.anew(); return all; }
 
     /** What is to come has to be told again. */
     boolean unsaid() { return waves.lost; }
@@ -1004,7 +1036,7 @@ public final class MatterEngine {
     private int seen;
 
     /** What was made for events to come is not wanted, and no step goes that would let it go. */
-    void clear() { if (!empty) return; empty = false; unroom(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
+    void clear() { if (!empty) return; empty = false; least = 0; unroom(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
 
     /** No matter was given to the bricks there are. */
     private boolean empty;
@@ -1021,9 +1053,9 @@ public final class MatterEngine {
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); end = time + dt;
+        work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); shared = vast && time > thrownSmall + THROWS; widen(dt); end = time + dt;
         // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
-        shared = vast && time > thrownSmall + THROWS; double hard = shared ? shared(crossing, crossers, dt) : crossed * dt / CROSSES;
+        double hard = shared ? shared(crossing, crossers, dt) : crossed * dt / CROSSES; if (!shared && lasts(dt)) hard = Math.max(hard, crossed * dt / EXACTLY);
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         if (bare() && gaveOther < time - dt) gaveOther = -1e9; if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
         // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a blast's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat

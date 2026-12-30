@@ -986,7 +986,7 @@ public final class Matter {
     private double spell; private boolean working;
 
     /** The longest step, s, and the cells of its own the fastest air may cross in one: to two of them the transport is as exact as in short ones ({@code docs/design/matter-engine.md}, section 1). */
-    private static final double LONGEST_STEP = .4, CROSSES = 2;
+    static final double LONGEST_STEP = .4; private static final double CROSSES = 2;
 
     /** The longest where the frames share its works, s: a new solution comes no later than they show it by themselves. */
     static final double SHARED = .25;
