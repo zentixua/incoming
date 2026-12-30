@@ -256,7 +256,7 @@ public final class TerrainTiles {
         /** Tile the game-thread layer is prefetching in parts; null if none. */
         @Nullable
         Partial partial;
-        int jobs, answers;
+        int jobs;
         boolean stallLogged, firstLogged;
         /** Source broken (different DH API version): stop building layer until world change. Written by background thread. */
         volatile boolean broken;
@@ -723,7 +723,6 @@ public final class TerrainTiles {
         prefetching = false;
         looking = rests = null;
         rest = new SightRest();
-        answers = 0;
         // DH event queue would retain wrappers of the world we left.
         if (distantHorizons) DistantHorizonsTerrain.clearChanges();
         // LSS data to disk: next login receives only changes.
@@ -813,8 +812,6 @@ public final class TerrainTiles {
     @Nullable
     private static Looked looking, rests;
     private static SightRest rest = new SightRest();
-    /** Reads the far source had answered at the last tick. */
-    private static int answers;
     /** Round the zone's edge, blocks: crowns before it are looked through to their ground. */
     public static final int SIGHT_ROUND = 32;
     /** Tiles to each side of the sight's own at most. */
@@ -828,11 +825,15 @@ public final class TerrainTiles {
     /** Once a tick: whether the sight rests where other tiles are wanted than before. */
     private static boolean sightMoved() {
         Looked was = rests, now = looking != null && ticks - looking.tick <= 2 ? looking : null;
-        int answered = far == null ? 0 : far.answers;
-        rest.tick(now != null, now == null ? 0 : now.x, now == null ? 0 : now.z, far == null ? 0 : far.jobs, answered != answers);
-        answers = answered;
+        rest.tick(now != null, now == null ? 0 : now.x, now == null ? 0 : now.z, now != null && far != null && sightLacks(far, now));
         rests = rest.resting() ? now : null;
         return rests != null && (was == null || tile(was.x) != tile(now.x) || tile(was.z) != tile(now.z) || sightRadius(was.radius) != sightRadius(now.radius));
+    }
+
+    private static boolean sightLacks(Layer from, Looked at) {
+        int cx = tile(at.x), cz = tile(at.z), r = sightRadius(at.radius);
+        for (int tz = cz - r; tz <= cz + r; tz++) for (int tx = cx - r; tx <= cx + r; tx++) if (!read(from, tx, tz)) return true;
+        return false;
     }
 
     private static int tile(double at) {
@@ -849,10 +850,10 @@ public final class TerrainTiles {
 
     /**
      * Whether what {@link #sightGround} says of a chunk is all that will be said: false while the far land's source still has to read it. Where nothing is read for the sight
-     * ({@code map_prefetch} off), or the source does not answer, that is not waited for.
+     * ({@code map_prefetch} off), or the source has not given it for too long ({@link SightRest#PATIENCE}), that is not waited for.
      */
     public static boolean sightRead(int chunkX, int chunkZ) {
-        return far == null || far.broken || !prefetching || rest.silent() || read(far, chunkX >> 2, chunkZ >> 2);
+        return far == null || far.broken || !prefetching || rest.givenUp() || read(far, chunkX >> 2, chunkZ >> 2);
     }
 
     /** The tile of single blocks has been built, with land or without. */
@@ -1127,7 +1128,6 @@ public final class TerrainTiles {
         for (Built b; (b = layer.done.poll()) != null; ) {
             if (b.generation != generation) continue;
             layer.jobs--;
-            layer.answers++;
             apply(layer, b, true);
         }
     }

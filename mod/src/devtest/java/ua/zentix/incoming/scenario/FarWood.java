@@ -42,7 +42,7 @@ final class FarWood {
     private static final int FROM = 160, TO = 1360, HALF = 288, MIDDLE = 1000, HIGH = 90, WIDE = 150, WOOD = 560;
     private static final int APART = 7;
     /** Ticks for the far land's mod to mesh what it took in: Distant Horizons says nothing of its queue. Chunks it is given a tick: it drops what does not fit there. */
-    private static final int MESHED = VoxyIngest.available() ? 200 : 1200, A_TICK = 12;
+    private static final int MESHED = VoxyIngest.available() ? 200 : 1200, A_TICK = 3;
 
     private final BlockPos site;
     private final Map<Long, LevelChunk> chunks = new ConcurrentHashMap<>();
