@@ -178,7 +178,7 @@ public final class RuinsAhead {
     }
 
     /** What the server said last of a chunk, where the eye is not shown it ({@link #late}): the whole of it and the blocks it told of since; without the {@code chunk}, the client took the houses out of its own ({@link #lost}) and has it no more. Whether it holds is asked of the server from the tick {@code from} on, or once {@code owed}: nobody waits for its ruins here any more. */
-    private static final class Said {
+    static final class Said {
         final ClientLevel level;
         final @Nullable ClientboundLevelChunkWithLightPacket chunk;
         final Map<BlockPos, BlockState> since = new LinkedHashMap<>();
@@ -197,7 +197,7 @@ public final class RuinsAhead {
     }
 
     /** By chunk, and not with its twin: a twin goes with its strike or the renderer, this only with the chunk itself. */
-    private static final Long2ObjectOpenHashMap<Said> HIDDEN = new Long2ObjectOpenHashMap<>();
+    static final Long2ObjectOpenHashMap<Said> HIDDEN = new Long2ObjectOpenHashMap<>();
 
     /** The houses stand; what falls is gone; the ruins with all that is new. */
     private static final int STANDS = 0, BARE = 1, WHOLE = 2;
@@ -270,6 +270,12 @@ public final class RuinsAhead {
 
     /** The renderer is no more, nor may be its world. */
     public static void gone(Builder b) {
+        gone(b, Minecraft.getInstance().level);
+    }
+
+    /** @param now the world the game is in: what is kept from the eye goes with its own world, not with the renderer. No frame comes after the last world to let go of it. */
+    static void gone(Builder b, @Nullable ClientLevel now) {
+        HIDDEN.values().removeIf(said -> said.level != now);
         if (builder != b) return;
         MARKED.clear();
         clear();
