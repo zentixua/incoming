@@ -67,4 +67,3 @@ dependencies {
 }
 
 modMetadata(mod_version: version, mod_id: "zentix_${project.name}")
-tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
