@@ -1,0 +1,82 @@
+package ua.zentix.destruction.law;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.SplittableRandom;
+import org.junit.jupiter.api.Test;
+
+/** A small cut in a large building is answered by what it changed, and the answer is that of the whole building asked anew. */
+class KeptTest {
+    private static Frame look(Town t, int x, int y, int z) {
+        return Frame.around(t, new int[]{x}, new int[]{y}, new int[]{z}, 1, 48);
+    }
+
+    /** Mines a block here, burns one there, takes a whole corner now and then; after each the kept answers are those from the beginning. */
+    private static void compare(String name, Frame f, long seed) {
+        SplittableRandom rnd = new SplittableRandom(seed);
+        Poise kept = new Poise(f);
+        while (kept.next(false) != null) {}
+        f.moved.clear();
+        f.ways();
+        for (int cut = 0; cut < 60; cut++) {
+            int i = rnd.nextInt(f.n), r = cut % 10 == 9 ? 3 : 0;
+            if (cut % 7 == 3) f.weaken(f.x[i], f.y[i], f.z[i], .3);
+            else for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) for (int dz = -r; dz <= r; dz++) f.remove(f.x[i] + dx, f.y[i] + dy, f.z[i] + dz);
+            kept.lost(f.moved);
+            f.moved.clear();
+            while (kept.next(false) != null) {}
+            Poise anew = new Poise(f);
+            while (anew.next(false) != null) {}
+            f.ways();
+            double[] share = f.share;
+            f.shares();
+            assertArrayEquals(f.share, share, name + ", shares after cut " + cut);
+            Reach ways = new Reach(f, false, share), glassy = new Reach(f, true, share);
+            ways.all();
+            glassy.all();
+            f.share = share;
+            assertArrayEquals(ways.way, f.ways.way, name + ", ways after cut " + cut);
+            assertArrayEquals(glassy.way, f.glassy.way, name + ", ways over glass after cut " + cut);
+            for (int k = 0; k < f.n; k++) {
+                Poise.Part a = anew.of[k], b = kept.of[k];
+                assertEquals(a == null, b == null, name);
+                if (a == null) continue;
+                assertEquals(a.nodes.length, b.nodes.length, name + ", part after cut " + cut);
+                assertEquals(a.w, b.w, 1e-6 * a.w + 1e-9, name + ", weight after cut " + cut);
+                assertEquals(a.x, b.x, 1e-6 * Math.abs(a.x) + 1e-6, name);
+                assertEquals(a.top, b.top, name);
+                assertEquals(a.hit, b.hit, name);
+                assertEquals(a.held, b.held, name);
+                assertEquals(a.foot == null ? 0 : a.foot.length, b.foot == null ? 0 : b.foot.length, name + ", foot after cut " + cut);
+            }
+        }
+    }
+
+    @Test
+    void whatIsKeptIsWhatIsFoundAnew() {
+        for (long seed = 1; seed <= 4; seed++) {
+            compare("flats", look(Buildings.flats(), 0, 0, 0), seed);
+            compare("glazed tower", look(Buildings.lobby(9, Stuffs.BOARDS), 0, 3, 0), seed);
+            compare("bridge", look(Buildings.bridge(), 0, 11, 0), seed);
+            compare("cottage", look(Buildings.cottage(), 0, 0, 0), seed);
+        }
+    }
+
+    /**
+     * One pane out of a wall in a joined quarter of 88,000 blocks: the ways of a handful of blocks can have changed. Every block of the quarter was asked again after each such cut, a third of all the
+     * time its laws took, and nothing came of it.
+     */
+    @Test
+    void aSmallCutAsksFewBlocks() {
+        Frame f = look(Buildings.quarter(9, 4, 30), 24, 0, 24);
+        assertTrue(f.n > 50_000, "of " + f.n);
+        f.ways();
+        for (int y = 9; y < 100; y += 10) {
+            f.remove(30, y, 24);
+            f.ways();
+            assertTrue(f.ways.asked < 2000, f.ways.asked + " blocks asked of " + f.n);
+        }
+    }
+}

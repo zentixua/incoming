@@ -337,7 +337,7 @@ public final class NukePass {
         b.addVertex(-1, -1, 0); b.addVertex(1, -1, 0); b.addVertex(1, 1, 0); b.addVertex(-1, 1, 0);
         MeshData mesh = b.build(); if (mesh == null) return;
         s.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow()); FxViews.screenSize(s);
-        s.apply(); if (surface) NukeBallSurface.bind(s);
+        s.apply(); if (surface) NukeBallSurface.bind();
         BufferUploader.draw(mesh); s.clear(); if (surface) NukeBallSurface.unbind();
     }
 
