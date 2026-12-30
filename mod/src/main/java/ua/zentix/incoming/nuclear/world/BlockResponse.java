@@ -6,8 +6,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
-import ua.zentix.incoming.nuclear.model.BlastDamage;
-import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.registry.ModTags;
 
 import java.util.IdentityHashMap;
@@ -70,35 +68,6 @@ public record BlockResponse(float thresholdPsi, Kind kind) {
 
     public static void onTagsUpdated(TagsUpdatedEvent e) {
         if (e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) clearCache();
-    }
-
-    public boolean breaksAt(double psi, int jitterSeed) {
-        if (thresholdPsi == NEVER) return false;
-        // ±15%: neighboring identical blocks do not break along a ruler-straight line
-        return psi >= thresholdPsi * jitter(jitterSeed);
-    }
-
-    /**
-     * Whether conventional-charge wave breaks block: pressure {@code psi} and impulse {@code impulsePas} (Pa·s) against
-     * threshold's iso-damage curve ({@link BlastDamage}: wall blocks at Jarrett's B level). Same threshold variation as
-     * {@link #breaksAt(double, int)}, on both axes. Conventional charges only; the nuke breaks by pressure alone.
-     */
-    public boolean breaksAt(double psi, double impulsePas, int jitterSeed) {
-        if (thresholdPsi == NEVER) return false;
-        float j = jitter(jitterSeed);
-        return BlastDamage.breaks(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
-    }
-
-    /** A piece of construction or ground, which breaks at Jarrett's wall level ({@link BlastDamage}); trees do not. */
-    private boolean wall() {
-        return kind != Kind.LEAVES && kind != Kind.LOG;
-    }
-
-    /** Wave fraction passing through after block breaks ({@link BlastDamage#passes}); 0 if unbroken. */
-    public double passes(double psi, double impulsePas, int jitterSeed) {
-        if (thresholdPsi == NEVER) return 0;
-        float j = jitter(jitterSeed);
-        return BlastDamage.passes(BlastModel.kpa(psi) / j, impulsePas / j, BlastModel.kpa(thresholdPsi), wall());
     }
 
     /**

@@ -102,7 +102,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
      * {@link #flashHash}). {@code stuff} is what the block is made of for the shared strength law ({@link Break}).
      */
     record Props(BlockResponse response, boolean air, boolean full, boolean bearing, int span, boolean fluid, boolean waterlogged, boolean leaves,
-                 boolean log, boolean fixed, boolean anchored, boolean rubble, boolean wood, int flags, int lightBlock, int emission, VoxelShape occludeUp,
+                 boolean log, boolean fixed, boolean anchored, boolean rubble, boolean wood, int flags, int lightBlock, VoxelShape occludeUp,
                  VoxelShape occludeDown, BlockState normal, int flash, Stuff stuff) {
         /** Opaque to heightmap {@code RuinPlan.HEIGHTMAP_TYPES[i]}: bit {@code 1 << i}. */
         static final int OPAQUE = 1;
@@ -274,7 +274,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         var fuel = Kindling.of(st);
         if (fuel != null) flags |= (java.util.Arrays.asList(Props.FUELS).indexOf(fuel) + 1) << Props.FUEL_SHIFT;
         return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, fixed && destroy < 0, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
-                flags, st.getLightBlock(at, BlockPos.ZERO), st.getLightEmission(at, BlockPos.ZERO),
+                flags, st.getLightBlock(at, BlockPos.ZERO),
                 LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.UP), LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.DOWN),
                 RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, fixed ? FIRM : Materials.of(st));
     }
