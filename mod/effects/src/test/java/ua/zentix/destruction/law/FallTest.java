@@ -446,6 +446,15 @@ class FallTest {
         assertTrue(go("floating island", t, box(t, 7, 20, 7, 8, 20, 8)).fell.size() < 5);
     }
 
+    /** A platform on posts far apart, wider than a look: its end bears what it bore, or the strips past the last posts would hang free from the start and one mined block take 100,000 with it. */
+    @Test
+    void oneMinedBlockFellsNoWideDeck() {
+        Town t = new Town().box(-120, 20, -120, 120, 21, 120, Stuffs.CONCRETE);
+        for (int x = -120; x <= 120; x += 60) for (int z = -120; z <= 120; z += 60) t.box(x - 2, 0, z - 2, x + 1, 19, z + 1, Stuffs.CONCRETE);
+        Cells seen = (x, y, z) -> Math.abs(x) > 96 || Math.abs(z) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
+        for (int[] at : new int[][]{{-6, 20, -6}, {-1, 10, -1}, {8, 20, 2}}) assertTrue(Fall.after(seen, box(t, at[0], at[1], at[2], at[0], at[1], at[2]), 48).fell.size() < 1000);
+    }
+
     @Test
     void aLookOverASpanEnds() {
         // it goes on to piers of its own; on the one pier alone it would fall to its last block (JoinedTest)
