@@ -147,7 +147,10 @@ public final class NukeLight {
         reached = reach(reached, fire > 0 || level.getBrightness(LightLayer.SKY, BlockPos.containing(camera)) > 0, Double.isNaN(last) ? Double.NaN : Math.max(0, now - last));
         double lasting = lasting(ambient, lights, ages);
         update(now, ambient, fire, lasting, clear);
-        if (!ua.zentix.scene.view.FxViews.secondary()) NukeFlash.frame();
+        if (!ua.zentix.scene.view.FxViews.secondary()) {
+            NukeFlash.frame();
+            NukeAsh.frame(level, camera, all, partial);
+        }
     }
 
     /** Advance the one exposure state from a frame's summed illumination; no wall clock. */

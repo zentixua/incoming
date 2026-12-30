@@ -118,6 +118,7 @@ public final class ClientScenario {
             case "replay" -> planReplay();
             case "commands" -> planCommands();
             case "far-land" -> new FarLandCheck(); // Voxy's far land in a Flashback replay
+            case "export" -> new ExportCheck(); // a Flashback video begins with what the replay shows there
             default -> throw new IllegalArgumentException("no client scenario " + scenario);
         }
     }
