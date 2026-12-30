@@ -15,14 +15,19 @@ import ua.zentix.incoming.work.GiveWay;
 
 import java.util.function.BooleanSupplier;
 
-/** The place where the server's thread waits for a chunk: what we ordered gives way meanwhile ({@link GiveWay}). No event covers it. */
-@Mixin(ServerChunkCache.class)
+/**
+ * The places where the server's thread waits for a chunk: what we ordered gives way meanwhile ({@link GiveWay}). No event covers it. Lithium writes
+ * {@code getChunk} anew and waits in a method of its own, {@code getChunkBlocking}: the priority puts this mixin after it.
+ */
+@Mixin(value = ServerChunkCache.class, priority = 1500)
 public abstract class ChunkWaitMixin {
     @Shadow
     @Final
     ServerLevel level;
 
-    @WrapOperation(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+    @WrapOperation(method = {"getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+            "getChunkBlocking(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+            "getChunkFuture(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Ljava/util/concurrent/CompletableFuture;"},
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerChunkCache$MainThreadExecutor;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
     private void incoming$giveWay(@Coerce Object executor, BooleanSupplier done, Operation<Void> wait, int x, int z, ChunkStatus status, boolean load) {
         if (done.getAsBoolean()) wait.call(executor, done);

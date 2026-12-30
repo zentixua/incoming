@@ -46,8 +46,11 @@ public final class SyncWait {
             long queued = pool == null ? 0 : pool.getQueuedTaskCount() + pool.getQueuedSubmissionCount();
             long t = System.nanoTime();
             Busy busy = new Busy();
-            wait.run();
-            busy.over = true;
+            try {
+                wait.run();
+            } finally {
+                busy.over = true;
+            }
             double ms = (System.nanoTime() - t) / 1e6;
             if (ms > 500) Incoming.LOG.warn("SYNC WAIT's pool meanwhile, share of samples: {}", busy.told());
             if (ms > TOLD) Incoming.LOG.warn("SYNC WAIT {} ms for {} of {}, no block entity, {} tasks before it in the game's pool\n{}", ms, new ChunkPos(x, z), level.dimension().location(), queued, stack());

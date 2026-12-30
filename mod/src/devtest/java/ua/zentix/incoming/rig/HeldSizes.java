@@ -27,6 +27,18 @@ final class HeldSizes {
     private final Map<String, Integer> sizes = new TreeMap<>();
 
     static Map<String, Integer> of(MinecraftServer server) {
+        // threads of the pool write some of these while they are counted
+        for (int i = 0; i < 20; i++) {
+            try {
+                return once(server);
+            } catch (java.util.ConcurrentModificationException e) {
+                Thread.yield();
+            }
+        }
+        return Map.of("unknown", 0);
+    }
+
+    private static Map<String, Integer> once(MinecraftServer server) {
         HeldSizes held = new HeldSizes();
         try {
             for (ServerLevel level : server.getAllLevels()) {

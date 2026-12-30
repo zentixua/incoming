@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,11 +13,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** What stays back while the server's thread waits for a chunk, and that all of it goes on afterwards. */
 class GiveWayTest {
     private final List<String> run = new ArrayList<>();
-    private final GiveWay<String> way = new GiveWay<>(run::add);
+    private final GiveWay way = new GiveWay();
+
+    /** True: the step waits, and is told of in {@link #run} once it may go on. */
+    private boolean holds(long chunk, String name) {
+        CompletableFuture<Void> over = way.hold(chunk);
+        if (over != null) over.thenRun(() -> run.add(name));
+        return over != null;
+    }
 
     @Test
     void nothingIsHeldWhenNobodyWaits() {
-        assertFalse(way.holds(1, "a"));
+        assertFalse(holds(1, "a"));
         assertFalse(way.waiting());
     }
 
@@ -24,30 +32,30 @@ class GiveWayTest {
     void onlyTheAwaitedChunkGoesOn() {
         way.begin(7);
         assertTrue(way.waiting());
-        assertFalse(way.holds(7, "awaited"));
-        assertTrue(way.holds(1, "a"));
-        assertTrue(way.holds(2, "b"));
+        assertFalse(holds(7, "awaited"));
+        assertTrue(holds(1, "a"));
+        assertTrue(holds(2, "b"));
         assertEquals(List.of(), run);
         way.end();
         assertEquals(List.of("a", "b"), run, "in the order they came");
         assertFalse(way.waiting());
-        assertFalse(way.holds(1, "a"));
+        assertFalse(holds(1, "a"));
     }
 
     /** A wait runs the world's own tasks, and one of them may ask for a chunk held back by the first wait: without its release the server would stand for ever. */
     @Test
     void aWaitInsideAWaitReleasesItsOwnChunk() {
         way.begin(7);
-        assertTrue(way.holds(1, "a"));
-        assertTrue(way.holds(2, "b"));
+        assertTrue(holds(1, "a"));
+        assertTrue(holds(2, "b"));
         way.begin(1);
         assertEquals(List.of("a"), run);
-        assertFalse(way.holds(1, "a"));
-        assertFalse(way.holds(7, "outer"), "the outer wait's chunk still goes on");
+        assertFalse(holds(1, "a"));
+        assertFalse(holds(7, "outer"), "the outer wait's chunk still goes on");
         way.end();
         assertTrue(way.waiting());
         assertEquals(List.of("a"), run, "the outer wait goes on");
-        assertTrue(way.holds(3, "c"));
+        assertTrue(holds(3, "c"));
         way.end();
         assertEquals(List.of("a", "b", "c"), run);
     }
@@ -58,8 +66,8 @@ class GiveWayTest {
         way.begin(7);
         way.begin(7);
         way.end();
-        assertFalse(way.holds(7, "awaited"));
-        assertTrue(way.holds(1, "a"));
+        assertFalse(holds(7, "awaited"));
+        assertTrue(holds(1, "a"));
         way.end();
         assertEquals(List.of("a"), run);
     }
@@ -68,10 +76,14 @@ class GiveWayTest {
     @Test
     void noneIsLostAtTheEndOfAWait() throws InterruptedException {
         List<Integer> done = java.util.Collections.synchronizedList(new ArrayList<>());
-        GiveWay<Integer> way = new GiveWay<>(done::add);
         int all = 200_000;
         Thread steps = new Thread(() -> {
-            for (int i = 0; i < all; i++) if (!way.holds(i + 10L, i)) done.add(i);
+            for (int i = 0; i < all; i++) {
+                int step = i;
+                CompletableFuture<Void> over = way.hold(i + 10L);
+                if (over == null) done.add(i);
+                else over.thenRun(() -> done.add(step));
+            }
         });
         steps.start();
         while (steps.isAlive()) {

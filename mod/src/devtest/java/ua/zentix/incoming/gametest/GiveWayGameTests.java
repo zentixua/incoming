@@ -56,22 +56,11 @@ public final class GiveWayGameTests {
         h.runAfterDelay(2, () -> {
             h.assertFalse(Terrain.ready(level, at.x, at.z), "the area is made already: the test checks nothing");
             h.assertFalse(GiveWay.waiting(level), "nobody waits yet");
-            boolean[] seen = {false, false};
-            Thread watch = new Thread(() -> {
-                while (!seen[1]) {
-                    seen[0] |= GiveWay.waiting(level);
-                    Thread.onSpinWait();
-                }
-            });
-            watch.start();
+            GiveWay way = GiveWay.of(level);
+            h.assertTrue(way != null, "the chunk map holds nothing back: its mixin is not there");
+            int before = way.steps();
             waited.getChunk(at.x + 200, 200 + 100 * place);
-            seen[1] = true;
-            try {
-                watch.join();
-            } catch (InterruptedException e) {
-                throw new IllegalStateException(e);
-            }
-            h.assertTrue(seen[0], "ours did not give way while the server waited");
+            h.assertTrue(way.steps() > before, "no step of ours was held back while the server waited");
             h.assertFalse(GiveWay.waiting(level), "the wait is over");
         });
         h.runAfterDelay(3, () -> h.succeedWhen(() -> {

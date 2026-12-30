@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.LongPredicate;
 
 /**
@@ -25,39 +26,43 @@ import java.util.function.LongPredicate;
  * overworld. The same holds inside one world: {@code ServerChunkCache.getChunk} asks at level 33, behind every area of ours (27-32).
  * <p>
  * A step holds no other task's work: a chunk's task makes by itself whatever its neighbours still lack, and what another task has begun finishes without
- * that task. So a task may wait between two steps, as it does in vanilla's own queue. Where we hold no area, nothing changes.
- *
- * @param <T> what is held back: a chunk's generation task (tests: anything)
+ * that task. So a task may wait between two steps, as it does in vanilla's own queue. What is in the pool already goes on. Where we hold no area, nothing changes.
  */
-public final class GiveWay<T> {
-    /** The chunk map of a world, which holds its tasks here ({@code mixin/level/ChunkMapGiveWayMixin}). */
+public final class GiveWay {
+    /** The chunk map of a world, which holds this ({@code mixin/level/ChunkMapGiveWayMixin}). */
     public interface Holder {
-        GiveWay<?> incoming$giveWay();
+        GiveWay incoming$giveWay();
     }
 
-    private record Held<T>(long chunk, T task) {}
+    private record Held(long chunk, CompletableFuture<Void> over) {}
 
-    private final java.util.function.Consumer<T> run;
-    private final Queue<Held<T>> held = new ArrayDeque<>();
+    private final Queue<Held> held = new ArrayDeque<>();
     /** Chunks waited for now, innermost last: a wait runs the world's own tasks, and one of them may wait in its turn. {@link ChunkPos#INVALID_CHUNK_POS}: of another world. */
     private final LongList awaited = new LongArrayList();
     /** Whether anybody waits, for those who only ask. */
     private volatile boolean waiting;
+    /** Steps held back since the world's start: for tests. */
+    private int steps;
 
-    /** @param run starts a task again, from any thread */
-    public GiveWay(java.util.function.Consumer<T> run) {
-        this.run = run;
-    }
-
-    /** A task is about to go on (any thread): true if it stays here until the wait is over. */
-    public synchronized boolean holds(long chunk, T task) {
-        if (awaited.isEmpty() || awaited.contains(chunk)) return false;
-        held.add(new Held<>(chunk, task));
-        return true;
+    /** The next step of a chunk is about to begin (any thread): what it must wait for first, null if it may go on. */
+    public @Nullable CompletableFuture<Void> hold(long chunk) {
+        if (!waiting) return null;
+        synchronized (this) {
+            if (awaited.isEmpty() || awaited.contains(chunk)) return null;
+            CompletableFuture<Void> over = new CompletableFuture<>();
+            held.add(new Held(chunk, over));
+            steps++;
+            return over;
+        }
     }
 
     public boolean waiting() {
         return waiting;
+    }
+
+    /** Steps held back since the world's start: for tests. */
+    public synchronized int steps() {
+        return steps;
     }
 
     void begin(long chunk) {
@@ -78,18 +83,18 @@ public final class GiveWay<T> {
     }
 
     private void release(LongPredicate which) {
-        List<T> go = new ArrayList<>();
+        List<CompletableFuture<Void>> go = new ArrayList<>();
         synchronized (this) {
-            held.removeIf(h -> which.test(h.chunk) && go.add(h.task));
+            held.removeIf(h -> which.test(h.chunk) && go.add(h.over));
         }
-        go.forEach(run);
+        go.forEach(f -> f.complete(null));
     }
 
     /** The server's thread waits for {@code chunk} of {@code level} inside {@code wait}. */
     public static void around(ServerLevel level, long chunk, Runnable wait) {
-        List<GiveWay<?>> ours = new ArrayList<>();
+        List<GiveWay> ours = new ArrayList<>();
         for (ServerLevel l : level.getServer().getAllLevels()) {
-            GiveWay<?> g = busy(l);
+            GiveWay g = busy(l);
             if (g == null) continue;
             g.begin(l == level ? chunk : ChunkPos.INVALID_CHUNK_POS);
             ours.add(g);
@@ -102,18 +107,18 @@ public final class GiveWay<T> {
     }
 
     /** Of a world where we hold areas. */
-    private static @Nullable GiveWay<?> busy(ServerLevel level) {
+    private static @Nullable GiveWay busy(ServerLevel level) {
         if (!level.hasData(ModAttachments.STRIKE_WORLD) || StrikeWorld.get(level).areas().size() == 0) return null;
         return of(level);
     }
 
-    private static @Nullable GiveWay<?> of(ServerLevel level) {
+    public static @Nullable GiveWay of(ServerLevel level) {
         return (Object) level.getChunkSource().chunkMap instanceof Holder h ? h.incoming$giveWay() : null;
     }
 
     /** Whether the server's thread waits for a chunk now, with something of ours in {@code level} to hold back (any thread). */
     public static boolean waiting(ServerLevel level) {
-        GiveWay<?> g = of(level);
+        GiveWay g = of(level);
         return g != null && g.waiting;
     }
 }
