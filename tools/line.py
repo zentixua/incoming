@@ -157,6 +157,7 @@ if __name__ == "__main__":
     ap.add_argument("--flight", action="store_true", help="a missile's flight before the burst (the numbers begin at the launch); else the burst comes at once")
     ap.add_argument("--diag", action="store_true", help="the windows of the far and the whole chunks, line by line, in the server's log (LODDIAG)")
     ap.add_argument("--lss", action="store_true", help="LOD Server Support on both sides: the clients' logs then compare the targeting map with the far picture")
+    ap.add_argument("--plain", action="store_true", help="the last player has no Voxy: with --lss its log says how many houses of the city still stand on its targeting map")
     ap.add_argument("--near", type=int, default=500)
     ap.add_argument("--far", type=int, default=3500)
     ap.add_argument("--city", type=int, default=48, help="chunks from the burst to the city's edge")
@@ -173,7 +174,7 @@ if __name__ == "__main__":
     soak.RUN = LINE / a.label
     soak.SERVER = soak.RUN / "server"
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    os.environ["JAVA_TOOL_OPTIONS"] = os.environ.get("JAVA_TOOL_OPTIONS", "") + " -Dincoming.line=true" + (" -Dincoming.lodDiag=true" if a.diag else "")
+    os.environ["JAVA_TOOL_OPTIONS"] = os.environ.get("JAVA_TOOL_OPTIONS", "") + " -Dincoming.line=true" + (" -Dincoming.lodDiag=true" if a.diag else "") + (f" -Dincoming.line.plain={soak.NAMES[len(a.takes[0][1]) - 1]}" if a.plain else "")
     try:
         Line(a).go()
     finally:
