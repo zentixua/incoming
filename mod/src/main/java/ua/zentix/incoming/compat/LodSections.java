@@ -16,12 +16,17 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.world.ChunkShot;
+import ua.zentix.incoming.util.Terrain;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntPredicate;
 
 /**
  * Chunk sections with light, as bytes, for a player's Voxy LODs ({@link VoxyLods} → {@code S2C.VoxyChunk} →
@@ -34,11 +39,10 @@ import java.util.List;
  * Format: lowest section index, section count; each section has a flags byte ({@link #BLOCKS}, {@link #BLOCK_LIGHT},
  * {@link #SKY_LIGHT}, {@link #FULL_SKY}) and the data those flags specify, in order.
  * <p>
- * A copy made from disk ({@link DiskCopy}) starts at the lowest section the strike can have changed ({@link #from}):
- * Voxy keeps the sections below, which hold the disk state it already has (from its own view or LOD Server Support).
- * Underground sections the wave never reached are most of a ruin chunk's bytes (60 % of 575 MB of {@code voxy_chunk}
- * in a 148 s Flashback recording of a 300 kt strike, 77 % once deflated: Zearth rig, 28.11.2026), and a recording keeps
- * every byte of them though a replay never uses them ({@code replay.md}).
+ * A copy made from disk ({@link DiskCopy}) starts at the lowest section the strike can have changed ({@link #from}), a
+ * loaded chunk at the lowest one a far eye can look into ({@link #seen}): Voxy keeps what it has below. Underground
+ * sections are most of a chunk's bytes, and a Flashback recording keeps every byte though a replay never uses them
+ * ({@code replay.md}).
  */
 public final class LodSections {
     /** The section contains more than air: its blocks and biomes follow. */
@@ -95,7 +99,7 @@ public final class LodSections {
      *
      * @param sky whether section {@code i} has sky light in the copy
      */
-    static int from(long[] disk, long[] now, java.util.function.IntPredicate sky) {
+    static int from(long[] disk, long[] now, IntPredicate sky) {
         int lowest = -1;
         for (int i = 0; i < now.length; i++) {
             if (now[i] != disk[i]) {
@@ -109,19 +113,49 @@ public final class LodSections {
         return from;
     }
 
+    private static final byte[] DARK = new byte[DataLayer.SIZE];
+
+    /**
+     * Lowest section index of a loaded chunk that a far eye can look into, and one more: the floor of an open section may be the top of the next. Open is what the sky lights and what
+     * lies over the ground of each column (deep water is dark at its bed), in the chunk and in its four neighbours, from which its sides are seen. What is sealed below has no lit face,
+     * whatever a strike has done there; once it is opened the sky finds it, and it is sent. Without a sky, or with a neighbour out of memory: 0, all of it.
+     */
+    private static int seen(ServerLevel level, ChunkAccess chunk) {
+        if (!level.dimensionType().hasSkyLight()) return 0;
+        ChunkPos at = chunk.getPos();
+        ChunkAccess[] round = {chunk, Terrain.inMemory(level, ChunkPos.asLong(at.x - 1, at.z)), Terrain.inMemory(level, ChunkPos.asLong(at.x + 1, at.z)),
+                Terrain.inMemory(level, ChunkPos.asLong(at.x, at.z - 1)), Terrain.inMemory(level, ChunkPos.asLong(at.x, at.z + 1))};
+        int lowest = chunk.getSectionsCount();
+        for (ChunkAccess c : round) {
+            if (c == null) return 0;
+            for (int i = 0; i < 256; i++) lowest = Math.min(lowest, chunk.getSectionIndex(Math.max(chunk.getMinBuildHeight(), c.getHeight(Heightmap.Types.OCEAN_FLOOR, i & 15, i >> 4))));
+        }
+        LayerLightEventListener sky = level.getLightEngine().getLayerListener(LightLayer.SKY);
+        for (ChunkAccess c : round) {
+            for (int i = 0; i < lowest; i++) if (lit(sky.getDataLayerData(SectionPos.of(c.getPos(), chunk.getMinSection() + i)))) lowest = i;
+        }
+        return Math.max(0, lowest - 1);
+    }
+
+    /** No layer: open sky, as {@link #ofLoaded} reads it. */
+    private static boolean lit(@Nullable DataLayer sky) {
+        return sky == null || !sky.isEmpty() && (sky.isDefinitelyHomogenous() || !Arrays.equals(sky.getData(), DARK));
+    }
+
     /** Section as supplied to Voxy: height index, blocks (empty for air), block light and skylight (null — dark). */
     public record Section(int y, LevelChunkSection blocks, @Nullable DataLayer blockLight, @Nullable DataLayer skyLight) {}
 
     /**
-     * Loaded world chunk with the world's light engine lighting, as Voxy takes a client chunk; server thread
-     * (reads live sections: the bytes themselves are the snapshot).
+     * Loaded world chunk with the world's light engine lighting, as Voxy takes a client chunk, from {@link #seen} up; server
+     * thread (reads live sections: the bytes themselves are the snapshot).
      */
     public static byte[] ofLoaded(ServerLevel level, ChunkAccess chunk) {
         LevelLightEngine light = level.getLightEngine();
         boolean hasSky = level.dimensionType().hasSkyLight();
         LevelChunkSection[] sections = chunk.getSections();
-        FriendlyByteBuf out = begin(chunk.getMinSection(), sections.length);
-        for (int i = 0; i < sections.length; i++) {
+        int from = seen(level, chunk);
+        FriendlyByteBuf out = begin(chunk.getMinSection() + from, sections.length - from);
+        for (int i = from; i < sections.length; i++) {
             SectionPos pos = SectionPos.of(chunk.getPos(), chunk.getMinSection() + i);
             DataLayer block = light.getLayerListener(LightLayer.BLOCK).getDataLayerData(pos), sky = hasSky ? light.getLayerListener(LightLayer.SKY).getDataLayerData(pos) : null;
             // the light engine has no skylight layer above the terrain: skylight is 15 there (as vanilla reads it)

@@ -425,15 +425,14 @@ final class VoxyTerrain implements TerrainSource {
         return new Reader() {
             private final Map<Long, int[]> read = new HashMap<>();
 
-            @Nullable
             @Override
-            public Column column(int x, int z) {
+            public int column(int x, int z) {
                 int sx = x >> shift, sz = z >> shift;
                 int[] c = read.computeIfAbsent(key(detail, sx, sz), k -> {
                     Section s = section(e, detail, sx, sz, FRESH_NS);
                     return s == null ? new int[0] : s.columns;
                 });
-                return c.length == 0 ? null : LssColumns.column(c[index(detail, x, z)]);
+                return c.length == 0 ? 0 : c[index(detail, x, z)];
             }
 
             @Override
@@ -447,18 +446,17 @@ final class VoxyTerrain implements TerrainSource {
     }
 
     /** Most detailed summary in memory where column is known. */
-    @Nullable
     @Override
-    public Column peek(int x, int z) {
+    public int peek(int x, int z) {
         Engine e = engine;
-        if (e == null) return null;
+        if (e == null) return 0;
         for (int l = 0; l <= TerrainTiles.MAX_LEVEL; l++) {
             Section s = e.cache.at(l, x >> (5 + l), z >> (5 + l));
             if (s == null || !s.any) continue;
             int c = s.columns[index(l, x, z)];
-            if (LssColumns.present(c)) return LssColumns.column(c);
+            if (Column.present(c)) return c;
         }
-        return null;
+        return 0;
     }
 
     /**
