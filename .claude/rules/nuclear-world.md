@@ -92,6 +92,9 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
   `NuclearEvents.prune` (restored from `past`).
+- The crater is worked out and written a chunk a unit, by the ruins' own writer (`RuinPlan.of`, `put`); `onRemove` and `onPlace` are called after it, or its water would
+  not flow. Its chunks are held in 3×3 squares: a ticket each cost twice the digging. Bench `-PgametestOnly=nuke_crater_cost`: a faster dig keeps the digests of blocks,
+  heights and light.
 
 ## Applying ruins (`RuinPlan`, `ColumnScar`)
 - The mod does not listen for chunk changes: if "before" blocks differ (`sameBlocks`) `RuinPlan` rescans plan columns;

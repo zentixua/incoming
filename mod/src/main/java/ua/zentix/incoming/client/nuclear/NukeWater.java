@@ -177,7 +177,7 @@ public final class NukeWater {
         double half = l < 1 ? Math.PI : Math.acos(Mth.clamp((l * l + r * r - NukeDust.NEAR * NukeDust.NEAR) / (2 * l * r), -1, 1));
         double toward = Math.atan2(ez, ex);
         double speed = Math.min(SPRAY_SPEED, d.frontRadius(ticks + 1) - slant);
-        // spray begins behind the dark ring, at the same position as the wall head draws it (BlastWall.slot): behind the dust edge (the
+        // spray begins behind the dark ring, at the same position as the wall head has it (BlastWall.head): behind the dust edge (the
         // front itself) by the head travel during spray rise time (WaterModel.SPRAY_LAG)
         double back = WaterModel.SPRAY_LAG * 20 * d.scale();
         double lag = Math.max(0, slant - d.frontRadius(Math.max(0, ticks - back)));

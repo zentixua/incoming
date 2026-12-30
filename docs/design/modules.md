@@ -58,6 +58,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets (null: asked again on the next tick).
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot.
 - `Air`, `Wind`, `Stability`, `LocalWind`, `StandardAtmosphere`: the one air of a world, the same on both sides without a packet; `Sea.of(level)`: where heights above the sea start (a client is told).
+- `Curves.smooth`: the one smoothstep. `Pois`: beds, bells and workplaces the world has no record of, written down before one goes.
 - `CleanAir`: all smoke and dust of a server taken away at once, for every player; nothing is ended, and who joins later is not shown what went. Its command `/clearsmoke` is the library's, one however many mods ask: a library alone gives a
   server no command, each of our mods asks for it in its constructor. Who shows smoke beside the volume hears of it by `Scene.cleared`.
 - `Moment`: something a command does to all worlds of a server at once (`/clearsmoke`, `/clearfire`): when it was last done, saved and told to players.

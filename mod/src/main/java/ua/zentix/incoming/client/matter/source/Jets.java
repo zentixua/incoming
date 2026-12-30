@@ -25,6 +25,25 @@ public final class Jets {
     public record Nozzle(double age, double x, double y, double z, double jx, double jy, double jz, double thrust) {}
 
     /**
+     * What a motor's jet does to the ground during one tick, its nozzle on the way from {@code a} to {@code b}, heights over the ground; {@code lands}: share of the smoke going there that
+     * its trail has not laid in the air on the way; {@code dust}: of the dust it raises, the same ({@link LaunchJet#columnDust}). Its heat and its push stay whole; the part in the air is the trail's.
+     */
+    public static MatterSource struck(Motor motor, Nozzle a, Nozzle b, Ground ground, double lands, double dust) {
+        MatterSource s = of(motor, List.of(a, b), ground, 0, motor.exitRadius(), 3, 0, lands, dust);
+        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).toList(), null);
+    }
+
+    /**
+     * What a motor's trail is while its nozzle goes from {@code a} to {@code b}, that {@code high} m over the ground (NaN: not known); {@code share}: of all the motor gives. Far over the ground for the law of what that takes: its share is taken off already.
+     * {@code dust}: kg of {@code ground}'s among it ({@link LaunchJet#columnDust}).
+     */
+    public static MatterSource trail(Motor motor, Nozzle a, Nozzle b, double radius, double share, double high, Ground ground, double dust, long seed) {
+        Amounts lifted = ground.matter.loose ? ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE) : Amounts.heat(0);
+        MatterSource s = of(motor, List.of(a, b), ground, -1e6, radius, seed, b.jy < 0 && high > 0 ? high / -b.jy : Double.MAX_VALUE);
+        return new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC).map(e -> new Emitter(e.total().times(share).plus(lifted), e.keys(), e.dust(), .5, e.seed())).toList(), null);
+    }
+
+    /**
      * Matter of {@code motor} along {@code path}, over ground {@code ground} at height {@code floor}; {@code radius}: of the trail as its
      * matter leaves the flame, m (twice {@code TrailModel.Trail.sigma0}).
      */
@@ -38,7 +57,10 @@ public final class Jets {
     static final double RUN = 2.7, WIDE = .055;
 
     /** The same, the air's part along the run of its jet, {@code most} m of it at most. */
-    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most) {
+    public static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most) { return of(motor, path, ground, floor, radius, seed, most, 1, 1); }
+
+    /** The same, of what strikes the ground the shares {@code lands} of the smoke and {@code raised} of the dust. */
+    private static MatterSource of(Motor motor, List<Nozzle> path, Ground ground, double floor, double radius, long seed, double most, double lands, double raised) {
         List<Emitter> out = new ArrayList<>();
         double[] mass = new double[2];
         for (int i = 1; i < path.size(); i++) {
@@ -62,9 +84,9 @@ public final class Jets {
             double struck = LaunchJet.groundShare(motor, y - floor, jy);
             if (struck > 0) {
                 double l = LaunchJet.reach(y - floor, jy), r = LaunchJet.SPREAD * l + motor.exitRadius() * Math.sqrt(motor.nozzles());
-                double dust = ground.matter.loose ? LaunchJet.DUST_PER_KG * flow : 0;
+                double dust = ground.matter.loose ? LaunchJet.DUST_PER_KG * flow * raised : 0; Amounts p = products;
                 // the ground turns the jet's fall into outward flow and leaves its run along the ground
-                Amounts g = products.plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
+                Amounts g = new Amounts(p.soot() * lands, p.fine(), p.coarse(), p.mist() * lands, p.grains(), p.heat(), p.gas(), p.pushX(), p.pushY(), p.pushZ(), p.outward()).plus(ground.dust(dust * Grains.MIX_FINE, dust * Grains.MIX_COARSE))
                         .plus(Amounts.push(push * jx, 0, push * jz)).plus(Amounts.outward(push * Math.abs(jy))).times(struck);
                 out.add(Emitter.steady(g, a.age, b.age, Shape.disc(x + jx * l, floor, z + jz * l, 2 * r, Math.max(r, 0.5)), ground.dust, UNEVEN,
                         seed + i));

@@ -27,7 +27,7 @@ paths:
   early overhead); readiness scans are indivisible (an all-waiting window may exceed its
   allowance).
   GameTests `work_impact_*`.
-- `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
+- `TickTiming` tees `ProfilerFiller` for a tick, till LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
 - Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
@@ -56,7 +56,7 @@ paths:
   tickets; one repair holds its source ring at a time.
 - `mixin/level/BlockEntityTickerRemovalMixin` drops replaced tickers in one pass (vanilla removes each from an
   `ArrayList`, MC-117075; chests in ruins: 200–300 ms ticks): `removedTickersLeaveInOnePass`.
-- Log line `Mod work over 30 s`: `tools/logscan.py`, `Work budget`.
+- Log line `Mod work over 30 s`: `tools/logscan.py`.
   `StallWatch` logs stalls > 2 s with common frames.
 - Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with
   `Thread.getStackTrace` and subtract `-Xlog:safepoint`. Map Mojang line numbers with `javap -l -c`
