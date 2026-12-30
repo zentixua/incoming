@@ -122,8 +122,8 @@ public final class ClaimGameTests {
     }
 
     /**
-     * Every writer asks by itself: a handler that filters only claim questions, not the lists of the charges, still keeps
-     * the claimed chunks whole (crater, fuel, fire, fragments, glass, bomb cavity, falls, rubble, debris), while the
+     * Every writer asks by itself, the charge too (it posts no list of its own, which a claim mod could hold instead of a question): the claimed
+     * chunks stay whole (crater, fuel, fire, fragments, glass, bomb cavity, falls, rubble, debris), while the
      * unclaimed side does change. The Shahed and the missile hit two blocks inside the claim, the Grad one block outside it.
      * Nobody owns the strikes and the handler lets through what has no source, as FTB Chunks without
      * {@code protect_unknown_explosions}: every question names the projectile, long after it is gone too.
@@ -136,7 +136,6 @@ public final class ClaimGameTests {
         arena(h, edge);
         Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
         Handler handler = Handler.install(h, claimed);
-        handler.queriesOnly = true;
         handler.sourcedOnly = true;
         long[] before = Claims.counters();
         Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge - 2, 12, 14))), projectile(level, ModEntities.DRONE.get()), null,
@@ -173,6 +172,7 @@ public final class ClaimGameTests {
                     + stray.subList(0, Math.min(8, stray.size())));
             h.assertTrue(outside > 20, "only " + outside + " blocks changed beside the claim");
             h.assertTrue(Claims.counters()[2] > before[2], "no claim question was refused");
+            h.assertTrue(handler.lists == 0, handler.lists + " explosions asked by a list of their own");
         });
     }
 
@@ -390,10 +390,10 @@ public final class ClaimGameTests {
         private static boolean listening;
         final LongOpenHashSet claimed;
         boolean cancelStart;
-        /** Filter claim questions only; the lists of the charges themselves pass. */
-        boolean queriesOnly;
         /** Explosions without a source entity pass unfiltered. */
         boolean sourcedOnly;
+        /** Lists of blocks that are no question: an explosion that goes off by itself. */
+        int lists;
         int queries, queriesWithEntities, cancelled;
 
         private Handler(LongOpenHashSet claimed) {
@@ -430,8 +430,9 @@ public final class ClaimGameTests {
                 // bodies are asked about by themselves
                 if (!e.getAffectedBlocks().isEmpty() && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
             }
+            if (!query) h.lists++;
             if (h.claimed.isEmpty()) return;
-            if (h.queriesOnly && !query || h.sourcedOnly && e.getExplosion().getDirectSourceEntity() == null) return;
+            if (h.sourcedOnly && e.getExplosion().getDirectSourceEntity() == null) return;
             e.getAffectedBlocks().removeIf(p -> h.claimed.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)));
         }
     }

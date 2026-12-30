@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Claim protection for Incoming's world writes outside a real charge's own explosion list: candidate
+ * Claim protection for Incoming's world writes: candidate
  * {@code ExplosionEvent.Detonate} batches on a {@link ClaimQuery} (claim mods filter {@code Detonate}: Open Parties and
  * Claims and FTB Chunks by claimed chunk, others by position). Server thread only. A position in a chunk not in memory is
  * refused without asking: a handler reading its position must never load a chunk on the tick.
@@ -28,8 +28,8 @@ public final class Claims {
      */
     public static final int BATCH = 1024;
 
-    /** Counters for logs and tests (server thread): events posted, positions offered and refused, time in handlers. */
-    static long events, offered, refused, nanos;
+    /** For tests (server thread): events posted, positions offered and refused. */
+    private static long events, offered, refused;
 
     private Claims() {}
 
@@ -41,7 +41,6 @@ public final class Claims {
      * @return refused count (positions not offered after an early stop are not counted)
      */
     public static int offer(ServerLevel level, ClaimQuery query, long[] at, int from, int to, @Nullable LongConsumer onRefused, boolean stopAtRefusal) {
-        long t = System.nanoTime();
         int count = 0;
         // explosion listeners may read the world around the centre (Create Diesel Generators reads fluids within 2 blocks
         // of it): a query is never centred where the world around it is not in memory
@@ -98,7 +97,6 @@ public final class Claims {
             return count;
         } finally {
             list.clear();
-            nanos += System.nanoTime() - t;
         }
     }
 
@@ -133,15 +131,8 @@ public final class Claims {
         return true;
     }
 
-    /** Log fragment: events, positions offered and refused, handler time since the last call; resets the counters. */
-    public static String drain() {
-        String s = String.format(java.util.Locale.ROOT, "claim queries %d (%d positions, %d refused, %.1f ms)", events, offered, refused, nanos / 1e6);
-        events = offered = refused = nanos = 0;
-        return s;
-    }
-
-    /** Counters without resetting (tests): events, offered, refused. */
+    /** Counters since the server's start (tests): events, offered, refused. */
     public static long[] counters() {
-        return new long[] {events, offered, refused, nanos};
+        return new long[] {events, offered, refused};
     }
 }
