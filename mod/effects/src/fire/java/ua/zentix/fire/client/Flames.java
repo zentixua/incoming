@@ -16,7 +16,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -432,8 +434,13 @@ final class Flames {
         byte[] air = new byte[2 * fine * fine * fine], hot = new byte[air.length];
         for (int z = 0, at = 0; z < f.bz; z++) {
             for (int y = 0; y < f.by; y++) {
+                // the world finds chunk and section anew for every block; a row of a box lies in two or three
+                LevelChunkSection section = null;
+                boolean outside = level.isOutsideBuildHeight(f.y0 + y);
                 for (int x = 0; x < f.bx; x++, at++) {
-                    BlockState s = level.getBlockState(p.set(f.x0 + x, f.y0 + y, f.z0 + z));
+                    p.set(f.x0 + x, f.y0 + y, f.z0 + z);
+                    if (!outside && (x == 0 || (p.getX() & 15) == 0)) section = level.getChunk(p.getX() >> 4, p.getZ() >> 4).getSection(level.getSectionIndex(p.getY()));
+                    BlockState s = outside ? Blocks.VOID_AIR.defaultBlockState() : section.hasOnlyAir() ? Blocks.AIR.defaultBlockState() : section.getBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15);
                     byte burning = b.burns.get(p.asLong());
                     if (s == b.was[at] && burning == b.wasBurning[at]) continue;
                     boolean fresh = b.was[at] == null;

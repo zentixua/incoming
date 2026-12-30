@@ -348,7 +348,11 @@ public final class SmokeTubes {
      */
     static double polygonFill(FarView view, double[] q) {
         Vector3f f = view.forward(), l = view.left(), u = view.up();
-        double diag = Math.tan(Math.min(view.edge(), 1.5)), w = diag * 16 / Math.sqrt(337), h = diag * 9 / Math.sqrt(337);
+        if (view.edge() != edgeOf) {
+            edgeOf = view.edge();
+            tanEdge = Math.tan(Math.min(edgeOf, 1.5));
+        }
+        double diag = tanEdge, w = diag * 16 / DIAGONAL, h = diag * 9 / DIAGONAL;
         double[] a = CLIP_A, b = CLIP_B;
         // across, up and depth from the eye; cut by the near plane, then on the plane at distance 1
         int m = 0;
@@ -399,6 +403,10 @@ public final class SmokeTubes {
         return Math.min(1, Math.abs(area) * 0.5 / (4 * w * h));
     }
 
+    /** The view's edge last asked with and its tangent: one for all pieces of a frame. */
+    private static double edgeOf = Double.NaN, tanEdge;
+    /** Of a 16:9 frame. */
+    private static final double DIAGONAL = Math.sqrt(337);
     /** Four corners, and one more for each of the five planes that may cut the figure. */
     private static final double[] CLIP_A = new double[2 * 9], CLIP_B = new double[2 * 9];
     /** The near plane, m. */
