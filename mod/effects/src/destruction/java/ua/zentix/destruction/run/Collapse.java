@@ -455,7 +455,7 @@ public final class Collapse {
 
     private LongOpenHashSet hangs() {
         // what others built since stands or falls with what it is joined to
-        return frame.hangs(this::at, first, this::kept, this::loose, dropped.toIntArray(), why);
+        return frame.hangs(this::at, first, this::kept, this::loose, dropped, why);
     }
 
     /** Rubble, of this fall or of the one that went down with its server. */
