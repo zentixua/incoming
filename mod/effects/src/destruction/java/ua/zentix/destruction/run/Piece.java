@@ -24,8 +24,10 @@ public final class Piece {
     final Vector3f bornAt = new Vector3f(), bornSpeed = new Vector3f(), bornSpin = new Vector3f();
     final Quaternionf bornTurn = new Quaternionf();
     final Vector3f speedWas = new Vector3f(), spinWas = new Vector3f();
-    /** Number of its body in the {@link Motion}. */
-    public int body;
+    /** Of the box of whole blocks round it, in its lattice: the middle from the centre of mass, and half its sides. */
+    public final Vector3f mid = new Vector3f(), half = new Vector3f();
+    /** Number of its body in the {@link Motion}, -1 for none. */
+    public int body = -1;
     /** Real mass, for the energy of its blows. */
     float kg;
     /** Of the energy it had before the step, what the blow of the piece as a whole has told already, J/kg. */
@@ -47,6 +49,13 @@ public final class Piece {
         this.mass = mass;
         this.radius = radius;
         this.born = born;
+        Vector3f lo = new Vector3f(1e9f), hi = new Vector3f(-1e9f), c = new Vector3f();
+        for (int k = 0; k < block.length; k++) {
+            lo.min(c.set(lx[k], ly[k], lz[k]));
+            hi.max(c);
+        }
+        hi.sub(lo, half).mul(.5f).add(.5f, .5f, .5f);
+        lo.add(hi, mid).mul(.5f).sub(cx, cy, cz);
     }
 
     public int size() {
