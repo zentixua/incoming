@@ -1,11 +1,13 @@
 // Fronts that throw (Front.ahead, up). After source and waves.
 // presentation: how high the hollows of its wall stand, in parts of its ridges, and the lowest and highest of these, in parts of its crest. With the highest at 3.6 dust was born to 50 m, where the reference has 18 to 28;
 // hollows of a sixth of a crest and less lay under the rolls (hurl.csh), which swept them bare: one saw the sky from inside, and more dust only made it darker
-const float HOLLOW = .45, LOWEST = .6, HIGHEST = 1.7;
+// The recipe of an effects artist's shockwave: a ring that runs out stamps its dust to its full height at once and throws the air there ONCE; one ordinary solve does the rest.
+// LASTS: how long it is over a place, in parts of the time the wind blows there; STAMPED: how high its dust stands then, in crests
+const float LASTS = .1, STAMPED = .36;
 // By distance: how fast the air near the ground is driven ahead and up, m/s, and the crest, m. No up: it throws nothing.
 vec4 thrown(int k, float r) { return course(k, r, 1); }
 // presentation: such a front comes in tongues, later by this at a place, in parts of the time its wind blows: great ones two or three crests wide, those as wide as its crest is high and small ones on them, or from afar its edge was a circle
-float late(vec2 q, float top) { return .55 * smoothstep(.3, .75, unoise(90, vec3(q / (2.6 * top), 0))) + .14 * unoise(91, vec3(q / top, 0)) + .06 * unoise(92, vec3(q / (.3 * top), 0)); }
+float late(vec2 q, float top) { return .08 * unoise(90, vec3(q / (1.6 * top), 0)) + .03 * unoise(91, vec3(q / (.5 * top), 0)); }
 // The tongues it stands up in, 0 between them to 1: two or three crests wide and as wide as its crest is high. s: age there in parts of the time its wind blows
 float tongues(vec2 q, float top, float s) { return smoothstep(.41, .67, .7 * unoise(17, vec3(q / (2.6 * top), 0)) + .3 * unoise(18, vec3(q / (.9 * top), s * 3.))); }
 // Flutes along its way, a third to a half of its crest wide (they part as the front widens) and three times as long, 0 to 1
@@ -13,8 +15,8 @@ float flutes(vec2 q, float top) {
     float r = max(length(q), 1.), o = log2(max(r / (.4 * top), 1.)), f = smoothstep(.3, .7, fract(o)); vec2 d = q / r * exp2(floor(o)); float along = r / (1.2 * top);
     return mix(unoise(93, vec3(d, along)), unoise(93, vec3(2. * d, along)), f);
 }
-// How high it stands at a place, in parts of its crest: ridges two crests wide with hollows between, flutes on them, and long swells that lift a few and leave the rest low, or all would end at one height like a lid
+// How high a front stamps its dust at a place, in parts of its crest: lumps .7 of a crest wide on swells of three and a half, or all would end at one height like a lid
 float stands(vec2 q, float top) {
-    float n = .85 * unoise(94, vec3(q / (2.2 * top), 0)) + .15 * flutes(q, top), swell = .5 * unoise(95, vec3(q / (1.7 * top), 0)) + .5 * unoise(96, vec3(q / (5. * top), 0));
-    return mix(HOLLOW, 1., smoothstep(.28, .7, n)) * mix(LOWEST, HIGHEST, smoothstep(.3, .8, swell) * smoothstep(.3, .8, swell));
+    float n = .67 * unoise(94, vec3(q / (.72 * top), 0)) + .33 * unoise(95, vec3(q / (.35 * top), 0)), swell = unoise(96, vec3(q / (3.6 * top), 0));
+    float s = max(1. + 2.56 * (n - .5), .1) * mix(.6, 1.36, smoothstep(.25, .8, swell)); return s / (1. + max(s - 1., 0.) * .35);   // the highest lean back, or one alone stood up as a tower
 }
