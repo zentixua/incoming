@@ -10,7 +10,6 @@ A made-up town, trees with holes in their crowns, poles and plants, drawn with a
 picture is from that by the fx_nuke of <commit> (HEAD), in steps of 255, and the texture reads a pixel of each. Reads are a count, the same on every machine; milliseconds are measured in the
 game. Exit 1 when a view reads more than its limit or the picture is more than a step off."""
 import importlib.util
-import os
 import re
 import subprocess
 import sys
