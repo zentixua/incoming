@@ -62,7 +62,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   Balance (`Poise`), reach (`Reach`) and the way to the ground are asked again only when bonds or blocks went, and the first two only of what the cut changed: a new place that changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
   A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (in the tests). `Collapse.WORK` is no such change.
-  A load's working arrays (`Frame.fill`) follow from the bonds, are as large as what stands and go while all is quiet: keep nothing in them alone.
+  A load's working arrays (`Frame.fill`) follow from the bonds, are as large as what stands and go in quiet: keep nothing in them alone.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
 - What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide says only whether anything gives (`Collapse.stands`), then the wide one decides from the building as it stood:
   a near look widened later counts what it let go as how the building always was, and a glazed tower came down whole. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
