@@ -26,6 +26,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
+import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.run.Boxes;
 import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Motion;
@@ -65,7 +66,7 @@ public final class Solids implements Motion {
     private final Long2ObjectOpenHashMap<int[]> used = new Long2ObjectOpenHashMap<>();
     private final LongOpenHashSet stale = new LongOpenHashSet();
     private final Boxes boxes = new Boxes();
-    private final Full full;
+    private final Column.Full full;
     private final RVec3 p = new RVec3();
     private final Quat q = new Quat();
     private final Vec3 l = new Vec3(), a = new Vec3();
@@ -88,7 +89,7 @@ public final class Solids implements Motion {
         loaded = true;
     }
 
-    public Solids(Full full, float gravity, int most) {
+    public Solids(Column.Full full, float gravity, int most) {
         this.full = full;
         var layers = new BroadPhaseLayerInterfaceTable(2, 2);
         layers.mapObjectToBroadPhaseLayer(FIXED, FIXED);
