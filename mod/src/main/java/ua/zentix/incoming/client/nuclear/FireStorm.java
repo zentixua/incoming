@@ -725,11 +725,8 @@ public final class FireStorm {
         double inner = d.surface() ? d.fireballRadius() * 0.8 : 0;
         long seed = d.seed() ^ 0xF12E5702L;
         FastNoiseLite noise = new FastNoiseLite((int) (seed ^ seed >>> 32)), warp = new FastNoiseLite((int) (seed * 31 + 11));
-        noise.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
         noise.SetFrequency((float) (1 / DISTRICT_BLOCKS));
-        noise.SetFractalType(FastNoiseLite.FractalType.FBm);
         noise.SetFractalOctaves(3);
-        warp.SetDomainWarpType(FastNoiseLite.DomainWarpType.OpenSimplex2);
         warp.SetDomainWarpAmp((float) (DISTRICT_BLOCKS * 0.25));
         warp.SetFrequency((float) (1 / (DISTRICT_BLOCKS * 1.6)));
         Vec3 b = d.burst();
