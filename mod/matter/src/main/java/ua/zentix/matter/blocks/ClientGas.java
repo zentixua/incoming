@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -36,7 +37,7 @@ public final class ClientGas {
     private static final Consumer<ChunkEvent.Load> CHUNK = e -> {
         if (bricks == null || e.getLevel() != level) return;
         bricks.chunkArrived(e.getChunk().getPos().x, e.getChunk().getPos().z);
-        ClientGas.tops.remove(e.getChunk().getPos().toLong());
+        arrived(e.getChunk());
     };
     private static final Consumer<LevelEvent.Unload> UNLOAD = e -> {
         if (e.getLevel() == level) close();
@@ -110,6 +111,15 @@ public final class ClientGas {
     public static int top(LevelChunk chunk, int[] of, int x, int z) {
         int i = (z & 15) << 4 | x & 15;
         return of[i] != UNREAD ? of[i] : (of[i] = land.top(chunk, x, z) + 1);
+    }
+
+    /** A chunk sent again has as a rule the ground it had: only what is another there is asked anew. */
+    private static void arrived(ChunkAccess chunk) {
+        int[] of = tops.get(chunk.getPos().toLong());
+        if (of == null) return;
+        boolean[] other = chunk instanceof LevelChunk c ? land.surface(c) : null;
+        if (other == null) tops.remove(chunk.getPos().toLong());
+        else for (int i = 0; i < 256; i++) if (other[i]) of[i] = UNREAD;
     }
 
     /** The kind of ground a block is, found once for each: a wave asks for thousands of places at once, and a look at a block's tags takes long. */

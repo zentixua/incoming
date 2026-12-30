@@ -25,7 +25,7 @@ import java.util.List;
  * block, {@link #LEAF} leaves, 1…{@value #MOST} a part block by the boxes of its own shape (slab, stairs, door, fence, snow, path): a row of a small table on the
  * card, {@value #BOXES} boxes at most. Numbers are given as shapes are met; the game has far fewer boxes than states.
  */
-final class SolidShapes {
+public final class SolidShapes {
     static final int SOLID = 255, LEAF = 127, MOST = 126, BOXES = 4;
     /** Share of the beam that passes where a shape is drawn with holes its box does not have (fence, bars, ladder, chain). */
     private static final float SPARSE = .5f;
@@ -36,7 +36,7 @@ final class SolidShapes {
 
     private SolidShapes() {}
 
-    static int code(BlockState s) {
+    public static int code(BlockState s) {
         int at = KNOWN.getOrDefault(s, (byte) -2);
         // −1 is SOLID as a byte, −2 is no shape's number
         if (at != -2) return at & 255;

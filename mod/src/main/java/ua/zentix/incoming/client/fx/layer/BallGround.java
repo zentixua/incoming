@@ -122,7 +122,7 @@ final class BallGround {
         if (whole && now - gathered < GATHERS) return;
         gathered = now;
         long head = GroundChanges.head();
-        if (!GroundChanges.since(changesRead, BallGround::changed)) for (Land l : LANDS) { l.stale.set(0, l.held.length); l.done = 0; }
+        if (!GroundChanges.heightsSince(changesRead, BallGround::changed)) for (Land l : LANDS) { l.stale.set(0, l.held.length); l.done = 0; }
         changesRead = head;
         long start = System.nanoTime();
         int n = 0;

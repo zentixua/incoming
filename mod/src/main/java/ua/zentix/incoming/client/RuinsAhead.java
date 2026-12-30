@@ -7,16 +7,20 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import net.neoforged.fml.ModList;
@@ -26,10 +30,10 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.FlashMarksClient;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.compat.LodSections;
+import ua.zentix.incoming.mixin.client.SectionBiomes;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
 import ua.zentix.incoming.work.ChunkDelivery;
@@ -124,6 +128,8 @@ public final class RuinsAhead {
         private LevelChunk bareChunk;
         /** Its sections for the client's own chunk, those that lose something. */
         private @Nullable LevelChunkSection @Nullable [] own;
+        /** The blocks those were made from, by section, where pieces take something; what differs in the chunk at the blow is brought in then ({@link #apply}). */
+        private @Nullable PalettedContainer<BlockState> @Nullable [] stood;
         /** Its sections with two pictures, and those the blow changes; those the ruins change. */
         private boolean @Nullable [] split, moved, chosen;
         /** The bare picture is being made anew; something has changed in the chunk since the last was begun. */
@@ -191,7 +197,7 @@ public final class RuinsAhead {
         }
     }
 
-    private record Made(Twin twin, Bare bare, @Nullable LevelChunkSection[] own) {}
+    private record Made(Twin twin, Bare bare, @Nullable LevelChunkSection[] own, @Nullable PalettedContainer<BlockState>[] stood) {}
 
     private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
     /** Of the bare pictures: chunks whose sections are to be chosen, and sections to build. */
@@ -596,23 +602,45 @@ public final class RuinsAhead {
         if (live == null || t.gone == null || t.making || !t.stale || t.stage != STANDS || t.arrived) return;
         t.stale = false;
         t.making = true;
-        LevelChunkSection[] stands = new LevelChunkSection[t.sections.length];
-        for (int i = 0; i < stands.length; i++) if (!live.getSection(i).hasOnlyAir()) stands[i] = WaveFalls.ruined(live.getSection(i), live.getSection(i).getBiomes());
+        // a flash changes hundreds of chunks at once: here only the blocks are copied, a section counts them all as it is made
+        PalettedContainer<BlockState>[] stood = containers(t.sections.length);
+        PalettedContainerRO<Holder<Biome>>[] biomes = biomes(stood.length);
+        for (int i = 0; i < stood.length; i++) if (!live.getSection(i).hasOnlyAir()) {
+            stood[i] = WaveFalls.own(live.getSection(i).getStates());
+            biomes[i] = live.getSection(i).getBiomes();
+        }
         BitSet[] gone = t.gone;
         net.minecraft.Util.backgroundExecutor().execute(() -> {
             try {
+                LevelChunkSection[] stands = new LevelChunkSection[stood.length];
+                for (int i = 0; i < stands.length; i++) {
+                    if (stood[i] == null) continue;
+                    // the picture is written into the section
+                    stands[i] = new LevelChunkSection(gone[i] == null ? stood[i] : WaveFalls.own(stood[i]), biomes[i]);
+                    if (gone[i] == null) stood[i] = null;
+                }
                 Bare bare = Bare.of(stands, t.sections, t.chunk.getSections(), gone);
                 LevelChunkSection[] own = new LevelChunkSection[stands.length];
                 for (int i = 0; i < own.length; i++) if (bare.goes()[i] != 0) {
                     LevelChunkSection as = bare.sections()[i] == t.sections[i] ? t.chunk.getSection(i) : bare.sections()[i].blocks();
                     own[i] = WaveFalls.ruined(as, stands[i].getBiomes());
                 }
-                MADE.add(new Made(t, bare, own));
+                MADE.add(new Made(t, bare, own, stood));
             } catch (RuntimeException e) {
                 // it stays without: its ruins are shown at once
                 Incoming.LOG.warn("Ruins ahead: chunk {} has no picture between the blow and the front", t.chunk.getPos(), e);
             }
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static PalettedContainer<BlockState>[] containers(int n) {
+        return (PalettedContainer<BlockState>[]) new PalettedContainer<?>[n];
+    }
+
+    @SuppressWarnings("unchecked")
+    private static PalettedContainerRO<Holder<Biome>>[] biomes(int n) {
+        return (PalettedContainerRO<Holder<Biome>>[]) new PalettedContainerRO<?>[n];
     }
 
     private static void made(ClientLevel level, Made m) {
@@ -627,18 +655,20 @@ public final class RuinsAhead {
         }
         t.bare = m.bare;
         t.own = m.own;
+        t.stood = m.stood;
         t.bareChunk = new LevelChunk(level, t.chunk.getPos(), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, blocks, null, null);
         if (t.split == null) {
             BARE_WAITING.add(t.chunk.getPos().toLong());
             // neighbours chosen before this one came
-            again(t, t.bare.comes());
-            again(t, t.bare.goes());
+            int[] touched = t.bare.comes().clone();
+            for (int i = 0; i < touched.length; i++) touched[i] |= t.bare.goes()[i];
+            again(t, touched, true);
         } else {
             // the flash was here since: only what it touched is built again, and the older picture stays till then
             int[] touched = new int[blocks.length];
             for (int i = 0; i < blocks.length; i++) touched[i] = changed(was.getSection(i), blocks[i]) | (SectionMarks.sameBiomes(was.getSection(i).getBiomes(), blocks[i].getBiomes()) ? 0 : SectionMarks.SELF);
             sides(t);
-            again(t, touched);
+            again(t, touched, true);
         }
         make(level, t);
     }
@@ -672,15 +702,15 @@ public final class RuinsAhead {
         for (int i = 0; i < t.split.length; i++) if (t.split[i] && t.moved[i]) BARE_TODO.add(section(t, i));
     }
 
-    /** The bare pictures that {@code touched} of this chunk reaches are built again. */
-    private static void again(Twin t, int[] touched) {
+    /** The bare pictures that {@code touched} of this chunk reaches are built again; {@code other}: its bare picture is another, and with it which sections have two. */
+    private static void again(Twin t, int[] touched, boolean other) {
         ChunkPos at = t.chunk.getPos();
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             Twin n = twin(at.x + dx, at.z + dz);
             if (n == null || n.split == null || n.stage != STANDS) continue;
             boolean[] theirs = new boolean[n.sections.length];
             reach(touched, dx, dz, theirs);
-            sides(n);
+            if (other) sides(n);
             for (int i = 0; i < theirs.length; i++) if (theirs[i] && n.split[i] && n.moved[i]) BARE_TODO.add(section(n, i));
         }
     }
@@ -691,7 +721,10 @@ public final class RuinsAhead {
      */
     private static void look(ClientLevel level, long until) {
         looked = level.getGameTime();
-        for (Twin t : List.copyOf(TWINS.values())) {
+        List<Twin> all = new ArrayList<>(TWINS.values());
+        // the flash changes all of them within a few ticks: those the wave reaches first are made anew first
+        if (burst != null) all.sort(java.util.Comparator.comparingLong(t -> t.timed ? t.due : Long.MAX_VALUE));
+        for (Twin t : all) {
             if (t.arrived) {
                 // nobody has shown them
                 if (t.stage != WHOLE && looked > t.due + AT_LAST) whole(t);
@@ -703,27 +736,26 @@ public final class RuinsAhead {
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
                 t.marks = marks;
-                if (marks != null) marked(t, marks);
+                if (marks != null) marked(t);
             }
             if (t.gone == null) continue;
-            Object[] colours = new Object[t.sections.length];
-            for (int i = 0; i < colours.length; i++) colours[i] = live.getSection(i).getBiomes();
-            if (t.colours != null && !same(t.colours, colours)) t.stale = true;
-            t.colours = colours;
+            boolean first = t.colours == null;
+            if (first) t.colours = new Object[t.sections.length];
+            for (int i = 0; i < t.colours.length; i++) {
+                Object now = live.getSection(i).getBiomes();
+                if (t.colours[i] == now) continue;
+                t.colours[i] = now;
+                if (!first) t.stale = true;
+            }
             // the rest at the next look
             if (System.nanoTime() < until) make(level, t);
         }
     }
 
-    private static boolean same(Object[] a, Object[] b) {
-        for (int i = 0; i < a.length; i++) if (a[i] != b[i]) return false;
-        return true;
-    }
-
     /** Sections with new marks are built again, as are those beside a mark on the edge; what was built without them stays till then. */
-    private static void marked(Twin t, FlashMarks marks) {
-        int[] touched = touched(marks, t.chunk.getMinSection(), t.sections.length);
+    private static void marked(Twin t) {
         ChunkPos at = t.chunk.getPos();
+        int[] touched = FlashMarksClient.touched(at.toLong(), t.chunk.getMinSection(), t.sections.length);
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             Twin n = twin(at.x + dx, at.z + dz);
             if (n == null || n.chosen == null || n.stage != STANDS) continue;
@@ -731,17 +763,7 @@ public final class RuinsAhead {
             reach(touched, dx, dz, theirs);
             for (int i = 0; i < theirs.length; i++) if (theirs[i] && n.chosen[i]) TODO.add(section(n, i));
         }
-        again(t, touched);
-    }
-
-    /** The sections round a chunk's marks, as {@link SectionMarks#bit}. */
-    static int[] touched(FlashMarks marks, int lowest, int sections) {
-        int[] out = new int[sections];
-        for (FlashMarks.Layer l : marks.layers()) for (int[] all : new int[][] {l.chars(), l.shadows()}) for (int c : all) {
-            int i = (FlashChar.y(c) >> 4) - lowest;
-            if (i >= 0 && i < sections) out[i] |= Bare.round(FlashChar.lx(c), FlashChar.y(c) & 15, FlashChar.lz(c));
-        }
-        return out;
+        again(t, touched, false);
     }
 
     /** Which sections of the chunk at {@code dx, dz} from a changed one its changes touch. */
@@ -842,6 +864,12 @@ public final class RuinsAhead {
         HIDDEN.remove(at.toLong());
     }
 
+    /** The client has changed this chunk by itself: what it holds is not what the server sent. */
+    public static boolean ours(int x, int z) {
+        Twin t = twin(x, z);
+        return t != null && t.stage != STANDS || HIDDEN.containsKey(ChunkPos.asLong(x, z));
+    }
+
     /** The server told of one block, be it what stands there already. */
     public static void told(BlockPos pos, BlockState state) {
         Said said = HIDDEN.isEmpty() ? null : HIDDEN.get(ChunkPos.asLong(pos));
@@ -893,15 +921,65 @@ public final class RuinsAhead {
         }
     }
 
-    /** What pieces take leaves these sections. */
-    static void fell(LevelChunkSection[] live, LevelChunkSection[] ruin, @Nullable BitSet[] gone) {
+    /** How the chunks lost what pieces took, for the log: sections put in as they were made ahead, those of them that something had changed since and in how many blocks, and sections with nothing made ahead. */
+    static final class Blown {
+        int ahead, changed, blocks, atOnce;
+
+        void add(Blown one) {
+            ahead += one.ahead;
+            changed += one.changed;
+            blocks += one.blocks;
+            atOnce += one.atOnce;
+        }
+
+        @Override
+        public String toString() {
+            return "sections ready ahead " + ahead + ", of them changed since " + changed + " in " + blocks + " blocks, made at once " + atOnce;
+        }
+    }
+
+    static final Blown BLOWN = new Blown();
+
+    /**
+     * What pieces take leaves the client's sections, hundreds of chunks within a second: those made ahead are put in, and only what is not as it was when they were made is done now, block by block.
+     * The flash changes the ground of a whole city in the tick before, some blocks a chunk: for their sake all of a house was taken down by single blocks.
+     *
+     * @param own   made ahead, from {@code stood}; both null: not yet
+     */
+    static Blown apply(LevelChunkSection[] live, @Nullable LevelChunkSection @Nullable [] own, @Nullable PalettedContainer<BlockState> @Nullable [] stood, LevelChunkSection[] ruin, @Nullable BitSet[] gone) {
+        Blown out = new Blown();
         for (int i = 0; i < gone.length; i++) {
             if (gone[i] == null) continue;
-            LevelChunkSection now = live[i], then = ruin[i];
-            for (int c = gone[i].nextSetBit(0); c >= 0; c = gone[i].nextSetBit(c + 1)) {
-                BlockState stood = now.getBlockState(c & 15, c >> 8, c >> 4 & 15), left = Bare.after(stood, then.getBlockState(c & 15, c >> 8, c >> 4 & 15), true);
-                if (stood != left) now.setBlockState(c & 15, c >> 8, c >> 4 & 15, left, false);
+            if (own == null || own[i] == null || stood[i] == null) {
+                // nothing was to go from it, and nothing has changed
+                if (stood != null && stood[i] != null && SectionMarks.blocks(stood[i], live[i].getStates()) == 0) continue;
+                out.atOnce++;
+                fell(live[i], ruin[i], gone[i]);
+                continue;
             }
+            LevelChunkSection now = live[i], ready = own[i], then = ruin[i];
+            BitSet taken = gone[i];
+            int blocks = SectionMarks.differ(stood[i], now.getStates(), c -> {
+                BlockState stands = now.getBlockState(c & 15, c >> 8, c >> 4 & 15);
+                ready.setBlockState(c & 15, c >> 8, c >> 4 & 15, taken.get(c) ? Bare.after(stands, then.getBlockState(c & 15, c >> 8, c >> 4 & 15), true) : stands, false);
+            });
+            out.ahead++;
+            if (blocks > 0) out.changed++;
+            out.blocks += blocks;
+            live[i] = ready;
+        }
+        return out;
+    }
+
+    /** What pieces take leaves these sections. */
+    static void fell(LevelChunkSection[] live, LevelChunkSection[] ruin, @Nullable BitSet[] gone) {
+        for (int i = 0; i < gone.length; i++) if (gone[i] != null) fell(live[i], ruin[i], gone[i]);
+    }
+
+    private static void fell(LevelChunkSection now, LevelChunkSection then, BitSet gone) {
+        for (int c = gone.nextSetBit(0); c >= 0; c = gone.nextSetBit(c + 1)) {
+            BlockState stood = now.getBlockState(c & 15, c >> 8, c >> 4 & 15), left = Bare.after(stood, then.getBlockState(c & 15, c >> 8, c >> 4 & 15), true);
+            if (stood != left) now.setBlockState(c & 15, c >> 8, c >> 4 & 15, left, false);
         }
     }
 
@@ -943,11 +1021,18 @@ public final class RuinsAhead {
         if (!two) return false;
         t.stage = BARE;
         lost(t);
-        // hundreds of chunks go within a second: made ready, unless something changed since; its ruins may be here already
-        if (!t.arrived && !t.stale && !t.making && t.own != null) {
-            for (int i = 0; i < t.own.length; i++) if (t.own[i] != null) live.getSections()[i] = t.own[i];
-        } else if (!t.arrived) fell(live.getSections(), t.chunk.getSections(), t.gone);
+        // its ruins may be here already
+        if (!t.arrived) {
+            LevelChunkSection[] was = live.getSections().clone();
+            BLOWN.add(apply(live.getSections(), t.own, t.stood, t.chunk.getSections(), t.gone));
+            for (int i = 0; i < was.length; i++) {
+                LevelChunkSection now = live.getSection(i);
+                // the flash has given the ground other colours since
+                if (now != was[i] && now.getBiomes() != was[i].getBiomes()) ((SectionBiomes) now).incoming$biomes(was[i].getBiomes());
+            }
+        }
         t.own = null;
+        t.stood = null;
         for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) dirty(section(t, i));
         return true;
     }

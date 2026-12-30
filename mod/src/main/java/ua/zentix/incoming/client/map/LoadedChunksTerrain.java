@@ -5,10 +5,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.base.api.DustTop;
@@ -44,7 +46,11 @@ final class LoadedChunksTerrain implements TerrainSource {
         }
         arrived.add(e.getChunk().getPos().toLong());
         // the chunk's columns are known now, or changed (a resent chunk)
-        GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        boolean[] surface = e.getChunk() instanceof LevelChunk chunk ? SectionMarks.surface(chunk) : null;
+        boolean same = surface != null;
+        for (int i = 0; same && i < surface.length; i++) same = !surface[i];
+        if (same) GroundChanges.sameHeights(e.getChunk().getPos().x, e.getChunk().getPos().z);
+        else GroundChanges.chunk(e.getChunk().getPos().x, e.getChunk().getPos().z);
     }
 
     /** World exit: do not retain it. */

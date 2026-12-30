@@ -621,9 +621,9 @@ public final class IncomingClient {
         }
 
         @Override
-        public void nukeFlashMarks(S2C.NukeFlashMarks p) {
+        public Runnable nukeFlashMarks(S2C.NukeFlashMarks p) {
             // chunk state: always accepted, including during seeking (the layer appears when the clock reaches the flash)
-            ua.zentix.incoming.client.nuclear.FlashMarksClient.receive(p);
+            return ua.zentix.incoming.client.nuclear.FlashMarksClient.receive(p);
         }
 
         @Override

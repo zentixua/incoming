@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.matter.source.Dust;
 
 /**
@@ -17,6 +18,9 @@ import ua.zentix.matter.source.Dust;
 public interface Land {
     /** The block of a column that dust lies on; of a chunk in hand. */
     default int top(LevelChunk chunk, int x, int z) { return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15); }
+
+    /** Of a chunk that has just come again: the columns (x, then z) whose {@link #top} may be another now; null: all, or not known. Asked as its {@code ChunkEvent.Load} is told. */
+    default boolean @Nullable [] surface(LevelChunk chunk) { return null; }
 
     /** Ground (first air) where no chunk is loaded; NaN: not known. */
     default double far(int x, int z) { return Double.NaN; }
