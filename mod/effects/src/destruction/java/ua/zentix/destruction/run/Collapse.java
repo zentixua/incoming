@@ -488,8 +488,8 @@ public final class Collapse {
     public int enlist(Flying.Way way, int x, int y, int z, Stuff s) {
         Vector3f c = way.centre(x, y, z, x0, y0, z0);
         int fx = floor(c.x) + x0, fy = floor(c.y) + y0, fz = floor(c.z) + z0;
-        if (!at(fx, fy, fz).solid()) return number(fx, fy, fz, s);
-        for (int up = 0; up < 64; up++) if (!at(x, y + up, z).solid()) return number(x, y + up, z, s);
+        if (at(fx, fy, fz).form() == Stuff.Form.VOID) return number(fx, fy, fz, s);
+        for (int up = 0; up < 64; up++) if (at(x, y + up, z).form() == Stuff.Form.VOID) return number(x, y + up, z, s);
         return number(x, y + 64, z, s);
     }
 
