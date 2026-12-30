@@ -315,6 +315,18 @@ final class Waves {
     /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
     private int roomed, celled;
 
+    /** How far the first front that throws the air has run by engine time {@code now}, m, and how fast it goes there, m/s; null: none. */
+    double @org.jetbrains.annotations.Nullable [] running(double now) {
+        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law, a); return new double[]{out, (out - reach(w.law, a - .1)) / .1}; }
+        return null;
+    }
+
+    private static double reach(ua.zentix.matter.source.Front law, double age) {
+        double[] when = law.arrival(), r = law.r(); if (age <= when[0]) return 0;
+        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
+        return r[r.length - 1];
+    }
+
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
         waves.removeIf(w -> { boolean over = w.ageAt(from) > w.law.end(); if (over) { taken[w.layer] = false; w.over = true; } return over; });
