@@ -42,11 +42,13 @@ lab sunny sunny                         # the sun in the zenith is on all of a c
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
-lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead and up at once, and it stays behind
+lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, it has its height at once, runs on for a second and stays behind
 lab column column                       # a great front over ground whose air has cells of two levels: no dust comes in clean air (5 puffs of it where each cell took the height by its own width)
 lab surge crowd crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9         # a late first step has bricks for all it asks
 lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 v=620 lasts=.5 ahead=89 up=89     # calm air in streets
-lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink
+# the front has run from 700 m on before it is judged: begun 1300 m out it had bare land behind it, as no burst has, and its crest stood against that. The sides are left out: there the lab's ruled horizon is seen through the thin ends
+lab surge foot blinks=5 sides=.2 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # far dust does not blink (.2)
+lab surge ground blinks=20 sides=.2 under=.47 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=1.62     # nor its foot before a player's eye (4; 162 where its lumps were told to come from under the ground)
 lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)
