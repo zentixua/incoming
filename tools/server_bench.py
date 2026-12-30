@@ -254,6 +254,22 @@ def load(d):
     return {s: sorted(rs, key=lambda r: r["windows"][0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
 
 
+def matrix(a, least=.3):
+    """Every system in every scene, ms a tick, `during / after`; dearest first by its worst place."""
+    scenes = [s for s in SCENES if s in a]
+    cost_ = {}
+    for s in scenes:
+        for i, w in enumerate(a[s]["windows"]):
+            for k in ("systems", "waits", "between"):
+                for p in w[k]:
+                    cell = cost_.setdefault(p["system"], {}).setdefault(s, [0, 0])
+                    cell[i] += p["cost"]
+    print("\n| ms a tick, during / after | " + " | ".join(scenes) + " |\n|---|" + "---|" * len(scenes))
+    for name, of in sorted(cost_.items(), key=lambda c: -max(map(max, c[1].values()))):
+        if max(map(max, of.values())) >= least:
+            print(f"| {name} | " + " | ".join(" / ".join(f"{v:.1f}" for v in of.get(s, [0, 0])[:len(a[s]["windows"])]) for s in scenes) + " |")
+
+
 def table(dirs, details):
     all_ = [load(d) for d in dirs]
     for d, a in zip(dirs, all_):
@@ -278,6 +294,8 @@ def table(dirs, details):
                 cells.append(f"{w['avg']:.1f} / {w['p95']:.1f} / {w['worst']:.0f} | {w['over50']:.0f} | {w['allocatedMb'] / max(1, w['seconds']):.0f} | {w['longestPause']:.0f} | {back:.2f} | " + ", ".join(f"{p['system']} {p['cost']:.2f}" for p in top))
             if any(c.strip(" |") for c in cells):
                 print(f"| {s} {when} | " + " | ".join(cells) + " |")
+    for a in all_:
+        matrix(a)
 
 
 def main():
