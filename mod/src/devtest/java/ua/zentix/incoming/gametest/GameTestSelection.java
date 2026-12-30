@@ -27,11 +27,15 @@ import java.util.regex.Pattern;
 public final class GameTestSelection {
     private static final Pattern CHAIN = Pattern.compile("[>@]"), STEP_COUNT = Pattern.compile("@(\\d+)$");
 
+    /** Batches of {@code scenario.FlightScenarioTests}. */
+    private static final String ONE_PLACE = "flight_scenarios";
+
     public GameTestSelection() {
         String only = System.getProperty("incoming.gametest.only", "");
         List<String> order = new ArrayList<>();
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> select(e, only, order));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlastLog::onStart);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LawPace::onTickEnd);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> {
             if (!(e.getServer() instanceof GameTestServer)) return;
             if (!order.isEmpty()) arrange(e.getServer(), order);
@@ -101,12 +105,13 @@ public final class GameTestSelection {
      * Copies of the selected batches for {@code -PgametestRepeat=N} (a flake's rate measured in one server): copy k of
      * batch b is batch {@code b#k}, a batch of its own on its own platforms (the runner's batch order is not guaranteed).
      * Tests reaching far from their platform need their own place per copy, else copies meet each other's chunks.
+     * The recorded flights are taken once: each flies at its own place of the world, where the first copy leaves its crater ({@code runScenarioSweep} repeats them).
      */
     static List<TestFunction> repeated(List<TestFunction> tests, int times) {
         List<TestFunction> out = new ArrayList<>();
         for (int k = 1; k < times; k++) {
             for (TestFunction t : tests) {
-                out.add(copy(t, k));
+                if (!t.batchName().startsWith(ONE_PLACE)) out.add(copy(t, k));
             }
         }
         return out;

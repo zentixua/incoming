@@ -4,17 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.RandomizableContainer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.util.PoiRecords;
 
 /**
  * Shared nuclear destruction helpers: block replacement through the world (block entities, crater), detonation fire
- * counter, thermal fluence with shadows. {@link RuinPlanner} handles columns, {@link RuinPlan} applies chunks.
+ * counter. {@link RuinPlanner} handles columns, {@link RuinPlan} applies chunks.
  */
 public final class ColumnScar {
     /** No neighbor-update cascade or item drops; clients receive section-batched changes. */
@@ -81,29 +78,7 @@ public final class ColumnScar {
         }
         if (!old.is(with.getBlock())) PoiRecords.recordIfMissing(level, pos, old);
         ua.zentix.incoming.work.BlockLighting.changed(level, pos);
+        ua.zentix.base.api.Hung.changed(level, pos);
         level.setBlock(pos, with, flags);
-    }
-
-    /**
-     * Replace a block keeping what it holds: no clearing and no loot-table removal, so the old block's {@code onRemove}
-     * spills its contents as when a player breaks it; otherwise as
-     * {@link #replace}.
-     */
-    public static void replaceKeeping(ServerLevel level, BlockPos pos, BlockState old, BlockState with) {
-        if (old.hasBlockEntity()) {
-            // deferred data promoted to a live block entity, which onRemove then empties (see replace)
-            level.getBlockEntity(pos);
-            level.getChunkAt(pos).pendingBlockEntities.remove(pos);
-        }
-        if (!old.is(with.getBlock())) PoiRecords.recordIfMissing(level, pos, old);
-        ua.zentix.incoming.work.BlockLighting.changed(level, pos);
-        level.setBlock(pos, with, FLAGS);
-    }
-
-    /** Thermal fluence at a point with terrain and building shadows ({@link ThermalShadow}), cal/cm². */
-    static double lit(Level level, Detonation d, BlockPos pos) {
-        Vec3 p = Vec3.atCenterOf(pos).add(0, 0.5, 0);
-        double share = ThermalShadow.share(level, d, p);
-        return share > 0 ? share * d.fluence(p) : 0;
     }
 }

@@ -137,7 +137,7 @@ public final class MobPanic {
         return f != null && f.from != null && f.until > mob.level().getGameTime();
     }
 
-    /** Whether mob is fleeing now: flee goal active (for tests). */
+    /** Whether mob is fleeing now: flee goal active. */
     public static boolean fleeing(Mob mob) {
         for (WrappedGoal w : mob.goalSelector.getAvailableGoals()) if (w.isRunning() && w.getGoal() instanceof Flee) return true;
         return false;
@@ -206,6 +206,7 @@ public final class MobPanic {
             // enclosure from previous panic does not apply to this one
             stuck = 0;
             shut.clear();
+            headway.forget();
             balks = 0;
             balked = false;
             headway.begin(mob, now());
@@ -225,7 +226,7 @@ public final class MobPanic {
             // people crouch where they can go no further; an animal in a pen stands, its way ends there
             if (mob.getNavigation().isDone() && !(Frights.goal(mob) instanceof FrightGoal)) headway.begin(mob, now());
             else if (headway.none(mob, now())) {
-                Headway.stopped(mob, shut);
+                headway.stopped(mob, shut);
                 // one that has arrived only waits for its next way
                 if (!mob.getNavigation().isDone()) balks++;
                 halt();

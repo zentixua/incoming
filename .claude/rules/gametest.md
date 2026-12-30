@@ -53,6 +53,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - A roof hiding surroundings from launchers goes above the area's highest block (`StrikeGameTests.roofOver`), not
   relative to the shooter, and is removed afterward (it is above the next batch's clearing height); remove all test
   structures outside the platform (`afterTest`).
+- Half-made chunks round a platform are not written to the disk when they go (`mixin/ChunkMapMixin`): a test that needs one there writes it (`RegionFiles.write`).
 - Beyond the platform chunks are level 32 (blocks tick, entities do not), so falls at an area edge could hang:
   `CraterFalls` places them at once. Its areas live 10 s after an explosion and the next platform is 5 blocks away:
   area-limit checks tolerate a neighbouring open area.
@@ -76,6 +77,9 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
 - A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
+- While a charge or a fall is counted (`Lanes.LAWS`) a tick of Incoming's GameTests lasts up to the game's 50 ms (`LawPace`), so a limit in ticks is the game's time there. Work on
+  other threads (ruins, chunk loads) still needs `gameSpeed` or `BackgroundSettle`.
+- What a strike itself lit is asked with `Burning.onlyWhatWasLit` and gathered from the first tick: by the end of the strike its fire has passed on by its own law.
 - `StrikeWorld.idle()` is the whole world's: another test's explosion holds it up while the areas of `CraterFalls` close 10 s after their own. A check of what
   holds only near a fresh blast asks about its own strike and asserts `CraterFalls.covers`.
 - A check between ticks of what lies in a craft runs in a `LOWEST` `ServerTickEvent.Post`: a tick later the craft has moved.
@@ -156,7 +160,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   craters (Lancet, Grad) sum grid strikes with 2σ of random whole-block addition (`lawBlocks`); slabs over void follow
   `BreachModel` (table B-3). Fixed seeds and `blast_crater_seed`: see `warhead.md`.
 - Strike completion is `StrikeWorld.idle()`, not empty `impacts()`: the strike holds its ground until all that fell near it lies.
-- Position hashes move with the platform: threshold jitter ±15 % (`BlockResponse.jitterAt`) moves the edge −17…+22 %.
+- Position hashes move with the platform.
   `WorldNoise` patches span 12+ blocks: compare zones several patches wide (`scorchFadesOutwardInPatches`).
 - Rubble lies where the fall's physics puts it: a claim about a few pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.

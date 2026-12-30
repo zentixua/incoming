@@ -2,25 +2,26 @@
 paths:
   - "mod/effects/**"
   - "mod/sandbox/**"
+  - "mod/gradle/common.gradle"
   - "mod/gradle/library.gradle"
   - "mod/settings.gradle"
   - "mod/gradle/world_mod.gradle"
   - "mod/explosions/**"
   - "mod/fires/**"
   - "tools/clean_install.py"
-  - "tools/check_libraries.py"
+  - "mod/src/test/java/ua/zentix/incoming/BordersTest.java"
 ---
 
 # Libraries (`mod/matter`, `mod/effects`)
 
 Who does what, imports, shared types and calls: `docs/design/modules.md`. The engine: `matter.md`. Here: how they are built.
 
-- Each library is a Gradle project, its jar nested in Incoming's by `jarJar project(...)`. A nested jar of the same project gets its hash for a version, and the
+- What every project of the build has alike is in `gradle/common.gradle`. Each library is a Gradle project, its jar nested in Incoming's by `jarJar project(...)`. A nested jar of the same project gets its hash for a version, and the
   loader could not merge the copies two mods carry. The plugin writes the nested range without an upper bound: the upper bound is `libraries_range` in each mod's `mods.toml`.
 - Do not give `jarJar project(...)` a version block: ModDevGradle ends in a StackOverflowError.
 - Loader ids `zentix_matter`, `zentix_effects` (fixed: world files and recorded packets carry them); one version, `libraries_version`. The loader takes the newest copy in the game (`clean_install.py --beside` runs one mod with newer ones). Packets are registered with `Base.version()`: another library on the other side is refused at login.
 - `mod/effects/src/<part>` = package `ua.zentix.<part>`. The class path of each set in `effects/build.gradle` is the border; that only the client half (package `client` of a part) uses `scene`, `matter` and the game's client is held by
-  `tools/check_libraries.py`. A part may have its own `@Mod("zentix_effects")` class; the client half is one with `dist = Dist.CLIENT`.
+  `BordersTest`, as are the words a library may not know and the insides of the parts; what crosses today stands there by name. A part may have its own `@Mod("zentix_effects")` class; the client half is one with `dist = Dist.CLIENT`.
 - One package belongs to one jar: the game refuses to start when two mods share one. Hence `src/strikeLab` (package of the engine, uses Incoming) runs in the engine's
   group and goes into the nested engine of the scenario jar.
 - Incoming takes the libraries as class folders (`libraries` in `build.gradle`), so hot swap and the sandbox see their changes.

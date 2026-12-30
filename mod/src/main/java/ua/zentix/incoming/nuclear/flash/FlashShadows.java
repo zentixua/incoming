@@ -49,10 +49,13 @@ public final class FlashShadows {
     /** Fireball-radius fraction for the three penumbra points. */
     static final double PENUMBRA = 0.35;
 
-    private static final Direction[] DIRECTIONS = Direction.values();
+    /** Body at flash: centered bounds bottom, bounds width and height, sine and cosine of its rotation, type. */
+    record Body(double x, double y, double z, double width, double height, double sin, double cos, Shape shape) {
+        static Body of(double x, double y, double z, double width, double height, float yaw, Shape shape) {
+            double a = Math.toRadians(yaw);
+            return new Body(x, y, z, width, height, Math.sin(a), Math.cos(a), shape);
+        }
 
-    /** Body at flash: centered bounds bottom, bounds width and height, rotation (degrees), type. */
-    record Body(double x, double y, double z, double width, double height, float yaw, Shape shape) {
         Vec3 centre() {
             return new Vec3(x, y + height / 2, z);
         }
@@ -104,7 +107,7 @@ public final class FlashShadows {
             float yaw = e instanceof LivingEntity l ? l.yBodyRot : e.getYRot();
             double w = e.getBbWidth(), h = e.getBbHeight();
             Shape shape = e instanceof VehicleEntity ? Shape.BOX : h >= 1.4 && h >= 2.5 * w ? Shape.HUMAN : Shape.BLOB;
-            bodies.add(new Body(e.getX(), e.getY(), e.getZ(), w, h, yaw, shape));
+            bodies.add(Body.of(e.getX(), e.getY(), e.getZ(), w, h, yaw, shape));
         }
         return new FlashShadows(level, d, bodies);
     }
@@ -276,8 +279,7 @@ public final class FlashShadows {
     /** Whether body blocks segment from point {@code p} to fireball point {@code s}. */
     static boolean blocks(Body body, double[] p, Vec3 s) {
         // in body's local frame: origin at bounds bottom, z facing forward, x sideways
-        double yaw = Math.toRadians(body.yaw);
-        double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = Math.sin(yaw);
+        double fx = -body.sin, fz = body.cos, rx = body.cos, rz = body.sin;
         double px = p[0] - body.x, py = p[1] - body.y, pz = p[2] - body.z;
         double dx = s.x - p[0], dy = s.y - p[1], dz = s.z - p[2];
         double ox = px * rx + pz * rz, oz = px * fx + pz * fz, oy = py;
@@ -298,6 +300,8 @@ public final class FlashShadows {
 
     private static boolean human(double height, double ox, double oy, double oz, double vx, double vy, double vz) {
         double px = height / 32;
+        // most rays miss the whole figure
+        if (!box(-8 * px, 0, -4 * px, 8 * px, 32 * px, 4 * px, ox, oy, oz, vx, vy, vz)) return false;
         for (double[] b : HUMAN) {
             if (box(b[0] * px, b[1] * px, b[2] * px, b[3] * px, b[4] * px, b[5] * px, ox, oy, oz, vx, vy, vz)) return true;
         }

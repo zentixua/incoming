@@ -3,9 +3,13 @@
   "minVersion": "0.8",
   "package": "ua.zentix.incoming.mixin",
   "compatibilityLevel": "JAVA_21",
+  "plugin": "ua.zentix.incoming.compat.OtherMods",
   "mixins": [
     "level.BlockEntityTickerRemovalMixin",
     "level.AutosavePaceMixin",
+    "level.ChunkMapGiveWayMixin",
+    "level.ChunkStepMixin",
+    "level.ChunkWaitMixin",
     "net.PlayerChunkSenderMixin",
     "sable.SubLevelSplitGuardMixin"
   ],

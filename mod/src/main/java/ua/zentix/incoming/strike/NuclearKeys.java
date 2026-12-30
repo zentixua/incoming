@@ -254,7 +254,7 @@ public final class NuclearKeys {
                 return true;
             }
             orders.remove(o);
-            return launch(o, online).ok();
+            return launch(o, online);
         }
         o.launchAt = o.level.getGameTime() + MIN_WARNING;
         if (!orders.contains(o)) orders.add(o);
@@ -288,40 +288,36 @@ public final class NuclearKeys {
      * Execute order: log, launch, report to launcher player; failure refunds, success announces “launch detected”
      * to everyone.
      */
-    private static StrikeService.Result launch(Order o, Collection<? extends ServerPlayer> online) {
+    private static boolean launch(Order o, Collection<? extends ServerPlayer> online) {
         ServerPlayer owner = o.owner(online);
         Loadout l = o.loadout;
         ServerActions.Aim aim = o.aim;
         String who = o.name + (o.confirmer == null ? "" : " (second key — " + o.confirmer + ")");
         StrikeService.log(o.level, who, l.weapon(), 1, 0, aim.target(), aim.point(), o.via, o.from);
-        StrikeService.Result r;
+        boolean ok;
         String why = "nuclear launch failed";
         try {
-            if (o.icbm()) {
-                r = StrikeService.launchIcbm(o.level, aim.target(), aim.point(), l.nuke(), owner, o.ownerId, o.from, flightTicks(), o.round);
-            } else if (owner != null) {
-                r = StrikeService.launchBy(o.level, l.weapon(), aim.target(), aim.point(), owner.getYRot(), owner, true, l.nuke(), o.via, o.from, o.round);
-            } else {
-                // Carrier after warning, launching player offline: launch from afar, like salvo with offline owner.
-                r = StrikeService.launch(o.level, l.weapon(), aim.target(), aim.point(), o.lastYaw, o.ownerId, true, l.nuke(), o.via, o.from, o.round);
-            }
+            // Carrier after warning, launching player offline: launch from afar, like salvo with offline owner.
+            float yaw = owner != null ? owner.getYRot() : o.lastYaw;
+            var shot = new StrikeService.Shot(l.weapon(), aim.target(), aim.point(), yaw, o.ownerId, true, l.nuke(), o.via, o.from, o.round);
+            ok = o.icbm() ? StrikeService.launchIcbm(o.level, shot, owner, flightTicks()) : StrikeService.launch(o.level, shot, owner);
         } catch (RuntimeException e) {
             Incoming.LOG.error("Nuclear launch {} failed with an exception — {}", l.weapon().getSerializedName(), who, e);
-            r = StrikeService.Result.FAILED;
+            ok = false;
             why = "nuclear launch failed with an exception";
         }
-        int prep = r.ok() && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, launchedFrom(o)) : 0;
+        int prep = ok && o.icbm() ? ua.zentix.incoming.nuclear.NuclearStrikes.preparing(o.level, o.round, o.ownerId, o.paid != null, launchedFrom(o)) : 0;
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon());
+            if (ok) StrikeService.confirm(owner, l.weapon());
             else ServerActions.refuse(owner, Component.translatable("incoming.launch_failed"));
         }
-        if (!r.ok()) {
+        if (!ok) {
             boolean refunded = o.paid != null && Munitions.refund(owner != null ? List.of(owner) : online, o.ownerId, o.paid, why);
             end(o, StrikeRoundEvent.Outcome.FAILED, refunded);
         } else if (prep == 0) {
             detected(o, online);
         }
-        return r;
+        return ok;
     }
 
     /** Order {@code o}, already out of the list, never leaves: refund its owner and end its round. */

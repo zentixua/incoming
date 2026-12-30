@@ -28,22 +28,5 @@ vec4 ground(int k, vec2 q, out int kind) {
     }
     LOW = min(LOW, s.x); return s;
 }
-// presentation: in cells as wide as the crest of a front that throws is high its ridges and hollows are lost, and the dust ended in a line as straight as the horizon: there it lies in heaps, the highest
-// this many crests high (MatterEngine.HEAPED). No higher: the top of a heap of five, born in one wide cell, hung in the sky by itself once the cells beside it were finer
-const float HEAPED = 1.3;
-// presentation: and in narrower cells its ridges stand up to so many (MatterEngine.TALL)
-const float TALL = 2.2;
-// How much of that holds in cells so wide, 0 to 1. th: thrown()
-float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.8, 1.7, cell / th.z) : 0.; }
-// The highest it can stand in them, in crests
-float tallest(vec4 th, float cell) { return th.y > 0. ? mix(TALL, HEAPED, wide(th, cell)) : 1.; }
-// The width of the cells that hold the ground at p, for one in brick b that has it over or under itself: how high the dust stands is asked of a whole column by these alone. The cells of a column may be of two levels, and each by its own
-// width had another height: over dust 86 m high in cells of 32 m the ones of 64 m, that begin at 191 m, had the top of a heap of 246 m, a puff in clean air. Where no brick has it: the cell's own
-float footing(int b, vec3 p) {
-    int n = b; vec3 c = p / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.; if (!locate(n, c)) return CELL[br[b].org.w].x;
-    for (int l = br[n].org.w; l > 0; l--) {
-        ivec3 o = ivec3(floor(p / CELL[l] - vec3(br[n].org.xyz) * 16.)) >> 3; if (RAT[l - 1].y < 1.5) o.y = 0; o = clamp(o, 0, 1);
-        int f = br[n].child[o.x + 2 * o.y + 4 * o.z]; if (f < 0) break; n = f;
-    }
-    return CELL[br[n].org.w].x;
-}
+// How high the dust of a front that throws may stand, in crests, in cells of any width: the bank with its highest heap and the lumps on it (bank.glsl; MatterEngine.STANDS). So high there have to be bricks
+const float STANDS = 1.7;

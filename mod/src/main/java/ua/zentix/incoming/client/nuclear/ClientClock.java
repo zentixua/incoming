@@ -7,7 +7,7 @@ import ua.zentix.base.api.WorldClock;
 import java.lang.ref.WeakReference;
 
 /**
- * The client's copy of the world clocks ({@link WorldClock}): the clock with every jump ({@link #now}), the clock without
+ * The client's copy of the world clocks ({@link WorldClock}): the clock without
  * jumps ({@link #rateClock}), the world's rate and the jumps counted and not counted in this dimension. The server's values
  * arrive once a second ({@code S2C.NukeClock}, also kept in Flashback snapshots, so a replay seek restores them); between
  * those the client counts by the same rule ({@link WorldClock.Steps}) from its own time of day over its level's game ticks
@@ -22,7 +22,7 @@ import java.lang.ref.WeakReference;
 public final class ClientClock {
     /** A game-time step further than this from one tick is a resync. */
     private static final long RESYNC = 20;
-    private static double ticks, rate, counted, unseen;
+    private static double rate, counted, unseen;
     private static long lastDay, lastGame;
     /** The dimension the server told the jump counters for ({@link #counted}, {@link #unseen} are per dimension). */
     private static Object dimension;
@@ -43,12 +43,9 @@ public final class ClientClock {
             // a frozen tick manager or a paused game: nothing elapsed, the day's change counts when time runs again
             if (paused || real == 0) return;
             if (real < 0 || real - 1 > RESYNC) {
-                double c = STEPS.pace() * WorldClock.REAL_RATE;
-                ticks += c;
-                rate += c;
+                rate += STEPS.pace() * WorldClock.REAL_RATE;
             } else {
                 STEPS.step(day - lastDay, real, false);
-                ticks += STEPS.rate() + STEPS.jump();
                 rate += STEPS.rate();
             }
         } else {
@@ -66,7 +63,6 @@ public final class ClientClock {
      * none (no rise, another level, or a recording made before the counter).
      */
     static double set(S2C.NukeClock p, Object level) {
-        ticks = p.clock();
         dimension = level instanceof ClientLevel l ? l.dimension() : null;
         S2C.NukeClock.Clocks c = p.clocks();
         double was = counted;
@@ -84,11 +80,6 @@ public final class ClientClock {
         }
         countedIn = new WeakReference<>(level);
         return same && counted > was ? (counted - was) * AIR_TICKS_PER_CLOCK_TICK : 0;
-    }
-
-    /** Clock now with every jump, world-clock ticks (1000 an hour): what nobody sees change. */
-    public static double now() {
-        return ticks;
     }
 
     /** Clock now without jumps, world-clock ticks. */

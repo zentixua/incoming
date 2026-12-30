@@ -19,21 +19,6 @@ package ua.zentix.incoming.nuclear.world;
 public final class Debris {
     /** Farthest displacement (Chebyshev, blocks) resolved block by block: the exact collapse ring around a chunk. */
     static final int REACH = Collapse.C;
-    /**
-     * Swell of broken masonry, concrete and timber against the intact element, ×1.3–1.5 (est.: demolition rubble), and
-     * the share of it that goes up as dust and fines rather than lying as pieces (est.).
-     */
-    static final double BULKING = 1.4, FINES = 0.2;
-
-    /**
-     * Share of a broken or fallen block of a strike that lands as a rubble block: the real element it stands for
-     * ({@code thickness} m of material per block, data map {@code incoming:penetration}) swollen by {@link #BULKING},
-     * less {@link #FINES}, at most the whole block (strikes; the nuclear landing takes the shared material's own share, {@code Stuff.rubble}). Brick 0.28, concrete 0.22, boards 0.045; a block with no thinner
-     * element (natural stone, quartz, an unmapped block) lands whole.
-     */
-    public static double solidShare(double thickness) {
-        return Math.min(1, Math.max(0, thickness) * BULKING * (1 - FINES));
-    }
     /** Typical fragment size, m (est.: broken masonry and concrete, 10–30 cm pieces). */
     static final double FRAGMENT_M = 0.2;
     /** Fragment density, kg/m³: masonry/concrete (est. 1800–2400) and wood (est. 500–700). */
