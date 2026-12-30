@@ -206,7 +206,7 @@ class PallFieldTest {
         assertEquals(p.over(1400, 0, ticks, PallField.Water.DRY).sigma(-20, 0), p.over(1400, 0, ticks, PallField.Water.DRY).sigma(-20, -30), 1e-12);
     }
 
-    /** Vertical thickness ({@link PallField#tau}) - the integral of the attenuation along the height: above the eye and below it to the ground, and on the hill. */
+    /** Vertical thickness ({@link PallField.Over#tau}) - the integral of the attenuation along the height: above the eye and below it to the ground, and on the hill. */
     @Tag("manual")
     @Test
     void verticalDepthIsTheIntegral() {

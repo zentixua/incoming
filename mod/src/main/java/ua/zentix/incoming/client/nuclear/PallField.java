@@ -681,7 +681,7 @@ public final class PallField {
      * Ash falling to ground at a point, 0..1 ({@code NukeAsh}): from settling dust, proportional to what settles out
      * ({@link DustModel.Column#fallout}, full strength at {@link #ASH_FULL}), from 15–60 s after the wave; from fire haze
      * from the smoke parcels (sparser as they thin). No ash from spray or fog over water: material follows water where it was
-     * lofted ({@code water}, as in {@link #sigma}).
+     * lofted ({@code water}, as in {@link #over}).
      */
     public double ashRate(double dx, double dz, double ticks, Water water) {
         double[] w = new double[2];
