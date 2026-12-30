@@ -348,7 +348,8 @@ final class Waves {
     static double needs(float[] roll, float[] swift, int k, float wider, float angle, float eyeX, float eyeZ, boolean by) {
         int parts = 64; double n = 0; float out = roll[6 * k + 3], deep = out - roll[6 * k + 2], top = roll[6 * k + 5], arc = (float) (2 * Math.PI * out / parts);
         for (int i = 0; i < parts; i++) {
-            double turn = 2 * Math.PI * i / parts; float away = (float) Math.hypot(roll[6 * k] + out * Math.cos(turn) - eyeX, roll[6 * k + 1] + out * Math.sin(turn) - eyeZ), one = one(wider, wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
+            double turn = 2 * Math.PI * i / parts, at = Math.clamp((eyeX - roll[6 * k]) * Math.cos(turn) + (eyeZ - roll[6 * k + 1]) * Math.sin(turn), out - LONGER * deep, out);      // its nearest place: the front may have passed the eye while the mass is round it
+            float away = (float) Math.hypot(roll[6 * k] + at * Math.cos(turn) - eyeX, roll[6 * k + 1] + at * Math.sin(turn) - eyeZ), one = one(wider, wider, top, away, angle * away); boolean near = away < ROUND * top; if (near != by) continue;
             // the face in its cells, the mass behind it in its own; each level stands in the one above it, which has that much longer to go
             float cell = near ? one : MASS * one, tail = (near ? LONGER : 1) * deep; int l = level(one), m = level(cell); if (l < m) n += bricks(l, FACE * deep + swift[k] * GOES, arc, top);
             for (int j = m; MatterGrid.ACROSS[j] < top; j++) n += bricks(j, tail + (j - m + 1) * swift[k] * GOES, arc, top);
@@ -367,7 +368,7 @@ final class Waves {
 
     /** What is left of the share of bricks for rolls that have passed the eye long since: its own dust hides them, and the cloud over it needs them more. */
     static float passed(float[] roll, int rolling, float eyeX, float eyeZ) {
-        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .7f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 4 - 1, 0, 1)); return most;
+        float most = 0; for (int k = 0; k < 6 * rolling; k += 6) most = Math.max(most, 1 - .5f * Math.clamp((roll[k + 3] - (float) Math.hypot(eyeX - roll[k], eyeZ - roll[k + 1])) / roll[k + 5] / 4 - 1, 0, 1)); return most;
     }
 
     double @org.jetbrains.annotations.Nullable [] running(double now) {

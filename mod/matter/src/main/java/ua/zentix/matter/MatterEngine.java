@@ -471,7 +471,7 @@ public final class MatterEngine {
      */
     static final double ROLLS = .4;
     /** Above this {@link #tight} the rolls give way, down to {@link #KEPT} of all bricks: the cloud over them would pay for them with its own shape. In the game it was left in cells thirty times too wide, half as large again and blurred. */
-    private static final float PAYS = 2; private static final double KEPT = .16;
+    private static final float PAYS = 1; private static final double KEPT = .16;
     /** Share of all bricks the rolls may have while all else has cells so many times wider than the setting's. */
     static double rolling(float tight) { return Math.max(ROLLS * Math.min(PAYS / tight, 1), KEPT); }
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
