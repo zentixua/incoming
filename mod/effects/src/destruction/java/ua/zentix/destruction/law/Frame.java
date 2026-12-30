@@ -1,6 +1,7 @@
 package ua.zentix.destruction.law;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
@@ -59,6 +60,10 @@ public final class Frame {
     private static final double PARTS = .3;
     /** The other half of a span is no more than so many times as wide where the two meet as where it is held (est.): a deck on narrow piers is, a platform at the end of a plank is not. */
     private static final int FANS = 7;
+    /** And the two meet over no less than this share of how wide this half is on the whole (est.): a deck does over all of it, a platform at the end of a gangway does not. */
+    private static final double JOINS = .75;
+    /** Columns of a pier's top looked at: a wall holds more than any deck asks for. */
+    private static final int WIDEST = 256;
     /**
      * What is left of a long span at one of its holds stands out so far, shares of a reach (est.): it was made to bear from hold to hold, in concrete with its steel at the underside, and as a beam that sticks
      * out it is pulled at the top. What was built to stick out has its whole reach. {@link #STUMP}: so many blocks beside the hold stand in any case.
@@ -1931,7 +1936,7 @@ public final class Frame {
     /**
      * Whether what reaches out here does so alone: a part joined at some way from its holds in which no way from one hold meets that from another on the other side. The nearest hold does not tell: each
      * half of a span cut in its middle is as far from its own pier as before. Told of all that is further out by {@code much} of a reach than it stood alone, and of what is joined to that; null: of none.
-     * What is close to a hold does not count: a deck wider than its pier goes on past it.
+     * What is close to a hold does not count, nor what reaches out from its hold the other way: a deck wider than its pier goes on past it, and the next span is no hold for this one.
      */
     private boolean @Nullable [] lonely(double much) {
         int[] way = ways.way, q = null, root = null;
@@ -1944,6 +1949,8 @@ public final class Frame {
                 seen = new boolean[n];
             }
             if (seen[s]) continue;
+            int tip = tip(s, way, root);
+            int dx = x[tip] - x[root[tip]], dz = z[tip] - z[root[tip]];
             seen[s] = true;
             q[0] = s;
             int t = 1;
@@ -1957,6 +1964,8 @@ public final class Frame {
                     meets = meets(e, way, root);
                 }
                 if (seen[j] || way[j] < WAY / 2 || way[j] == Integer.MAX_VALUE) continue;
+                root(j, root);
+                if ((x[j] - x[root[j]]) * dx + (z[j] - z[root[j]]) * dz < 0) continue;
                 seen[j] = true;
                 q[t++] = j;
             }
@@ -1965,6 +1974,20 @@ public final class Frame {
             for (int k = 0; k < t; k++) lonely[q[k]] = true;
         }
         return lonely;
+    }
+
+    /** Outwards from a block to where no neighbour is farther from the hold, and not over to what comes from another. */
+    private int tip(int i, int[] way, int[] root) {
+        root(i, root);
+        for (int to = i; ; i = to) {
+            for (int c = first[i]; c < first[i + 1]; c++) {
+                int e = bonds[c], j = a[e] == i ? b[e] : a[e];
+                if (!on[e] || way[j] == Integer.MAX_VALUE || way[j] <= way[to]) continue;
+                root(j, root);
+                if (!meets(e, way, root)) to = j;
+            }
+            if (to == i) return i;
+        }
     }
 
     private boolean outgrows(int i, double much) {
@@ -1993,7 +2016,7 @@ public final class Frame {
 
     /**
      * The half of a span, by how a building stood, asked of all together that reaches out from a hold: it was one if most of it leads on to the other hold, and if where it meets the other
-     * half is no more than {@link #FANS} times as wide as what bears it. The deck of a bridge is. The floors of a tower with a footbridge at one of them are not, nor a platform with a plank to the
+     * half is no more than {@link #FANS} times as wide as what bears it, and about as wide as on the whole ({@link #JOINS}). The deck of a bridge is. The floors of a tower with a footbridge at one of them are not, nor a platform with a plank to the
      * next: they stood by themselves, and whoever cuts the footbridge takes nothing from them.
      */
     private boolean[] spanned() {
@@ -2005,9 +2028,11 @@ public final class Frame {
             seen[s] = true;
             q[0] = s;
             int t = 1, l = 0;
-            LongOpenHashSet meets = null, holds = null;
+            LongOpenHashSet meets = null, holds = null, columns = new LongOpenHashSet();
+            int length = 0;
             for (int k = 0; k < t; k++) {
                 int i = q[k];
+                columns.add(Ground.key(x[i], 0, z[i]));
                 for (int c = first[i]; c < first[i + 1]; c++) {
                     int e = bonds[c], j = a[e] == i ? b[e] : a[e];
                     if (!on[e]) continue;
@@ -2018,8 +2043,10 @@ public final class Frame {
                             meets = new LongOpenHashSet();
                             holds = new LongOpenHashSet();
                         }
-                        meets.add(Ground.key(x[i], 0, z[i]));
-                        holds.add(Ground.key(x[root[i]], 0, z[root[i]]));
+                        if (meets.add(Ground.key(x[i], 0, z[i]))) {
+                            length += along(i, way);
+                            rim(i, way, holds);
+                        }
                         if (!leads[i]) {
                             leads[i] = true;
                             lead[l++] = i;
@@ -2030,7 +2057,8 @@ public final class Frame {
                     }
                 }
             }
-            if (meets == null || holds.size() * FANS < meets.size()) continue;
+            // as wide as its columns over the length of a way through it
+            if (meets == null || holds.size() * FANS < meets.size() || length < JOINS * columns.size()) continue;
             leading(way, leads, lead, l);
             double all = 0, over = 0;
             for (int k = 0; k < t; k++) {
@@ -2043,6 +2071,34 @@ public final class Frame {
             if (over * 2 >= all) for (int k = 0; k < t; k++) spanned[q[k]] = true;
         }
         return spanned;
+    }
+
+    /** Adds the columns round the top of the pier a block is held by. All of them and not those its ways end at: on a pier that stands askew the shortest ways of a whole deck end at one corner. */
+    private void rim(int i, int[] way, LongOpenHashSet to) {
+        while (way[i] > 0) i = ways.from(i);
+        if (to.contains(Ground.key(x[i], 0, z[i]))) return;
+        IntArrayList q = new IntArrayList();
+        IntOpenHashSet top = new IntOpenHashSet();
+        q.add(i);
+        top.add(i);
+        for (int k = 0; k < q.size() && k < WIDEST; k++) {
+            int at = q.getInt(k), sides = 0;
+            for (int c = first[at]; c < first[at + 1]; c++) {
+                int e = bonds[c], j = a[e] == at ? b[e] : a[e];
+                if (!on[e] || kind[e] != 0 || way[j] != 0) continue;
+                sides++;
+                if (top.add(j)) q.add(j);
+            }
+            if (sides < 4) to.add(Ground.key(x[at], 0, z[at]));
+        }
+        to.add(Ground.key(x[i], 0, z[i]));
+    }
+
+    /** Steps sideways on its way until that is close to the hold, itself counted. */
+    private int along(int i, int[] way) {
+        int steps = 1;
+        for (int p = ways.from(i); p >= 0 && way[p] >= WAY / 2; i = p, p = ways.from(p)) steps += Math.max(Math.abs(x[i] - x[p]), Math.abs(z[i] - z[p]));
+        return steps;
     }
 
     /** Over which blocks the ways go that lead from a hold to one on the other side: every shortest way, not the one of them that {@link Reach} happened to find first, or the two halves of a deck were not alike. */

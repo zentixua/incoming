@@ -21,16 +21,16 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   So are cracks and bits of blocks. A new way of drawing pieces joins it (`KINDS`).
 
 ## Laws
-- No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
+- No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. `FallTest`'s buildings and `probe/destruction-law/gallery` must still hold after a change.
 - `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven.
-  What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold, a long span's stub has half (`STUB`). A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
+  What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold (`JOINS`), nor the next span past the pier's side (`lonely`), a long span's stub has half (`STUB`). A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
 - A span breaks where its hold was lost (`Frame.breaks`), not everything on the same foot: a floor without its far wall goes whole, one beside it stays.
-- Storeys over a hole share its load: posts are stiffer than floors (`UPRIGHT`), or the lowest floor takes it all and the hole climbs through the tower; side bonds have a share to spare. `UPRIGHT` and `SHEARS` go together: too much and a house stands over a pit half its size, too little and a hole in a floor fells a tower.
+- Storeys over a hole share its load: posts are stiffer than floors (`UPRIGHT`), or the hole climbs through the tower; side bonds have a share to spare. `UPRIGHT` and `SHEARS` go together: too much and a house stands over a pit half its size, too little and a hole in a floor fells a tower.
 - `Break`: a pulse that outlasts the plate's own movement (a nuclear wave, a gas explosion) takes the whole plate, a short one only
   what it is strong enough for around it. Natural ground supports whatever is built into it, however the two materials differ.
 - A fall that weakening (heat, water) began takes no chunk ticket: a fire that loaded the chunks round it would burn on into them.
-- Only what was touched falls: `Frame` takes the state before the event as the measure, so a player's building stands until it is hit. Balance too (`askew`).
-- Glass, doors and carpets bear only what nothing else bears (`Frame.IDLE`, `slight`), hold what has no other hold, or lets go when a front of them is gone (`BARED`), make no beam deeper: a house whose far windows a wave has broken is the house it was, a roof on glass walls goes with them.
+- Only what was touched falls: `Frame` measures by the state before the event, so a player's building stands until it is hit. Balance too (`askew`).
+- Glass, doors and carpets bear only what nothing else bears (`Frame.IDLE`, `slight`), hold what has no other hold, or lets go when a front of them is gone (`BARED`), make no beam deeper: a house without its far windows is the house it was, a roof on glass walls goes with them.
 - Bonds are judged only by a load that is worked out (`noBondIsJudgedByHalfALoad`): what is missing of it looks like overload. Never cut the rounds short; `Coarse` keeps them to tens.
 - A building bears one moment at a time (`Frame.waits`, `PAST`): what strikes it while a load is worked out waits its turn.
 - A look goes over whole columns first and along paved ground one block at most: with `MOST` reached, streets are left out and not the top of a tower. Where it ends the rest holds only if that stands itself (`beyond`); a second look measures the building as it stood when the fall began, with what the first did to it (`Frame.suffered`, `Collapse.began`), or towers fall of themselves. What hung in the air before is held once in every `HELD` blocks. Two falls side by side look again at rest (`Falls.tick`).
@@ -53,7 +53,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   (`aBlockBlownOutDoesNotFlyFar`). A fall from a height is not a throw: it keeps its rubble.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once: a crumb adds only what its piece has not told (`Piece.told`). Energy becomes dust in `client/Rubble` alone. Dust takes only the part that broke something (`Blow.broke`): a block that bounces on whole gives a tenth, or skipping blocks draw strips over the grass. A block torn out by an event breaks there and then: its blow has no sound of its own (`Collapse.remove`), and thrown soil gives none, the crater's dust is the blast's. One limit for all, `FINEST`.
 
-- Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. One block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger than that, for the look.
+- Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. A block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger, for the look.
 
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
