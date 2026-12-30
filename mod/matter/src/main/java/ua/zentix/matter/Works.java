@@ -50,7 +50,10 @@ final class Works {
      * Takes the works whose middle lies before {@code share} of the step, 0..1, the first pass at once; what prepares only while the frame has time, {@code slice} ns (0: no limit).
      * The passes of a step prepared late are still spread, unless {@code whole}: then each comes as soon as it may, or in frames that all have the share 1 none ever would.
      */
-    void go(double share, long slice, boolean whole, Consumer<Work> take) {
+    void go(double share, long slice, boolean whole, Consumer<Work> take) { go(share, slice, whole, take, () -> true); }
+
+    /** The same, asked between two parts of the step whether the next may come too, {@code on}. */
+    void go(double share, long slice, boolean whole, Consumer<Work> take, java.util.function.BooleanSupplier on) {
         until = slice > 0 ? clock.getAsLong() + slice : Long.MAX_VALUE; boolean one = false;
         while (!left.isEmpty()) {
             Work w = left.peek();
@@ -62,7 +65,7 @@ final class Works {
                 if (!MatterEngine.Pace.takes(at, taken, w.share, planned, !passes)) break;
                 passes = true; left.poll(); taken += w.share; take.accept(w);
             }
-            if (left.isEmpty()) { prepared = thread; thread = 0; }
+            if (left.isEmpty()) { prepared = thread; thread = 0; } else if (w.kind == Costs.AVERAGE && !on.getAsBoolean()) break;
         }
         before = share;
     }

@@ -39,4 +39,11 @@ class FirstsTest {
         Firsts f = new Firsts(); f.begin(500); f.may("march"); f.end(2); f.begin(90); f.end(1);
         assertTrue(f.words().contains("90.0 ms of the game's (march)"), f.words());
     }
+
+    /** A card without room for the grains never runs their programs: an event of a world's first seconds waited 200 frames for them. */
+    @Test
+    void whatDoesNotRunHereIsNotWaitedFor() {
+        Firsts f = new Firsts(); f.begin(16); f.without("grains");
+        assertTrue(f.met("grains")); assertTrue(f.may("a") && f.may("b"), "it takes no other's place in the frame");
+    }
 }
