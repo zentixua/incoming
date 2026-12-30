@@ -57,7 +57,7 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
   has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 - **A clean number never clears a fault that is seen or heard; a verdict holds only for what was run:** that build, view and settings.
 
-**Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
+**Work and merge.** Branch, code, draft PR (no CI yet), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
 
 **Artem** (in game ZentixUA) is the author and host. Chat in Russian, briefly. Do not control his computer or ask him to test for us. His ideas are

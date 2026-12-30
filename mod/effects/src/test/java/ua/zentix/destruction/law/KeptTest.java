@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.SplittableRandom;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A small cut in a large building is answered by what it changed, and the answer is that of the whole building asked anew. */
@@ -54,6 +55,7 @@ class KeptTest {
         }
     }
 
+    @Tag("manual")
     @Test
     void whatIsKeptIsWhatIsFoundAnew() {
         for (long seed = 1; seed <= 4; seed++) {

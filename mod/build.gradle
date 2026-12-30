@@ -467,11 +467,12 @@ simulated = ["+create", "+sable"]
 offroad = ["+simulated"]
 aeronautics = ["+simulated", "+offroad"]
 """
+def withoutOverrides = (sandbox ? [file(scenarioDir)] : []) + (beside ? [file('run/client')] : [])
 def writeFmlOverrides = { File gameDir ->
     File config = new File(gameDir, 'config/fml.toml')
     // sandbox — mod only: overriding absent FML mods shows a warning screen before the main
     // menu, and the windowless client gets stuck on it
-    if (sandbox && gameDir == project.file(scenarioDir) || beside && gameDir == project.file('run/client')) {
+    if (gameDir in withoutOverrides) {
         // (FML rewrites the file at load, our first line with it)
         if (config.isFile()) config.delete()
         return
@@ -491,6 +492,7 @@ tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.
 // directory and environment as the run task; MDG argument files are copied: two clients share one of them).
 // Gradle exits, the game does not.
 tasks.register('rigLaunch') {
+    notCompatibleWithConfigurationCache('reads another task as it runs')
     def runName = project.findProperty('rigRun')
     def out = project.findProperty('rigOut')
     if (runName) dependsOn { tasks.getByPath(runName as String).taskDependencies }
@@ -521,7 +523,7 @@ tasks.register('rigLaunch') {
         cmd += (run.args + run.argumentProviders.collectMany { it.asArguments() as List }).collect(own)
         def quote = { String v -> "'" + v.replace("'", "'\\''") + "'" }
         File gameDir = run.gameDirectory.get().asFile
-        if (run.project == project) writeFmlOverrides(gameDir) // a library runs without Create
+        if (run.path == ':' + run.name) writeFmlOverrides(gameDir) // a library runs without Create
         // a command in front of the client's java: a frame debugger (tools/renderdoc.sh wrap)
         def wrap = (runName as String).contains('Client') && System.getenv('INCOMING_JAVA_WRAP') ? System.getenv('INCOMING_JAVA_WRAP') + ' ' : ''
         File script = new File(dir, "${out}.sh")
@@ -573,7 +575,7 @@ tasks.matching { it.name == 'runScenarioRecord' }.configureEach { dependsOn 'cop
 // GameTest world — new each time, as in CI: the flight-scenario pads stand at the same coordinates, and the terrain,
 // vehicles and chunks of a previous run would change the flight against the baseline
 tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runScenarioRecord'] }.configureEach { task ->
-    doFirst { project.delete(new File(task.gameDirectory.get().asFile, 'world')) }
+    doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() }
 }
 // The game test server ends without an error when the mods did not load, or no test was chosen
 allprojects { tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runPartsTest', 'runExplosionsTest', 'runFiresTest'] }.configureEach { task ->

@@ -50,7 +50,7 @@ while true; do
   fi
   # checks not yet present: after 5 min, say what is pending (one line, not every iteration)
   if [ -z "$mine" ] && [ $quiet = 0 ] && [ $(( $(date +%s) - started )) -gt 300 ]; then
-    echo "$(date +%T) no checks for ${sha:0:8} after 5 min (mergeable=$mergeable) — still waiting"; quiet=1
+    echo "$(date +%T) no checks for ${sha:0:8} after 5 min (mergeable=$mergeable; a draft gets none until it is ready) — still waiting"; quiet=1
   fi
   sleep 30
 done
