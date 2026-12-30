@@ -1197,8 +1197,9 @@ public final class MatterEngine {
     }
 
     /** Heights between which the dust of a front {@code crest} m high ends round the eye: over the highest ground there, or on hills it would be cut off. */
-    float[] ceiling(float crest) {
-        float top = blocks.height(eyeX, eyeZ); for (int i = 0; i < 24; i++) { double a = i * Math.PI / 4, r = i < 8 ? 120 : i < 16 ? 300 : 600; top = Math.max(top, blocks.height((float) (eyeX + r * Math.cos(a)), (float) (eyeZ + r * Math.sin(a)))); }
+    float[] ceiling(float crest) { return ceiling(blocks, eyeX, eyeZ, crest); }
+    static float[] ceiling(MatterBlocks ground, float x, float z, float crest) {
+        float top = ground.height(x, z); for (int i = 0; i < 24; i++) { double a = i * Math.PI / 4, r = i < 8 ? 120 : i < 16 ? 300 : 600; top = Math.max(top, ground.height((float) (x + r * Math.cos(a)), (float) (z + r * Math.sin(a)))); }
         return new float[]{top + crest, top + 1.45f * crest};
     }
 

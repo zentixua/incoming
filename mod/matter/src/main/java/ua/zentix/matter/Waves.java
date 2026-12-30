@@ -314,8 +314,11 @@ final class Waves {
 
     /** The highest crest of the fronts that throw and whose edge is within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
     float crest(double at, float x, float z, float reach) {
-        double most = 0; for (Wave w : waves) if (w.law.throwing()) { double off = Math.hypot(x - w.x, z - w.z), age = w.ageAt(at); if (off - reach < w.law.outer() && age >= w.law.passes(Math.max(off - reach, 0)) && age <= w.law.passes(Math.min(off + reach, w.law.outer()))) most = Math.max(most, at(w.law, w.law.top(), off)); }
+        double most = 0; for (Wave w : waves) if (w.law.throwing()) most = Math.max(most, crest(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z), reach));
         return (float) most;
+    }
+    static double crest(Front law, double age, double off, double reach) {
+        return off - reach < law.outer() && age >= law.passes(Math.max(off - reach, 0)) && age <= law.passes(Math.min(off + reach, law.outer())) ? at(law, law.top(), off) : 0;
     }
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
