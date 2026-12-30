@@ -90,6 +90,8 @@ public final class Field implements Place, Fire.Told {
     private final List<Cell> news = new ArrayList<>();
     /** What was told of a block's strength and char, in tenths. */
     private final Long2ObjectLinkedOpenHashMap<int[]> said = new Long2ObjectLinkedOpenHashMap<>();
+    /** The same of cells that came with their chunk, until they are told of: what fire took from them before is no news, and a town that comes back would be looked at for all of it. */
+    private final Long2ObjectOpenHashMap<int[]> knew = new Long2ObjectOpenHashMap<>();
     private long last;
     private final Seats seats = new Seats();
     /** Commands that wait for a step to put all of it out, and those the step under way answers. */
@@ -531,6 +533,7 @@ public final class Field implements Place, Fire.Told {
     public void forgotten(Cell c) {
         long key = BlockPos.asLong(c.x, c.y, c.z);
         said.remove(key);
+        knew.remove(key);
         LevelChunk in = chunk(c.x, c.z);
         // one that goes with its chunk stays in the chunk's own list, to be saved with it
         if (in == null || !in.hasData(Burnt.TYPE) || leaving) return;
@@ -554,7 +557,10 @@ public final class Field implements Place, Fire.Told {
                     s.by() < by.length ? by[s.by()] : 0));
         for (Cell.Saved s : read.cells()) {
             Cell cell = fire.at(c.getPos().getBlockX(s.x()), s.y(), c.getPos().getBlockZ(s.z()));
-            if (cell != null) b.cells.put(BlockPos.asLong(cell.x, cell.y, cell.z), cell);
+            if (cell == null) continue;
+            long key = BlockPos.asLong(cell.x, cell.y, cell.z);
+            b.cells.put(key, cell);
+            knew.put(key, new int[]{strength(cell), charred(cell)});
         }
         fresh();
     }
@@ -677,10 +683,19 @@ public final class Field implements Place, Fire.Told {
         writer(by).wake(went);
     }
 
+    /** In tenths, as they are told. */
+    private static int strength(Cell c) {
+        return (int) Math.ceil(c.strength() * 10);
+    }
+
+    private static int charred(Cell c) {
+        return (int) (c.charred() * 10);
+    }
+
     private void tell(Cell c) {
         if (fire.at(c.x, c.y, c.z) != c || c.stuff == Stuff.POOL) return;
-        int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> new int[]{10, 0});
-        int left = (int) Math.ceil(c.strength() * 10), charred = (int) (c.charred() * 10);
+        int[] was = said.computeIfAbsent(BlockPos.asLong(c.x, c.y, c.z), k -> knew.containsKey(k) ? knew.remove(k) : new int[]{10, 0});
+        int left = strength(c), charred = charred(c);
         if (left == was[0] && charred == was[1]) return;
         Cause cause = causes.get(c.by());
         BlockPos p = new BlockPos(c.x, c.y, c.z);

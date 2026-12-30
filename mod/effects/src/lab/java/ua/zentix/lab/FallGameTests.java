@@ -396,6 +396,29 @@ public final class FallGameTests {
         }).thenExecuteAfter(120, () -> test.assertTrue(hangs.getAsInt() == 0, "dug at by hand all of it falls, but " + hangs.getAsInt() + " hang")).thenSucceed();
     }
 
+    /** A shelf that chars in a house begins no fall; one that burns through is seen to go, and that is all. A post beside it is asked about, and its slab comes down. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aBurntShelfStartsNothing(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 33), shelf = o.offset(3, 5, 1), post = o.offset(20, 0, 2);
+        Cause burnt = Cause.of(Base.id("lab_shelf"), null, null, WorldRules.ALL);
+        for (int s = 0; s < 3; s++) Heavy.house(l, o, 13, 13, s);
+        l.setBlock(shelf.below(), Blocks.BOOKSHELF.defaultBlockState(), 2);
+        l.setBlock(shelf, Blocks.BOOKSHELF.defaultBlockState(), 2);
+        for (int y = 0; y < 5; y++) l.setBlock(post.above(y), Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(post.offset(-2, 5, -2), post.offset(2, 5, 2))) l.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        int stood = count(l, o, 13, 14, 13);
+        for (float left : new float[]{.9f, .7f, .2f}) Destruction.weakened(l, shelf, left, burnt);
+        test.assertTrue(!Destruction.falls(l, shelf, 30), "a fall for a shelf that chars");
+        Destruction.weakened(l, shelf, 0, burnt);
+        l.setBlock(shelf, Blocks.AIR.defaultBlockState(), 2);
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            test.assertTrue(count(l, o, 13, 14, 13) == stood - 1, "more went than the shelf");
+            Destruction.weakened(l, post.above(2), 0, burnt);
+            l.setBlock(post.above(2), Blocks.AIR.defaultBlockState(), 2);
+        }).thenWaitUntil(() -> test.assertTrue(l.getBlockState(post.above(5)).isAir(), "the slab stands on a burnt post")).thenSucceed();
+    }
+
     /** What falls because fire or water took its support leaves items as after a strike. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void aWeakenedHouseLeavesItems(GameTestHelper test) {
