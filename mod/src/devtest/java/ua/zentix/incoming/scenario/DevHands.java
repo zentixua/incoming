@@ -47,6 +47,7 @@ import ua.zentix.scene.view.SceneDepth;
  *   <li>{@code hand <words>} — a player's hands and eyes: {@code key:<mapping>:down|up|tap}, {@code slot:1-9}, {@code look:<yaw>,<pitch>},
  *       {@code wheel:±n} (binoculars); {@code see} — the open screen's buttons and the line over the hotbar, in words;</li>
  *   <li>{@code join <address>} — a server;</li>
+ *   <li>{@code replay <words>} — a Flashback recording ({@link DevReplay}); {@code land <x> <z> <r>} — what this client has there, in words two clients can compare;</li>
  *   <li>{@code ready} — answered once the player stands in the world with every section in view built, HUD hidden;</li>
  *   <li>{@code leave}, {@code open <save>} — save and quit to the title, and a world from there (answered as {@code ready});</li>
  *   <li>{@code fps now|flash <seconds> <warm s> <command>} — the command, then frames by second ({@link DevTake});</li>
@@ -403,6 +404,17 @@ public final class DevHands {
                 });
                 skips.add(new Object[] {id, tick + 15, String.format(Locale.ROOT, "ok burst %.0f %.0f %.0f wind %.3f rad %.1f m/s",
                         d.burst().x, d.burst().y, d.burst().z, d.windDir(), d.windSpeed())});
+            }
+            case "replay" -> {
+                try {
+                    done(id, "ok " + DevReplay.run(mc, arg.split(" +")));
+                } catch (ReflectiveOperationException | IOException ex) {
+                    done(id, "error " + ex);
+                }
+            }
+            case "land" -> {
+                String[] a = arg.split(" +");
+                done(id, "ok " + DevReplay.land(mc.level, Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])));
             }
             case "describe" -> {
                 // what a client scenario's shot logs before its grab (ClientScenario.shot): the same calls at the same point
