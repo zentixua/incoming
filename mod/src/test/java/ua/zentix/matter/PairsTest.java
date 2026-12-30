@@ -209,7 +209,7 @@ class PairsTest {
     private static double[] clock(double frame, int prepares, double card, double seconds) {
         long[] clock = {0}; Works works = new Works(() -> clock[0]); double end = 0, start = 0, behind = 0, taken = .05; int frames = (int) (seconds / frame);
         for (int k = 1; k <= frames; k++) {
-            double now = k * frame; long opened = clock[0]; boolean slips = Matter.slips(now - start - end, frame);
+            double now = k * frame; long opened = clock[0]; if (Matter.letGo(now - start - end, frame, Math.min(frame, .25), card, false)) start = Matter.lets(start, now - end, taken);
             behind = Math.max(now - start - end - frame, 0); double late = behind;
             java.util.function.LongSupplier left = () -> Matter.slice(frame, late) - (clock[0] - opened); Runnable through = () -> works.go(1, Math.max(left.getAsLong(), 1_000_000), true, w -> w.run().run());
             boolean made = works.busy(); if (made) through.run();
@@ -217,7 +217,7 @@ class PairsTest {
                 if (i > 0) { through.run(); if (works.busy()) break; made = true; }
                 if (!Pairs.begins(now, start + end, 0) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
                 for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); works.begun(LIGHT);
-                end += taken = slips ? Matter.covers(now - start, end, frame) : Matter.longer(now + .05 - start - end, 5);
+                end += taken = Matter.longer(now + .05 - start - end, 5);
             }
             through.run(); clock[0] += 1_000_000;
         }
@@ -236,15 +236,16 @@ class PairsTest {
         }
     }
 
-    /** Two long frames close together while something young bursts on a slow card: what is made up for never puts the air ahead of time by more than a step. */
+    /** Two long frames close together while something young bursts on a slow card: what is let go never sets the clock back, or the air runs faster than time. */
     @Test
     void theAirNeverRunsFasterThanTime() {
         for (double frame : new double[]{1 / 15., .1}) for (int g = 20; g <= 60; g += 3) for (int h = 20; h <= 60; h += 3) for (int gap = 1; gap < 5; gap++) {
             double now = 0, start = 0, end = 0, taken = .05, pace = frame, from = 0, was = 0;
             for (int k = 0; k < 90; k++) {
                 double f = k == 30 ? g / 100. : k == 30 + gap ? h / 100. : frame; now += f;
+                if (Matter.letGo(now - start - end, f, pace, 40, true)) start = Matter.lets(start, now - end, taken);
                 pace += (Math.min(f, .25) - pace) * .1; double behind = Math.max(now - start - end - f, 0);
-                if (Pairs.begins(now, start + end, 0)) end += taken = Matter.slips(now - start - end, f) ? Matter.covers(now - start, end, f) : behind > .2 ? Matter.longer(now + .05 - start - end, 5) : Pairs.begins(now, start + end + .05, 0) ? .1 : .05;
+                if (Pairs.begins(now, start + end, 0)) end += taken = behind > .2 ? Matter.longer(now + .05 - start - end, 5) : Pairs.begins(now, start + end + .05, 0) ? .1 : .05;
                 if (k == 30 + gap) { from = end; was = now; }
             }
             assertTrue(end - from < now - was + 1, frame + " s a frame, two of " + g + " and " + h + " hundredths: " + (end - from) + " s of air in " + (now - was));
