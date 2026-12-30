@@ -251,6 +251,10 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #ifndef ENDS_
 #define ENDS_ 5.
 #endif
+// presentation: how much a lump of the drawn face is told by the face's own darkness: a hollow is darker, a back less dark, softly, for with hard ends the face was two flat tones. Told by the skylight alone (TONED) the colour evened it out, and one did not see the face turn
+#ifndef LUMPED
+#define LUMPED 2.4
+#endif
 #ifndef TONED
 #define TONED .9
 #endif
@@ -503,7 +507,7 @@ void main() {
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
-                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); face_ = max(1. - 5.4 * back_, 0.) * roll_.y; 
+                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); face_ = max(1. - 5.4 * back_, 0.) * roll_.y; if (face_ > 0.) face_ *= 1. - LUMPED * (roll_.z - .2) * inversesqrt(1.6 + roll_.z * roll_.z);
                         // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
                         { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = roll_.y * (mix(FACES, mix(MURKY, mix(2.3, .7, smoothstep(1., 2.6, t_)), smoothstep(120., 260., s)), back_) + RIMS * exp(-RIMT * self_) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_))); }
                         li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);

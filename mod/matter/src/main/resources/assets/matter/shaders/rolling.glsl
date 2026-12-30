@@ -64,7 +64,7 @@ vec3 rolling(vec3 x) {
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     // the noise is a tile: read along its side it showed one figure again and again along the front. Turned askew to it, and a second, wider reading turned the other way
     vec3 one_ = mat3(.79, .36, -.49, -.21, .92, .33, .57, -.16, .81) * named, two_ = mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * named;
-    float n = dot((textureLod(NOISE, one_ / (88. * k) + .137, 0.) - .64) * 4.6, vec4(.5, .45, .3, .18)) + .75 * (textureLod(NOISE, two_ / (230. * k) + .41, 0.).x - .64) * 4.6; READ(2); n *= .75 + .3 * wide_.z;
+    float n = dot((textureLod(NOISE, one_ / (88. * k) + .137, 0.) - .64) * 4.6, vec4(.2, .5, .6, .45)) + .3 * (textureLod(NOISE, two_ / (230. * k) + .41, 0.).x - .64) * 4.6; READ(2); n *= .75 + .3 * wide_.z;
     return vec3(clamp((high * faced(s / (k * .5)) + piped(s / (k * PEAK)) + stays * (5.5 * wide_.z + 3. * wide_.x) * (1. + smoothstep(3., 12., s / (k * PEAK))) + (n > 0. ? n : mix(.35, 1., stays) * n) * (1.7 + .6 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
 }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
