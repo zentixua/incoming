@@ -101,11 +101,17 @@ public final class Charges {
         if (Blasts.ALL.lit(level) == LOOKS && ours(level, tnt)) join(level);
     }
 
-    /** Before they push each other apart. Some of them may be due only in the next tick: those that have had their turn in this one look the same. */
+    /** Lit TNT that knows whether it has had its turn in this tick: with a fuse of one it is due now if not, else in the next. */
+    public interface Turn {
+        boolean zentix$had(long tick);
+    }
+
+    /** Before they push each other apart. */
     private static void join(ServerLevel level) {
         List<PrimedTnt> due = new ArrayList<>();
-        for (PrimedTnt t : level.getEntities(EntityType.TNT, t -> t.isAlive() && t.getClass() == PrimedTnt.class && t.getFuse() <= 1)) due.add(t);
-        if (due.size() <= EACH) return;
+        for (PrimedTnt t : level.getEntities(EntityType.TNT, t -> t.isAlive() && t.getClass() == PrimedTnt.class && t.getFuse() <= 1
+                && t instanceof Turn turn && !turn.zentix$had(level.getGameTime()) && level.isPositionEntityTicking(t.blockPosition()))) due.add(t);
+        if (LOOKS + due.size() <= EACH) return;
         int side = side(due.size(), EACH);
         Map<Place, PrimedTnt> first = new HashMap<>();
         for (PrimedTnt t : due) {

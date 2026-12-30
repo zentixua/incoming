@@ -25,7 +25,7 @@ A charge of any origin, known only by kilograms and place: its wave, gases, harm
   what 506 TNT in one tick cost is printed by `manyTntInOneTick`.
 - Blocks that answer an explosion themselves (`Reaction`) get it from the game: TNT lights, another mod's charge goes off. TNT that touches the charge joins it, lit TNT never does.
 - More than 512 TNT lit by one blast, or due in one tick, are fewer entities that count for several (`Charges`, kept in the entity's data): exactly what so many in one place are, kilograms and push alike (`aCountedChargeIsAsManyInOnePlace`). By number, never by the server's
-  speed; only where lit TNT goes off by our laws, else the many would have the strength of one. Up to 512 each is its own, for cannons. What moving thousands of lit TNT costs until they go off is the game's.
+  speed; only where lit TNT goes off by our laws, else the many would have the strength of one. Up to 512 each is its own, for cannons, and volleys of neighbouring ticks are counted apart (`volleysOfNeighbouringTicksStayApart`). What moving thousands of lit TNT costs until they go off is the game's.
 - `Going.until` holds what a front has taken and the world still shows: a second blast must not find that wall. It empties by itself; a law that reads the world goes through `World` or `BlockWindow.without`.
 - Bodies and blocks are taken from the event last (LOWEST), after claim mods. Whatever our laws add beyond the event's own lists (blocks, bodies, fire) is asked through `BlockWriter.filter` and `spare`: claims by chunk.
 - A charge up to power 5 is counted in the tick, a stronger one and a heap on a background thread over a shot. `Blasts`' queue is a lane of the base's common tick budget (`WorkBudget`), before the falls.

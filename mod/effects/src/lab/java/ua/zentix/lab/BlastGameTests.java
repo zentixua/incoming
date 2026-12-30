@@ -376,6 +376,21 @@ public final class BlastGameTests {
         after.thenSucceed();
     }
 
+    /** Two volleys of a few hundred in ticks one after another are not one of many: each TNT goes off by itself, in its own tick. */
+    @GameTest(template = "pad", batch = "mass_volleys", timeoutTicks = 600)
+    public static void volleysOfNeighbouringTicksStayApart(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = floor(test, 86, 20, Blocks.OBSIDIAN);
+        int[] cast = new int[1];
+        when(test, o, () -> {
+            on = true;
+            cast[0] = Rays.cast;
+            // the later ones have their turn first
+            for (int k = 1; k >= 0; k--) for (int i = 0; i < 300; i++) tnt(level, o.getX() + i % 10 + .5, o.getY() + i / 100, o.getZ() + i / 10 % 10 + .5, 2 + k);
+        });
+        test.runAfterDelay(100, () -> test.startSequence().thenWaitUntil(() -> test.assertTrue(cast[0] > 0 && Rays.cast - cast[0] >= 600, "explosions: " + (Rays.cast - cast[0]))).thenSucceed());
+    }
+
     /** TNT that counts for five is to others what five in one place are: the same push to the last digits, the same heat, and so kilograms. */
     @GameTest(template = "pad", batch = "mass_counted", timeoutTicks = 200)
     public static void aCountedChargeIsAsManyInOnePlace(GameTestHelper test) {
