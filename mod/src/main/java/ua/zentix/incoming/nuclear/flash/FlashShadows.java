@@ -49,8 +49,6 @@ public final class FlashShadows {
     /** Fireball-radius fraction for the three penumbra points. */
     static final double PENUMBRA = 0.35;
 
-    private static final Direction[] DIRECTIONS = Direction.values();
-
     /** Body at flash: centered bounds bottom, bounds width and height, sine and cosine of its rotation, type. */
     record Body(double x, double y, double z, double width, double height, double sin, double cos, Shape shape) {
         static Body of(double x, double y, double z, double width, double height, float yaw, Shape shape) {
