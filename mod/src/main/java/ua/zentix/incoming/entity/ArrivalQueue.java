@@ -273,6 +273,7 @@ public final class ArrivalQueue {
         if (predicted != null && arrived > 0 && Double.isNaN(carried) && !Double.isNaN(clock.shown)) {
             Sample is = at(clock.shown, received - 1);
             wrong = new Vec3(predicted.x() - is.x(), predicted.y() - is.y(), predicted.z() - is.z());
+            if (wrong.lengthSqr() > JUMP * JUMP) wrong = Vec3.ZERO;
         }
         Sample s = played();
         boolean own = Double.isNaN(carried) && !Double.isNaN(clock.shown);
@@ -288,6 +289,9 @@ public final class ArrivalQueue {
         int came = arrived;
         arrived = 0;
         if (came > 0 && clock.lost()) restart();
+        // one that stood is sent seldom: its quiet ticks tell nothing of the server's rate once it moves
+        else if (came > 0 && still && before != null && distance(before, last) > 0) clock.restart();
+        if (came > 0) still = false;
         if (came == 0) still = before == null || (before.x() == last.x() && before.y() == last.y() && before.z() == last.z());
         clock.count(came, newest, came > 0);
         if (Double.isNaN(clock.shown)) {

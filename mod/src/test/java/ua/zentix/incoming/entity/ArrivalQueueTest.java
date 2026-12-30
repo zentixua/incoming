@@ -144,6 +144,23 @@ class ArrivalQueueTest {
         assertEquals(2 * (89 - 40 - 2), z, 2.5);
     }
 
+    /** A round that stood on its launcher, sent once in 60 ticks, is no slow server when it leaves, whenever that is. */
+    @Test
+    void aRoundThatStoodIsNoSlowServer() {
+        for (int leaves = 121; leaves < 180; leaves += 3) {
+            ArrivalQueue q = new ArrivalQueue();
+            double x = 0;
+            int sent = 0;
+            for (int t = 0; t < leaves + 60; t++) {
+                if (t >= leaves) q.add(at(2 * ++sent));
+                else if (t % 60 == 0) q.add(at(0));
+                ArrivalQueue.Sample s = q.next(x, 64, 0, 0, 0);
+                x = s.x();
+                if (t > leaves + 10) assertEquals(2 * sent, x, 2 * 5, "left at " + leaves + ", " + (t - leaves) + " ticks after");
+            }
+        }
+    }
+
     @Test
     void longStallStandsAfterPrediction() {
         // the server's positions stop for good: the projectile flies on for at most MAX_PREDICT ticks, then stands
