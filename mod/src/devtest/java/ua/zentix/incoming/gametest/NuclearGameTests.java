@@ -1728,11 +1728,11 @@ public final class NuclearGameTests {
     }
 
     /**
-     * A ground burst digs a crater one column per work unit; ruins a player sees still fall with the front, no later than
+     * A ground burst digs a crater one chunk per work unit; ruins a player sees still fall with the front, no later than
      * 2 ticks after it reaches their chunk, while the crater digs ({@code ScarQueue.workSeen} runs before it). Before,
      * the crater took the whole lane first and chunks loaded at detonation were not even enqueued: 250 kt over Zearth
      * (07.11, r4), every chunk in view of a bot 460 m out got its ruins 105–116 ticks after the wave. Counting clock:
-     * each unit 1 ms, so the crater (256 columns or more) holds the lane for dozens of ticks on any machine.
+     * a unit is a quarter of the lane's tick, so the crater's few chunks hold the lane past the wave on any machine.
      */
     @GameTest(template = "range", timeoutTicks = 900, batch = "nuke_prep_crater", skyAccess = true, manualOnly = true)
     public static void seenRuinsKeepUpWithCrater(GameTestHelper h) {
@@ -1743,7 +1743,7 @@ public final class NuclearGameTests {
         double scale = IncomingConfig.SERVER.nukeEffectsScale.get();
         IncomingConfig.SERVER.nukeEffectsScale.set(0.02);
         NuclearWorld w = NuclearWorld.get(level);
-        WorkClock clock = WorkClock.counting(1_000_000L);
+        WorkClock clock = WorkClock.counting(IncomingConfig.SERVER.workBudgetMs.get() * 1_000_000L / 4);
         NuclearWorld.useClock(level.getServer(), clock);
         ScarQueue.seenForTest(c -> c == glassChunk);
         NuclearEvents events = NuclearEvents.get(level);
@@ -2559,7 +2559,7 @@ public final class NuclearGameTests {
         long start = level.getGameTime();
         java.util.concurrent.atomic.AtomicBoolean staggered = new java.util.concurrent.atomic.AtomicBoolean();
         h.onEachTick(() -> {
-            clock.start(IncomingConfig.SERVER.workBudgetMs.get() * 1_000_000L);
+            clock.start(IncomingConfig.SERVER.workBudgetMs.get() * 1_000_000L / 4);
             fallout.work(level, List.of(d), clock);
             if (level.getGameTime() - start < 380) h.assertTrue(sick.isAlive(), "mob with 1000 Gr died prematurely");
             MobEffectInstance slow = sick.getEffect(MobEffects.MOVEMENT_SLOWDOWN);
