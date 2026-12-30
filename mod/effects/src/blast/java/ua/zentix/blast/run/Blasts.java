@@ -401,7 +401,7 @@ public final class Blasts {
         return blocks;
     }
 
-    /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. A chunk they take a block from is closed to all that follows from it. */
+    /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. A chunk where they leave one standing is closed to all that follows from it. */
     private static List<Entity> told(ServerLevel level, Waiting w, List<BlockPos> blocks, List<? extends Entity> bodies) {
         List<BlockPos> list = w.x().getToBlow();
         list.addAll(blocks);
@@ -410,7 +410,8 @@ public final class Blasts {
         if (!list.equals(blocks)) {
             Set<BlockPos> left = new HashSet<>(list);
             BlockWriter writer = BlockWriter.of(level, w.cause);
-            for (BlockPos p : blocks) if (!left.contains(p)) writer.close(p);
+            // one that is gone was thrown or dropped by the listener itself: that protects nothing
+            for (BlockPos p : blocks) if (!left.contains(p) && !level.getBlockState(p).isAir()) writer.close(p);
             // a refusal goes by chunk: what the listener left beside the block it took stays too
             list.removeIf(writer::closed);
         }
