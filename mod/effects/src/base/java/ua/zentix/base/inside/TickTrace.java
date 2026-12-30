@@ -2,6 +2,7 @@ package ua.zentix.base.inside;
 
 import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
+import java.util.function.LongSupplier;
 import jdk.jfr.Category;
 import jdk.jfr.DataAmount;
 import jdk.jfr.Event;
@@ -15,6 +16,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.Base;
 import ua.zentix.base.api.Trace;
 
 /**
@@ -36,11 +38,8 @@ public final class TickTrace {
         now = null;
         if (!Trace.on()) return;
         Ticked t = new Ticked();
-        // a Java without these counters still has the tick itself
-        if (ManagementFactory.getThreadMXBean() instanceof ThreadMXBean m) {
-            t.cpu = m.getCurrentThreadCpuTime();
-            t.allocated = m.getCurrentThreadAllocatedBytes();
-        }
+        t.cpu = Counters.cpu.getAsLong();
+        t.allocated = Counters.allocated.getAsLong();
         now = t;
         t.begin();
     }
@@ -50,12 +49,28 @@ public final class TickTrace {
         if (t == null) return;
         now = null;
         t.end();
-        if (ManagementFactory.getThreadMXBean() instanceof ThreadMXBean m) {
-            t.cpu = m.getCurrentThreadCpuTime() - t.cpu;
-            t.allocated = m.getCurrentThreadAllocatedBytes() - t.allocated;
-        }
+        t.cpu = Counters.cpu.getAsLong() - t.cpu;
+        t.allocated = Counters.allocated.getAsLong() - t.allocated;
         t.players = e.getServer().getPlayerCount();
         t.commit();
+    }
+
+    /** Of the thread that asks. A Java without them still has the tick itself, with zeros. */
+    private static final class Counters {
+        static LongSupplier cpu = () -> 0, allocated = () -> 0;
+
+        static {
+            try {
+                if (ManagementFactory.getThreadMXBean() instanceof ThreadMXBean m) {
+                    m.getCurrentThreadCpuTime();
+                    m.getCurrentThreadAllocatedBytes();
+                    cpu = m::getCurrentThreadCpuTime;
+                    allocated = m::getCurrentThreadAllocatedBytes;
+                }
+            } catch (LinkageError | RuntimeException e) {
+                Base.LOG.info("No thread counters for a Java recording: {}", e.toString());
+            }
+        }
     }
 
     @Name("zentix.Tick")

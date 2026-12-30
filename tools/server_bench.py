@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import shutil
 import signal
 import subprocess
@@ -137,7 +138,14 @@ class Bench(line.Line):
     def begin(self):
         s = self.scene
         if s.startswith("raid"):
-            soak.say(self.rcon(f"incoming salvo missile {s[4:]} 150 at {AT} 0"))
+            # one order takes no more than the server's largest salvo
+            left = int(s[4:])
+            while left:
+                said = self.rcon(f"incoming salvo missile {left} 150 at {AT} 0")
+                taken = re.search(r": (\d+) rounds admitted", said)
+                if not taken or taken[1] == "0":
+                    raise RuntimeError(said)
+                left -= int(taken[1])
         elif s.startswith("tnt"):
             self.do(f"tnt {AT} 0 {s[3:]}")
         elif s == "falls":
