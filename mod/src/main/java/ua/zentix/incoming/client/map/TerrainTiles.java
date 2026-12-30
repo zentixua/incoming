@@ -2,12 +2,15 @@ package ua.zentix.incoming.client.map;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.TextureUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
@@ -60,7 +63,8 @@ import java.util.concurrent.TimeUnit;
  * loading LODs): only our background threads wait, independently of the chunk layer. At most {@link #PREFETCH_JOBS}
  * threads while no map is shown; while shown (remote or projectile camera without video), as many as the source's
  * threads ({@link TerrainSource#parallelism}): the world behind the map is hidden, and the view receives the full
- * read throughput starting at its centre. Ready tiles upload to textures on the game thread.
+ * read throughput starting at its centre. A tile is painted when it is drawn; {@link #PICTURES_KEPT_NS} after the map was last seen the pictures go,
+ * the terrain stays.
  * <p>
  * Each DH read is a 64×64-block database region (unpacking in its file-thread queue), so read DH terrain once where
  * possible: larger tiles compose four ready tiles one level below ({@link #compose}); detailed tiles around the
@@ -79,6 +83,8 @@ public final class TerrainTiles {
     static final int PREFETCH_JOBS = 2;
     /** Map drawn this recently counts as on screen (at low FPS, several ticks pass between frames). */
     private static final long SHOWN_NS = 500_000_000L;
+    /** Pictures of the tiles leave the card this long after the map was last drawn: opened again, it paints them anew within a frame. */
+    private static final long PICTURES_KEPT_NS = 20_000_000_000L;
     /** Query tiles with incomplete terrain this often (DH still computing distance, chunk not received). */
     private static final long PARTIAL_REFRESH_NS = 30_000_000_000L;
     /** Tiles without data are queried more often. */
@@ -187,10 +193,11 @@ public final class TerrainTiles {
 
     static final class Tile {
         final Key key;
-        @Nullable
-        DynamicTexture texture;
+        /** Its picture on the card, once drawn; null before that and after {@link #release}. */
         @Nullable
         ResourceLocation id;
+        /** The picture shows {@link #columns} and the northern neighbour's last row as they are now. */
+        boolean painted;
         /** Latest build data; null if never built (or build failed). */
         @Nullable
         Columns columns;
@@ -318,6 +325,11 @@ public final class TerrainTiles {
     private static boolean opened;
     /** Last map draw time ({@link #render}); 0 if never drawn in this world. */
     private static long shownAt;
+    /** Some tile has a picture on the card. */
+    private static boolean pictures;
+    /** Where a tile is painted before it goes to the card; one for all. */
+    @Nullable
+    private static NativeImage canvas;
     /** Layer tile limit from the map size at the last draw ({@link #capacity}). */
     private static int capacity = MIN_TILES;
 
@@ -376,7 +388,7 @@ public final class TerrainTiles {
         progress = new Progress(visible, ready, byLayer.toString());
     }
 
-    /** Once per client tick: background tiles to textures, source terrain changes, prefetch tiles around the player. */
+    /** Once per client tick: tiles built in the background, source terrain changes, prefetch tiles around the player. */
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel current = mc.level;
@@ -400,6 +412,10 @@ public final class TerrainTiles {
                 GroundChanges.tile(chunkX, chunkZ, SIZE);
             });
             layer.source.known(current, GroundChanges::area);
+        }
+        if (pictures && System.nanoTime() - shownAt > PICTURES_KEPT_NS) {
+            for (Layer layer : layers) for (Tile t : layer.tiles.values()) release(t);
+            pictures = false;
         }
         ticks++;
         // asked first: it counts the ticks the sight rests
@@ -675,6 +691,7 @@ public final class TerrainTiles {
             for (Tile t : layer.tiles.values()) release(t);
             layer.source.close();
         }
+        pictures = false;
         layers = List.of();
         far = null;
         level = null;
@@ -912,7 +929,8 @@ public final class TerrainTiles {
             Tile t = create ? layer.create(key) : layer.tiles.get(key);
             if (t == null) continue;
             t.drawnFrame = frame;
-            if (t.id == null) continue;
+            if (t.columns == null) continue;
+            if (!t.painted) upload(layer, t);
             int span = key.span();
             float x = (float) (map.ox() + (key.tx * (double) span - map.cx()) * map.k());
             float y = (float) (map.oy() + (key.tz * (double) span - map.cz()) * map.k());
@@ -1085,7 +1103,7 @@ public final class TerrainTiles {
                 layer.name, t.key, STALL_NS / 1_000_000_000L, stats());
     }
 
-    /** Collect background-built tiles and upload to textures. */
+    /** Collect background-built tiles. */
     private static void collect(Layer layer) {
         for (Built b; (b = layer.done.poll()) != null; ) {
             if (b.generation != generation) continue;
@@ -1118,7 +1136,7 @@ public final class TerrainTiles {
     }
 
     /** @param fromSource tile read from source (for logs; compositions from finer tiles counted separately) */
-    private static void apply(Layer layer, Built b, boolean fromSource) {
+    static void apply(Layer layer, Built b, boolean fromSource) {
         Tile t = layer.tiles.get(b.key);
         if (t == null) return;
         t.buildingSince = 0;
@@ -1158,28 +1176,39 @@ public final class TerrainTiles {
         }
     }
 
-    /** Pixels of tile and its southern neighbour: neighbour's first row shaded using this tile's last row. */
+    /**
+     * Pictures of the tile and its southern neighbour, whose first row is shaded by this tile's last row, are out of date. They are painted when next
+     * drawn: under a raid most rebuilt tiles are never looked at.
+     */
     private static void repaint(Layer layer, Tile t) {
-        upload(layer, t);
-        Tile south = layer.tiles.get(new Key(t.key.level, t.key.tx, t.key.tz + 1));
-        if (south != null && south.columns != null) upload(layer, south);
+        t.painted = false;
+        Tile south = layer.peek(t.key.level, t.key.tx, t.key.tz + 1);
+        if (south != null) south.painted = false;
+    }
+
+    /** The tile's own picture; its pixels stay on the card alone. */
+    private static final class Picture extends AbstractTexture {
+        @Override
+        public void load(ResourceManager resources) {}
     }
 
     private static void upload(Layer layer, Tile t) {
-        if (t.columns == null) return;
-        Tile north = layer.tiles.get(new Key(t.key.level, t.key.tx, t.key.tz - 1));
+        Tile north = layer.peek(t.key.level, t.key.tx, t.key.tz - 1);
         int[] pixels = paint(t.columns, t.key.level, north == null ? null : north.columns);
-        if (t.texture == null) {
-            t.texture = new DynamicTexture(SIZE, SIZE, false);
+        TextureManager textures = Minecraft.getInstance().getTextureManager();
+        if (t.id == null) {
             t.id = Incoming.id("map/" + layer.name + "/" + t.key.level + "/" + t.key.tx + "/" + t.key.tz);
-            Minecraft.getInstance().getTextureManager().register(t.id, t.texture);
+            Picture made = new Picture();
+            textures.register(t.id, made);
+            TextureUtil.prepareImage(made.getId(), SIZE, SIZE);
         }
-        NativeImage image = t.texture.getPixels();
-        if (image == null) return;
+        textures.getTexture(t.id).bind();
+        if (canvas == null) canvas = new NativeImage(SIZE, SIZE, false);
         for (int z = 0; z < SIZE; z++) {
-            for (int x = 0; x < SIZE; x++) image.setPixelRGBA(x, z, pixels[z * SIZE + x]);
+            for (int x = 0; x < SIZE; x++) canvas.setPixelRGBA(x, z, pixels[z * SIZE + x]);
         }
-        t.texture.upload();
+        canvas.upload(0, 0, 0, false);
+        t.painted = pictures = true;
     }
 
     /** Above limit, evict least recently displayed, except visible this frame, needed for prefetch, or building. */
@@ -1196,8 +1225,8 @@ public final class TerrainTiles {
 
     private static void release(Tile t) {
         if (t.id != null) Minecraft.getInstance().getTextureManager().release(t.id);
-        t.texture = null;
         t.id = null;
+        t.painted = false;
     }
 
     /**

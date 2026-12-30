@@ -151,6 +151,23 @@ class TerrainTilesTest {
         assertEquals(4, parent.height[n * n - 1]);
     }
 
+    /** A rebuilt tile is painted anew when next drawn, and so are its southern neighbour, shaded by its last row, and the larger tiles over it with theirs; no other is. */
+    @Test
+    void onlyWhatARebuiltTileChangesIsPaintedAnew() {
+        TerrainTiles.Layer layer = layer(false, 30_000_000_000L);
+        TerrainTiles.Key key = new TerrainTiles.Key(0, 2, 2);
+        List<TerrainTiles.Key> touched = List.of(key, new TerrainTiles.Key(0, 2, 3), new TerrainTiles.Key(1, 1, 1), new TerrainTiles.Key(1, 1, 2)),
+                left = List.of(new TerrainTiles.Key(0, 2, 1), new TerrainTiles.Key(0, 3, 2), new TerrainTiles.Key(1, 0, 1));
+        for (List<TerrainTiles.Key> some : List.of(touched, left)) for (TerrainTiles.Key k : some) {
+            TerrainTiles.Tile t = layer.create(k);
+            t.columns = filled((x, z) -> 64);
+            t.painted = true;
+        }
+        TerrainTiles.apply(layer, new TerrainTiles.Built(key, 0, filled((x, z) -> 70), 0), false);
+        for (TerrainTiles.Key k : touched) assertFalse(layer.tiles.get(k).painted, k.toString());
+        for (TerrainTiles.Key k : left) assertTrue(layer.tiles.get(k).painted, k.toString());
+    }
+
     /**
      * Large tiles are assembled from children only when all four are fresh; someone is under construction or outdated - waits for it
      *  (rather than reading the source a second time); someone is missing or its construction failed - reads the source.
