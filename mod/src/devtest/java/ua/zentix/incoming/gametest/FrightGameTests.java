@@ -508,7 +508,7 @@ public final class FrightGameTests {
         all.addAll(hidden);
         all.add(shulker);
         int[] hops = new int[held.size()];
-        long[] low = new long[held.size()];
+        long[] low = new long[held.size()], came = new long[hidden.size()];
         double wave = d.arrivalTicks(held.getFirst().position().distanceTo(d.burst()));
         long t0 = level.getGameTime();
         // nobody strolls off before the flash
@@ -522,6 +522,7 @@ public final class FrightGameTests {
         });
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
+            for (int i = 0; i < came.length; i++) if (came[i] == 0 && goal(hidden.get(i)).hiding()) came[i] = t;
             for (int i = 0; i < held.size() && t < wave - 30; i++) {
                 Villager v = held.get(i);
                 if (t > 25 && !v.onGround()) hops[i]++;
@@ -536,19 +537,35 @@ public final class FrightGameTests {
                     for (int i = 0; i < held.size(); i++) {
                         h.assertTrue(low[i] != 0, "does not cower: " + i + " " + goal(held.get(i)) + " at " + h.relativePos(held.get(i).blockPosition()) + ", ticks off the ground " + hops[i]);
                         // each by its own lot covers its eyes, some stare: the time counts from when it runs
-                        double late = low[i] - Fright.of(held.get(i).getUUID(), d.id()).from(21 / 20.0).run() * 20;
+                        double late = low[i] - runs(held.get(i), d);
                         Incoming.LOG.info("GameTest fright corner late {} {}: {}", nanos, i, Math.round(late));
                         // three seconds of pushing before one who fills the doorway, and its second thoughts; twice that is a second try at the same doorway
                         h.assertTrue(late < 90, "cowers only " + Math.round(late) + " ticks after it could run: " + i);
                         // a second of trying at the most: a hop is some twelve ticks
                         h.assertTrue(hops[i] <= 24, "hops on the spot: " + i + ", ticks off the ground " + hops[i]);
                     }
-                    for (Villager v : hidden) h.assertTrue(goal(v).hiding() && inside(h, v), "a free one does not hide: " + hidden.indexOf(v) + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                })
+                // the burst's wave does not come in this test: who began late or swims still arrives
+                .thenWaitUntil(() -> {
+                    for (Villager v : hidden) h.assertTrue(goal(v).hiding(), "a free one does not hide: " + hidden.indexOf(v) + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                })
+                .thenExecute(() -> {
+                    for (int i = 0; i < came.length; i++) {
+                        Villager v = hidden.get(i);
+                        double way = came[i] - runs(v, d);
+                        Incoming.LOG.info("GameTest fright corner way {} {}: {}", nanos, i, Math.round(way));
+                        h.assertTrue(!goal(v).cowering() && inside(h, v), "a free one hides outside the house: " + i + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                    }
                     for (int i = 0; i < pool.size(); i++) h.setBlock(pool.get(i), dry.get(i));
                     clean(h, all);
                     for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.setBlock(cells[0].offset(x, -1, z), h.getBlockState(new BlockPos(24, 11, 32)));
                 })
                 .thenSucceed();
+    }
+
+    /** Ticks after the flash at which one exposed 20 ticks later runs, by its own lot. */
+    private static double runs(Villager v, Detonation d) {
+        return Fright.of(v.getUUID(), d.id()).from(21 / 20.0).run() * 20;
     }
 
     /**
