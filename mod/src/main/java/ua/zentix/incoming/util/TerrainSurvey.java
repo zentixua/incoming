@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.registry.ModAttachments;
+import ua.zentix.incoming.work.GiveWay;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -402,12 +403,13 @@ public final class TerrainSurvey {
 
     /**
      * Generator for chunks without disk heightmaps: at most {@link #GENERATOR_WORKERS} at once; next starts immediately
-     * after previous completion (from any thread).
+     * after previous completion (from any thread). While the server's thread waits for a chunk none starts ({@link GiveWay}): the thread is the one that
+     * makes it; the next world tick goes on.
      */
     private void pump(ServerLevel level) {
         while (!toGenerate.isEmpty()) {
             int w = workers.get();
-            if (w >= GENERATOR_WORKERS) return;
+            if (w >= GENERATOR_WORKERS || GiveWay.waiting(level)) return;
             if (!workers.compareAndSet(w, w + 1)) continue;
             Order job = toGenerate.poll();
             if (job == null) {
@@ -444,6 +446,7 @@ public final class TerrainSurvey {
         s.publish(now);
         if (now % RENEW_TICKS == 0) s.expire(now);
         s.submit(level, MAX_READS);
+        s.pump(level);
         if (now % 1200 == 0) {
             for (Map<Long, Heights> m : s.known.values()) m.values().removeIf(h -> now - h.used > FORGET_TICKS);
             if (s.points.size() > MAX_POINTS) s.points.clear();
