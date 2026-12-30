@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class GlKeep {
     /** Texture, storage buffer and image units the engine's programs use. */
-    static final int UNITS = 13, BUFFERS = 8, IMAGES = 7;
+    static final int UNITS = 14, BUFFERS = 8, IMAGES = 7;
     /** Units {@link GlStateManager} knows ({@code TEXTURE_COUNT}). */
     private static final int GAMES = 12;
     private static final int[] TARGETS = {GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_3D, GL30C.GL_TEXTURE_2D_ARRAY};
