@@ -482,13 +482,15 @@ public final class FallGameTests {
             test.assertTrue(heap[0].position().equals(lay[0]), "it lay at " + lay[0] + " and is at " + heap[0].position());
             test.assertTrue(heap[0].getAge() - age[0] == l.getGameTime() - since[0], heap[0].getAge() - age[0] + " ticks older after " + (l.getGameTime() - since[0]));
             test.assertTrue(!heap[0].hasPickUpDelay(), "nobody could take it");
+            // the game's sign of one that never goes
+            heap[0].setUnlimitedLifetime();
             // what bears the first goes, water comes to the second, a block to the third
             BlockPos under = BlockPos.containing(lay[0]).below();
             for (BlockPos p : BlockPos.betweenClosed(under.offset(-1, 0, -1), under.offset(1, 0, 1))) l.removeBlock(p, false);
             l.setBlock(BlockPos.containing(lay[1]), Blocks.WATER.defaultBlockState(), 3);
             l.setBlock(BlockPos.containing(lay[2]), Blocks.STONE.defaultBlockState(), 3);
             // the game moves an item at rest in every fourth tick
-        }).thenIdle(8).thenExecute(() -> {
+        }).thenIdle(60).thenExecute(() -> test.assertTrue(heap[0].getAge() == -32768, "one that never goes grew older")).thenExecute(() -> {
             test.assertTrue(heap[0].getY() < lay[0].y - .1, "it hangs in the air");
             test.assertTrue(!heap[1].position().equals(lay[1]), "the water does not move it");
             test.assertTrue(!heap[2].position().equals(lay[2]), "it lies in the stone");

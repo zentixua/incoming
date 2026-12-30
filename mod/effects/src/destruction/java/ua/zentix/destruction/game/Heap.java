@@ -20,8 +20,8 @@ final class Heap extends ItemEntity {
     private static final int TURN = 20;
     /** The game looks for others to merge with so often, ticks. */
     private static final int MERGES = 40;
-    /** The game's sign that nobody may take it. */
-    private static final int NEVER = 32767;
+    /** The game's signs that nobody may take it, and that it never goes. */
+    private static final int NEVER = 32767, ENDLESS = -32768;
     /** Craft this near keep it awake, blocks: more than one flies in a tick (est.). */
     private static final double CRAFT = 4;
 
@@ -33,7 +33,6 @@ final class Heap extends ItemEntity {
 
     Heap(ServerLevel level, Vec3 at, ItemStack all) {
         super(level, at.x, at.y, at.z, all);
-        setDefaultPickUpDelay();
     }
 
     @Override
@@ -45,11 +44,11 @@ final class Heap extends ItemEntity {
         }
         if (getItem().onEntityItemUpdate(this)) return;
         if (pickupDelay > 0 && pickupDelay != NEVER) pickupDelay--;
-        age++;
+        if (age != ENDLESS) age++;
     }
 
     private boolean rests() {
-        return lies != null && lies == position() && speed == getDeltaMovement() && (tickCount + getId()) % TURN != 0 && tickCount % MERGES != 0 && age + 1 < lifespan && !isOnFire() && !getItem().isEmpty()
+        return lies != null && lies == position() && speed == getDeltaMovement() && (tickCount + getId()) % (in.isAir() ? TURN : MOVES) != 0 && tickCount % MERGES != 0 && age + 1 < lifespan && !isOnFire() && !getItem().isEmpty()
                 && level().getBlockState(on) == bears && level().getBlockState(blockPosition()) == in && !Craft.mayHaveCraftNear(level(), lies, CRAFT);
     }
 
@@ -62,7 +61,7 @@ final class Heap extends ItemEntity {
         if (on == null || !onGround() || noPhysics || xo != getX() || yo != getY() || zo != getZ() || speed.horizontalDistanceSqr() > 1e-5) return;
         bears = level().getBlockState(on);
         in = level().getBlockState(blockPosition());
-        // a plate it presses, water, fire: the game sees to those in its turns
+        // a plate it presses, water, fire: the game sees to those in every tick; what it lies on and in at once, a cactus or a slab, acts on it as often as the game moves it
         if (in.isAir() || on.equals(blockPosition())) lies = position();
     }
 }
