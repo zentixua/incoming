@@ -2,8 +2,6 @@ package ua.zentix.incoming.client.fx.layer;
 
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.matter.MatterPass;
-import ua.zentix.scene.view.OwnShader;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -58,16 +56,7 @@ class LayerUnitsTest {
         return all.toString();
     }
 
-    @Test
-    void theMattersUnitsAreThoseItBinds() throws ReflectiveOperationException {
-        for (String[] of : new String[][]{{"MatterFront", "FRONT_UNIT"}, {"MatterSeen", "SEEN_UNIT"}, {"MatterOthers", "OTHERS_UNIT"}}) {
-            var unit = MatterPass.class.getDeclaredField(of[1]);
-            unit.setAccessible(true);
-            assertEquals(unit.getInt(null), LayerUnits.ALL.get(of[0]), of[0]);
-        }
-    }
-
-    /** Another mod changes the program inside {@code apply}: what is written into it before is lost, so nobody but {@link OwnShader} tells a program its units, and it does so after. */
+    /** Another mod changes the program inside {@code apply}: what is written into it before is lost, so nobody but {@code OwnShader} tells a program its units, and it does so after. */
     @Test
     void unitsAreWrittenAfterTheProgramMayHaveChanged() throws IOException {
         String own = Files.readString(Path.of("effects/src/scene/java/ua/zentix/scene/view/OwnShader.java"));
@@ -77,8 +66,7 @@ class LayerUnitsTest {
         for (String root : List.of("src/main/java", "effects/src")) try (Stream<Path> all = Files.walk(Path.of(root))) {
             for (Path f : all.filter(p -> p.toString().endsWith(".java")).toList()) {
                 String name = f.getFileName().toString(), text = Files.readString(f);
-                // MatterPass still writes its units early too: harmless, they are written again after
-                if (text.contains("Uniform.uploadInteger(") && !name.equals("OwnShader.java") && !name.equals("MatterPass.java") && !f.toString().contains("/test/")) bad.add(name + " writes a unit itself");
+                if (text.contains("Uniform.uploadInteger(") && !name.equals("OwnShader.java") && !f.toString().contains("/test/")) bad.add(name + " writes a unit itself");
                 // the falling pieces' program has only the game's own textures
                 if (text.contains("new ShaderInstance(") && !name.equals("Sweep.java")) bad.add(name + " makes a program that forgets its units");
             }
