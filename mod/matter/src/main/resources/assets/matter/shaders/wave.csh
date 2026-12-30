@@ -21,7 +21,8 @@ const float WARM = .25; // the ground's heat goes into the lowest quarter
 // presentation: a place has the more dust the higher it stands, SPREAD of its height in crests, but no less than THIN and no more than THICK of what the ground gives, or a high ridge was a veil and a low place black. Over all places it is some .9 of that (est.)
 const float THIN = .88, THICK = 1.3, SPREAD = .8;
 // How much of a cell lies under the bank's top, m. A high one is filled only once the top is past nine tenths of it: with a little dust in it the whole cell is seen, and far off the bank stood a cell over the law, a dark bar over its crest
-float fills(float lo, float high, float surface, float top) { return high > 3. && lo > surface && lo + .9 * high > surface + top ? 0. : within(lo, lo + high, surface, top); }
+// top: over the surface; from the lowest ground on where that lies far under it (LOW)
+float fills(float lo, float high, float surface, float top) { return top <= 0. || high > 3. && lo > LOW && lo + .9 * high > surface + top ? 0. : max(min(lo + high, surface + top) - max(lo, LOW), 0.); }
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
@@ -31,10 +32,10 @@ void lift() {
         vec4 t = course(k, r), th = thrown(k, r); bool throws_ = th.y > 0.; vec3 w_ = vec3(0); float was = 0., now = 0.; if (throws_) { w_ = field(k, q); float speed = ran(k, r); t.x = comes(t, speed, w_, th.z); was = filled((WAGE[k].x - t.x) * speed, th.z, w_); now = filled((WAGE[k].y - t.x) * speed, th.z, w_); }
         float share = throws_ ? now - was : lifted((WAGE[k].y - t.x) / t.y) - lifted((WAGE[k].x - t.x) / t.y), warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1.; if (lo >= g.x + max(top, max(now, h.y))) continue;
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1., level_ = throws_ ? land(k, q) : 0.; if (throws_) { was = tall(was, level_, g.x); now = tall(now, level_, g.x); } if (lo >= g.x + max(top, max(now, h.y))) continue;
         low = throws_ ? max(max(WARM * g.w, h.y), .5) : top; float in_, hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         // the ground's dust is shared evenly over the height it will have; a step fills the part between the height it had and the one it has
-        if (throws_) { float all_ = max(filled(1e6, th.z, w_), .5); in_ = (fills(lo, h.y, g.x, now) - fills(lo, h.y, g.x, was)) / (all_ * h.y); share = 1.; stood = stands(q, th.z, k); } else in_ = within(lo, lo + h.y, g.x, top) / (top * h.y);
+        if (throws_) { float law_ = max(filled(1e6, th.z, w_), .5), all_ = min(law_, max(tall(law_, level_, g.x), .5)); in_ = gives(law_, level_, g.x) * (fills(lo, h.y, g.x, now) - fills(lo, h.y, g.x, was)) / (all_ * h.y); share = 1.; stood = stands(q, th.z, k); } else in_ = within(lo, lo + h.y, g.x, top) / (top * h.y);
         if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;

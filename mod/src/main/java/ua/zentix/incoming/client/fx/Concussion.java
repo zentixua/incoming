@@ -55,6 +55,9 @@ public final class Concussion {
     static final double GREY = 0.7;
     /** Full-level dark edges: fraction of light lost at frame corners. Presentation. */
     static final double EDGE = 0.55;
+    /** How long a new size of the window has stood before the buffers of a pass nobody sees now follow it, ns. */
+    private static final long STANDS = 3_000_000_000L;
+    private static final ua.zentix.matter.Resting SIZE = new ua.zentix.matter.Resting();
     /** Below this level the screen stays unchanged: no blur, greyness and edges below a display step (1/255) everywhere. */
     static final double FLOOR = 5e-3;
     /** From this blur on, σ in the frame's pixels, it is made at half the size. */
@@ -172,14 +175,18 @@ public final class Concussion {
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
         boolean ready = broken || chain != null && main.width == width && main.height == height;
-        if (HITS.isEmpty() && ready) return;
+        long now = System.nanoTime();
+        SIZE.takes(main.width, main.height, now);
+        // nobody is hurt: a window still being drawn to its size gets its buffers when it has stood for a while
+        boolean waits = ready || chain != null && SIZE.stood(now) < STANDS;
+        if (HITS.isEmpty() && waits) return;
         double k = strength(IncomingConfig.CLIENT.screenEffects.get(), mc.options.screenEffectScale().get());
         if (!(k > 0)) return;
         double level = k * level(TickTime.at(ticks, delta.getGameTimeDeltaPartialTick(false)));
         // the pass and its frame-sized buffer are made, and it is drawn once at level 0 (the picture stays as it is), on
         // entering the world: made in the frame of the first hit, they lengthened the very frame of the blast
         if (level < FLOOR) {
-            if (ready) return;
+            if (waits) return;
             level = 0;
         }
         PostChain post = chain(mc, main);
@@ -216,10 +223,8 @@ public final class Concussion {
             width = main.width;
             height = main.height;
             chain.resize(width, height);
-            if (wide != null) wide.close();
-            wide = null;
             try {
-                wide = new Wide(mc.getResourceManager(), main);
+                if (wide == null) wide = new Wide(mc.getResourceManager(), main); else wide.resize(main);
             } catch (IOException e) {
                 LOG.warn("The wide blur of the concussion is made at full size: its passes did not load", e);
             }
@@ -249,14 +254,30 @@ public final class Concussion {
                 for (int i = 0; i < WIDE_PASSES.length; i++) {
                     PostPass p = new PostPass(manager, "incoming:concussion", way[i], way[i + 1], true);
                     passes.add(p);
-                    p.setOrthoMatrix(new Matrix4f().setOrtho(0, way[i + 1].width, 0, way[i + 1].height, 0.1f, 1000));
                     p.getEffect().safeGetUniform("BlurDir").set(WIDE_PASSES[i][0], WIDE_PASSES[i][1]);
                     p.getEffect().safeGetUniform("Final").set(WIDE_PASSES[i][2]);
                     p.getEffect().safeGetUniform("Radius").set(0f);
                 }
+                sized(main);
             } catch (IOException | RuntimeException e) {
                 close();
                 throw e;
+            }
+        }
+
+        /** For a frame of another size: its two buffers, never the programs. */
+        void resize(RenderTarget main) {
+            one.resize((main.width + 1) / 2, (main.height + 1) / 2, Minecraft.ON_OSX);
+            two.resize((main.width + 1) / 2, (main.height + 1) / 2, Minecraft.ON_OSX);
+            one.setFilterMode(GL11C.GL_LINEAR);
+            two.setFilterMode(GL11C.GL_LINEAR);
+            sized(main);
+        }
+
+        private void sized(RenderTarget main) {
+            for (int i = 0; i < passes.size(); i++) {
+                RenderTarget to = i == passes.size() - 1 ? main : one;
+                passes.get(i).setOrthoMatrix(new Matrix4f().setOrtho(0, to.width, 0, to.height, 0.1f, 1000));
             }
         }
 

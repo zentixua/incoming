@@ -36,6 +36,7 @@ import ua.zentix.scene.view.OwnShader;
 import ua.zentix.scene.view.FrameBlend;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
+import ua.zentix.scene.view.MovingLight;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.SeeThrough;
@@ -63,7 +64,7 @@ public final class SceneClient {
         NeoForge.EVENT_BUS.addListener(OwnSources::frame);
         NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         SoundFilters.simple(Senses.HEARING);
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> Senses.tick());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> { Senses.tick(); MovingLight.tick(); });
         // after every law of hearing has moved
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
             if (Minecraft.getInstance().level == null || Minecraft.getInstance().isPaused()) return;

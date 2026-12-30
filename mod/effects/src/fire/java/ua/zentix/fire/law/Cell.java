@@ -27,6 +27,11 @@ public final class Cell {
     byte[] way;
     int reached;
     double look;
+    /** The step that was read in; {@code lost}: it has to be read again whatever has changed. */
+    long read;
+    boolean lost;
+    /** Whoever carries the outcome has heard of it. */
+    boolean heard;
     /** What the glow of fires and the hottest gas at its sides give it, as of the law's last look at both. */
     double warmth, gas;
     int turn;

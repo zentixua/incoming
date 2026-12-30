@@ -23,7 +23,6 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
 import ua.zentix.base.api.OwnExplosions;
 import ua.zentix.base.api.WorldRules;
-import ua.zentix.blast.law.Charge;
 
 /**
  * Makes ordinary explosions, the game's and other mods', go by our laws. The explosion itself is not cancelled: a cancelled one is told
@@ -95,7 +94,7 @@ public final class Takeover {
         for (BlockPos p : was) shut.add(ChunkPos.asLong(p));
         for (BlockPos p : blocks) shut.remove(ChunkPos.asLong(p));
         Author author = new Author(x, spared);
-        Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charge.ofPower(x.radius()), bodies, author.weak(level, blocks),
+        Blasts.ALL.add(level, new Blasts.Waiting(author, cause(level, x), x.center(), Charges.kg(x), Charges.of(x.getDirectSourceEntity()) > 1 ? null : bodies, author.weak(level, blocks),
                 x.interactsWithBlocks() && (was.isEmpty() || !blocks.isEmpty()), Author.lights(x) && x.interactsWithBlocks() ? List.copyOf(blocks) : List.of(), shut, null));
         // one that spares blocks has no use for the list but to lay fire: that stays the game's
         if (x.interactsWithBlocks()) blocks.clear();

@@ -3,6 +3,7 @@ package ua.zentix.destruction.law;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
+import java.util.function.IntToDoubleFunction;
 
 /**
  * The load of a building seen from afar: blocks that hang together in one box of the grid move as one, boxes of twice the side over them as one again, up to a
@@ -20,13 +21,18 @@ final class Coarse {
     private final double[] stiff, held, dg;
     /** What is asked, a sum over each part, and the answer. */
     final double[] r, u;
+    /** Of an answer half found, what the other parts of the work go by: all of it, before any of them goes on. */
+    private final double[] was;
+    /** Parts of the building in one part of the work. */
+    private static final int PART = 1024;
     /** The rows of the matrix without its middle, {@link #first} each: the part on the other side, and the stiffness between. */
     private final int[] to;
     private final double[] by;
     /** Where each bond stands in the rows of its two parts. */
     private final int[] ia, ib;
-    /** Finer bonds of each bond and finer nodes of each part here, from {@link #from} and {@link #out} on: made when first asked for. */
-    private int[] from, froms, out, outs;
+    /** Finer nodes of each part, from {@link #out} on; and finer bonds of each bond here, from {@link #from} on, made when first asked for. */
+    private final int[] out, outs;
+    private int[] from, froms;
     /** Bonds and parts not as {@link #load} or {@link #alter} last had them. */
     private final IntArrayList bondsNew = new IntArrayList(), partsNew = new IntArrayList();
     private final Coarse next;
@@ -98,6 +104,9 @@ final class Coarse {
             to[ia[e] = fill[a[e]]++] = b[e];
             to[ib[e] = fill[b[e]]++] = a[e];
         }
+        out = new int[n + 1];
+        outs = members(of, out);
+        was = new double[n > PART ? n : 0];
         stiff = new double[m];
         held = new double[n];
         dg = new double[n];
@@ -119,25 +128,21 @@ final class Coarse {
         return of[fine];
     }
 
-    void clear() {
-        Arrays.fill(r, 0);
-    }
-
     /** What stands now: stiffness of the finer bonds, 0 for one that is gone, and of the finer nodes' hold on the ground. */
-    void load(double[] bond, double[] ground) {
+    void load(IntToDoubleFunction bond, IntToDoubleFunction ground) {
         bondsNew.clear();
         partsNew.clear();
         Arrays.fill(stiff, 0);
         Arrays.fill(held, 0);
-        for (int i = 0; i < of.length; i++) held[of[i]] += ground[i];
-        for (int e = 0; e < into.length; e++) if (into[e] >= 0) stiff[into[e]] += bond[e];
+        for (int i = 0; i < of.length; i++) held[of[i]] += ground.applyAsDouble(i);
+        for (int e = 0; e < into.length; e++) if (into[e] >= 0) stiff[into[e]] += bond.applyAsDouble(e);
         System.arraycopy(held, 0, dg, 0, n);
         for (int e = 0; e < m; e++) {
             dg[a[e]] += stiff[e];
             dg[b[e]] += stiff[e];
             by[ia[e]] = by[ib[e]] = stiff[e];
         }
-        if (next != null) next.load(stiff, held);
+        if (next != null) next.load(e -> stiff[e], i -> held[i]);
         if (low != null) factor(0);
     }
 
@@ -152,18 +157,16 @@ final class Coarse {
     }
 
     /** The same as {@link #load} where only the bonds and nodes told of have changed: each sum anew in its old order, so nothing adds up over many of them. */
-    void alter(double[] bond, double[] ground) {
+    void alter(IntToDoubleFunction bond, IntToDoubleFunction ground) {
         if (bondsNew.isEmpty() && partsNew.isEmpty()) return;
         if (from == null) {
             from = new int[m + 1];
             froms = members(into, from);
-            out = new int[n + 1];
-            outs = members(of, out);
         }
         for (int c = 0, t = partsNew.size(); c < t; c++) {
             int i = partsNew.getInt(c);
             double v = 0;
-            for (int k = out[i]; k < out[i + 1]; k++) v += ground[outs[k]];
+            for (int k = out[i]; k < out[i + 1]; k++) v += ground.applyAsDouble(outs[k]);
             if (v == held[i]) continue;
             held[i] = v;
             if (next != null) next.bared(i);
@@ -171,7 +174,7 @@ final class Coarse {
         for (int c = 0, t = bondsNew.size(); c < t; c++) {
             int e = bondsNew.getInt(c);
             double v = 0;
-            for (int k = from[e]; k < from[e + 1]; k++) v += bond[froms[k]];
+            for (int k = from[e]; k < from[e + 1]; k++) v += bond.applyAsDouble(froms[k]);
             if (v == stiff[e]) continue;
             stiff[e] = by[ia[e]] = by[ib[e]] = v;
             partsNew.add(a[e]);
@@ -188,7 +191,7 @@ final class Coarse {
         }
         bondsNew.clear();
         partsNew.clear();
-        if (next != null) next.alter(stiff, held);
+        if (next != null) next.alter(e -> stiff[e], i -> held[i]);
         if (low != null) factor(least);
     }
 
@@ -222,9 +225,30 @@ final class Coarse {
         }
     }
 
-    /** {@link #u} for {@link #r}. */
-    void solve() {
-        double[] r = this.r, u = this.u, dg = this.dg;
+    /** How many things {@link #gather} is. */
+    int parts() {
+        return Split.parts(n, PART);
+    }
+
+    /** {@link #r} of some of the parts, by what each finer node still lacks: {@code rest} at its {@code seat}. */
+    void gather(int part, double[] rest, int[] seat) {
+        for (int i = part * PART, end = Math.min(n, i + PART); i < end; i++) {
+            double v = 0;
+            for (int k = out[i]; k < out[i + 1]; k++) v += rest[seat[outs[k]]];
+            r[i] = v;
+        }
+    }
+
+    void clear() {
+        Arrays.fill(r, 0);
+    }
+
+    /**
+     * {@link #u} for {@link #r}. Going over the parts of the building one after another, each by the newest answer of those before it, evens out what lies near (Gauss-Seidel); where the work is cut a
+     * part goes by what was before the cut (Jacobi between blocks). For a matrix like this one, where no row gives more than it holds, that comes to rest as well, a little later.
+     */
+    void solve(Split.Crew crew) {
+        double[] r = this.r, u = this.u, dg = this.dg, was = this.was;
         if (low != null) {
             for (int i = 0; i < n; i++) {
                 double v = r[i];
@@ -239,18 +263,46 @@ final class Coarse {
             }
             return;
         }
-        Arrays.fill(u, 0);
+        int parts = parts();
         // there and back in the opposite order, or the whole would not be symmetric
-        for (int i = 0; i < n; i++) u[i] = dg[i] > 0 ? pull(i, r[i]) / dg[i] : 0;
+        crew.each(parts, (part, to, number) -> {
+            int from = part * PART, end = Math.min(n, from + PART);
+            for (int i = from; i < end; i++) {
+                double v = r[i];
+                for (int k = first[i]; k < first[i + 1]; k++) if (this.to[k] >= from && this.to[k] < i) v += by[k] * u[this.to[k]];
+                u[i] = dg[i] > 0 ? v / dg[i] : 0;
+            }
+        });
         if (next != null) {
-            next.clear();
-            double[] rest = next.r, more = next.u;
-            int[] part = next.of;
-            for (int i = 0; i < n; i++) if (dg[i] > 0) rest[part[i]] += pull(i, r[i] - dg[i] * u[i]);
-            next.solve();
-            for (int i = 0; i < n; i++) u[i] += more[part[i]];
+            crew.each(next.parts(), (part, to, number) -> {
+                for (int c = part * PART, end = Math.min(next.n, c + PART); c < end; c++) {
+                    double v = 0;
+                    for (int q = next.out[c]; q < next.out[c + 1]; q++) {
+                        int i = next.outs[q];
+                        if (dg[i] > 0) v += pull(i, r[i] - dg[i] * u[i]);
+                    }
+                    next.r[c] = v;
+                }
+            });
+            next.solve(crew);
         }
-        for (int i = n - 1; i >= 0; i--) u[i] = dg[i] > 0 ? pull(i, r[i]) / dg[i] : 0;
+        crew.each(parts, (part, to, number) -> {
+            for (int i = part * PART, end = Math.min(n, i + PART); i < end; i++) {
+                if (next != null) u[i] += next.u[next.of[i]];
+                if (parts > 1) was[i] = u[i];
+            }
+        });
+        crew.each(parts, (part, to, number) -> {
+            int from = part * PART, end = Math.min(n, from + PART);
+            for (int i = end - 1; i >= from; i--) {
+                double v = r[i];
+                for (int k = first[i]; k < first[i + 1]; k++) {
+                    int j = this.to[k];
+                    v += by[k] * (j >= from && j < end ? u[j] : was[j]);
+                }
+                u[i] = dg[i] > 0 ? v / dg[i] : 0;
+            }
+        });
     }
 
     /** What the parts beside it give, and {@code rest}. */

@@ -184,7 +184,7 @@ public final class Wreck {
     /** Tick of its last event, weakening by fire or water too. */
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
-    long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
+    long nsServer, nsLaws, nsFrame, nsPhysics, nsPieces, nsTold, nsLook, nsLoad, longest, worstServer, bytes;
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
@@ -511,13 +511,18 @@ public final class Wreck {
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             if (run.wait) early += run.left.size();
+            long since = System.nanoTime();
             looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
             made = run.pieces.isEmpty() ? null : run.flying();
             if (made != null) room = around(run);
+            nsTold += System.nanoTime() - since;
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
+            nsPieces = run.nsPieces;
+            nsLook = run.nsLook;
+            nsLoad = run.nsLoad;
             nsPhysics = run.nsPhysics;
             anew = run.looks;
             return news;
@@ -570,10 +575,13 @@ public final class Wreck {
         if (wrong) BlockWindow.stale(level);
         wrong = false;
         shotAt = ticks;
-        Seen after = shot = new Seen(level, centre, SEEN, writer, halted);
+        Seen was = shot, after = shot = new Seen(level, centre, SEEN, writer, halted);
         LongOpenHashSet owed = new LongOpenHashSet();
         for (Change c : changes) if (c.kind != Kind.BITS) owed.add(c.at);
-        orders.addFirst(() -> run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock())));
+        orders.addFirst(() -> {
+            run.refresh(after, (x, y, z, b) -> owed.contains(BlockPos.asLong(x, y, z)) || b >= 0 && after.state(x, y, z).is(look(b).getBlock()));
+            was.old();
+        });
     }
 
     private Seen look() {

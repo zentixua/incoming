@@ -99,7 +99,7 @@ public record Detonated(Detonation d, boolean sea, Ground earth, DoubleFunction<
 
     static final double KEPT = .5;
     /** Of the ceiling with the flash off: what the cloud's own fire may give to what it falls on, and what the far light may; together, with the lit air round it ({@code ROUND_}), even pale dust stays under white. */
-    static final double OWN = .4, FAR = .9;
+    public static final double OWN = .4, FAR = .9;
 
     /** Brings the cloud's own light under the ceiling {@code most} by one share, so its hue stays; {@code by}: the frame's exposure. */
     static void held(double[] light, double by, double most) {
