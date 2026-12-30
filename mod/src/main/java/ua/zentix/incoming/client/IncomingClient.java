@@ -109,6 +109,7 @@ public final class IncomingClient {
         modBus.addListener(NukeRenderer::registerShaders);
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterShadersEvent e) -> WaveFalls.load());
         modBus.addListener(IncomingClient::reloadListeners);
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (RegisterClientReloadListenersEvent e) -> e.registerReloadListener(ua.zentix.incoming.client.matter.MatterGame::loaded));      // behind all others, which it would hold
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);
         // Voxy (via Roxy) and its classes are available at client setup; LOD Server Support overwrites chunks the mod
@@ -116,6 +117,7 @@ public final class IncomingClient {
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
             e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
+            e.enqueueWork(() -> ua.zentix.incoming.client.matter.MatterGame.MATTER.load());
             e.enqueueWork(FarLand::init);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
