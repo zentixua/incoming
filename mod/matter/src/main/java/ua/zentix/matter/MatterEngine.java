@@ -1549,7 +1549,7 @@ public final class MatterEngine {
             int ray = d.get(i + 19); b.contrast = away(b) > reach() && others.stream().allMatch(o -> away(b, o[0], o[1], o[2]) > reach()) ? 0 : ray == 0 ? b.contrast : Math.max(1 - Math.exp(-((ray & 0xffffffffL) - 1) / 65536.), b.contrast * fades); if (b.kids == 0 && b.contrast > 0) b.contrast = Math.max(b.contrast, 1 - Math.exp(-tau));
             b.empty = tau <= law.faint; if (busy) b.ahead = false;
             b.idle = busy ? Math.min(b.idle + 1, 0) : b.idle + 1;
-            whose(b); int want = levelFor(b);
+            whose(b); int want = levelFor(b); b.fine = want > b.level;
             // no detail over the neighbours' mean: the parent says the same
             boolean plain = b.level >= 1 && fine < Math.max(.02f * tau, law.faint) || b.level == 0 && fine < Math.max(.03f * tau, law.faint);
             plain &= !walls(b);
@@ -1596,7 +1596,7 @@ public final class MatterEngine {
 
     /**
      * Whether the eye is in the brick or within half its width of it. There it is seen as itself from its first reading on: beside one that is, a brick still seen as its parent ends in an upright edge
-     * across the view, for the wider cells carry haze from under the eye up to it.
+     * across the view, for the wider cells carry haze from under the eye up to it. Those too fine for what is asked turn to their parents all the same, all at once: held as themselves they never went.
      */
     private boolean close(Brick b) {
         float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = b.x * s, y = b.y * t, z = b.z * s;
@@ -1607,7 +1607,7 @@ public final class MatterEngine {
     private void grains(Brick[] of) {
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = close(b) ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = close(b) && !b.fine ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }
