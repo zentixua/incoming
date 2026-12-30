@@ -3,7 +3,7 @@ package ua.zentix.incoming.strike;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.entity.EntityTypeTest;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -16,6 +16,7 @@ import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,8 @@ public final class StrikeWorld {
     private final AreaLoader areas = new AreaLoader();
     private final ImpactCost impactCost = new ImpactCost();
     private final FlightLog flightLog = new FlightLog();
+    /** Projectiles that joined this world and are not removed since ({@link #inWorld}): asked every few ticks, so never looked for among all its entities. */
+    private final Set<StrikeProjectile> joined = new LinkedHashSet<>();
     /** Impact work units: {@code IMPACT} lane of {@link WorkScheduler}, a part of shared tick budget. */
     private final UnitQueue impacts = new UnitQueue();
     /** Approach-strip areas ({@link FlightTickets#holdApproach}): center → projectiles whose strips cross it. */
@@ -202,9 +205,7 @@ public final class StrikeWorld {
     private static boolean busy(ServerLevel level) {
         if (SalvoData.get(level).size() > 0 || VirtualFlights.get(level).size() > 0) return true;
         if (level.hasData(ModAttachments.STRIKE_WORLD) && !get(level).idle()) return true;
-        List<StrikeProjectile> any = new ArrayList<>(1);
-        level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved(), any, 1);
-        return !any.isEmpty();
+        return !inWorld(level).isEmpty();
     }
 
     /** No pending timeline or impact unit, including delayed collapse/after-effects. An empty impact queue alone is not completion. */
@@ -253,6 +254,21 @@ public final class StrikeWorld {
         impacts.clear(level);
     }
 
+    /** Another handler may still refuse the entity, or its chunk hide it: {@link #inWorld} asks the world. */
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof StrikeProjectile p && event.getLevel() instanceof ServerLevel level) get(level).joined.add(p);
+    }
+
+    /** Projectiles that are entities of this world now (a new list). */
+    private static List<StrikeProjectile> inWorld(ServerLevel level) {
+        List<StrikeProjectile> found = new ArrayList<>();
+        if (!level.hasData(ModAttachments.STRIKE_WORLD)) return found;
+        Set<StrikeProjectile> joined = get(level).joined;
+        joined.removeIf(StrikeProjectile::isRemoved);
+        for (StrikeProjectile p : joined) if (level.getEntity(p.getId()) == p) found.add(p);
+        return found;
+    }
+
     /** All world projectiles, in-world and virtual ({@link VirtualFlights}). */
     public static List<StrikeProjectile> projectiles(ServerLevel level) {
         return projectiles(level, false);
@@ -263,7 +279,7 @@ public final class StrikeWorld {
      * are those entering the world this moment ({@link VirtualFlights#inFlight}).
      */
     static List<StrikeProjectile> projectiles(ServerLevel level, boolean fromDisk) {
-        List<StrikeProjectile> all = new ArrayList<>(level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved()));
+        List<StrikeProjectile> all = inWorld(level);
         all.addAll(fromDisk ? VirtualFlights.get(level).inFlight(level) : VirtualFlights.get(level).flights());
         return all;
     }
@@ -306,7 +322,7 @@ public final class StrikeWorld {
         NuclearKeys.cancelAll(event.getServer(), event.getServer().getPlayerList().getPlayers(), null, "server stopping");
         for (ServerLevel level : event.getServer().getAllLevels()) {
             if (level.hasData(ModAttachments.STRIKE_WORLD)) get(level).finish(level);
-            for (StrikeProjectile p : level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved())) {
+            for (StrikeProjectile p : inWorld(level)) {
                 p.parkForShutdown(level);
             }
         }

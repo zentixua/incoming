@@ -3,8 +3,7 @@ package ua.zentix.incoming.client.fx.particle;
 /**
  * Effects particle pool slots ({@link FxPool}). Each particle belongs to a group; a full group rejects new particles:
  * important effects (fire, flashes) do not share slots with long-lived details (spray, ash, sparks, litter), and a
- * long-lived first impact's particles are not evicted by later ones. The pool counts particles denied slots
- * per group ({@link FxPool#refused}).
+ * long-lived first impact's particles are not evicted by later ones.
  */
 public enum FxBudget {
     /** Fire: flames, fireball bursts — visible from behind structures too. */
@@ -31,11 +30,6 @@ public enum FxBudget {
 
     FxBudget(int limit) {
         this.limit = limit;
-    }
-
-    /** Maximum simultaneous particles per group. */
-    public int limit() {
-        return limit;
     }
 
     /** Total slots across all groups — pool size. */
