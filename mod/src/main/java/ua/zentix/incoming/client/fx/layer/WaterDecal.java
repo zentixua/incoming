@@ -25,6 +25,7 @@ import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.scene.view.ShaderPack;
 
 import java.nio.ByteBuffer;
+import java.util.Locale;
 import ua.zentix.scene.view.SceneDepth;
 import ua.zentix.scene.view.FxViews;
 
@@ -99,7 +100,7 @@ public final class WaterDecal {
         double[][] RING = new double[RINGS][4];
         Waters[] KNOWN = new Waters[RINGS];
         ByteBuffer PIXELS = BufferUtils.createByteBuffer(SAMPLES * RINGS * 4);
-        int count, texture = -1;
+        int count, texture = -1, lastCount;
         boolean wanted;
 
         void close() {
@@ -135,6 +136,7 @@ public final class WaterDecal {
 
     /** Frame start: no rings yet; whether needed (shader exists, dimension has sky, camera outside water). */
     static void begin(@Nullable ClientLevel level, Camera camera) {
+        S.lastCount = S.count;
         S.count = 0;
         S.wanted = shader != null && level != null && level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling()
                 && camera.getFluidInCamera() == FogType.NONE;
@@ -285,6 +287,11 @@ public final class WaterDecal {
         } else {
             GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SAMPLES, RINGS, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, S.PIXELS);
         }
+    }
+
+    /** For the scenario line: water rings in the previous frame. */
+    public static String describe() {
+        return String.format(Locale.ROOT, "%d ring(s)%s", S.lastCount, shader == null ? " (no shader)" : "");
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
