@@ -35,7 +35,7 @@ public record Orbit(double radius, int side) {
 
     /** Field heading at {@code pos} around {@code center}, degrees. */
     public double heading(Vec3 pos, Vec3 center) {
-        double r = Route.horizontal(pos, center);
+        double r = horizontal(pos, center);
         double toCenter = FlightController.anglesTo(pos, center)[0];
         return toCenter - side * (90 - Math.toDegrees(Math.atan(CONVERGENCE * (r - radius))));
     }
@@ -46,7 +46,7 @@ public record Orbit(double radius, int side) {
      * limits {@code turn}.
      */
     public void steer(FlightController flight, Vec3 pos, Vec3 center, Vec3 centerVelocity, double speed, Autopilot.Turn turn) {
-        double r = Math.max(1, Route.horizontal(pos, center));
+        double r = Math.max(1, horizontal(pos, center));
         double heading = heading(pos, center);
         double relative = relativeSpeed(heading, centerVelocity, speed);
         flight.trackYaw(groundCourse(heading, centerVelocity, relative), side * Math.toDegrees(relative / r), turn.ticks(), speed, turn.envelope());
@@ -56,7 +56,7 @@ public record Orbit(double radius, int side) {
     public boolean captured(Vec3 pos, Vec3 center, Vec3 centerVelocity, double speed, float yaw) {
         double tangent = FlightController.anglesTo(pos, center)[0] - side * 90.0;
         double course = groundCourse(tangent, centerVelocity, relativeSpeed(tangent, centerVelocity, speed));
-        return Math.abs(Route.horizontal(pos, center) - radius) < CAPTURE_DISTANCE && Math.abs(Mth.wrapDegrees(course - yaw)) < CAPTURE_YAW;
+        return Math.abs(horizontal(pos, center) - radius) < CAPTURE_DISTANCE && Math.abs(Mth.wrapDegrees(course - yaw)) < CAPTURE_YAW;
     }
 
     /**
@@ -79,6 +79,11 @@ public record Orbit(double radius, int side) {
 
     /** Horizontal deviation from orbit line: > 0 outside. */
     public double offset(Vec3 pos, Vec3 center) {
-        return Route.horizontal(pos, center) - radius;
+        return horizontal(pos, center) - radius;
+    }
+
+    private static double horizontal(Vec3 a, Vec3 b) {
+        double dx = b.x - a.x, dz = b.z - a.z;
+        return Math.sqrt(dx * dx + dz * dz);
     }
 }
