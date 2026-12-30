@@ -622,7 +622,7 @@ public final class TerrainTiles {
         double read(Columns columns, int i);
     }
 
-    /** What the layers know of column (x, z): the source's own columns first, then the most detailed ready tile, client chunks before the distant layer. NaN: nothing. */
+    /** What is known of column (x, z), layer by layer, client chunks before the distant one: the source's own column, else its most detailed ready tile. NaN: nothing. */
     private static double find(int x, int z, ToDoubleFunction<TerrainSource.Column> live, OfTile ready) {
         for (int i = layers.size() - 1; i >= 0; i--) {
             Layer layer = layers.get(i);
