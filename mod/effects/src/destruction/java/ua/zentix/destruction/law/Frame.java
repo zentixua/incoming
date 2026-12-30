@@ -130,9 +130,26 @@ public final class Frame {
      * What stands, for one load, close together in memory: after a fall most blocks and bonds of the look are gone. {@code who}: the block's number; {@code seat}: its
      * place among those that stand; {@code v}: {@link #u} of it. The other vectors of the load are in this order too.
      */
-    private int live, bound;
-    private final int[] who, seat, la, lb;
-    private final double[] ls, v;
+    private int live, dead;
+    private final int[] who, seat;
+    private final double[] v;
+    /**
+     * The same bonds by the lower of their two blocks, {@code live} for none: to the block over it, in the next place, and to its neighbours along x and z. So a round goes once over the
+     * blocks from the first to the last and finds each sum ready. {@code edges}: bonds over an edge, few in most buildings, for themselves.
+     */
+    private final double[] ky, kx, kz;
+    private final int[] jx, jz;
+    private int edges;
+    private int[] edge = new int[0], ea = edge, eb = edge;
+    private double[] ek = new double[0];
+    /** Which part of {@link #coarse} each belongs to; what it carries, and that squared over {@link #dg}. */
+    private final int[] part;
+    private final double[] carries, weight;
+    /** Bonds that are not as the last load had them, and whether that has to be laid out anew: what a load asks costs as much as has changed. */
+    private final IntArrayList altered = new IntArrayList();
+    private boolean stale = true;
+    /** Blocks taken since then. */
+    private final IntArrayList gone = new IntArrayList();
     /** The load is being worked out: rounds made, the seconds it took so far, how far off it is and the whole load; pushes that came meanwhile wait for the next one. */
     private boolean solving, anew;
     private int round;
@@ -168,6 +185,9 @@ public final class Frame {
     private final Coarse coarse;
     /** For {@link #coarse}: bonds as they are now, and the hold of the ground. */
     private final double[] tight, ground;
+    /** Seats {@link #altered} touches, and which are on the list. */
+    private final IntArrayList redo = new IntArrayList();
+    private final boolean[] again;
 
     /**
      * What is ground, for one look: natural material that goes down into the land, or on through more of it to where it does, as the roof of a cave. However thick it is, a mass
@@ -843,19 +863,25 @@ public final class Frame {
             if (slight(a[e]) || slight(b[e])) stiff[e] *= IDLE;
         }
         whole = stiff.clone();
-        la = new int[m];
-        lb = new int[m];
-        ls = new double[m];
+        ky = new double[n + 1];
+        kx = new double[n + 1];
+        kz = new double[n + 1];
+        jx = new int[n];
+        jz = new int[n];
+        part = new int[n];
+        carries = new double[n];
+        weight = new double[n];
+        again = new boolean[n];
         who = new int[n];
         seat = new int[n];
-        v = new double[n];
+        v = new double[n + 1];
         base = new double[n];
         weighs = new double[n];
         for (int i = 0; i < n; i++) weighs[i] = stuff[i].hold().weight();
         u = new double[n];
         r = new double[n];
-        p = new double[n];
-        ap = new double[n];
+        p = new double[n + 1];
+        ap = new double[n + 1];
         dg = new double[n];
         s = new double[n];
         lo = new double[n];
@@ -1023,6 +1049,7 @@ public final class Frame {
 
     private void cut(int e, By how) {
         on[e] = false;
+        altered.add(e);
         changed = cut = swayed = parted = true;
         touched[a[e]] = touched[b[e]] = true;
         frayed(a[e]);
@@ -1090,6 +1117,8 @@ public final class Frame {
     private void take(int i) {
         here[i] = false;
         frayed(i);
+        dead++;
+        gone.add(i);
         swayed = parted = true;
         // a load half worked out is of another building now
         changed |= solving;
@@ -1156,6 +1185,7 @@ public final class Frame {
      * find the damage of the first one to be how the building always stood. Not the rubble on it: some of that is a part now and weighs by itself.
      */
     public void inherit(Frame old) {
+        stale = true;
         for (int e = 0; e < m; e++) {
             int i = old.at(x[a[e]], y[a[e]], z[a[e]]), j = old.at(x[b[e]], y[b[e]], z[b[e]]);
             if (i < 0 || j < 0 || old.fixed[i] && old.fixed[j]) continue;
@@ -1230,8 +1260,10 @@ public final class Frame {
         for (int i = 0; i < n; i++) if (fixed[i]) q[t++] = i;
         flood(q, t, seen);
         for (int i = 0; i < n; i++) fixed[i] |= !seen[i];
+        stale = true;
         solve(LAST, 1e-7);
         System.arraycopy(held, 0, fixed, 0, n);
+        stale = true;
         for (int e = 0; e < m; e++) if (on[e]) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), over = Math.abs(f);
             double[] limit = kind[e] == 2 && f < 0 ? hangs : bears;
@@ -1362,13 +1394,17 @@ public final class Frame {
         boolean over = false, pushed = false, known = off >= 0 && off <= KNOWN * all;
         int from = crushed.size();
         for (int e = 0; known && e < m; e++) if (on[e]) {
-            double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e], q = Math.abs(f) / bearable;
+            double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e];
+            // nearly all of them, without a division
+            if (Math.abs(f) < bearable) continue;
+            double q = Math.abs(f) / bearable;
             if (q <= EASE) continue;
             over = true;
             double most = kind[e] != 2 ? SHEARS : f > 0 ? CRUSHES : TEARS;
             if (Math.abs(f) / stiff[e] * whole[e] / bearable <= most) {
                 // gives no faster than it can be seen to: ten a second halve it
                 stiff[e] /= Math.min(q, 1 + 10 * dt);
+                altered.add(e);
                 continue;
             }
             cut(e, felt[a[e]] + felt[b[e]] + rests[a[e]] + rests[b[e]] > 0 ? By.BLOW : By.LOAD);
@@ -1439,36 +1475,12 @@ public final class Frame {
     /** What stands and what it carries now. */
     private void load() {
         round = 0;
-        live = bound = 0;
-        for (int i = 0; i < n; i++) if (here[i]) {
-            seat[i] = live;
-            who[live] = i;
-            dg[live] = base[live] = fixed[i] ? 3 * UPRIGHT * stuff[i].hold().stiffUp() : 0;
-            v[live++] = u[i];
-        } else u[i] = 0;
-        for (int e = 0; e < m; e++) if (on[e]) {
-            int i = seat[a[e]], j = seat[b[e]];
-            dg[i] += stiff[e];
-            dg[j] += stiff[e];
-            la[bound] = i;
-            lb[bound] = j;
-            ls[bound++] = stiff[e];
-        }
-        for (int i = 0; i < live; i++) {
-            // the bond under it, if there is one, is of the block before: columns are ordered from below
-            int under = i > 0 ? up[who[i - 1]] : -1, e = under >= 0 && on[under] ? under : -1;
-            lo[i] = e >= 0 && dg[i - 1] > 0 ? stiff[e] / piv[i - 1] : 0;
-            piv[i] = dg[i] > 0 ? dg[i] - (e >= 0 ? lo[i] * stiff[e] : 0) : 1;
-            if (piv[i] < 1e-9 * Math.max(1e-9, dg[i])) piv[i] = Math.max(1e-9, dg[i]);
-        }
-        if (coarse != null) {
-            for (int i = 0; i < n; i++) ground[i] = here[i] && fixed[i] ? 3 * UPRIGHT * stuff[i].hold().stiffUp() : 0;
-            for (int e = 0; e < m; e++) tight[e] = on[e] ? stiff[e] : 0;
-            coarse.load(tight, ground);
-        }
+        if (stale || dead * 8 > live || altered.size() * 8 > n) lay();
+        else alter();
+        altered.clear();
+        gone.clear();
         for (int i = 0; i < live; i++) ap[i] = base[i] * v[i];
         times(v, ap);
-        double rz = 0;
         all = 0;
         for (int i = 0; i < live; i++) {
             if (dg[i] <= 0) {
@@ -1477,23 +1489,161 @@ public final class Frame {
             }
             int k = who[i];
             double f = weighs[k] + felt[k] + rests[k];
-            all += f * f / dg[i];
+            if (f != carries[i]) {
+                carries[i] = f;
+                weight[i] = f * f / dg[i];
+            }
+            all += weight[i];
             r[i] = f - ap[i];
         }
-        for (int i = 0; i < live; i++) s[i] = r[i] + (lo[i] != 0 ? lo[i] * s[i - 1] : 0);
-        down();
-        if (coarse != null) coarse.add(r, s, who, live);
+        if (coarse != null) coarse.clear();
+        double under = 0;
+        double[] rest = coarse == null ? null : coarse.r;
         for (int i = 0; i < live; i++) {
-            p[i] = s[i];
-            rz += r[i] * s[i];
+            s[i] = under = r[i] + (lo[i] != 0 ? lo[i] * under : 0);
+            if (rest != null) rest[part[i]] += r[i];
         }
-        off = rz;
+        off = answer();
+        System.arraycopy(s, 0, p, 0, live);
+    }
+
+    /** All of it, close together. */
+    private void lay() {
+        stale = false;
+        live = dead = edges = 0;
+        for (int i = 0; i < n; i++) if (here[i]) {
+            seat[i] = live;
+            who[live] = i;
+            dg[live] = base[live] = hold(i);
+            part[live] = coarse == null ? 0 : coarse.of(i);
+            carries[live] = Double.NaN;
+            v[live++] = u[i];
+        } else u[i] = 0;
+        v[live] = p[live] = 0;
+        Arrays.fill(ky, 0, live + 1, 0);
+        Arrays.fill(kx, 0, live + 1, 0);
+        Arrays.fill(kz, 0, live + 1, 0);
+        Arrays.fill(jx, 0, live, live);
+        Arrays.fill(jz, 0, live, live);
+        for (int e = 0; e < m; e++) if (on[e]) {
+            int i = seat[a[e]], j = seat[b[e]];
+            dg[i] += stiff[e];
+            dg[j] += stiff[e];
+            if (kind[e] == 1) {
+                if (edges == edge.length) {
+                    int more = Math.max(64, edges * 2);
+                    edge = Arrays.copyOf(edge, more);
+                    ea = Arrays.copyOf(ea, more);
+                    eb = Arrays.copyOf(eb, more);
+                    ek = Arrays.copyOf(ek, more);
+                }
+                edge[edges] = e;
+                ea[edges] = i;
+                eb[edges] = j;
+                ek[edges++] = stiff[e];
+            } else if (kind[e] == 2) ky[i] = stiff[e];
+            else if (x[a[e]] != x[b[e]]) {
+                jx[i] = j;
+                kx[i] = stiff[e];
+            } else {
+                jz[i] = j;
+                kz[i] = stiff[e];
+            }
+        }
+        for (int i = 0; i < live; i++) column(i);
+        if (coarse == null) return;
+        for (int i = 0; i < n; i++) ground[i] = here[i] ? hold(i) : 0;
+        for (int e = 0; e < m; e++) tight[e] = on[e] ? stiff[e] : 0;
+        coarse.load(tight, ground);
+    }
+
+    /** What the ground gives the block. */
+    private double hold(int i) {
+        return fixed[i] ? 3 * UPRIGHT * stuff[i].hold().stiffUp() : 0;
+    }
+
+    /** The column's exact answer up to this block; the bond under it, if there is one, is of the block before: columns are ordered from below. */
+    private void column(int i) {
+        double under = i > 0 ? ky[i - 1] : 0;
+        lo[i] = under > 0 && dg[i - 1] > 0 ? under / piv[i - 1] : 0;
+        piv[i] = dg[i] > 0 ? dg[i] - lo[i] * under : 1;
+        if (piv[i] < 1e-9 * Math.max(1e-9, dg[i])) piv[i] = Math.max(1e-9, dg[i]);
+    }
+
+    /** Only what has changed since the last load, in its old place: what is gone weighs nothing there and holds nothing. */
+    private void alter() {
+        boolean over = false;
+        for (int c = 0; c < altered.size(); c++) {
+            int e = altered.getInt(c), i = seat[a[e]], j = seat[b[e]];
+            double k = on[e] ? stiff[e] : 0;
+            if (kind[e] == 2) ky[i] = k;
+            else if (kind[e] == 1) over = true;
+            else if (x[a[e]] != x[b[e]]) kx[i] = k;
+            else kz[i] = k;
+            if (coarse != null && tight[e] != k) {
+                tight[e] = k;
+                coarse.changed(e);
+            }
+            redo(i);
+            redo(j);
+        }
+        for (int i : gone) redo(seat[i]);
+        for (int c = 0; over && c < edges; c++) ek[c] = on[edge[c]] ? stiff[edge[c]] : 0;
+        for (int c = 0; c < redo.size(); c++) {
+            int q = redo.getInt(c), i = who[q];
+            again[q] = false;
+            if (!here[i]) {
+                u[i] = v[q] = base[q] = 0;
+                if (coarse != null && ground[i] != 0) {
+                    ground[i] = 0;
+                    coarse.bared(i);
+                }
+            }
+            dg[q] = base[q];
+            for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) dg[q] += stiff[bonds[k]];
+            carries[q] = Double.NaN;
+        }
+        for (int c = 0; c < redo.size(); c++) {
+            int q = redo.getInt(c);
+            column(q);
+            while (q + 1 < live && ky[q] > 0) column(++q);
+        }
+        redo.clear();
+        if (coarse != null) coarse.alter(tight, ground);
+    }
+
+    private void redo(int q) {
+        if (again[q]) return;
+        again[q] = true;
+        redo.add(q);
+    }
+
+    /** The preconditioner's second half: {@link #s} and the parts' rest have come up with the sum that asks. Gives how far off the load is. */
+    private double answer() {
+        down();
+        double[] r = this.r, s = this.s;
+        int[] part = this.part;
+        double far = 0;
+        if (coarse == null) {
+            for (int i = 0; i < live; i++) far += r[i] * s[i];
+            return far;
+        }
+        coarse.solve();
+        double[] u = coarse.u;
+        for (int i = 0, n = live; i < n; i++) {
+            double q = s[i] + u[part[i]];
+            s[i] = q;
+            far += r[i] * q;
+        }
+        return far;
     }
 
     /** At most {@code now} rounds of {@code most}. True: the load is known. */
     private boolean rounds(int now, int most, double fine) {
         int n = live;
         double[] u = v, r = this.r, p = this.p, ap = this.ap, s = this.s, lo = this.lo, base = this.base;
+        double[] rest = coarse == null ? null : coarse.r;
+        int[] part = this.part;
         double rz = off;
         boolean known = true;
         for (; round < most && rz > fine * all; round++) {
@@ -1502,19 +1652,16 @@ public final class Frame {
                 break;
             }
             for (int i = 0; i < n; i++) ap[i] = base[i] * p[i];
-            times(p, ap);
-            double pa = 0;
-            for (int i = 0; i < n; i++) pa += p[i] * ap[i];
-            double al = rz / pa, next = 0, under = 0;
+            double al = rz / times(p, ap), under = 0;
+            if (coarse != null) coarse.clear();
             for (int i = 0; i < n; i++) {
                 u[i] += al * p[i];
-                r[i] -= al * ap[i];
-                s[i] = under = r[i] + (lo[i] != 0 ? lo[i] * under : 0);
+                double q = r[i] - al * ap[i];
+                r[i] = q;
+                s[i] = under = q + (lo[i] != 0 ? lo[i] * under : 0);
+                if (rest != null) rest[part[i]] += q;
             }
-            down();
-            if (coarse != null) coarse.add(r, s, who, live);
-            for (int i = 0; i < n; i++) next += r[i] * s[i];
-            double be = next / rz;
+            double next = answer(), be = next / rz;
             rz = next;
             for (int i = 0; i < n; i++) p[i] = s[i] + be * p[i];
         }
@@ -1543,16 +1690,31 @@ public final class Frame {
         }
     }
 
-    /** Adds what the bonds give. */
-    private void times(double[] of, double[] out) {
-        int[] la = this.la, lb = this.lb;
-        double[] ls = this.ls;
-        for (int e = 0; e < bound; e++) {
-            int i = la[e], j = lb[e];
-            double f = ls[e] * (of[i] - of[j]);
-            out[i] += f;
-            out[j] -= f;
+    /** Adds what the bonds give; the sum of both, place by place. */
+    private double times(double[] of, double[] out) {
+        double[] kx = this.kx, ky = this.ky, kz = this.kz;
+        int[] jx = this.jx, jz = this.jz;
+        double sum = 0, here = of[0], from = 0;
+        for (int i = 0, n = live, e = 0, next = edges > 0 ? ea[0] : -1; i < n; i++) {
+            double over = of[i + 1], fx = kx[i] * (here - of[jx[i]]), fz = kz[i] * (here - of[jz[i]]), fy = ky[i] * (here - over), all = out[i] - from + fx + fz + fy;
+            out[jx[i]] -= fx;
+            out[jz[i]] -= fz;
+            out[i] = all;
+            sum += here * all;
+            from = fy;
+            here = over;
+            while (i == next) {
+                double f = ek[e] * (of[i] - of[eb[e]]);
+                out[i] += f;
+                out[eb[e]] -= f;
+                next = ++e < edges ? ea[e] : -1;
+            }
         }
+        // a bond over an edge may lead back to a block that was done
+        if (edges == 0) return sum;
+        sum = 0;
+        for (int i = 0; i < live; i++) sum += of[i] * out[i];
+        return sum;
     }
 
     // ---- reach: load counts how much a bond carries, not how far; a block too far from all that holds it, and further than it stood, breaks off ----
