@@ -327,6 +327,33 @@ final class LabScenes {
         boolean good = worst < f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: steps by at most %.2f of 255 at the land's edge%n", good ? "brink" : "FAILED brink", worst); if (!good) System.exit(1);
     }
 
+    /**
+     * A great front passes over even ground in cells as wide as its crest, seen from the ground {@code away=} m before it, where the high heap comes up that a 100 kt burst showed as puffs beside its cap: thrown dust is seen from the ground up.
+     * Asked of the picture, for the matter was there all along, too thin for the detail not to cut it. Fails where in any frame a piece of dust joined with nothing that stands on the ground has more than {@code most=} pixels.
+     */
+    static void heaps(File out, Map<String, String> set) throws Exception {
+        words(set, "away most angle finest keep"); LabWorld w = new LabWorld(-32, -32, 64, 64, -16, 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 448, out); MatterEngine e = lab.engine;
+        for (double[] a : e.gusts.a) Arrays.fill(a, 0); e.vast = true; e.law.angle = f(set, "angle", .1f); e.law.finest = (int) f(set, "finest", 7); e.law.windX = 3; int n = 40; float from = 2300, to = 2800, v = 205, dt = .05f, far = 2600 + f(set, "away", 700);
+        double[] r = new double[n], at = new double[n], lasts = new double[n], top = new double[n], none = new double[n], fine = new double[n], throwing = new double[n];
+        for (int i = 0; i < n; i++) { r[i] = from + i * (to - from) / (n - 1.); at[i] = (r[i] - from) / v + .1; lasts[i] = 1.55; top[i] = 50; fine[i] = i == n - 1 ? 0 : 13.5; throwing[i] = 55; }
+        e.eye(0, 2, 0); e.wave(new ua.zentix.matter.source.Front(r, at, lasts, top, List.of(w.ground), new double[][]{fine}, new double[][]{none}, new double[][]{none}, none, 60).thrown(throwing, throwing).of(List.of(Dust.of("wave", .27, .235, .2))), 0, -far, 0, 5);
+        lab.width = 640; lab.height = 360; float[] c = {0, 2, 0, 0, 160, -600, 60}; double worst = 0; int row = (int) Math.round(lab.height / 2. * (1 + 158 / 600. / Math.tan(Math.toRadians(c[6] / 2)))) - 2;
+        while (e.time() < 2.6) {
+            e.step(dt, List.of()); if (e.time() < .8) continue;
+            lab.screen().forget(); for (int k = 0; k < 6; k++) lab.frame(c, k == 0 ? null : c, k, 0, false);
+            float[] x = pixels(lab.screen().picture, lab.width, lab.height); int W = lab.width, H = lab.height, low = H - row, all = 0, most = 0; java.util.BitSet dust = new java.util.BitSet();       // rows from the ground up
+            for (int i = low * W; i < H * W; i++) if (x[4 * i + 3] < .9f) { dust.set(i); all++; }
+            for (int i = dust.nextSetBit(0); i >= 0; i = dust.nextSetBit(i + 1)) {
+                java.util.ArrayDeque<Integer> next = new java.util.ArrayDeque<>(List.of(i)); dust.clear(i); int piece = 0; boolean stands = false;
+                while (!next.isEmpty()) { int q = next.poll(); piece++; stands |= q / W < low + 4; for (int o : new int[]{q % W > 0 ? q - 1 : -1, q % W < W - 1 ? q + 1 : -1, q - W, q + W}) if (o >= 0 && dust.get(o)) { dust.clear(o); next.add(o); } }
+                if (!stands) most = Math.max(most, piece);
+            }
+            worst = Math.max(worst, most); System.out.printf(Locale.ROOT, "heaps %.2f s: the largest piece over clear air %d pixels, of %d of dust, bricks %s%n", e.time(), most, all, Arrays.toString(e.bricksByLevel()));
+            if (set.containsKey("keep")) ImageIO.write(lab.frame(c, c, 6, 0, true), "png", new File(out, String.format(Locale.ROOT, "heaps-%.2f.png", e.time())));
+        }
+        boolean good = worst < f(set, "most", 100); System.out.printf(Locale.ROOT, "%s: at most %.0f pixels of dust in one piece over clear air%n", good ? "heaps" : "FAILED heaps", worst); if (!good) System.exit(1);
+    }
+
     private static double grey(BufferedImage i, int x, int y) { int c = i.getRGB(x, y); return ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3.; }
 
     /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */

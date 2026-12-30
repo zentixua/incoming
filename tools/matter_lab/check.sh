@@ -36,6 +36,7 @@ lab brink brink                         # no line in smoke before the edge of th
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
 lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, then up
 lab column column                       # a great front over ground whose air has cells of two levels: no dust comes in clean air (5 puffs of it where each cell took the height by its own width)
+lab heaps heaps                         # its high heaps are seen from the ground up (pieces of 500 pixels hung in the sky while their dust was spread thin, 53 now)
 lab surge crowd crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9         # a late first step has bricks for all it asks
 lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 v=620 lasts=.5 ahead=89 up=89     # calm air in streets
 lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink
