@@ -113,9 +113,12 @@ public final class Field implements Place, Fire.Told {
     private @Nullable LevelChunk chunk;
     private long chunkAt = Long.MAX_VALUE;
     /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for the units of one tick. */
-    private final Long2ObjectOpenHashMap<LevelChunk> open = new Long2ObjectOpenHashMap<>();
-    private @Nullable LevelChunk opened;
-    private long openedAt = Long.MAX_VALUE;
+    private final LevelChunk[] open = new LevelChunk[OPEN * OPEN];
+    /** Where each of them is, and in which count of {@link #fresh} it was asked for: burning blocks are asked about in no order of their chunks. */
+    private final long[] openAt = new long[open.length];
+    private final int[] openIn = new int[open.length];
+    private static final int OPEN = 32;
+    private int count = 1;
     private int asked;
     private final BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
 
@@ -466,20 +469,24 @@ public final class Field implements Place, Fire.Told {
 
     /** Asked anew by everyone who comes from outside: a chunk may have gone since. */
     private void fresh() {
-        chunkAt = openedAt = Long.MAX_VALUE;
-        open.clear();
+        chunkAt = Long.MAX_VALUE;
+        count++;
+    }
+
+    private static int slot(int chunkX, int chunkZ) {
+        return chunkX & OPEN - 1 | (chunkZ & OPEN - 1) * OPEN;
     }
 
     /** Null where a change could not be written now: there the fire waits. */
     private @Nullable LevelChunk ready(int x, int z) {
+        int slot = slot(x >> 4, z >> 4);
         long at = ChunkPos.asLong(x >> 4, z >> 4);
-        if (at == openedAt) return opened;
-        openedAt = at;
-        if (open.containsKey(at)) return opened = open.get(at);
-        opened = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        for (int i = -1; i <= 1 && opened != null; i++) for (int k = -1; k <= 1; k++) if (level.getChunkSource().getChunkNow((x >> 4) + i, (z >> 4) + k) == null) opened = null;
-        open.put(at, opened);
-        return opened;
+        if (openAt[slot] == at && openIn[slot] == count) return open[slot];
+        LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        for (int i = -1; i <= 1 && c != null; i++) for (int k = -1; k <= 1; k++) if (level.getChunkSource().getChunkNow((x >> 4) + i, (z >> 4) + k) == null) c = null;
+        openAt[slot] = at;
+        openIn[slot] = count;
+        return open[slot] = c;
     }
 
     private @Nullable LevelChunk chunk(int x, int z) {
@@ -593,6 +600,8 @@ public final class Field implements Place, Fire.Told {
 
     private void unloaded(LevelChunk c) {
         fresh();
+        int slot = slot(c.getPos().x, c.getPos().z);
+        if (open[slot] == c) open[slot] = null;
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) fire.changed(c.getPos().x + x, c.getPos().z + z);
         if (!c.hasData(Burnt.TYPE)) return;
