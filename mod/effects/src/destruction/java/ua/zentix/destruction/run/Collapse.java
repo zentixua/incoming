@@ -912,6 +912,8 @@ public final class Collapse {
             due = false;
             look();
         }
+        // while the frame waits for a look, or all that strikes it till then would strike at once
+        if (frame != null && steps % LOOKS == 0 && (open > 0 || due)) frame.moment();
         if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT, WORK)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);

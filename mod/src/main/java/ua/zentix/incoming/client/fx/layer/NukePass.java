@@ -327,7 +327,7 @@ public final class NukePass {
     }
 
     private static int blank() {
-        if (blank < 0) { blank = texture(GlConst.GL_NEAREST); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
+        if (blank < 0) { blank = texture(GlConst.GL_NEAREST); BallGround.packed(); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
         return blank;
     }
 

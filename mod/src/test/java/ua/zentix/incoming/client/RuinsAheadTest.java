@@ -31,16 +31,48 @@ class RuinsAheadTest {
     /** What is kept from the eye holds its world with all its chunks: it goes when that world is left, and stays when only the renderer is made anew. */
     @Test
     void hiddenChunksGoWithTheirWorld() throws ReflectiveOperationException {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        ClientLevel world = (ClientLevel) ((sun.misc.Unsafe) field.get(null)).allocateInstance(ClientLevel.class);
+        ClientLevel world = world();
         RuinsAhead.HIDDEN.put(0L, new RuinsAhead.Said(world, null, 0, 1));
         RuinsAhead.gone(null, world);
         assertEquals(1, RuinsAhead.HIDDEN.size(), "the renderer alone is new");
         RuinsAhead.gone(null, null);
         assertTrue(RuinsAhead.HIDDEN.isEmpty(), "the world is left");
+    }
+
+    private static ClientLevel world() throws ReflectiveOperationException {
+        SharedConstants.tryDetectVersion();
+        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        Bootstrap.bootStrap();
+        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        return (ClientLevel) ((sun.misc.Unsafe) field.get(null)).allocateInstance(ClientLevel.class);
+    }
+
+    /** The land a flash has burnt keeps no world: it was left in memory with all its chunks, in the menu and beside the next one. */
+    @Test
+    void burntLandDoesNotHoldItsWorld() throws ReflectiveOperationException, InterruptedException {
+        ClientLevel world = world();
+        FlashBurn.begin(world);
+        var left = new java.lang.ref.WeakReference<>(world);
+        world = null;
+        for (int i = 0; i < 50 && left.get() != null; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        assertTrue(left.get() == null, "still held");
+    }
+
+    /** A chunk still in the making as its world is left is not kept for a frame that never comes. */
+    @Test
+    void whatIsFinishedAfterItsWorldIsLeftIsNotKept() {
+        Finished<String> made = new Finished<>();
+        int begun = made.begin();
+        made.add(begun, "in time");
+        assertEquals("in time", made.poll());
+        made.drop();
+        made.add(begun, "too late");
+        assertTrue(made.isEmpty());
+        made.add(made.begin(), "of the next world");
+        assertEquals("of the next world", made.poll());
     }
 }

@@ -33,6 +33,7 @@ lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the a
 lab calm calm                           # lumps of a great cloud at rest smooth by their law (.0002 off)
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
+lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
 lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, then up
 lab column column                       # a great front over ground whose air has cells of two levels: no dust comes in clean air (5 puffs of it where each cell took the height by its own width)
