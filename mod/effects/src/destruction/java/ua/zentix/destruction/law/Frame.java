@@ -87,7 +87,7 @@ public final class Frame {
     /** What hung in the air before is held once in so many blocks. */
     private static final int HELD = 16;
     /**
-     * Blocks looked at, streets and the houses beside included; a building that is larger is looked at whole all the same, up to {@link #WHOLE}, for one cut through is held by the cut. The load is worked out
+     * Blocks looked at, streets and the houses beside included; a building that is larger is looked at to the end of the reach all the same, up to {@link #WHOLE}, for one cut through is held by the cut. The load is worked out
      * over all of them at once, by conjugate gradients with a coarse grid over them ({@link Coarse}), so time and memory grow with the number and no faster: a look of 115,000 takes 0.5 s and 40 MB, one of
      * 409,000 1.8 s and 160 MB, on the laws' own thread. What is larger still is held where the look stopped, if something holds it there.
      */
@@ -1072,7 +1072,7 @@ public final class Frame {
     }
 
     /**
-     * Takes over what the bonds of a former look at the same building bear and have suffered: a second event looks again, and must not
+     * Takes over what the bonds of a former look at the same building bear and have suffered: two falls that become one are looked at again, and must not
      * find the damage of the first one to be how the building always stood. Not the rubble on it: some of that is a part now and weighs by itself.
      */
     public void inherit(Frame old) {

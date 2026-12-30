@@ -356,6 +356,42 @@ class StandsTest {
         }
     }
 
+    /** Rubble that came to rest in a house bore nothing of it when the fall began: a second look that measured the house with it as a part lost it again, and thousands of its 7,335 blocks came down of themselves. */
+    @Test
+    void rubbleIsNoPartOfTheHouseItLiesIn() {
+        Collapse c = new Collapse(Buildings.lobby(5, Stuffs.BRICK), 16, 0, 26, 48, 3000, 6);
+        c.open();
+        for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) if (x * x + y * y + z * z <= 16) c.remove(16 + x, 7 + y, 26 + z, 0, 0, 0, false);
+        c.close();
+        run(c);
+        int before = c.count;
+        c.again();
+        run(c);
+        assertTrue(c.looks == 2 && c.count - before < 20, "fell of itself " + (c.count - before) + " after " + before + ", looks " + c.looks);
+        c.free();
+    }
+
+    /** A chunk that came into memory after the fall began: what a second charge undermines there comes down like any other house. */
+    @Test
+    void aHouseSeenOnlyLaterFallsToo() {
+        Town t = new Town();
+        for (int k = 0; k < 4; k++) t.house(k * 20, 0, 9, 9, 8, Stuffs.BRICK, Stuffs.BOARDS);
+        Collapse c = new Collapse((x, y, z) -> x >= 32 ? Stuff.UNKNOWN : t.at(x, y, z), 4, 0, 4, 48, 3000, 1);
+        c.open();
+        for (int z = 0; z < 9; z++) for (int y = 0; y < 4; y++) c.remove(0, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        c.refresh(t, (x, y, z, k) -> true);
+        c.open();
+        for (int x = 40; x < 49; x++) for (int z = 0; z < 9; z++) for (int y = 0; y < 4; y++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        int left = 0;
+        for (int x = 40; x < 49; x++) for (int z = 0; z < 9; z++) for (int y = 5; y < 9; y++) if (c.at(x, y, z).solid()) left++;
+        assertTrue(left < 20, left + " blocks hang over the house's lost foot");
+        c.free();
+    }
+
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {

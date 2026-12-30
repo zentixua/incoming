@@ -647,7 +647,7 @@ public final class Collapse {
                 // what went before, by this fall or by others, and what lies in its place; the new holes below
                 for (int i = 0; i < frame.n; i++) {
                     int x = frame.x[i], y = frame.y[i], z = frame.z[i];
-                    if (!pending.containsKey(key(x, y, z)) && (now.get(x, y, z) != Changed.NONE || at(x, y, z).form() == Stuff.Form.VOID)) frame.remove(x, y, z);
+                    if (!pending.containsKey(key(x, y, z)) && (now.get(x, y, z) != Changed.NONE || loose(x, y, z) || at(x, y, z).form() == Stuff.Form.VOID)) frame.remove(x, y, z);
                 }
             }
             // rubble that the frame counts as a part now is no loose rubble any more
@@ -678,9 +678,12 @@ public final class Collapse {
 
     /** What stood in the place when the fall began, or what somebody built there since; null: what is there now. */
     private @Nullable Stuff began(int x, int y, int z) {
-        // a place that is seen no more says nothing of what this fall has made of it
+        // a place that is seen no more says nothing of what this fall has made of it, one seen since only what is there now
         Stuff s = before.at(x, y, z) == Stuff.UNKNOWN ? Stuff.AIR : first.at(x, y, z);
-        return s.form() != Stuff.Form.VOID ? s : pending.get(key(x, y, z));
+        if (s.form() != Stuff.Form.VOID && s != Stuff.UNKNOWN) return s;
+        s = pending.get(key(x, y, z));
+        // its rubble bore nothing then: a building measured with it as a part would lose it again and fall of itself
+        return s == null && loose(x, y, z) ? Stuff.AIR : s;
     }
 
     /** What the events have taken since the last look, by material, and between which corners. */
