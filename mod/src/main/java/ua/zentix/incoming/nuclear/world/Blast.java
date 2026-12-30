@@ -440,7 +440,6 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
             if (b.trunk.length < words) b.trunk = new long[words];
             else java.util.Arrays.fill(b.trunk, 0, words, 0L);
             if (b.loads.length < cells) b.loads = new WaveLoad[cells];
-            else java.util.Arrays.fill(b.loads, 0, cells, null);
             this.air = b.air;
             this.trunk = b.trunk;
             this.loads = b.loads;
@@ -460,6 +459,8 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         /** Return buffers to shared storage. */
         void close() {
             if (spread) w.fold();
+            // nothing of this burst stays with the thread
+            java.util.Arrays.fill(loads, null);
             pooled.busy = false;
         }
 
