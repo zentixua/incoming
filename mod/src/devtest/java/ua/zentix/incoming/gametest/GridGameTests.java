@@ -153,14 +153,14 @@ public final class GridGameTests {
         h.assertTrue(chunks.size() == 1, "lamps in " + chunks.size() + " chunks");
         // unit of work - no more than a given number of lamps, the rest - the next
         LevelChunk chunk = level.getChunk(chunks.get(0).x, chunks.get(0).z);
-        ChunkLights.Pass first = ChunkLights.apply(level, chunk, true, 5);
+        ChunkLights.Pass first = ChunkLights.apply(level, chunk, true, 5, 0, null);
         int dark = first.changed();
         h.assertTrue(dark == 5 && !first.done(), "per unit redeemed " + dark + " instead of 5 (chunk passed: " + first.done() + ")");
         // exactly as many lamps as are left from the stopping place - the chunk is passed through the same passage
         ChunkLights.Pass rest = ChunkLights.apply(level, chunk, true, placed.size() - 5, first.next(), null);
         dark += rest.changed();
         h.assertTrue(rest.done(), "the chunk exactly with the lamp limit has not been completed to the end");
-        h.assertTrue(ChunkLights.apply(level, chunk, true, 1).changed() == 0, "after going all the way there are lamps left");
+        h.assertTrue(ChunkLights.apply(level, chunk, true, 1, 0, null).changed() == 0, "after going all the way there are lamps left");
         h.assertTrue(dark == placed.size(), "repaid " + dark + " from " + placed.size());
         for (var e : placed.entrySet()) {
             BlockState now = level.getBlockState(e.getKey());
@@ -173,7 +173,7 @@ public final class GridGameTests {
             h.assertTrue(now == GridLights.unlit(e.getValue()), "double " + e.getValue() + " changed from neighbors: " + now);
         }
         int light = 0;
-        for (ChunkPos c : chunks) light += ChunkLights.apply(level, level.getChunk(c.x, c.z), false);
+        for (ChunkPos c : chunks) light += ChunkLights.apply(level, level.getChunk(c.x, c.z), false, Integer.MAX_VALUE, 0, null).changed();
         h.assertTrue(light == placed.size(), "lit " + light + " from " + placed.size());
         for (var e : placed.entrySet()) {
             BlockState now = level.getBlockState(e.getKey());
@@ -239,12 +239,12 @@ public final class GridGameTests {
         level.setBlock(bulb, Blocks.COPPER_BULB.defaultBlockState(), Block.UPDATE_ALL);
         h.assertTrue(level.getBlockState(bulb).is(Blocks.COPPER_BULB) && !level.getBlockState(bulb).getValue(CopperBulbBlock.LIT), "the copper lamp is wrong");
         LevelChunk chunk = level.getChunkAt(lamp);
-        h.assertTrue(ChunkLights.apply(level, chunk, true) == 2, "the lights didn't go out");
+        h.assertTrue(ChunkLights.apply(level, chunk, true, Integer.MAX_VALUE, 0, null).changed() == 2, "the lights didn't go out");
         // in the dark: the red stone lamp lost its signal, the copper one appeared
         level.setBlock(lamp.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(bulb.above(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         h.assertTrue(GridLights.isUnlit(level.getBlockState(lamp)) && GridLights.isUnlit(level.getBlockState(bulb)), "doubles were replaced by neighbors");
-        h.assertTrue(ChunkLights.apply(level, chunk, false) == 2, "the lamps didn't light up");
+        h.assertTrue(ChunkLights.apply(level, chunk, false, Integer.MAX_VALUE, 0, null).changed() == 2, "the lamps didn't light up");
         h.startSequence()
                 .thenWaitUntil(() -> {
                     BlockState l = level.getBlockState(lamp), b = level.getBlockState(bulb);
@@ -585,9 +585,9 @@ public final class GridGameTests {
         for (int i = 0; i < 128 * 8; i++) level.setBlock(lamps.get(i), Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         t0 = System.nanoTime();
         int n = 0;
-        for (int i = 128; i < 256; i++) n += ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), true);
+        for (int i = 128; i < 256; i++) n += ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), true, Integer.MAX_VALUE, 0, null).changed();
         long apply = System.nanoTime() - t0;
-        for (int i = 128; i < 256; i++) ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), false);
+        for (int i = 128; i < 256; i++) ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), false, Integer.MAX_VALUE, 0, null).changed();
         // and lamps from neighboring areas, if they are in these chunks
         h.assertTrue(n >= 128 * 8, "repaid " + n);
         t0 = System.nanoTime();
@@ -596,7 +596,7 @@ public final class GridGameTests {
             m += ChunkLights.applyInPlace(level, level.getChunk(held.get(i).x, held.get(i).z), true, Integer.MAX_VALUE, 0, true, new LongArrayList(), null).changed();
         }
         long inPlace = System.nanoTime() - t0;
-        for (int i = 256; i < 384; i++) ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), false);
+        for (int i = 256; i < 384; i++) ChunkLights.apply(level, level.getChunk(held.get(i).x, held.get(i).z), false, Integer.MAX_VALUE, 0, null).changed();
         Incoming.LOG.info("GRIDBENCH lamp: setBlock {} μs, ChunkLights.apply {} μs, in the palette {} μs (with passage of sections, according to {} and {} lamps)",
                 String.format(Locale.ROOT, "%.1f", set / 1e3 / (128 * 8)), String.format(Locale.ROOT, "%.1f", apply / 1e3 / n),
                 String.format(Locale.ROOT, "%.1f", inPlace / 1e3 / m), n, m);
@@ -1256,7 +1256,8 @@ public final class GridGameTests {
         ServerLevel level = h.getLevel();
         quiet(level);
         var chunks = level.getChunkSource();
-        ChunkPos far = new ChunkPos(h.absolutePos(CENTER.north(480)));
+        // aside in X, not back along Z among the platforms of earlier tests, whose chunks and tickets would keep it in memory
+        ChunkPos far = new ChunkPos(h.absolutePos(CENTER.west(1500)));
         Map<BlockPos, BlockState> placed = new LinkedHashMap<>();
         Map<BlockPos, Holder<Biome>> biomes = new LinkedHashMap<>();
         BlockPos[] glow = new BlockPos[1], chest = new BlockPos[1], own = new BlockPos[1];
@@ -1350,7 +1351,7 @@ public final class GridGameTests {
         BlockPos lamp = h.absolutePos(CENTER);
         level.setBlock(lamp, Blocks.SEA_LANTERN.defaultBlockState(), Block.UPDATE_ALL);
         LevelChunk chunk = level.getChunkAt(lamp);
-        h.assertTrue(ChunkLights.apply(level, chunk, true) >= 1, "the lantern didn't go out");
+        h.assertTrue(ChunkLights.apply(level, chunk, true, Integer.MAX_VALUE, 0, null).changed() >= 1, "the lantern didn't go out");
         try {
             CompoundTag own = ChunkSerializer.write(level, chunk);
             h.assertTrue(own.toString().contains("incoming:unlit_sea_lantern"), "there is no double in the tag - there is nothing to check");
@@ -1381,7 +1382,7 @@ public final class GridGameTests {
             ChunkSaves.onSave(new ChunkDataEvent.Save(proto, level, protoTag));
             h.assertTrue(protoTag.equals(pattern), "underloaded chunk tag changed");
         } finally {
-            ChunkLights.apply(level, chunk, false);
+            ChunkLights.apply(level, chunk, false, Integer.MAX_VALUE, 0, null).changed();
         }
         h.succeed();
     }
@@ -1454,25 +1455,63 @@ public final class GridGameTests {
         BlockState twin = GridLights.unlit(Blocks.SEA_LANTERN.defaultBlockState());
         PalettedContainer<BlockState> global = globalWithoutLamps();
         h.assertTrue(global.maybeHas(GridLights::isUnlit), "the palette answers “no” itself - there is nothing to check");
-        h.assertFalse(Palettes.contains(global, GridLights::isUnlit), "a double was found in the global palette without duplicates");
+        h.assertFalse(Palettes.contains(global, GridLights.toConvert(false)), "a double was found in the global palette without duplicates");
         global.set(7, 7, 7, twin);
-        h.assertTrue(Palettes.contains(global, GridLights::isUnlit), "duplicate not found in global palette");
+        h.assertTrue(Palettes.contains(global, GridLights.toConvert(false)), "duplicate not found in global palette");
+        h.assertTrue(Palettes.contains(global, GridLights::isUnlit) && !Palettes.contains(globalWithoutLamps(), GridLights::isUnlit), "the question to every state answers otherwise");
 
         PalettedContainer<BlockState> stale = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(),
                 PalettedContainer.Strategy.SECTION_STATES);
         stale.set(1, 2, 3, twin);
         stale.set(1, 2, 3, Blocks.STONE.defaultBlockState());
         h.assertTrue(stale.maybeHas(GridLights::isUnlit), "the small palette forgot the departed double - there is nothing to check");
-        h.assertFalse(Palettes.contains(stale, GridLights::isUnlit), "the double who left the section was found based on the palette");
+        h.assertFalse(Palettes.contains(stale, GridLights.toConvert(false)), "the double who left the section was found based on the palette");
 
         // 100 different states - palette-hash-table, also remembers the departed double
         PalettedContainer<BlockState> hashed = withoutLamps(100);
         hashed.set(15, 15, 15, twin);
         hashed.set(15, 15, 15, Blocks.STONE.defaultBlockState());
         h.assertTrue(hashed.maybeHas(GridLights::isUnlit), "palette-hash-table forgot the departed double - there is nothing to check");
-        h.assertFalse(Palettes.contains(hashed, GridLights::isUnlit), "the departed double was found using the palette hash table");
+        h.assertFalse(Palettes.contains(hashed, GridLights.toConvert(false)), "the departed double was found using the palette hash table");
         hashed.set(15, 15, 15, twin);
-        h.assertTrue(Palettes.contains(hashed, GridLights::isUnlit), "duplicate in palette-hash-table not found");
+        h.assertTrue(Palettes.contains(hashed, GridLights.toConvert(false)), "duplicate in palette-hash-table not found");
+        h.succeed();
+    }
+
+    /**
+     * The search by numbers finds what asking every block finds, in the same order, in a section of one state, with each kind of palette, with
+     * states that have left it, and while the places it has passed are being switched.
+     */
+    @GameTest(template = "range", timeoutTicks = 40, batch = "grid_search", manualOnly = true)
+    public static void lampsAreFoundWhereTheyAre(GameTestHelper h) {
+        java.util.Set<BlockState> lamps = GridLights.toConvert(true);
+        List<BlockState> all = new ArrayList<>(), kinds = List.copyOf(lamps);
+        for (BlockState s : Block.BLOCK_STATE_REGISTRY) if (!lamps.contains(s) && !GridLights.isUnlit(s)) all.add(s);
+        java.util.Random random = new java.util.Random(7);
+        for (int size : new int[]{1, 2, 14, 15, 16, 17, 100, 255, 256, 300, 2000}) {
+            for (int lit = 0; lit < 4; lit++) {
+                var states = new net.minecraft.world.level.chunk.PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, lit == 3 ? kinds.getFirst() : all.getFirst(),
+                        net.minecraft.world.level.chunk.PalettedContainer.Strategy.SECTION_STATES);
+                List<BlockState> some = new ArrayList<>();
+                for (int i = 0; i < size; i++) some.add(all.get(random.nextInt(all.size())));
+                for (int i = 0; size > 1 && i < 4096; i++) {
+                    BlockState s = lit > 0 && random.nextInt(40) == 0 ? kinds.get(random.nextInt(kinds.size())) : some.get(random.nextInt(size));
+                    states.set(i & 15, i >> 8, i >> 4 & 15, s);
+                    // a lamp the palette remembers after it has gone
+                    if (lit == 1 && lamps.contains(s)) states.set(i & 15, i >> 8, i >> 4 & 15, some.getFirst());
+                }
+                List<Integer> asked = new ArrayList<>(), found = new ArrayList<>();
+                for (int i = 0; i < 4096; i++) if (lamps.contains(states.get(i & 15, i >> 8, i >> 4 & 15))) asked.add(i);
+                h.assertTrue(Palettes.contains(states, lamps) == !asked.isEmpty(), size + " states, " + lit + ": contains");
+                var search = new Palettes.Search(states, lamps);
+                for (int b = search.next(0); b >= 0; b = search.next(b + 1)) {
+                    found.add(b);
+                    states.set(b & 15, b >> 8, b >> 4 & 15, GridLights.unlit(states.get(b & 15, b >> 8, b >> 4 & 15)));
+                }
+                h.assertTrue(found.equals(asked), size + " states, " + lit + ": found " + found.size() + " of " + asked.size());
+                h.assertFalse(Palettes.contains(states, lamps), size + " states, " + lit + ": a lamp is left");
+            }
+        }
         h.succeed();
     }
 

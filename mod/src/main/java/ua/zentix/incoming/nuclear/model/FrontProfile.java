@@ -10,7 +10,7 @@ package ua.zentix.incoming.nuclear.model;
  * not minutes. Pressure remains a function of range, as in the model; only arrival time changes. Dust wall, sound, damage,
  * knockback and ruins take their timing from here and arrive together.
  */
-public final class FrontProfile {
+public final class FrontProfile extends FrontTable {
     /** Distance by which the front finishes slowing, blocks (at least three times {@code slowFrom}). */
     public static final double SLOW_TO = 600;
     /** Maximum distance where the front follows the model (at 15 kt and scale 1, two fireball radii are 400–500 blocks). */
@@ -19,18 +19,8 @@ public final class FrontProfile {
     public static final double SOUND_SPEED = 17.15;
     private static final int NODES = 2000;
 
-    /** Distances, blocks (first node is 0), ascending. */
-    private final double[] range;
-    /** Arrival times at nodes, ticks, ascending. */
-    private final double[] time;
-
-    /** Speed beyond the table, blocks per tick. */
-    private final double tail;
-
     private FrontProfile(double[] range, double[] time, double tail) {
-        this.range = range;
-        this.time = time;
-        this.tail = tail;
+        super(range, time, tail);
     }
 
     /** Distance where the front follows the model: two fireball radii, no farther than {@link #SLOW_FROM_MAX}. */
@@ -87,26 +77,6 @@ public final class FrontProfile {
 
     /** Ticks until the front reaches distance {@code blocks} from the detonation point. */
     public double arrivalTicks(double blocks) {
-        if (blocks <= 0) return 0;
-        if (blocks >= range[NODES]) return time[NODES] + (blocks - range[NODES]) / tail;
-        return interpolate(range, time, blocks);
-    }
-
-    /** Front distance from detonation after {@code ticks}, blocks (inverse of {@link #arrivalTicks}). */
-    public double radiusAt(double ticks) {
-        if (ticks <= 0) return 0;
-        if (ticks >= time[NODES]) return range[NODES] + (ticks - time[NODES]) * tail;
-        return interpolate(time, range, ticks);
-    }
-
-    private static double interpolate(double[] xs, double[] ys, double x) {
-        int lo = 0, hi = xs.length - 1;
-        while (hi - lo > 1) {
-            int m = (lo + hi) >>> 1;
-            if (xs[m] <= x) lo = m;
-            else hi = m;
-        }
-        double f = (x - xs[lo]) / (xs[hi] - xs[lo]);
-        return ys[lo] + f * (ys[hi] - ys[lo]);
+        return arrival(blocks);
     }
 }

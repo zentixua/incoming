@@ -100,7 +100,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `line=<ticks>` (the server's packets come up to so many ticks late, unevenly; 0: off), `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes
@@ -109,10 +109,19 @@ three oaks  (`dry`: a savanna site; `gallery`: instead of them a lit gallery 20 
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not
-deferred). Same blocks break in the same wind each run: threshold scatter (`BlockResponse.jitterAt`)
+deferred). Same blocks break in the same wind each run: what is rolled by a block's place
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
+
+## Houses falling before the nuclear wave (`StreetPart`)
+- `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `fallsplay <s> [pace]` (pace 0 holds the moment).
+- `falls info|voxy|all|keep|far|blue|glass|late|sheer <n>|shake`: `far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has
+  stained windows; `glass`: four kinds, house by house; `shake`: holes in the stores packed; `-Dzentix.sweep.faces=<n>`: a smaller card.
+- `falls city [share with a house] [blocks from the burst]`: a city of 8 600 chunks falls before the camera again and again, no strike needed, its share of the card
+  and its worst frame in the log; with `voxy`, or fog hides it; `fallsplay <s> 0`, `falls city off`.
+- Voxy runs in the cloud too, on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 tools/sandbox.sh start voxy`. Its picture beside the pieces
+  in its place, same camera: `falls keep`, `street 70`, `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
 
 ## Mobs under a flash: `fright <village|one|kinds|poses> <kt> [m] [site]`
 A real burst `m` north (default 2500) of a plains village with villagers in its streets, one villager before a house, one of each kind, or four

@@ -44,6 +44,7 @@ public record Detonation(Vec3 at, double kg, Cause cause, Vec3 way, @Nullable Di
         pierced = List.copyOf(pierced);
     }
 
+    /** @param cause of this event alone: land that a listener keeps from the charge is closed to it for good ({@link ua.zentix.base.api.BlockWriter#close}) */
     public static Detonation of(Vec3 at, double kg, Cause cause) {
         return new Detonation(at, kg, cause, Vec3.ZERO, null, 0, List.of(), 0, null, null, true);
     }

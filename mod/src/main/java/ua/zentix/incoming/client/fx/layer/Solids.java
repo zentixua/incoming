@@ -1,8 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.SectionPos;
@@ -15,7 +13,6 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.scene.view.OpenAir;
@@ -58,42 +55,45 @@ public final class Solids {
     /** Custom texture unit (12 — pall noise, 13 — {@link OpenAir}). */
     static final int UNIT = 15;
 
-    private static int texture = -1;
-    private static ByteBuffer section, zeros, full;
-    /** World section whose blocks occupy each slot, and section for which it was zeroed ({@link SectionPos#asLong}). */
-    private static long[] STORED = new long[ALL], ZEROED = new long[ALL];
-    /** Section block fingerprint when read ({@link #print}). */
-    private static long[] PRINT = new long[ALL];
-    /** “Slot zeroed at texture creation” in {@link #ZEROED}: no need to zero it again. */
+    /** What one view of the world keeps: its texture and what stands in it. */
+    private static final class Window {
+        int texture = -1;
+        /** World section whose blocks occupy each slot, and section for which it was zeroed ({@link SectionPos#asLong}). */
+        final long[] stored = new long[ALL], zeroed = new long[ALL];
+        /** Section block fingerprint when read ({@link #print}), and when that was: one that goes on changing is read again after {@link #RESTS} ns. */
+        final long[] print = new long[ALL], readAt = new long[ALL];
+        /** Slots of columns that changed, whose sections are still to be looked at: a whole street at once took 12 ms. Slots whose section was found changed and is not read yet. */
+        final java.util.BitSet look = new java.util.BitSet(ALL), stale = new java.util.BitSet(ALL);
+        int refreshAt, nearTurn, x0, y0, z0;
+        /** {@link GroundChanges} are read up to this entry. */
+        long changesRead;
+        boolean ready;
+        Vec3 eye = Vec3.ZERO;
+        WeakReference<ClientLevel> world = new WeakReference<>(null);
+    }
+
+    private static Window w = new Window();
+    /** “Slot zeroed with the whole window” in {@link Window#zeroed}: no need to zero it again. */
     private static final long FRESH = Long.MIN_VALUE + 1;
-    private static int[] PENDING = new int[ALL];
-    private static long[] PENDING_KEY = new long[ALL];
+    private static final long RESTS = 100_000_000L;
+
+    // for one update, whoever's view it is
+    private static ByteBuffer section, zeros, full;
+    private static final int[] PENDING = new int[ALL];
+    private static final long[] PENDING_KEY = new long[ALL];
     /** Read order: squared eye distance (blocks², integer) in high bits, index in low 11 bits. */
-    private static long[] ORDER = new long[ALL];
-    private static int[] NEAR_PENDING = new int[ALL];
-    private static int refreshAt, nearTurn;
+    private static final long[] ORDER = new long[ALL];
+    private static final int[] NEAR_PENDING = new int[ALL];
     /** Holds back light, wholly or in part. */
     private static final java.util.function.Predicate<BlockState> HOLDS = st -> SolidShapes.code(st) != 0;
     private static final java.util.function.Predicate<BlockState> OPEN = st -> SolidShapes.code(st) != SolidShapes.SOLID;
     /** A section's palette numbers, and the codes of its palette. */
     private static final int[] IDS = new int[4096];
     private static byte[] CODES = new byte[256];
-    /** Chunk columns of the window whose blocks changed since the last look, by {@code floorMod}; read up to this entry of {@link GroundChanges}. */
-    private static boolean[] CHANGED = new boolean[SX * SX];
-    private static long changesRead;
-    /** Slots of columns that changed, whose sections are still to be looked at: a whole street at once took 12 ms. */
-    private static java.util.BitSet LOOK = new java.util.BitSet(ALL);
-    /** When each slot was read last: one that goes on changing is read again after {@link #RESTS} ns. */
-    private static long[] READ_AT = new long[ALL];
-    private static final long RESTS = 100_000_000L;
-    /** Slots whose section was found changed and is not read yet. */
-    private static java.util.BitSet STALE = new java.util.BitSet(ALL);
-    private static int x0, y0, z0;
-    private static boolean ready;
-    private static Vec3 eye = Vec3.ZERO;
-    private static WeakReference<ClientLevel> world = new WeakReference<>(null);
+    /** Chunk columns of the window whose blocks changed since the last look, by {@code floorMod}. */
+    private static final boolean[] CHANGED = new boolean[SX * SX];
     /** Sections near this frame's light sources (refreshed every frame). */
-    private static long[] NEAR = new long[32];
+    private static final long[] NEAR = new long[32];
     private static int nears;
 
     private Solids() {}
@@ -137,7 +137,7 @@ public final class Solids {
     /** The same with {@code nanos} for reading blocks. */
     static boolean update(ClientLevel level, Vec3 eye, long nanos) {
         try {
-            return ready = fill(level, eye, nanos);
+            return w.ready = fill(level, eye, nanos);
         } finally {
             nears = 0;
         }
@@ -152,21 +152,17 @@ public final class Solids {
         GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
         GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
         ensure();
-        if (level != world.get()) {
-            // previous-world sections in the window are not ours: zero their slots again (slots still zero since creation stay as is)
-            for (int k = 0; k < ALL; k++) {
-                if (STORED[k] != Long.MIN_VALUE || ZEROED[k] != FRESH) ZEROED[k] = Long.MIN_VALUE;
-                STORED[k] = Long.MIN_VALUE;
-            }
-            world = new WeakReference<>(level);
-        }
-        Solids.eye = eye;
         int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
-        x0 = OpenAir.start(ex, SIZE_XZ);
-        y0 = OpenAir.start(ey, SIZE_Y);
-        z0 = OpenAir.start(ez, SIZE_XZ);
-        int sx0 = x0 >> 4, sy0 = y0 >> 4, sz0 = z0 >> 4;
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
+        int x = OpenAir.start(ex, SIZE_XZ), y = OpenAir.start(ey, SIZE_Y), z = OpenAir.start(ez, SIZE_XZ);
+        // another world, or nothing of the last window is in this one: the card empties it at once, not section by section
+        if (level != w.world.get() || Math.abs(x - w.x0) >= SIZE_XZ || Math.abs(y - w.y0) >= SIZE_Y || Math.abs(z - w.z0) >= SIZE_XZ) {
+            blank();
+            w.world = new WeakReference<>(level);
+        }
+        w.eye = eye;
+        w.x0 = x; w.y0 = y; w.z0 = z;
+        int sx0 = x >> 4, sy0 = y >> 4, sz0 = z >> 4;
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, w.texture);
         changes(sx0, sz0);
         int pending = 0, nearPending = 0, i = 0;
         long looks = System.nanoTime();
@@ -176,23 +172,23 @@ public final class Solids {
                     int slot = slot(sx, sy, sz);
                     long key = SectionPos.asLong(sx, sy, sz);
                     boolean close = isNear(key);
-                    if (CHANGED[Math.floorMod(sx, SX) * SX + Math.floorMod(sz, SX)]) LOOK.set(slot);
-                    boolean due = Math.floorMod(i++ - refreshAt, ALL) < REFRESH || close || STALE.get(slot);
-                    if (STORED[slot] == key) {
-                        long now = LOOK.get(slot) || due ? System.nanoTime() : 0;
+                    if (CHANGED[Math.floorMod(sx, SX) * SX + Math.floorMod(sz, SX)]) w.look.set(slot);
+                    boolean due = Math.floorMod(i++ - w.refreshAt, ALL) < REFRESH || close || w.stale.get(slot);
+                    if (w.stored[slot] == key) {
+                        long now = w.look.get(slot) || due ? System.nanoTime() : 0;
                         // what has no time now is looked at in the next frames
-                        if (!due && LOOK.get(slot) && now - looks < nanos / 2) due = true;
+                        if (!due && w.look.get(slot) && now - looks < nanos / 2) due = true;
                         if (!due) continue;
-                        if (!close && now - READ_AT[slot] < RESTS) { LOOK.set(slot); continue; }
-                        LOOK.clear(slot);
-                        if (PRINT[slot] == print(level, sx, sy, sz)) continue;
+                        if (!close && now - w.readAt[slot] < RESTS) { w.look.set(slot); continue; }
+                        w.look.clear(slot);
+                        if (w.print[slot] == print(level, sx, sy, sz)) continue;
                     }
-                    if (STORED[slot] != key && ZEROED[slot] != key) {
+                    if (w.stored[slot] != key && w.zeroed[slot] != key) {
                         // another section in this slot — zero immediately: its blocks are not our occluders here
-                        if (ZEROED[slot] != FRESH) upload(sx, sy, sz, zeros);
-                        ZEROED[slot] = key;
+                        if (w.zeroed[slot] != FRESH) upload(sx, sy, sz, zeros);
+                        w.zeroed[slot] = key;
                         // slot now contains zeroes, not previous section blocks: reread that section if it returns
-                        STORED[slot] = Long.MIN_VALUE;
+                        w.stored[slot] = Long.MIN_VALUE;
                     }
                     PENDING[pending] = slot;
                     PENDING_KEY[pending] = key;
@@ -208,16 +204,16 @@ public final class Solids {
         }
         Arrays.fill(CHANGED, false);
         // a changed section that finds no time now still has its old fingerprint and is due again by this
-        STALE.clear();
-        for (int k = 0; k < pending; k++) if (STORED[PENDING[k]] == PENDING_KEY[k]) STALE.set(PENDING[k]);
-        refreshAt = (refreshAt + REFRESH) % ALL;
+        w.stale.clear();
+        for (int k = 0; k < pending; k++) if (w.stored[PENDING[k]] == PENDING_KEY[k]) w.stale.set(PENDING[k]);
+        w.refreshAt = (w.refreshAt + REFRESH) % ALL;
         long start = System.nanoTime();
         // fire sections get at most half the budget, rotating between frames
         for (int k = 0; k < nearPending; k++) {
             if (k > 0 && System.nanoTime() - start > nanos / 2) break;
-            read(level, NEAR_PENDING[Math.floorMod(k + nearTurn, nearPending)]);
+            read(level, NEAR_PENDING[Math.floorMod(k + w.nearTurn, nearPending)]);
         }
-        nearTurn = Math.floorMod(nearTurn + 1, ALL);
+        w.nearTurn = Math.floorMod(w.nearTurn + 1, ALL);
         // remaining window from eye to edge, at least one section
         int far = pending - nearPending;
         Arrays.sort(ORDER, 0, far);
@@ -232,24 +228,24 @@ public final class Solids {
 
     /** Share of the window's sections within {@code flat} blocks to the sides and {@code high} up and down of the eye that have been read, 0…1: an unread one holds nothing back. */
     static float read(int flat, int high) {
-        if (!ready) return 0;
+        if (!w.ready) return 0;
         int all = 0, there = 0;
-        for (int sx = (int) Math.floor(eye.x - flat) >> 4; sx <= (int) Math.floor(eye.x + flat) >> 4; sx++)
-            for (int sy = (int) Math.floor(eye.y - high) >> 4; sy <= (int) Math.floor(eye.y + high) >> 4; sy++)
-                for (int sz = (int) Math.floor(eye.z - flat) >> 4; sz <= (int) Math.floor(eye.z + flat) >> 4; sz++) {
+        for (int sx = (int) Math.floor(w.eye.x - flat) >> 4; sx <= (int) Math.floor(w.eye.x + flat) >> 4; sx++)
+            for (int sy = (int) Math.floor(w.eye.y - high) >> 4; sy <= (int) Math.floor(w.eye.y + high) >> 4; sy++)
+                for (int sz = (int) Math.floor(w.eye.z - flat) >> 4; sz <= (int) Math.floor(w.eye.z + flat) >> 4; sz++) {
                     all++;
-                    if (STORED[slot(sx, sy, sz)] == SectionPos.asLong(sx, sy, sz)) there++;
+                    if (w.stored[slot(sx, sy, sz)] == SectionPos.asLong(sx, sy, sz)) there++;
                 }
         return there / (float) all;
     }
 
     private static void changes(int sx0, int sz0) {
         long head = GroundChanges.head();
-        if (!GroundChanges.since(changesRead, (bx0, bz0, bx1, bz1) -> {
+        if (!GroundChanges.since(w.changesRead, (bx0, bz0, bx1, bz1) -> {
             int a = Math.max(bx0 >> 4, sx0), b = Math.min(bx1 >> 4, sx0 + SX - 1), c = Math.max(bz0 >> 4, sz0), d = Math.min(bz1 >> 4, sz0 + SX - 1);
             for (int x = a; x <= b; x++) for (int z = c; z <= d; z++) CHANGED[Math.floorMod(x, SX) * SX + Math.floorMod(z, SX)] = true;
         })) Arrays.fill(CHANGED, true);
-        changesRead = head;
+        w.changesRead = head;
     }
 
     private static boolean isNear(long key) {
@@ -265,7 +261,7 @@ public final class Solids {
     static final int BATCH = 128;
     private static int pbo = -1, batched;
     private static ByteBuffer batch;
-    private static int[] BATCH_AT = new int[BATCH * 3];
+    private static final int[] BATCH_AT = new int[BATCH * 3];
 
     /**
      * Add section to a frame upload batch ({@link #flush}): direct memory upload to a texture still read by the previous
@@ -305,11 +301,13 @@ public final class Solids {
     private static void read(ClientLevel level, int o) {
         long key = PENDING_KEY[o];
         int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key);
-        PRINT[PENDING[o]] = print(level, sx, sy, sz);
-        upload(sx, sy, sz, blocks(level, sx, sy, sz));
-        STORED[PENDING[o]] = key;
-        READ_AT[PENDING[o]] = System.nanoTime();
-        STALE.clear(PENDING[o]);
+        w.print[PENDING[o]] = print(level, sx, sy, sz);
+        ByteBuffer data = blocks(level, sx, sy, sz);
+        // a slot that has nothing of this section yet is empty already
+        if (data != zeros || w.stored[PENDING[o]] == key) upload(sx, sy, sz, data);
+        w.stored[PENDING[o]] = key;
+        w.readAt[PENDING[o]] = System.nanoTime();
+        w.stale.clear(PENDING[o]);
     }
 
     /**
@@ -369,21 +367,16 @@ public final class Solids {
 
     /**
      * This frame's window to shader {@code s}: texture on unit {@link #UNIT} ({@code HeatSolids}), {@code HeatSolidsAt} —
-     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. Like
-     * {@link PallAir#bind}: unit index directly into the program, on every bind.
+     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. The unit itself: {@link LayerUnits}.
      */
     static void bind(ShaderInstance s) {
-        boolean on = ready && texture >= 0;
-        s.safeGetUniform("HeatSolidsAt").set((float) (x0 - eye.x), (float) (y0 - eye.y), (float) (z0 - eye.z), on ? 1f : 0f);
-        s.safeGetUniform("HeatSolidsWrap").set((float) Math.floorMod(x0, SIZE_XZ), (float) Math.floorMod(y0, SIZE_Y), (float) Math.floorMod(z0, SIZE_XZ));
+        boolean on = w.ready && w.texture >= 0;
+        s.safeGetUniform("HeatSolidsAt").set((float) (w.x0 - w.eye.x), (float) (w.y0 - w.eye.y), (float) (w.z0 - w.eye.z), on ? 1f : 0f);
+        s.safeGetUniform("HeatSolidsWrap").set((float) Math.floorMod(w.x0, SIZE_XZ), (float) Math.floorMod(w.y0, SIZE_Y), (float) Math.floorMod(w.z0, SIZE_XZ));
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? texture : Empty3D.texture());
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? w.texture : Empty3D.texture());
         GlStateManager._activeTexture(unit);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeatSolids"), UNIT);
-        ProgramManager.glUseProgram(program);
     }
 
     /** Window no longer bound here (after the pass): 3D texture unbound from its unit to avoid interfering with other programs. */
@@ -395,154 +388,41 @@ public final class Solids {
     }
 
     private static void ensure() {
-        if (texture >= 0) return;
-        section = MemoryUtil.memAlloc(4096);
-        zeros = MemoryUtil.memCalloc(4096);
-        batch = MemoryUtil.memAlloc(BATCH * 4096);
-        full = MemoryUtil.memAlloc(4096);
-        for (int k = 0; k < 4096; k++) full.put(k, (byte) 255);
-        Arrays.fill(STORED, Long.MIN_VALUE);
-        Arrays.fill(ZEROED, FRESH);
-        texture = GL11.glGenTextures();
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
+        if (w.texture >= 0) return;
+        if (section == null) {
+            section = MemoryUtil.memAlloc(4096);
+            zeros = MemoryUtil.memCalloc(4096);
+            batch = MemoryUtil.memAlloc(BATCH * 4096);
+            full = MemoryUtil.memAlloc(4096);
+            for (int k = 0; k < 4096; k++) full.put(k, (byte) 255);
+        }
+        w.texture = GL11.glGenTextures();
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, w.texture);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        // zero entire window in one call (uninitialized contents are undefined); slots marked “zeroed at creation”
-        ByteBuffer blank = MemoryUtil.memCalloc(SIZE_XZ * SIZE_Y * SIZE_XZ);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, blank);
-        MemoryUtil.memFree(blank);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
     }
 
-    /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
-    public static final class ViewState {
-        private int texture = -1;
-        private ByteBuffer section;
-        private ByteBuffer zeros;
-        private ByteBuffer full;
-        private long[] STORED = new long[ALL];
-        private long[] ZEROED = new long[ALL];
-        private long[] PRINT = new long[ALL];
-        private int[] PENDING = new int[ALL];
-        private long[] PENDING_KEY = new long[ALL];
-        private long[] ORDER = new long[ALL];
-        private int[] NEAR_PENDING = new int[ALL];
-        private int refreshAt;
-        private int nearTurn;
-        private int x0;
-        private int y0;
-        private int z0;
-        private boolean ready;
-        private Vec3 eye = Vec3.ZERO;
-        private WeakReference<ClientLevel> world = new WeakReference<>(null);
-        private boolean[] CHANGED = new boolean[SX * SX];
-        private long changesRead;
-        private java.util.BitSet STALE = new java.util.BitSet(ALL), LOOK = new java.util.BitSet(ALL);
-        private long[] READ_AT = new long[ALL];
-        private long[] NEAR = new long[32];
-        private int nears;
-        private int pbo = -1;
-        private int batched;
-        private ByteBuffer batch;
-        private int[] BATCH_AT = new int[BATCH * 3];
+    /** Nothing in any slot, nor on the card. */
+    private static void blank() {
+        Arrays.fill(w.stored, Long.MIN_VALUE);
+        Arrays.fill(w.zeroed, FRESH);
+        w.stale.clear();
+        w.look.clear();
+        CardClear.whole(w.texture, 0, 0);
+    }
 
-        void close() {
-            FxViews.textures(texture); if (pbo > 0) org.lwjgl.opengl.GL15.glDeleteBuffers(pbo);
-            org.lwjgl.system.MemoryUtil.memFree(section); org.lwjgl.system.MemoryUtil.memFree(zeros);
-            org.lwjgl.system.MemoryUtil.memFree(full); org.lwjgl.system.MemoryUtil.memFree(batch);
-        }
+    /** What a secondary view keeps of its own. */
+    public static final class ViewState {
+        private Window its = new Window();
+
+        void close() { FxViews.textures(its.texture); }
 
         public void swap() {
-            int oldtexture = Solids.texture;
-            Solids.texture = texture;
-            texture = oldtexture;
-            ByteBuffer oldsection = Solids.section;
-            Solids.section = section;
-            section = oldsection;
-            ByteBuffer oldzeros = Solids.zeros;
-            Solids.zeros = zeros;
-            zeros = oldzeros;
-            ByteBuffer oldfull = Solids.full;
-            Solids.full = full;
-            full = oldfull;
-            long[] oldSTORED = Solids.STORED;
-            Solids.STORED = STORED;
-            STORED = oldSTORED;
-            long[] oldZEROED = Solids.ZEROED;
-            Solids.ZEROED = ZEROED;
-            ZEROED = oldZEROED;
-            long[] oldPRINT = Solids.PRINT;
-            Solids.PRINT = PRINT;
-            PRINT = oldPRINT;
-            int[] oldPENDING = Solids.PENDING;
-            Solids.PENDING = PENDING;
-            PENDING = oldPENDING;
-            long[] oldPENDING_KEY = Solids.PENDING_KEY;
-            Solids.PENDING_KEY = PENDING_KEY;
-            PENDING_KEY = oldPENDING_KEY;
-            long[] oldORDER = Solids.ORDER;
-            Solids.ORDER = ORDER;
-            ORDER = oldORDER;
-            int[] oldNEAR_PENDING = Solids.NEAR_PENDING;
-            Solids.NEAR_PENDING = NEAR_PENDING;
-            NEAR_PENDING = oldNEAR_PENDING;
-            int oldrefreshAt = Solids.refreshAt;
-            Solids.refreshAt = refreshAt;
-            refreshAt = oldrefreshAt;
-            int oldnearTurn = Solids.nearTurn;
-            Solids.nearTurn = nearTurn;
-            nearTurn = oldnearTurn;
-            int oldx0 = Solids.x0;
-            Solids.x0 = x0;
-            x0 = oldx0;
-            int oldy0 = Solids.y0;
-            Solids.y0 = y0;
-            y0 = oldy0;
-            int oldz0 = Solids.z0;
-            Solids.z0 = z0;
-            z0 = oldz0;
-            boolean oldready = Solids.ready;
-            Solids.ready = ready;
-            ready = oldready;
-            java.util.BitSet oldLOOK = Solids.LOOK;
-            Solids.LOOK = LOOK;
-            LOOK = oldLOOK;
-            long[] oldREAD_AT = Solids.READ_AT;
-            Solids.READ_AT = READ_AT;
-            READ_AT = oldREAD_AT;
-            Vec3 oldeye = Solids.eye;
-            Solids.eye = eye;
-            eye = oldeye;
-            WeakReference<ClientLevel> oldworld = Solids.world;
-            Solids.world = world;
-            world = oldworld;
-            boolean[] oldCHANGED = Solids.CHANGED;
-            Solids.CHANGED = CHANGED;
-            CHANGED = oldCHANGED;
-            long oldchangesRead = Solids.changesRead;
-            Solids.changesRead = changesRead;
-            changesRead = oldchangesRead;
-            java.util.BitSet oldSTALE = Solids.STALE;
-            Solids.STALE = STALE;
-            STALE = oldSTALE;
-            long[] oldNEAR = Solids.NEAR;
-            Solids.NEAR = NEAR;
-            NEAR = oldNEAR;
-            int oldnears = Solids.nears;
-            Solids.nears = nears;
-            nears = oldnears;
-            int oldpbo = Solids.pbo;
-            Solids.pbo = pbo;
-            pbo = oldpbo;
-            int oldbatched = Solids.batched;
-            Solids.batched = batched;
-            batched = oldbatched;
-            ByteBuffer oldbatch = Solids.batch;
-            Solids.batch = batch;
-            batch = oldbatch;
-            int[] oldBATCH_AT = Solids.BATCH_AT;
-            Solids.BATCH_AT = BATCH_AT;
-            BATCH_AT = oldBATCH_AT;
+            Window was = w;
+            w = its;
+            its = was;
         }
     }
 }

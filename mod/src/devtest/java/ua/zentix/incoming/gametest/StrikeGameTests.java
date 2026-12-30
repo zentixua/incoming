@@ -73,6 +73,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.PickHints;
 import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.FlightLog;
 import ua.zentix.incoming.strike.LaunchOrigin;
 import ua.zentix.incoming.strike.LaunchPlaces;
@@ -1083,10 +1084,10 @@ public final class StrikeGameTests {
         h.assertTrue(flat(far.position(), entry) < 1e-6 && far.route().points().equals(via.points()),
                 "approach from afar not before the first point: " + far.position() + " versus " + entry + ", route " + far.route().points());
         h.assertTrue(far.position().y > point.y, "approach from afar below the target: " + far.position().y);
-        StrikeService.Result loiter = StrikeService.launch(level, WeaponType.LOITER, new Target.Point(point), point, 0, null, false, Loadout.Nuke.DEFAULT, via, null);
+        boolean loiter = StrikeService.launch(level, new StrikeService.Shot(WeaponType.LOITER, new Target.Point(point), point, 0, null, false, Loadout.Nuke.DEFAULT, via, null, null));
         StrikeProjectile lancet = VirtualFlights.get(level).flights().stream().filter(f -> f.weapon() == WeaponType.LOITER && f.aimPoint().distanceTo(point) < 1)
                 .findFirst().orElse(null);
-        h.assertTrue(loiter.ok() && lancet != null && lancet.route() != null && lancet.route().points().equals(via.points()), "“Lancet” without a route: " + lancet);
+        h.assertTrue(loiter && lancet != null && lancet.route() != null && lancet.route().points().equals(via.points()), "“Lancet” without a route: " + lancet);
         Vec3 lancetEntry = via.afar(point, WeaponType.LOITER.spec().standoff());
         h.assertTrue(flat(lancet.position(), lancetEntry) < 1e-6, "“Lancet” approaches not before the first point: " + lancet.position() + " versus " + lancetEntry);
         // retarget from the camera: straight at the new target after that
@@ -1261,7 +1262,7 @@ public final class StrikeGameTests {
         List<StrikeProjectile> onRail = level.getEntitiesOfClass(StrikeProjectile.class, h.getBounds().inflate(64), launcher::serves);
         h.assertTrue(onRail.size() == 1 && op.getUUID().equals(onRail.getFirst().ownerId()), "not the operator's Shahed on the launcher: " + onRail.size());
 
-        ServerActions.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
+        StandDown.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
         h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64), LauncherEntity::isAlive).isEmpty(), "“Stand down” did not remove the launch-site launcher");
         h.succeed();
     }
@@ -3476,8 +3477,8 @@ public final class StrikeGameTests {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
         UUID owner = UUID.randomUUID();
-        h.assertTrue(StrikeService.launch(level, WeaponType.DRONE, new Target.Point(point), point, 0, owner, false, Loadout.Nuke.DEFAULT,
-                Waypoints.NONE, null).ok(), "launch not accepted");
+        h.assertTrue(StrikeService.launch(level, new StrikeService.Shot(WeaponType.DRONE, new Target.Point(point), point, 0, owner, false, Loadout.Nuke.DEFAULT,
+                Waypoints.NONE, null, null)), "launch not accepted");
         String[] last = {""};
         boolean[] high = {false};
         Vec3[] aim = {null};

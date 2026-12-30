@@ -35,7 +35,7 @@ tools/dev_client.sh stop
 ## Which mods stand beside
 Dependencies of the development run in `mod/build.gradle` (`otherMods`), downloaded by Gradle, never part of our jar; which and when:
 AGENTS.md. Create, Sable, Aeronautics and spark are in `runClient` and `runServer`. `--sodium`, `--photon`, `--voxy` replace the first
-three; anything else by name or Modrinth `project:version`: `INCOMING_BESIDE=sodium,iris`, in the sandbox `--beside`.
+three; anything else by name or Modrinth `project:version`: `--beside sodium,iris`, `--beside none` for no other mod; a shader pack: `INCOMING_SHADERPACK=<file>`.
 
 ## Speed
 On one machine with a card, without the debugger, the same scene before and after:
@@ -51,7 +51,7 @@ tools/dev_client.sh cmd 'spark profiler cancel' 'spark profiler start --timeout 
 
 ## Checks with a start of their own
 `tools/client_scenario.sh`: `guide` (pictures of the player guide), `firstuse`, `firstuse-ru` (a new player's screens), `leak` (memory
-after leaving a world), `replay` (Flashback), `far-land` (Voxy's far land in a replay: `tools/prod_client.py far-land`), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
+after leaving a world), `replay` (Flashback), `far-land` (Voxy's far land in a replay: `tools/prod_client.py far-land`), `export` (a video begins with what the replay shows there: the same way), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
 `tools/mp_scenario.sh`: a server and two clients. `tools/prod_client.py`: a copy of a player's pack, only to repeat a fault reported from it
 or to film (`rigs.md`).
 

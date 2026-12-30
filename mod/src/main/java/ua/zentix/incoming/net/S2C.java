@@ -648,11 +648,17 @@ public final class S2C {
      * drives same delayed Doppler sound as for entities, and draws distant projectile. Audible ones every
      * {@link #PERIOD} ticks (sound follows straight line between packets), visible-only every {@link #FAR_PERIOD}: distant
      * projectile moves a fraction of a screen pixel per tick, and a 40-projectile salvo means 40 records in each packet.
+     *
+     * @param tick  the server's game time all of them are of ({@link #NO_TICK}: a recording made before): the client shows them by it, however the packets come
+     * @param whole every far flight of this player is here: one that is not has ended or gone out of reach
      */
-    public record FarFlights(List<FarFlight> flights) implements CustomPacketPayload {
+    public record FarFlights(List<FarFlight> flights, long tick, boolean whole) implements CustomPacketPayload {
         public static final int PERIOD = 2, FAR_PERIOD = 4;
+        public static final long NO_TICK = -1;
         public static final Type<FarFlights> TYPE = new Type<>(Incoming.id("far_flights"));
-        public static final StreamCodec<ByteBuf, FarFlights> CODEC = FarFlight.CODEC.apply(ByteBufCodecs.list()).map(FarFlights::new, FarFlights::flights);
+        public static final StreamCodec<ByteBuf, FarFlights> CODEC = StreamCodec.composite(
+                FarFlight.CODEC.apply(ByteBufCodecs.list()), FarFlights::flights, StreamCodecs.trailing(ByteBufCodecs.VAR_LONG, NO_TICK), FarFlights::tick,
+                StreamCodecs.trailing(ByteBufCodecs.BOOL, false), FarFlights::whole, FarFlights::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -725,6 +731,11 @@ public final class S2C {
                 if (ground) b.writeFloat(f.ground);
             }
         };
+
+        /** The same flight at another moment. */
+        public FarFlight at(Vec3 pos, Vec3 velocity, float yaw, float pitch, float roll, int phase, int phaseAge, boolean ended) {
+            return new FarFlight(id, weapon, bomber, drilling, audible, pos, velocity, yaw, pitch, roll, phase, phaseAge, aim, ground, ended);
+        }
 
         /** Ticks until next packet for this projectile. */
         public int period() {
@@ -1232,11 +1243,16 @@ public final class S2C {
     /**
      * Flashback replay-server tick end ({@link ua.zentix.incoming.compat.FlashbackReplay}): recording position and whether
      * seeking. Packets before marker were read this tick; replay only, absent during gameplay.
+     *
+     * @param world whether the world was put up anew from a snapshot of the recording this tick, so that what ran before runs no more: {@link #SAME}, {@link #ANEW} (the packets before this one are
+     *              of the new world) or {@link #CUT} (they are left of the old one, those of the new come after)
      */
-    public record ReplayTick(int place, boolean seeking) implements CustomPacketPayload {
+    public record ReplayTick(int place, boolean seeking, int world) implements CustomPacketPayload {
+        public static final int SAME = 0, ANEW = 1, CUT = 2;
         public static final Type<ReplayTick> TYPE = new Type<>(Incoming.id("replay_tick"));
         public static final StreamCodec<ByteBuf, ReplayTick> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking, ReplayTick::new);
+                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking,
+                StreamCodecs.trailing(ByteBufCodecs.VAR_INT, SAME), ReplayTick::world, ReplayTick::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -1364,20 +1380,8 @@ public final class S2C {
 
     /** Of the chunks asked for ({@link C2S.ChunksAsked}) those of which nothing is on its way: they stand as the client heard last. Of the others it says nothing, they come themselves. */
     public record ChunksStand(long[] chunks) implements CustomPacketPayload {
-        private static final int MAX = C2S.ChunksAsked.MAX;
         public static final Type<ChunksStand> TYPE = new Type<>(Incoming.id("chunks_stand"));
-        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodec.of(
-                (buf, v) -> {
-                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
-                    for (long c : v.chunks) buf.writeLong(c);
-                },
-                buf -> {
-                    int n = ByteBufCodecs.VAR_INT.decode(buf);
-                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("chunks_stand: " + n + " chunks");
-                    long[] c = new long[n];
-                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
-                    return new ChunksStand(c);
-                });
+        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodecs.chunks(C2S.ChunksAsked.MAX).map(ChunksStand::new, ChunksStand::chunks);
 
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }

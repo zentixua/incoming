@@ -34,8 +34,6 @@ public final class NukePall {
     static final double MUFFLE_PER_SIGMA = 25;
 
     private static final NukePass.Frame FRAME = new NukePass.Frame();
-    /** Slot dust-wall parameters ({@link BlastWall#slot}): the head at the camera. */
-    private static final float[] WALL_TICK = new float[BlastWall.SLOT];
     /** Sun through the air for {@link #sky} (client thread). */
     private static final double[] THROUGH_AIR = new double[3];
     /** Frame light ({@link #frame}). */
@@ -97,28 +95,32 @@ public final class NukePall {
             double eye = cam.y - d.groundY(), floor = Double.isNaN(under) ? a.ground.at(cam.x, cam.z) : under - d.groundY();
             // dust-wall head at camera — mean, as in the frame (terrain and water below camera from pall map)
             double head = 0, wetHere = 0;
-            if (a.wall.slot(a.seconds(0), WALL_TICK) && WALL_TICK[3] > 0) {
+            BlastWall.Head wall = a.wall.head(a.seconds(0));
+            if (wall != null) {
                 wetHere = a.ground.hasWater() ? a.ground.water(cam.x, cam.z) : 0;
                 double hard = a.ground.hasHard() ? a.ground.hard(cam.x, cam.z) : 0;
-                head = BlastWall.sigma(WALL_TICK, dx, dz, eye - floor, wetHere, hard);
-                up += BlastWall.tau(WALL_TICK, dx, dz, eye - floor, Double.POSITIVE_INFINITY, wetHere, hard);
-                down += BlastWall.tau(WALL_TICK, dx, dz, 0, eye - floor, wetHere, hard);
+                head = wall.sigma(dx, dz, eye - floor, wetHere, hard);
+                up += wall.tau(dx, dz, eye - floor, Double.POSITIVE_INFINITY, wetHere, hard);
+                down += wall.tau(dx, dz, 0, eye - floor, wetHere, hard);
             }
             boolean pall = a.pall.visible(ticks);
             if (!pall && head <= 0) continue;
             PallField.Water water = water(a);
-            double here = head + (pall ? a.pall.sigma(dx, dz, eye, floor, ticks, water) : 0);
+            // over water, head is spray
+            double here = head, mist = head * wetHere;
             if (pall) {
-                up += a.pall.tau(dx, dz, eye, Double.POSITIVE_INFINITY, floor, ticks, water);
-                down += a.pall.tau(dx, dz, floor, eye, floor, ticks, water);
+                PallField.Over over = a.pall.over(dx, dz, ticks, water);
+                here += over.sigma(eye, floor);
+                mist += over.mist(eye, floor);
+                up += over.tau(eye, Double.POSITIVE_INFINITY, floor);
+                down += over.tau(floor, eye, floor);
             }
             if (here > densest) {
                 densest = here;
                 nearest = a;
             }
             s += here;
-            // over water, head is spray
-            wet += head * wetHere + (pall ? a.pall.mist(dx, dz, eye, floor, ticks, water) : 0);
+            wet += mist;
             dust = Math.max(dust, a.pall.ashRate(dx, dz, ticks, water));
         }
         // no underground dust: at eye use outdoor-air fraction, like the pall ray (sky light / 15, scene/view/OpenAir; all air in a
@@ -142,6 +144,16 @@ public final class NukePall {
         earZ = cam.z;
         // debris comes from dust: spray haze carries none
         NukeAsh.tick(level, cam, dust, s - wet, nearest);
+    }
+
+    /** Ash over a place {@code back} ticks before the moment shown, 0..1. */
+    static double ash(List<ClientNuclear.Active> all, Vec3 cam, float partial, double back) {
+        double most = 0;
+        for (ClientNuclear.Active a : all) {
+            double ticks = a.ticks(partial) - back;
+            if (ticks > 0 && a.pall.visible(ticks)) most = Math.max(most, a.pall.ashRate(cam.x - a.d.burst().x, cam.z - a.d.burst().z, ticks, water(a)));
+        }
+        return most;
     }
 
     /** Water and hard-ground fractions beneath detonation pall (dx, dz from ground zero), from its {@link PallGround} map. */
@@ -269,7 +281,7 @@ public final class NukePall {
          * light; zero once the sun is below the horizon of {@link Sight#SUN_TOP}.
          */
         final float[] top = new float[3];
-        /** Share of the sun's beam that weather, the horizon and the frame's exposure leave. */
+        /** Share of the sun's beam that weather and the horizon leave; the frame's exposure is not in it. */
         float beam;
         /** Eye altitude above sea level (the world's, {@code Sea.of}), blocks: the shader's sun height is p.y plus it. */
         float eyeUp;
@@ -353,7 +365,7 @@ public final class NukePall {
         into.exposure = (float) NukeLight.frameExposure();
         // daylight on matter under the flash: the same one exposure (DESIGN fireball-light §4.1), 1 without a flash or at night
         float daylight = (float) NukeLight.daylight();
-        into.beam = up ? weather * daylight : 0;
+        into.beam = up ? weather : 0;
         for (int c = 0; c < 3; c++) {
             into.sky[c] *= daylight;
             into.top[c] *= daylight;
@@ -436,11 +448,6 @@ public final class NukePall {
         FireStorms.enabled = on;
     }
 
-    /** Pall extinction at camera, 1/block (for the scenario line). */
-    public static float sigma() {
-        return sigma;
-    }
-
     /** Scenario line: pall at camera and in frame. */
     public static String describe() {
         NukePass.Frame f = FRAME;
@@ -453,8 +460,8 @@ public final class NukePall {
     }
 
     /**
-     * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0) and the share of its beam that weather, the
-     * horizon of a detonation's top and the frame's exposure leave (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.scene.light.Daylight}.
+     * The sun of {@link #light} for the matter engine: into {@code out} sun x, y (z = 0), the share of its beam that weather and the
+     * horizon of a detonation's top leave, and the share of all daylight, the sky's too, that the frame shows under a flash (at the ground the sun may be down already: {@code Daylight} sees to it). Its colour and the sky's: {@link ua.zentix.scene.light.Daylight}.
      * Changes no frame.
      */
     public static void sun(ClientLevel level, Vec3 eye, float partial, float[] out) {
@@ -464,5 +471,6 @@ public final class NukePall {
         out[0] = s.sx;
         out[1] = s.sy;
         out[2] = s.beam;
+        out[3] = (float) NukeLight.daylight();
     }
 }

@@ -228,8 +228,36 @@ class BurntChunkTest {
         assertEquals(0, apart[2]);
         // a house that fell sooner fell burnt: what it lacks is no difference, what the flash still changed is
         java.util.BitSet[] fallen = {null, new java.util.BitSet(), null};
-        assertEquals(false, BurntAhead.any(BurntAhead.apart(foreseen, live, fallen, new int[3])));
-        assertEquals(SectionMarks.SELF, BurntAhead.apart(foreseen, live, fallen, new int[] {0, SectionMarks.SELF | SectionMarks.COLOURS, 0})[1]);
+        assertEquals(false, BurntAhead.any(BurntAhead.apart(foreseen, live, fallen, new int[3], new int[3])));
+        assertEquals(SectionMarks.SELF, BurntAhead.apart(foreseen, live, fallen, new int[] {0, SectionMarks.SELF | SectionMarks.COLOURS, 0}, new int[3])[1]);
+    }
+
+    /**
+     * Plants foreseen as left to the fire burn away at once where there is no room for more fires. Beside the player the flash is written block by block, into the very sections the foreseen chunk shares
+     * with the world: compared with themselves they were as foreseen, and the plants were drawn on.
+     */
+    @Tag("regression")
+    @Test
+    void whatIsWrittenIntoASharedSectionIsNotAsForeseen() {
+        LevelChunkSection[] live = lawn();
+        S2C.FlashBurnt told = packet(cell(0, 3, 4, 7, 0));
+        @SuppressWarnings("unchecked")
+        Holder<Biome>[][] next = (Holder<Biome>[][]) new Holder<?>[3][];
+        next[2] = singedCells();
+        PalettedContainerRO<Holder<Biome>>[] from = RuinsAhead.biomes(3);
+        for (int i = 0; i < 3; i++) from[i] = live[i].getBiomes();
+        BurntChunk made = BurntChunk.of(null, EmptyBlockGetter.INSTANCE, 0, 0, 0, live, from, told, new ua.zentix.incoming.nuclear.world.ScorchedBiomes.Colours(next, 64));
+        LevelChunkSection[] burnt = made.burnt(live, made.recoloured(live));
+        // section 1 is the world's own, section 2 has its blocks under other colours
+        int[] changed = {SectionMarks.around(4 << 8 | 7 << 4 | 3), SectionMarks.around(5 << 8), SectionMarks.around(1 << 8)};
+        live[0].setBlockState(3, 4, 7, dirt);
+        live[1].setBlockState(0, 5, 0, air);
+        live[2].setBlockState(0, 1, 0, plank);
+        made.colour(live);
+        int[] apart = BurntAhead.apart(burnt, live, null, changed, made.masks());
+        assertEquals(0, apart[0], "as foreseen");
+        assertEquals(changed[1], apart[1]);
+        assertEquals(changed[2], apart[2]);
     }
 
     @Test
@@ -238,6 +266,35 @@ class BurntChunkTest {
         BurntChunk made = made(live, packet(cell(0, 3, 4, 7, 0)));
         live[0].setBlockState(8, 8, 8, plank);
         assertEquals(false, made.stands(live));
+    }
+
+    /** Two missiles on their way to one place told of its land in turn, and each word drove out the other's with all that was built from it: the first flash found nothing ready. */
+    @Test
+    void theLaterMissilesWordWaits() {
+        var world = net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld");
+        S2C.BurnAhead first = new S2C.BurnAhead(1, world, packet(cell(0, 3, 4, 7, 0))), later = new S2C.BurnAhead(2, world, packet(cell(0, 3, 4, 7, 1))), again = new S2C.BurnAhead(1, world, packet());
+        Map<Long, S2C.BurnAhead> next = new java.util.HashMap<>();
+        assertSame(first, BurntAhead.first(first, false, later, next));
+        assertSame(later, next.get(0L));
+        next.clear();
+        assertSame(first, BurntAhead.first(later, false, first, next), "whichever word comes first");
+        assertSame(later, next.get(0L));
+        assertSame(again, BurntAhead.first(first, false, again, next), "a missile's own newer word");
+        assertSame(later, next.get(0L));
+        assertSame(later, BurntAhead.first(later, true, first, next), "a burst keeps its land till it is over");
+    }
+
+    /** Two bursts of one tick are over in one frame: the word of the second, let go by the first, came back as land that never burns and kept every later missile's out. */
+    @Test
+    void aWordOfABurstLongOverIsNotTaken() {
+        BurntAhead.PAST.add(3);
+        try {
+            // it does not get so far as to ask the world for the chunk
+            assertEquals(true, BurntAhead.put(null, new S2C.BurnAhead(3, net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), packet())));
+            assertEquals(false, BurntAhead.any());
+        } finally {
+            BurntAhead.PAST.clear();
+        }
     }
 
     /** What an earlier flash has shown is no picture of a later one over the same land, and one with land of its own still to burn waits for it. */

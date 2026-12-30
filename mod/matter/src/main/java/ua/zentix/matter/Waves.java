@@ -27,6 +27,8 @@ final class Waves {
     private static final long BUDGET = 1_000_000;
 
     /** A piece of a wave's map: its place in it, and when the front first touches it and leaves its last corner. */
+    /** Ways out from a burst by which its front's way over water is known, and those the picture is told of. */
+    private static final int WAYS = 128; static final int SHOWN = 128;
     private record Piece(int i, int j, double from, double until) {}
 
     static final class Wave {
@@ -68,6 +70,32 @@ final class Waves {
             pieces.sort(java.util.Comparator.comparingDouble(Piece::from));
             ahead = new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size()); java.util.concurrent.ForkJoinPool.commonPool().execute(this::shapes);
         }
+
+        /** By rings about the burst, a fifteenth of {@link Front.Water#keeps} apart, and by {@link #WAYS}: how many metres of water the front has crossed there since the last land. */
+        private final List<float[]> crossed = new ArrayList<>();
+
+        /** Reads the rings out to {@code r}. */
+        void cross(MatterBlocks ground, double r) {
+            var water = law.water(); if (water == null) return; float ring = (float) water.keeps() / 15;
+            while (crossed.size() * ring < Math.min(r, outer) + ring) {
+                float[] last = crossed.isEmpty() ? null : crossed.getLast(), now = new float[WAYS]; float at = crossed.size() * ring;
+                for (int i = 0; i < WAYS; i++) {
+                    double a = 2 * Math.PI * i / WAYS; float was = last == null ? water.begins() ? 30 * ring : 0 : last[i];
+                    // on land it takes up dust at once: after one ring its wall is of earth again
+                    // ground nobody knows, far from the player with no map of it, is neither: the wall goes on as it was. Taken for land, a wave over the open sea was of earth a kilometre from the coast
+                    float px = x + at * (float) Math.cos(a), pz = z + at * (float) Math.sin(a); now[i] = last == null || !ground.known(px, pz) ? was : ground.kind(px, pz) == water.kind() ? was + ring : .3f * Math.min(was, 30 * ring);
+                }
+                crossed.add(now);
+            }
+        }
+
+        /** How far the wall of the front is spray at a place, 0 to 1, by its way over water. */
+        float open(float dx, float dz) {
+            var water = law.water(); if (water == null || crossed.isEmpty()) return 0; double u = (Math.atan2(dz, dx) / (2 * Math.PI) + 1) * WAYS, v = Math.min(Math.hypot(dx, dz) / water.keeps() * 15, crossed.size() - 1.001); int i = (int) u, k = (int) Math.max(v, 0), n = Math.min(k + 1, crossed.size() - 1);
+            float f = (float) (u - i), g = (float) Math.clamp(v - k, 0, 1), near = mix(crossed.get(k)[i % WAYS], crossed.get(k)[(i + 1) % WAYS], f), far = mix(crossed.get(n)[i % WAYS], crossed.get(n)[(i + 1) % WAYS], f);
+            float s = (float) Math.clamp(mix(near, far, g) / water.keeps() - 1, 0, 1); return s * s * (3 - 2 * s);
+        }
+        private static float mix(float a, float b, float f) { return a + (b - a) * f; }
 
         /** Age at which the front meets the next piece not read yet. */
         double next() { return read < pieces.size() ? pieces.get(read).from : Double.POSITIVE_INFINITY; }
@@ -183,11 +211,12 @@ final class Waves {
     private void read(Wave w, MatterBlocks ground) {
         if (w.read == 0) blank(w, ground.height(w.x, w.z));
         int at = w.read++; Piece p = w.pieces.get(at); int side = w.piece; float[] m = new float[side * side * 4], s = w.ahead.getAndSet(at, null); if (s == null) s = w.shape(p);
+        for (int i = 0; i < 4; i++) w.cross(ground, Math.hypot((p.i + (i & 1) * side) * w.cell - w.outer, (p.j + (i >> 1) * side) * w.cell - w.outer));
         for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
             float dx = (p.i + i + .5f) * w.cell - w.outer, dz = (p.j + j + .5f) * w.cell - w.outer; int k = (j * side + i) * 4; double r = Math.hypot(dx, dz);
             if (r >= w.outer) m[k] = ground.height(w.x + dx, w.z + dz);
             else {
-                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.share, w.x + dx, w.z + dz, w.cell, r); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
+                Patch g = patch(ground, w.law, w.x, w.from, w.z, w.share, w.x + dx, w.z + dz, w.cell, r, w.open(dx, dz)); m[k] = g.height + UNDER * Math.round(g.height - g.low); float u = s[k / 2];
                 m[k + 1] = g.fine * u; m[k + 2] = g.coarse * u; m[k + 3] = Math.min(s[k / 2 + 1], 999) + 1000 * kind(g.kind);
             }
             System.arraycopy(m, k, w.map, ((p.j + j) * w.side + p.i + i) * 4, 4);
@@ -220,14 +249,14 @@ final class Waves {
     record Patch(float height, float low, float fine, float coarse, Dust kind) {}
 
     /** A cell is wider than a house: asked at one point, a lone house would give the dust of its cell's whole width, or none. Far off one point must do. */
-    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) { return patch(ground, law, 0, Double.NaN, 0, null, x, z, cell, r); }
+    static Patch patch(MatterBlocks ground, Front law, float x, float z, float cell, double r) { return patch(ground, law, 0, Double.NaN, 0, null, x, z, cell, r, 0); }
 
     /**
      * The same for the wave of a burst at ({@code x0}, {@code z0}), of height {@code from} where it has a roof over it, else NaN: ground its air does not reach gives nothing, and of what lies on the ground
-     * once it finds what others left ({@code share}, null: all of it).
+     * once it finds what others left ({@code share}, null: all of it). {@code open}: how far the wall there is spray over open water ({@link Wave#open}).
      */
-    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, Swept.@org.jetbrains.annotations.Nullable Share share, float x, float z, float cell, double r) {
-        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; int met = 0; float[] heights = new float[n * n];
+    static Patch patch(MatterBlocks ground, Front law, float x0, double from, float z0, Swept.@org.jetbrains.annotations.Nullable Share share, float x, float z, float cell, double r, float open) {
+        int n = ground.near(x, z) ? Math.clamp((int) Math.ceil(cell / HALF_HOUSE), 1, POINTS) : 1; Dust[] kinds = new Dust[n * n]; int[] times = new int[n * n]; boolean known = open <= 0 || ground.known(x, z); int met = 0; float[] heights = new float[n * n];
         for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
             float px = x + ((i + .5f) / n - .5f) * cell, pz = z + ((j + .5f) / n - .5f) * cell; Dust d = ground.kind(px, pz); int k = 0;
             heights[j * n + i] = ground.height(px, pz); while (k < met && kinds[k] != d) k++;
@@ -237,13 +266,13 @@ final class Waves {
         java.util.Arrays.sort(heights); double height = 0; for (float h : heights) height += Math.min(h, heights[n * n / 2] + HOUSE) / (n * n);
         double fine = 0, coarse = 0, most = -1; Dust kind = kinds[0]; Boolean blown = Double.isNaN(from) ? Boolean.TRUE : null;
         for (int k = 0; k < met; k++) {
-            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double part = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * part, c = a.coarse() * part, once = law.once(kinds[k]);
+            Amounts a = law.lifted(kinds[k], r, 0, 1e9); double part = (double) times[k] / (n * n), f = (a.fine() + a.mist()) * part, c = a.coarse() * part, once = law.once(kinds[k]); boolean wet = law.water() != null && (kinds[k] == law.water().kind() || !known); if (wet) { f = f * (1 - open) + law.sprayed(r) * open * part; c *= 1 - open; }
             if (blown == null && f + c > 0) blown = ground.blown(x0, from, z0, x, (float) height, z);
             if (blown == Boolean.FALSE) f = c = 0;
             else if (share != null && once > 0 && a.fine() > 0) { double finds = share.take(ground, kinds[k], x, (float) height, z, cell, a.fine(), once) / a.fine(); if (finds < 1) { f *= finds; c *= finds; } }
             fine += f; coarse += c; if (f + c > most) { most = f + c; kind = kinds[k]; }
         }
-        return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, (float) fine, (float) coarse, law.dust(kind));
+        return new Patch((float) height, height - heights[0] > HOUSE ? heights[0] : (float) height, (float) fine, (float) coarse, open > .5 && law.water() != null && (kind == law.water().kind() || !known) ? law.water().spray() : law.dust(kind));
     }
 
     private static double at(Front law, double[] v, double at) {
@@ -285,10 +314,92 @@ final class Waves {
 
     boolean running() { return !waves.isEmpty(); }
 
-    /** A front that throws comes later in places, by at most this part of the time its wind blows ({@code thrown.glsl}, {@code late}). */
+    /** The dust of a front that throws comes after its wind and is filled up to its height by at most this part of the time the wind blows ({@code thrown.glsl}, {@code comes}, {@code filled}; est., with room). */
     private static final double LATE = .8;
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;
+
+    /** Of the time its wind blows: so much after the front its dust is there all along it, for it comes in tongues and over a while (late, LASTS in thrown.glsl). Drawn before that the roll was cut out of cells that held nothing yet. */
+    private static final double DUSTY = .17;
+
+    /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, the ground there on the way to {@code x}, {@code z}, and 1 where another front has gone over that place before it and left its dust; null: none runs. */
+    float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
+        float[] of = null; double soonest = 0; Wave drawn = null; shown = null;
+        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / pace(w.rate); if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
+        shown = drawn; if (of != null) for (Wave w : waves) if (w != drawn && w.law.throwing() && trod(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at))) of[6] = 1;
+        return of;
+    }
+
+    /** How fast a front's clock goes for the eye. One that is held, for the game's time was set back, still shows a front as it ran: at a speed of nothing its face is not drawn, and the pale cells stood there till the clock went on. */
+    static double pace(double rate) { return rate < .2 ? 1 : rate; }
+
+    private @org.jetbrains.annotations.Nullable Wave shown;
+
+    /**
+     * How far the wall that {@link #roll} told of last, whose edge is {@code out} m from its burst, is spray: by {@link #SHOWN} ways out from it four numbers, at the edge and half of {@link Front.Water#keeps} and more behind it. Then those metres; 0: it is all of earth.
+     */
+    float[] sprays(float out) {
+        float[] s = new float[4 * SHOWN + 1]; if (shown == null || shown.law.water() == null) return s; float apart = (float) shown.law.water().keeps() / 2, most = 0;
+        for (int i = 0; i < SHOWN; i++) for (int k = 0; k < 4; k++) { double a = 2 * Math.PI * i / SHOWN, r = Math.max(out - k * apart, 0); most = Math.max(most, s[4 * i + k] = shown.open((float) (r * Math.cos(a)), (float) (r * Math.sin(a)))); }
+        if (most > 0) s[4 * SHOWN] = apart; return s;
+    }
+
+    /** Whether a front of that age has gone over a place {@code off} m from its middle. */
+    static boolean trod(Front law, double off, double age) { return off < law.outer() && age > law.passes(off); }
+
+    /** Seconds of its own clock between a front of that age and its passing a place {@code off} m from its middle, coming or gone by. By its arrival, not by its speed of now: a front just born runs many times as fast. */
+    static double away(Front law, double off, double age) { return Math.abs(law.passes(Math.min(off, law.outer())) - age); }
+
+    /**
+     * How far the law still draws the bank for an eye {@code off} m from the burst, 0 to 1. While the front comes and goes by it does. Then the eye stands in dust the matter holds by the same law, and of the drawn bank it saw nothing more
+     * than a ruled pale strip along the horizon, at twice the price of the picture. By the time its wind blows there: the dust of a greater burst takes longer to come to rest.
+     */
+    static float holds(Front law, double off, double age) {
+        if (off >= law.outer()) return 1; double by = law.passes(off), rest = 1 + by - law.arrivalAt(off), x = Math.clamp((age - by - rest) / (1.5 * rest), 0, 1); return (float) (1 - x * x * (3 - 2 * x));
+    }
+
+    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
+        float holds = holds(of.law, Math.hypot(x - of.x, z - of.z), of.ageAt(at)); if (holds <= 0) return null;
+        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
+        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * pace(of.rate)), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0, (float) (.25 * of.law.outer()), (float) at(of.law, of.law.top(), .25 * of.law.outer()), holds};
+    }
+
+    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code thrown.glsl}, {@code comes}). */
+    boolean over(double from, double to, float x, float z, double reach) {
+        for (Wave w : waves) if (w.law.throwing() && over(w.law, w.ageAt(from), w.ageAt(to), Math.hypot(x - w.x, z - w.z), reach)) return true; return false;
+    }
+    static boolean over(Front law, double from, double to, double off, double reach) {
+        double near = Math.max(off - reach, 0), far = Math.min(off + reach, law.outer());
+        return near < law.outer() && to >= at(law, law.arrival(), near) && from <= at(law, law.arrival(), far) + .3 * at(law, law.duration(), far);
+    }
+
+    /** Whether any front told of throws the air, now or later. */
+    boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
+
+    /** How high the dust of the fronts round a place ends, m over the ground, at engine time {@code at} ({@link #tops}); 0: none has come near. */
+    float tops(double at, float x, float z) {
+        double most = 0; for (Wave w : waves) if (w.law.throwing()) most = Math.max(most, tops(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z)));
+        return (float) most;
+    }
+
+    /** Within {@code NEAR} m of the edge that end begins to count; {@code LETS} s after it has passed the dust is let go, slowly. */
+    private static final double NEAR = 900, LETS = 8;
+
+    /** The crest a front has {@code off} m from its middle, once it is near: that of the place and not of where the front runs now, or it sank into the dust it had left behind; of two the higher, or the lower one cut the other's. */
+    static double tops(Front law, double age, double off) {
+        double[] r = law.r(); double there = Math.min(off, r[r.length - 2]); if (age < law.passes(Math.max(there - NEAR, 0))) return 0;
+        return at(law, law.top(), there) * Math.exp(Math.clamp(age - law.passes(there) - LETS, 0, 60) / 4);
+    }
+
+    /** The highest crest of the fronts that throw and whose wind blows within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
+    float crest(double at, float x, float z, float reach) {
+        double most = 0; for (Wave w : waves) if (w.law.throwing()) most = Math.max(most, crest(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z), reach));
+        return (float) most;
+    }
+    static double crest(Front law, double age, double off, double reach) {
+        return off - reach < law.outer() && age >= at(law, law.arrival(), Math.max(off - reach, 0)) && age <= law.passes(Math.min(off + reach, law.outer())) ? at(law, law.top(), off) : 0;
+    }
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
     boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
@@ -298,6 +409,18 @@ final class Waves {
 
     /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
     private int roomed, celled;
+
+    /** How far the first front that throws the air has run by engine time {@code now}, m, and how fast it goes there, m/s; null: none. */
+    double @org.jetbrains.annotations.Nullable [] running(double now) {
+        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law, a); return new double[]{out, (out - reach(w.law, a - .1)) / .1}; }
+        return null;
+    }
+
+    private static double reach(ua.zentix.matter.source.Front law, double age) {
+        double[] when = law.arrival(), r = law.r(); if (age <= when[0]) return 0;
+        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
+        return r[r.length - 1];
+    }
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {
@@ -327,8 +450,11 @@ final class Waves {
         roomed = celled = 0; return true;
     }
 
+    /** The noise the bank of a front has its heaps from. */
+    int noise;
+
     void use(MatterGl.Program q, double from, double until) {
-        int n = 0;
+        MatterGl.read(9, noise); int n = 0;
         for (Wave w : waves) {
             place[4 * n] = w.x; place[4 * n + 1] = w.z; place[4 * n + 2] = w.outer; place[4 * n + 3] = w.layer;
             age[4 * n] = (float) (w.ageAt(from)); age[4 * n + 1] = (float) (w.ageAt(until)); n++;

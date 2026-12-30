@@ -157,7 +157,7 @@ final class MatterWarm {
         if (engine.busy()) { if (!bare) blocks.read(); prepare(); if (turn > 1 && !all()) draw(ex, ey, ez); return; }
         if (light) { light = false; if (!bare) around.sky(new Matter.Frame(level, Vec3.atCenterOf(p), 0, new Matrix4f(), 32, 18, false, 1, distance, 0, 0, null, null, new float[3])); MatterCalls.mark("sky"); return; }
         if (turn > 0) draw(ex, ey, ez);
-        light = true; if (turn % STEPS == 0) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1).thrown(new double[]{5, 5}, new double[]{5, 5}), ex, ez, 0, 1);
+        light = true; if (turn % STEPS == 0) engine.wave(new Front(new double[]{1, 60}, new double[]{0, 2}, new double[]{1, 1}, new double[]{2, 2}, List.of(Dust.EARTH), new double[][]{{.3, .3}}, new double[][]{{.1, .1}}, new double[][]{{0, 0}}, new double[2], 1).thrown(new double[]{5, 5}, new double[]{9, 9}), ex, ez, 0, 1);
         Amounts a = Amounts.matter(5, 10, 2, 0).plus(Amounts.heat(2e5)).plus(Amounts.push(0, 40, 0));
         // a slab falls through it every other step: the programs with a body are others than those without
         Solid.Pose at = new Solid.Pose(); at.x = ex; at.y = ey + 3; at.z = ez; at.vy = -4; at.wx = 1; at.when = engine.end() + STEP;
@@ -202,7 +202,7 @@ final class MatterWarm {
         float lit = (drawings++ & 1) == 0 ? 1 : .05f;       // by day and by night: the picture has programs of its own for each
         MatterPicture.View view = new MatterPicture.View(ex, ey + 2, ez - 15, rays.get(new float[16]), null, .06f, new float[]{lit, lit, lit}, new float[]{.3f * lit, .4f * lit, .5f * lit}, new float[]{.62f, .5f, .37f}, new float[]{1e-4f, 2e-5f, 0, 1 / 1200f},
                 new float[]{.5f, .6f, .7f}, null, 1, new float[3], STEP, turn);
-        engine.picture.plain = (drawings & 4) == 0;      // with and without the levels of clouds kilometres high
+        engine.picture.frontless = (drawings & 8) != 0; engine.picture.plain = (drawings & 4) == 0;      // with and without the levels of clouds kilometres high
         engine.picture.draw(view, new MatterPicture.Behind(distance, 0, 0, 0, null, 0, null, (drawings & 2) == 0 ? null : new Matter.Shine(flames, distance, flames, distance)), screen);
         if (!MatterGl.FIRSTS.met(MatterLay.NAME)) lay();
         // the log's own question to the card has a program too
@@ -236,7 +236,7 @@ final class MatterWarm {
             for (int l = 0; l < MatterGrid.LEVELS; l++) {
                 Brick b = new Brick(0, l, i, 0, -i, i);
                 GameBlocks.estimate(l, i, 0, -i, (x, z) -> 3 + (x * 31 + z * 17 + seed & 7), (i & 7) == 0 ? (x, y, z) -> (x + y + z & 3) == 0 : null, cells);
-                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear;
+                MatterGrid.read(b, true, cells); b.walls = MatterEngine.walls(cells); b.under = MatterEngine.under(cells); b.clear = MatterEngine.clear(b, cells); b.shut = MatterEngine.shut(b, cells); b.write(words, 0, 0, 0, 0); sum += words[7] + b.clear + b.shut;
             }
             if (i % 20 == 0) sum += Waves.rehearse(i) + Rooms.rehearse(i);
             for (int k = 0; k < 64; k++) sum += Unevenness.ground(.6, seed, k * 3.7, i * 1.3);

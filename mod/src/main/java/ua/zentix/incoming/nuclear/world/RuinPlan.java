@@ -50,9 +50,8 @@ import java.util.List;
  * chunk: not block-by-block ({@code setBlock} with heightmaps, light, neighbors, Sable costs ≈10 µs/block, thousands
  * per city chunk), but plan positions directly into sections and {@code setBlock} work once per chunk.
  * <p>
- * Plan stores delta only: changed positions (4 bytes each: section position, section, new plan-palette state,
- * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after)
- * and light-check positions. No section copies retained. All other section blocks remain as at wave arrival,
+ * Plan stores delta only: changed positions (4 bytes each, and 2 for the old block: section position, section, new plan-palette state,
+ * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after). No section copies retained. All other section blocks remain as at wave arrival,
  * including blackout-darkened lamps (changed directly in palette) and blocks placed after plan.
  * <p>
  * Plan stale if its positions changed afterward (player, explosion, other mod): each changed section stores hash
@@ -78,6 +77,7 @@ public final class RuinPlan {
             Heightmap.Types.OCEAN_FLOOR, Heightmap.Types.WORLD_SURFACE};
     /** Type in {@link #heights}: column lower sky source. */
     static final int SKY = HEIGHTMAP_TYPES.length;
+    private static final int SURFACE = List.of(HEIGHTMAP_TYPES).indexOf(Heightmap.Types.WORLD_SURFACE);
 
     /** Position packing: 12 bits section position (y, z, x), 8 section index, 10 palette state, flags. */
     static final int SECTION_SHIFT = 12, STATE_SHIFT = 20, STATE_MASK = 0x3FF;
@@ -93,18 +93,19 @@ public final class RuinPlan {
     /** Fluid ticks per second per chunk (rest in later seconds). */
     private static final int FLUID_TICKS = 64;
     private static final int[] NONE = new int[0];
+    private static final short[] NO_HEIGHTS = new short[0];
     private static final long[] NO_LONGS = new long[0];
     private static final BlockState[] NO_STATES = new BlockState[0];
 
     /** Unchanged plan: wave has nothing to change (field, water, zone-edge chunk). */
-    public static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+    public static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, Olds.NONE, NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
 
     /**
      * No blocks change, but chunk ruins “applied”: neighbors read original chunk (already original), counters at
      * replacement; {@code biomes} means light still singed biome.
      */
     static RuinPlan nothing(@Nullable RuinContext ctx, @Nullable ScorchedBiomes.Cells biomes) {
-        return ctx == null && biomes == null ? EMPTY : new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, ctx, NO_LONGS, biomes);
+        return ctx == null && biomes == null ? EMPTY : new RuinPlan(NONE, NO_LONGS, NO_STATES, Olds.NONE, NONE, NO_HEIGHTS, null, null, null, null, ctx, NO_LONGS, biomes);
     }
 
     /**
@@ -124,9 +125,9 @@ public final class RuinPlan {
      * Planned heightmaps/sky sources of changed columns: triples (column {@code << 3} | type,
      * index in {@link #HEIGHTMAP_TYPES} or {@link #SKY}; pre-ruin value; post-ruin value). Changed values only.
      */
-    private final int[] heights;
-    /** Light-check positions (except world-path, whose light world checks), as {@link BlockPos#asLong}. */
-    private final long[] lightAt;
+    private final short[] heights;
+    /** {@link #lowered()}: asked for of every plan of the zone again and again while the missile flies ({@link FarAhead}). */
+    private final int lowered;
     /**
      * Plan snapshot section fingerprints: raw ({@link ChunkShot#rawPrint}) and normalized for
      * darkened lamps ({@link ChunkShot#normalPrint}); null without comparison data (no-position plan).
@@ -139,7 +140,7 @@ public final class RuinPlan {
     private final long[] oldHashes;
     private final BlockState[] states;
     /** Old plan-position states ({@link #cells} order): neighbors read original chunk while these ruins stand. */
-    private final BlockState[] olds;
+    private final Olds olds;
     /** All-chunk detonation ruins (records replacement: old blocks are neighbors' original world); null outside detonation. */
     @Nullable
     private final RuinContext ctx;
@@ -163,7 +164,7 @@ public final class RuinPlan {
     @Nullable
     private long[] sectionBits;
 
-    RuinPlan(int[] cells, long[] oldHashes, BlockState[] states, BlockState[] olds, int[] fires, int[] heights, long[] lightAt, @Nullable long[] prints,
+    RuinPlan(int[] cells, long[] oldHashes, BlockState[] states, Olds olds, int[] fires, short[] heights, @Nullable long[] prints,
             @Nullable long[] normals, LongArrayList outside, List<BlockState> outsideState, @Nullable RuinContext ctx, long[] fluidTicks,
             @Nullable ScorchedBiomes.Cells biomes) {
         this.biomes = biomes;
@@ -173,13 +174,30 @@ public final class RuinPlan {
         this.prints = prints;
         this.normals = normals;
         this.heights = heights;
-        this.lightAt = lightAt;
+        this.lowered = lowered(heights);
         this.cells = cells;
         this.oldHashes = oldHashes;
         this.states = states;
         this.fires = fires;
         this.outside = outside;
         this.outsideState = outsideState;
+    }
+
+    /** Old states of a plan's positions, in their order: a place in a palette each, a quarter of a plan less than a reference each. */
+    record Olds(BlockState[] states, short[] at) {
+        static final Olds NONE = new Olds(new BlockState[0], new short[0]);
+
+        /** @param each the first {@code n} of them, by position */
+        static Olds of(BlockState[] each, int n) {
+            var places = new it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap<BlockState>();
+            short[] at = new short[n];
+            for (int k = 0; k < n; k++) at[k] = (short) places.computeIfAbsent(each[k], s -> places.size());
+            return new Olds(places.keySet().toArray(new BlockState[0]), at);
+        }
+
+        BlockState get(int k) {
+            return states[at[k] & 0xFFFF];
+        }
     }
 
     /** Plan flash scorch (plan-building thread, before handoff). */
@@ -221,7 +239,7 @@ public final class RuinPlan {
      */
     BlockState beforeFlash(int key, BlockState live) {
         int k = find(key);
-        return k >= 0 && live == states[(cells[k] >>> STATE_SHIFT) & STATE_MASK] ? olds[k] : live;
+        return k >= 0 && live == states[(cells[k] >>> STATE_SHIFT) & STATE_MASK] ? olds.get(k) : live;
     }
 
     /** Whether layer has positions in section {@code i} (server thread). */
@@ -255,10 +273,10 @@ public final class RuinPlan {
             BlockState now = s == null ? air : s.get(c & 15, (c >> 8) & 15, (c >> 4) & 15);
             if (now != states[(c >>> STATE_SHIFT) & STATE_MASK]) continue;
             if (s == null) {
-                if (olds[k].isAir()) continue;
+                if (olds.get(k).isAir()) continue;
                 sections[i] = s = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
             }
-            s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, olds[k]);
+            s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, olds.get(k));
         }
         rescanCopy(sections, minY, shotHeights, sky, top);
     }
@@ -336,8 +354,8 @@ public final class RuinPlan {
     public String differs(RuinPlan o) {
         int mask = (1 << STATE_SHIFT) - 1;
         java.util.TreeMap<Integer, String> a = new java.util.TreeMap<>(), b = new java.util.TreeMap<>();
-        for (int k = 0; k < cells.length; k++) a.put(cells[k] & mask, olds[k] + "→" + states[(cells[k] >>> STATE_SHIFT) & STATE_MASK]);
-        for (int k = 0; k < o.cells.length; k++) b.put(o.cells[k] & mask, o.olds[k] + "→" + o.states[(o.cells[k] >>> STATE_SHIFT) & STATE_MASK]);
+        for (int k = 0; k < cells.length; k++) a.put(cells[k] & mask, olds.get(k) + "→" + states[(cells[k] >>> STATE_SHIFT) & STATE_MASK]);
+        for (int k = 0; k < o.cells.length; k++) b.put(o.cells[k] & mask, o.olds.get(k) + "→" + o.states[(o.cells[k] >>> STATE_SHIFT) & STATE_MASK]);
         int n = 0;
         StringBuilder out = new StringBuilder();
         java.util.TreeSet<Integer> keys = new java.util.TreeSet<>(a.keySet());
@@ -479,7 +497,7 @@ public final class RuinPlan {
         int n = 0, removed = 0;
         for (int k = 0; k < cells.length; k++) {
             int c = cells[k];
-            if (!states[(c >>> STATE_SHIFT) & STATE_MASK].isAir() || olds[k].isAir() || olds[k].getRenderShape() != RenderShape.MODEL) continue;
+            if (!states[(c >>> STATE_SHIFT) & STATE_MASK].isAir() || olds.get(k).isAir() || olds.get(k).getRenderShape() != RenderShape.MODEL) continue;
             if (flash != null && flash.find(c & KEY_MASK) >= 0) continue;
             removed++;
             long key = HashCommon.mix(salt + (c & local)) >>> 1;
@@ -495,7 +513,7 @@ public final class RuinPlan {
         }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         List<S2C.NukeDebris.Piece> out = new java.util.ArrayList<>(n);
-        for (int i = 0; i < n; i++) out.add(new S2C.NukeDebris.Piece(at(m, cells[best[i]], x0, z0, minY).immutable(), olds[best[i]]));
+        for (int i = 0; i < n; i++) out.add(new S2C.NukeDebris.Piece(at(m, cells[best[i]], x0, z0, minY).immutable(), olds.get(best[i])));
         return new Debris(out, removed);
     }
 
@@ -532,8 +550,8 @@ public final class RuinPlan {
     /** Approximate plan memory, bytes (for log). */
     public long bytes() {
         if (this == EMPTY) return 0;
-        return 64 + 12L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * states.length + 4L * fires.length + 4L * heights.length
-                + 8L * lightAt.length + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
+        return 128 + 6L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * (states.length + olds.states.length) + 4L * fires.length + 2L * heights.length
+                + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
                 + (flash == null ? 0 : 4L * flash.length) + (layer == null ? 0 : layer.bytes());
     }
 
@@ -577,7 +595,7 @@ public final class RuinPlan {
                 int c = cells[k];
                 BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
                 if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-                h = mix(h, lit ? unburnt(live, olds[k]) : live);
+                h = mix(h, lit ? unburnt(live, olds.get(k)) : live);
             }
             if (h != oldHashes[i]) return false;
         }
@@ -596,8 +614,8 @@ public final class RuinPlan {
             if (i >= now.length) return "section out of range";
             BlockState live = now[i].getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
             if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-            if (lit) live = unburnt(live, olds[k]);
-            if (normal(live) != normal(olds[k])) diff.merge(olds[k].getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
+            if (lit) live = unburnt(live, olds.get(k));
+            if (normal(live) != normal(olds.get(k))) diff.merge(olds.get(k).getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
         }
         return diff.isEmpty() ? null : diff.toString();
     }
@@ -717,7 +735,7 @@ public final class RuinPlan {
             int m = (lo + hi) >>> 1, k = cells[m] & (1 << STATE_SHIFT) - 1;
             if (k < key) lo = m + 1;
             else if (k > key) hi = m - 1;
-            else return olds[m];
+            else return olds.get(m);
         }
         return null;
     }
@@ -725,34 +743,35 @@ public final class RuinPlan {
     /**
      * What an applied plan's neighbors still need: positions and their old states ({@link #oldState}, {@link #anyOld},
      * {@link #oldTops}, {@link #forEachOld}), nothing for replacement, light, fire or fingerprints; null without positions
-     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city:
-     * 180 vs 200 KB); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
+     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
      * about three times the ring's circumference ({@link NuclearWorld#KEPT_CAP}).
      */
     @Nullable
     RuinPlan oldBlocks() {
         if (cells.length == 0) return null;
-        return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+        return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
     }
 
     /** The most a column of the chunk loses in height, blocks: how much of a skyline goes with these ruins. */
     public int lowered() {
+        return lowered;
+    }
+
+    private static int lowered(short[] heights) {
         int most = 0;
-        for (int k = 0; k < heights.length; k += 3) if (HEIGHTMAP_TYPES.length > (heights[k] & 7) && HEIGHTMAP_TYPES[heights[k] & 7] == Heightmap.Types.WORLD_SURFACE) {
-            most = Math.max(most, heights[k + 1] - heights[k + 2]);
-        }
+        for (int k = 0; k < heights.length; k += 3) if ((heights[k] & 7) == SURFACE) most = Math.max(most, heights[k + 1] - heights[k + 2]);
         return most;
     }
 
-    /** Each old plan-position state (with duplicates). */
+    /** Each old plan-position state. */
     void forEachOld(java.util.function.Consumer<BlockState> each) {
-        for (BlockState o : olds) each.accept(o);
+        for (BlockState o : olds.states) each.accept(o);
     }
 
     /** Whether old states of {@code section} plan positions include one satisfying {@code test}. */
     boolean anyOld(int section, java.util.function.Predicate<BlockState> test) {
         if (section < 0 || section >= oldHashes.length || oldHashes[section] == 0) return false;
-        for (int k = 0; k < cells.length; k++) if (section(cells[k]) == section && test.test(olds[k])) return true;
+        for (int k = 0; k < cells.length; k++) if (section(cells[k]) == section && test.test(olds.get(k))) return true;
         return false;
     }
 
@@ -764,7 +783,7 @@ public final class RuinPlan {
         java.util.Arrays.fill(t, Integer.MIN_VALUE);
         for (int k = 0; k < cells.length; k++) {
             int c = cells[k], column = c & 0xFF, y = minY + (section(c) << 4) + ((c >> 8) & 15);
-            BlockState o = olds[k];
+            BlockState o = olds.get(k);
             if (!o.isAir()) t[column] = Math.max(t[column], y);
             if (Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(o)) t[256 + column] = Math.max(t[256 + column], y);
         }
@@ -942,7 +961,7 @@ public final class RuinPlan {
     /** A plant the plan holds burnt: nothing but its remains is written in its place. */
     private boolean burntPlant(int k) {
         BlockState to = states[(cells[k] >>> STATE_SHIFT) & STATE_MASK];
-        return (cells[k] & SLOW) == 0 && (to.isAir() || to.is(Blocks.DEAD_BUSH)) && Blast.SERVER.get(olds[k]).is(Blast.Props.PLANT);
+        return (cells[k] & SLOW) == 0 && (to.isAir() || to.is(Blocks.DEAD_BUSH)) && Blast.SERVER.get(olds.get(k)).is(Blast.Props.PLANT);
     }
 
     /** Key of the position above ({@link #KEY_MASK}). */
@@ -980,6 +999,36 @@ public final class RuinPlan {
         return lit;
     }
 
+    /** Changes worked out from the chunk as it stands, to be written in the same moment ({@link #put}): the crater's ({@link CraterJob}). {@code at}: {@link BlockPos#asLong}, each place once. */
+    static RuinPlan of(LevelChunk chunk, LongArrayList at, List<BlockState> was, List<BlockState> with) {
+        int n = at.size(), minY = chunk.getMinBuildHeight();
+        int[] cells = new int[n];
+        List<BlockState> states = new java.util.ArrayList<>();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < n; k++) {
+            m.set(at.getLong(k));
+            BlockState old = was.get(k), now = with.get(k);
+            int idx = states.indexOf(now), y = m.getY() - minY;
+            if (idx < 0) {
+                idx = states.size();
+                states.add(now);
+            }
+            boolean slow = throughWorld(old, now), light = !slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now);
+            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (light ? LIGHT : 0) | (slow ? SLOW : 0);
+        }
+        return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), Olds.of(was.toArray(NO_STATES), n), NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
+    }
+
+    /** A block entity or a place of interest: such a change goes through the world. */
+    static boolean throughWorld(BlockState old, BlockState now) {
+        return Blast.SERVER.get(old).is(Blast.Props.SLOW) || Blast.SERVER.get(now).is(Blast.Props.SLOW);
+    }
+
+    /** Write it now. Server thread; the chunk's neighbours are loaded. */
+    void put(ServerLevel level, LevelChunk chunk) {
+        write(level, chunk, System.nanoTime(), false, null, level.getGameTime(), false);
+    }
+
     /**
      * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks}) and all of the plan is written
      * @param standing  positions left as they are ({@link #standing})
@@ -1015,7 +1064,7 @@ public final class RuinPlan {
             for (ServerPlayer p : w.players) p.connection.chunkSender.markChunkPendingToSend(chunk);
         }
         // after the block entities: the whole chunk carries them too
-        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0 || w.anySlow);
+        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, w.anyLight || w.anySlow);
         // Distant Horizons LOD: ruins with wave, not next chunk save
         long dh = System.nanoTime();
         if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);
@@ -1048,8 +1097,8 @@ public final class RuinPlan {
         List<ServerPlayer> players = List.of();
         boolean watched, ticking, whole, sections;
         int changed;
-        /** Some blocks went through the world, which finds their light itself. */
-        boolean anySlow;
+        /** Some blocks change light; some went through the world, which finds theirs itself. */
+        boolean anyLight, anySlow;
         BlockState slowBlock;
         long slowBlockNanos;
 
@@ -1126,7 +1175,11 @@ public final class RuinPlan {
         /** Light checks in one engine task. */
         void light() {
             ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
-            checkLight(level.getChunkSource().getLightEngine(), pos, lightAt);
+            // the light of what goes through the world is checked there
+            LongArrayList at = new LongArrayList();
+            for (int c : cells) if ((c & (LIGHT | SLOW)) == LIGHT) at.add(at(m, c, x0, z0, minY).asLong());
+            anyLight = !at.isEmpty();
+            checkLight(level.getChunkSource().getLightEngine(), pos, at.toLongArray());
         }
 
         /**

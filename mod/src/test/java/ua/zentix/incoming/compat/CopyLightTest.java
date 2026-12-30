@@ -23,6 +23,8 @@ class CopyLightTest {
     @Test
     void skyLightIsThatOfEveryLitCellSpreading() {
         Random random = new Random(5);
+        // the one from the round before, with its cells and its light
+        CopyLight kept = new CopyLight();
         for (int round = 0; round < 12; round++) {
             byte[] opacity = new byte[SECTIONS * 4096];
             for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -32,8 +34,7 @@ class CopyLightTest {
                 if (random.nextInt(5) == 0) opacity[CopyLight.cell(x, 100 + random.nextInt(20), z)] = 15;
                 for (int y = top + 1; y < top + 4; y++) if (random.nextInt(3) == 0) opacity[CopyLight.cell(x, y, z)] = (byte) (1 + random.nextInt(3));
             }
-            CopyLight light = new CopyLight(SECTIONS);
-            light.skyLight(opacity, new int[opacity.length]);
+            CopyLight light = kept.ofOpacity(opacity);
             int[] all = every(opacity);
             for (int i = 0; i < all.length; i++) assertEquals(all[i], light.sky[i], "cell " + i + " of round " + round);
         }
@@ -56,7 +57,7 @@ class CopyLightTest {
                     chunk[s].setBlockState(i & 15, i >> 8, i >> 4 & 15, one, false);
                 }
             }
-            CopyLight light = CopyLight.of(chunk, true);
+            CopyLight light = new CopyLight().of(chunk, true);
             byte[] opacity = new byte[3 * 4096];
             int[] block = new int[3 * 4096];
             for (int i = 0; i < 2 * 4096; i++) {
@@ -64,8 +65,7 @@ class CopyLightTest {
                 opacity[i] = (byte) Math.clamp(s.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), 0, 15);
                 block[i] = Math.clamp(s.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), 0, 15);
             }
-            CopyLight sky = new CopyLight(3);
-            sky.skyLight(opacity, new int[opacity.length]);
+            CopyLight sky = new CopyLight().ofOpacity(opacity);
             assertArrayEquals(sky.sky, light.sky, states + " states");
             boolean brighter = true;
             while (brighter) {
@@ -81,6 +81,29 @@ class CopyLightTest {
                 }
             }
             for (int i = 0; i < block.length; i++) assertEquals(block[i], light.block[i], "lamp light of cell " + i + ", " + states + " states");
+        }
+    }
+
+    /** One instance goes from a tall lit chunk to a low dark one and to a dimension without a sky: each is lit as by a new one. */
+    @Test
+    void nothingOfTheChunkBeforeIsLeft() {
+        LodSectionsGlobalPaletteTest.bootstrap();
+        CopyLight kept = new CopyLight();
+        for (int top : new int[]{6, 0, 3, 7, 1}) for (boolean sky : new boolean[]{true, false}) {
+            LevelChunkSection[] chunk = new LevelChunkSection[8];
+            for (int s = 0; s <= top; s++) {
+                chunk[s] = new LevelChunkSection(LodSectionsGlobalPaletteTest.biomes);
+                for (int i = 0; i < 4096; i++) if (i % 5 == s % 5) chunk[s].setBlockState(i & 15, i >> 8, i >> 4 & 15, (s == top ? Blocks.SEA_LANTERN : Blocks.STONE).defaultBlockState(), false);
+            }
+            CopyLight light = kept.of(chunk, sky), anew = new CopyLight().of(chunk, sky);
+            for (int y = 0; y < 128; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                assertEquals(anew.block(x, y, z), light.block(x, y, z), "lamps at " + x + " " + y + " " + z + ", top " + top);
+                assertEquals(anew.sky(x, y, z), light.sky(x, y, z), "sky at " + x + " " + y + " " + z + ", top " + top);
+            }
+            for (int s = 0; s < 8; s++) {
+                assertEquals(anew.fullSky(s), light.fullSky(s));
+                assertEquals(anew.skyLit(s), light.skyLit(s));
+            }
         }
     }
 

@@ -83,6 +83,24 @@ public final class MatterGame {
         }, game);
     }
 
+    /**
+     * Effects were OFF as the game loaded, so nothing of the smoke was made, and now they are on: its programs are made behind the game's own loading screen, as at a start. In the world's ticks a driver that
+     * holds the thread for each of them would stop the picture for seconds.
+     */
+    private static void behindScreen() {
+        Minecraft mc = Minecraft.getInstance();
+        var all = MATTER.loaded();
+        // a driver that knows them is done at once, and the screen would stand for its own fading alone
+        java.util.concurrent.CompletableFuture.delayedExecutor(300, java.util.concurrent.TimeUnit.MILLISECONDS, mc).execute(() -> {
+            if (all.isDone() || mc.getOverlay() != null) return;
+            LOG.info("Effects are on: the smoke's programs are made behind the loading screen");
+            mc.setOverlay(new net.minecraft.client.gui.screens.LoadingOverlay(mc, new net.minecraft.server.packs.resources.ReloadInstance() {
+                @Override public java.util.concurrent.CompletableFuture<?> done() { return all; }
+                @Override public float getActualProgress() { return all.isDone() ? 1 : 0; }
+            }, failed -> {}, true));
+        });
+    }
+
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
@@ -281,35 +299,24 @@ public final class MatterGame {
         add(Cause.BURST, new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, TICK, Shape.disc(0, 0, 0, r, 1), Ground.STONE.dust, .5, seed)), null), at, at.y, 0, seed).steady();
     }
 
-    /** The same with the share {@code k} of a motor's smoke. */
-    private static Amounts smoke(Amounts a, double k) {
-        return new Amounts(a.soot() * k, a.fine(), a.coarse(), a.mist() * k, a.grains(), a.heat(), a.gas(), a.pushX(), a.pushY(), a.pushZ(), a.outward());
-    }
-
     /**
      * What a motor's jet does to the ground during one tick; {@code v}: of the nozzle, blocks a tick; {@code late}: ticks since; {@code lands}: share of the
-     * motor's smoke going there that the trail has not laid in the air on the way ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#lands}); the dust it raises, its heat and its push stay whole.
+     * motor's smoke going there that the trail has not laid in the air on the way ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#lands}); {@code dust}: of the dust it raises, the same; its heat and its push stay whole.
      */
-    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, double lands, long late) {
+    public static void jet(Motor motor, double x, double y, double z, Vec3 v, Vec3 jet, double ground, GroundMaterial material, double lands, double dust, long late) {
         Vec3 at = new Vec3(x, ground, z);
-        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(.05, 0, y - ground, 0, jet.x, jet.y, jet.z, 1)),
-                OurLand.ground(material), 0, motor.exitRadius(), 3);
-        // the part in the air stays the trail's
-        add(Cause.MOTOR, new MatterSource(s.emitters().stream().filter(e -> e.shape(0).kind() == Shape.Kind.DISC).map(e -> new Emitter(smoke(e.total(), lands), e.keys(), e.dust(), e.uneven(), e.seed())).toList(), null), at, ground, late, 3).fades();
+        add(Cause.MOTOR, Jets.struck(motor, new Jets.Nozzle(0, -v.x, y - v.y - ground, -v.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(TICK, 0, y - ground, 0, jet.x, jet.y, jet.z, 1), OurLand.ground(material), lands, dust), at, ground, late, 3).fades();
     }
 
     /**
      * A tick of a motor's trail; it gives way to all other matter. {@code way}: of the nozzle meanwhile, blocks, in {@code dt} s; {@code radius}: of the trail
-     * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take.
+     * leaving the flame, m; {@code laid}: matter a metre against that of the motor at this speed; {@code kept}: share the ground does not take;
+     * {@code dust}: kg of {@code material} in it ({@link ua.zentix.incoming.client.fx.smoke.LaunchJet#columnDust}).
      */
-    public static void trail(Motor motor, double x, double y, double z, Vec3 way, Vec3 jet, double dt, double radius, double laid, double kept, double ground, long late, long seed) {
+    public static void trail(Motor motor, double x, double y, double z, Vec3 way, Vec3 jet, double dt, double radius, double laid, double kept, double ground, GroundMaterial material, double dust, long late, long seed) {
         Vec3 at = new Vec3(x, y, z);
-        // far over the ground for the law of its share: that share is given here
-        MatterSource s = Jets.of(motor, List.of(new Jets.Nozzle(0, -way.x, -way.y, -way.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(dt, 0, 0, 0, jet.x, jet.y, jet.z, 1)),
-                Ground.STONE, -1e6, radius, seed, jet.y < 0 && y > ground ? (y - ground) / -jet.y : Double.MAX_VALUE);
-        List<Emitter> air = s.emitters().stream().filter(e -> e.shape(0).kind() != Shape.Kind.DISC)
-                .map(e -> new Emitter(e.total().times(laid * kept), e.keys(), e.dust(), .5, e.seed())).toList();
-        if (!air.isEmpty()) add(Cause.MOTOR, new MatterSource(air, null), at, ground, late, seed).aside().fades().steady();
+        MatterSource air = Jets.trail(motor, new Jets.Nozzle(0, -way.x, -way.y, -way.z, jet.x, jet.y, jet.z, 1), new Jets.Nozzle(dt, 0, 0, 0, jet.x, jet.y, jet.z, 1), radius, laid * kept, y - ground, OurLand.ground(material), dust, seed);
+        if (!air.emitters().isEmpty()) add(Cause.MOTOR, air, at, ground, late, seed).aside().fades().steady();
     }
 
     /** The largest cell of a trail a metre from the eye, m ({@link Matter#cell}). */
@@ -356,6 +363,7 @@ public final class MatterGame {
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> { if (ua.zentix.fire.Fires.outSince(level, h.lit)) h.event.stop(); return !h.event.live(); }); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
+        if (was && !off) { ua.zentix.incoming.client.fx.layer.FxLayer.rehearseAnew(); behindScreen(); }
     }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */

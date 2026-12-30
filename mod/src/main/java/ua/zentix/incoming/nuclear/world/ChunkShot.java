@@ -77,31 +77,28 @@ public final class ChunkShot {
     /** Bytes occupied by palette copies and maps (detonation memory). */
     final long bytes;
 
-    /** Properties of one section's positions: by palette index or (ruins, global palette) by position. */
-    static final class Sec {
-        @Nullable
-        private final BitStorage storage;
-        @Nullable
-        private final Blast.Props[] local;
-        @Nullable
-        private final Blast.Props[] full;
-
-        Sec(@Nullable BitStorage storage, @Nullable Blast.Props[] local, @Nullable Blast.Props[] full) {
-            this.storage = storage;
-            this.local = local;
-            this.full = full;
-        }
+    /** Properties of one section's positions: by index into its own palette ({@code local}), from the snapshot's storage or, where that is not the chunk's own (ruins, global palette), from {@code own}. */
+    record Sec(@Nullable BitStorage storage, @Nullable short[] own, Blast.Props[] local) {
+        /** This thread's palette indices of the section being laid out. */
+        private static final ThreadLocal<int[]> INDICES = ThreadLocal.withInitial(() -> new int[4096]);
 
         /** Section position properties ({@code y << 8 | z << 4 | x}). */
         Blast.Props get(int i) {
-            return full != null ? full[i] : local[storage.get(i)];
+            return local[own != null ? own[i] : storage.get(i)];
         }
 
-        /** Sixteen positions along x from {@code i} into {@code out} at {@code to}. */
-        void row(int i, Blast.Props[] out, int to) {
-            if (full != null) System.arraycopy(full, i, out, to, 16);
-            else if (local.length == 1) java.util.Arrays.fill(out, to, to + 16, local[0]);
-            else for (int k = 0; k < 16; k++) out[to + k] = local[storage.get(i + k)];
+        /** {@code n} layers from layer {@code y} on into the solver's {@code out}, the first row at {@code to} ({@link RuinWindow#at}); {@code kind}: its number for a property. */
+        void layers(int y, int n, java.util.function.ToIntFunction<Blast.Props> kind, short[] out, int to) {
+            short[] kinds = new short[local.length];
+            for (int k = 0; k < kinds.length; k++) kinds[k] = (short) kind.applyAsInt(local[k]);
+            int[] indices = own != null || kinds.length == 1 ? null : INDICES.get();
+            if (indices != null) storage.unpack(indices);
+            for (int row = 0; row < n << 4; row++) {
+                int from = (y << 8) + (row << 4), at = RuinWindow.at(to, row);
+                if (kinds.length == 1) java.util.Arrays.fill(out, at, at + 16, kinds[0]);
+                else if (indices == null) for (int k = 0; k < 16; k++) out[at + k] = kinds[own[from + k]];
+                else for (int k = 0; k < 16; k++) out[at + k] = kinds[indices[from + k]];
+            }
         }
     }
 
@@ -436,21 +433,27 @@ public final class ChunkShot {
         PalettedContainer<BlockState> c = states[i];
         if (ruined || c != null && c.data.palette() instanceof GlobalPalette) {
             // by position: old plan blocks overlaid on section, or global palette (index in the whole registry)
-            Blast.Props[] full = new Blast.Props[4096];
+            short[] own = new short[4096];
+            var palette = new it.unimi.dsi.fastutil.objects.Reference2ShortLinkedOpenHashMap<Blast.Props>();
+            palette.defaultReturnValue((short) -1);
             int y0 = minY + (i << 4);
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
-                    for (int x = 0; x < 16; x++) full[y << 8 | z << 4 | x] = view.get(get(x, y0 + y, z));
+                    for (int x = 0; x < 16; x++) {
+                        Blast.Props at = view.get(get(x, y0 + y, z));
+                        short index = palette.putIfAbsent(at, (short) palette.size());
+                        own[y << 8 | z << 4 | x] = index < 0 ? (short) (palette.size() - 1) : index;
+                    }
                 }
             }
-            p = new Sec(null, null, full);
+            p = new Sec(null, own, palette.keySet().toArray(new Blast.Props[0]));
         } else if (c == null) {
-            p = new Sec(new ZeroBitStorage(4096), new Blast.Props[]{view.get(AIR)}, null);
+            p = new Sec(new ZeroBitStorage(4096), null, new Blast.Props[]{view.get(AIR)});
         } else {
             Palette<BlockState> palette = c.data.palette();
             Blast.Props[] local = new Blast.Props[palette.getSize()];
             for (int k = 0; k < local.length; k++) local[k] = view.get(palette.valueFor(k));
-            p = new Sec(c.data.storage(), local, null);
+            p = new Sec(c.data.storage(), null, local);
         }
         return props.compareAndSet(i, null, p) ? p : props.get(i);
     }

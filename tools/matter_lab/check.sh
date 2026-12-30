@@ -15,6 +15,7 @@ lab walls later place=house size=5 rock=1 end=10 wave=0 grow=.5:16 limit=0 keeps
 lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01             # a hole of a block comes in the roof over the burst: the rest of the roof still holds
 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
 lab swept swept                         # what lies on a street once: a blast in a shut yard leaves it there, a second one finds the rest, a joiner told newest first sees no more of it
+LAB_OPTS=-Dmatter.rare=true lab mushroom city kt=15 hob=592 dist=490 stand=50 azimuth=0 quarter=-160:336:320:20:7 hearths=40 shots=99 end=2.8 tally=1.9:2.8 small=52 wide=6 parts=14     # a burst over a burning town: few small cells, and they do not cut the step for all (23 parts a second without)
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
 lab raid ground end=5.5 mixed=600 hearths=6 watts=3e5 every=0 side=60 near=60 wind=5 windz=4 angle=.08 late=1 chunky=1 cx=-120 cz=880 seed=3 relief=40 city=60    # fires in a hilly town, half of the bricks still guessed: no smoke is made (17 % without one openness for a face)
 lab raid unread end=6.5 mixed=100 hearths=5 watts=3e5 every=0 side=60 near=60 wind=6 windz=5 angle=.12 late=1 chunky=1 cx=-90 cz=930 seed=6 relief=60 city=90 slots=300 most=30    # the same, read within ten seconds: the air stays as fast as over known ground (25 m/s; 41 without, and 67 later)
@@ -27,6 +28,12 @@ lab joined joined                       # who joins 4 s after a burst has its cl
 lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab gap gap gaps=30                     # a gap of 30 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
+export LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"
+lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another window, a step takes the card a quarter of a second: the smoke is as old as the clock (8 s behind without its law)
+lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
+lab slow slow-still gaps=37 still=1 card=.6 wind=4 seconds=3   # the client stood still: crossed within a second in sight
+lab slow slow-hitch gaps=0 card=.1 game=33 bursts=1 hitch=.9 seconds=5 step=.45   # one long frame on a good card: no long step in wide cells for the bursts in sight
+unset LAB_OPTS
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)
@@ -35,11 +42,13 @@ lab sunny sunny                         # the sun in the zenith is on all of a c
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab rim rim                             # the outline of a cloud that goes faster than its gas is no stairs (17 % of it over half a pixel off a smooth line, 32 where the window counts rays plainly)
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
-lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, then up
+lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, it has its height at once, runs on for a second and stays behind
 lab column column                       # a great front over ground whose air has cells of two levels: no dust comes in clean air (5 puffs of it where each cell took the height by its own width)
 lab surge crowd crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9         # a late first step has bricks for all it asks
 lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 v=620 lasts=.5 ahead=89 up=89     # calm air in streets
-lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink
+# the front has run from 700 m on before it is judged: begun 1300 m out it had bare land behind it, as no burst has, and its crest stood against that. The sides are left out: there the lab's ruled horizon is seen through the thin ends
+lab surge foot blinks=5 sides=.2 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # far dust does not blink (.2)
+lab surge ground blinks=20 sides=.2 under=.47 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=1.62     # nor its foot before a player's eye (4; 162 where its lumps were told to come from under the ground)
 lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)

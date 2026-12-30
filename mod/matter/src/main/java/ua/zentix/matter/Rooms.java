@@ -23,11 +23,15 @@ final class Rooms {
     static final int MOST = 12, KNOWN = 64; private static final double KEPT = 10, ANEW = 5;
     /** So far off, m, a room keeps its cells no longer than so many s after its last source (est.); and all rooms together have at most this share of the bricks, the nearest first. */
     static final double OFF = 200, LONG = 60, SHARE = 1 / 5.;
+    /** The contrast at which a dark thing is told from the haze, and that of the air's haze by day, below which nothing is (the visual range by the WMO's .05 and by Koschmieder's .02): between them a room stays as it was. */
+    static final double SEEN = .05, UNSEEN = .02;
+    /** Seconds after which a room is asked that again, and rooms asked in a step. */
+    private static final double AGAIN = .2; private static final int ASKS = 16;
     /** Cells of this width, m, and wider ones are there under any cloud: they are not a room's price. */
     private static final float SHARED = 16;
 
-    /** A room's box, engine metres, its widest cells, m, and its air, a block a bit from the low corner of the box looked at. */
-    record Room(float x0, float y0, float z0, float x1, float y1, float z1, float cell, java.util.BitSet air, int bx, int by, int bz) {
+    /** A room's box, engine metres, its widest cells, m, and its air, a block a bit from the low corner of the box looked at, and how many blocks that is. */
+    record Room(float x0, float y0, float z0, float x1, float y1, float z1, float cell, java.util.BitSet air, int many, int bx, int by, int bz) {
         /** Whether the block at the place is the room's air: the next room may stand in the same box. */
         boolean holds(double x, double y, double z) {
             int n = 2 * FAR + 1, a = (int) Math.floor(x) - bx, b = (int) Math.floor(y) - by, c = (int) Math.floor(z) - bz; return a >= 0 && b >= 0 && c >= 0 && a < n && b < n && c < n && air.get(a + n * (b + n * c));
@@ -53,15 +57,17 @@ final class Rooms {
     }
 
     private static final class Known {
-        double x, y, z, held, looked, fed; Room room;
+        double x, y, z, held, looked, fed, born, asked = -1e9; boolean shows = true; Room room;
         double off(double ex, double ey, double ez) { return Math.sqrt((x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez)); }
     }
 
     private final List<Known> all = new ArrayList<>();
+    /** For a comparison in the lab: as if nothing were under a roof. */
+    boolean none;
 
     /** A source stands under a roof at the place at {@code now}, s; {@code anew}: its burst has just broken walls. */
     void add(MatterBlocks blocks, double x, double y, double z, double now, boolean anew) {
-        Known k = null; for (Known o : all) if (o.room.holds(x, y, z)) k = o;
+        if (none) return; Known k = null; for (Known o : all) if (o.room.holds(x, y, z)) k = o;
         if (k == null) { k = new Known(); all.add(k); } else if (!anew) { k.fed = k.held = now; return; }
         k.fed = k.held = now; if (!look(k, blocks, x, y, z, now)) all.remove(k);
     }
@@ -75,17 +81,26 @@ final class Rooms {
         double[] at = blocks.covered(k.x, k.y, k.z, blocks.walls(k.x, k.y, k.z)); return at != null && look(k, blocks, at[0], at[1], at[2], now);
     }
 
-    /** Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
-    List<Room> now(MatterBlocks blocks, Predicate<Room> holds, double now, double eyeX, double eyeY, double eyeZ, int slots) {
+    /** What is given in the step of {@code dt} s to come, for the rooms it is born in. */
+    void given(List<Release> now, double dt) {
+        for (Known k : all) { k.born *= Math.exp(-dt / KEPT); for (Release r : now) if (MatterEngine.bornIn(k.room, r)) k.born += r.amounts().soot() + r.amounts().fine() + r.amounts().coarse() + r.amounts().mist(); }
+    }
+
+    /** {@code shows}: how plainly an eye tells a room's smoke from a great burst's dust, by the room and what was born in it; null: there is none, and every wall counts.
+     * Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
+    List<Room> now(MatterBlocks blocks, Predicate<Room> holds, java.util.function.@Nullable ToDoubleBiFunction<Room, Double> shows, double now, double eyeX, double eyeY, double eyeZ, int slots) {
         if (all.isEmpty()) { beyond = List.of(); return List.of(); }
         for (Known k : all) if (holds.test(k.room)) k.held = now;
+        if (shows == null) for (Known k : all) { k.shows = true; k.asked = -1e9; }
+        // who waited longest first: by the distance the far ones of a burning town never had their turn
+        else all.stream().filter(k -> now - k.asked >= AGAIN).sorted(java.util.Comparator.comparingDouble(k -> k.asked)).limit(ASKS).forEach(k -> { k.asked = now; double c = shows.applyAsDouble(k.room, k.born); if (c < UNSEEN) k.shows = false; else if (c > SEEN) k.shows = true; });
         all.removeIf(k -> now - k.held > KEPT || now - k.fed > LONG && k.off(eyeX, eyeY, eyeZ) > OFF);
         Known old = null; for (Known k : all) if (now - k.looked > ANEW && (old == null || k.looked < old.looked)) old = k;
         if (old != null && !again(old, blocks, now)) all.remove(old);
         all.sort(java.util.Comparator.comparingDouble(k -> k.off(eyeX, eyeY, eyeZ))); if (all.size() > KNOWN) all.subList(KNOWN, all.size()).clear();
         List<Room> of = new ArrayList<>(); double left = SHARE * slots; var asked = sets();
         beyond = new ArrayList<>();
-        for (Known k : all) { if (of.size() == MOST) { beyond.add(k.room); continue; } var with = sets(); for (int l = 0; l < with.size(); l++) with.get(l).addAll(asked.get(l)); int more = k.room.bricks(with); if (more > left) { beyond.add(k.room); continue; } left -= more; asked = with; of.add(k.room); }
+        for (Known k : all) { if (!k.shows) continue; if (of.size() == MOST) { beyond.add(k.room); continue; } var with = sets(); for (int l = 0; l < with.size(); l++) with.get(l).addAll(asked.get(l)); int more = k.room.bricks(with); if (more > left) { beyond.add(k.room); continue; } left -= more; asked = with; of.add(k.room); }
         return of;
     }
 
@@ -129,7 +144,7 @@ final class Rooms {
             }
         }
         boolean whole = met < BLOCKS; int l = WIDEST; while (l > 1 && mixed(blocks, top, in, at, met, n, bx, by, bz, l, whole) > MEETS * met) l--;
-        return new Room(bx + x0 - 1, by + y0 - 1, bz + z0 - 1, bx + x1 + 2, by + y1 + 2, bz + z1 + 2, MatterGrid.ACROSS[l], in, bx, by, bz);
+        return new Room(bx + x0 - 1, by + y0 - 1, bz + z0 - 1, bx + x1 + 2, by + y1 + 2, bz + z1 + 2, MatterGrid.ACROSS[l], in, met, bx, by, bz);
     }
 
     /** Blocks of the room's air in cells of the level that hold air of the sky or, where the room is known {@code whole}, of another room; as good as all of it if in one a wall parts them. */

@@ -46,6 +46,18 @@ final class Brick {
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
     float clear = Float.POSITIVE_INFINITY;
+    /** Height, engine metres, over which no face of it and its apron is wholly shut: lower than {@link #clear}, for a wide cell that the ground cuts is not open, yet nothing in it stops a look. */
+    float shut = Float.POSITIVE_INFINITY;
+    /** Air of its cells by eighths, x first, then y and z, m³; as its blocks were told last. */
+    private final float[] air = new float[8];
+    /** Counts it: {@code of} as {@link MatterBlocks#fill} writes it, the brick's cells with an apron of one. */
+    void air(java.nio.ByteBuffer of) {
+        float cell = MatterGrid.ACROSS[level] * MatterGrid.ACROSS[level] * MatterGrid.UP[level] / 255; int[] sum = new int[8];
+        for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) sum[(x >> 3) + 2 * (y >> 3) + 4 * (z >> 3)] += of.get(4 * (x + 1 + 18 * (y + 1 + 18 * (z + 1))) + 3) & 255;
+        for (int i = 0; i < 8; i++) air[i] = sum[i] * cell;
+    }
+    /** Air of the cells that no finer brick holds, m³. */
+    float airy() { float all = 0; for (int i = 0; i < 8; i++) if (child[i] == null) all += air[i]; return all; }
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
     /** Coarser cells are asked for where it is. */

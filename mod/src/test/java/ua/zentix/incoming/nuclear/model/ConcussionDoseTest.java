@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ConcussionDoseTest {
     private static ShockAtBody load(double pressure, double impulse) {
-        return new ShockAtBody(0.06, pressure, 0.013, impulse, 0, 0, 0);
+        return new ShockAtBody(0.06, pressure, 0.013, impulse, 0, 0);
     }
 
     @Test

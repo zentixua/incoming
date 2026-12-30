@@ -22,6 +22,9 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `AFTER_LEVEL`), never vanilla's particle engine: its queue is unsorted (later-born on top: near launch smoke behind
   distant columns), silently evicts old particles, and a distant picture drawn after the world lies over near smoke.
   The layer sorts all quads far to near, one premultiplied blend (sparks and flashes alpha 0, flame covers and glows).
+- Two programs draw its quads: `fx` with smoke tubes, `fx_plain` without (`LayerPrograms`; both are `include/fx_corner.glsl` and `fx_pixel.glsl`). A card keeps the registers
+  of a program's dearest branch for every pixel: 117 with the tubes, 48 without. So a stretch of the sorted quads where no tube draws in this pass goes by
+  `fx_plain` when it covers as many pixels as a quarter of the frame (`HalfPass.runs`); a new dear branch goes beside the tubes, never into `fx_pixel.glsl` (`tools/amd_shader_check.py --only '^fx'`).
 - Hardware depth misses DH/Voxy LODs: the layer reads world distance behind a pixel (`SceneDepth`, LOD depth included).
   Never cache a GL attachment by texture name (`SceneDepthLayerTest`): a GUI-scale change recreates the main target
   under the freed name (IDE runs hide it with random names).
@@ -33,7 +36,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   0.1: soft particles add up to murky haze); smoke, dust ring, flame, fireball (`FxParticle.soft`, `FxQuads.softTexels`)
   are bilinear inside their 64 px cell (`SOFT_CELL`) and fade over the cut (`SoftTexelsGlslTest`). A blocks-large glow
   uses `Spec.smooth()` (nearest texel broke a half-screen arc flash into squares).
-- The halo `far/glow` larger than a quarter of its picture is computed by formula (`fx.fsh` `glowAlpha` = 
+- The halo `far/glow` larger than a quarter of its picture is computed by formula (`fx_pixel.glsl` `glowAlpha` = 
   `tools/gen_particles.py`, checked by `PallGlslTest`): a 64² picture stepped a screen-wide veil in 25 px squares. Warhead
   trail head and nuclear flash afterimage use only the formula (`nuke_flare` shader).
 - Glare and veil of a bright source sit at the eye and are not cut by their own pixels: a probe per source
@@ -44,7 +47,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
   (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
-  map (except `Fx.Spec.prelit`); where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
+  map; where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
   night dust by a yellow ball came out lilac), capped by the fire's own frame brightness (`FxAtlas.fireLightAt`,
   `fireball.json` from `tools/bake_fx/pack.py`; else soot under a night ball rings orange).
@@ -68,7 +71,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
-  births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
+  births. Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
   read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`); the one exception is a pinch of it off a crack (`Fx.veil`, `ground-tremor.md`), too small for the engine's cells.
@@ -81,7 +84,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a
   nearer piece evicts the farthest (the wave travels toward the camera) (`fx/FarthestPool` heap, `FarthestPoolTest`); sources share slots (`Fragments.share`,
   at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; a step that may touch a block, or a piece near a Sable craft:
-  `Particle.move` decides; `OpenBoxGameTests`). A grounded piece stops tumbling and crumbles after a second; first tick
+  `Particle.move` decides; `OpenBoxGameTests`). Crater clods (`BlastEffects.Clod`) do the same. In a frame a piece lays only the faces turned to the eye, by the light read once a tick. A grounded piece stops tumbling and crumbles after a second; first tick
   pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind (`Fragments.Wind`, nuke `BlastGust`) with quadratic drag,
   exact per-tick step (`Fragments.step`: a leaf's 3-tick settling diverges under Euler); lift 0.02–0.12 off ground,
   up to tan 25° off an edge (`LIFT_EDGE`); real gravity 0.0245. A crown piece is a foliage tuft (a single leaf is
@@ -99,13 +102,12 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   run after a shader change, fails past `tools/fixtures/amd_shader_budget.json`; growth needs a PR reason and
   `--record`.
 - What a first strike asks for is asked at world entry, unseen and unheard: `FxLayer.rehearse` runs the layer's passes one a frame
-  (a new pass joins them: log `Effects layer: warm-up n of 8`), `client/StrikeWarm` loads a strike's classes and runs its pure
+  (a new pass joins them: log `Effects layer: warm-up n of 8`; `… again`: another mod replaced a program; a program that comes too late is named, `Program … draws for the first time after the warm-up`), `client/StrikeWarm` loads a strike's classes and runs its pure
   laws in the background, `fx/StrikeRehearsal` runs what asks the world (fragments, litter, echoes, trails) 1 ms a frame and
   lets pieces without size or light fly in the game's own particle list, where other mods take part. Vary what it plays (ages, ways, materials): Java
   throws away code compiled for the one case it has seen, and `jfr print --events jdk.Deoptimization` of a first hit names what is missing. New
   landing code on the client thread joins one of them, and is measured there cold.
-- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
-  full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
+- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU, `SceneDepthTelemetryTest`): RenderDoc tells what they hold.
 - Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, the sandbox's log).
   Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,

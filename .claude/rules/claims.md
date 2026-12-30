@@ -2,7 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/claim/**"
   - "mod/src/main/java/ua/zentix/incoming/api/ClaimQuery.java"
-  - "mod/effects/src/base/java/ua/zentix/base/inside/{Claims,ClaimQuestion,Hush}.java"
+  - "mod/effects/src/base/java/ua/zentix/base/inside/{Claims,ClaimQuestion,Hush,Refusals}.java"
   - "mod/src/devtest/java/ua/zentix/incoming/gametest/{ClaimGameTests,ClaimModsGameTests,FtbChunksGameTests}.java"
 ---
 
@@ -23,16 +23,18 @@ paths:
   finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.
-- `StrikeClaims`: the real charge keeps its own `Start` veto (follow-ups run only if `happened()`); its real `Detonate` list is diffed and a chunk with any removed position is denied to every later
-  writer of the strike; other writers ask as the strike's explosion. The libraries ask by
+- The real charge keeps its own `Start` veto (follow-ups run only if `happened()`) and posts its own `Detonate` list after our question
+  (`Blasts.told`): a mod may answer only there. A position it takes out and leaves standing (a mod that throws blocks itself has removed them) closes the chunk to every writer of the event
+  (`base/inside/Refusals`, by `Cause.event`): each wall, pane and fire has a writer of its own. A refused question stays with the writer that asked: an ordinary fire has one
+  id for good, and closed by it a chunk would stay shut until the server stops. Known limits: a round whose rubble joins a running fall of another (`Wreck.takes`) writes in that one's name; rubble that an unload cut short goes on as an event of its own (`Aloft`). Incoming's writers beside the libraries (`StrikeClaims`)
+  look there first and then ask as the strike's explosion. A clod or a wreck part looks there too, then asks where it lands in its own name (it outlives its strike). The libraries ask by
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim
   mods let through what has no source.
 - `NuclearClaims` (saved): denied chunks per detonation, never lifted. Any refusal at any position a chunk's ruin write
   changes (`RuinPlan.writes`) denies the whole chunk (its ruins are one result). A chunk not in memory gets only its
   stored answer.
-- `BlockGate` is a writer's view; `CraterJob.digColumn` keeps a refused block with the column under it (no floor
-  glazing, no partial-depth mark).
+- `BlockGate` is a writer's view. The crater asks about all it changes in a chunk at once, as ruins do.
 
 ## Writers (covered unless excluded)
 - Conventional: all the libraries write (`BlockWriter`: wave, crater, glass, falls and landings), `Craters.light`,
@@ -54,7 +56,7 @@ paths:
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
 - Our own `Detonate` listeners must skip `OwnExplosions.question` (`Blackouts.onExplosion`).
 - A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load.
-- `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, query side effects, nuclear denial
+- `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, a charge refused only in its own list, query side effects, nuclear denial
   per detonation and across save/load, and the query centre.
 - `FtbChunksGameTests` (`ftb_*`): the same against FTB Chunks itself, not in the everyday run, half a minute:
   `./gradlew runGameTestServer -PwithFtbChunks '-PgametestOnly=ftb_.*'`. `-PwithFtbChunks` puts it beside the mod in `runServer` too

@@ -43,8 +43,8 @@ import java.util.UUID;
  * acquired Lancet area centers remain ahead, not their rings. A level-28 ticket would wait for the entire Lancet
  * salvo (GameTest {@code arrivalLoadsBeforeLoiterAreas}). Loading only ({@link AreaLoader} without ticking): adds
  * no tick tracking; blocks and entities tick as without it, from player tickets. Gives levels up to 32 within
- * radius 6, chunks player tickets will also cover in view distance a few ticks later; vanilla decides ticking by
- * its own rules (see {@link AreaLoader} on loading tickets). Radius 7 is fully loaded; below view distance 7 this
+ * radius 6, chunks player tickets will also cover in view distance a few ticks later; block entities
+ * there wait for the chunks around them ({@link AreaLoader} on loading tickets). Radius 7 is fully loaded; below view distance 7 this
  * temporarily exceeds the player's own coverage. Entry chunks usually exist on disk: loading, not generation.
  * <p>
  * Remove arrival ticket once radius {@code DISTANCE − 2} = 5 (no farther than view distance) has player tickets

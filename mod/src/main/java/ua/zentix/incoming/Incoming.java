@@ -125,6 +125,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Progress::onDeath);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.Authority::onGatherNodes);
         NeoForge.EVENT_BUS.addListener(StrikeWorld::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, StrikeWorld::onEntityJoin);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.warhead.SurfaceDamage::onLevelTick);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.grid.Substations::onChunkSent);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.StrikeClouds::onLevelTick);
@@ -170,6 +171,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.AreaLoader::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerStarted);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStopped);

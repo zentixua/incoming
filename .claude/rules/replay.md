@@ -16,10 +16,18 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   packets at once; the fix mod also puts the last packet of each mod type into every snapshot. One-shot event packets
   (explosion, sound, flash, shake) must pass `Replay.event` in `IncomingClient.Hooks`, else they repeat on every seek.
 - Liveness: a replay-server end-of-tick marker (`compat/FlashbackReplay`, `ServerTickEvent.Post`) decides liveness; one
-  connection's packets arrive in order. Live only after three consecutive advancing markers (`Replay.Markers.SETTLE`):
-  the fix mod delivers packets gathered since snapshot start at replay-server tick end (`catchUpNewViewers`), after the
-  markers of all seek reads, so one marker lets seek explosions through as live. Client ticks cannot detect a seek (the
-  client ticks during it); in export the server stops between steps without clearing the snapshot marker.
+  connection's packets arrive in order. After a snapshot the fix mod holds the recording's packets in a line of its own and
+  hands them out by 128 a tick (1.0.27), so the marker takes its place in that line
+  (`flashbackNeoForgeFixed$deferUntilSnapshotDelivered`, public in the replay server): sent past it, it called past blasts and
+  the flash live. Live only after three consecutive advancing markers (`Replay.Markers.SETTLE`): older versions delivered
+  at tick end, after the markers. Client ticks cannot detect a seek (the client ticks during it); in export the server
+  stops between steps without clearing the snapshot marker.
+- The libraries know no replay. Their running events (`base/api/Running`: falls and their ticks, the explosions mod's blasts)
+  come through `Running.through`, which Incoming gives to `Replay.event`: what is not news moves the pieces and never touches the
+  world, which is at the new place already (`Shown.past`; cutting it took landed rubble away). Where the world is put up anew from a snapshot
+  (`S2C.ReplayTick.world`, or the place went back) `Running.anew` ends what ran, or a fall hangs before its house. A jump out of another empties the line: `CUT` goes past it and drops what the first
+  began. Known gaps: a snapshot has the last `Began` and the last `Ended` only, so of several falls begun before it one shows, and of two that overlapped a finished one may; a past blast of the explosions mod counts its age from the jump; after a jump over a change of dimension a fall
+  of the first one may start in the second.
 - Position: the nuclear show uses the editor's fractional position (`getPartialReplayTick`), or in export the frame's
   exact start tick plus fraction; a paused editor gives its held tick; render and tick consumers read it on demand. The
   integer marker only identifies live births and seek membership. A detonation packet judged live is the burst only
@@ -54,6 +62,8 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   an export waits for it each tick, and Voxy for its meshes (`FinishedFrames`: Flashback's own word for that does not pass Roxy); after a jump it throws three frames away. **A replay never writes into the player's database:** `FarCopy` lies over it in memory (`VoxyClientInstance.createStorage`), and `FarReplay` writes into nothing else. It extends a class of Voxy's, so the hook, which runs in every world, asks `FarLand.opened` and never it (`OptionalHookTest`).
   Ruins given to Voxy ahead of the wave count from when `VoxyHold` lets them go (`hides`); a recording begun during the flight has no other land than those.
   Not covered: what changes after the recording was stopped, or past 256 MB of far land in it, shows from its beginning, as in a recording made before this. Check: `far-land` scenario (`FarLandCheck`) in a launcher's folder with Connector.
+- An export clears what is in the air 40 ticks before its first frame, puts the camera to its place only at the end of them, and gives no more time: what falls or drifts for longer must be made at its age where
+  the eye arrives, in the frame (`NukeAsh.frame`: until one is drawn a tick knows the old eye), as after a jump. Check: `export` scenario (`ExportCheck`), run as `far-land`.
 - Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
   (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
   real-time, so frame-budget controls must not lower quality. The frame has the video's size

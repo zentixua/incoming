@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * A body's recovery clock on a live server ({@code docs/design/time.md} §8.3 rule 8, §10 mismatches 5 and 7): real rate
+ * A body's recovery clock on a live server ({@code docs/design/time.md} §8.3 rule 8): real rate
  * while a detonation that acted on it is in its show, the world's rate after it; it moves only while the body is stepped
  * (in the world); old saves keep their exposure times; the ear a client told the server survives a relog. The GameTest
  * server's day is stopped at the vanilla pace: the world clock moves one tick a tick.
@@ -124,7 +124,7 @@ public final class BodyClockGameTests {
         Detonation d = new Detonation(NuclearEvents.get(level).nextId(), p.position(), p.getY(), 15, true,
                 level.getGameTime() - 2000 - landed, 0, 5, 20_000, 7, 0.1f, true, Detonation.OLD_WAVE);
         h.assertTrue(BodyClock.of(p).strike() == RecoveryClock.NO_STRIKE, "the body already had a cause");
-        RadiationTicker.step(level, java.util.List.of(p), java.util.List.of(d));
+        RadiationTicker.step(level, NuclearEvents.get(level), java.util.List.of(p), java.util.List.of(d), java.util.List.of());
         h.assertTrue(RadiationTicker.dose(p).doseGy() > 0, "no fallout reached the player");
         h.assertTrue(BodyClock.of(p).strike() == d.id(), "fallout reaching the player is not its body's cause: " + BodyClock.of(p).strike());
         h.succeed();

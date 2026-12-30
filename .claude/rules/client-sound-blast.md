@@ -46,7 +46,7 @@ Laws of other sounds, OpenAL and filters: `client-sound.md`; the recordings: `cl
   logs "Failed to create new sound handle" only in dev), losing near sounds in a raid. OpenAL Soft: 255 mono, 247 static
   (`Library.init`); our `OwnSources.MAX` use the same 256, leaving 236 (`BlastVoices.reach`, `Ear.deviceSources`
   on engine load: the engine-constructor event has no context). `BlastVoices.cap` = 236 minus motors, rumble, fire, nuke, world (est.), yield reserve. Crater ejecta
-  falls are one-shot blasts in this budget (`BlastSounds.oneShot`), not world sounds.
+  falls are one-shot blasts in this budget (`BlastSounds.bomb`), not world sounds.
 - A channel is held while `ChannelAccess.ChannelHandle.isStopped` is false (`Sound.held`): `stop()` sets a flag, the
   engine frees the channel next tick in a later sound-thread task, and `instanceToChannel` keeps entries up to 20 ticks:
   count free channels by `isStopped`, not map size. Eviction frees nothing at once.
