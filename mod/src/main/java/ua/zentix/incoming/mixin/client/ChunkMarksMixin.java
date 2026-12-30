@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.client.VoxyIngest;
+import ua.zentix.incoming.client.WaveFalls;
 
 /**
  * A chunk the client already has, sent again whole, is drawn anew only where it changed ({@link SectionMarks}). Vanilla marks
@@ -94,7 +95,10 @@ public abstract class ChunkMarksMixin {
             incoming$changed = before.changed(held);
             if (!late) RuinsAhead.arrived(held);
             VoxyIngest.changed(held, incoming$changed);
-        } else RuinsAhead.anew(new ChunkPos(x, z));
+        } else {
+            RuinsAhead.anew(new ChunkPos(x, z));
+            WaveFalls.comes(x, z);
+        }
         incoming$reading = null;
     }
 

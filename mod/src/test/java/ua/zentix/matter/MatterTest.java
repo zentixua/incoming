@@ -75,6 +75,27 @@ class MatterTest {
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
 
+    /** A burst the player saw begin is no joiner's past, though the game stood still for a second after it: its dust was hidden for as long as that past took. */
+    @Test
+    void whatWasSeenToBurstIsNotRunUnseen() {
+        assertFalse(Matter.past(.9, false)); assertTrue(Matter.past(1.1, false)); assertFalse(Matter.past(1.9, true)); assertTrue(Matter.past(2.1, true));
+    }
+
+    /** With a nuclear flash hundreds of fires begin. The first of a session took all the time there is to begin any, and the burst's own dust came after theirs, seconds late. */
+    @Test
+    void aGreatBurstWaitsForNoFire() {
+        assertFalse(Matter.waits(true, 290, 60_000_000)); assertTrue(Matter.waits(false, 1, 60_000_000)); assertFalse(Matter.waits(false, 1, 1_000_000)); assertFalse(Matter.waits(false, 0, 60_000_000));
+        double burst = Matter.turn(true, Double.NaN, 0, .25), waited = Matter.turn(false, Double.NaN, -.1, 3), burning = Matter.turn(false, .1, Double.NaN, 5);
+        assertTrue(burst < waited && burst < burning && waited < Matter.turn(false, Double.NaN, Double.NaN, 3));
+    }
+
+    /** The first dust of a great burst comes after so many seconds, not frames: a longer frame gives it more, within a limit, and only until it is there. */
+    @Test
+    void theFirstDustDoesNotWaitForTheFrames() {
+        assertEquals(7_000_000, Matter.blind(true, .01)); assertEquals(15_000_000, Matter.blind(true, .045), 10); assertEquals(20_000_000, Matter.blind(true, .3)); assertEquals(7_000_000, Matter.blind(false, .3));
+        assertEquals(4, Matter.volumes(5_000_000)); assertEquals(12, Matter.volumes(50_000_000)); assertEquals(100, Matter.volumes(5_000_000_000L));
+    }
+
     /** On a card that takes long the ball had gone out by its own law and the cloud was still computed unseen: an empty sky for half a minute. */
     @Test
     void aLongPastIsShownAsItGoesWhereNothingStandsInForIt() {
