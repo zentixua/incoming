@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Strike smoke hides what lies behind it: the shipped front law of the layer's quads and source probes (matter_front.glsl
 matterFront: fx.fsh, fx_probe.fsh) on Mesa llvmpipe, no game or GPU.
@@ -18,22 +18,12 @@ import sys
 
 import numpy as np
 
-args = sys.argv[1:]
-root = Path(args[0]).resolve() if args else Path(__file__).resolve().parents[1]
-harness = Path(__file__).resolve().parent / "see_through_gl.py"
-namespace = {"__file__": str(harness)}
-exec(compile(harness.read_text().split("\ncontext()\n", 1)[0], str(harness), "exec"), namespace)
-namespace["INCLUDE"] = root / "mod/src/main/resources/assets/incoming/shaders/include"
-g = namespace["g"]
-context, target, quad, read, loc, check = (namespace[n] for n in ("context", "target", "quad", "read", "loc", "check"))
+from shader_gl import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
 
+root = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT
 WIDTH, HEIGHT, SLICES, STEP_LOG2 = 64, 32, 37, 12 / 31
 CLOUD_FROM, CLOUD_TO, CLOUD_TAU, CLOUD_LIGHT = 60.0, 120.0, 2.0, 0.4
 
-VERTEX = """#version 150
-in vec3 Position;
-void main() { gl_Position = vec4(Position.xy, 0.0, 1.0); }
-"""
 FRAGMENT = """#version 150
 #moj_import <incoming:matter_front.glsl>
 uniform sampler3D MatterFront;
@@ -66,16 +56,11 @@ def picture():
 
 def main():
     context()
-    program = namespace["compileProgram"](namespace["compileShader"](VERTEX, g.GL_VERTEX_SHADER),
-                                          namespace["compileShader"](namespace["expand"](FRAGMENT), g.GL_FRAGMENT_SHADER),
-                                          validate=False)
+    program = compiled(VERTEX, expand(FRAGMENT, root / SHADERS / "include"))
     volume = g.glGenTextures(1)
     g.glBindTexture(g.GL_TEXTURE_3D, volume)
     g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA16F, WIDTH, HEIGHT, SLICES, 0, g.GL_RGBA, g.GL_FLOAT, picture())
-    for name, value in ((g.GL_TEXTURE_MIN_FILTER, g.GL_LINEAR), (g.GL_TEXTURE_MAG_FILTER, g.GL_LINEAR),
-                        (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_EDGE), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_EDGE),
-                        (g.GL_TEXTURE_WRAP_R, g.GL_CLAMP_TO_EDGE)):
-        g.glTexParameteri(g.GL_TEXTURE_3D, name, value)
+    filters(g.GL_TEXTURE_3D, g.GL_LINEAR, wrap=g.GL_CLAMP_TO_EDGE)
     # the picture: the same cloud, with a hole over the screen's left eighth
     seen, whole = np.zeros((HEIGHT, WIDTH, 4), np.float32), math.exp(-CLOUD_TAU)
     seen[..., 3] = 1
@@ -86,8 +71,7 @@ def main():
     for texture, texels in zip(flats, (seen, none, dark, lights)):
         g.glBindTexture(g.GL_TEXTURE_2D, texture)
         g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RGBA16F, WIDTH, HEIGHT, 0, g.GL_RGBA, g.GL_FLOAT, texels.astype(np.float32))
-        for name in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
-            g.glTexParameteri(g.GL_TEXTURE_2D, name, g.GL_NEAREST)
+        filters(g.GL_TEXTURE_2D, g.GL_NEAREST)
     # name, place, distance, share passed, world distance (0: without the picture)
     cases = [("behind the cloud, 200 blocks", 0.25, 200, 1 - cover(200)), ("in front of the cloud, 30 blocks", 0.25, 30, 1.0),
              ("in the cloud's middle, 90 blocks", 0.25, 90, 1 - cover(90)), ("behind the clear right half, 200 blocks", 0.75, 200, 1.0),
@@ -116,7 +100,7 @@ def main():
             # slices stand 2^(12/31) apart: a sum between two of them is their mean, within 0.08 of this cloud's own curve
             check(abs(got - want) < 0.08, f"{what}: passes {got:.3f} of its light, want {want:.3f}")
             check(light <= 1 - got + 1e-3 and (light > 0.02) == (got < 0.98), f"{what}: light {light:.3f} for a cover of {1 - got:.3f}")
-    return bool(namespace["FAILED"])
+    return bool(FAILED)
 
 
 if __name__ == "__main__":

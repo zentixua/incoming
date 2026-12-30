@@ -4,63 +4,22 @@
 """Shadows of the nuclear ball: the shipped ray (ball_shadow.glsl) on Mesa llvmpipe (EGL, GL 3.3 core), no game, display or GPU.
 
     uv run tools/ball_shadow_gl.py
-    WINDOW=1 xvfb-run -a uv run tools/ball_shadow_gl.py     # a machine without libEGL (the cloud)
 
 A town, trees and hills made of blocks go into the height maps and the block window as BallGround and Solids lay them out. Checks: the ray's answer against a plain
 walk through the same blocks; the same world points from another eye (the head turns, the viewer walks) have the same shadow; a closed room is dark and a window lets in
 a patch; every four by four texels hold all sixteen places of the disc. Prints what a ray costs: steps and block reads, mean and worst. Exit 1 on a failed check."""
 import ctypes
-import os
 import re
 import sys
-from pathlib import Path
 
-WINDOW = bool(os.environ.get("WINDOW"))
-for k, v in {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json", "EGL_PLATFORM": "surfaceless", "PYOPENGL_PLATFORM": "egl",
-             "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe", "MESA_GL_VERSION_OVERRIDE": "3.3"}.items():
-    if not WINDOW or not k.startswith(("__EGL", "EGL", "PYOPENGL")):
-        os.environ[k] = v
 import numpy as np
-from OpenGL import GL as g
-if WINDOW:
-    import glfw
-else:
-    from OpenGL import EGL as e
-from OpenGL.GL.shaders import compileProgram, compileShader
 
-INCLUDE = Path(__file__).resolve().parents[1] / "mod/src/main/resources/assets/incoming/shaders/include"
-FAILED = []
+from shader_gl import FAILED, INCLUDE, VERTEX, check, compiled, context, g
+
 RNG = np.random.default_rng(7)
 SIDE, HIGH, GROUND = 512, 96, 20      # blocks of the test land; its y 0 is the world's 44
 BASE = 44
 MAPS = [(1, 1024), (4, 512), (16, 512)]
-
-
-def check(ok, what):
-    print(("  ok      " if ok else "  FAILED  ") + what)
-    if not ok:
-        FAILED.append(what)
-
-
-def context():
-    if WINDOW:
-        glfw.init()
-        for hint, value in ((glfw.VISIBLE, 0), (glfw.CONTEXT_VERSION_MAJOR, 3), (glfw.CONTEXT_VERSION_MINOR, 3), (glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)):
-            glfw.window_hint(hint, value)
-        glfw.make_context_current(glfw.create_window(8, 8, "rays", None, None))
-        print(g.glGetString(g.GL_RENDERER).decode())
-        return
-    def attrs(*values):
-        return (e.EGLint * len(values))(*values)
-    d = e.eglGetDisplay(e.EGL_DEFAULT_DISPLAY)
-    e.eglInitialize(d, e.EGLint(), e.EGLint())
-    e.eglBindAPI(e.EGL_OPENGL_API)
-    cfg, n = e.EGLConfig(), e.EGLint()
-    e.eglChooseConfig(d, attrs(e.EGL_SURFACE_TYPE, e.EGL_PBUFFER_BIT, e.EGL_RENDERABLE_TYPE, e.EGL_OPENGL_BIT, e.EGL_NONE), ctypes.byref(cfg), 1, n)
-    surface = e.eglCreatePbufferSurface(d, cfg, attrs(e.EGL_WIDTH, 8, e.EGL_HEIGHT, 8, e.EGL_NONE))
-    ctx = e.eglCreateContext(d, cfg, e.EGL_NO_CONTEXT, attrs(0x3098, 3, 0x30FB, 3, 0x30FD, 1, e.EGL_NONE))
-    e.eglMakeCurrent(d, surface, surface, ctx)
-    print(g.glGetString(g.GL_RENDERER).decode())
 
 
 def land(overhangs=True):
@@ -140,7 +99,6 @@ def program():
     source = source.replace(loop, loop + " steps += 1.0;").replace(read, "reads += 1.0; " + read)
     global limit
     limit = int(re.search(r"BALL_STEPS = (\d+)", source)[1])
-    vertex = "#version 150\nin vec3 Position; void main() { gl_Position = vec4(Position.xy, 0.0, 1.0); }"
     fragment = "#version 150\nfloat steps = 0.0, reads = 0.0;\n" + source + """
 uniform sampler2D From; uniform sampler2D To; out vec4 o;
 void main() {
@@ -148,7 +106,7 @@ void main() {
     vec4 a = texelFetch(From, c, 0); vec3 d = texelFetch(To, c, 0).xyz - a.xyz; float far = length(d);
     o = vec4(ballRay(a.xyz, d / far, far, a.w), steps, reads, float(ballTurn(c)));
 }"""
-    return compileProgram(compileShader(vertex, g.GL_VERTEX_SHADER), compileShader(fragment, g.GL_FRAGMENT_SHADER), validate=False)
+    return compiled(VERTEX, fragment)
 
 
 class World:

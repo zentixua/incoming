@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Every shipped shader program's samplers against GL's guaranteed texture-unit limits:
 
@@ -12,7 +12,7 @@ than the implementation allows fails to link there, and Minecraft's shader loade
 limits are per stage: a program may use more than 16 samplers in all when its stages split them.
 
 Links every core program (shaders/core/*.json) and every post program (shaders/program/*.json) as shipped on Mesa
-llvmpipe (GL 4.3 core, through see_through_gl.py's harness) and reads each active sampler's stages from the linked
+llvmpipe (GL 4.3 core, shader_gl.py) and reads each active sampler's stages from the linked
 program itself (GL_REFERENCED_BY_VERTEX_SHADER / FRAGMENT_SHADER, an array counting its active size). A compiler that
 removes less unused code than Mesa may keep every declared sampler, so each stage's declared samplers (includes
 expanded; the preprocessor is not run, so a declaration in a branch not compiled also counts) are held to the
@@ -25,25 +25,14 @@ import sys
 
 import numpy as np
 
+from shader_gl import ROOT, SCENE, SHADERS, context, expand, g
+
 STAGE = 16      # GL 3.2's guaranteed units per stage; macOS reports exactly 16
 COMBINED = 48   # GL 3.2's guaranteed MAX_COMBINED_TEXTURE_IMAGE_UNITS
 
-root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-harness = root / "tools/see_through_gl.py"
-if not harness.exists():
-    harness = Path(__file__).resolve().parent / "see_through_gl.py"
-namespace = {"__file__": str(root / "tools/see_through_gl.py")}
-source = harness.read_text().split("\ncontext()\n", 1)[0]
-# program interface queries (per-stage references) need GL 4.3; llvmpipe offers it
-if '"3.3"' not in source or "0x30FB, 3" not in source:
-    raise SystemExit("see_through_gl.py's GL version setup moved: shader_samplers_gl.py cannot raise it to 4.3")
-source = source.replace('"3.3"', '"4.3"').replace("0x3098, 3, 0x30FB, 3", "0x3098, 4, 0x30FB, 3")
-exec(compile(source, str(harness), "exec"), namespace)
-g = namespace["g"]
-namespace["context"]()
-expand = namespace["expand"]
-shaders = root / "mod/src/main/resources/assets/incoming/shaders"
-scene = root / "mod/effects/src/scene/resources/assets/zentix_effects/shaders"
+root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT
+shaders, scene = root / SHADERS, root / SCENE
+context("4.3")     # what a stage of the program reads is asked by GL 4.3
 POST_VERTEX = """#version 150
 in vec4 Position;
 uniform mat4 ProjMat;
@@ -103,7 +92,7 @@ def stages_of(folder, name):
             if match[1] not in VANILLA_INCLUDES:
                 raise RuntimeError(f"vanilla include {match[1]} has no stand-in in shader_samplers_gl.py")
             return VANILLA_INCLUDES[match[1]]
-        return re.sub(r"^\s*#moj_import\s+<([\w./]+)>", include, expand(text), flags=re.M)
+        return re.sub(r"^\s*#moj_import\s+<([\w./]+)>", include, expand(text, shaders / "include"), flags=re.M)
 
     return vanilla(vertex), vanilla(fragment)
 

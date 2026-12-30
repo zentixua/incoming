@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """The zone in the sight: the shipped spread_zone shader on Mesa llvmpipe over a made-up land, no game, display or GPU.
 
@@ -13,8 +13,7 @@ import sys
 
 import numpy as np
 
-from see_through_gl import FAILED, bind, check, context, link, loc, quad, read, target, texture
-from OpenGL import GL as g
+from shader_gl import FAILED, bind, check, context, g, link, loc, quad, read, target, texture
 
 W, H, MAP = 640, 400, 192
 RADIUS, EDGE = 30.0, 1.0

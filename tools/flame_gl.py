@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy", "pillow"]
+# dependencies = ["pyopengl", "numpy", "glfw", "pillow"]
 # ///
 """The flames' shaders as shipped (effects/.../flame) on Mesa llvmpipe, no game, display or card: burning ground in one box, solved as Flow.java does, then seen.
 
@@ -15,13 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
-HERE = Path(__file__).resolve()
-exec(compile(HERE.with_name("see_through_gl.py").read_text().split("\ncontext()\n", 1)[0].replace('OVERRIDE"] = "3.3"', 'OVERRIDE"] = "4.5"'), "see_through_gl.py", "exec"))
-from OpenGL import GL as g  # noqa: E402
-from OpenGL.GL.shaders import compileShader  # noqa: E402
-context()
+from shader_gl import ROOT, compileShader, context, g
 
-ROOT = HERE.parent.parent
+context("4.5")
 FLAME = "mod/effects/src/fire/resources/assets/zentix_effects/flame/"
 FINE, SIZE, STEP, W, H = 6, (16, 8, 16), 1 / 30, 480, 270
 N = tuple(FINE * s for s in SIZE)

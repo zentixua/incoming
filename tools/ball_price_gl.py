@@ -4,28 +4,20 @@
 """What a nuclear ball's light on the world (fx_nuke) reads and draws, on Mesa llvmpipe: no game, display or GPU.
 
     uv run tools/ball_price_gl.py [<commit>] [--size 1280x800] [--shots <folder>]
-    WINDOW=1 xvfb-run -a uv run tools/ball_price_gl.py …     # a machine without libEGL (the cloud)
 
 A made-up town, trees with holes in their crowns, poles and plants, drawn with a real 24-bit depth buffer, then lit by the shipped passes in the order of NukePass. A line a view: how far the
 picture is from that by the fx_nuke of <commit> (HEAD), in steps of 255, and the texture reads a pixel of each. Reads are a count, the same on every machine; milliseconds are measured in the
 game. Exit 1 when a view reads more than its limit or the picture is more than a step off."""
-import importlib.util
-import os
-import re
+import ctypes
 import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve()
-spec = importlib.util.spec_from_file_location("ball_shadow_gl", HERE.with_name("ball_shadow_gl.py"))
-base = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(base)
-import numpy as np  # noqa: E402
-from OpenGL import GL as g  # noqa: E402
-from OpenGL.GL.shaders import compileShader  # noqa: E402
+import numpy as np
 
-ROOT = HERE.parents[1]
-SHADERS = "mod/src/main/resources/assets/incoming/shaders/"
+import ball_shadow_gl as base
+from shader_gl import ROOT, SHADERS, VERTEX, compiled, context, expand, g
+
 # reads a pixel, mean over a view of town: 16 to 24 when this was written, burning included
 MOST_READS = 26
 args = sys.argv[1:]
@@ -47,19 +39,8 @@ COMMIT = args[0] if args else "HEAD"
 
 def text(name, commit=None):
     if commit:
-        return subprocess.check_output(["git", "show", f"{commit}:{SHADERS}{name}"], cwd=ROOT, text=True)
+        return subprocess.check_output(["git", "show", f"{commit}:{SHADERS}/{name}"], cwd=ROOT, text=True)
     return (ROOT / SHADERS / name).read_text()
-
-
-def expand(source, commit=None, seen=None):
-    seen = set() if seen is None else seen
-
-    def put(m):
-        if m[1] in seen:
-            return ""
-        seen.add(m[1])
-        return expand(text("include/" + m[1], commit), commit, seen)
-    return re.sub(r"^#moj_import <incoming:([\w.]+)>", put, source, flags=re.M)
 
 
 COUNT = """
@@ -69,24 +50,14 @@ vec4 countFetch(sampler3D s, ivec3 p, int l) { reads += 1.0; return texelFetch(s
 vec4 countLod(sampler2D s, vec2 p, float l) { reads += 1.0; return textureLod(s, p, l); }
 vec4 countLod(sampler3D s, vec3 p, float l) { reads += 1.0; return textureLod(s, p, l); }
 """
-VERTEX = "#version 150\nin vec3 Position; void main() { gl_Position = vec4(Position.xy, 0.0, 1.0); }"
-
-
-def link(vertex, fragment):
-    p = g.glCreateProgram()
-    for kind, code in ((g.GL_VERTEX_SHADER, vertex), (g.GL_FRAGMENT_SHADER, fragment)):
-        g.glAttachShader(p, compileShader(code, kind))
-    g.glLinkProgram(p)
-    assert g.glGetProgramiv(p, g.GL_LINK_STATUS), g.glGetProgramInfoLog(p)
-    return p
 
 
 def program(name, commit=None, counts=False):
-    code = expand(text(f"core/{name}.fsh", commit), commit)
+    code = expand(text(f"core/{name}.fsh", commit), lambda file: text("include/" + file, commit))
     if counts:
         code = code.replace("texelFetch(", "countFetch(").replace("textureLod(", "countLod(").replace("#version 150", "#version 150" + COUNT, 1)
         code = code.replace("void main() {", "void told() {") + "\nvoid main() { told(); fragColor = vec4(reads); }\n"
-    return link(VERTEX, code)
+    return compiled(VERTEX, code)
 
 
 def picture(w, h, kind, like, data=None, how=g.GL_NEAREST, part=g.GL_FLOAT):
@@ -251,12 +222,12 @@ AGES = [(.3, 95, 60, (60, 47, 33), .12, 1), (.8, 135, 90, (22, 15, 8.4), .3, 1),
 
 
 def main():
-    base.context()
+    context()
     vao = g.glGenVertexArrays(1)
     b = town()
     f = faces(b)
     f[:, 1] += base.BASE
-    scene = link(FACE_V, FACE_F)
+    scene = compiled(FACE_V, FACE_F)
     drawn, vbo, instances = g.glGenVertexArrays(1), g.glGenBuffers(1), len(f)
     g.glBindVertexArray(drawn)
     g.glBindBuffer(g.GL_ARRAY_BUFFER, vbo)
@@ -264,7 +235,7 @@ def main():
     for name, size, at in (("Place", 3, 0), ("Kind", 2, 12)):
         i = g.glGetAttribLocation(scene, name)
         g.glEnableVertexAttribArray(i)
-        g.glVertexAttribPointer(i, size, g.GL_FLOAT, False, 20, base.ctypes.c_void_p(at))
+        g.glVertexAttribPointer(i, size, g.GL_FLOAT, False, 20, ctypes.c_void_p(at))
         g.glVertexAttribDivisor(i, 1)
     quad = np.array([-1, -1, 0, 3, -1, 0, -1, 3, 0], np.float32)
     g.glBindVertexArray(vao)
@@ -272,7 +243,7 @@ def main():
     g.glBufferData(g.GL_ARRAY_BUFFER, quad.nbytes, quad, g.GL_STATIC_DRAW)
     g.glEnableVertexAttribArray(0)
     g.glVertexAttribPointer(0, 3, g.GL_FLOAT, False, 0, None)
-    linear, names = link(VERTEX, LINEAR), ("fx_nuke_shadow", "fx_nuke_soft", "fx_nuke")
+    linear, names = compiled(VERTEX, LINEAR), ("fx_nuke_shadow", "fx_nuke_soft", "fx_nuke")
     P = {n: program(n) for n in names}
     old, now = [(program("fx_nuke", c), program("fx_nuke", c, True)) for c in (COMMIT, None)]
     top = base.tops(b)

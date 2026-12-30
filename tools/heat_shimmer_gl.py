@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Heat shimmer on a still camera: the shipped fx_heat shader on Mesa llvmpipe (EGL, GL 3.3 core), no game or GPU.
 
@@ -13,36 +13,22 @@ burning district 300–2500 blocks away. A pixel moves if it shifts > 0.06 px be
 Exit 1 if a pixel outside a source's own hot air moves, or if the air over a uniformly burning zone or over a burning
 district does not shimmer.
 
-`--checkout DIR` runs another checkout's shaders for before/after numbers; one without the firestorm map gets its
-zone-wide storm column in the firestorm scenes."""
+`--checkout DIR` runs another checkout's shaders for before/after numbers."""
 import argparse
-import ctypes
-import json
 import math
-import os
-import re
 import sys
 from pathlib import Path
 
-os.environ["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
-os.environ["EGL_PLATFORM"] = "surfaceless"
-os.environ["PYOPENGL_PLATFORM"] = "egl"
-os.environ["LIBGL_ALWAYS_SOFTWARE"] = "1"
-os.environ["GALLIUM_DRIVER"] = "llvmpipe"
-os.environ["MESA_GL_VERSION_OVERRIDE"] = "3.3"
-
 import numpy as np
-from OpenGL import EGL as e, GL as g
-from OpenGL.GL.shaders import compileProgram, compileShader
+
+from shader_gl import ROOT, context, filters, g, link, quad, texture
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--checkout", default=str(Path(__file__).resolve().parents[1]))
+ap.add_argument("--checkout", type=Path, default=ROOT)
 ap.add_argument("--size", default="640x400")
 ap.add_argument("--still", type=float, default=0.06, help="largest frame-to-frame motion of still air, px")
 args = ap.parse_args()
-SHADERS = Path(args.checkout) / "mod/src/main/resources/assets/incoming/shaders"
 W, H = map(int, args.size.split("x"))
-FAILED = []
 
 # ---------------------------------------------------------------- laws copied from Java for the scene's sources
 T_AIR, G, RHO, CP = 288.15, 9.80665, 1.225, 1005.0  # CloudModel
@@ -60,92 +46,28 @@ def axis_speed(watts, z):
     return 3.4 * (G / (CP * RHO * T_AIR)) ** (1 / 3) * (CONVECTIVE * watts) ** (1 / 3) * max(z, 0.1) ** (-1 / 3)
 
 
-def plume(x, y, z, height, radius, across=0.0):
+def plume(x, y, z, height, radius):
     """HeatPass.Frame.plumes for a fire whose hot gas reaches `height` (excess falls to COOL there), half-size from `radius`
-    of the logged column (r = max(2·size, PLUME_WIDTH·h)); across — field radius (firestorm zone)."""
+    of the logged column (r = max(2·size, PLUME_WIDTH·h))."""
     watts = (COOL / (9.1 * (T_AIR / (G * CP * CP * RHO * RHO)) ** (1 / 3) * height ** (-5 / 3))) ** 1.5 / CONVECTIVE
     blocks = watts / BLOCK_WATTS
     size = 0.5 * math.sqrt(blocks / math.pi)
     r = max(2 * size, PLUME_WIDTH * height)
-    return dict(base=(x, y, z), r0=max(r, across), axis=(0, 1, 0), grow=0.0, length=height, eddy=max(0.05, EDDY * r),
+    return dict(base=(x, y, z), r0=r, axis=(0, 1, 0), grow=0.0, length=height, eddy=max(0.05, EDDY * r),
                 speed=max(0.1, axis_speed(watts, 0.5 * height)), amp=N0 * TURBULENCE,
                 excess=excess(watts, 0.5 * height), hot_to=1e30, fast_to=1e30)
 
 
 # ---------------------------------------------------------------- GL
-def context():
-    def attrs(*values):
-        return (e.EGLint * len(values))(*values)
-    d = e.eglGetDisplay(e.EGL_DEFAULT_DISPLAY)
-    e.eglInitialize(d, e.EGLint(), e.EGLint())
-    e.eglBindAPI(e.EGL_OPENGL_API)
-    cfg, n = e.EGLConfig(), e.EGLint()
-    e.eglChooseConfig(d, attrs(e.EGL_SURFACE_TYPE, e.EGL_PBUFFER_BIT, e.EGL_RENDERABLE_TYPE, e.EGL_OPENGL_BIT, e.EGL_NONE),
-                      ctypes.byref(cfg), 1, n)
-    surface = e.eglCreatePbufferSurface(d, cfg, attrs(e.EGL_WIDTH, 8, e.EGL_HEIGHT, 8, e.EGL_NONE))
-    ctx = e.eglCreateContext(d, cfg, e.EGL_NO_CONTEXT, attrs(0x3098, 3, 0x30FB, 3, 0x30FD, 1, e.EGL_NONE))
-    e.eglMakeCurrent(d, surface, surface, ctx)
-    renderer = g.glGetString(g.GL_RENDERER).decode()
-    if "llvmpipe" not in renderer:
-        sys.exit(f"not Mesa llvmpipe: {renderer}")
-
-
-def expand(source, seen=None):
-    seen = set() if seen is None else seen
-
-    def include(match):
-        if match[1] in seen:
-            return ""
-        seen.add(match[1])
-        return expand((SHADERS / "include" / match[1]).read_text(), seen)
-    return re.sub(r"^\s*#moj_import\s+<incoming:([\w./]+)>", include, source, flags=re.M)
-
-
-def link(name):
-    setup = json.loads((SHADERS / "core" / (name + ".json")).read_text())
-    vertex = (SHADERS / "core" / (setup["vertex"].split(":")[-1] + ".vsh")).read_text()
-    fragment = (SHADERS / "core" / (setup["fragment"].split(":")[-1] + ".fsh")).read_text()
-    return compileProgram(compileShader(expand(vertex), g.GL_VERTEX_SHADER),
-                          compileShader(expand(fragment), g.GL_FRAGMENT_SHADER), validate=False)
-
-
-def texture(internal, fmt, w, h, data, linear=False, mips=False):
-    tex = g.glGenTextures(1)
-    g.glBindTexture(g.GL_TEXTURE_2D, tex)
-    mn = (g.GL_LINEAR_MIPMAP_LINEAR if mips else g.GL_LINEAR) if linear else g.GL_NEAREST
-    for p, v in ((g.GL_TEXTURE_MIN_FILTER, mn), (g.GL_TEXTURE_MAG_FILTER, g.GL_LINEAR if linear else g.GL_NEAREST),
-                 (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_EDGE), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_EDGE)):
-        g.glTexParameteri(g.GL_TEXTURE_2D, p, v)
-    g.glTexImage2D(g.GL_TEXTURE_2D, 0, internal, w, h, 0, fmt, g.GL_FLOAT, np.ascontiguousarray(data, dtype=np.float32))
-    if mips:
-        g.glGenerateMipmap(g.GL_TEXTURE_2D)
-    return tex
-
-
 def storm_texture(side, flames):
     """The game's storm map (HeatPass.stormMap): burning share and its square, RG16F, mip levels, zero beyond the map."""
     tex = g.glGenTextures(1)
     g.glBindTexture(g.GL_TEXTURE_2D, tex)
-    for p, v in ((g.GL_TEXTURE_MIN_FILTER, g.GL_LINEAR_MIPMAP_LINEAR), (g.GL_TEXTURE_MAG_FILTER, g.GL_LINEAR),
-                 (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_BORDER), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_BORDER)):
-        g.glTexParameteri(g.GL_TEXTURE_2D, p, v)
+    filters(g.GL_TEXTURE_2D, g.GL_LINEAR_MIPMAP_LINEAR, g.GL_LINEAR, g.GL_CLAMP_TO_BORDER)
     rg = np.stack([flames, flames * flames], -1).astype(np.float32)
     g.glTexImage2D(g.GL_TEXTURE_2D, 0, g.GL_RG16F, side, side, 0, g.GL_RG, g.GL_FLOAT, np.ascontiguousarray(rg))
     g.glGenerateMipmap(g.GL_TEXTURE_2D)
     return tex
-
-
-def quad(program):
-    pos = g.glGetAttribLocation(program, "Position")
-    vao = g.glGenVertexArrays(1)
-    g.glBindVertexArray(vao)
-    vbo = g.glGenBuffers(1)
-    g.glBindBuffer(g.GL_ARRAY_BUFFER, vbo)
-    verts = np.array([[-1, -1, 0], [1, -1, 0], [-1, 1, 0], [1, 1, 0]], dtype=np.float32)
-    g.glBufferData(g.GL_ARRAY_BUFFER, verts.nbytes, verts, g.GL_STATIC_DRAW)
-    g.glVertexAttribPointer(pos, 3, g.GL_FLOAT, False, 0, None)
-    g.glEnableVertexAttribArray(pos)
-    g.glDrawArrays(g.GL_TRIANGLE_STRIP, 0, 4)
 
 
 # ---------------------------------------------------------------- camera
@@ -226,7 +148,7 @@ def run(program, scene):
     target = texture(g.GL_RGBA32F, g.GL_RGBA, W, H, np.zeros((H, W, 4)))
     g.glFramebufferTexture2D(g.GL_FRAMEBUFFER, g.GL_COLOR_ATTACHMENT0, g.GL_TEXTURE_2D, target, 0)
     g.glViewport(0, 0, W, H)
-    units = {"Sampler0": texture(g.GL_RGBA32F, g.GL_RGBA, W, H, coords, linear=True),
+    units = {"Sampler0": texture(g.GL_RGBA32F, g.GL_RGBA, W, H, coords, how=g.GL_LINEAR),
              "Sampler1": texture(g.GL_RG32F, g.GL_RG, W, H, np.stack([depth, depth], -1)),
              "Sampler2": texture(g.GL_RGBA32F, g.GL_RGBA, 1, 1, np.zeros(4))}
     for extra, (side, data) in scene.get("textures", {}).items():
@@ -266,8 +188,7 @@ def run(program, scene):
     motion = np.linalg.norm(out[1] - out[0], axis=-1)
     own = np.zeros((H, W), bool)
     for s in scene["sources"]:
-        if s.get("local", True):
-            own |= inside(s, dirs, dist)
+        own |= inside(s, dirs, dist)
     if "squares" in scene:
         own |= near_burning(dirs, dist, scene["ground"], scene["storm"][2], scene["squares"])
     if "still" in scene:
@@ -284,21 +205,13 @@ def report(name, motion, own, shift, still):
     return outside.mean()
 
 
-def mt3k(kinds):
-    """1 Mt city at 3 km, +180 s, logged: camera (3241, 79, 809) yaw 107 pitch -2, ground 10 m below; firestorm zone
-    r 10159 h 41 around ground zero (315, 69, -67); small fires [r 2.5 h 21] (placed in view 40 and 70 m ahead); cap gas
-    [r 7834 h 6278 dT 492] from the cap bottom (est. 2 km up)."""
-    gz = (315 - 3241, 69 - 79, -67 - 809)
+def mt3k():
+    """1 Mt city at 3 km, +180 s, logged: camera (3241, 79, 809) yaw 107 pitch -2, ground 10 m below; small fires [r 2.5 h 21] (placed in view 40 and 70 m ahead)."""
     src = []
-    if "storm" in kinds:
-        s = plume(*gz, 41, 2.5, across=10159.3)
-        s["local"] = False
-        src.append(s)
-    if "fires" in kinds:
-        y = math.radians(107)
-        for d, side in ((40, -6), (70, 10)):
-            fx, fz = -math.sin(y) * d + math.cos(y) * side, math.cos(y) * d + math.sin(y) * side
-            src.append(plume(fx, -10, fz, 21, 2.5))
+    y = math.radians(107)
+    for d, side in ((40, -6), (70, 10)):
+        fx, fz = -math.sin(y) * d + math.cos(y) * side, math.cos(y) * d + math.sin(y) * side
+        src.append(plume(fx, -10, fz, 21, 2.5))
     return dict(yaw=107, pitch=-2, ground=-10, sources=src)
 
 
@@ -352,23 +265,9 @@ def mt3k_storm(clear=600.0, seed=7):
     return scene
 
 
-def zone(f, cell=32.0, side=128, new=True):
-    """A uniformly burning zone at share f around the eye (camera 10 m up): new — the fire map, else the zone-wide column of
-    checkouts without the map (one column as wide as the zone at the mean source's plume)."""
+def zone(f, cell=32.0, side=128):
+    """A uniformly burning zone at share f around the eye (camera 10 m up)."""
     half = side * cell / 2
-    if not new:
-        watts = f * cell * cell * BLOCK_WATTS
-        lo, hi = 0.5, 400.0
-        for _ in range(30):
-            mid = 0.5 * (lo + hi)
-            lo, hi = (mid, hi) if excess(watts, mid) > COOL else (lo, mid)
-        height = lo
-        size = 0.5 * math.sqrt(f * cell * cell / math.pi)
-        r = max(2 * size, PLUME_WIDTH * height)
-        src = dict(base=(0, -10, 0), r0=max(r, half), axis=(0, 1, 0), grow=0.0, length=height, eddy=max(0.05, EDDY * r),
-                   speed=max(0.1, axis_speed(watts, 0.5 * height)), amp=N0 * TURBULENCE, excess=excess(watts, 0.5 * height),
-                   hot_to=1e30, fast_to=1e30, local=False)
-        return dict(yaw=107, pitch=10, ground=-10, sources=[src])
     scene = dict(yaw=107, pitch=10, ground=-10, sources=[])
     scene.update(storm_field((0.0, -10.0, 0.0), half, cell, np.full((side, side), f, np.float32)))
     return scene
@@ -449,24 +348,19 @@ def bench():
 
 def main():
     context()
-    program = link("fx_heat")
-    # checkouts without the firestorm map (HeatStorm) get their zone-wide storm column instead, for before/after numbers
-    storms = "HeatStorm" in (SHADERS / "core" / "fx_heat.fsh").read_text()
-    print(f"shaders: {SHADERS}  frame {W}x{H}, still air moves at most {args.still} px between frames 1/30 s apart")
+    program = link("fx_heat", args.checkout.resolve())
+    print(f"shaders: {args.checkout}  frame {W}x{H}, still air moves at most {args.still} px between frames 1/30 s apart")
     worst = 0.0
-    scenes = [("1 Mt +180 s: two small fires only", mt3k({"fires"})),
+    scenes = [("1 Mt +180 s: two small fires only", mt3k()),
               ("100-strike bench: four crater fires", bench())]
-    if storms:
-        scenes += [("1 Mt +180 s: firestorm map, nothing burns within 600 m", mt3k_storm()),
-                   ("1 Mt +180 s: firestorm map and the two small fires", dict(mt3k_storm(), sources=mt3k({"fires"})["sources"]))]
-        scenes += [(f"burning district {a} ahead, {b} aside (standing eye)", district(a, b))
-                   for a, b in ((300, 250), (800, 300), (1500, 400), (1500, 700), (2500, 600))]
-        corner = (256 * 16.0 - 200, 256 * 16.0 - 200)
-        scenes += [("256-cell map, corner eye, district 9.4 km across, 700 aside", far_district(256, 135, corner, 9400, 700)),
-                   ("170-cell map, corner eye, district 5.3 km across, 500 aside", far_district(170, 135, (170 * 16.0 - 200,) * 2, 5300, 500)),
-                   ("256-cell map, eye 1500 outside, district 7.1 km ahead", far_district(256, 0, (0.0, -256 * 16.0 - 1500), 7100, 600))]
-    else:
-        scenes += [("1 Mt +180 s: firestorm zone column", mt3k({"storm"}))]
+    scenes += [("1 Mt +180 s: firestorm map, nothing burns within 600 m", mt3k_storm()),
+               ("1 Mt +180 s: firestorm map and the two small fires", dict(mt3k_storm(), sources=mt3k()["sources"]))]
+    scenes += [(f"burning district {a} ahead, {b} aside (standing eye)", district(a, b))
+               for a, b in ((300, 250), (800, 300), (1500, 400), (1500, 700), (2500, 600))]
+    corner = (256 * 16.0 - 200, 256 * 16.0 - 200)
+    scenes += [("256-cell map, corner eye, district 9.4 km across, 700 aside", far_district(256, 135, corner, 9400, 700)),
+               ("170-cell map, corner eye, district 5.3 km across, 500 aside", far_district(170, 135, (170 * 16.0 - 200,) * 2, 5300, 500)),
+               ("256-cell map, eye 1500 outside, district 7.1 km ahead", far_district(256, 0, (0.0, -256 * 16.0 - 1500), 7100, 600))]
     unseen = []
     for name, scene in scenes:
         motion, own, shift = run(program, scene)
@@ -477,7 +371,7 @@ def main():
     print("strength over a uniformly burning zone (all of it is the fire's own air), looking 10° down:")
     weak = False
     for f in (0.05, 0.3, 1.0):
-        motion, own, shift = run(program, zone(f, new=storms))
+        motion, own, shift = run(program, zone(f))
         print(f"  burning share {f:4.2f}: median motion {np.median(motion):.3f} px, p90 {np.percentile(motion, 90):.3f}, "
               f"median shift {np.median(shift):.3f} px")
         # the fire's own air does shimmer: at least a third of a pixel at a burning share of 0.3 or more
