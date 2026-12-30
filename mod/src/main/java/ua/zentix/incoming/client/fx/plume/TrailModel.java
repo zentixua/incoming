@@ -279,8 +279,10 @@ public final class TrailModel {
      */
     public static double torn(double tau) {
         if (!(tau > THRESHOLD)) return 1;
-        return Math.clamp(1 - Math.log(tau / THRESHOLD) / Math.log(INTACT / THRESHOLD), 0, 1);
+        return tau >= INTACT ? 0 : 1 - Math.log(tau / THRESHOLD) / BREAKS;
     }
+
+    private static final double BREAKS = Math.log(INTACT / THRESHOLD);
 
     /**
      * Cross-section σ of a point age seconds old from its birth values ({@link #riseScale} riseScale at frequency brunt), m: the
