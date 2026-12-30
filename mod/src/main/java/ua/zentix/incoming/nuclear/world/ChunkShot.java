@@ -157,6 +157,83 @@ public final class ChunkShot {
         this.bytes = size + 4L * (heights.length + 512 + (sky == null ? 0 : 256)) + 64L * sections + 256;
     }
 
+    /** Whether the original block bears ({@code MOTION_BLOCKING_NO_LEAVES}). */
+    private boolean bears(int c, int y) {
+        return Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(get(c & 15, y, c >> 4));
+    }
+
+    /** Original support top of column {@code c}, leaves aside; below {@link #minY} — empty. */
+    int support(int c) {
+        int s = solid[c];
+        if (!ruined) return s;
+        if (oldTops != null) s = Math.max(s, oldTops[256 + c]);
+        while (s >= minY && !bears(c, s)) s--;
+        return s;
+    }
+
+    /** Blocks without a gap, or fewer down to the bottom of the world, that are solid ground and no roof. */
+    private static final int SOLID = 16;
+
+    /** Lowest support top ({@link #support}), once asked for (any thread: all find the same); 0 — not yet, else one more than the height above {@link #minY}. */
+    private int low;
+
+    /** Lowest support top of the chunk, empty columns aside; {@link Integer#MAX_VALUE} — empty chunk. */
+    private int low() {
+        int known = low;
+        if (known == 0) {
+            int least = Integer.MAX_VALUE;
+            for (int c = 0; c < 256; c++) {
+                int s = support(c);
+                if (s >= minY) least = Math.min(least, s);
+            }
+            low = known = least == Integer.MAX_VALUE ? least : least - minY + 1;
+        }
+        return known == Integer.MAX_VALUE ? known : known + minY - 1;
+    }
+
+    /** What is under a height: columns that are {@code solid} there ({@link #SOLID}), and the lowest solid ground {@code under} the air below the others; MAX — none. */
+    private record Land(int height, int solid, int under) {}
+
+    /** Answers of {@link #land} (any thread: all find the same). The chunks around ask for the heights of their own surroundings, a few in all. */
+    private volatile Land[] lands = {};
+
+    private Land land(int height) {
+        for (Land l : lands) if (l.height == height) return l;
+        int solid = 0, under = Integer.MAX_VALUE;
+        for (int c = 0; c < 256; c++) {
+            int y = height, run = 0;
+            for (; y >= minY && run < SOLID; y--) run = bears(c, y) ? run + 1 : 0;
+            if (y + run == height) solid++;
+            else if (run > 0) under = Math.min(under, y + run);
+        }
+        Land l = new Land(height, solid, under);
+        Land[] had = lands, more = java.util.Arrays.copyOf(had, had.length + 1);
+        more[had.length] = l;
+        lands = more;
+        return l;
+    }
+
+    /**
+     * Ground of a chunk among the eight around it ({@code around}, null — absent), {@link Integer#MAX_VALUE} for empty ones: the lowest top among them, if at that
+     * height at least half of all their columns are solid ground. If not, it is a roof or a platform and no land, and the ground is what lies under the air
+     * below it (over the void there is none, and the platform is the land). By the half: caves and halls take the ground from under a part of the land, and
+     * walls and stairs stand under a part of a roof. (not physical: under a cave wider than that the land is taken for a roof)
+     */
+    static int ground(ChunkShot... around) {
+        int top = Integer.MAX_VALUE;
+        for (ChunkShot c : around) if (c != null) top = Math.min(top, c.low());
+        if (top == Integer.MAX_VALUE) return top;
+        int columns = 0, solid = 0, under = Integer.MAX_VALUE;
+        for (ChunkShot c : around) {
+            if (c == null || c.low() == Integer.MAX_VALUE) continue;
+            Land l = c.land(top);
+            columns += 256;
+            solid += l.solid;
+            under = Math.min(under, l.under);
+        }
+        return 2 * solid >= columns || under == Integer.MAX_VALUE ? top : under;
+    }
+
     static int type(Heightmap.Types t) {
         for (int i = 0; i < RuinPlan.HEIGHTMAP_TYPES.length; i++) if (RuinPlan.HEIGHTMAP_TYPES[i] == t) return i;
         throw new IllegalStateException(t.name());

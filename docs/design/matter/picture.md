@@ -61,6 +61,7 @@ light and transmittance in front of a point (layer quads, probes, glass).
   cloud at night was one flat orange, brighter than its fire.
   A great burst lights two things: its own smoke, from within, by that law; and the dust and smoke beyond it, by the light that leaves the cloud, as a wall there is lit
   (`beyond`), of which what the matter gives back is held back, and less (`BALLLIT`). By one law for both either the dust stood black before the ball or the cap was one flat orange.
+  Dust round the burst lets that light through easily (`CLEAR`, `NEARBY`); smoke that hangs apart (soot and drops: a launch's column) is shaded by all its own body (`BODY`), and what is held back is the light it stands in, not what comes through: else both its sides were alike.
 - A cell's own share moves the surface by less than a cell, too little for lumps two to four cells wide: broken matter takes 0.7
   of its share from the parent cell (`WIDE`), a band twice as wide with the same matter.
 - `w` of the way apart from the bulk's is how broken the matter is: made by shear and wherever a source or a wave gives matter (over a disc or a ring it fades, up to half its radius high and in its outer third: ended at one height, a burning town drew a straight line through its cloud),

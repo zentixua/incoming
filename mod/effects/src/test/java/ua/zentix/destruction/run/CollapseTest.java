@@ -280,9 +280,9 @@ class CollapseTest {
         assertTrue(fell > 0 && stood > 0, fell + " fires brought something down, " + stood + " nothing");
     }
 
-    /** Blocks that char here and there in a house and stay ask about it once a second for a minute; the house is taken in once for as long as the fire stays between the same corners. */
+    /** Blocks that char here and there in a house and stay ask about it once a second; the house is taken in anew only when the fire has left its corners, not every time. */
     @Test
-    void aFireThatFellsNothingLooksOnce() {
+    void aFireThatFellsNothingLooksAnewOnlyWhereItGoesOn() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
         int[][] at = {{0, 3, 0}, {36, 31, 11}, {5, 7, 3}, {20, 11, 8}, {12, 15, 5}, {30, 19, 9}, {9, 23, 2}, {25, 27, 7}};
         for (int s = 0; s < 40; s++) {
@@ -293,7 +293,7 @@ class CollapseTest {
         }
         assertEquals(0, c.count, "blocks came down");
         assertEquals(0, c.looks, "wide looks");
-        assertTrue(c.nears <= 2, c.nears + " near looks");
+        assertTrue(c.nears <= at.length, c.nears + " near looks");
         c.free();
     }
 

@@ -117,6 +117,20 @@ public final class Buildings {
         return t;
     }
 
+    /** A mountain of rock under soil, 160 x 160 and up to some 70 high, riddled with caves as the game digs them: most of it lies on no land right under it, and is land all the same. */
+    public static Town mountain() {
+        Town t = new Town();
+        t.ground = Stuffs.ROCK;
+        for (int x = 0; x < 160; x++) for (int z = 0; z < 160; z++) {
+            int top = (int) (48 + 14 * Math.sin(x * .05) * Math.cos(z * .045) + 6 * Math.sin(x * .13 + z * .11));
+            for (int y = 0; y <= top; y++) {
+                double hollow = Math.sin(x * .19 + y * .07) + Math.sin(z * .17 - y * .11) + Math.sin(y * .31 + x * .05 + z * .04);
+                if (hollow < 0.6 || y > top - 4) t.set(x, y, z, y > top - 3 ? Stuffs.SOIL : Stuffs.ROCK);
+            }
+        }
+        return t;
+    }
+
     public static int height(int x, int z) {
         return (int) (12 + 7 * Math.sin(x * .11) * Math.cos(z * .09) + 3 * Math.sin(x * .31 + z * .23));
     }
@@ -124,5 +138,31 @@ public final class Buildings {
     private static boolean cave(int x, int y, int z) {
         double a = x * .2, b = (y - 7) * .45, c = Math.sin(z * .15) * 2;
         return (a - c) * (a - c) + b * b < 1.6;
+    }
+
+    /**
+     * A dense town as people build one: a tower of {@code high} storeys, 31 wide, with eight rows of houses round it one to three blocks away, of every material, furnished, with panes and carpets, on paved streets
+     * over one cellar that goes under all of them.
+     */
+    public static Town dense(int high) {
+        Town t = new Town();
+        Stuff[] walls = {Stuffs.BRICK, Stuffs.CONCRETE, Stuffs.MASONRY, Stuffs.METAL, Stuffs.BOARDS}, floors = {Stuffs.CONCRETE, Stuffs.BOARDS, Stuffs.MASONRY};
+        int far = 160;
+        t.box(-5, -6, -5, far, -6, far, Stuffs.CONCRETE).box(-5, -5, -5, far, -2, far, Stuff.AIR).box(-5, -1, -5, far, -1, far, Stuffs.MASONRY);
+        for (int x = -5; x <= far; x += 5) for (int z = -5; z <= far; z += 5) t.box(x, -5, z, x, -2, z, Stuffs.CONCRETE);
+        for (int i = 0; i < 5; i++) for (int k = 0; k < 5; k++) {
+            boolean tower = i == 2 && k == 2;
+            int n = i * 5 + k * 3, x0 = 32 * i, z0 = 32 * k, w = tower ? 31 : 29 + n % 3, d = tower ? 31 : 29 + (n + 1) % 3, storeys = tower ? high : 5 + n * 7 % 11;
+            Stuff wall = tower ? Stuffs.CONCRETE : walls[n % 5], floor = tower ? Stuffs.CONCRETE : floors[n % 3];
+            for (int s = 0; s < storeys; s++) for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) {
+                int y = 4 * s, q = Math.floorMod(x * 31 + z * 17 + s * 7, 100);
+                boolean out = x == 0 || z == 0 || x == w - 1 || z == d - 1, part = x % 6 == 0 && z % 6 != 3 || z % 6 == 0 && x % 6 != 3;
+                for (int h = 0; h < 3; h++) if (out || part) t.set(x0 + x, y + h, z0 + z, out && h > 0 && (x + z) % 6 > 1 ? Stuffs.GLASS : part && !out && n % 2 == 1 ? Stuffs.BRICK : wall);
+                if (!out && !part && q < 45) t.set(x0 + x, y, z0 + z, q < 25 ? Stuffs.TRIFLE : q < 35 ? Stuffs.GOODS : Stuffs.BOARDS);
+                t.set(x0 + x, y + 3, z0 + z, floor);
+            }
+            for (int u = 0; u < w; u++) for (int v = 0; v < d; v++) if ((u % 6 == 0 || v % 6 == 0) && (u + v) % 3 != 1) t.box(x0 + u, -5, z0 + v, x0 + u, -2, z0 + v, Stuffs.CONCRETE);
+        }
+        return t;
     }
 }
