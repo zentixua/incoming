@@ -81,6 +81,7 @@ public final class WorkScheduler {
 
     /** The rest of this tick belongs to strikes at work: vanilla's saving of changed chunks waits ({@code AutosavePaceMixin}). */
     public static boolean savingIsOver(MinecraftServer server) {
+        if (Boolean.getBoolean("tmp.nopace")) return false;
         return net.minecraft.Util.getNanos() >= server.getNextTickTime() - totalNanos() && (impactsWait(server) || NuclearStrikes.pending(server));
     }
 
