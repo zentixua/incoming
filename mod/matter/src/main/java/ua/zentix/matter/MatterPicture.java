@@ -174,6 +174,12 @@ public final class MatterPicture {
     private final int lit, glow, flow, noise, seen, balls, shadowMap;
     /** The matter as light meets it ({@code look.csh}), in the solver's cells. */
     private final int looks;
+    final Grains grains;
+    /** Checks: the far roll as the cells alone have it. */
+    private static final boolean ROLLS = !"false".equals(System.getProperty("matter.rolls"));
+    /** The tile the detail is read from; the bank of a front has its heaps from it too ({@code bank.glsl}). */
+    int noise() { return noise; }
+    private static final float[] NO_CEILING = {1e8f, 2e8f};
     /** The phases of both pairs as the solutions left them. */
     private final int[] spots = new int[4];
     /** The same as they are at the time shown, one half ({@code place.csh}), and whether that is still so. */
@@ -264,11 +270,12 @@ public final class MatterPicture {
         MatterGl.Program make = program(9); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
         MatterGl.run(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 2 * half(), GL15C.GL_DYNAMIC_COPY);
+        grains = new Grains(e);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, 2 * SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
-    void constants() { for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
+    void constants() { if (grains != null) grains.constants(); for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -293,6 +300,7 @@ public final class MatterPicture {
     }
 
     void close() {
+        grains.close();
         MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(places); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
     }
 
@@ -387,7 +395,7 @@ public final class MatterPicture {
             if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
         }
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
-        bind(next); nodes(coords, e.total);
+        bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
 
@@ -433,9 +441,11 @@ public final class MatterPicture {
     void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps, float eyeX, float eyeY, float eyeZ) {
         placed = false; this.lamps = lamps; lampsEye[0] = eyeX; lampsEye[1] = eyeY; lampsEye[2] = eyeZ;
         // the later solution becomes the earlier; the light of the one there is comes into its own half again
+        boolean another = e.time != to;
         if (Double.isNaN(to)) { turn = -1; to = e.time; shown = to; } else if (e.time != to) { late ^= 1; from = to; to = e.time; again = begun; begun = 0; System.arraycopy(drawns, 128, drawns, 0, 128); System.arraycopy(hots[1], 0, hots[0], 0, e.hot.length); System.arraycopy(skins[1], 0, skins[0], 0, e.skin.length); }
         System.arraycopy(drawn, 0, drawns, 128, 128); if (Double.isNaN(from)) System.arraycopy(drawn, 0, drawns, 0, 128);
         System.arraycopy(e.hot, 0, hots[1], 0, e.hot.length); System.arraycopy(e.skin, 0, skins[1], 0, e.skin.length); if (Double.isNaN(from)) { hots[0] = hots[1].clone(); skins[0] = skins[1].clone(); }
+        if (another) grains.show(late);
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         for (int i = 0; i < 2; i++) { Pair p = pairs[i]; p.pace[late] = p.turns.since(1); p.back = (again >> 2 * i & 3) == 0 && !Double.isNaN(from) ? p.pace[late ^ 1] : p.pace[late]; }
@@ -472,6 +482,8 @@ public final class MatterPicture {
     }
 
     private @Nullable Open lamps;
+    /** How much it was day at the last picture, 0 to 1: the light is worked out before the next is asked for. */
+    private float day = 1;
     private final float[] lampsEye = new float[3];
 
     /** The shining bodies and the young skins of the earlier solution and of the later ({@link MatterEngine#hot}, {@link MatterEngine#skin}). */
@@ -538,7 +550,7 @@ public final class MatterPicture {
         MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(5, carried[0]); MatterGl.read(6, carried[1]); MatterGl.read(7, carried[4]);
         MatterGl.write(0, lit, MatterGl.RGBA16F); MatterGl.write(1, glow, MatterGl.RGBA16F); MatterGl.write(2, flow, MatterGl.RGBA16F);
         MatterGl.read(8, lit); MatterGl.read(9, glow); MatterGl.read(10, flow); MatterGl.read(11, e.m); hot(light); e.lobes(light); GL20C.glUniform4fv(light.at("DRAWN"), drawn);
-        light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
+        light.f("DAYLIT", day); light.i("LAMPS", lamps == null ? 0 : 1); if (lamps != null) { light.f("DAY", lamps.day); light.f3("EYE", lampsEye[0], lampsEye[1], lampsEye[2]); light.f4("OPENAT", lamps.x, lamps.y, lamps.z, 1); light.f3("OPENWRAP", lamps.wx, lamps.wy, lamps.wz); MatterGl.read(3, lamps.texture); }
     }
 
     /** The first {@code n} bricks of the bound list are new: in both halves they show what their parents show, until the next light. */
@@ -773,7 +785,7 @@ public final class MatterPicture {
     public void draw(View v, Behind behind, Screen s) {
         int distance = behind.distance; int[] part = null; MatterGl.mark(null);
         buffers();
-        int night = night(v.sunLight, v.skyLight) ? 2 : 0;
+        int night = night(v.sunLight, v.skyLight) ? 2 : 0; day = 1 - near(v)[3];
         double from = Double.isNaN(this.from) ? to : this.from; float share = (float) Pairs.share(this.from, to, shown); place(from, share); tiles(v, s, share);
         boolean asked = behind.shine != null || behind.among != 0;
         float hard = hard(skins[1], v.eyeX, v.eyeZ, light(v.sunLight, v.skyLight));
@@ -790,6 +802,7 @@ public final class MatterPicture {
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
+            if (!f) { grains.tell(q); float[] roll = ROLLS ? e.roll(shown) : null; float[] ceiling = roll == null ? NO_CEILING : e.ceiling(roll[4]); q.f2("CEILING", ceiling[0], ceiling[1]); if (roll == null) q.f2("CREST", 0, 0); else { q.f4("ROLL", roll[0], roll[1], roll[2], roll[3]); q.f2("CREST", roll[4], roll[5]); q.f2("FIELD", roll[7], roll[8]); q.f("TROD", roll[6]); } }
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

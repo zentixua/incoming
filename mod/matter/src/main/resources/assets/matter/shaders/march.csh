@@ -56,6 +56,12 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#if defined(VAST) && !defined(FRONT)
+#include grained
+#define FIELDS
+#include bank
+#include rolling
+#endif
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 #ifndef THIN
@@ -71,7 +77,7 @@ const float LEAST = .001;               // cover and light that no display shows
 // presentation: what is left of daylight deep inside, through brown dust and up from the ground: thick smoke is a dark warm grey from below. AIRC.w: none where no sky reaches the eye.
 // LUMPS: in the dust a great burst's wave throws up it lies on the lumps, on their backs and not in their folds: an even light left a street under the wave one dark screen, in which nothing was seen to move:
 // no sun comes there and next to no sky, and a ray passes several lumps, so that of their shade a fiftieth was left. The ninth power brings a tenth of the light back as shape.
-const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(.49, .385, .262);
+const vec3 LAST = vec3(.030, .024, .017), LUMPS = vec3(1.2, .7, .34);
 // By the eye, wholly up to 1 m and no more from ALONE on, that light goes by those lumps alone that are seen whole, not much wider than they are far. Inside the dust one sees 1 to 4 m: a lump of 8 to 32 m is wider than
 // the whole picture, and by such lumps it was one even sheet for as long as one of them stood round the eye, and leapt to a dark fold in a frame as the next flew past.
 // NEARBY: strength of lumps 16, 8, 4 and 2 m wide, wide ones to narrow ones as in the detail (width to the .42); those 16 times narrower have .312 of it. BACK, BRIGHTEST: logarithm of the light of a mean place and of the
@@ -81,6 +87,17 @@ const vec4 NEARBY = vec4(3.234, 2.417, 1.807, 1.351);
 const float FOLD = 1.2;                    // presentation: deepest shade of a fold of the detail, optical depth
 // presentation: light of the sky away from a low sun, share of the mean one: .6 to .8 on a wall under a clear sky (est.), less here, for the depth of a wave of dust at sunset
 const float AWAY = .4;
+// presentation: the dust a wave throws up is dark within: of what lights it in its own shade it has only so much, light from grain to grain (GRAINS, other matter .78), of the sky's (UNDER) and of what is left deep inside (DEEP_).
+// So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
+// Close to an eye that stands in it (3 to 14 m) it has all of that last light, and by the reference that is a rust brown: there it is brown, not black. LUMPS and DEEP_ go together: their product is the shade of the mass seen from outside
+// What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
+// presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
+// evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
+// presentation, as the sample stands: how far it is on the front's face, which looks away from the burst and lacks DARKS of its light; how far it is the wave's own dust; and what the drawn roll has over its light: the face FACES; the murk
+// behind the crest a bright band from afar, nearest to the crest most, and by the eye held down (MURKY), or it lay on the body as pale patches; and on the crest a thin rim (RIMS), where the dust is thin on the way to the burst (RIMT)
+float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, LIFTS = .02, DIMS = .7, FACES = .4, MOST_ = .4, MURKY = -.4, RIMS = 1., RIMT = 4.;
+const vec3 BROWNS = vec3(1.25, .62, .22); const float ROUNDS = 1.7;
+const float GRAINS = .4, UNDER = .4, DEEP_ = .13, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
@@ -211,6 +228,53 @@ float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothste
 float great(float cell, vec3 p, float dust) { return 0.; }
 #define GREATER 0.
 #endif
+#if defined(VAST) && !defined(FRONT)
+#ifndef TR
+#define TR .45
+#endif
+#ifndef FRAY
+#define FRAY .7
+#endif
+#ifndef GAIN
+#define GAIN 1.25
+#endif
+#ifndef KEY
+#define KEY .1
+#endif
+#ifndef SELF
+#define SELF .32
+#endif
+#ifndef THICKS
+#define THICKS 2.
+#endif
+#ifndef PALES
+#define PALES .45
+#endif
+#ifndef ENDS_
+#define ENDS_ 5.
+#endif
+// presentation: how much a lump of the drawn face is told by the face's own darkness: a hollow is darker, a back less dark, softly, for with hard ends the face was two flat tones. Told by the skylight alone (TONED) the colour evened it out, and one did not see the face turn
+#ifndef LUMPED
+#define LUMPED 2.4
+#endif
+#ifndef TONED
+#define TONED .9
+#endif
+#ifndef FACED
+#define FACED .26
+#endif
+#ifndef SHUTS
+#define SHUTS .4
+#endif
+#ifndef OPENS
+#define OPENS .24
+#endif
+const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
+#endif
+#if defined(VAST) && !defined(FRONT)
+// How far a place is on a front's bank: from its edge to where its dust stands for itself, by the ages at which the drawn roll ends; not by the stem
+float banked(vec2 x) { float a = afar(x), r = distance(x, ROLL.xy), s = (ROLL.z - r) / ROLL.w; return step(-1., s) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, r / ROLL.z + .3 * a); }
+#endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
@@ -230,6 +294,9 @@ void main() {
 #endif
     float ct = dot(d, SUN); vec4 ph; { float g = .62; for (int o = 0; o < 4; o++) { ph[o] = mix((1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5), .91 / pow(1.09 + .6 * ct, 1.5), .4) * .25; g *= .5; } }
     phases = packed_(ph);
+#ifdef VAST
+    ends(d);
+#endif
     vec3 b0 = (BOX0 - EYE) * inv, b1 = (BOX1 - EYE) * inv, bn = min(b0, b1), bx = max(b0, b1); stop = min(end, min(bx.x, min(bx.y, bx.z))); t = max(max(bn.x, bn.y), max(bn.z, 0.)); if ((met_ & MAY) == 0u) stop = 0.;
     // a ray sees one of the two solutions all its way, the second with its share: the past averages them, and once its time has come every ray sees the second.
     // Here is no noise and no past in front of other things: there each sample of a ray sees one of them, each of its own, and so the ray their mean
@@ -309,16 +376,27 @@ void main() {
             // Beside walls the parent does not have all the matter yet: there it is taken as the parent will have it
             // All that lies on the nodes is the parent's there too: by its own a hill's dust kept other lumps to the last moment, and they changed in one frame.
             bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 held = EYE + d * s;       // where the cells are asked
+#if defined(VAST) && !defined(FRONT)
+            // the face of a roll is its own: what is asked in it neither its being nor its dust nor its light has from the cells. In the first hundred metres behind the edge they hold none yet: asked there, at a place of chance, one ray found some
+            // and its neighbour went deeper, and the face was a weave of dots; its foot, where they held none at all, was missing or as pale as the crest
+            // Farther back, on the hill towards the stem, the old way: only where the cells have dust within 120 m
+            float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > CREST.y - 4. && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
+            if (foot_ < 1e8 && !by_) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; }
+#endif
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
             // the way on is for both solutions: a burst that only the other has is not to be stepped over
             if (empty_ && seenOr > 0) { empty_ = textureLod(FLOW, vec3(lc.xy, lc.z + .5 - float(high)), 0.).w * cell < 1e-5; READ(1); }
 #endif
+#if defined(VAST) && !defined(FRONT)
+            empty_ = empty_ && !by_;
+#endif
             if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
-                vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
+                vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
@@ -336,11 +414,18 @@ void main() {
             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
             float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
 #ifdef VAST
-            float vast_ = great(size_, EYE + d * t, dust_), shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
+            float vast_ = great(size_, EYE + d * t, dust_);
+#ifndef FRONT
+            if (by_) vast_ = 0.;
+#endif
+            float shut = mix(1., SUNNY, vast_), slope = 0.; g *= 1. - vast_;      // their bodies are full to the edge: beside one the parent's mean of it stood as a flat slab a brick away
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
-                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
+                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, held - fl.xyz * age), high, far_), g); READ(1); } }
+#if defined(VAST) && !defined(FRONT)
+            if (by_) a = vec4(.054, .0446, .0352, .2);      // the wave's dust over turf, dense enough for THICKS
+#endif
             float e = a.w;
 #ifdef VAST
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
@@ -355,6 +440,9 @@ void main() {
 #endif
             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
+#if defined(VAST) && !defined(FRONT)
+                float e_ = e, li0 = li.x, sky0 = li.y;
+#endif
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
 #ifndef NOSHORT
 #ifdef QUICK
@@ -377,6 +465,31 @@ void main() {
                 // The lumps stay: without them hills and trees stood printed in thick dust
                 // Nor by the eye, which stands in it: there the gaps were a clean floor under a ceiling of dust
                 e0 = max(e0, e * brown(a) * (1. - vast_) * max(VEIL * smoothstep(300., 600., s) * (1. - smoothstep(1., 5., (end - s) / size_)), .5 - .5 * smoothstep(20., 80., s)));
+#endif
+#if defined(VAST) && !defined(FRONT)
+                // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), e * INMURK * (.4 - .4 * smoothstep(20., 80., s))) * GAIN, told_.y); nz *= 1. - told_.y;
+                // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
+                face_ = 0.; wave_ = 0.; rim_ = 0.; vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a);
+                // Or pale: an ordinary burst's cloud is half earth. The wave's dust in a town takes pale dust of walls in, so that counts only ahead of the front and high over its crest; and not in the great cloud itself
+                bool other_ = a.b > (.8 + .12 * j) * a.r || a.r > (.32 + .04 * j) * a.w && a.b > .6 * a.r && vast_ < .5 && (EYE.y + d.y * s > CREST.y + 2. * CREST.x || distance(EYE.xz + d.xz * s, ROLL.xy) > ROLL.z);
+                // another's smoke, a fire's or a trail, keeps its place in the sky and its colour: it is grey or black, the wave's dust is brown even with soot in it (blue over red .65). By the ray's own chance: a share kept costs a card a block of registers
+                if (roll_.x <= 0. && other_) roll_.y = 0.;
+                roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s);
+                // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
+                if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), brown(a) * (1. - roll_.y) * (1. - TROD));
+                told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
+                // whose light is the bank's: the roll's, and by a chance that of the wave's own dust on it (one light, below). On the face it is read over the crest: a dense wall's own cells keep little of the sky, and it stood beside the roll as a black one
+                // Behind the crest it is so only far off: round an eye that the front has passed the murk keeps its own light, or it was slate black there
+                bool on_ = roll_.y > .5, top_ = on_; if (!on_ && CREST.x > 0.) { float behind_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK), front_ = 1. - smoothstep(.9, 1.6, behind_), luck_ = fract(j + float(i) * .32471) / max(brown(a) * (1. - vast_) * banked(EYE.xz + d.xz * s) * smoothstep(10., 40., s), 1e-4);
+                    on_ = luck_ < max(front_, smoothstep(120., 260., s)); top_ = luck_ < front_; }
+                // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
+                if (top_ && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
+                // both steps below are short only where there is dust: in the clear air over a lump the ray goes on in long ones, and comes back when it has met the next (`few_`)
+                if (roll_.y > .1) { float few_ = max(.4, .003 * s) * (roll_.x > 0. ? 1. : 6.); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
+                // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
+                // no step shorter than a fifth of a depth of the cell's dust: a lump so thin is not seen, and for seconds behind the front, while the grains live, a pixel over the thin murk took 1400 reads for 400
+                if (told_.y > .1) { float few_ = max(max(.25, .008 * s), .2 / (e + 1e-3)) * (e0 > 0. ? 1. : 3.); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
@@ -417,6 +530,27 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
+#if defined(VAST) && !defined(FRONT)
+                // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
+                // the stem and what lies beyond the bank are the wave's dust too, and take its rust
+                if (roll_.y < .5 && CREST.x > 0. && !other_ && drawn_(EYE.xz + d.xz * s)) wave_ = drawnRoll(EYE.xz + d.xz * s, 0.);
+                float laid_ = told_.y + roll_.y; if (roll_.y > .5 || !other_) wave_ = max(wave_, laid_); if (laid_ > 0.) {
+                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
+                    // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
+                    // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
+                }
+                // one light for the whole bank, by the place on it: whoever tells its dust, the drawn roll, the grains or the cells, a place on the face is as dark and one behind the crest as lit. A sample has it whole or not at all, by a chance: a share kept costs a card registers
+                if (on_) {
+                    wave_ = 1.; float back_ = crossed(EYE + d * s, roll_.z), tone_ = roll_.y > .5 ? exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x) : min(fold * 1.2, 1.1);
+                    fold = mix(mix(FACED, mix(.55, .7, smoothstep(40., 120., s)), back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35); li.y = OPENS * sky0 * tone_;
+                    face_ = max(1. - 5.4 * back_, 0.) * (1. - LUMPED * roll_.y * (roll_.z - .2) * inversesqrt(1.6 + roll_.z * roll_.z));
+                    // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
+                    { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = mix(FACES, mix(mix(-.62, MURKY, smoothstep(40., 100., s)), mix(mix(2.3, .7, smoothstep(1., 2.6, t_)), 2.4, smoothstep(4., 12., t_)), smoothstep(120., 260., s)), back_) + roll_.y * RIMS * smoothstep(25., 90., s) * exp(-RIMT * (li.x - KEY * li0)) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_)); }
+                    li.x += (1. - back_) * shady((EYE + d * s).xz - ROLL.xy);
+                }
+#endif
+
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
@@ -436,16 +570,28 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
+            float laid = 0.;
+#ifdef VAST
+            laid = (1. - vast_) * brown(a);
+#endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
 #ifdef VAST
-                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1.);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, .55)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
 #else
                 * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
 #endif
+#ifdef VAST
+                gl *= mix(vec3(1), BROWNS, laid);
+#endif
+
+#ifdef VAST
+                // presentation: how much of the ball's light the shade of a wave holds has an end (MOST_): under a ball that fills the sky the dark face grew as bright as its crest
+                { float in_ = laid * (1. - min(pow(fold, 2.), 1.)), much_ = dot(gl, vec3(.2126, .7152, .0722)) / MOST_; gl *= inversesqrt(1. + in_ * much_ * much_); }
+#endif
                 READ(1); }
             vec4 ph = whole(phases);
-            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= .78; ex_ *= .4; ap *= al; }
+            for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= mix(.78, GRAINS, laid); ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
             // the sky's light comes down from grain to grain, and at each the matter keeps its share of every colour: under dust little blue is left.
             // By diffusion a colour fades with sqrt((1 - a)(1 - g a)), a its albedo, g = .6; their mean fades as li.y does (light.csh)
@@ -456,9 +602,9 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, mix(1., DEEP_, smoothstep(3., 14., s)) * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms;
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., mix(UNDER, TOPS, smoothstep(.25, .8, li.y)), laid);
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }
@@ -467,11 +613,29 @@ void main() {
             sc *= shut * (1. - ROUND * slope); open *= mix(1., OPEN, vast_) * (1. - TURNED * slope); open *= 1. - SHADED * hard() * min(slope, 0.) * min(li.x, 1.); gl *= mix(1., WITHIN, vast_);
 #endif
             sc = sc * 1.7 * SUNC + plain * open + ms * gl;     // SUNC: the beam by 1.6
+#ifdef VAST
+            // presentation: the wave's dust is seen in its own rust brown whatever sky lights it: by a violet evening it was mauve. The bright of it goes to orange, the dark to umber
+            // Taken by the eye-dropper from the reference: its shade is grey brown, its middle brown, its light rust. By day a white sun lights it, and the light of it is the dust's own brown
+            { float seen_ = dot(sc, vec3(.2126, .7152, .0722)), day_ = smoothstep(.05, .5, SUN.y); seen_ = mix(seen_, sqrt(seen_ * seen_ + LIFTS * LIFTS * seen_ / (seen_ + .01)) * (1. - DARKS * max(face_, 0.)) * (1. + rim_) * mix(DIMS, 1., day_), min(max(laid, wave_), 1.));
+              seen_ = mix(seen_ * inversesqrt(1. + seen_ * seen_ * 12.), seen_, max(day_, 1. - min(max(laid, wave_), 1.)));      // a ball in the night lights it past white, and the rust of it went cream
+              float far_ = smoothstep(120., 350., s) * (1. - day_);      // far off, near the ball, all of it is rustier
+              vec3 hue_ = mix(mix(mix(vec3(1.37, .945, .47), vec3(1.7, .86, .32), smoothstep(.008, .03, seen_)), vec3(1.92, .8, .26), .8 * far_), mix(mix(vec3(2.19, .73, .19), vec3(2.42, .66, .17), far_), vec3(1.5, .92, .42), day_), smoothstep(.03, .09, seen_)); sc = mix(sc, seen_ * hue_, .97 * max(laid, smoothstep(.1, .5, wave_))); }
+#endif
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
+            
+#ifdef VAST
+            // the haze before the wave far off takes its rust: with the violet of an evening's air the crest was cream and the face slate
+            veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), (1. - .25 * smoothstep(.05, .5, SUN.y)) * min(wave_, 1.));
+            // presentation: what lies before a wave a kilometre off and more hides it sooner than clean air: each row of its hills stands paler than the one before it, and its edges go into the air
+            air *= exp(-min(wave_, 1.) * (1. - smoothstep(4., 6., (EYE.y + d.y * s - CREST.y) / max(CREST.x, 1.))) * max(s - 700., 0.) / (3000. + .7 * s));
+#endif
             if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
             float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
+#endif
+#if defined(SHOWGRAINS) && defined(VAST) && !defined(FRONT)
+            { vec2 g_ = grained(EYE + d * s - fl.xyz * age, high); sc = vec3(.25 * g_.x * g_.y, .25 * g_.x * g_.y, 1. - g_.y); }
 #endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
@@ -487,7 +651,11 @@ void main() {
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
-    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
+    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } 
+#if defined(VAST) && !defined(FRONT)
+        { vec4 go_ = rolls(EYE + d * at); mv = mix(mv, go_.xyz, go_.w * (1. - grained(EYE + d * at, high).y)); }
+#endif
+    }
     vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
     ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif

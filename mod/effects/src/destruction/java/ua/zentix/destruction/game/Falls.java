@@ -1,6 +1,7 @@
 package ua.zentix.destruction.game;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -27,6 +28,9 @@ import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.destruction.DestructionMod;
+import ua.zentix.destruction.law.Bearing;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.run.Collapse;
 import ua.zentix.destruction.run.Flying;
 import ua.zentix.destruction.run.Physics;
 
@@ -36,6 +40,8 @@ public final class Falls {
 
     private final List<Wreck> all = new ArrayList<>();
     private int ids, next;
+    /** How often laws were set to work. */
+    long orders;
     /** This run of the server. */
     final long run = java.util.UUID.randomUUID().getMostSignificantBits();
 
@@ -195,6 +201,32 @@ public final class Falls {
         return begin(level, at, cause);
     }
 
+    /** Blocks that burnt through in this tick: whoever told of them takes them out of the world only after the last of them. */
+    private final Map<ServerLevel, LongOpenHashSet> burnt = new HashMap<>();
+
+    /**
+     * Heat or water took strength from a block. One that bears nothing asks for no look at the house, and no fall begins for one that stands on, weaker: a burning town has hundreds
+     * of shelves, and a look at a city block takes seconds in which nothing else is decided.
+     */
+    public void weakened(ServerLevel level, BlockPos at, float left, Cause cause) {
+        Wreck runs = null;
+        for (Wreck w : all) if (w.takes(level, at, cause)) {
+            runs = w;
+            break;
+        }
+        if (left > Collapse.WEAK && runs == null) return;
+        LongOpenHashSet gone = burnt.computeIfAbsent(level, k -> new LongOpenHashSet());
+        // a little weaker nothing gives, whatever it bears
+        boolean bears = left > Collapse.WEAK || Bearing.bears((x, y, z) -> {
+            if (level.isOutsideBuildHeight(y)) return y < level.getMinBuildHeight() ? Stuff.UNKNOWN : Stuff.AIR;
+            LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+            return c == null ? Stuff.UNKNOWN : gone.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : Materials.of(c.getBlockState(new BlockPos(x, y, z)));
+        }, at.getX(), at.getY(), at.getZ());
+        if (left <= 0) gone.add(at.asLong());
+        else if (!bears && runs == null) return;
+        at(level, at, cause).weakened(at.getX(), at.getY(), at.getZ(), left, bears);
+    }
+
     private Wreck begin(ServerLevel level, BlockPos at, Cause cause) {
         Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
         all.add(w);
@@ -214,6 +246,7 @@ public final class Falls {
 
     /** Before the lanes of the tick. */
     public void tick(MinecraftServer server) {
+        burnt.clear();
         if (server.getTickCount() % 100 == 0) leavings.values().forEach(Leavings::tidy);
         for (int i = 0; i < all.size(); i++) {
             Wreck w = all.get(i);
@@ -239,7 +272,23 @@ public final class Falls {
         if (!left.isEmpty()) resume();
         if (all.isEmpty()) return;
         // between two ticks: players who came up have been told how things stand by then
-        server.tell(new TickTask(server.getTickCount(), () -> all.forEach(Wreck::order)));
+        server.tell(new TickTask(server.getTickCount(), this::order));
+    }
+
+    /**
+     * The laws have few threads, and a look at a house holds one for long. So what an event broke goes first; of falls that fire or water began, and of which nothing moves yet, one at a
+     * time is looked at, by turns, and none while an event has waited for a thread since the last tick.
+     */
+    private void order() {
+        boolean busy = false;
+        for (Wreck w : all) busy |= w.moves() ? w.queued() : w.works();
+        for (Wreck w : all) if (w.moves()) w.order();
+        Wreck turn = null;
+        for (Wreck w : all) if (!w.moves() && w.wants()) {
+            w.waited();
+            if (turn == null || w.ordered < turn.ordered) turn = w;
+        }
+        if (!busy && turn != null) turn.order();
     }
 
     /**
