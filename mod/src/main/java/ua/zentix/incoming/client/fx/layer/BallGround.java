@@ -357,6 +357,7 @@ final class BallGround {
         boolean first = l.texture < 0;
         if (first) { l.texture = GlStateManager._genTexture(); l.forget(); }
         GlStateManager._bindTexture(l.texture);
+        packed();
         int m = 0;
         for (int s = l.side; s > 0; s /= 2, m++) {
             if (l.image[m] == null) l.image[m] = new float[s * s];
