@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * The server thread waited for a chunk still being made: who asked and which tickets let it tick. The tickets are read before the wait, for they change
- * inside it. Fed by {@code ServerChunkCacheMixin} and {@code TickingBlockEntityMixin}; tools/soak.py finds the lines by {@code SYNC WAIT}.
+ * inside it. Fed by {@code ServerChunkCacheMixin} and {@code TickingBlockEntityMixin}; the lines begin with {@code SYNC WAIT}.
  */
 public final class SyncWait {
     private static final Field LOADING = ObfuscationReflectionHelper.findField(DistanceManager.class, "tickets");
@@ -33,21 +33,10 @@ public final class SyncWait {
     /** Shorter waits are not told, ms. */
     private static final long TOLD = 50;
 
-    /** A block entity in its tick made the server wait. */
-    public record Wait(ServerLevel level, ChunkPos ticking, ChunkPos asked, String tickets, double ms) {}
-
     /** The block entity in its tick now, on the server thread. */
     public static @Nullable BlockEntity ticking;
-    private static final List<Wait> WAITS = new ArrayList<>();
 
     private SyncWait() {}
-
-    /** Waits of block entities since the last call (tests). */
-    public static List<Wait> take() {
-        List<Wait> all = List.copyOf(WAITS);
-        WAITS.clear();
-        return all;
-    }
 
     public static void around(ServerLevel level, int x, int z, Runnable wait) {
         BlockEntity who = ticking;
@@ -63,7 +52,6 @@ public final class SyncWait {
         long t = System.nanoTime();
         wait.run();
         double ms = (System.nanoTime() - t) / 1e6;
-        WAITS.add(new Wait(level, at, new ChunkPos(x, z), tickets, ms));
         if (ms > TOLD) Incoming.LOG.warn("SYNC WAIT {} ms for {}, asked by {} at {} in {}; {}\n{}", ms, new ChunkPos(x, z), BlockEntityType.getKey(who.getType()), who.getBlockPos().toShortString(), at, tickets, stack());
     }
 

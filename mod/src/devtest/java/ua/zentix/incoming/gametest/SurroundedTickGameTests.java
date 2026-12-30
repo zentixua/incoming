@@ -2,6 +2,7 @@ package ua.zentix.incoming.gametest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.FullChunkStatus;
@@ -9,70 +10,47 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.rig.SyncWait;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.ArrivalTickets;
+import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.StrikeWorld;
+import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 /**
- * Strikes on ground never generated, every chunk of it with a trial vault at two corners: once a second a vault reads the chunks beside it, and the
- * server's thread waits for one still being made ({@link SyncWait}). Nothing the mod loads may let a vault tick before the chunks beside it are ready.
+ * Block entities of a chunk the mod loads tick only once the chunks around it are ready, though a player's ticket would tick them sooner: a trial vault
+ * reads the chunk beside it, and the server's thread waits for one still being made. The state is checked every tick, not the wait: that one is chance
+ * ({@code SYNC WAIT} in the log of tools/soak.py).
  */
 @GameTestHolder(Incoming.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class VaultEdgeGameTests {
-    private static final TicketType<ChunkPos> PLAIN = TicketType.create("incoming_test_vault_plain", Comparator.comparingLong(ChunkPos::toLong));
-    private static final TicketType<UUID> OURS = TicketType.create("incoming_test_vault_area", Comparator.<UUID>naturalOrder());
+public final class SurroundedTickGameTests {
+    private static final TicketType<ChunkPos> PLAIN = TicketType.create("incoming_test_surrounded_plain", Comparator.comparingLong(ChunkPos::toLong));
+    private static final TicketType<UUID> OURS = TicketType.create("incoming_test_surrounded_area", Comparator.<UUID>naturalOrder());
     private static final int ASIDE = 20_000;
     private static int sites;
 
-    private VaultEdgeGameTests() {}
+    private SurroundedTickGameTests() {}
 
     /** The Nether: its ground is made slowly enough to be waited for, the flat ground of the tests' own world is not. */
     private static ServerLevel nether(GameTestHelper h) {
         return h.getLevel().getServer().getLevel(Level.NETHER);
     }
 
-    /** Plants the vaults in each new chunk of the test's own ground until the test ends. */
-    private static BlockPos site(GameTestHelper h) {
-        ServerLevel level = nether(h);
-        BlockPos at = new BlockPos(ASIDE + 6000 * sites++, 0, 0);
-        int[] planted = {0};
-        Consumer<ChunkEvent.Load> plant = e -> {
-            if (e.getLevel() != level || !(e.getChunk() instanceof LevelChunk c) || Math.abs(c.getPos().getMinBlockX() - at.getX()) > 2900) return;
-            // straight into the section: Sable reads the neighbours of a block set the ordinary way, and this event may not wait for them
-            BlockState vault = Blocks.VAULT.defaultBlockState();
-            for (int i : new int[]{0, 15}) {
-                BlockPos p = new BlockPos(c.getPos().getMinBlockX() + i, level.getMinBuildHeight() + 1, c.getPos().getMinBlockZ() + i);
-                c.getSection(c.getSectionIndex(p.getY())).setBlockState(i, p.getY() & 15, i, vault);
-                c.addAndRegisterBlockEntity(((EntityBlock) Blocks.VAULT).newBlockEntity(p, vault));
-            }
-            planted[0]++;
-        };
-        NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, plant);
-        StrikeGameTests.afterTest(h, () -> {
-            NeoForge.EVENT_BUS.unregister(plant);
-            Incoming.LOG.info("VAULT EDGE {}: {} chunks planted", h.testInfo.getTestName(), planted[0]);
-        });
-        // a level with no players stops its block entities after 300 ticks
-        h.onEachTick(level::resetEmptyTime);
-        SyncWait.take();
-        return at;
+    /** Ground of the test's own, never generated. */
+    private static BlockPos site() {
+        return new BlockPos(ASIDE + 6000 * sites++, 0, 0);
     }
 
     /** Full chunks of the square whose neighbours are not all ready: each must hold its block entities back. */
@@ -88,13 +66,13 @@ public final class VaultEdgeGameTests {
     }
 
     /** Ground the mod loads round a player: blocks tick there by the player's own ticket, the chunks are there by ours. */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "vault_edge_arrival", manualOnly = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "surrounded_arrival", manualOnly = true)
     public static void loadedGroundTicksWhenSurrounded(GameTestHelper h) {
         waits(h, false);
     }
 
     /** The same, a chunk of it full before the mod's ticket came. */
-    @GameTest(template = "range", timeoutTicks = 2400, batch = "vault_edge_raised", manualOnly = true)
+    @GameTest(template = "range", timeoutTicks = 2400, batch = "surrounded_raised", manualOnly = true)
     public static void raisedChunkTicksWhenSurrounded(GameTestHelper h) {
         waits(h, true);
     }
@@ -102,7 +80,7 @@ public final class VaultEdgeGameTests {
     private static void waits(GameTestHelper h, boolean fullBefore) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = nether(h);
-        ChunkPos at = new ChunkPos(site(h));
+        ChunkPos at = new ChunkPos(site());
         AreaLoader areas = StrikeWorld.get(level).areas();
         AreaLoader.Area area = new AreaLoader.Area(OURS, at, ArrivalTickets.DISTANCE, UUID.randomUUID(), false);
         SyncWait.simulate(level, at, 8, true);
@@ -127,22 +105,21 @@ public final class VaultEdgeGameTests {
                 LevelChunk c = level.getChunkSource().getChunkNow(x, z);
                 h.assertTrue(c != null && c.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING), "chunk " + x + " " + z + " does not tick yet");
             }
-            if (edges[0] == 0) throw new IllegalStateException("no chunk was full before its neighbours: the test checked nothing");
-            noWaits();
+            checkedSomething(h, edges[0]);
         });
     }
 
-    private static void noWaits() {
-        List<SyncWait.Wait> waits = SyncWait.take();
-        if (!waits.isEmpty()) throw new IllegalStateException(waits.size() + " waits, the first: " + waits.getFirst());
+    /** Fails at once and for good: {@code succeedWhen} would try an assertion again, any other exception stops the whole server. */
+    private static void checkedSomething(GameTestHelper h, int edges) {
+        if (edges == 0) h.testInfo.fail(new GameTestAssertException("no chunk was full before its neighbours: the test checked nothing"));
     }
 
     /** Every weapon at ground never generated, blocks ticking there as near a player: all the tickets a strike takes. */
-    @GameTest(template = "range", timeoutTicks = 3600, batch = "vault_edge_strikes", manualOnly = true)
-    public static void strikesLetNoVaultWait(GameTestHelper h) {
+    @GameTest(template = "range", timeoutTicks = 3600, batch = "surrounded_strikes", manualOnly = true)
+    public static void strikesTickWhenSurrounded(GameTestHelper h) {
         StrikeGameTests.gameSpeed(h);
         ServerLevel level = nether(h);
-        BlockPos at = site(h);
+        BlockPos at = site();
         MinecraftServer server = level.getServer();
         List<String> weapons = List.of("drone 12 40", "loiter 6 30", "missile 8 40", "rocket 30 60", "bunker 3 40");
         for (int i = 0; i < weapons.size(); i++) {
@@ -157,9 +134,9 @@ public final class VaultEdgeGameTests {
             for (int i = 0; i < weapons.size(); i++) edges[0] += edges(h, level, new ChunkPos(at.offset(0, 0, 1200 * i)), 8);
         });
         h.runAfterDelay(900, () -> h.succeedWhen(() -> {
-            h.assertTrue(StrikeWorld.get(level).idle(), "the strikes go on");
-            if (edges[0] == 0) throw new IllegalStateException("no chunk was full before its neighbours: the test checked nothing");
-            noWaits();
+            h.assertTrue(StrikeWorld.get(level).idle() && SalvoData.get(level).size() == 0 && VirtualFlights.get(level).size() == 0
+                    && level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved()).isEmpty(), "the strikes go on");
+            checkedSomething(h, edges[0]);
         }));
     }
 }

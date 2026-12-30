@@ -57,7 +57,8 @@ import java.util.UUID;
  * random ticks wait for {@link ChunkHolder#getTickingChunk}: the chunk and its eight neighbors are ready), and a
  * trial vault then waits for a neighbor behind the whole ring our ticket ordered, 0.9–2.8 s. So a chunk our ticket
  * loads or raises to a ticking level reports itself merely full until vanilla's own ticking chunk is there ({@link
- * #tickWhenSurrounded}). Chunks that only others load keep vanilla's rule.
+ * #tickWhenSurrounded}). Chunks that only others loaded and tick already keep vanilla's rule, its
+ * waits included.
  * <p>
  * A non-ticking area ({@link Area#ticks} false: nuclear site while ICBM flies; projectile target area until the
  * last approach seconds) holds only a loading ticket: chunks fully loaded, neither blocks nor entities ticking.
