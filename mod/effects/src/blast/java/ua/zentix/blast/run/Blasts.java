@@ -599,6 +599,7 @@ public final class Blasts {
                 }
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
+                blast.free();
                 if (crafts != null) crafts.go(level, w);
             });
             return true;
