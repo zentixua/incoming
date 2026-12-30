@@ -19,7 +19,7 @@ import java.util.TreeSet;
 
 /**
  * Whether the engine writes only into what is its own ({@code LAB_OPTS=-Dlab.bound=true}, any scene): before every dispatch each storage buffer and image its program declares has to be one of {@link MatterGl}'s, for what another mod left
- * bound there would be written instead, and always one of the same role. Foreign buffers with a pattern stand at every binding a program does not declare and at the ones for commands and copies: at the end they are as they were.
+ * bound there would be written instead. Foreign buffers with a pattern stand at every binding a program does not declare and at the ones for commands and copies: at the end they are as they were.
  * The driver's own word on errors, a write past a buffer's end by a copy among them, is told too.
  */
 final class Bound {
@@ -31,8 +31,6 @@ final class Bound {
     private static final Map<Integer, int[][]> ASKS = new HashMap<>();
     private static final Set<String> FAULTS = new TreeSet<>(), RAN = new TreeSet<>();
     private static final List<Integer> FOREIGN = new ArrayList<>();
-    /** What a program found at a binding first, which it has to find there always; lists of bricks alone are kept in two places. */
-    private static final Map<String, String> ROLES = new HashMap<>(); private static final Set<String> LISTS = Set.of("lists", "spare");
     private static long runs;
 
     static void watch() {
@@ -61,8 +59,7 @@ final class Bound {
 
     private static void before(MatterGl.Program p) {
         runs++; RAN.add(p.key); int[][] of = ASKS.computeIfAbsent(p.id, Bound::asks);
-        for (int i : of[0]) { int b = GL30C.glGetIntegeri(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING, i); if (!MatterGl.ours(b, true)) FAULTS.add(p.key + ": storage buffer " + i + " is " + (FOREIGN.contains(b) ? "another's" : b == 0 ? "none" : "unknown"));
-            else { String is = MatterGl.WHAT.get(b), was = ROLES.putIfAbsent(p.key + " " + i, is); if (was != null && !was.equals(is) && !(LISTS.contains(was) && LISTS.contains(is))) FAULTS.add(p.key + ": storage buffer " + i + " is " + was + " and " + is); } }
+        for (int i : of[0]) { int b = GL30C.glGetIntegeri(GL43C.GL_SHADER_STORAGE_BUFFER_BINDING, i); if (!MatterGl.ours(b, true)) FAULTS.add(p.key + ": storage buffer " + i + " is " + (FOREIGN.contains(b) ? "another's" : b == 0 ? "none" : "unknown")); }
         for (int i : of[1]) { int t = GL30C.glGetIntegeri(GL42C.GL_IMAGE_BINDING_NAME, i); if (t != 0 && !MatterGl.ours(t, false)) FAULTS.add(p.key + ": image " + i + " is another's"); }
         if (runs % 500 == 0) whole();
     }

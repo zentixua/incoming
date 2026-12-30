@@ -72,7 +72,7 @@ final class LabState {
                 Brick b = new Brick(s, i.readInt(), i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.idle = i.readInt(); b.smooth = i.readInt(); all.add(b);
             }
             e.restore(all);
-            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, had * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); e.stream.room(d.remaining()).put(0, d, d.position(), d.remaining()); e.stream.to(b, 0, 0, d.remaining()); }
+            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, had * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
             for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(e, p.texture); if (p.texture != e.page) s[2] = (had + 63) / 64 * (s[2] / ((e.grid.slots + 63) / 64)); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
             for (Brick b : all) { b.walls = true; e.open(b); }
             e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);

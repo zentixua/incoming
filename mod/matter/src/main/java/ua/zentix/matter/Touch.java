@@ -1,5 +1,7 @@
 package ua.zentix.matter;
 
+import org.lwjgl.opengl.GL15C;
+import org.lwjgl.opengl.GL43C;
 import ua.zentix.matter.source.Shape;
 
 import java.nio.IntBuffer;
@@ -8,14 +10,14 @@ import java.util.List;
 
 /** Which sources reach which eighths of the bricks, so that no cell asks about a source that is not there ({@code touch.glsl}). */
 final class Touch {
-    private final int slots; private int buffer;
+    private final int slots; private final int buffer = GL15C.glGenBuffers();
     private final int[] eighth, brick; private int[] source = new int[4096], next = new int[4096]; private int used, groups, pairs;
     /** Bytes the buffer has. */
     private long size;
 
     Touch(int slots) { this.slots = slots; eighth = new int[slots * 8]; brick = new int[slots]; grow(1 << 16); }
 
-    private void grow(long bytes) { size = Math.max(bytes, 2 * size); buffer = MatterGl.larger("touch", buffer, size); }
+    private void grow(long bytes) { size = Math.max(bytes, 2 * size); MatterGl.buffer(buffer, GL43C.GL_SHADER_STORAGE_BUFFER, size, GL15C.GL_DYNAMIC_DRAW); }
 
     void close() { MatterGl.freeBuffers(buffer); }
 

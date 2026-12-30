@@ -83,7 +83,7 @@ public final class MatterEngine {
     public final MatterPicture picture;
     final int bricks, lists, sources, sums, spare;
     /** By brick, side and place on it: what crossed it in the last pass of the transport, 16 bytes a face. */
-    int edges;
+    final int edges;
     private long edged;
     /** Which blocks of the bricks have anything to carry ({@code live.glsl}). */
     final int live;
@@ -191,15 +191,15 @@ public final class MatterEngine {
         m = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); m1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true); n1 = MatterGl.volume(MatterGl.RGBA16F, x, y, z, true);
         p = MatterGl.volume(MatterGl.R32F, x, y, z, true); a = MatterGl.volume(GL11C.GL_RGBA8, x, y, z, false);
         bodies.make(); page = MatterGl.volume(GL30C.GL_R16UI, PAGE_X, PAGE_Y, PAGE_Z * MatterGrid.LEVELS, false);
-        bricks = MatterGl.buffer("bricks", (long) grid.slots * MatterGrid.WORDS * 4);
-        lists = MatterGl.buffer("lists", grid.slots * 4L);
-        spare = MatterGl.buffer("spare", grid.slots * 4L);
-        sources = MatterGl.buffer("sources", 16 + (long) MOST * Release.BYTES);
-        sums = MatterGl.buffer("sums", MOST * 4L);
-        edges = MatterGl.buffer("edges", edged = grid.slots * 8192L);
-        live = MatterGl.buffer("live", grid.slots * 32L); touch = new Touch(grid.slots); costs.open();
-        found = MatterGl.buffer("found", grid.slots * STAT * 4L + ACCOUNT); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
-        lifted = MatterGl.buffer("lifted", ACCOUNT); kept = MatterGl.buffer("kept", (long) grid.slots * KEPT); clean();
+        bricks = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * MatterGrid.WORDS * 4, GL15C.GL_DYNAMIC_DRAW);
+        lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
+        spare = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 4L, GL15C.GL_DYNAMIC_DRAW);
+        sources = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + (long) MOST * Release.BYTES, GL15C.GL_DYNAMIC_DRAW);
+        sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, MOST * 4L, GL15C.GL_DYNAMIC_DRAW);
+        edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
+        live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
+        found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
+        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean();
         constants();
         picture = new MatterPicture(this); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
@@ -1190,7 +1190,7 @@ public final class MatterEngine {
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums);
             GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
             // the fluxes at the edges have been read: their place holds the sources' sight until the push
-            if (touch.sight() > edged) { edged = touch.sight(); edges = MatterGl.larger("edges", edges, edged); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, edges); }
+            if (touch.sight() > edged) { edged = touch.sight(); MatterGl.buffer(edges, GL43C.GL_SHADER_STORAGE_BUFFER, edged, GL15C.GL_DYNAMIC_COPY); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 4, edges); }
             touched(weigh); org.lwjgl.opengl.GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
             GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 7, lifted); touched(srcM);
         }
@@ -1370,7 +1370,7 @@ public final class MatterEngine {
     private void seams(int l) {
         java.util.Set<Brick> near = new java.util.LinkedHashSet<>(); for (Brick b : grid.fresh) if (b.level == l) for (int i = 0; i < 27; i++) { Brick k = grid.get(l, b.x + i % 3 - 1, b.y + i / 3 % 3 - 1, b.z + i / 9 - 1); if (k != null) near.add(k); }
         int[] list = near.stream().mapToInt(b -> b.slot).toArray(); send(spare, list, list.length); if (bodies.on()) bodies.bind();
-        MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); apron.i("WHAT", 1); apron.i("OFS", 0); GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 5, live); MatterGl.read(0, u); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.run(list.length * 31, 1, 1); MatterGl.barrier();
+        MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); apron.i("WHAT", 1); apron.i("OFS", 0); MatterGl.read(0, u); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.run(list.length * 31, 1, 1); MatterGl.barrier();
     }
 
     /** Slots whose brick the card shows now. Into those a new brick's cells are sent only as its step takes over: {@link Brick#cells} holds them until then. */

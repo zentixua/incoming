@@ -3,6 +3,7 @@ package ua.zentix.matter;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 
@@ -224,7 +225,7 @@ final class Bodies {
      */
     void make() {
         taken = MatterGl.volume(GL11C.GL_RGBA8, engine.ax * MatterEngine.PAD, engine.ay * MatterEngine.PAD, engine.az * MatterEngine.PAD, false); size = FEW;
-        buffer = MatterGl.buffer("solids", size);
+        MatterGl.buffer(buffer = GL15C.glGenBuffers(), GL43C.GL_SHADER_STORAGE_BUFFER, size, GL15C.GL_DYNAMIC_DRAW);
     }
 
     /** What a falling house's pieces take of the card's memory at first, bytes; more is made as it is needed. */
@@ -286,7 +287,7 @@ final class Bodies {
 
     private void send(IntArray head) {
         int n = head.n + data.n + lists.n; long bytes = 4L * n;
-        if (bytes > size) { size = Math.max(bytes, 2 * size); buffer = MatterGl.larger("solids", buffer, size); }
+        if (bytes > size) { size = Math.max(bytes, 2 * size); if (buffer == 0) buffer = GL15C.glGenBuffers(); MatterGl.buffer(buffer, GL43C.GL_SHADER_STORAGE_BUFFER, size, GL15C.GL_DYNAMIC_DRAW); }
         ByteBuffer b = engine.stream.room((int) bytes); IntBuffer i = b.asIntBuffer(); i.put(head.a, 0, head.n).put(data.a, 0, data.n).put(lists.a, 0, lists.n);
         MatterStream.after(); engine.stream.to(buffer, 0, 0, (int) bytes); bind();
     }
