@@ -90,6 +90,16 @@ class GiversTest {
         assertTrue(of.far(0, 2, 40, 16, 16), "the wave's dust"); assertFalse(of.far(58, 2, 0, 8, 8), "the strike"); assertFalse(of.far(-122, 2, 0, 8, 8), "a house in the dust");
     }
 
+    /** A great burst's smoke that grew old gave way to its own that was still young, and went on so with nothing fresh near: a strike two minutes after it did not begin it anew, and was born in the old smoke's cells, 2.5 times its own. */
+    @Test
+    void aStrikeBeginsItAnewWhereTheOldGivesWayAlready() {
+        Givers of = new Givers(); Object wave = new Object(); of.front(wave, 5000, 0, 0, 3000, 80); of.add(ball(5000, 60, 200, false)); of.pass(30, 0, 0); of.add(ball(5000, 4000, 200, false)); of.pass(31, 0, 0);
+        assertTrue(of.look(0, 2, 0), "the burst's dust gives way to the last of its cloud"); assertFalse(of.look(0, 2, 0), "once");
+        of.pass(60, 0, 0); assertFalse(of.look(0, 2, 0)); assertTrue(of.yields()); assertFalse(of.near(), "nothing is fresh");
+        of.add(ball(60, 2, 3, false)); assertTrue(of.look(0, 2, 0), "a strike"); assertTrue(of.far(5000, 60, 0, 64, 64)); assertFalse(of.far(58, 2, 0, 8, 8));
+        of.pass(1, 0, 0); of.add(ball(-90, 2, 3, false)); assertFalse(of.look(0, 2, 0), "the next of a raid: the first is fresh still");
+    }
+
     /** A burst's fires came as hundreds of new clouds every minute: they were all fresh, and they crowded out the front that lifted the dust. */
     @Test
     void aBurstsFiresAreNotFreshAndLeaveItsFront() {

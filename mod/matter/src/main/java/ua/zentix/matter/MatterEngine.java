@@ -414,11 +414,11 @@ public final class MatterEngine {
      * and its cells stay as they are.
      */
     private void gaze() {
-        boolean was = givers.yields(); givers.look(eyeX, eyeY, eyeZ); if (was || !givers.yields()) return;
-        if (time < looked + 1) { givers.yielded(); return; }
+        boolean gave = givers.yields(); if (!givers.look(eyeX, eyeY, eyeZ)) return;
+        if (time < looked + 1) { if (!gave) givers.yielded(); return; }
         int old = 0, all = 0; for (Brick b : grid.at) if (b != null) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; all++; if (givers.far(b.x * s, b.y * t, b.z * s, s, t)) old++; }
-        if (old < MUCH * all) { givers.yielded(); looked = time; return; }
-        stood = far = Math.min(Math.max(tight, 1) * cells, WIDEST); tight = Math.min(tight, 1); law.angle /= cells; cells = 1; handed = true;
+        if (old < MUCH * all) { if (!gave) givers.yielded(); looked = time; return; }
+        float had = Math.max(tight, 1) * cells; far = Math.min(gave ? far * had : had, WIDEST); if (!gave) stood = far; tight = Math.min(tight, 1); law.angle /= cells; cells = 1; handed = true;
     }
     /** The least share of the bricks worth it, and when it was too little, s: a second later it is counted again. */
     private static final double MUCH = .25; private double looked = -1e9;
@@ -694,9 +694,17 @@ public final class MatterEngine {
         for (int i = 0; i < thin.length; i += THIN) {
             boolean old = way == 2 || givers.yields() && thin[i + 6] > Givers.FRESH;      // a small fresh cloud beside an old stem does not bring the whole stem back
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
-            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), (old ? Math.max(tight, Math.min(far, stood)) : tight) / SPARED) / slack);
+            if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, column(thin[i + 5], thin[i + 4], tight, !old ? 1 : givers.near() ? far : Math.min(far, stood), givers.near()) * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) / slack);
         }
         return cell;
+    }
+
+    /**
+     * The widest cells of a thin column of radius {@code r} whose own are {@code cell}, m, where all is {@code tight} times coarser and the old {@code far} times ({@link #far}; 1: it is not old). While something fresh is near the old stem goes with the rest of the old,
+     * until it is some five cells wide, for it fills a third of {@code r} ({@link #STEM}), or has the coarsest that keep a shape ({@link #COARSEST}): seen from five kilometres it had as fine an angle as the blast beside the eye, and sixty bricks of the store for it.
+     */
+    static float column(float cell, float r, float tight, float far, boolean near) {
+        float wide = cell * Math.max(Math.min(tight, 1), Math.max(tight, far > 1 ? far : 0) / SPARED); return near && far > 1 ? Math.min(wide, Math.max(r / 7, cell * Math.max(tight, COARSEST) / SPARED)) : wide;
     }
 
     /** What the eye asks for at a place, whatever room it lies in. */
