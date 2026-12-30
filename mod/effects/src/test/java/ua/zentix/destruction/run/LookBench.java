@@ -32,9 +32,9 @@ final class LookBench {
         }
     }
 
-    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; twelve glazed towers wall to wall, 430,000; one tower of forty storeys alone, 101,000. */
+    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; twelve glazed towers wall to wall, 430,000; one tower of forty storeys alone, 101,000; one of thirty among 24 houses of a dense town. */
     private enum Place {
-        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18);
+        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18), DENSE(79, 79);
 
         /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
         final int x, z;
@@ -45,6 +45,7 @@ final class LookBench {
         }
 
         Dense town() {
+            if (this == DENSE) return Dense.of(Buildings.dense(30), -8, -9, -8, 164, 126, 164);
             if (this == TOWER) return Dense.of(Buildings.core(37, 37, 40, 13, 6, 3, true), -8, -4, -8, 44, 164, 44);
             if (this == QUARTER) return Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
             Dense one = Dense.of(Buildings.lobby(30, Stuffs.CONCRETE), 0, 0, 0, 26, 120, 36);
@@ -88,6 +89,8 @@ final class LookBench {
             case "foot" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 37 : 53, 2, q ? 37 : 73);
             // a heap of dynamite in the middle of the ground floor
             case "heap" -> ball(c, t, p.x, 2, p.z, 9.5);
+            // half of a tower's ground floor, along its middle
+            case "side" -> box(c, t, p.x - 15, 0, p.z - 15, p.x + 2, 2, p.z + 15);
             // twelve small charges, one every six ticks, on floors here and there
             case "salvo" -> {
                 if (tick % 6 != 0 || tick >= 72) return tick < 72;

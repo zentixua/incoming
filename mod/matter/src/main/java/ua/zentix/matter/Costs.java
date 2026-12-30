@@ -11,9 +11,11 @@ final class Costs {
     /** The works of a step in their order: matter with its first direction, the two other directions, what the causes give, the picture's motion, velocity, pressure, averages. */
     static final int MATTER = 0, SECOND = 1, THIRD = 2, GIVE = 3, CARRY = 4, VELOCITY = 5, PRESSURE = 6, AVERAGE = 7;
     /** Not a pass of the solver, but it comes in the step's frames too: the light of a solution in the frame it is first shown, the new bricks and the sources in the first. */
-    static final int LIGHT = 8, SOURCES = 9, KINDS = 10;
+    static final int LIGHT = 8, SOURCES = 9;
+    /** The grains by the eye, only while a throwing front is near ({@link Grains}): nothing waits for its first sample. */
+    static final int GRAINS = 10, KINDS = 11;
     /** How they compare before the card has answered for each (est.). */
-    private static final double[] GUESS = {.14, .11, .11, .1, .16, .15, .17, .06, .2, .05};
+    private static final double[] GUESS = {.14, .11, .11, .1, .16, .15, .17, .06, .2, .05, .03};
     /** A sample moves the value by this share of it, up or down: so it finds the middle one, and another program's turn on the card, however long, counts as one sample. The first ones move it
      * more: a program compiled meanwhile may be a hundred times the usual. */
     static final double PACE = .05;
@@ -22,19 +24,19 @@ final class Costs {
     private final double[] ms = new double[KINDS];
     private final int[] queries = new int[2 * RING], kinds = new int[RING];
     private int next, oldest, open = -1;
-    private final int[] samples = new int[KINDS]; private int missing = KINDS;
+    private final int[] samples = new int[KINDS]; private int missing = KINDS - 1;
 
     /** Makes the stamps; needs the graphics context. */
     void open() { GL15C.glGenQueries(queries); }
 
     /** Share of a work, in units that all of {@link #KINDS} have in common. */
-    double of(int kind) { return missing > 0 ? GUESS[kind] : ms[kind]; }
+    double of(int kind) { return missing > 0 || samples[kind] == 0 ? GUESS[kind] : ms[kind]; }
 
     /** A work took {@code sample} ms. */
     void sample(int kind, double sample) {
         sample = Math.max(sample, 1e-4);
         int n = samples[kind]++; double pace = Math.max(PACE, 1. / (n + 1));
-        if (n == 0) { ms[kind] = sample; missing--; } else ms[kind] *= sample > ms[kind] ? 1 + pace : 1 - pace;
+        if (n == 0) { ms[kind] = sample; if (kind != GRAINS) missing--; } else ms[kind] *= sample > ms[kind] ? 1 + pace : 1 - pace;
     }
 
     private double worked;
