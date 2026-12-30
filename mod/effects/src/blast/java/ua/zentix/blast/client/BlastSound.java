@@ -145,7 +145,7 @@ public final class BlastSound {
         if (loudest != null) Ear.late(blast, () -> Double.isNaN(start.zero()) ? Double.NaN : start.lateSeconds());
         boolean pulse = false;
         if (l.pulse() >= Ear.AUDIBLE) {
-            short[] track = BlastPulse.render(pa, BlastMix.phase(c, d), 1);
+            short[] track = BlastPulse.render(pa, BlastMix.phase(c, d));
             float[] x = new float[track.length];
             for (int i = 0; i < x.length; i++) x[i] = track[i] / 32768f;
             pulse = OwnSources.play(owner, start, 0, Math.atan2(pos.z - ear.z, pos.x - ear.x), l.pulse(), track, BlastPulse.RATE, true, true, blast::lifted);

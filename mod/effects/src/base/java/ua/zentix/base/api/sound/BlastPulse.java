@@ -12,8 +12,7 @@ package ua.zentix.base.api.sound;
  * itself sustains the steepness, and rise time increases as the jump weakens, on average inversely with the jump
  * (Pierce 1989). The value comes from sonic-boom measurements: 30–200 Pa rise over 1–5 ms (with turbulence;
  * relaxation theory gives 2–3 times less, Gionfriddo 1991), or ~0.17 Pa·s: 0.01 psi — 2.5 ms (dull thud),
- * 0.1 psi — 0.25 ms (sharp crack). What the hill and shadow zone absorbed — the 2 kHz high fraction
- * ({@link Outdoor#highs}) — is a one-pole low-pass with the same fraction at 2 kHz.
+ * 0.1 psi — 0.25 ms (sharp crack).
  * Hearing cannot hear below 20 Hz: a second-long positive phase is infrasound, felt as a push rather than heard;
  * a second-order Butterworth filter removes it so the track does not spend headroom on the inaudible. For a huge
  * wave, only one front is heard — a click lasting tens of milliseconds (50 ms after the peak, less than 2 % remains
@@ -53,9 +52,8 @@ public final class BlastPulse {
      *
      * @param pa    pressure jump at the ear, Pa
      * @param tPlus positive phase, s
-     * @param highs fraction of 2 kHz highs that arrived ({@link Outdoor#highs}; 1 — path is open)
      */
-    public static short[] render(double pa, double tPlus, double highs) {
+    public static short[] render(double pa, double tPlus) {
         double rise = riseSeconds(pa);
         // Taylor front ½(1 + th(t/θ)): 10 to 90 % is 2·arth(0.8)·θ
         double theta = Math.max(0.5 / RATE, rise / (2 * 1.0986));
@@ -67,10 +65,6 @@ public final class BlastPulse {
             // past ±22 the tangent is ±1 to the last bit: that is nearly the whole track
             x[i] = u < -22 ? 0 : u > 22 ? friedlander(t, tPlus) : 0.5 * (1 + Math.tanh(u)) * friedlander(t, tPlus);
         }
-        if (highs < 1) {
-            double h = Math.max(1e-3, highs);
-            lowpass(x, HIGHS_HZ * h / Math.sqrt(1 - h * h));
-        }
         highpass(x, HEARING_HZ);
         // last quarter fades to silence: track ends without a click
         int fade = n / 4;
@@ -81,15 +75,6 @@ public final class BlastPulse {
         if (peak <= 0) return pcm;
         for (int i = 0; i < n; i++) pcm[i] = (short) Math.round(x[i] / peak * PEAK * Short.MAX_VALUE);
         return pcm;
-    }
-
-    /** One-pole low-pass: −3 dB at frequency {@code fc}. */
-    static void lowpass(double[] x, double fc) {
-        double a = 1 - Math.exp(-2 * Math.PI * fc / RATE), y = 0;
-        for (int i = 0; i < x.length; i++) {
-            y += a * (x[i] - y);
-            x[i] = y;
-        }
     }
 
     /** Second-order high-pass Butterworth (bilinear transform). */

@@ -29,7 +29,7 @@ class BlastPulseTest {
 
     @Test
     void oneFrontNoTailShock() {
-        short[] pcm = BlastPulse.render(0.05 * PSI, 1.2, 1);
+        short[] pcm = BlastPulse.render(0.05 * PSI, 1.2);
         int peakAt = argmax(pcm);
         assertEquals(Math.round(BlastPulse.PEAK * Short.MAX_VALUE), Math.abs(pcm[peakAt]), 1);
         assertTrue(pcm[peakAt] > 0, "compression, not rarefaction");
@@ -44,15 +44,9 @@ class BlastPulseTest {
     @Test
     void rendersTheModelRiseTime() {
         for (double psi : new double[]{0.02, 0.05}) {
-            double rise = rise(BlastPulse.render(psi * PSI, 1.2, 1));
+            double rise = rise(BlastPulse.render(psi * PSI, 1.2));
             assertEquals(BlastPulse.riseSeconds(psi * PSI), rise, 0.2 * rise + 2.0 / BlastPulse.RATE, () -> psi + " psi");
         }
-    }
-
-    @Test
-    void hillTakesTheHighsSoTheFrontIsDuller() {
-        double open = rise(BlastPulse.render(0.2 * PSI, 1.2, 1)), hill = rise(BlastPulse.render(0.2 * PSI, 1.2, 0.05));
-        assertTrue(hill > 5 * open, () -> open + " → " + hill);
     }
 
     /** From 10 to 90 % of the peak before it, p. */
@@ -90,7 +84,7 @@ class BlastPulseTest {
             assertEquals(c[3], 1000 * t, 0.01 * c[3], c[0] + " kg in " + c[1] + " m: phase");
             double ratio = pa * t / Math.E / c[4];
             assertTrue(ratio > 0.6 && ratio < 0.75, c[0] + " kg in " + c[1] + " m: Friedlander impulse / KG " + ratio);
-            short[] pcm = BlastPulse.render(pa, t, 1);
+            short[] pcm = BlastPulse.render(pa, t);
             int peakAt = 0;
             for (int i = 0; i < pcm.length; i++) if (pcm[i] > pcm[peakAt]) peakAt = i;
             int cross = peakAt;

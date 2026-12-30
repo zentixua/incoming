@@ -86,7 +86,7 @@ public final class StrikeWarm {
                 double pa = BlastMix.pressure(c, d), phase = BlastMix.phase(c, d);
                 sum += BlastMix.at(c, d).near() + BlastMix.loudness(pa) + ShockAtBody.chemical(s.chargeKg(), s.surface(), d).hashCode() % 2;
                 for (int k = 1; k < 20; k++) sum += BlastLitter.kick(20 * k, phase, 2);
-                short[] track = BlastPulse.render(pa, phase, 1);
+                short[] track = BlastPulse.render(pa, phase);
                 float[] x = new float[track.length];
                 for (int k = 0; k < x.length; k++) x[k] = track[k] / 32768f;
                 sum += Envelope.both(x, BlastPulse.RATE)[1].length;
