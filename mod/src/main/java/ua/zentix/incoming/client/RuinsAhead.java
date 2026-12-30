@@ -1024,15 +1024,11 @@ public final class RuinsAhead {
     static boolean stands(LevelChunkSection[] live, LevelChunkSection[] ruin, @Nullable BitSet @Nullable [] gone) {
         if (gone == null) return false;
         int still = 0, all = 0;
-        for (BitSet g : gone) if (g != null) all += g.cardinality();
-        int left = all;
         for (int i = 0; i < gone.length; i++) {
             if (gone[i] == null) continue;
             LevelChunkSection now = live[i], then = ruin[i];
             for (int c = gone[i].nextSetBit(0); c >= 0; c = gone[i].nextSetBit(c + 1)) {
-                // hundreds of chunks with some thousands of such cells come within a second: no further than the answer
-                if (still * 2 > all || (still + left) * 2 <= all) return still * 2 > all;
-                left--;
+                all++;
                 BlockState b = now.getBlockState(c & 15, c >> 8, c >> 4 & 15);
                 if (!b.isAir() && b != then.getBlockState(c & 15, c >> 8, c >> 4 & 15)) still++;
             }

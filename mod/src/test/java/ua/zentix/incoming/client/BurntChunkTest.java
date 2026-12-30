@@ -73,7 +73,7 @@ class BurntChunkTest {
     }
 
     private static S2C.FlashBurnt packet(int... cells) {
-        return new S2C.FlashBurnt(0, cells, List.of(dirt, air, lamp, Blocks.DEAD_BUSH.defaultBlockState()), new byte[0], new int[0], FlashMarks.EMPTY);
+        return new S2C.FlashBurnt(0, cells, List.of(dirt, air, lamp), new byte[0], new int[0], FlashMarks.EMPTY);
     }
 
     private static BurntChunk made(LevelChunkSection[] of, S2C.FlashBurnt p) {
@@ -89,7 +89,7 @@ class BurntChunkTest {
         S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0), cell(0, 3, 5, 7, 1), cell(0, 0, 4, 0, 0), cell(1, 8, 4, 8, 0));
         BurntChunk made = made(live, p);
         assertSame(turf, live[0].getBlockState(3, 4, 7), "the client's own is not touched before its time");
-        BurntChunk.Put put = made.put(live, p, null);
+        BurntChunk.Put put = made.put(live, p.cells());
         assertEquals(0, put.since());
         assertEquals(0, put.left().length);
         assertEquals(4, made.straight());
@@ -116,7 +116,7 @@ class BurntChunkTest {
         live[0].setBlockState(5, 9, 5, plank);
         // the packet had nothing to do there as it was copied
         live[2].setBlockState(1, 1, 1, plank);
-        BurntChunk.Put put = made.put(live, p, null);
+        BurntChunk.Put put = made.put(live, p.cells());
         assertEquals(3, put.since());
         // the packet's word is the later one, and is still to be written there
         assertEquals(List.of(p.cells()[0], p.cells()[2]), java.util.Arrays.stream(put.left()).boxed().toList());
@@ -131,7 +131,7 @@ class BurntChunkTest {
         S2C.FlashBurnt p = packet(cell(0, 3, 5, 7, 2));
         BurntChunk made = made(live, p);
         assertEquals(0, made.straight());
-        assertEquals(1, made.put(live, p, null).left().length);
+        assertEquals(1, made.put(live, p.cells()).left().length);
         assertSame(grass, live[0].getBlockState(3, 5, 7));
     }
 
@@ -141,49 +141,9 @@ class BurntChunkTest {
         S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0));
         BurntChunk made = made(live, p);
         live[0] = new LevelChunkSection(live[0].getStates(), land(singed));
-        made.put(live, p, null);
-        assertEquals(BurntChunk.Colour.ANEW, made.colour(live));
+        BurntChunk.Put put = made.put(live, p.cells());
+        assertEquals(true, put.recolour());
         assertSame(singed, live[0].getNoiseBiome(0, 0, 0));
         assertSame(dirt, live[0].getBlockState(3, 4, 7));
-    }
-
-    /** Half the houses of a town have fallen when word of the flash comes: their chunks are made beside the render thread like the others, and what pieces took stays gone. */
-    @Tag("regression")
-    @Test
-    void whatPiecesTookDoesNotComeBackBurnt() {
-        LevelChunkSection[] live = lawn();
-        live[0].setBlockState(3, 5, 7, air);
-        S2C.FlashBurnt p = packet(cell(0, 3, 5, 7, 3), cell(0, 9, 4, 9, 0), cell(1, 2, 5, 2, 3));
-        live[1].setBlockState(2, 5, 2, air);
-        BurntChunk made = made(live, p);
-        BurntChunk.Put put = made.put(live, p, (i, cell, now) -> i == 1 || cell == (5 << 8 | 7 << 4 | 3) ? air : now);
-        assertSame(air, live[0].getBlockState(3, 5, 7));
-        assertSame(dirt, live[0].getBlockState(9, 4, 9));
-        assertSame(air, live[1].getBlockState(2, 5, 2));
-        assertEquals(SectionMarks.around(4 << 8 | 9 << 4 | 9), put.masks()[0]);
-        assertEquals(0, put.masks()[1], "nothing changed there: nothing is drawn anew");
-        assertEquals(0, put.left().length);
-    }
-
-    @Test
-    void theGroundGetsTheColoursMadeForIt() {
-        LevelChunkSection[] live = lawn();
-        S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0));
-        @SuppressWarnings("unchecked")
-        Holder<Biome>[][] next = (Holder<Biome>[][]) new Holder<?>[3][];
-        next[2] = singedCells();
-        PalettedContainerRO<Holder<Biome>>[] from = RuinsAhead.biomes(3);
-        for (int i = 0; i < 3; i++) from[i] = live[i].getBiomes();
-        BurntChunk made = BurntChunk.of(null, EmptyBlockGetter.INSTANCE, 0, 0, 0, live, from, p, new ua.zentix.incoming.nuclear.world.ScorchedBiomes.Colours(next, 64));
-        assertEquals(BurntChunk.Colour.DONE, made.colour(live), "whichever way its blocks go");
-        assertSame(singed, live[2].getNoiseBiome(1, 2, 3));
-        assertSame(plains, live[1].getNoiseBiome(1, 2, 3));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Holder<Biome>[] singedCells() {
-        Holder<Biome>[] out = (Holder<Biome>[]) new Holder<?>[64];
-        java.util.Arrays.fill(out, singed);
-        return out;
     }
 }
