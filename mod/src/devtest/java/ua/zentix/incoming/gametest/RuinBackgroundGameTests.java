@@ -375,7 +375,7 @@ public final class RuinBackgroundGameTests {
                 java.util.Optional.empty(), false));
         h.onEachTick(() -> {
             boolean detonated = events.detonations().stream().anyMatch(x -> x.burst().distanceTo(target) < 20);
-            boolean midZone = detonated && (w.prepTiles() > 0 || w.plannedChunks() > 0 || w.queuedChunks() > 0);
+            boolean midZone = detonated && (w.prep().heldTiles() > 0 || w.prep().plannedChunks() > 0 || w.scars().size() > 0);
             if (!midZone) {
                 if (level.getGameTime() > now + 850) {
                     throw new net.minecraft.gametest.framework.GameTestAssertException("the zone behind the wave never started: detonation " + detonated);
@@ -387,11 +387,11 @@ public final class RuinBackgroundGameTests {
             boolean stopped = NuclearWorld.onServerStopping(level.getServer());
             List<String> held = ruinTickets(level);
             long threads = ruinThreadsLeft();
-            String left = "squares " + w.prepTiles() + ", in preparation " + w.plannedChunks() + ", in line " + w.queuedChunks()
+            String left = "squares " + w.prep().heldTiles() + ", in preparation " + w.prep().plannedChunks() + ", in line " + w.scars().size()
                     + ", ticket ruins " + held + ", streams of ruins " + threads;
             h.assertTrue(stopped, "background threads did not stop within the time limit; " + left);
             h.assertTrue(ua.zentix.incoming.nuclear.world.RuinWorkers.stopped() && threads == 0, "streams of ruins remained; " + left);
-            h.assertTrue(w.prepTiles() == 0 && w.plannedChunks() == 0 && w.queuedChunks() == 0 && held.isEmpty(), "after stopping there is still work left: " + left);
+            h.assertTrue(w.prep().heldTiles() == 0 && w.prep().plannedChunks() == 0 && w.scars().size() == 0 && held.isEmpty(), "after stopping there is still work left: " + left);
             h.succeed();
         });
     }
@@ -1850,7 +1850,7 @@ public final class RuinBackgroundGameTests {
                         since[0] = now;
                     }
                     for (ChunkPos c : far) if (w.scars().pendingPlan(det[0].id(), c.toLong())) planned.add(c.toLong());
-                    if (w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                    if (w.prep().plannedChunks() > 0 || w.prep().heldTiles() > 0) {
                         // titles from the disk, loading chunks and plans - according to the wall clock: zone by wave - at the pace of the game
                         //  (server GameTest on CI ticks without pauses, ~2000 tick/s, and the deadline ends before reading from the disk)
                         gamePace(tickAt);
@@ -1860,7 +1860,7 @@ public final class RuinBackgroundGameTests {
                                 left.append(' ').append(c).append(w.scars().pendingPlan(det[0].id(), c.toLong()) ? " the plan is waiting" : "")
                                         .append(chunks.getChunkNow(c.x, c.z) != null ? " in memory" : "").append(w.scars().ruined(det[0].id(), c.toLong()) ? " ruins" : "");
                             }
-                            h.fail("preparation did not end for 2400 tick after the explosion: plans " + w.plannedChunks() + ", squares " + w.prepTiles() + ";" + left);
+                            h.fail("preparation did not end for 2400 tick after the explosion: plans " + w.prep().plannedChunks() + ", squares " + w.prep().heldTiles() + ";" + left);
                         }
                         return;
                     }
@@ -1989,8 +1989,8 @@ public final class RuinBackgroundGameTests {
                         gamePace(tickAt);
                         return;
                     }
-                    h.assertTrue(w.plannedChunks() > 0, "the ruins are ready in advance, but there are no plans");
-                    w.stopPrepForHeap();
+                    h.assertTrue(w.prep().plannedChunks() > 0, "the ruins are ready in advance, but there are no plans");
+                    w.prep().stopAllForHeap();
                     for (ChunkPos c : strip) level.getChunk(c.x, c.z);
                     stage[0] = 3;
                 }
@@ -2014,7 +2014,7 @@ public final class RuinBackgroundGameTests {
                     }
                     for (ChunkPos c : never) h.assertTrue(chunks.getChunkNow(c.x, c.z) == null, "zone loaded chunk " + c + " without a plan after stopping on a heap");
                     for (ChunkPos c : far) if (w.scars().pendingPlan(det[0].id(), c.toLong())) planned.add(c.toLong());
-                    if (w.plannedChunks() > 0 || w.prepTiles() > 0) {
+                    if (w.prep().plannedChunks() > 0 || w.prep().heldTiles() > 0) {
                         gamePace(tickAt);
                         if (now - since[0] > 2400) {
                             StringBuilder left = new StringBuilder();
@@ -2022,7 +2022,7 @@ public final class RuinBackgroundGameTests {
                                 left.append(' ').append(c).append(w.scars().pendingPlan(det[0].id(), c.toLong()) ? " the plan is waiting" : "")
                                         .append(chunks.getChunkNow(c.x, c.z) != null ? " in memory" : "").append(w.scars().ruined(det[0].id(), c.toLong()) ? " ruins" : "");
                             }
-                            h.fail("after stopping on the heap, ready plans did not wait for the zone beyond 2400 tick: plans " + w.plannedChunks() + ", squares " + w.prepTiles() + ";" + left);
+                            h.fail("after stopping on the heap, ready plans did not wait for the zone beyond 2400 tick: plans " + w.prep().plannedChunks() + ", squares " + w.prep().heldTiles() + ";" + left);
                         }
                         return;
                     }

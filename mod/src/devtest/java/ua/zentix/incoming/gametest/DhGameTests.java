@@ -784,7 +784,7 @@ public final class DhGameTests {
                 }
                 case 1 -> {
                     det[0] = events.detonations().stream().filter(x -> x.burst().distanceTo(target) < 20).findFirst().orElse(null);
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (det[0] != null) {
                         h.assertTrue(IncomingConfig.SERVER.nukeEffectsScale.get() == 0.25, "the settings changed under the test (the file reread after an earlier one): effects scale "
                                 + IncomingConfig.SERVER.nukeEffectsScale.get());
@@ -796,7 +796,7 @@ public final class DhGameTests {
                     // This tests publication timing, not disk throughput. Arm the fixture only after its
                     // asynchronous prerequisite completes; the ensuing front advances strictly by game ticks.
                     if (prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0 && since[0] >= 0) {
-                        h.assertTrue(w.useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
+                        h.assertTrue(w.prep().useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
                         var scheduled = events.scheduled().stream().filter(x -> x.id() == strike[0]).findFirst().orElseThrow();
                         events.unschedule(scheduled);
                         events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false,
@@ -805,7 +805,7 @@ public final class DhGameTests {
                     }
                 }
                 case 2 -> {
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (s != null) stats[0] = s;
                     if (now < det[0].gameTime() + 200) return;
                     check(h, det[0], copies, stats[0], exhaustedBudget);
