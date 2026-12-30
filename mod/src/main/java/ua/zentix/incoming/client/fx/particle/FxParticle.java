@@ -22,8 +22,8 @@ import ua.zentix.incoming.client.fx.layer.FxQuads;
 import java.util.List;
 
 /**
- * One particle of a {@link Fx.Spec}: growth slows, air drag brakes it, it rises or settles, the wind carries it, it turns; colour and opacity change over its life. A spark is a
- * luminous streak along its velocity, some with a trail of smoke; the shock ring lies on the ground.
+ * One particle of a {@link Fx.Spec}: growth slows, air drag brakes it, it rises or settles, the wind carries it, it turns; colour and
+ * opacity change over its life. A spark is a luminous streak along its velocity, some with a trail of smoke; the shock ring lies on the ground.
  * <p>
  * The object lives in the pool ({@link FxPool}) and is born again with another spec. It moves and collides like a vanilla particle
  * ({@code Particle.move}: 0.2-block bounds, stops on vertical collision).

@@ -15,8 +15,8 @@ import java.util.function.Supplier;
 
 /**
  * Effects particles: {@code Fx.spark().vel(…).size(0.1f, 0.05f).life(30).color(…).spawn(level, x, y, z)}.
- * Configuration — {@link Spec} (spawn repeatedly and modify between launches: each particle takes a snapshot); particle
- * spawns in a custom pool ({@link FxPool}), without packets or vanilla's 32-block distance limit.
+ * Configuration — {@link Spec}, a fresh one for each particle, which keeps it. The particle spawns in a custom pool ({@link FxPool}), without packets or
+ * vanilla's 32-block distance limit.
  */
 public final class Fx {
     private Fx() {}
