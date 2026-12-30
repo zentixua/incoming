@@ -132,10 +132,6 @@ public final class FireWatch {
         }
     }
 
-    public static int total() {
-        return total;
-    }
-
     public static void reset() {
         clear();
         wait = 0;

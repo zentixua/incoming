@@ -60,25 +60,38 @@ public final class LayerTimes {
     static final long READ_NS = 5_000_000_000L;
 
     private static boolean always;
-    private static boolean on;
-    /** Last line read and drain frame times (0 — never). */
-    private static long lastRead, lastDrain;
-    /** Timestamps: 0 — unchecked, 1 — supported, −1 — unsupported. */
-    private static int timer;
-    private static int[][] MARK = new int[RING][MARKS];
-    private static boolean[] ISSUED = new boolean[RING], DRAINED = new boolean[RING];
-    /** Drain frame's part timestamp slot in {@link PartClock} (−1 — no parts). */
-    private static int[] PART_SLOT = new int[RING];
-    private static int ring, slot = -1;
-    private static double[] SUM = new double[PASSES], MEAN = new double[PASSES], EXACT = new double[PASSES];
-    private static int frames, lastFrames;
-    /** Last read drain frame: time; reason for missing parts (null — parts present). */
-    private static long exactAt;
-    private static String partsMissing = "no drained frame yet";
 
-    private static PartClock CLOCK = new PartClock();
-    /** Drain frame copy: texture, framebuffer and size. */
-    private static int copy = -1, copyFbo = -1, copyW, copyH;
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        boolean on;
+        /** Last line read and drain frame times (0 — never). */
+        long lastRead, lastDrain;
+        /** Timestamps: 0 — unchecked, 1 — supported, −1 — unsupported. */
+        int timer;
+        int[][] MARK = new int[RING][MARKS];
+        boolean[] ISSUED = new boolean[RING], DRAINED = new boolean[RING];
+        /** Drain frame's part timestamp slot in {@link PartClock} (−1 — no parts). */
+        int[] PART_SLOT = new int[RING];
+        int ring, slot = -1;
+        double[] SUM = new double[PASSES], MEAN = new double[PASSES], EXACT = new double[PASSES];
+        int frames, lastFrames;
+        /** Last read drain frame: time; reason for missing parts (null — parts present). */
+        long exactAt;
+        String partsMissing = "no drained frame yet";
+
+        PartClock CLOCK = new PartClock();
+        /** Drain frame copy: texture, framebuffer and size. */
+        int copy = -1, copyFbo = -1, copyW, copyH;
+
+        void close() {
+            FxViews.textures(copy); FxViews.framebuffers(copyFbo);
+            for (int[] row : MARK) for (int q : row) if (q > 0) GL15.glDeleteQueries(q);
+            for (int[][] queries : new int[][][]{CLOCK.marks, CLOCK.samples, CLOCK.halfSamples})
+                for (int[] row : queries) for (int q : row) if (q > 0) GL15.glDeleteQueries(q);
+        }
+    }
+
+    private static State S = new State();
 
     private LayerTimes() {}
 
@@ -89,7 +102,7 @@ public final class LayerTimes {
 
     /** Whether the probe is active this frame (decided by {@link #begin}). */
     static boolean on() {
-        return on;
+        return S.on;
     }
 
     /**
@@ -97,27 +110,27 @@ public final class LayerTimes {
      * frame: draw quads by part too ({@link #parts}).
      */
     static boolean begin() {
-        slot = -1;
+        S.slot = -1;
         long now = System.nanoTime();
         boolean f3 = Minecraft.getInstance().getDebugOverlay().showDebugScreen();
-        on = always || lastRead != 0 && now - lastRead < READ_NS || f3;
-        if (!on) {
+        S.on = always || S.lastRead != 0 && now - S.lastRead < READ_NS || f3;
+        if (!S.on) {
             free();
             return false;
         }
         if (!timer()) return false;
         poll(now);
-        if (ISSUED[ring]) return false;
-        slot = ring;
-        boolean drain = drains(DRAIN_ASKED, lastDrain, now) && CLOCK.free();
-        DRAINED[slot] = drain;
-        PART_SLOT[slot] = -1;
+        if (S.ISSUED[S.ring]) return false;
+        S.slot = S.ring;
+        boolean drain = drains(DRAIN_ASKED, S.lastDrain, now) && S.CLOCK.free();
+        S.DRAINED[S.slot] = drain;
+        S.PART_SLOT[S.slot] = -1;
         if (drain) {
-            lastDrain = now;
+            S.lastDrain = now;
             // drain the frame world before the first timestamp: its tail is excluded from model atlas time
             GL11.glFinish();
         }
-        GL33.glQueryCounter(MARK[slot][0], GL33.GL_TIMESTAMP);
+        GL33.glQueryCounter(S.MARK[S.slot][0], GL33.GL_TIMESTAMP);
         return drain;
     }
 
@@ -133,17 +146,17 @@ public final class LayerTimes {
     /** End pass p (on a drain frame — after all its work finishes). */
     static void mark(Pass p) {
         FrameChain.mark(p == Pass.NUKE ? "composite" : p.label);
-        if (slot < 0) return;
-        if (DRAINED[slot]) GL11.glFinish();
-        GL33.glQueryCounter(MARK[slot][p.ordinal() + 1], GL33.GL_TIMESTAMP);
+        if (S.slot < 0) return;
+        if (S.DRAINED[S.slot]) GL11.glFinish();
+        GL33.glQueryCounter(S.MARK[S.slot][p.ordinal() + 1], GL33.GL_TIMESTAMP);
     }
 
     /** Layer frame ended: timestamps pending. */
     static void end() {
-        if (slot < 0) return;
-        ISSUED[slot] = true;
-        ring = (slot + 1) % RING;
-        slot = -1;
+        if (S.slot < 0) return;
+        S.ISSUED[S.slot] = true;
+        S.ring = (S.slot + 1) % RING;
+        S.slot = -1;
     }
 
     /**
@@ -151,25 +164,25 @@ public final class LayerTimes {
      * scissored or multi-target framebuffer cannot be restored by copying — no parts then.
      */
     static void parts(FxQuads quads, net.minecraft.client.renderer.ShaderInstance s) {
-        if (slot < 0 || !DRAINED[slot]) return;
+        if (S.slot < 0 || !S.DRAINED[S.slot]) return;
         int x = GlStateManager.Viewport.x(), y = GlStateManager.Viewport.y(), w = GlStateManager.Viewport.width(), h = GlStateManager.Viewport.height();
         String why = w <= 0 || h <= 0 ? "empty viewport" : GL11.glGetInteger(GL13.GL_SAMPLES) > 0 ? "multisampled frame"
                 : GL11.glIsEnabled(GL11.GL_SCISSOR_TEST) ? "scissor on" : GL11.glGetInteger(GL20.GL_DRAW_BUFFER1) != GL11.GL_NONE ? "several targets"
                 : !copy(w, h) ? "no frame copy" : null;
         if (why != null) {
-            partsMissing = why;
+            S.partsMissing = why;
             return;
         }
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING), read = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, draw);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.copyFbo);
         GL30.glBlitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
-        CLOCK.pixels = (double) w * h;
-        quads.drawParts(s, CLOCK);
-        PART_SLOT[slot] = CLOCK.issue();
-        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, copyFbo);
+        S.CLOCK.pixels = (double) w * h;
+        quads.drawParts(s, S.CLOCK);
+        S.PART_SLOT[S.slot] = S.CLOCK.issue();
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, S.copyFbo);
         GL30.glBlitFramebuffer(0, 0, w, h, x, y, x + w, y + h, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
     }
@@ -177,22 +190,22 @@ public final class LayerTimes {
     /** Once per second: pass averages. */
     static void second() {
         for (int i = 0; i < PASSES; i++) {
-            MEAN[i] = frames > 0 ? SUM[i] / frames : 0;
-            SUM[i] = 0;
+            S.MEAN[i] = S.frames > 0 ? S.SUM[i] / S.frames : 0;
+            S.SUM[i] = 0;
         }
-        lastFrames = frames;
-        frames = 0;
+        S.lastFrames = S.frames;
+        S.frames = 0;
     }
 
     /** World exit or dimension change. */
     static void reset() {
-        Arrays.fill(SUM, 0);
-        Arrays.fill(MEAN, 0);
-        Arrays.fill(EXACT, 0);
-        frames = lastFrames = 0;
-        exactAt = 0;
-        partsMissing = "no drained frame yet";
-        CLOCK.forget();
+        Arrays.fill(S.SUM, 0);
+        Arrays.fill(S.MEAN, 0);
+        Arrays.fill(S.EXACT, 0);
+        S.frames = S.lastFrames = 0;
+        S.exactAt = 0;
+        S.partsMissing = "no drained frame yet";
+        S.CLOCK.forget();
     }
 
     /**
@@ -201,18 +214,18 @@ public final class LayerTimes {
      * testing, in frame screens), quads and spans in sorted order.
      */
     static String describe() {
-        lastRead = System.nanoTime();
-        if (timer < 0) return "GPU by pass: no timer queries";
-        if (lastFrames == 0 && exactAt == 0) return "GPU by pass: no frames yet (the probe runs while this line or F3 is read)";
+        S.lastRead = System.nanoTime();
+        if (S.timer < 0) return "GPU by pass: no timer queries";
+        if (S.lastFrames == 0 && S.exactAt == 0) return "GPU by pass: no frames yet (the probe runs while this line or F3 is read)";
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "GPU by pass (ms, mean of %d frames; a pass's tail may spill into the next):",
-                lastFrames));
-        passes(b, MEAN);
-        if (exactAt == 0) return b.append("; drained frame: none (-Dincoming.fx.drain=true)").toString();
+                S.lastFrames));
+        passes(b, S.MEAN);
+        if (S.exactAt == 0) return b.append("; drained frame: none (-Dincoming.fx.drain=true)").toString();
         b.append(String.format(Locale.ROOT, "; drained frame (glFinish at every mark, one in %d s, %.1f s ago):", DRAIN_EVERY_NS / 1_000_000_000L,
-                (System.nanoTime() - exactAt) / 1e9));
-        passes(b, EXACT);
-        b.append(String.format(Locale.ROOT, ", probe itself %.2f; ", EXACT[Pass.PROBE.ordinal()]));
-        b.append(partsMissing == null ? CLOCK.describe(EXACT[Pass.QUADS.ordinal()]) : "quads by part: none (" + partsMissing + ")");
+                (System.nanoTime() - S.exactAt) / 1e9));
+        passes(b, S.EXACT);
+        b.append(String.format(Locale.ROOT, ", probe itself %.2f; ", S.EXACT[Pass.PROBE.ordinal()]));
+        b.append(S.partsMissing == null ? S.CLOCK.describe(S.EXACT[Pass.QUADS.ordinal()]) : "quads by part: none (" + S.partsMissing + ")");
         return b.toString();
     }
 
@@ -229,20 +242,20 @@ public final class LayerTimes {
 
     /** F3 lines (right side): passes (one-second average) and quad parts (drain frame). */
     static void debugLines(List<String> out) {
-        if (!on || lastFrames == 0) return;
+        if (!S.on || S.lastFrames == 0) return;
         out.add("");
         double sum = 0;
-        for (double v : MEAN) sum += v;
-        out.add(String.format(Locale.ROOT, "Incoming FX GPU %.2f ms (%d frames)", sum, lastFrames));
+        for (double v : S.MEAN) sum += v;
+        out.add(String.format(Locale.ROOT, "Incoming FX GPU %.2f ms (%d frames)", sum, S.lastFrames));
         StringBuilder b = new StringBuilder();
         for (Pass p : Pass.values()) {
-            double v = MEAN[p.ordinal()];
+            double v = S.MEAN[p.ordinal()];
             if (p == Pass.PROBE || v < 0.005 && p != Pass.QUADS) continue;
             wrap(out, b);
             b.append(String.format(Locale.ROOT, "%s %.2f ", p.label, v));
         }
         if (!b.isEmpty()) out.add(b.toString().trim());
-        if (exactAt != 0 && partsMissing == null) CLOCK.debugLines(out, EXACT[Pass.QUADS.ordinal()]);
+        if (S.exactAt != 0 && S.partsMissing == null) S.CLOCK.debugLines(out, S.EXACT[Pass.QUADS.ordinal()]);
     }
 
     /** F3 line at most ~45 characters: long text goes to output, then continues from the start. */
@@ -254,16 +267,16 @@ public final class LayerTimes {
 
     /** OpenGL timestamps supported (GL 3.3 or ARB_timer_query, nonempty counter); queries created on first check. */
     private static boolean timer() {
-        if (timer == 0) {
+        if (S.timer == 0) {
             GLCapabilities caps = GL.getCapabilities();
             boolean ok = (caps.OpenGL33 || caps.GL_ARB_timer_query) && GL15.glGetQueryi(GL33.GL_TIMESTAMP, GL15.GL_QUERY_COUNTER_BITS) > 0;
             if (ok) {
-                for (int[] marks : MARK) for (int i = 0; i < MARKS; i++) marks[i] = GL15.glGenQueries();
-                CLOCK.create();
+                for (int[] marks : S.MARK) for (int i = 0; i < MARKS; i++) marks[i] = GL15.glGenQueries();
+                S.CLOCK.create();
             }
-            timer = ok ? 1 : -1;
+            S.timer = ok ? 1 : -1;
         }
-        return timer > 0;
+        return S.timer > 0;
     }
 
     /**
@@ -272,47 +285,47 @@ public final class LayerTimes {
      */
     private static void poll(long now) {
         for (int k = 0; k < RING; k++) {
-            if (!ISSUED[k] || GL15.glGetQueryObjecti(MARK[k][MARKS - 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
-            long prev = GL33.glGetQueryObjecti64(MARK[k][0], GL15.GL_QUERY_RESULT);
+            if (!S.ISSUED[k] || GL15.glGetQueryObjecti(S.MARK[k][MARKS - 1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) continue;
+            long prev = GL33.glGetQueryObjecti64(S.MARK[k][0], GL15.GL_QUERY_RESULT);
             for (Pass p : Pass.values()) {
-                long t = GL33.glGetQueryObjecti64(MARK[k][p.ordinal() + 1], GL15.GL_QUERY_RESULT);
+                long t = GL33.glGetQueryObjecti64(S.MARK[k][p.ordinal() + 1], GL15.GL_QUERY_RESULT);
                 double ms = Math.max(0, t - prev) / 1e6;
                 prev = t;
-                if (DRAINED[k]) EXACT[p.ordinal()] = ms;
-                else SUM[(p == Pass.PROBE ? Pass.QUADS : p).ordinal()] += ms;
+                if (S.DRAINED[k]) S.EXACT[p.ordinal()] = ms;
+                else S.SUM[(p == Pass.PROBE ? Pass.QUADS : p).ordinal()] += ms;
             }
-            if (DRAINED[k]) {
-                exactAt = now;
-                if (PART_SLOT[k] >= 0) {
-                    CLOCK.read(PART_SLOT[k]);
-                    partsMissing = null;
+            if (S.DRAINED[k]) {
+                S.exactAt = now;
+                if (S.PART_SLOT[k] >= 0) {
+                    S.CLOCK.read(S.PART_SLOT[k]);
+                    S.partsMissing = null;
                 }
             } else {
-                frames++;
+                S.frames++;
             }
-            ISSUED[k] = false;
+            S.ISSUED[k] = false;
         }
     }
 
     /** Frame copy w×h (RGBA16F: preserves 8-bit, 10-bit and half-float frame values in both directions); false — creation failed. */
     private static boolean copy(int w, int h) {
-        if (copyFbo >= 0 && copyW == w && copyH == h) return true;
+        if (S.copyFbo >= 0 && S.copyW == w && S.copyH == h) return true;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        if (copy < 0) {
-            copy = GlStateManager._genTexture();
-            GlStateManager._bindTexture(copy);
+        if (S.copy < 0) {
+            S.copy = GlStateManager._genTexture();
+            GlStateManager._bindTexture(S.copy);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
             GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
         }
-        GlStateManager._bindTexture(copy);
+        GlStateManager._bindTexture(S.copy);
         GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, w, h, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
-        if (copyFbo < 0) copyFbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copyFbo);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, copy, 0);
+        if (S.copyFbo < 0) S.copyFbo = GlStateManager.glGenFramebuffers();
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.copyFbo);
+        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, S.copy, 0);
         boolean ok = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE;
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
-        copyW = w;
-        copyH = h;
+        S.copyW = w;
+        S.copyH = h;
         if (!ok) {
             Incoming.LOG.warn("Effects layer probe: frame copy {}×{} not created, no times by part", w, h);
             free();
@@ -322,10 +335,10 @@ public final class LayerTimes {
 
     /** Probe off: no frame copy (32 MB VRAM at 2560×1600). */
     private static void free() {
-        if (copyFbo >= 0) GlStateManager._glDeleteFramebuffers(copyFbo);
-        if (copy >= 0) GlStateManager._deleteTexture(copy);
-        copy = copyFbo = -1;
-        copyW = copyH = 0;
+        if (S.copyFbo >= 0) GlStateManager._glDeleteFramebuffers(S.copyFbo);
+        if (S.copy >= 0) GlStateManager._deleteTexture(S.copy);
+        S.copy = S.copyFbo = -1;
+        S.copyW = S.copyH = 0;
     }
 
     /**
@@ -459,103 +472,14 @@ public final class LayerTimes {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private boolean on;
-        private long lastRead;
-        private long lastDrain;
-        private int timer;
-        private int[][] MARK = new int[RING][MARKS];
-        private boolean[] ISSUED = new boolean[RING];
-        private boolean[] DRAINED = new boolean[RING];
-        private int[] PART_SLOT = new int[RING];
-        private int ring;
-        private int slot = -1;
-        private double[] SUM = new double[PASSES];
-        private double[] MEAN = new double[PASSES];
-        private double[] EXACT = new double[PASSES];
-        private int frames;
-        private int lastFrames;
-        private long exactAt;
-        private String partsMissing = "no drained frame yet";
-        private PartClock CLOCK = new PartClock();
-        private int copy = -1;
-        private int copyFbo = -1;
-        private int copyW;
-        private int copyH;
+        private State own = new State();
 
-        void close() {
-            FxViews.textures(copy); FxViews.framebuffers(copyFbo);
-            for (int[] row : MARK) for (int q : row) if (q > 0) GL15.glDeleteQueries(q);
-            for (int[][] queries : new int[][][]{CLOCK.marks, CLOCK.samples, CLOCK.halfSamples})
-                for (int[] row : queries) for (int q : row) if (q > 0) GL15.glDeleteQueries(q);
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            boolean oldon = LayerTimes.on;
-            LayerTimes.on = on;
-            on = oldon;
-            long oldlastRead = LayerTimes.lastRead;
-            LayerTimes.lastRead = lastRead;
-            lastRead = oldlastRead;
-            long oldlastDrain = LayerTimes.lastDrain;
-            LayerTimes.lastDrain = lastDrain;
-            lastDrain = oldlastDrain;
-            int oldtimer = LayerTimes.timer;
-            LayerTimes.timer = timer;
-            timer = oldtimer;
-            int[][] oldMARK = LayerTimes.MARK;
-            LayerTimes.MARK = MARK;
-            MARK = oldMARK;
-            boolean[] oldISSUED = LayerTimes.ISSUED;
-            LayerTimes.ISSUED = ISSUED;
-            ISSUED = oldISSUED;
-            boolean[] oldDRAINED = LayerTimes.DRAINED;
-            LayerTimes.DRAINED = DRAINED;
-            DRAINED = oldDRAINED;
-            int[] oldPART_SLOT = LayerTimes.PART_SLOT;
-            LayerTimes.PART_SLOT = PART_SLOT;
-            PART_SLOT = oldPART_SLOT;
-            int oldring = LayerTimes.ring;
-            LayerTimes.ring = ring;
-            ring = oldring;
-            int oldslot = LayerTimes.slot;
-            LayerTimes.slot = slot;
-            slot = oldslot;
-            double[] oldSUM = LayerTimes.SUM;
-            LayerTimes.SUM = SUM;
-            SUM = oldSUM;
-            double[] oldMEAN = LayerTimes.MEAN;
-            LayerTimes.MEAN = MEAN;
-            MEAN = oldMEAN;
-            double[] oldEXACT = LayerTimes.EXACT;
-            LayerTimes.EXACT = EXACT;
-            EXACT = oldEXACT;
-            int oldframes = LayerTimes.frames;
-            LayerTimes.frames = frames;
-            frames = oldframes;
-            int oldlastFrames = LayerTimes.lastFrames;
-            LayerTimes.lastFrames = lastFrames;
-            lastFrames = oldlastFrames;
-            long oldexactAt = LayerTimes.exactAt;
-            LayerTimes.exactAt = exactAt;
-            exactAt = oldexactAt;
-            String oldpartsMissing = LayerTimes.partsMissing;
-            LayerTimes.partsMissing = partsMissing;
-            partsMissing = oldpartsMissing;
-            PartClock oldCLOCK = LayerTimes.CLOCK;
-            LayerTimes.CLOCK = CLOCK;
-            CLOCK = oldCLOCK;
-            int oldcopy = LayerTimes.copy;
-            LayerTimes.copy = copy;
-            copy = oldcopy;
-            int oldcopyFbo = LayerTimes.copyFbo;
-            LayerTimes.copyFbo = copyFbo;
-            copyFbo = oldcopyFbo;
-            int oldcopyW = LayerTimes.copyW;
-            LayerTimes.copyW = copyW;
-            copyW = oldcopyW;
-            int oldcopyH = LayerTimes.copyH;
-            LayerTimes.copyH = copyH;
-            copyH = oldcopyH;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }
