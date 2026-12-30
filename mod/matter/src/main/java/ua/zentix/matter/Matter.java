@@ -1109,7 +1109,7 @@ public final class Matter {
         boolean crosses = crossed = over != NONE; double stretch = crosses ? stretch(over, across, now + STEP - start - engine.end()) : 1;
         // and not before the first step: that one would have to lay all the way the front has gone since, in many times the bricks, and the dust would come later still
         if (!past && !EXACT && !crosses && !unbegun && letGo(now - start - engine.end(), now - lastNow, pace, pass.cost().alone, events.stream().anyMatch(s -> !s.steady && early(s.age(now, now), false, 0)))) start = lets(start, now - engine.end(), taken);      // never back; as far as the picture went on without a new solution ({@link #show}), or it would jump back
-        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); pass.cost().asides = engine.asides(); pass.cost().spare = engine.spare(); engine.dear = (float) pass.cost().aside; engine.cells = (float) pass.cost().coarser; int most = past ? FAST : seen ? MOST : 2 * MOST; float step;
+        engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); pass.cost().asides = engine.asides(); pass.cost().spare = engine.spare(); pass.cost().scarce = engine.tight() > 1; engine.dear = (float) pass.cost().aside; engine.cells = (float) pass.cost().coarser; int most = past ? FAST : seen ? MOST : 2 * MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
         long began = System.nanoTime();
         if (past && open) shown = Math.min(1, was_ + (float) frame);
@@ -1127,6 +1127,7 @@ public final class Matter {
             boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
             if (step == STEP) for (Event s : events) if (s.sudden && indoors(s.age(t, now)) < step && inside(s, s.age(t, now), t)) step = STEP / 2;
+            if (step == STEP && !past && pass.cost().rare()) step = 2 * STEP;
             // two that a slow frame owes come as one: only the last is seen, and where the card makes the frames long two of them would make the next as long
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
