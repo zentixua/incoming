@@ -171,57 +171,67 @@ public final class ChunkShot {
         return s;
     }
 
-    /** {@link #land}, once asked for (any thread: all find the same). */
-    @Nullable
-    private Land land;
-
-    /** Blocks without a gap under a column's top, or fewer down to the bottom of the world, with which it stands on solid ground. */
+    /** Blocks without a gap, or fewer down to the bottom of the world, that are solid ground and no roof. */
     private static final int SOLID = 16;
 
-    /**
-     * What the chunk's lowest columns end in: their {@code top} ({@link Integer#MAX_VALUE} — empty chunk), how many they are, how many of them stand on solid
-     * ground ({@link #SOLID}), and the lowest solid ground {@code under} them all, where there is any; over the void it is the top.
-     */
-    record Land(int top, int columns, int solid, int under) {
-        /**
-         * Height of the ground these chunks share: their lowest top, if most of its columns stand on solid ground. If not, it is a roof or a platform and no
-         * land (a cave or a hall takes the ground from under the smaller part), and the ground is what lies under the air below it.
-         */
-        static int ground(Iterable<Land> around) {
-            int top = Integer.MAX_VALUE, columns = 0, solid = 0, under = Integer.MAX_VALUE;
-            for (Land l : around) {
-                if (l.top > top || l.columns == 0) continue;
-                if (l.top < top) {
-                    top = under = l.top;
-                    columns = solid = 0;
-                }
-                columns += l.columns;
-                solid += l.solid;
-                under = Math.min(under, l.under);
+    /** Lowest support top ({@link #support}), once asked for (any thread: all find the same); 0 — not yet, else one more than the height above {@link #minY}. */
+    private int low;
+
+    /** Lowest support top of the chunk, empty columns aside; {@link Integer#MAX_VALUE} — empty chunk. */
+    private int low() {
+        int known = low;
+        if (known == 0) {
+            int least = Integer.MAX_VALUE;
+            for (int c = 0; c < 256; c++) {
+                int s = support(c);
+                if (s >= minY) least = Math.min(least, s);
             }
-            return 2 * solid >= columns ? top : under;
+            low = known = least == Integer.MAX_VALUE ? least : least - minY + 1;
         }
+        return known == Integer.MAX_VALUE ? known : known + minY - 1;
     }
 
-    Land land() {
-        Land known = land;
-        if (known != null) return known;
-        int[] tops = new int[256];
-        int top = Integer.MAX_VALUE;
+    /** What is under a height: columns that are {@code solid} there ({@link #SOLID}), and the lowest solid ground {@code under} the air below the others; MAX — none. */
+    private record Land(int height, int solid, int under) {}
+
+    /** Answers of {@link #land} (any thread: all find the same). The chunks around ask for the heights of their own surroundings, a few in all. */
+    private volatile Land[] lands = {};
+
+    private Land land(int height) {
+        for (Land l : lands) if (l.height == height) return l;
+        int solid = 0, under = Integer.MAX_VALUE;
         for (int c = 0; c < 256; c++) {
-            tops[c] = support(c);
-            if (tops[c] >= minY) top = Math.min(top, tops[c]);
-        }
-        int columns = 0, solid = 0, under = top;
-        for (int c = 0; c < 256; c++) {
-            if (tops[c] != top) continue;
-            int y = top, run = 0;
+            int y = height, run = 0;
             for (; y >= minY && run < SOLID; y--) run = bears(c, y) ? run + 1 : 0;
-            columns++;
-            if (y + run == top) solid++;
+            if (y + run == height) solid++;
             else if (run > 0) under = Math.min(under, y + run);
         }
-        return land = new Land(top, columns, solid, under);
+        Land l = new Land(height, solid, under);
+        Land[] had = lands, more = java.util.Arrays.copyOf(had, had.length + 1);
+        more[had.length] = l;
+        lands = more;
+        return l;
+    }
+
+    /**
+     * Ground of a chunk among the eight around it ({@code around}, null — absent), {@link Integer#MAX_VALUE} for empty ones: the lowest top among them, if at that
+     * height at least half of all their columns are solid ground. If not, it is a roof or a platform and no land, and the ground is what lies under the air
+     * below it (over the void there is none, and the platform is the land). By the half: caves and halls take the ground from under a part of the land, and
+     * walls and stairs stand under a part of a roof. (not physical: under a cave wider than that the land is taken for a roof)
+     */
+    static int ground(ChunkShot... around) {
+        int top = Integer.MAX_VALUE;
+        for (ChunkShot c : around) if (c != null) top = Math.min(top, c.low());
+        if (top == Integer.MAX_VALUE) return top;
+        int columns = 0, solid = 0, under = Integer.MAX_VALUE;
+        for (ChunkShot c : around) {
+            if (c == null || c.low() == Integer.MAX_VALUE) continue;
+            Land l = c.land(top);
+            columns += 256;
+            solid += l.solid;
+            under = Math.min(under, l.under);
+        }
+        return 2 * solid >= columns || under == Integer.MAX_VALUE ? top : under;
     }
 
     static int type(Heightmap.Types t) {

@@ -401,7 +401,7 @@ public final class NuclearGameTests {
 
     /**
      * A house over the middle of a hall 29 blocks wide, eight blocks of land between them, where the wave breaks glass and no walls: the land over the hall is
-     * ground, and the house stands. Taken for a roof, it left the house without support, and one broken window felled it whole ({@code ChunkShot.Land}).
+     * ground, and the house stands. Taken for a roof, it left the house without support, and one broken window felled it whole ({@code ChunkShot.ground}).
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_house_over_hall", skyAccess = true, manualOnly = true)
     public static void houseOverAHallStands(GameTestHelper h) {

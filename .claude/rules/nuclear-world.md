@@ -88,8 +88,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
   cascade instead of `reroute` costs +40–50 %. A pier that falls (`alone`) takes along what hung on it alone (`scraps`,
   `fallenPierLeavesNoLintelsInTheAir`).
-- What counts as ground belongs to the chunk, never to the plan's window (`Collapse.surface`, `ChunkShot.Land`): two plans that disagree on it leave blocks in the air at
-  their border (`chunksAgreeOnTheGroundUnderAFloatingPad`). Thickness alone does not tell a platform from the ceiling of a hall (`houseOverAHallStands`).
+- What counts as ground belongs to the chunk, never to the plan's window (`Collapse.surface`, `ChunkShot.ground`): two plans that disagree on it leave blocks in the air at
+  their border (`chunksAgreeOnTheGroundUnderAFloatingPad`). Thickness alone does not tell a platform from the ceiling of a hall (`houseOverAHallStands`, `groundOfEveryKindOfLand`).
 - `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after

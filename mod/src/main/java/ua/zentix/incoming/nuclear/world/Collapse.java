@@ -63,7 +63,7 @@ final class Collapse {
     final Blast[] blasts = new Blast[9];
     final int yb, yt, h;
     /**
-     * Ground of each of the window's nine chunks: the lowest land ({@link ChunkShot.Land#ground}) of the chunk and the eight around it, below the chunk's own
+     * Ground of each of the window's nine chunks: the lowest land ({@link ChunkShot#ground}) of the chunk and the eight around it, below the chunk's own
      * breaks; all load-bearing blocks of the chunk at or below it are ground/support. Nothing here may depend on the window (the lowest layer worked on, {@link #yb}, still does): every plan that sees a block
      * has to find the same ground for it, or one lets fall what held up what the other left standing.
      */
@@ -112,12 +112,9 @@ final class Collapse {
         low = Math.min(low, broken);
         if (low == Integer.MAX_VALUE) low = high;
         for (int k = 0; k < 9; k++) {
-            java.util.List<ChunkShot.Land> around = new java.util.ArrayList<>(9);
-            for (int n = 0; n < 9; n++) {
-                ChunkShot c = g.at(k % 3 + n % 3 - 2, k / 3 + n / 3 - 2);
-                if (c != null) around.add(c.land());
-            }
-            int ground = ChunkShot.Land.ground(around);
+            ChunkShot[] around = new ChunkShot[9];
+            for (int n = 0; n < 9; n++) around[n] = g.at(k % 3 + n % 3 - 2, k / 3 + n / 3 - 2);
+            int ground = ChunkShot.ground(around);
             // never at or above a break: what is taken for ground cannot fall
             int cut = blasts[k] == null ? Integer.MAX_VALUE : lowest(blasts[k]);
             if (cut <= ground) ground = cut - 1;

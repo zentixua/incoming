@@ -294,6 +294,42 @@ public final class RuinLagGameTests {
         chunk.getSkyLightSources().fillFrom(chunk);
     }
 
+    /** {@link ChunkShot#ground} of the middle chunk of nine: land, caves and halls under it, roofs on walls, platforms. */
+    @GameTest(template = "range", batch = "nuke_ruins_ground", timeoutTicks = 200, skyAccess = true, manualOnly = true)
+    public static void groundOfEveryKindOfLand(GameTestHelper h) {
+        java.util.function.IntBinaryOperator ring = (x, z) -> Math.max(Math.abs(x - 23), Math.abs(z - 23));
+        ground(h, "flat land", 64, (x, y, z) -> y <= 64);
+        ground(h, "a hall of 29 under it", 64, (x, y, z) -> y <= 64 && !(y > 50 && y < 57 && ring.applyAsInt(x, z) <= 14));
+        ground(h, "a ditch over that hall", 63, (x, y, z) -> y <= (x == 23 ? 63 : 64) && !(y > 50 && y < 57 && ring.applyAsInt(x, z) <= 14));
+        ground(h, "a hill with one low corner", 60, (x, y, z) -> y <= 60 + (x + z) / 4);
+        ground(h, "a platform over land", 40, (x, y, z) -> y <= 40 || y > 60 && y <= 71);
+        ground(h, "a platform over the void", 71, (x, y, z) -> y > 60 && y <= 71);
+        // storeys five high, a wall every eight blocks; the core's top is a block lower than the roof
+        ground(h, "a roof over storeys, its lowest spot a solid core", 64, (x, y, z) -> y <= 64 || y <= 104 && (y % 5 == 4 || x % 8 == 0) && !(y == 104 && ring.applyAsInt(x, z) <= 1)
+                || y <= 103 && ring.applyAsInt(x, z) <= 1);
+        h.succeed();
+    }
+
+    private interface Solid {
+        boolean at(int x, int y, int z);
+    }
+
+    private static void ground(GameTestHelper h, String land, int expected, Solid solid) {
+        ServerLevel level = h.getLevel();
+        ChunkShot[] around = new ChunkShot[9];
+        for (int k = 0; k < 9; k++) {
+            LevelChunk chunk = new LevelChunk(level, new ChunkPos(80_000 + k % 3, 80_000 + k / 3));
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = level.getMinBuildHeight(); y < 110; y++) {
+                if (solid.at(k % 3 * 16 + x, y, k / 3 * 16 + z)) put(chunk, x, y, z, Blocks.STONE.defaultBlockState());
+            }
+            net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(chunk, java.util.Set.of(RuinPlan.HEIGHTMAP_TYPES));
+            chunk.getSkyLightSources().fillFrom(chunk);
+            around[k] = ChunkShot.take(chunk, null, null);
+        }
+        int found = ChunkShot.ground(around);
+        h.assertTrue(found == expected, land + ": ground " + found + " for " + expected);
+    }
+
     private static void put(LevelChunk chunk, int x, int y, int z, BlockState st) {
         chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x, y & 15, z, st, false);
     }
