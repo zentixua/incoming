@@ -76,6 +76,11 @@ public final class ArrivalQueue {
     @Nullable
     private Sample last, before;
 
+    /** Where it was shown last past the last received position, by prediction; null: it was not. What that was wrong by, blocks, is made up little by little ({@link Playout#EASE}). */
+    @Nullable
+    private Sample predicted;
+    private Vec3 wrong = Vec3.ZERO;
+
     /** Whether it is on its last leg, down to where it bursts: over some two seconds the clock then gains its lag. */
     public void diving(boolean yes) {
         lag = Playout.lag(yes);
@@ -217,6 +222,8 @@ public final class ArrivalQueue {
             clock.shown = Double.NaN;
             carried = Double.NaN;
             clock.settle();
+            predicted = null;
+            wrong = Vec3.ZERO;
             before = null;
             last = null;
         }
@@ -240,6 +247,20 @@ public final class ArrivalQueue {
     @Nullable
     public Sample next(double x, double y, double z, float yRot, float xRot) {
         if (last == null) return null;
+        if (predicted != null && arrived > 0 && Double.isNaN(carried) && !Double.isNaN(clock.shown)) {
+            Sample is = at(clock.shown, received - 1);
+            wrong = new Vec3(predicted.x() - is.x(), predicted.y() - is.y(), predicted.z() - is.z());
+        }
+        Sample s = played();
+        boolean own = Double.isNaN(carried) && !Double.isNaN(clock.shown);
+        wrong = own ? wrong.scale(Playout.EASE) : Vec3.ZERO;
+        if (own && wrong.lengthSqr() > 1e-6) s = new Sample(s.x() + wrong.x, s.y() + wrong.y, s.z() + wrong.z, s.yRot(), s.xRot());
+        predicted = own && before != null && clock.shown > newest() ? s : null;
+        return s;
+    }
+
+    /** The place the clock comes to this client tick. */
+    private Sample played() {
         long newest = received - 1;
         int came = arrived;
         arrived = 0;
@@ -284,6 +305,8 @@ public final class ArrivalQueue {
                 first++;
             }
             clock.shown = Double.NaN;
+            predicted = null;
+            wrong = Vec3.ZERO;
         }
         clock.restart();
     }

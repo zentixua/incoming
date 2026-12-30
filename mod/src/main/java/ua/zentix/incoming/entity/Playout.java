@@ -14,6 +14,8 @@ import java.util.function.DoubleUnaryOperator;
  */
 public final class Playout {
     public static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
+    /** What is left after a tick of what a prediction was wrong by, once the true place is known. */
+    public static final double EASE = 0.8;
     /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
     static final double LAG = 2;
     /**

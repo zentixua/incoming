@@ -25,8 +25,6 @@ final class FarPath {
     private static final double FRESH = 1;
     /** Ticks past the last packet over which it goes on with the last turn or thrust; then straight. */
     private static final double TURNS = 4;
-    /** What is left after a tick of what the place drawn was off the path. */
-    private static final double EASE = 0.8;
     /** Two packets farther apart than this, ticks, tell nothing of a turn between them. */
     private static final double APART = 8;
     /** Its line passes its target nearer than this, blocks: it is about to hit it. */
@@ -236,10 +234,10 @@ final class FarPath {
         came = 0;
         clock.go(newest, t -> keeps(f), 0);
         clock.ticked();
-        off = off.scale(EASE);
-        yawOff *= (float) EASE;
-        pitchOff *= (float) EASE;
-        rollOff *= (float) EASE;
+        off = off.scale(Playout.EASE);
+        yawOff *= (float) Playout.EASE;
+        pitchOff *= (float) Playout.EASE;
+        rollOff *= (float) Playout.EASE;
         boolean over = clock.shown() >= end;
         if (over) clock.show(end);
         while (nodes.size() > 2 && nodes.get(1).tick <= clock.shown()) nodes.removeFirst();
