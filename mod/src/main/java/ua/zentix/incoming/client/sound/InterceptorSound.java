@@ -59,13 +59,12 @@ public final class InterceptorSound {
     static EngineSound.Tone tone(Emission e) {
         double lw = power(e) + e.moving();
         if (lw == Noise.SILENT) return EngineSound.Tone.SILENT;
-        Propagation.Path path = e.path(e.distance());
         double[] bands = new double[Propagation.BANDS];
-        double level = Propagation.level(lw, Spectra.SAM_ENGINE, path, bands);
+        double level = Propagation.level(lw, Spectra.SAM_ENGINE, e.path(e.distance()), bands);
         double factor = Loudness.fade(Propagation.margin(bands, e.weather()));
         // Minecraft pitch limit is 0.5…2 (SoundEngine)
         double pitch = Math.max(0.5, Math.min(2, e.doppler()));
-        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.JET, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
+        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.JET, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, level, bands));
     }
 
     /**

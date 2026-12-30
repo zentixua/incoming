@@ -58,6 +58,8 @@ public final class Propagation {
      * ISO 9613-2 does not provide this.
      */
     public static final double SHADOW_ROOT = 1000 / (Math.sqrt(2) + Math.sqrt(1.7)), SHADOW_DEEP = 4, SHADOW_LOW = 10, SHADOW_HIGH = 20;
+    /** {@link #depth} of each octave. */
+    private static final double[] DEPTH = new double[BANDS];
 
     static {
         double sum = 0;
@@ -66,6 +68,7 @@ public final class Propagation {
             for (int b = 0; b < BANDS; b++) ALPHA[h][b] = Air.alphaAt(OCTAVES[b], Math.max(1, h) / (double) HUMIDITY_STEPS);
         }
         for (int b = 0; b < BANDS; b++) {
+            DEPTH[b] = depth(OCTAVES[b]);
             BACKGROUND[b] = b == 0 || b == BANDS - 1 ? -10 : 0;
             sum += Math.pow(10, BACKGROUND[b] / 10);
         }
@@ -99,7 +102,11 @@ public final class Propagation {
 
     /** Air absorption in octave b at humidity {@code humidity} (0..1), dB/m. */
     public static double alpha(int b, double humidity) {
-        return ALPHA[(int) Math.round(Math.max(0, Math.min(1, humidity)) * HUMIDITY_STEPS)][b];
+        return ALPHA[step(humidity)][b];
+    }
+
+    private static int step(double humidity) {
+        return (int) Math.round(Math.max(0, Math.min(1, humidity)) * HUMIDITY_STEPS);
     }
 
     /**
@@ -148,9 +155,18 @@ public final class Propagation {
 
     /** Shadow depth at frequency f, dB: 10 dB at 63 Hz, 20 from 2 kHz, even octave interpolation between. */
     public static double shadow(double f, double d, double hs, double hr, double day) {
+        return deep(d, hs, hr, day) * depth(f);
+    }
+
+    /** How deep in the shadow, 0..1: from its onset to {@link #SHADOW_DEEP} of it, by the day's refraction. */
+    private static double deep(double d, double hs, double hr, double day) {
         double from = shadowFrom(hs, hr);
+        return day * smoothstep(from, SHADOW_DEEP * from, d);
+    }
+
+    private static double depth(double f) {
         double k = Math.max(0, Math.min(1, Math.log(f / 63) / Math.log(2000.0 / 63)));
-        return day * smoothstep(from, SHADOW_DEEP * from, d) * (SHADOW_LOW + (SHADOW_HIGH - SHADOW_LOW) * k);
+        return SHADOW_LOW + (SHADOW_HIGH - SHADOW_LOW) * k;
     }
 
     /**
@@ -161,20 +177,20 @@ public final class Propagation {
     public static double ground(int b, double dp, double hs, double hr, double g) {
         double q = dp <= 30 * (hs + hr) ? 0 : 1 - 30 * (hs + hr) / dp;
         if (b == 0) return -1.5 - 1.5 - 3 * q;
-        return region(b, hs, dp, g) + region(b, hr, dp, g) - 3 * q * (1 - g);
+        if (b > 4) return -1.5 * (1 - g) + -1.5 * (1 - g) - 3 * q * (1 - g);
+        double near = 1 - Math.exp(-dp / 50);
+        return region(b, hs, dp, near, g) + region(b, hr, dp, near, g) - 3 * q * (1 - g);
     }
 
-    /** Source or receiver region at height h: As or Ar (table 3). */
-    private static double region(int b, double h, double dp, double g) {
-        double near = 1 - Math.exp(-dp / 50);
+    /** Source or receiver region at height h, octaves 125 Hz to 1 kHz: As or Ar (table 3). */
+    private static double region(int b, double h, double dp, double near, double g) {
         double k = switch (b) {
             case 1 -> 1.5 + 3.0 * Math.exp(-0.12 * sq(h - 5)) * near + 5.7 * Math.exp(-0.09 * h * h) * (1 - Math.exp(-2.8e-6 * dp * dp));
             case 2 -> 1.5 + 8.6 * Math.exp(-0.09 * h * h) * near;
             case 3 -> 1.5 + 14.0 * Math.exp(-0.46 * h * h) * near;
-            case 4 -> 1.5 + 5.0 * Math.exp(-0.9 * h * h) * near;
-            default -> 0;
+            default -> 1.5 + 5.0 * Math.exp(-0.9 * h * h) * near;
         };
-        return b <= 4 ? -1.5 + g * k : -1.5 * (1 - g);
+        return -1.5 + g * k;
     }
 
     /** Maximum path gain, dB: ground at 63 Hz (−6 dB attenuation) and A-weighting (+1.2 dB at 2 kHz). */
@@ -192,22 +208,17 @@ public final class Propagation {
         return background(w) + min;
     }
 
-    /** Path attenuation in octave b (spreading, air, ground, shadow), dB. */
-    public static double attenuation(int b, Path p) {
-        double d = Math.max(1, p.d);
-        double dp = Math.sqrt(Math.max(1, d * d - sq(p.hs - p.hr)));
-        return divergence(d) + alpha(b, p.weather.humidity) * d + ground(b, dp, p.hs, p.hr, p.g)
-                + shadow(OCTAVES[b], d, p.hs, p.hr, p.weather.shadow);
-    }
 
     /**
      * Ear level from a source of power {@code lw} and octave spectrum {@code shape}: total (A) and each octave
      * (A, in {@code out}, which may be {@code null}), dB.
      */
     public static double level(double lw, Spectrum shape, Path p, double[] out) {
-        double sum = 0;
+        double d = Math.max(1, p.d), dp = Math.sqrt(Math.max(1, d * d - sq(p.hs - p.hr)));
+        double spread = divergence(d), deep = deep(d, p.hs, p.hr, p.weather.shadow), sum = 0;
+        double[] air = ALPHA[step(p.weather.humidity)];
         for (int b = 0; b < BANDS; b++) {
-            double l = lw + shape.z(b) + A_WEIGHT[b] - attenuation(b, p);
+            double l = lw + shape.z(b) + A_WEIGHT[b] - (spread + air[b] * d + ground(b, dp, p.hs, p.hr, p.g) + deep * DEPTH[b]);
             if (out != null) out[b] = l;
             sum += Math.pow(10, l / 10);
         }
@@ -219,8 +230,8 @@ public final class Propagation {
      * (negative — inaudible).
      */
     public static double margin(double[] bands, Weather w) {
-        double best = Double.NEGATIVE_INFINITY;
-        for (int b = 0; b < BANDS; b++) best = Math.max(best, bands[b] - background(b, w));
+        double best = Double.NEGATIVE_INFINITY, all = background(w);
+        for (int b = 0; b < BANDS; b++) best = Math.max(best, bands[b] - (all + BACKGROUND[b]));
         return best;
     }
 

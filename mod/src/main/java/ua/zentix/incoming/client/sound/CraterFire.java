@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.sound;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.scene.sound.Ear;
@@ -11,7 +10,6 @@ import ua.zentix.incoming.client.fx.FuelBurn;
 import ua.zentix.incoming.sound.Noise;
 import ua.zentix.base.api.sound.Propagation;
 import ua.zentix.incoming.strike.Hearing;
-import ua.zentix.incoming.util.SoundWeather;
 
 /**
  * A recording supplies the fire's timbre; the burning fuel supplies its envelope, at emission time. Its sound is one
@@ -69,9 +67,8 @@ final class CraterFire {
     }
 
     /** One tick: is it heard now ({@link #hear}); false — the fire is over (or the world changed). */
-    boolean tick(Minecraft mc) {
-        if (mc.level != world) return false;
-        return hear(mc.gameRenderer.getMainCamera().getPosition(), SoundWeather.of(world));
+    boolean tick(ClientLevel level, Vec3 ear, Propagation.Weather weather) {
+        return level == world && hear(ear, weather);
     }
 
     /**

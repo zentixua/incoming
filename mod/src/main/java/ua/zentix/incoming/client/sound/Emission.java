@@ -67,7 +67,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
             Spectrum spectrum = noise.spectrum(part);
             double[] bands = new double[Propagation.BANDS];
             double level = Propagation.level(lw, spectrum, path(distance), bands);
-            h = new Heard(lw, level, Propagation.margin(bands, weather), highs(lw, spectrum, path(distance)));
+            h = new Heard(lw, level, Propagation.margin(bands, weather), highs(lw, spectrum, level, bands));
         }
         parts[part.ordinal()] = h;
         return h;
@@ -80,16 +80,18 @@ record Emission(double time, double x, double y, double z, double distance, doub
      */
     double heardAt(Noise noise, Noise.Part part, boolean drilling, double distance) {
         double lw = noise.power(part, FlightPhase.byId(phase), phaseAge, velocity.length(), drilling);
-        return lw == Noise.SILENT ? 1 : highs(lw, noise.spectrum(part), Propagation.Path.over(distance, height, weather.recorded()));
+        if (lw == Noise.SILENT) return 1;
+        Spectrum spectrum = noise.spectrum(part);
+        double[] bands = new double[Propagation.BANDS];
+        double level = Propagation.level(lw, spectrum, Propagation.Path.over(distance, height, weather.recorded()), bands);
+        return highs(lw, spectrum, level, bands);
     }
 
     /**
-     * High fraction of sound power {@code lw} with {@code spectrum} after {@code path}: how much more the 4 kHz
+     * High fraction of sound power {@code lw} with {@code spectrum} that comes as {@code level} and {@code bands} ({@link Propagation#level}): how much more the 4 kHz
      * octave attenuated along the path than sound overall (EFX muffles above 5 kHz).
      */
-    static double highs(double lw, Spectrum spectrum, Propagation.Path path) {
-        double[] bands = new double[Propagation.BANDS];
-        double level = Propagation.level(lw, spectrum, path, bands);
+    static double highs(double lw, Spectrum spectrum, double level, double[] bands) {
         int hf = Propagation.BANDS - 2;
         double emitted = lw + spectrum.aWeighting(), lost4k = lw + spectrum.z(hf) + Propagation.aWeight(hf) - bands[hf];
         return Math.min(1, Math.pow(10, -(lost4k - (emitted - level)) / 20));
