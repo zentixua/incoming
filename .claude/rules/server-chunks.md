@@ -33,27 +33,27 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 
 ## Tickets (`strike/AreaLoader`, `strike/ArrivalTickets`)
 - A region ticket ticks by level, not neighbour readiness: an edge beehive or trial spawner then reads a generating
-  neighbour synchronously (2–12 s stall). `AreaLoader` places a load-only ticket at once and grows the region ticket over
-  ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings, lower
-  priority (the first three make projectiles wait in vain; lower priority left a nuclear site unready after an ICBM
-  flight beside salvo areas).
+  neighbour synchronously. `AreaLoader` places a load-only ticket at once and grows the region ticket over
+  ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings,
+  lower priority: projectiles or a nuclear site wait in vain.
 - Tickets apply at once (`DistanceManager.runAllUpdates`), not `runDistanceManagerUpdates` (copies the chunk map per new
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
   own tickets hold the place or after `LIFESPAN`. Respawn: ticket at the respawn destination (not the death dimension)
   on death, leased by the dead player's tick; none for a bed on a Sable craft (`Craft.inPlotGrid`). A teleport of
   ≥ `JUMP` chunks gets an arrival ticket, else vanilla's revived unload tasks spin `processUnloads` to its deadline.
-- Never change the block-entity ticking rule (Artem: the mod does not change the game or other mods globally). The
+- Never change the block-entity ticking rule (Artem: the mod does not change the game or other mods globally). A chunk we load
+  says `FULL` until vanilla's `getTickingChunk` (`AreaLoader.tickWhenSurrounded`), else a player's ticket ticks it beside unready ones. Waits by
+  ticket: `SYNC WAIT` in a dev server's log. The
   one-pass ticker removal (`mixin/level/BlockEntityTickerRemovalMixin`, `work.md`) keeps the same ticks. Lithium
   sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
   null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
   refMap, Mojang names).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
-  tick end under both caps (unloading and `toDrop`): either cap alone leaves ~25,000 chunks loaded or ~2000
-  simultaneous saves. Release tickets have no timeout.
+  tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout.
 - World exit can hang on "Saving worlds". Do not change the vanilla loop (Artem's decision): `util/StopDrain` waits, up
-  to its limit, only for busy holders captured from our area footprints. Still hanging: capture `jstack`.
+  to its limit, only for busy holders captured from our area footprints.
 
 ## Chunk lifetime
 - `ChunkEvent.Load` fires once per in-memory lifetime; a view-edge chunk drops below full and returns without events,

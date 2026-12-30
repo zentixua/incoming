@@ -288,6 +288,7 @@ neoForge {
             server()
             gameDirectory = project.file(project.findProperty('serverDir') ?: 'run/server')
             programArgument '--nogui'
+            programArguments.addAll '--mixin.config', 'incoming-rig.mixins.json'
         }
         gameTestServer {
             type = 'gameTestServer'
@@ -295,7 +296,7 @@ neoForge {
             // -PgametestDir=run/<name>: a folder of its own, for runs beside different mods at the same time
             gameDirectory = project.file(project.findProperty('gametestDir') ?: 'run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-            programArguments.addAll '--mixin.config', 'incoming-gametest.mixins.json'
+            programArguments.addAll '--mixin.config', 'incoming-gametest.mixins.json', '--mixin.config', 'incoming-rig.mixins.json'
             // only batches matching a regular expression, manualOnly tests too: -PgametestOnly='nuke_scorch|nuke_fresh' (devtest GameTestSelection)
             systemProperty 'incoming.gametest.only', (project.findProperty('gametestOnly') ?: '').toString()
             // with -PgametestOnly: each selected batch N times in one server (a flake's rate): -PgametestRepeat=100

@@ -10,6 +10,11 @@ import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.Terrain;
 
 import java.util.Comparator;
@@ -47,11 +52,12 @@ import java.util.UUID;
  * value), so releasing one area would remove loading from another with the same center, radius, and key but a
  * different type (nuclear crater and destruction queue hold one chunk), leaving it permanently ticketless.
  * <p>
- * Loading tickets do not enable ticking themselves: blocks and block entities tick only under another tick
- * tracker (player simulation, another mod's region ticket). Vanilla then ticks a block entity from its chunk
- * level without checking neighbors, just like chunks at player-ticket edges. This is worse than vanilla only if
- * simulation distance exceeds server view distance: vanilla does not load beyond view, but mod tickets do. The
- * mod does not change block-entity ticking rules shared by all pack mods.
+ * Loading tickets do not enable ticking themselves, yet blocks tick under them where another ticket ticks: round a
+ * player who arrives, or near one on new ground. Vanilla lets a block entity tick by its chunk's level alone (scheduled and
+ * random ticks wait for {@link ChunkHolder#getTickingChunk}: the chunk and its eight neighbors are ready), and a
+ * trial vault then waits for a neighbor behind the whole ring our ticket ordered, 0.9–2.8 s. So a chunk our ticket
+ * loads or raises to a ticking level reports itself merely full until vanilla's own ticking chunk is there ({@link
+ * #tickWhenSurrounded}). Chunks that only others load keep vanilla's rule.
  * <p>
  * A non-ticking area ({@link Area#ticks} false: nuclear site while ICBM flies; projectile target area until the
  * last approach seconds) holds only a loading ticket: chunks fully loaded, neither blocks nor entities ticking.
@@ -135,6 +141,7 @@ public final class AreaLoader {
             level.getChunkSource().addRegionTicket(area.type(), area.centre(), area.distance(), area.key());
             requests.put(area, area.distance());
         } else {
+            holdBackLoaded(level, area);
             distances(level).addTicket(LOAD, area.centre(), area.level(), area);
             requests.put(area, -1);
             grow(level, area);
@@ -143,6 +150,47 @@ public final class AreaLoader {
         Long release = releasing.remove(area);
         if (release != null) distances(level).removeTicket(RELEASE, area.centre(), area.level(), release);
         apply(level);
+    }
+
+    /** A chunk became full: under a loading ticket of ours its block entities wait for the chunks around it. */
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getChunk() instanceof LevelChunk chunk) || !level.hasData(ModAttachments.STRIKE_WORLD)) return;
+        ChunkPos pos = chunk.getPos();
+        for (Area area : StrikeWorld.get(level).areas().requests.keySet()) {
+            if (area.centre().getChessboardDistance(pos) > area.distance()) continue;
+            tickWhenSurrounded(chunk, level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(pos.toLong()));
+            return;
+        }
+    }
+
+    /** Chunks full already, at an edge where they do not tick, which the area's loading ticket is about to raise to a ticking level. */
+    private static void holdBackLoaded(ServerLevel level, Area area) {
+        ChunkMap map = level.getChunkSource().chunkMap;
+        int within = area.distance() - 1;
+        for (int x = area.centre().x - within; x <= area.centre().x + within; x++) {
+            for (int z = area.centre().z - within; z <= area.centre().z + within; z++) {
+                long pos = ChunkPos.asLong(x, z);
+                ChunkHolder holder = map.getUpdatingChunkIfPresent(pos);
+                if (holder == null) holder = map.pendingUnloads.get(pos);
+                if (holder == null || holder.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING)) continue;
+                if (holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk chunk) tickWhenSurrounded(chunk, holder);
+            }
+        }
+    }
+
+    /**
+     * Until vanilla's ticking chunk is ready, the chunk's status is at most {@code FULL}: its block entities do not tick. Then the status is the holder's
+     * own again, as vanilla sets it.
+     */
+    private static void tickWhenSurrounded(LevelChunk chunk, @Nullable ChunkHolder holder) {
+        if (holder == null || holder.getTickingChunk() != null) return;
+        chunk.setFullStatus(() -> {
+            FullChunkStatus status = holder.getFullStatus();
+            if (!status.isOrAfter(FullChunkStatus.BLOCK_TICKING)) return status;
+            if (holder.getTickingChunk() == null) return FullChunkStatus.FULL;
+            chunk.setFullStatus(holder::getFullStatus);
+            return status;
+        });
     }
 
     /** Extend temporary area until {@code until}; do not reacquire a released one. */
