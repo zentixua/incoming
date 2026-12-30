@@ -67,7 +67,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Speed of a dense city: benches `-PgametestOnly=nuke_city_lag` (chunks in view still whole behind the front) and
   `nuke_city_cost` (ms a chunk of one thread; a faster solver keeps the digests). The log's "Ruin cost" has the plans
   by overpressure and the fractures solved.
-- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code; block properties
+- `RuinWorkers` code (`Blast`, `Collapse`, `RuinPlanner.finish`) never calls world or block code (parsing a chunk from the disk does, as vanilla's own background loading); block properties
   come from `Blast.Props`, filled by the server from palettes (`Blast.publish`). Guarded by
   `backgroundSolversCallNoWorld` (bytecode walk), `backgroundPlanMatchesServerPlan`, `diskPlanMatchesMemoryPlan`. A plan
   running > 600 ticks is abandoned and planned on the server thread.

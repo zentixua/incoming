@@ -472,6 +472,7 @@ public final class FarLods {
         java.util.List<Read> taken = new java.util.ArrayList<>();
         java.util.List<ChunkShot> made = new java.util.ArrayList<>();
         long until = System.nanoTime() + SHOT_NANOS;
+        int tried = 0;
         // server thread only: peek/poll return same chunk
         for (Read r; (r = shots.peek()) != null; ) {
             if (r.generation != generation) {
@@ -480,17 +481,17 @@ public final class FarLods {
                 continue;
             }
             String skip = r.scorch.read().skip();
-            if (skip == null && (taken.size() >= SHOTS_PER_TICK || !taken.isEmpty() && System.nanoTime() >= until
+            if (skip == null && (tried >= SHOTS_PER_TICK || !taken.isEmpty() && System.nanoTime() >= until
                     || RuinWorkers.inFlight() + taken.size() >= RuinWorkers.capacity())) break;
             shots.poll();
             if (skip != null) {
                 built.add(new Completion(new Built(r.chunk, null, false, r.lights, skip), r.generation));
                 continue;
             }
-            DiskShots.Read read = r.scorch.read();
+            tried++;
             try {
                 // LOD-copy trace, not ruins: flash-layer chunk already traced
-                made.add(ChunkShot.fromDisk(read, null, null));
+                made.add(ChunkShot.fromDisk(r.scorch.read(), null, null));
                 taken.add(r);
             } catch (RuntimeException e) {
                 // mod block state with throwing properties: no copy, not “Exception ticking world”
