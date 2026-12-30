@@ -1004,7 +1004,6 @@ public final class RuinPlan {
         int n = at.size(), minY = chunk.getMinBuildHeight();
         int[] cells = new int[n];
         List<BlockState> states = new java.util.ArrayList<>();
-        LongArrayList lightAt = new LongArrayList(n);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int k = 0; k < n; k++) {
             m.set(at.getLong(k));
@@ -1015,10 +1014,10 @@ public final class RuinPlan {
                 states.add(now);
             }
             boolean slow = throughWorld(old, now);
-            if (!slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now)) lightAt.add(at.getLong(k));
-            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (slow ? SLOW : 0);
+            boolean light = !slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now);
+            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (slow ? SLOW : 0) | (light ? LIGHT : 0);
         }
-        return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), was.toArray(NO_STATES), NONE, NONE, lightAt.toLongArray(), null, null, null, null, null, NO_LONGS, null);
+        return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), Olds.of(was.toArray(NO_STATES), n), NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
     }
 
     /** A block entity or a place of interest: such a change goes through the world. */

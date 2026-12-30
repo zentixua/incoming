@@ -26,9 +26,6 @@ import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.api.StrikeOrderEvent;
 import ua.zentix.incoming.api.StrikeRoundEvent;
 import ua.zentix.incoming.compat.SubLevels;
-import ua.zentix.incoming.entity.DebrisEntity;
-import ua.zentix.incoming.entity.LauncherEntity;
-import ua.zentix.incoming.entity.SpentBoosterEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.guidance.FlightController;
 import ua.zentix.incoming.item.DesignatorItem;
@@ -36,7 +33,6 @@ import ua.zentix.incoming.launcher.LauncherLinks;
 import ua.zentix.incoming.launcher.LauncherOrders;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModDataComponents;
@@ -57,8 +53,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Player actions from designator packets and commands: launch, designator settings, abort. Everything validated
- * here.
+ * Player actions from designator packets and commands: launch, designator settings. Everything validated here; what a launch
+ * started is stopped by {@link StandDown}.
  */
 public final class ServerActions {
     /** Launch and abort at most once per 4 ticks per player: button debounce and packet-spam protection. */
@@ -381,14 +377,14 @@ public final class ServerActions {
     }
 
     /**
-     * Designator “Abort” recalls own strikes for everyone, operators included ({@link #recall}); operator/host
+     * Designator “Abort” recalls own strikes for everyone, operators included ({@link StandDown#recall}); operator/host
      * command clears all.
      */
     public static void clear(C2S.Clear p, IPayloadContext ctx) {
         ServerPlayer player = sender(ctx);
         if (player == null) return;
         if (!mayUse(player) || tooSoon(player, ModAttachments.LAST_FIRE.get())) return;
-        player.sendSystemMessage(recall(player).withStyle(ChatFormatting.GRAY));
+        player.sendSystemMessage(StandDown.recall(player).withStyle(ChatFormatting.GRAY));
     }
 
     /** Same kind of action occurred within {@link #FIRE_INTERVAL} ticks; otherwise record now. */
@@ -695,19 +691,10 @@ public final class ServerActions {
      * one projectile or salvo like player order; launcher checks owner permissions/inventory ({@code
      * launcher.LauncherOrders}) and pays one projectile at a time ({@link StrikeService#launch}).
      *
+     * @param feedback receives a listener's refusal (the launcher's status)
+     * @param made receives the answered order, as in {@link #strike}
      * @return true if launched (salvo started)
      */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at) {
-        return fromLauncher(level, who, owner, l, aim, via, at, null);
-    }
-
-    /** Same; {@code feedback} receives a listener's refusal (the launcher's status). */
-    public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
-                                       @Nullable Consumer<Component> feedback) {
-        return fromLauncher(level, who, owner, l, aim, via, at, feedback, null);
-    }
-
-    /** Same; {@code made} receives the answered order, as in {@link #strike}. */
     public static boolean fromLauncher(ServerLevel level, String who, @Nullable UUID owner, Loadout l, Aim aim, Waypoints via, LaunchOrigin.Fixed at,
                                        @Nullable Consumer<Component> feedback, @Nullable Consumer<Order> made) {
         Loadout loadout = clamp(l);
@@ -761,27 +748,27 @@ public final class ServerActions {
         Orders.carrierPending(order);
         order.accept(1);
         RoundRef round = order.round(0);
-        StrikeService.Result r;
+        boolean ok;
         String why = "launch failed";
         try {
-            r = owner == null ? StrikeService.launch(level, l.weapon(), aim.target(), aim.point(), course, ownerId, true, l.nuke(), via, from, round)
-                    : StrikeService.launchBy(level, l.weapon(), aim.target(), aim.point(), course, owner, true, l.nuke(), via, from, round);
+            var shot = new StrikeService.Shot(l.weapon(), aim.target(), aim.point(), course, ownerId, true, l.nuke(), via, from, round);
+            ok = owner == null ? StrikeService.launch(level, shot) : StrikeService.launch(level, shot, owner);
         } catch (RuntimeException e) {
             // Like salvo (SalvoData.tick): exception during launch counts as failed, refund payment.
             Incoming.LOG.error("Launch {} failed with an exception — {}", l.weapon().getSerializedName(), who, e);
-            r = StrikeService.Result.FAILED;
+            ok = false;
             why = "launch failed with an exception";
         }
         boolean refunded = order.payment() == StrikeOrderEvent.Payment.PER_RELEASE;
-        if (r.ok() && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
+        if (ok && l.weapon().spec().launch() == WeaponSpec.Launch.ICBM) NuclearStrikes.preparing(level, round, ownerId, paid != null, null);
         if (owner != null) {
-            if (r.ok()) StrikeService.confirm(owner, l.weapon());
+            if (ok) StrikeService.confirm(owner, l.weapon());
             else refuse(owner, Component.translatable("incoming.launch_failed"));
-            if (!r.ok() && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
+            if (!ok && paid != null) refunded = Munitions.refund(List.of(owner), owner.getUUID(), paid, why);
         }
         // A fixed launcher's failed release put its munition back (StrikeService); nothing left a waived order.
-        if (!r.ok()) Orders.ended(level, round, l.weapon(), ownerId, RoundEnd.unreleased(StrikeRoundEvent.Outcome.FAILED, refunded));
-        return r.ok();
+        if (!ok) Orders.ended(level, round, l.weapon(), ownerId, RoundEnd.unreleased(StrikeRoundEvent.Outcome.FAILED, refunded));
+        return ok;
     }
 
     /**
@@ -947,251 +934,5 @@ public final class ServerActions {
 
     private static void notFound(ServerPlayer player) {
         refuse(player, Component.translatable("incoming.target_not_found"));
-    }
-
-    /**
-     * Clear all (operator/host command, console): remove all players' projectiles, debris, launchers in all
-     * worlds without explosion; cancel salvos and refund online owners' paid unlaunched rounds ({@link
-     * Munitions}; launched rounds, including on launcher, are not refunded). Nuclear strikes (ICBM, nuclear
-     * missile/B-2) canceled only by nuclear abort; launcher carrying such missile remains until launch.
-     *
-     * Log what was removed and by whom: abort removes others' strikes too, but issuer sees only chat totals;
-     * without log, another player's “Abort” would erase a strike without trace.
-     * With {@code nuclear} the smoke and dust of ordinary strikes, fires and falls goes too ({@code CleanAir}).
-     *
-     * @param nuclear cancel nuclear strikes and orders awaiting second key/post-warning launch too (operator/host
-     * only, {@link NuclearKeys#trusted})
-     * @param who abort issuer for log
-     */
-    public static int clearAll(MinecraftServer server, boolean nuclear, String who) {
-        Predicate<StrikeProjectile> cancelled = p -> nuclear || !p.isNuclear();
-        // Canceled projectiles: clients stop sound/camera; remaining nuclear projectiles keep theirs.
-        List<UUID> projectiles = new ArrayList<>();
-        int n = 0, virtual = 0, launchersRemoved = 0, salvos = 0, detonations = 0;
-        List<String> strikes = new ArrayList<>();
-        for (ServerLevel level : server.getAllLevels()) {
-            List<UUID> outside = VirtualFlights.get(level).clear(level, cancelled);
-            virtual += outside.size();
-            projectiles.addAll(outside);
-            List<Entity> kill = new ArrayList<>();
-            List<LauncherEntity> launchers = new ArrayList<>();
-            // Remaining projectiles on rails (in-world/virtual): their launchers remain until launch.
-            List<StrikeProjectile> onRail = new ArrayList<>();
-            for (StrikeProjectile p : VirtualFlights.get(level).flights()) {
-                if (p.flightPhase().onLauncher()) onRail.add(p);
-            }
-            for (Entity e : level.getAllEntities()) {
-                if (e instanceof StrikeProjectile p) {
-                    if (cancelled.test(p)) kill.add(p);
-                    else if (p.flightPhase().onLauncher()) onRail.add(p);
-                } else if (e instanceof LauncherEntity l) {
-                    launchers.add(l);
-                } else if (e instanceof DebrisEntity || e instanceof SpentBoosterEntity) {
-                    kill.add(e);
-                }
-            }
-            for (LauncherEntity l : launchers) {
-                if (onRail.stream().noneMatch(l::serves)) kill.add(l);
-            }
-            for (Entity e : kill) {
-                if (e instanceof StrikeProjectile p) {
-                    projectiles.add(e.getUUID());
-                    p.endRound(RoundEnd.recalled(p.position()));
-                } else if (e instanceof LauncherEntity) launchersRemoved++;
-                e.discard();
-            }
-            // Nuclear salvo is only one projectile awaiting launch site (ServerActions.clamp, LaunchPlaces); like nuclear projectile,
-            // only nuclear abort removes it; refund unlaunched rounds to owners.
-            salvos += StrikeWorld.clearSalvos(level, nuclear);
-            if (nuclear) {
-                NuclearEvents events = NuclearEvents.get(level);
-                for (NuclearEvents.ScheduledStrike s : events.scheduled()) {
-                    strikes.add("ICBM #" + s.id() + " (" + Math.round(s.yieldKt()) + " kt at " + Mth.floor(s.target().x) + " "
-                            + Mth.floor(s.target().y) + " " + Mth.floor(s.target().z) + ")");
-                }
-                detonations += events.detonations().size();
-                n += NuclearStrikes.clear(level);
-            }
-        }
-        if (nuclear) {
-            ua.zentix.base.api.CleanAir.clear(server);
-            n += NuclearReview.cancelAll(server.getPlayerList().getPlayers());
-            n += NuclearKeys.cancelAll(server, server.getPlayerList().getPlayers(),
-                    Component.translatable("incoming.nuke.key.cancelled").withStyle(ChatFormatting.GRAY), "nuclear clear — " + who);
-        }
-        PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.empty(), nuclear, projectiles));
-        Incoming.LOG.info("Clear{} — {}: projectiles {} (off-world {}), launchers {}, salvos {}{}{}", nuclear ? " with nukes" : "", who,
-                projectiles.size(), virtual, launchersRemoved, salvos, strikes.isEmpty() ? "" : "; " + String.join(", ", strikes),
-                detonations == 0 ? "" : "; detonations ended " + detonations + " (their ruins finish where the wave reached)");
-        return n + projectiles.size();
-    }
-
-    /**
-     * Owner recall: stop {@code owner}'s strikes, leave others. Airborne projectiles self-destruct in air without
-     * warhead, pre-release B-2 turns away ({@link StrikeProjectile#recall}); outside loaded world they simply
-     * vanish (nobody sees); remove own on-launcher projectiles with launchers; cancel salvos, refund paid
-     * unlaunched rounds ({@link SalvoData#cancel}); stand down own ICBMs still being prepared ({@link
-     * NuclearStrikes#standDown}). Cannot recall nuclear ICBM/carriers in flight (operator only, {@link #clearAll}) or unguided airborne projectiles: MLRS rockets and released bombs complete flight ({@link
-     * StrikeProjectile#recallable}). Debris and dropped boosters remain.
-     *
-     * @param who abort issuer for log
-     * @return projectiles that stopped attacking and canceled salvos
-     */
-    public static Recalled recall(MinecraftServer server, UUID owner, String who) {
-        return recall(server, owner, null, who);
-    }
-
-    /**
-     * Same, only for rounds carrying group name {@code tag} (null means all): untagged and other-tagged strikes go on;
-     * launchers stay (a launcher is matched to its shots only by owner and weapon, so a tag cannot tell which one served
-     * it), and clients are told only which projectiles are gone, not that the owner's salvo stopped.
-     */
-    public static Recalled recall(MinecraftServer server, UUID owner, @Nullable String tag, String who) {
-        Predicate<StrikeProjectile> mine = p -> owner.equals(p.ownerId()) && !p.isNuclear() && (tag == null || tagged(p, tag));
-        // Projectiles now gone: clients stop sound/camera (turned-away B-2 sounds while departing).
-        List<UUID> gone = new ArrayList<>();
-        int destroyed = 0, turned = 0, unlaunched = 0, virtual = 0, launchersRemoved = 0, salvos = 0, salvoRounds = 0, prepared = 0;
-        java.util.Set<UUID> stoppedSalvo = new java.util.HashSet<>();
-        for (ServerLevel level : server.getAllLevels()) {
-            prepared += NuclearStrikes.standDown(level, owner, tag, server.getPlayerList().getPlayers());
-            List<UUID> outside = VirtualFlights.get(level).clear(level, p -> mine.test(p) && (p.flightPhase().onLauncher() || p.recallable()));
-            virtual += outside.size();
-            gone.addAll(outside);
-            List<StrikeProjectile> flying = new ArrayList<>(), mineOnRail = new ArrayList<>();
-            List<LauncherEntity> launchers = new ArrayList<>();
-            // Remaining projectiles on rails (in-world/virtual): their launchers remain until launch.
-            List<StrikeProjectile> onRail = new ArrayList<>();
-            for (StrikeProjectile p : VirtualFlights.get(level).flights()) {
-                if (p.flightPhase().onLauncher()) onRail.add(p);
-            }
-            // Collect only: discard immediately removes from the map traversed by getAllEntities.
-            for (Entity e : level.getAllEntities()) {
-                if (e instanceof StrikeProjectile p) {
-                    if (!p.flightPhase().onLauncher()) {
-                        if (mine.test(p)) flying.add(p);
-                    } else if (mine.test(p)) {
-                        mineOnRail.add(p);
-                    } else {
-                        onRail.add(p);
-                    }
-                } else if (e instanceof LauncherEntity l && owner.equals(l.ownerId())) {
-                    launchers.add(l);
-                }
-            }
-            for (StrikeProjectile p : mineOnRail) {
-                p.endRound(RoundEnd.recalled(p.position()));
-                p.discard();
-                gone.add(p.getUUID());
-                unlaunched++;
-            }
-            for (LauncherEntity l : launchers) {
-                if (tag == null && onRail.stream().noneMatch(l::serves)) {
-                    l.discard();
-                    launchersRemoved++;
-                }
-            }
-            // Self-destruct after traversal: explosion mutates world entities.
-            for (StrikeProjectile p : flying) {
-                if (!p.recall(level)) continue;
-                if (p.isRemoved()) {
-                    gone.add(p.getUUID());
-                    destroyed++;
-                } else {
-                    turned++;
-                }
-            }
-            // Player abort leaves nuclear salvo (projectile awaiting launch site), like nuclear projectile.
-            if (tag == null) salvos += SalvoData.get(level).cancel(level, owner, server.getPlayerList().getPlayers(), false);
-            else salvoRounds += SalvoData.get(level).cancelTagged(level, owner, tag, server.getPlayerList().getPlayers(), false, stoppedSalvo::add);
-        }
-        if (tag == null) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(owner), false, gone));
-        else if (!gone.isEmpty()) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(net.minecraft.Util.NIL_UUID), false, gone));
-        if (tag != null) endSalvoLines(server, stoppedSalvo);
-        Incoming.LOG.info("Stand down{} — {}: self-destructed {}, turned away {}, taken off launchers {} (launchers {}), off-world {}, ICBMs on the pad {}, salvos {}{}",
-                tag == null ? "" : " (tag " + tag + ")", who, destroyed, turned, unlaunched, launchersRemoved, virtual, prepared, salvos,
-                tag == null ? "" : ", unlaunched salvo rounds " + salvoRounds);
-        return new Recalled(destroyed + turned + unlaunched + virtual + prepared, salvos, salvoRounds);
-    }
-
-    /** {@link #recall(MinecraftServer, UUID, String)} for {@code player}: report to them. */
-    public static MutableComponent recall(ServerPlayer player) {
-        Recalled r = recall(player.server, player.getUUID(), player.getGameProfile().getName());
-        return Component.translatable("incoming.recalled", r.projectiles(), r.salvos());
-    }
-
-    /**
-     * Own-abort result: projectiles that stopped attacking, cancelled salvos and, for a tagged recall, their unlaunched
-     * rounds that ended (cancelled salvos are not counted there).
-     */
-    public record Recalled(int projectiles, int salvos, int salvoRounds) {
-        /** Rounds of a tagged recall that stopped: projectiles and unlaunched salvo rounds. */
-        public int rounds() {
-            return projectiles + salvoRounds;
-        }
-    }
-
-    /** Projectile {@code p} carries a round of an order tagged {@code tag}. */
-    private static boolean tagged(StrikeProjectile p, String tag) {
-        return p.round() != null && tag.equals(p.round().tag());
-    }
-
-    /**
-     * {@code clear tag} by an operator, the host, the console or a command block: every round carrying group name
-     * {@code tag} in every dimension, nuclear included, as {@link #clearAll} does: projectiles removed without exploding,
-     * salvos cancelled with refunds to online owners, scheduled ICBMs and orders waiting for a second key cancelled.
-     * Rounds already detonated keep their impact work; debris, launchers and other strikes stay (see {@link #recall(MinecraftServer,
-     * UUID, String, String)} for launchers).
-     *
-     * @return rounds that ended
-     */
-    public static int clearTag(MinecraftServer server, String tag, String who) {
-        Predicate<StrikeProjectile> cancelled = p -> tagged(p, tag);
-        List<UUID> gone = new ArrayList<>();
-        java.util.Set<UUID> stoppedSalvo = new java.util.HashSet<>();
-        int rounds = 0;
-        Collection<ServerPlayer> online = server.getPlayerList().getPlayers();
-        for (ServerLevel level : server.getAllLevels()) {
-            gone.addAll(VirtualFlights.get(level).clear(level, cancelled));
-            // Collect only: discard immediately removes from the map traversed by getAllEntities.
-            List<StrikeProjectile> kill = new ArrayList<>();
-            for (Entity e : level.getAllEntities()) {
-                if (e instanceof StrikeProjectile p && cancelled.test(p)) kill.add(p);
-            }
-            for (StrikeProjectile p : kill) {
-                gone.add(p.getUUID());
-                p.endRound(RoundEnd.recalled(p.position()));
-                p.discard();
-            }
-            rounds += SalvoData.get(level).cancelTagged(level, null, tag, online, true, stoppedSalvo::add);
-            rounds += NuclearStrikes.cancelTagged(level, tag);
-        }
-        rounds += NuclearKeys.cancel(server, online, tag, Component.translatable("incoming.nuke.key.cancelled").withStyle(ChatFormatting.GRAY),
-                "tag clear — " + who);
-        // nobody's notice (Util.NIL_UUID): an empty owner would reset every player's alerts, an owner their salvo progress
-        if (!gone.isEmpty()) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(net.minecraft.Util.NIL_UUID), false, gone));
-        endSalvoLines(server, stoppedSalvo);
-        Incoming.LOG.info("Clear tag {} — {}: projectiles {}, unlaunched rounds {}", tag, who, gone.size(), rounds);
-        return rounds + gone.size();
-    }
-
-    /**
-     * A tagged clear stopped these owners' salvos: end their salvo progress line, unless another salvo of theirs still
-     * launches (it shows its own progress at its next launch).
-     */
-    private static void endSalvoLines(MinecraftServer server, java.util.Set<UUID> owners) {
-        for (UUID owner : owners) {
-            boolean more = false;
-            for (ServerLevel level : server.getAllLevels()) more |= SalvoData.get(level).remaining(owner) > 0;
-            if (!more) PacketDistributor.sendToAllPlayers(new S2C.Cleared(Optional.of(owner), false, List.of()));
-        }
-    }
-
-    /** Abort result to issuer: whether nuclear strikes were canceled too; after a nuclear clear, whose ruins keep settling. */
-    public static MutableComponent clearedMessage(MinecraftServer server, int n, boolean nuclear) {
-        MutableComponent message = Component.translatable(nuclear ? "incoming.cleared" : "incoming.cleared.conventional", n);
-        if (!nuclear) return message;
-        int ruins = 0;
-        for (ServerLevel level : server.getAllLevels()) ruins += ua.zentix.incoming.nuclear.world.NuclearWorld.get(level).settling(level).size();
-        return ruins == 0 ? message : message.append(" ").append(Component.translatable("incoming.cleared.ruins", ruins));
     }
 }
