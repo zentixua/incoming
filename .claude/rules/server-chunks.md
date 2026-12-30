@@ -9,7 +9,7 @@ paths:
 
 # Chunks, tickets and server tick
 
-Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls behind it.
+Never reading unloaded chunks from tick: AGENTS.md.
 
 ## Ground (`util/Terrain`, `util/TerrainSurvey`)
 - `Terrain.estimate` returns height + source; the caller chooses `Allowed` (`CHUNK` in world, `FLIGHT` outside,
