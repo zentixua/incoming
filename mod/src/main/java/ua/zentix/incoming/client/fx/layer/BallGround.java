@@ -34,7 +34,7 @@ import java.util.Arrays;
 final class BallGround {
     private BallGround() {}
 
-    static final int MAPS = 3, TILE = 16, MIDDLE_CELL = 4, FAR_CELL = 16;
+    static final int TILE = 16, MIDDLE_CELL = 4, FAR_CELL = 16;
     static final int[] CELL = {1, MIDDLE_CELL, FAR_CELL}, SIDE = {1024, 512, 512};
     /** Each map is read this far from its middle, blocks: two tiles short of its half, so that a tile is there before the ray is ({@code BALL_REACH}). */
     static final int NEAR = 480, MIDDLE = 896, FAR = 3584;
@@ -73,6 +73,8 @@ final class BallGround {
         final long[] held;
         final float[] top;
         final java.util.BitSet stale;
+        /** Of a stale tile, the texels to read again: from x, from z, to x, to z. A chunk is one texel of the coarsest map, and the other 255 of its tile took as long as all the near ones. */
+        final byte[] part;
         /** The map as it is here, level after level, and the tiles of it the card does not have yet; its levels coarser than a tile too. */
         final float[][] image;
         final java.util.BitSet unsent;
@@ -84,7 +86,7 @@ final class BallGround {
 
         Land(int map) {
             this.map = map; cell = CELL[map]; side = SIDE[map]; tiles = side / TILE;
-            held = new long[tiles * tiles]; top = new float[tiles * tiles]; stale = new java.util.BitSet(tiles * tiles);
+            held = new long[tiles * tiles]; top = new float[tiles * tiles]; stale = new java.util.BitSet(tiles * tiles); part = new byte[4 * tiles * tiles];
             unsent = new java.util.BitSet(tiles * tiles);
             int levels = 1;
             for (int s = side; s > 1; s /= 2) levels++;
@@ -111,6 +113,7 @@ final class BallGround {
     /** Brings the maps round {@code eye}, {@code nanos} of reading at most and a tile at least. */
     static void update(ClientLevel level, Vec3 eye, long nanos) {
         if (level != world.get() || LANDS[0].texture < 0) {
+            packed();
             for (Land l : LANDS) { l.forget(); if (l.texture >= 0) blank(l); }
             world = new WeakReference<>(level); changesRead = GroundChanges.head();
         }
@@ -122,7 +125,7 @@ final class BallGround {
         if (whole && now - gathered < GATHERS) return;
         gathered = now;
         long head = GroundChanges.head();
-        if (!GroundChanges.since(changesRead, BallGround::changed)) for (Land l : LANDS) { l.stale.set(0, l.held.length); l.done = 0; }
+        if (!GroundChanges.heightsSince(changesRead, BallGround::changed)) changed(-(1 << 30), -(1 << 30), 1 << 30, 1 << 30);
         changesRead = head;
         long start = System.nanoTime();
         int n = 0;
@@ -142,7 +145,8 @@ final class BallGround {
                 long key = key(x, z);
                 if (l.held[slot] == key && !l.stale.get(slot)) continue;
                 if (n > 0 && System.nanoTime() - start > nanos) break;
-                float top = read(level, l, x, z);
+                if (l.held[slot] == key) again(l, slot); else whole(l, slot);
+                float top = read(level, l, slot, x, z);
                 keep(l, slot, top);
                 l.held[slot] = key; l.stale.clear(slot);
                 n++;
@@ -182,30 +186,68 @@ final class BallGround {
 
     private static void changed(int x0, int z0, int x1, int z1) {
         for (Land l : LANDS) {
-            int s = l.cell * TILE;
-            for (int x = Math.floorDiv(x0, s); x <= Math.floorDiv(x1, s); x++) for (int z = Math.floorDiv(z0, s); z <= Math.floorDiv(z1, s); z++) {
-                int slot = slot(l, x, z);
-                if (l.held[slot] != key(x, z)) continue;
-                l.stale.set(slot); l.done = 0;
-            }
+            if (l.tx == Integer.MIN_VALUE) continue;
+            // no more than the map can hold, land the eye has just left too, however wide the land that changed
+            int s = l.cell * TILE, half = l.tiles;
+            for (int x = Math.max(Math.floorDiv(x0, s), l.tx - half); x <= Math.min(Math.floorDiv(x1, s), l.tx + half - 1); x++)
+                for (int z = Math.max(Math.floorDiv(z0, s), l.tz - half); z <= Math.min(Math.floorDiv(z1, s), l.tz + half - 1); z++) {
+                    int slot = slot(l, x, z);
+                    if (l.held[slot] != key(x, z)) continue;
+                    if (widen(l.part, 4 * slot, !l.stale.get(slot), part(x0, x * s, l.cell, true), part(z0, z * s, l.cell, true), part(x1, x * s, l.cell, false), part(z1, z * s, l.cell, false))) {
+                        l.stale.set(slot); l.done = 0;
+                    }
+                }
         }
+    }
+
+    /** The first ({@code from}) or last texel of a tile beginning at block {@code start} that is read at or past block {@code at}, or before and at it; a texel is read in its middle. */
+    static int part(int at, int start, int cell, boolean from) {
+        long in = (long) at - start - cell / 2;
+        return (int) Mth.clamp(from ? Math.ceilDiv(in, (long) cell) : Math.floorDiv(in, (long) cell), from ? 0 : -1, from ? TILE : TILE - 1);
+    }
+
+    /** These texels too are to be read; {@code first}: no others were. False: none lies there. */
+    static boolean widen(byte[] part, int at, boolean first, int x0, int z0, int x1, int z1) {
+        if (x1 < x0 || z1 < z0) return false;
+        part[at] = (byte) (first ? x0 : Math.min(part[at], x0)); part[at + 1] = (byte) (first ? z0 : Math.min(part[at + 1], z0));
+        part[at + 2] = (byte) (first ? x1 : Math.max(part[at + 2], x1)); part[at + 3] = (byte) (first ? z1 : Math.max(part[at + 3], z1));
+        return true;
+    }
+
+    private static void whole(Land l, int slot) { widen(l.part, 4 * slot, true, 0, 0, TILE - 1, TILE - 1); }
+
+    /** The tile as it was read last, for what is not read again. */
+    private static void again(Land l, int slot) {
+        int x = slot % l.tiles * TILE, z = slot / l.tiles * TILE;
+        for (int j = 0; j < TILE; j++) System.arraycopy(l.image[0], (z + j) * l.side + x, TILE_READ.array(), j * TILE, TILE);
     }
 
     private static long key(int x, int z) { return (long) x << 32 | z & 0xFFFFFFFFL; }
 
     private static int slot(Land l, int x, int z) { return Math.floorMod(z, l.tiles) * l.tiles + Math.floorMod(x, l.tiles); }
 
-    /** A tile with its mip levels into {@link #TILE_READ}; returns its highest texel. */
-    private static float read(ClientLevel level, Land l, int tx, int tz) {
+    /** Of a tile what is to be read ({@code part}), and its mip levels, into {@link #TILE_READ}; returns its highest texel. */
+    private static float read(ClientLevel level, Land l, int slot, int tx, int tz) {
         int x0 = tx * l.cell * TILE, z0 = tz * l.cell * TILE;
         LevelChunk chunk = null;
         int cx = Integer.MIN_VALUE, cz = 0;
-        for (int j = 0; j < TILE; j++) for (int i = 0; i < TILE; i++) {
+        for (int j = l.part[4 * slot + 1]; j <= l.part[4 * slot + 3]; j++) for (int i = l.part[4 * slot]; i <= l.part[4 * slot + 2]; i++) {
             int x = x0 + i * l.cell + l.cell / 2, z = z0 + j * l.cell + l.cell / 2;
             if (x >> 4 != cx || z >> 4 != cz) chunk = level.getChunkSource().getChunkNow(cx = x >> 4, cz = z >> 4);
             TILE_READ.put(j * TILE + i, chunk != null ? top(chunk, x, z) : relief(x, z));
         }
+        heights += (l.part[4 * slot + 2] - l.part[4 * slot] + 1) * (l.part[4 * slot + 3] - l.part[4 * slot + 1] + 1);
         return mips(TILE_READ, 0);
+    }
+
+    /** Heights read so far, for the log. */
+    private static long heights;
+
+    /** For the log: how much of the land is there, and how many heights were read since the game began. */
+    static String ready() {
+        int done = 0, all = 0;
+        for (Land l : LANDS) { done += l.done; all += l.held.length; }
+        return 100 * done / all + " % of the land read, " + heights + " heights so far";
     }
 
     /** The highest of each four texels, level after level, behind the tile at {@code at}; returns the last. */
@@ -315,6 +357,7 @@ final class BallGround {
         boolean first = l.texture < 0;
         if (first) { l.texture = GlStateManager._genTexture(); l.forget(); }
         GlStateManager._bindTexture(l.texture);
+        packed();
         int m = 0;
         for (int s = l.side; s > 0; s /= 2, m++) {
             if (l.image[m] == null) l.image[m] = new float[s * s];

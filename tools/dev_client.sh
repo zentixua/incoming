@@ -19,16 +19,18 @@
 #                         player's; --debug: with one, for hot swap there too
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
-#   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile]
+#   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile [--until <ms>]]
 #                         run the command and count: FPS, longest frame and tick by second from the flash (a nuke) or the
 #                         command, uncapped; for a nuke also what its light on the world costs by pass, on the card and on the
-#                         processor. --profile: then what the render and server threads did, long frames apart
+#                         processor. --profile: then what the render and server threads did, long frames apart;
+#                         --until 900: the render thread from the zero to that ms alone, inclusive by our methods, sampled finer
+#                         (several bursts in one table: tools/FrameProfile.java)
 #   tools/dev_client.sh variants '<command>' [--age 5] [--each 4] [--live]
 #                         a nuclear burst held at that age, its light on the world drawn in several ways in turn (without rays, without the
 #                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute,
 #                         and a picture of each: mod/run/client/shots/way_*.png
 #                         --live: the burst goes on, the ways in turns of .3 s for --each s from that age (--age 0 --each 9)
-#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), off, … shipped
+#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), no_meter, off, … shipped
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed
@@ -156,17 +158,18 @@ again() {
 zero_of() { [[ $1 == *nuke* || $1 == *icbm* ]] && echo flash || echo now; }
 
 probe() {
-  local cmd=$1 zero seconds=12 warm=5 profile= csv t0; shift; zero=$(zero_of "$cmd"); t0=$(date +%s.%N)
+  local cmd=$1 zero seconds=12 warm=5 profile= until= csv t0; shift; zero=$(zero_of "$cmd"); t0=$(date +%s.%N)
   while [ $# -gt 0 ]; do
     case "$1" in
-      --from) zero=$2; shift ;; --seconds) seconds=$2; shift ;; --warm) warm=$2; shift ;; --profile) profile=1 ;;
+      --from) zero=$2; shift ;; --seconds) seconds=$2; shift ;; --warm) warm=$2; shift ;; --profile) profile=1 ;; --until) until=$2 profile=1; shift ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac; shift
   done
   touch "$DEV/probe"
   local jfr bin; bin=$(dirname "$(cat "$DEV/java")")
   if [ -n "$profile" ]; then
-    "$bin/jcmd" "$(cat "$DEV/pid")" JFR.start name=probe settings=default disk=true maxage=5m > "$DEV/jcmd.log" 2>&1 || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
+    "$bin/jcmd" "$(cat "$DEV/pid")" JFR.start name=probe settings=default disk=true maxage=5m \
+      ${until:+jdk.ExecutionSample#period=2ms jdk.NativeMethodSample#period=4ms} > "$DEV/jcmd.log" 2>&1 || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
   fi
   hand "fps $zero $seconds $warm $cmd" $((600 + ${seconds%.*})) || { [ -z "$profile" ] || "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe >/dev/null 2>&1; return 1; }
   csv=$(find "$RUN/fps" -name '*.csv' -newer "$DEV/probe" 2>/dev/null | tail -n 1)
@@ -175,7 +178,7 @@ probe() {
   [ -n "$profile" ] || return 0
   jfr="${csv%.csv}.jfr"
   "$bin/jcmd" "$(cat "$DEV/pid")" JFR.stop name=probe "filename=$jfr" > "$DEV/jcmd.log" 2>&1 && [ -s "$jfr" ] || { tail -n 5 "$DEV/jcmd.log" >&2; return 1; }
-  "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" 2>/dev/null
+  "$bin/java" "$ROOT/tools/FrameProfile.java" "$jfr" "$csv" ${until:+--until "$until"} 2>/dev/null
 }
 
 variants() {

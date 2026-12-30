@@ -2,8 +2,6 @@ package ua.zentix.incoming.client.fx.layer;
 
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -11,7 +9,6 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
@@ -75,18 +72,13 @@ final class TubePass {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, was);
     }
 
-    /** The textures of program s ({@code sampler3D} beside {@code sampler2D} may never share a unit, so with no tubes too); after {@link #upload}. */
-    static void bind(ShaderInstance s) {
+    /** The textures of the program ({@code sampler3D} beside {@code sampler2D} may never share a unit, so with no tubes too); after {@link #upload}. */
+    static void bind() {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + DATA_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, TEXTURES[ring]);
         GlStateManager._activeTexture(unit);
         TubeNoise.bind();
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "TubeData"), DATA_UNIT);
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "TubeNoise"), NOISE_UNIT);
-        ProgramManager.glUseProgram(program);
     }
 
     /** The sun, the sky and the air as the engine is told them ({@code OurSurroundings.sky}, {@code WorldLight.sky}, {@code MatterPicture.near}). */

@@ -232,6 +232,13 @@ public final class Collapse {
             if (frame != null) carry(x, y, z, -stuff[old].hold().weight());
             return old;
         }
+        int b = number(x, y, z, s);
+        left(b, x, y, z);
+        return b;
+    }
+
+    /** One more block of this fall; its number. */
+    private int number(int x, int y, int z, Stuff s) {
         if (count == stuff.length) {
             int n = count * 2;
             stuff = Arrays.copyOf(stuff, n);
@@ -246,7 +253,6 @@ public final class Collapse {
         fromX[count] = liesX[count] = x;
         fromY[count] = liesY[count] = y;
         fromZ[count] = liesZ[count] = z;
-        left(count, x, y, z);
         return count++;
     }
 
@@ -469,6 +475,52 @@ public final class Collapse {
         due = true;
     }
 
+    /** Every piece as it is now. */
+    public Flying flying() {
+        return new Flying(pieces, x0, y0, z0);
+    }
+
+    /**
+     * A block that was in the air when the server of its fall went down, of the body that flies so, by the cell it left then: the world has given it up already. Its number; it
+     * counts as come from where it is now, or from the cell it left, or the next free one over that: players take the block out of that cell, and a wall may stand where it flies. {@link #fly} sets the body on
+     * its way.
+     */
+    public int enlist(Flying.Way way, int x, int y, int z, Stuff s) {
+        Vector3f c = way.centre(x, y, z, x0, y0, z0);
+        int fx = floor(c.x) + x0, fy = floor(c.y) + y0, fz = floor(c.z) + z0;
+        if (at(fx, fy, fz).form() == Stuff.Form.VOID) return number(fx, fy, fz, s);
+        for (int up = 0; up < 64; up++) if (at(x, y + up, z).form() == Stuff.Form.VOID) return number(x, y + up, z, s);
+        return number(x, y + 64, z, s);
+    }
+
+    /** Such a body flies on: its blocks by number, and the cells they left; {@code whole}: it was one, else it goes in parts as what loses its hold does. */
+    public void fly(Flying.Way way, int[] block, int[] x, int[] y, int[] z, boolean whole) {
+        int n = 0;
+        int[] all = new int[block.length], lx = x.clone(), ly = y.clone(), lz = z.clone();
+        for (int i = 0; i < block.length; i++) {
+            lx[i] -= way.x();
+            ly[i] -= way.y();
+            lz[i] -= way.z();
+            Stuff s = stuff[block[i]];
+            if (s.solid() && s.form() != Stuff.Form.PANE) {
+                all[n++] = i;
+                continue;
+            }
+            Vector3f c = way.centre(x[i], y[i], z[i], x0, y0, z0);
+            crumbs.add(new Crumb(block[i], c.x, c.y, c.z, 0, 0, 0));
+        }
+        if (n == 0) return;
+        Groups parts = new Groups(lx, ly, lz, all, n);
+        if (!whole && n > 2500) parts.shatter(n / 1200, rnd);
+        parts.connect();
+        Vector3f place = way.centre(way.x(), way.y(), way.z(), x0, y0, z0);
+        for (int g = 0; g < parts.count; g++) {
+            int[] pick = parts.of(g);
+            Vector3f arm = way.turn().transform(middle(block, lx, ly, lz, pick, pick.length));
+            piece(0, block, lx, ly, lz, pick, pick.length, place, 0, 0, 0, way.turn(), new Vector3f(way.spin()).cross(arm).add(way.speed()), way.spin());
+        }
+    }
+
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
     public boolean remove(int x, int y, int z, float vx, float vy, float vz, boolean crushed) {
         return remove(x, y, z, vx, vy, vz, crushed, true);
@@ -548,7 +600,6 @@ public final class Collapse {
         boolean asked = asked();
         if (px.isEmpty() && !asked && !(tore && frame != null)) return;
         if (!falls) {
-
             px.clear();
             py.clear();
             pz.clear();
@@ -571,6 +622,8 @@ public final class Collapse {
                 pz.add(keyZ(k));
             }
             Frame old = frame;
+            // the next look does not see them any more, and the end of the fall asks beside all that went (hangs)
+            if (old != null) old.gone(dropped);
             int n = px.size(), m = old == null ? 0 : old.n;
             int[] sx = Arrays.copyOf(px.elements(), n + m), sy = Arrays.copyOf(py.elements(), n + m), sz = Arrays.copyOf(pz.elements(), n + m);
             int c = n;
@@ -673,6 +726,8 @@ public final class Collapse {
         hulls(List.of());
         pieces.clear();
         if (solids != null) solids.close();
+        // asked again it would answer from memory that is no longer there, and the game stops
+        solids = null;
     }
 
     // ---- pieces ----
@@ -736,18 +791,23 @@ public final class Collapse {
 
     /** A part of a piece goes on with the piece's own movement at that place. */
     private void part(Piece of, int[] pick, int n, float slow, float jitter) {
-        double w = 0, mx = 0, my = 0, mz = 0;
-        for (int i = 0; i < n; i++) {
-            double m = Math.max(.05, stuff[of.block[pick[i]]].hold().weight());
-            w += m;
-            mx += m * of.lx[pick[i]];
-            my += m * of.ly[pick[i]];
-            mz += m * of.lz[pick[i]];
-        }
-        Vector3f arm = of.turn.transform(new Vector3f((float) (mx / w) - of.cx, (float) (my / w) - of.cy, (float) (mz / w) - of.cz));
+        Vector3f arm = of.turn.transform(middle(of.block, of.lx, of.ly, of.lz, pick, n).sub(of.cx, of.cy, of.cz));
         Vector3f speed = new Vector3f(of.spin).cross(arm).add(of.speed).mul(slow).add(shake(jitter), 0, shake(jitter));
         Vector3f spin = new Vector3f(of.spin).add(shake(jitter), shake(jitter) * .7f, shake(jitter));
         piece(of.id, of.block, of.lx, of.ly, of.lz, pick, n, of.at, of.cx, of.cy, of.cz, of.turn, speed, spin);
+    }
+
+    /** Centre of mass of the picked blocks in their lattice. */
+    private Vector3f middle(int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n) {
+        double w = 0, mx = 0, my = 0, mz = 0;
+        for (int i = 0; i < n; i++) {
+            double m = Math.max(.05, stuff[block[pick[i]]].hold().weight());
+            w += m;
+            mx += m * lx[pick[i]];
+            my += m * ly[pick[i]];
+            mz += m * lz[pick[i]];
+        }
+        return new Vector3f((float) (mx / w), (float) (my / w), (float) (mz / w));
     }
 
     private float shake(float j) {
@@ -830,6 +890,8 @@ public final class Collapse {
             due = false;
             look();
         }
+        // while the frame waits for a look, or all that strikes it till then would strike at once
+        if (frame != null && steps % LOOKS == 0 && (open > 0 || due)) frame.moment();
         if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT, WORK)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);
@@ -1129,20 +1191,26 @@ public final class Collapse {
                 y = best;
                 z = bz;
             }
-            // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
-            Stuff there = at(x, y, z);
-            if (there.hold().weight() > 0 || caught(x, floor(c[k].y + .25f) + y0, y, z)) {
-                crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
-                continue;
-            }
-            if (there.form() != Stuff.Form.VOID) {
-                // grass, a torch: crushed
-                crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
-                if (frame != null) frame.remove(x, y, z);
-            }
-            lies(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn));
-            fresh.add(b);
+            if (caught(x, floor(c[k].y + .25f) + y0, y, z)) crumbs.add(new Crumb(b, c[k].x, c[k].y, c[k].z, 0, 0, 0));
+            else if (comes(b, x, y, z, c[k].x, c[k].y, c[k].z, new Quaternionf(p.turn))) fresh.add(b);
         }
+    }
+
+    /** The block comes to rest in the cell, if what stands there lets it; else it goes to bits. */
+    private boolean comes(int b, int x, int y, int z, float fx, float fy, float fz, Quaternionf turn) {
+        Stuff there = at(x, y, z);
+        // a fence or a crown stands in the only place left: it stays, and a block laid over it would be one the world never gets
+        if (there.hold().weight() > 0) {
+            crumbs.add(new Crumb(b, fx, fy, fz, 0, 0, 0));
+            return false;
+        }
+        if (there.form() != Stuff.Form.VOID) {
+            // grass, a torch: crushed
+            crumbs.add(new Crumb(leave(x, y, z, there), x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, 0, 0, 0));
+            if (frame != null) frame.remove(x, y, z);
+        }
+        lies(b, x, y, z, fx, fy, fz, turn);
+        return true;
     }
 
     /** The block comes to rest in the cell; {@code fx, fy, fz}: where it was the moment before. */
@@ -1190,11 +1258,11 @@ public final class Collapse {
             int x = liesX[b], y = Column.down(this::solid, x, liesY[b], liesZ[b]), z = liesZ[b];
             if (y == liesY[b]) continue;
             leave(x, liesY[b], z, stuff[b]);
-            lies(b, x, y, z, x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, new Quaternionf());
+            comes(b, x, y, z, x - x0 + .5f, y - y0 + .5f, z - z0 + .5f, new Quaternionf());
         }
         for (Fall f : falls) {
             f.lay();
-            for (int[] c : f.lies) lies(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
+            for (int[] c : f.lies) comes(ends.remove(key(c[3], c[4], c[5])), c[0], c[1], c[2], c[0] - x0 + .5f, c[1] - y0 + .5f, c[2] - z0 + .5f, new Quaternionf());
         }
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));

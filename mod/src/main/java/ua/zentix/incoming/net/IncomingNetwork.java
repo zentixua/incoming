@@ -21,7 +21,11 @@ public final class IncomingNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar(version());
+        register(event, version());
+    }
+
+    static void register(RegisterPayloadHandlersEvent event, String version) {
+        PayloadRegistrar r = event.registrar(version);
 
         r.playToClient(S2C.Blast.TYPE, S2C.Blast.CODEC, (p, ctx) -> ClientHooks.get().blast(p));
         r.playToClient(S2C.BunkerImpact.TYPE, S2C.BunkerImpact.CODEC, (p, ctx) -> ClientHooks.get().bunkerImpact(p));
@@ -41,7 +45,6 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeWarning.TYPE, S2C.NukeWarning.CODEC, (p, ctx) -> ClientHooks.get().nukeWarning(p));
         r.playToClient(S2C.NukeDetonation.TYPE, S2C.NukeDetonation.CODEC, (p, ctx) -> ClientHooks.get().nukeDetonation(p));
         r.playToClient(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, (p, ctx) -> ClientHooks.get().nukeDebris(p));
-        r.playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ClientHooks.get().nukeFlashMarks(p));
         r.playToClient(S2C.MobFright.TYPE, S2C.MobFright.CODEC, (p, ctx) -> ClientHooks.get().mobFright(p));
         // Flashback recordings made with 3.14.0 to 3.15.x hold these two: registered and decoded, then dropped, so that
         // those recordings still play (replay.md). Nothing sends them.
@@ -84,15 +87,19 @@ public final class IncomingNetwork {
         r.playToServer(C2S.ChunksAsked.TYPE, C2S.ChunksAsked.CODEC, ua.zentix.incoming.work.ChunkDelivery::asked);
         r.playToClient(S2C.ChunksStand.TYPE, S2C.ChunksStand.CODEC, (p, ctx) -> ClientHooks.get().chunksStand(p));
         r.playToServer(C2S.VoxyStale.TYPE, C2S.VoxyStale.CODEC, ua.zentix.incoming.compat.VoxyLods::stale);
+        // that all burnt land has come: in the game's own queue behind it, or it overtakes the burst and the land it speaks of
+        r.playToClient(S2C.FlashDone.TYPE, S2C.FlashDone.CODEC, (p, ctx) -> ClientHooks.get().flashDone(p));
         // Decode sections and ingest into Voxy on network thread: game thread never waits (Voxy accepts any thread). The
         // server takes acknowledgements on its network thread too: the freed window sends at once, not on the next tick.
-        event.registrar(version()).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
+        event.registrar(version).executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK)
                 .playToServer(C2S.LodBatchReceived.TYPE, C2S.LodBatchReceived.CODEC, ua.zentix.incoming.compat.VoxyLods::batchReceived)
                 .playToServer(C2S.ChunksReceived.TYPE, C2S.ChunksReceived.CODEC, ChunkLine::received)
                 .playToClient(S2C.ChunksSent.TYPE, S2C.ChunksSent.CODEC, (p, ctx) -> ClientHooks.get().chunksSent(p, ctx))
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
                 .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
-                .playToClient(S2C.FlashDone.TYPE, S2C.FlashDone.CODEC, (p, ctx) -> ClientHooks.get().flashDone(p))
+                .playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().nukeFlashMarks(p)))
+                .playToClient(S2C.FlashBurnt.TYPE, S2C.FlashBurnt.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().flashBurnt(p)))
+                .playToClient(S2C.BurnAhead.TYPE, S2C.BurnAhead.CODEC, (p, ctx) -> ClientHooks.get().burnAhead(p))
                 .playToClient(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, (p, ctx) -> ClientHooks.get().ruinAhead(p))
                 .playToClient(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, (p, ctx) -> ClientHooks.get().lodBatchFinished(p, ctx));
     }

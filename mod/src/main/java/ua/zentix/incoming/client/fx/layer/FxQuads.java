@@ -202,9 +202,6 @@ public final class FxQuads implements SmokeTubes.Out {
     /** The frame's tubes. */
     public int tubes() { return tubeCount; }
 
-    /** The numbers of the frame's tubes ({@link TubePass#TEXELS} × 4 each, as {@code fx.vsh} reads them). */
-    float[] tubeNumbers() { return tubes; }
-
     /**
      * A piece of thin smoke ({@code tube.glsl}): the line a–b spread by a Gaussian, within the figure of four corners {@code q} (x, y, z from the eye), sorted at
      * {@code key}. Its numbers go to the shader by its own number in the vertex; {@code seed}, 0…255, names its trail ({@link #trailKey}).
@@ -596,17 +593,14 @@ public final class FxQuads implements SmokeTubes.Out {
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + RECT_UNIT);
             org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, rect);
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-            com.mojang.blaze3d.shaders.Uniform.uploadInteger(com.mojang.blaze3d.shaders.Uniform.glGetUniformLocation(s.getId(), "HalfRect"), RECT_UNIT);
             for (int i = 0; i < 4; i++) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL30.GL_CLIP_DISTANCE0 + i);
         }
         if (split > 0) {
-            // tile cuts on their own unit, the unit into the program on every bind (Veil recompiles programs;
-            // OpenAir.bind)
+            // tile cuts on their own unit
             int unit = com.mojang.blaze3d.platform.GlStateManager._getActiveTexture();
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + CUT_UNIT);
             org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, cut);
             com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-            com.mojang.blaze3d.shaders.Uniform.uploadInteger(com.mojang.blaze3d.shaders.Uniform.glGetUniformLocation(s.getId(), "HalfCut"), CUT_UNIT);
         }
     }
 

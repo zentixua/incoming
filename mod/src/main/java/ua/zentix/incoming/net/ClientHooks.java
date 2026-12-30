@@ -62,7 +62,10 @@ public interface ClientHooks {
 
     default void nukeDebris(S2C.NukeDebris p) {}
 
-    default void nukeFlashMarks(S2C.NukeFlashMarks p) {}
+    /** As {@link #nukeFlashMarks}. */
+    default Runnable flashBurnt(S2C.FlashBurnt p) { return () -> {}; }
+    /** On the network's thread; what it returns runs on the client's, in the packets' order. */
+    default Runnable nukeFlashMarks(S2C.NukeFlashMarks p) { return () -> {}; }
 
     default void mobFright(S2C.MobFright p) {}
 
@@ -73,6 +76,8 @@ public interface ClientHooks {
     default void nukeTick(S2C.NukeTick p) {}
 
     /** Network thread. */
+    default void burnAhead(S2C.BurnAhead p) {}
+
     default void ruinAhead(S2C.RuinAhead p) {}
 
     /** The land in sight, or all of it, has come as the flash left it. */

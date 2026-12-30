@@ -25,6 +25,7 @@
     "client.ItemInHandMixin",
     "client.LightSourcesMixin",
     "client.NeoServerTimeMixin",
+    "client.SectionBiomes",
     "client.ServerTimeMixin",
     "level.ClientBlockChangeMixin",
     "sodium.ClonedChunkSectionMixin",

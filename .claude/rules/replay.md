@@ -37,6 +37,8 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
 - Chunk-state packets (`S2C.NukeFlashMarks`): a snapshot holds only a type's last packet, so replay clients keep marks
   on chunk unload and show the layer by their own clock (`FlashMarksClient.index`: layer time ≤ clock + 20 ticks). Known
   gap: a far seek to where the chunk arrived before the snapshot may miss them.
+- What a mod packet writes into chunks is unknown to the replay's server (its world has only the game's packets) and gone after a jump. So a client that records writes the same as game packets into the recording
+  (`FlashbackReplay.also`, `S2C.FlashBurnt`), and in a replay `FlashBurn` takes the marks alone.
 - `S2C.SubstationFire` is such a packet too: of several burning substations a snapshot keeps one's age, the others' oil starts anew where the
   camera comes near (`GridEffects.substation`).
 - Conventional strike state (`S2C.StrikeClouds`, `strike/StrikeClouds`, `client/far/ClientStrikeClouds`): live cloud
@@ -49,9 +51,11 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
 - Far land (`client/replay/Far*`, only beside Voxy): a recording holds only the path of Voxy's live database (`voxy_storage_path`), and the replay opens that one. So while Flashback records,
   `FarRecorder` keeps each section Voxy overwrites, whoever does it (`WorldUpdater.insertUpdate`), as it was and as it became, in an action of ours beside the packets (`incoming:far_land_optional`:
   Flashback skips an unknown action whose name ends in `optional`, and no packet of it reaches the client). `RecordedBursts` reads them with the clock, `FarReplay` gives Voxy the state of the replay's tick both ways;
-  an export waits for it each tick, and Voxy for its meshes (`FinishedFrames`: Flashback's own word for that does not pass Roxy); after a jump it throws three frames away. **A replay never writes into the player's database:** `FarCopy` lies over it in memory (`VoxyClientInstance.createStorage`), and `FarReplay` writes into nothing else.
+  an export waits for it each tick, and Voxy for its meshes (`FinishedFrames`: Flashback's own word for that does not pass Roxy); after a jump it throws three frames away. **A replay never writes into the player's database:** `FarCopy` lies over it in memory (`VoxyClientInstance.createStorage`), and `FarReplay` writes into nothing else. It extends a class of Voxy's, so the hook, which runs in every world, asks `FarLand.opened` and never it (`OptionalHookTest`).
   Ruins given to Voxy ahead of the wave count from when `VoxyHold` lets them go (`hides`); a recording begun during the flight has no other land than those.
   Not covered: what changes after the recording was stopped, or past 256 MB of far land in it, shows from its beginning, as in a recording made before this. Check: `far-land` scenario (`FarLandCheck`) in a launcher's folder with Connector.
+- An export clears what is in the air 40 ticks before its first frame, puts the camera to its place only at the end of them, and gives no more time: what falls or drifts for longer must be made at its age where
+  the eye arrives, in the frame (`NukeAsh.frame`: until one is drawn a tick knows the old eye), as after a jump. Check: `export` scenario (`ExportCheck`), run as `far-land`.
 - Video export draws frames without `RenderFrameEvent`: state reset only there keeps its pre-export value
   (`NukeLight.fresh` samples by game time). Export (`FlashbackReplay.exporting`, `Flashback.EXPORT_JOB` non-null) is not
   real-time, so frame-budget controls must not lower quality. The frame has the video's size

@@ -43,6 +43,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.Base;
 import ua.zentix.base.api.*;
 import ua.zentix.base.inside.EventsCheck;
+import ua.zentix.base.inside.GrainsCheck;
 
 /** The shared types at work in a world. */
 @GameTestHolder(Base.ID)
@@ -444,6 +445,7 @@ public final class BaseGameTests {
         for (Cause c : List.of(cause(), new Cause(UUID.randomUUID(), Base.id("test"), UUID.randomUUID(), EntityType.TNT, new WorldRules(true, false, true, false, true)))) {
             t.assertTrue(Cause.CODEC.parse(ops, Cause.CODEC.encodeStart(ops, c).getOrThrow()).getOrThrow().equals(c), "saved: " + c);
             var seen = new ArrayList<Running.Shown<Integer>>();
+            Own.after(t, () -> WATCHER[0] = null);
             WATCHER[0] = new Running.Watcher<>() {
                 @Override public void began(Running.Shown<Integer> e) { seen.add(e); }
                 @Override public void changed(Running.Shown<Integer> e, Integer before) { t.assertTrue(before == 5 && e.state() == 6, "the state changes"); }
@@ -472,7 +474,7 @@ public final class BaseGameTests {
         level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
         var writer = BlockWriter.of(level, cause());
         List<BlockPos> told = new ArrayList<>();
-        BlockWriter.watch((l, places) -> told.addAll(places));
+        Own.watch(t, (l, places) -> told.addAll(places));
         var done = writer.set(new BlockWriter.Portion().add(p, Blocks.BRICKS.defaultBlockState(), Blocks.AIR.defaultBlockState()));
         t.assertTrue(told.contains(p), "who watches is told");
         t.assertTrue(level.getBlockState(p.above()).is(Blocks.TORCH), "nothing reacts by itself");
@@ -490,7 +492,7 @@ public final class BaseGameTests {
         BlockState was = level.getBlockState(chest), air = Blocks.AIR.defaultBlockState(), bricks = Blocks.BRICKS.defaultBlockState();
         Cause cause = cause();
         List<String> told = new ArrayList<>();
-        BlockWriter.log((l, at, before, now, held, by) -> {
+        Own.log(t, (l, at, before, now, held, by) -> {
             // other tests go on meanwhile
             if (by == cause) told.add(at.toShortString() + before + now + (held == null ? "" : held.getList("Items", 10).size()));
         });
@@ -498,6 +500,23 @@ public final class BaseGameTests {
         BlockWriter.of(level, cause).set(new BlockWriter.Portion().add(chest, was, air).add(other, air, bricks).add(chest.below(), Blocks.TNT.defaultBlockState(), air));
         t.assertTrue(told.equals(List.of(chest.toShortString() + was + air + 1, other.toShortString() + air + bricks)), "told: " + told);
         t.succeed();
+    }
+
+    /** Sand that waits for its tick in chunks that have left memory is remembered, but not without end. */
+    @GameTest(template = "pad", batch = "grainsaway", timeoutTicks = 1000)
+    public static void grainsInChunksThatLeftAreBounded(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos far = t.absolutePos(BlockPos.ZERO).offset(1 << 20, 0, 1 << 20);
+        int most = GrainsCheck.MOST, before = GrainsCheck.waiting(level);
+        GrainsCheck.wake(level, far, 100);
+        t.startSequence().thenIdle(201).thenExecute(() -> {
+            GrainsCheck.wake(level, far.offset(0, 0, 9999), 1);
+            t.assertTrue(GrainsCheck.waiting(level) >= 101, "a few are forgotten: " + GrainsCheck.waiting(level) + " wait, before " + before);
+            GrainsCheck.wake(level, far, most + 1);
+        }).thenIdle(201).thenExecute(() -> {
+            GrainsCheck.wake(level, far, 1);
+            t.assertTrue(GrainsCheck.waiting(level) < 1000, GrainsCheck.waiting(level) + " places still wait");
+        }).thenSucceed();
     }
 
     @GameTest(template = "pad")
@@ -537,6 +556,7 @@ public final class BaseGameTests {
     @GameTest(template = "pad")
     public static void lanesWork(GameTestHelper t) {
         UNITS.set(1000);
+        Own.after(t, () -> UNITS.set(0));
         t.succeedWhen(() -> t.assertTrue(UNITS.get() == 0, "units left: " + UNITS.get()));
     }
 

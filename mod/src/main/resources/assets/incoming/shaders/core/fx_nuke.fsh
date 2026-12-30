@@ -6,11 +6,11 @@
 #moj_import <incoming:see.glsl>
 #moj_import <incoming:ball_light.glsl>
 
-// Nuclear light on the frame (client/fx/layer/NukePass), ONE, SRC_ALPHA over it: fireballs and Wilson clouds (fx_nuke_ball), flames of a burning city on its
+// Nuclear light on the frame (client/fx/layer/NukePass), ONE, SRC_ALPHA over it: fireballs (fx_nuke_ball), flames of a burning city on its
 // surfaces, the balls' light on the world and in the eye, and the frame's one exposure under the flash. Blending can only attenuate: while a ball
 // lights the world the pass takes a copy of the frame and writes the whole pixel.
 
-// balls and shells before the world: light, transmittance
+// balls before the world: light, transmittance
 uniform sampler2D Sampler0;
 // world distance behind the pixel, of the nearest see-through surface in green (SceneDepth); light and transmittance of that surface
 uniform sampler2D Sampler1;
@@ -24,7 +24,6 @@ uniform mat4 InvViewProj;
 uniform vec3 PallForward;
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
-uniform mat4 NukeShell;
 uniform mat4 PallFire0;
 uniform mat4 PallFire1;
 // ground zeros of the storms from the eye
@@ -83,7 +82,8 @@ vec4 ballEye() {
 // strength, flickering; a subpixel one takes the mean patch share (no distant shimmer). Absent closer than FLAME_NEAR (F[2].w), fades in to 1.5 times it:
 // nearer it looks like paint on blocks, where real vanilla fire burns. Also uniform fire glow on the surroundings (a burning city is orange at night).
 vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
-    if (F[0].x <= 0.0) return vec3(0.0);
+    // absent this near (near below)
+    if (F[0].x <= 0.0 || dist <= F[2].w) return vec3(0.0);
     float h = p.y - at.y;
     // world distance includes clouds: they do not burn
     if (h < -80.0 || h > 200.0 || p.y > F[3].w - 6.0) return vec3(0.0);
@@ -187,9 +187,9 @@ vec3 flashVeil(vec3 dir, float behind, float dist) {
         float d2 = dot(b.xyz, b.xyz), d = sqrt(d2);
         float theta = degrees(acos(clamp(dot(dir, b.xyz / d), -1.0, 1.0)));
         float th = max(theta, degrees(atan(b.w / d)));
-        // in the eye, so over the Wilson shell and smoke too; not over the ball (as FxBloom: no glow on the glowing body). Its
+        // in the eye, so over mist and smoke too; not over the ball (as FxBloom: no glow on the glowing body). Its
         // edge is torn (ballBoiling) on both sides of its law, so there what the picture lets through says it, and past the
-        // farthest tear everything takes the veil. A third let through is enough: the thin shell stood as a dark ring. The
+        // farthest tear everything takes the veil. A third let through is enough: with less, thin mist stood as a dark ring. The
         // engine's own fire in the ball takes none: a veil on the rim round it made two flat discs of the ball
         float disc = degrees(atan(b.w / d));
         // over what stands before the ball the core has no rim either: its flat disc lay on the road below the ball
@@ -248,7 +248,7 @@ void main() {
         if (far0 > 0.0) laid.rgb += flames(Sampler3, PallFireAt0, PallFire0, dir * far0, far0, pixel * far0) * laid.a;
         if (far1 > 0.0) laid.rgb += flames(Sampler4, PallFireAt1, PallFire1, dir * far1, far1, pixel * far1) * laid.a;
     }
-    // a ball brightens the world: the whole pixel is written, the ball and shells over the lit world
+    // a ball brightens the world: the whole pixel is written, the ball over the lit world
     vec3 ballLit = vec3(0.0);
     bool whole = false;
     if (balls && depth < 1e8 && laid.a > 0.005) {
@@ -295,12 +295,12 @@ void main() {
         if (whole) fragColor = vec4(ballLit, 0.0);
         return;
     }
-    // a see-through surface before the world: a ball or shell behind it, and the flames, are seen through it (see.glsl)
+    // a see-through surface before the world: a ball behind it, and the flames, are seen through it (see.glsl)
     if (FxSee > 0.5) {
         float pane = pallScene(behindPixel.g);
         if (seeBehind(depth, pane)) {
             vec4 g = texelFetch(FxGlass, full, 0), front = vec4(0.0, 0.0, 0.0, 1.0);
-            if (nukeThrough(NukeAt, NukeLook, NukeShell, dir, pane / across, false) < 0.999) front = laid;
+            if (nukeThrough(NukeAt, NukeLook, dir, pane / across, false) < 0.999) front = laid;
             laid.rgb = vec3(seeMediumLight(laid.r, laid.a, front.r, front.a, g.r, g.a),
                     seeMediumLight(laid.g, laid.a, front.g, front.a, g.g, g.a), seeMediumLight(laid.b, laid.a, front.b, front.a, g.b, g.a));
         }
@@ -315,7 +315,9 @@ void main() {
     if (PallFlash.y > 0.0 && balls) {
         vec3 veil = flashVeil(dir, behind, dist) * PallFlash.y;
         if (dot(veil, PALL_LUMA) > 1e-4) {
-            vec3 now = laid.rgb + laid.a * texelFetch(Sampler9, full, 0).rgb;
+            vec3 now = laid.rgb;
+            // a lit pixel has the frame in it already
+            if (laid.a > 0.0) now += laid.a * texelFetch(Sampler9, full, 0).rgb;
             laid = vec4(pallDisplay(pallLinear(now.r) + veil.r), pallDisplay(pallLinear(now.g) + veil.g), pallDisplay(pallLinear(now.b) + veil.b), 0.0);
             // half a screen step of noise: the wide veil's 8-bit steps would show as rings over a dark frame
             laid.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;

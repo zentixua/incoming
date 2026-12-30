@@ -33,7 +33,7 @@ import ua.zentix.scene.view.ShaderPack;
 import java.nio.FloatBuffer;
 
 /**
- * Nuclear light on the frame, before the matter engine and the layer's quads: fireballs and Wilson clouds ({@code fx_nuke_ball}: a picture of their own,
+ * Nuclear light on the frame, before the matter engine and the layer's quads: fireballs ({@code fx_nuke_ball}: a picture of their own,
  * which the engine and the quads take too), then flames of a burning city on its surfaces, the balls' light on the world and in the eye and the frame's one
  * exposure under the flash ({@code fx_nuke}). The cloud, its stem and the smoke of the fires are the matter engine's.
  */
@@ -58,7 +58,7 @@ public final class NukePass {
     /** One frame's. Colours and lights are linear, a white wall at noon 1, unless said otherwise. */
     public static final class Frame {
         /** Balls drawn, the farthest detonation first, a column each ({@code nuke.glsl}); light of the ball's surface and its temperature, K. */
-        public final Matrix4f at = new Matrix4f().zero(), look = new Matrix4f().zero(), shell = new Matrix4f().zero(), glow = new Matrix4f().zero();
+        public final Matrix4f at = new Matrix4f().zero(), look = new Matrix4f().zero(), glow = new Matrix4f().zero();
         public int drawn;
         /** Balls and caps that light the world: place from the eye and radius; light at the surface as the frame shows it, and the air's extinction, 1/block. */
         public final Matrix4f balls = new Matrix4f().zero(), ballLight = new Matrix4f().zero();
@@ -87,7 +87,7 @@ public final class NukePass {
         public final Vector4f faceShade = new Vector4f(1, .5f, .8f, .6f);
 
         /** Nothing of detonations: what the pass is prepared with. */
-        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballUnder.zero(); ballHeld.zero(); ballDust.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
+        public void clear() { drawn = 0; at.zero(); look.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballUnder.zero(); ballHeld.zero(); ballDust.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
     }
 
     static final Frame NONE = new Frame();
@@ -165,7 +165,7 @@ public final class NukePass {
         return t;
     }
 
-    /** Balls and shells of the frame drawn last: light in display values and what they pass, before the world behind each pixel. */
+    /** Balls of the frame drawn last: light in display values and what they pass, before the world behind each pixel. */
     static int picture() { return targets.picture; }
 
     /** That picture in the view of the player, if this frame drew one, 0: none. */
@@ -182,6 +182,9 @@ public final class NukePass {
     static int fire(int k) { return FIRE_NOW[k]; }
 
     static void second() { GPU.second(); SHADE.second(); }
+
+    /** For the log: what the shadows of a ball have of the land. */
+    public static String land() { return BallGround.ready(); }
 
     public static String describe() { return String.format(java.util.Locale.ROOT, "nuclear light %.3f ms (longest %.3f, %d frames), of it shadows %.3f ms (longest %.3f), %s", GPU.lastMean, GPU.lastMax, GPU.lastFrames,
             SHADE.lastMean, SHADE.lastMax, BallShadow.describe()); }
@@ -206,7 +209,7 @@ public final class NukePass {
         b.safeGetUniform("PallAir").set(f.air.x, f.air.y, f.air.z, f.air.w); b.safeGetUniform("PallAirSky").set(f.airSky.x, f.airSky.y, f.airSky.z);
         b.safeGetUniform("PallAirFog").set(f.airFog.x, f.airFog.y, f.airFog.z, f.airFog.w); b.safeGetUniform("PallSun").set(f.sun.x, f.sun.y, f.sun.z);
         b.safeGetUniform("PallSunLight").set(f.sunLight.x, f.sunLight.y, f.sunLight.z); b.safeGetUniform("PallSkyLight").set(f.skyLight.x, f.skyLight.y, f.skyLight.z);
-        int part = FxViews.secondary() ? -1 : BallTimes.BALL.begin();
+        int part = begun(BallTimes.BALL);
         CardNames.open("itself");
         quad(b, true);
         CardNames.close();
@@ -227,14 +230,19 @@ public final class NukePass {
             }
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, before); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         }
+        // the air's light is read before the card's work is timed: the card may wait for the processor there
+        long from = BallTimes.now();
+        CardNames.open("air read");
+        boolean open = f.ballsLit && mc.level != null && OpenAir.update(mc.level, eye);
+        CardNames.close();
+        BallTimes.took(BallTimes.AIR, from);
         // blending only attenuates: where a ball brightens the world the pass writes the whole pixel
-        part = FxViews.secondary() ? -1 : BallTimes.FRAME.begin();
+        part = begun(BallTimes.COPY);
         CardNames.open("copy of the frame");
         boolean lit = f.ballsLit && targets.copied();
         CardNames.close();
-        CardNames.open("air read");
-        boolean open = lit && mc.level != null && OpenAir.update(mc.level, eye);
-        CardNames.close();
+        BallTimes.COPY.end(part);
+        open &= lit;
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.setShaderTexture(0, targets.picture); RenderSystem.setShaderTexture(1, scene);
@@ -250,10 +258,14 @@ public final class NukePass {
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
         film(c); BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
         if (lit && !FxViews.secondary() && NukeLight.day() > 0) {
+            part = begun(BallTimes.METER);
             CardNames.open("light meter");
-            BallMeter.ask(c, f, targets.w, targets.h);
+            boolean away = BallTimes.way != BallTimes.Way.NO_METER && BallMeter.ask(c, f, targets.w, targets.h);
             CardNames.close();
-        }
+            BallTimes.METER.end(part);
+            if (away) back(before);
+        } else if (f == NONE && !FxViews.secondary()) { BallMeter.prepare(c, f, targets.w, targets.h); back(before); }
+        part = begun(BallTimes.FRAME);
         CardNames.open("composite");
         quad(c, false);
         CardNames.close();
@@ -308,10 +320,16 @@ public final class NukePass {
     /** How the lit world is brought to the screen: a pack's frame has its film curve on it. By night and with the flash off both as they were. */
     private static void film(ShaderInstance s) { float day = (float) NukeLight.day(); s.safeGetUniform("BallFilm").set(ShaderPack.on() ? day : 0, day); }
 
+    /** From a picture of its own to the frame, to be laid over it. */
+    private static void back(int frame) { GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, frame); RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]); RenderSystem.enableBlend(); }
+
+    /** A part's time on the card, of the player's own view. */
+    private static int begun(GpuTimer part) { return FxViews.secondary() ? -1 : part.begin(); }
+
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
 
-    /** Balls and shells before the layer's quads and probes ({@code nuke.glsl}: nukeThrough). */
-    static void places(ShaderInstance s, Frame f) { s.safeGetUniform("NukeAt").set(f.at); s.safeGetUniform("NukeLook").set(f.look); s.safeGetUniform("NukeShell").set(f.shell); }
+    /** Balls before the layer's quads and probes ({@code nuke.glsl}: nukeThrough). */
+    static void places(ShaderInstance s, Frame f) { s.safeGetUniform("NukeAt").set(f.at); s.safeGetUniform("NukeLook").set(f.look); }
 
     static void quad(ShaderInstance s, boolean surface) {
         RenderSystem.setShader(() -> s);
@@ -319,12 +337,12 @@ public final class NukePass {
         b.addVertex(-1, -1, 0); b.addVertex(1, -1, 0); b.addVertex(1, 1, 0); b.addVertex(-1, 1, 0);
         MeshData mesh = b.build(); if (mesh == null) return;
         s.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow()); FxViews.screenSize(s);
-        s.apply(); if (surface) NukeBallSurface.bind(s);
+        s.apply(); if (surface) NukeBallSurface.bind();
         BufferUploader.draw(mesh); s.clear(); if (surface) NukeBallSurface.unbind();
     }
 
     private static int blank() {
-        if (blank < 0) { blank = texture(GlConst.GL_NEAREST); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
+        if (blank < 0) { blank = texture(GlConst.GL_NEAREST); BallGround.packed(); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
         return blank;
     }
 

@@ -30,11 +30,16 @@ public final class FlashSync {
 
     /** Detonation {@code d} scorch in chunk with its ruins; old flash traces on changed blocks removed. */
     public static void chars(ServerLevel level, LevelChunk chunk, Detonation d, int[] chars) {
+        chars(level, chunk, d, chars, true);
+    }
+
+    /** @param send false: the caller sends the chunk's marks ({@link #of}) with what else the flash did */
+    public static void chars(ServerLevel level, LevelChunk chunk, Detonation d, int[] chars, boolean send) {
         FlashMarks old = chunk.getExistingDataOrNull(ModAttachments.FLASH_MARKS.get());
         if (old == null && chars.length == 0) return;
         FlashMarks now = old == null ? FlashMarks.EMPTY : old.pruned(chunk);
         if (chars.length > 0) now = now.withChars(d.id(), d.gameTime(), chars);
-        put(level, chunk, old, now);
+        put(level, chunk, old, now, send);
     }
 
     /** Detonation {@code d} silhouettes on chunk faces (added to previous). */
@@ -42,7 +47,7 @@ public final class FlashSync {
         if (faces.length == 0) return;
         FlashMarks old = chunk.getExistingDataOrNull(ModAttachments.FLASH_MARKS.get());
         FlashMarks base = old == null ? FlashMarks.EMPTY : old.pruned(chunk);
-        put(level, chunk, old, base.withShadows(d.id(), d.gameTime(), faces, masks));
+        put(level, chunk, old, base.withShadows(d.id(), d.gameTime(), faces, masks), true);
     }
 
     /** Current chunk traces (for tests). */
@@ -51,10 +56,10 @@ public final class FlashSync {
         return m == null ? FlashMarks.EMPTY : m;
     }
 
-    private static void put(ServerLevel level, LevelChunk chunk, @Nullable FlashMarks old, FlashMarks now) {
+    private static void put(ServerLevel level, LevelChunk chunk, @Nullable FlashMarks old, FlashMarks now, boolean send) {
         if (now == old || now.isEmpty() && old == null) return;
         store(chunk, now);
-        send(level, chunk, now);
+        if (send) send(level, chunk, now);
         // deferred send for same chunk no longer needed
         if (level.hasData(ModAttachments.FLASH_PENDING)) level.getData(ModAttachments.FLASH_PENDING).chunks.remove(chunk.getPos().toLong());
     }

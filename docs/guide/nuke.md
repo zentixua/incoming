@@ -224,7 +224,7 @@ how high they stand differ by place and day. In rain a dome of mist joins them.
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
-All of them need a graphics card with OpenGL 4.3: without it (macOS has none) they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces. Fires after the strike still show: below OpenGL 4.4 as the game's own fire on the burning blocks nearest to you.
+All of them need a graphics card with OpenGL 4.3: without it (macOS has none), and on an old NVIDIA card run by the open Linux driver nouveau, they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces. Fires after the strike still show: below OpenGL 4.4 as the game's own fire on the burning blocks nearest to you.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
 Villagers, wandering traders, witches, illagers and piglins who see the fireball stop and throw their arms before their faces.

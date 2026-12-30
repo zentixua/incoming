@@ -83,6 +83,24 @@ public final class MatterGame {
         }, game);
     }
 
+    /**
+     * Effects were OFF as the game loaded, so nothing of the smoke was made, and now they are on: its programs are made behind the game's own loading screen, as at a start. In the world's ticks a driver that
+     * holds the thread for each of them would stop the picture for seconds.
+     */
+    private static void behindScreen() {
+        Minecraft mc = Minecraft.getInstance();
+        var all = MATTER.loaded();
+        // a driver that knows them is done at once, and the screen would stand for its own fading alone
+        java.util.concurrent.CompletableFuture.delayedExecutor(300, java.util.concurrent.TimeUnit.MILLISECONDS, mc).execute(() -> {
+            if (all.isDone() || mc.getOverlay() != null) return;
+            LOG.info("Effects are on: the smoke's programs are made behind the loading screen");
+            mc.setOverlay(new net.minecraft.client.gui.screens.LoadingOverlay(mc, new net.minecraft.server.packs.resources.ReloadInstance() {
+                @Override public java.util.concurrent.CompletableFuture<?> done() { return all; }
+                @Override public float getActualProgress() { return all.isDone() ? 1 : 0; }
+            }, failed -> {}, true));
+        });
+    }
+
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
@@ -132,7 +150,7 @@ public final class MatterGame {
     /** A strike's charge goes off at once, lit by its fireball. One the lab can repeat is said in the log; those of a raid are not, nor any the engine does not take. */
     private static void burst(Struck of, CloudModel model, Vec3 at, double ground, long late) {
         struck = BlastTime.ticks() - late; ClientLevel level = Minecraft.getInstance().level;
-        of.give((s, where, over, seed, kept) -> add(of.ground() == Ground.WATER ? Cause.WATER : Cause.STRIKE, s, where, over, late, seed), at, ground, model);
+        of.give((s, where, over, seed, kept) -> add(of.ground() == Ground.WATER ? Cause.WATER : Cause.CHARGE, s, where, over, late, seed), at, ground, model);
         if (MATTER.events().isEmpty() || MATTER.events().size() >= 8 || level == null) return; int x = (int) Math.floor(at.x), z = (int) Math.floor(at.z);
         LOG.info("[matter] in the lab: tools/matter_lab/run.sh strike <out> {}", of.words(at, ground, OurLand.most((dx, dz) -> OurLand.surface(level, x + dx, z + dz)), ua.zentix.base.api.Wind.at(level.getGameTime()), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()));
     }
@@ -199,13 +217,13 @@ public final class MatterGame {
 
     /** The jolt of a bomb the ground held in; its gas and the hollow it leaves are events of their own. */
     public static void jolt(BuriedBlast law, GroundMaterial material, Vec3 top, long late, long seed) {
-        add(Cause.STRIKE, Buried.jolt(law, over(material, top), seed), top, top.y, late, seed);
+        add(Cause.CHARGE, Buried.jolt(law, over(material, top), seed), top, top.y, late, seed);
     }
 
     /** Gas of a bomb held in the ground leaving through its bore, as strong in the air as {@code airKg} TNT. */
     public static void vent(BuriedBlast law, double airKg, double freeCarbon, GroundMaterial material, Vec3 at, double bore, long late, long seed) {
         Ground g = OurLand.ground(material);
-        add(g == Ground.WATER ? Cause.WATER : Cause.STRIKE, g == Ground.WATER ? Struck.column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
+        add(g == Ground.WATER ? Cause.WATER : Cause.CHARGE, g == Ground.WATER ? Struck.column(airKg, freeCarbon, seed) : Buried.vented(law, freeCarbon, g, bore, seed), at, at.y, late, seed);
     }
 
     /** {@code volume} m³ coming down {@code fall} m, in a recording from before the destruction library: what falls in the world gives its dust by its own blows. */
@@ -215,7 +233,7 @@ public final class MatterGame {
 
     /** A body entering the ground through a hole of radius {@code r}. */
     public static void entry(GroundMaterial material, Vec3 at, double volume, double r, long late, long seed) {
-        add(Cause.STRIKE, Burst.thrown(OurLand.ground(material), volume, r, seed), at, at.y, late, seed);
+        add(Cause.CHARGE, Burst.thrown(OurLand.ground(material), volume, r, seed), at, at.y, late, seed);
     }
 
     /** {@code seconds} of a fire on the ground, begun {@code late} ticks ago. */
@@ -233,7 +251,7 @@ public final class MatterGame {
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Detonated of = new Detonated(d, a.overWater(), a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z)), a.cap());
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
-        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(Cause.NUKE, s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9),
+        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(Cause.BURST, s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9),
                 age -> NukeLight.ceiling(age) / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
         CLOUDS.put(d.id(), given.cloud().relieves(() -> NukeBall.fills(d, ClientNuclear.age(d.id()))));
         HAZE.add(new Haze(d.id(), given.wave(), Long.MAX_VALUE)); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires(), d.gameTime()));
@@ -244,7 +262,7 @@ public final class MatterGame {
 
     /** What a detonation's fires give during the coming seconds ({@link NuclearHaze#columns}, {@link NuclearHaze#whirl}). */
     public static void columns(Detonation d, List<ua.zentix.matter.source.Emitter> fires, long seed) {
-        if (!fires.isEmpty()) add(Cause.NUKE, MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().piece();
+        if (!fires.isEmpty()) add(Cause.BURST, MatterSource.of(fires), new Vec3(d.burst().x, d.groundY(), d.burst().z), d.groundY(), 0, seed).wide().vast().piece();
     }
 
     /** It ages with the detonation, which follows the server's clock. */
@@ -263,7 +281,7 @@ public final class MatterGame {
             if (far.at().distanceToSqr(eye) <= at.distanceToSqr(eye)) return;
             far.stop(); BROKEN.remove(far);
         }
-        BROKEN.add(by(a.d, add(Cause.NUKE, Breach.of(OurLand.ground(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode())));
+        BROKEN.add(by(a.d, add(Cause.BURST, Breach.of(OurLand.ground(wall), kg, radius, arrival, phase, wayX, wayZ, at.hashCode()), at, at.y, a.aged(), at.hashCode())));
     }
 
     /** A small billow blown out at once: {@code area} m² of white smoke in a ball of radius {@code r}, leaving at {@code v} m/s. */
@@ -278,7 +296,7 @@ public final class MatterGame {
 
     /** Hot smoke off a surface the flash has heated: {@code area} m² of white tar smoke and {@code joules} of heat, given at once over a patch of radius {@code r}. */
     public static void smoulder(Vec3 at, double area, double joules, double r, long seed) {
-        add(Cause.NUKE, new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, TICK, Shape.disc(0, 0, 0, r, 1), Ground.STONE.dust, .5, seed)), null), at, at.y, 0, seed).steady();
+        add(Cause.BURST, new MatterSource(List.of(Emitter.steady(Amounts.matter(0, 0, 0, area).plus(Amounts.heat(joules)), 0, TICK, Shape.disc(0, 0, 0, r, 1), Ground.STONE.dust, .5, seed)), null), at, at.y, 0, seed).steady();
     }
 
     /** The same with the share {@code k} of a motor's smoke. */
@@ -356,6 +374,7 @@ public final class MatterGame {
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> { if (ua.zentix.fire.Fires.outSince(level, h.lit)) h.event.stop(); return !h.event.live(); }); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
+        if (was && !off) { ua.zentix.incoming.client.fx.layer.FxLayer.rehearseAnew(); behindScreen(); }
     }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */

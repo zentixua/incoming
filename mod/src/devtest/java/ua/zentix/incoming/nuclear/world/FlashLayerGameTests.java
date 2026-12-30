@@ -1,6 +1,7 @@
 package ua.zentix.incoming.nuclear.world;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -8,6 +9,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -15,6 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 
@@ -53,6 +56,13 @@ public final class FlashLayerGameTests {
             String differs = now.differs(ruins.layer);
             h.assertTrue(differs == null, "planned in flight and at the burst differ: " + differs);
 
+            LevelChunkSection[] held = new LevelChunkSection[chunk.getSectionsCount()];
+            var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
+            for (int i = 0; i < held.length; i++) held[i] = RuinPlan.copyWhole(chunk.getSection(i), biomes);
+
+            // told in flight, the client builds its picture from it
+            S2C.FlashBurnt foreseen = ruins.layer.foreseen(level, chunk, d);
+
             FlashScorch flash = FlashScorch.forTest(d, new long[]{pos.toLong()}, new ColumnScar.Budget(true));
             WorkClock clock = WorkClock.counting(1_000_000L);
             clock.start(1_000_000_000L);
@@ -60,6 +70,21 @@ public final class FlashLayerGameTests {
             h.assertTrue(flash.appliedChunks() == 1, "not written in the tick of the burst");
             // the collection and the write; a layer planned here takes a snapshot and a plan more
             h.assertTrue(clock.units() == 2, "units of work at the burst: " + clock.units());
+
+            // who held the chunk as it was and gets the one packet has what the server has, block for block and colour for colour
+            S2C.FlashBurnt packet = ruins.layer.burnt(chunk, null, true);
+            h.assertTrue(packet.cells().length > 0 && packet.levels().length > 0, "the packet is empty");
+            h.assertTrue(foreseen != null && java.util.Arrays.equals(foreseen.cells(), packet.cells()) && foreseen.states().equals(packet.states()), "other blocks were foreseen in flight");
+            h.assertTrue(java.util.Arrays.equals(foreseen.levels(), packet.levels()) && java.util.Arrays.equals(foreseen.from(), packet.from()), "other colours were foreseen in flight");
+            h.assertTrue(foreseen.marks().looks(packet.marks()), "other marks were foreseen in flight");
+            h.assertTrue(ruins.layer.foreseen(level, chunk, d) == null, "a chunk that has burnt is foreseen to burn again");
+            for (int c : packet.cells()) held[RuinPlan.sectionOf(c)].setBlockState(c & 15, c >> 8 & 15, c >> 4 & 15, packet.states().get(RuinPlan.state(c)), false);
+            ScorchedBiomes.write(biomes, held, chunk.getMinSection(), new ScorchedBiomes.Cells(packet.levels(), packet.from()));
+            for (int i = 0; i < held.length; i++) for (int c = 0; c < 4096; c++) {
+                int x = c & 15, y = c >> 8, z = c >> 4 & 15;
+                h.assertTrue(held[i].getBlockState(x, y, z) == chunk.getSection(i).getBlockState(x, y, z), "another block in section " + i + ", cell " + c);
+                h.assertTrue(held[i].getNoiseBiome(x >> 2, y >> 2, z >> 2).equals(chunk.getSection(i).getNoiseBiome(x >> 2, y >> 2, z >> 2)), "another colour in section " + i + ", cell " + c);
+            }
         } finally {
             ScarQueue.seenForTest(null);
             world.forgetRuinsForTest(d.id());

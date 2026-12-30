@@ -229,11 +229,6 @@ public final class StrikeClouds {
         keep(level, at, reach, packet, Float.NaN);
     }
 
-    /** Tests: the packet {@code p} would receive now. */
-    public static S2C.StrikeClouds packetForTest(ServerPlayer p) {
-        return packet(p);
-    }
-
     /** Tests: {@code p} joins (login, dimension change, respawn). */
     public static void joinForTest(ServerPlayer p) {
         fresh(p);

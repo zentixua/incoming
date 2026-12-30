@@ -42,6 +42,7 @@ On one machine with a card, without the debugger, the same scene before and afte
 ```sh
 tools/dev_client.sh start city --sodium                  # or --photon, --voxy
 tools/dev_client.sh probe '<strike>' --profile           # FPS, longest frame and tick by second; what the threads did in long frames
+tools/dev_client.sh probe '<strike>' --until 900         # the render thread's first 900 ms after the flash, every method of ours, sampled at 2 ms
 tools/dev_client.sh cmd 'spark profiler cancel' 'spark profiler start --timeout 30'   # spark's own background profile first; 'sparkc …' the client; `stop --save-to-file` keeps it local
 ```
 - The first strike after a start is cold: play one, `again`, then measure. Tries differ by 2-4 FPS: old and new in turn, one session.
@@ -50,7 +51,7 @@ tools/dev_client.sh cmd 'spark profiler cancel' 'spark profiler start --timeout 
 
 ## Checks with a start of their own
 `tools/client_scenario.sh`: `guide` (pictures of the player guide), `firstuse`, `firstuse-ru` (a new player's screens), `leak` (memory
-after leaving a world), `replay` (Flashback), `far-land` (Voxy's far land in a replay: `tools/prod_client.py far-land`), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
+after leaving a world), `replay` (Flashback), `far-land` (Voxy's far land in a replay: `tools/prod_client.py far-land`), `export` (a video begins with what the replay shows there: the same way), `viewfx`, `matter-blocks`, `commands` (steps from `INCOMING_COMMANDS`: `CommandPlan`).
 `tools/mp_scenario.sh`: a server and two clients. `tools/prod_client.py`: a copy of a player's pack, only to repeat a fault reported from it
 or to film (`rigs.md`).
 

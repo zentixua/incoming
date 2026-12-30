@@ -392,17 +392,17 @@ public final class TerrainTiles {
                 GroundChanges.all();
             }
             // ground surveys that keep what they read learn where it changed (a source marks one chunk per level-0 tile it changed)
-            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> {
-                arrived(layer, chunkX, chunkZ);
-                GroundChanges.tile(chunkX, chunkZ, SIZE);
-            });
+            // (the client's own chunks are in the log one by one as they come: a whole tile for each had all the land round a town read anew at every tick of a flash)
+            if (layer.source.arrivals()) layer.source.changes(current, (chunkX, chunkZ) -> arrived(layer, chunkX, chunkZ));
             else layer.source.changes(current, (chunkX, chunkZ) -> {
                 changed(layer, chunkX, chunkZ);
                 GroundChanges.tile(chunkX, chunkZ, SIZE);
             });
             layer.source.known(current, GroundChanges::area);
         }
-        if (++ticks % PREFETCH_PERIOD == 0 || sightMoved()) {
+        ticks++;
+        // asked first: it counts the ticks the sight rests
+        if (sightMoved() || ticks % PREFETCH_PERIOD == 0) {
             boolean shown = shownAt != 0 && System.nanoTime() - shownAt < SHOWN_NS;
             prefetching = prefetchWanted(IncomingConfig.CLIENT.mapPrefetch.get(), opened,
                     () -> player.getInventory().contains(s -> s.is(ModItems.DESIGNATOR.get())));

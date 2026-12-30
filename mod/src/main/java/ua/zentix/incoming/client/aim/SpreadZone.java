@@ -67,7 +67,7 @@ public final class SpreadZone {
 
     public static void registerShaders(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("spread_zone"), DefaultVertexFormat.POSITION), s -> shader = s);
+            e.registerShader(new ua.zentix.scene.view.OwnShader(e.getResourceProvider(), Incoming.id("spread_zone"), DefaultVertexFormat.POSITION, ua.zentix.incoming.client.fx.layer.LayerUnits.ALL), s -> shader = s);
         } catch (IOException ex) {
             shader = null;
             Incoming.LOG.error("Aim zone shader failed to load: the sight does not mark where a salvo may land", ex);

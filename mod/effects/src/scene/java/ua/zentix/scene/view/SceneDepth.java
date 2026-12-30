@@ -12,8 +12,6 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -369,7 +367,7 @@ public final class SceneDepth {
         }
     }
 
-    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first strike. */
+    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first blast. */
     public static void quiet() {
         land(LodDepth.current(LOD));
     }
@@ -393,8 +391,8 @@ public final class SceneDepth {
     public static final int GLASS_UNIT = 16;
 
     /**
-     * {@code see.glsl} input into program {@code s}: {@code FxGlass} on its own unit, the unit into the program on every
-     * bind (Veil recompiles programs, as its other textures), {@code FxSee} — this frame has them. Without see-through the
+     * {@code see.glsl} input into program {@code s}: {@code FxGlass} on its own unit, which the program is told
+     * as its other ones ({@link OwnShader}), {@code FxSee} — this frame has them. Without see-through the
      * units hold a 1×1 stand-in: never the frame being drawn (a feedback loop even if unread, GL 3.3 §4.4.3), never texture 0
      * (an incomplete texture floods driver debug output).
      */
@@ -403,10 +401,6 @@ public final class SceneDepth {
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + GLASS_UNIT);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, see ? SeeThrough.glass() : idle());
         GlStateManager._activeTexture(unit);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "FxGlass"), GLASS_UNIT);
-        ProgramManager.glUseProgram(program);
         s.safeGetUniform("FxSee").set(see ? 1f : 0f);
     }
 
@@ -435,6 +429,10 @@ public final class SceneDepth {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, t);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            // the game leaves the row length and skips of its last sprite behind: with them the driver reads far past these 4 bytes
+            GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 1, 1, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, none);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GlStateManager._activeTexture(unit);
@@ -489,20 +487,9 @@ public final class SceneDepth {
         return previousValid ? TEXTURES[1 - current] : -1;
     }
 
-    /** Both textures and framebuffers sized to the game frame (recreated on window resize). */
-    /** The real world-distance target during a resource reload, before a world supplies depth. */
-    public static int loadingScene(int w, int h) {
-        if (w <= 0 || h <= 0 || !ensure(w, h)) return -1;
-        int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, FBOS[current]);
-        GL30.glClearBufferfv(GL11.GL_COLOR, 0, SKY_DISTANCE);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
-        lastOk = previousValid = see = false;
-        return TEXTURES[current];
-    }
-
     private static final float[] SKY_DISTANCE = {1e9f, 1e9f, 0f, 0f};
 
+    /** Both textures and framebuffers sized to the game frame (recreated on window resize). */
     private static boolean ensure(int w, int h) {
         if (FBOS[0] >= 0 && w == width && h == height) return true;
         width = w;

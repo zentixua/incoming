@@ -8,11 +8,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.client.far.GroundChanges;
 
 import java.util.List;
 import java.util.Map;
@@ -148,5 +150,61 @@ class SectionMarksTest {
             }
             assertEquals(want, SectionMarks.light(was, now, true));
         }
+    }
+
+    private static LevelChunkSection section(PalettedContainer<BlockState> states) {
+        var none = new net.minecraft.core.IdMapper<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>>();
+        net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome = net.minecraft.core.Holder.direct(null);
+        none.add(biome);
+        return new LevelChunkSection(states, new PalettedContainer<>(none, biome, PalettedContainer.Strategy.SECTION_BIOMES));
+    }
+
+    /** A flash sends a whole town again with its lawns burnt: the heights of the land are not read anew for that, and where something fell or melted they are, in those columns alone. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aBurntLawnIsTheSameSurface() {
+        PalettedContainer<BlockState> was = stone(), burnt = stone(), broken = stone();
+        for (int i = 0; i < 256; i++) for (PalettedContainer<BlockState> s : List.of(was, burnt, broken)) {
+            s.set(i & 15, 8, i >> 4, (i == 77 ? Blocks.OAK_LEAVES : Blocks.GRASS_BLOCK).defaultBlockState());
+            for (int y = 9; y < 16; y++) s.set(i & 15, y, i >> 4, (y == 9 && i % 3 == 0 ? Blocks.SHORT_GRASS : Blocks.AIR).defaultBlockState());
+        }
+        for (int i = 0; i < 256; i++) {
+            if (i != 77) burnt.set(i & 15, 8, i >> 4, Blocks.DIRT.defaultBlockState());
+            burnt.set(i & 15, 9, i >> 4, Blocks.AIR.defaultBlockState());
+        }
+        broken.set(3, 8, 5, Blocks.AIR.defaultBlockState());
+        broken.set(4, 8, 6, Blocks.STONE_SLAB.defaultBlockState());
+        long[] heights = new long[37], other = heights.clone();
+        other[2] = 1;
+        var shot = new SectionMarks.Shot((PalettedContainer<BlockState>[]) new PalettedContainer<?>[] {was}, null, heights);
+        var same = shot.surface(new LevelChunkSection[] {section(burnt)}, heights, i -> 8);
+        for (int i = 0; i < 256; i++) assertEquals(i == 77, same.columns()[i], "under leaves the ground is asked for again, column " + i);
+        assertEquals(false, same.higher(), "from above all is as high as it was");
+        var fell = shot.surface(new LevelChunkSection[] {section(broken)}, heights, i -> 8);
+        for (int i = 0; i < 256; i++) assertEquals(i == 77 || i == (5 << 4 | 3) || i == (6 << 4 | 4), fell.columns()[i], "column " + i);
+        assertTrue(fell.higher());
+        var lower = shot.surface(new LevelChunkSection[] {section(was)}, other, i -> 8);
+        for (int i = 0; i < 256; i++) assertEquals(i / 7 == 2, lower.columns()[i], "by the map of heights alone, column " + i);
+    }
+
+    /** Who keeps heights alone is not told of a chunk whose surface is as it was; everybody else is, and a real change in the same tick is not lost. */
+    @Test
+    void whoKeepsHeightsIsToldOfHeights() {
+        GroundChanges.tick();
+        long from = GroundChanges.head();
+        int[] all = new int[1], heights = new int[1];
+        GroundChanges.sameHeights(3, 4);
+        assertTrue(GroundChanges.since(from, (a, b, c, d) -> all[0]++) && GroundChanges.heightsSince(from, (a, b, c, d) -> heights[0]++));
+        assertEquals(1, all[0]);
+        assertEquals(0, heights[0]);
+        GroundChanges.chunk(3, 4);
+        GroundChanges.heightsSince(from, (a, b, c, d) -> heights[0]++);
+        assertEquals(1, heights[0], "a house fell there in the same tick");
+        long passed = GroundChanges.head();
+        GroundChanges.chunk(3, 4);
+        GroundChanges.chunk(3, 4);
+        heights[0] = 0;
+        GroundChanges.heightsSince(passed, (a, b, c, d) -> heights[0]++);
+        assertEquals(1, heights[0], "and more of it after a reader has passed, still in the same tick: once more, and only once");
     }
 }

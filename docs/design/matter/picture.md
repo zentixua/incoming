@@ -197,6 +197,10 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
   or smoke is cut by a straight line where the drawn land ends in the fog behind it (lab, `brink`; [before, after](land-edge.jpg): the bunker-buster at 3 and 5 s in the game, two different strikes, a missile and a wall's corner in the lab). The wide
   window is counted once a ray, a quarter of the pixels, in a pass of its own (`wide.csh`) and only in tiles where matter is near; the join reads it at the four rays around a pixel. Memory
   shared by a group of pixels, to read rays once for all of them, cost a card more than every read it saved: 1.4 ms a frame with no smoke in view (RTX 4060).
+- **Outlines in motion.** The outline of a young mushroom's cap goes twice as fast as the gas in it, so its past is always behind and lies where the window of this frame's rays holds it. So the window's rays count by a quadratic B-spline as wide as
+  three of them (`bell` in `resolve.csh`): the mean and the spread go evenly from pixel to pixel wherever a pixel lies among its 4, 6 or 9 rays. By plain counts the bounds jumped with that number, and the cap's edge was stairs of 2 and 4 pixels
+  ([before, now, all rays](cap-edge.jpg) at 10, 25 and 60 frames a second; what lies near is as it was: [a strike, a turning head, the land's edge, a wall](outline-near.jpg)). The past gives way towards the window's mean, light and cover by one share: each held to bounds of its own they came apart, red and green dots on the edge. The motion of
+  the densest ray beside, taken for the whole edge, gave nothing more. Check: lab, `rim`.
 - Far ground seen at a slant ends one ray a tenth of its way further than the next, so rays and pasts belong together there by the height they end at, not by the distance (`ground`, `resolve.csh`).
   By the distance alone each lone ray of far dust's foot shows as it comes: 125 pixels a frame light up for one frame alone, by the height 4 (lab, `surge blinks=`).
 - An empty place beside matter costs one read: a node knows the densest matter two cells around, and the ray skips them.
@@ -273,7 +277,7 @@ engine), when the player goes to another world or leaves, and when the engine is
   The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
   What of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the
-  whole ball as white pillars.
+  whole ball as white pillars. The mist of a condensation ring behind such a ball takes none of its light (`ringLaid`, `fx_rings.fsh`): it lay across the ball as a dark band ([before, now](ball-ring.jpg)).
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **The colour of a shader pack's air** (`PackAir`, `FarAir`; `-Dzentix.pack_air=false` leaves the game's fog colour). The pack's haze never touches the matter, and the game's fog colour, which a pack ignores, made of a far cloud
@@ -291,7 +295,7 @@ engine), when the player goes to another world or leaves, and when the engine is
   what is near the eye begins anew at a new origin.
 - **Effects quality OFF** leaves only the sources given by `Matter.keep` (a detonation's cloud), at LOW: the switch, either way, frees the engine and gives what is
   left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
-- **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
+- **Off.** Without OpenGL 4.3 or on nouveau (`Card`), after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
   the guide's FAQ describes. No older model takes its place. After a stall, which may be another program's, only
   the programs stay and nothing runs; it comes back in its coarsest cells after a minute (two the second time, never the third) once 600 frames in a row were under 50 ms (`MatterDraw.Rest`).

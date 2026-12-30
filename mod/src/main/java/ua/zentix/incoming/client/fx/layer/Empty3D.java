@@ -33,9 +33,10 @@ public final class Empty3D {
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_WRAP_R, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
             ByteBuffer zero = MemoryUtil.memCalloc(4);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+            BallGround.packed();
+            GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
+            GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
             GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, 1, 1, 1, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, zero);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
             MemoryUtil.memFree(zero);
             GL11.glBindTexture(GL12.GL_TEXTURE_3D, previous);
         }

@@ -1047,6 +1047,61 @@ public final class S2C {
     }
 
     /**
+     * What a flash has burnt of a chunk the player holds, all of it at once: some dozens of blocks in a chunk of hundreds of sections, the colours of its ground and its marks. As block updates or as
+     * the whole chunk sent again a town took the client's frame a quarter of a second, in the frames of the flash itself.
+     *
+     * @param cells  as a plan packs them ({@code RuinPlan}): place in the section, section, index in {@code states}
+     * @param levels how far each column of cells is scorched, {@code from} which height ({@code ScorchedBiomes.Cells}); both empty: its colours stay
+     * @param marks  all marks of the chunk, as {@link NukeFlashMarks} has them
+     */
+    public record FlashBurnt(long chunk, int[] cells, List<BlockState> states, byte[] levels, int[] from, ua.zentix.incoming.nuclear.flash.FlashMarks marks) implements CustomPacketPayload {
+        public static final Type<FlashBurnt> TYPE = new Type<>(Incoming.id("flash_burnt"));
+        /** Blocks of a chunk of the greatest height there is. */
+        private static final int MOST = 4096 * 256, STATES = 1024, COLUMNS = 16;
+        private static final StreamCodec<ByteBuf, int[]> INTS = new StreamCodec<>() {
+            @Override
+            public int[] decode(ByteBuf b) {
+                int n = ByteBufCodecs.VAR_INT.decode(b);
+                if (n < 0 || n > MOST || n > b.readableBytes() / 4) throw new io.netty.handler.codec.DecoderException("burnt blocks: " + n);
+                int[] all = new int[n];
+                for (int i = 0; i < n; i++) all[i] = b.readInt();
+                return all;
+            }
+
+            @Override
+            public void encode(ByteBuf b, int[] all) {
+                ByteBufCodecs.VAR_INT.encode(b, all.length);
+                for (int i : all) b.writeInt(i);
+            }
+        };
+        public static final StreamCodec<ByteBuf, FlashBurnt> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, FlashBurnt::chunk, INTS, FlashBurnt::cells,
+                ByteBufCodecs.idMapper(Block.BLOCK_STATE_REGISTRY).apply(ByteBufCodecs.list(STATES)), FlashBurnt::states, ByteBufCodecs.byteArray(COLUMNS), FlashBurnt::levels, INTS, FlashBurnt::from,
+                ua.zentix.incoming.nuclear.flash.FlashMarks.STREAM_CODEC, FlashBurnt::marks, FlashBurnt::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * The same of a flash still to come, while its missile flies: the client builds the picture of the burnt land at leisure ({@code client/BurntAhead}). Only a foresight: nothing of it is in the
+     * world before {@link FlashBurnt} says so, and what turned out otherwise is drawn as it always was.
+     *
+     * @param strike as {@link RuinAhead} has it
+     */
+    public record BurnAhead(int strike, net.minecraft.resources.ResourceLocation dimension, FlashBurnt land) implements CustomPacketPayload {
+        public static final Type<BurnAhead> TYPE = new Type<>(Incoming.id("burn_ahead"));
+        public static final StreamCodec<ByteBuf, BurnAhead> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, BurnAhead::strike, net.minecraft.resources.ResourceLocation.STREAM_CODEC, BurnAhead::dimension,
+                FlashBurnt.CODEC, BurnAhead::land, BurnAhead::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * Mobs that saw a detonation's ball, each with the tick of its flinch since the flash; the rest of it follows from the mob's
      * own number ({@code nuclear.fright.Fright}).
      *

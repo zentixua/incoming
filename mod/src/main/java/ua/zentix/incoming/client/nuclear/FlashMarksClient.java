@@ -1,23 +1,27 @@
 package ua.zentix.incoming.client.nuclear;
 
-import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.client.RuinsAhead;
+import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,19 +39,52 @@ public final class FlashMarksClient {
     /** Clock tolerance: the client receives the time once per second, and its clock jumps back when the server catches up. */
     private static final int CLOCK_SLACK = 20;
 
-    private static final Map<Long, FlashMarks> CHUNKS = new ConcurrentHashMap<>();
+    /** A chunk's marks, and what they touch by section ({@link #round}). */
+    record Held(FlashMarks marks, int[] round) {}
+
+    private static final Map<Long, Held> CHUNKS = new ConcurrentHashMap<>();
     /** How many chunk layers are visible now (client thread): a change rebuilds its sections. */
     private static final Long2IntOpenHashMap SHOWN = new Long2IntOpenHashMap();
 
     private FlashMarksClient() {}
 
-    /** Server packet (client thread): all marks for the chunk. */
-    public static void receive(S2C.NukeFlashMarks p) {
-        FlashMarks old = p.marks().isEmpty() ? CHUNKS.remove(p.chunk()) : CHUNKS.put(p.chunk(), p.marks());
-        INDEX.remove(p.chunk());
-        dirty(p.chunk(), old);
-        dirty(p.chunk(), p.marks());
-        SHOWN.put(p.chunk(), shown(p.marks(), now()));
+    /**
+     * Server packet: all marks for the chunk. Any thread: a flash marks a whole city within a few ticks, hundreds of marks a chunk, so what can be known of them is found where the packet is read.
+     *
+     * @return what is left for the client thread
+     */
+    public static Received receive(S2C.NukeFlashMarks p) {
+        Held before = CHUNKS.get(p.chunk());
+        return new Received(p.chunk(), new Held(p.marks(), round(p.marks())), before, before == null ? NONE : apart(before.marks, p.marks()));
+    }
+
+    /** @param before the chunk's marks as it was read, null: none; {@code apart}: what only one of the two has */
+    public record Received(long chunk, Held now, @Nullable Held before, int[] apart) implements Runnable {
+        @Override
+        public void run() {
+            Minecraft mc = Minecraft.getInstance();
+            run(mc.levelRenderer == null ? (x, y, z) -> {} : mc.levelRenderer::setSectionDirty);
+        }
+
+        /** {@code to}: gets the sections to be drawn anew. */
+        public void run(Sections to) {
+            Held old = now.marks.isEmpty() ? CHUNKS.remove(chunk) : CHUNKS.put(chunk, now);
+            INDEX.remove(chunk);
+            int shown = shown(now.marks, FlashMarksClient.now()), was = SHOWN.put(chunk, shown);
+            drawn(old, shown == was, to);
+        }
+
+        /** The ruins bring all marks of a chunk once more, for the few that went with a wall: a section whose marks stay looks as it did. */
+        void drawn(@Nullable Held old, boolean sameLayers, Sections to) {
+            int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+            if (old != null && old == before && sameLayers) rebuilt(x, z, NONE, apart, to);
+            else rebuilt(x, z, old == null ? NONE : old.round, now.round, to);
+        }
+    }
+
+    /** No flash is to come. */
+    public static void forgetAhead() {
+        AHEAD.clear();
     }
 
     /** Marks of one visible layer in one section: char, silhouettes and their masks ({@link FlashMarks.Layer}). */
@@ -74,18 +111,33 @@ public final class FlashMarksClient {
     private record Index(FlashMarks marks, int shown, Int2IntOpenHashMap levels, Int2ObjectOpenHashMap<List<Slice>> sections) {}
 
     private static final Map<Long, Index> INDEX = new ConcurrentHashMap<>();
+    /** The same of marks still to come. Render thread. */
+    private static final Long2ObjectOpenHashMap<Index> AHEAD = new Long2ObjectOpenHashMap<>();
 
     @Nullable
     private static Index index(long chunk, long now) {
-        FlashMarks m = CHUNKS.get(chunk);
+        // a section built before the flash is marked as it will be; started here only, while other threads build the world's own
+        FlashMarks ahead = RenderSystem.isOnRenderThread() ? RuinsAhead.marksAhead(chunk) : null;
+        if (ahead != null) {
+            Index had = AHEAD.get(chunk);
+            if (had == null || had.marks != ahead) AHEAD.put(chunk, had = parsed(ahead, ahead.layers().size(), Long.MAX_VALUE));
+            return had;
+        }
+        FlashMarks m = of(chunk);
         if (m == null) return null;
         int shown = shown(m, now);
         Index cached = INDEX.get(chunk);
         if (cached != null && cached.marks == m && cached.shown == shown) return cached;
+        Index built = parsed(m, shown, now + CLOCK_SLACK);
+        INDEX.put(chunk, built);
+        return built;
+    }
+
+    private static Index parsed(FlashMarks m, int shown, long until) {
         Int2IntOpenHashMap levels = new Int2IntOpenHashMap();
         Int2ObjectOpenHashMap<List<Slice>> sections = new Int2ObjectOpenHashMap<>();
         for (FlashMarks.Layer l : m.layers()) {
-            if (l.time() > now + CLOCK_SLACK) continue;
+            if (l.time() > until) continue;
             Int2ObjectOpenHashMap<IntArrayList> chars = new Int2ObjectOpenHashMap<>(), shadows = new Int2ObjectOpenHashMap<>();
             Int2ObjectOpenHashMap<LongArrayList> masks = new Int2ObjectOpenHashMap<>();
             for (int c : l.chars()) {
@@ -108,15 +160,25 @@ public final class FlashMarksClient {
                         sh == null ? new int[0] : sh.toIntArray(), ms == null ? new long[0] : ms.toLongArray()));
             }
         }
-        Index built = new Index(m, shown, levels, sections);
-        INDEX.put(chunk, built);
-        return built;
+        return new Index(m, shown, levels, sections);
     }
 
     /** Chunk marks as stored (checks, scenario). */
     @Nullable
     public static FlashMarks of(long chunk) {
-        return CHUNKS.get(chunk);
+        Held h = CHUNKS.get(chunk);
+        return h == null ? null : h.marks;
+    }
+
+    /** What the chunk's marks touch, by section from {@code lowest} on ({@link SectionMarks#bit}). */
+    public static int[] touched(long chunk, int lowest, int sections) {
+        Held h = CHUNKS.get(chunk);
+        return h == null ? new int[sections] : of(h.round, lowest, sections);
+    }
+
+    /** Of a table of all sections ({@link #round}) those a world has. */
+    public static int[] of(int[] round, int lowest, int sections) {
+        return Arrays.copyOfRange(round, lowest - LOWEST, lowest - LOWEST + sections);
     }
 
     /** Number of chunks with marks on the client. */
@@ -128,12 +190,12 @@ public final class FlashMarksClient {
     public static void tick() {
         if (CHUNKS.isEmpty()) return;
         long now = now();
-        for (Map.Entry<Long, FlashMarks> e : CHUNKS.entrySet()) {
+        for (Map.Entry<Long, Held> e : CHUNKS.entrySet()) {
             long chunk = e.getKey();
-            int shown = shown(e.getValue(), now);
+            int shown = shown(e.getValue().marks, now);
             if (SHOWN.getOrDefault(chunk, -1) == shown) continue;
             SHOWN.put(chunk, shown);
-            dirty(chunk, e.getValue());
+            dirty(chunk, e.getValue().round, NONE);
         }
     }
 
@@ -149,42 +211,68 @@ public final class FlashMarksClient {
     }
 
     /**
-     * Rebuild chunk sections containing marks, and sections across the edge in a marked neighbor: face corners at the edge
+     * Rebuild chunk sections containing marks, before or now, and sections across the edge in a marked neighbor: face corners at the edge
      * are smoothed against faces in the neighboring chunk ({@link FlashMarksMesh}).
      */
-    private static void dirty(long chunk, @Nullable FlashMarks m) {
-        if (m == null || m.isEmpty()) return;
+    private static void dirty(long chunk, int[] was, int[] is) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.levelRenderer == null) return;
-        int cx = ChunkPos.getX(chunk), cz = ChunkPos.getZ(chunk);
-        for (Int2IntMap.Entry e : sections(m).int2IntEntrySet()) {
-            int sy = e.getIntKey(), edges = e.getIntValue();
-            if ((edges & 16) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz);
-            if ((edges & 1) != 0) mc.levelRenderer.setSectionDirty(cx - 1, sy, cz);
-            if ((edges & 2) != 0) mc.levelRenderer.setSectionDirty(cx + 1, sy, cz);
-            if ((edges & 4) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz - 1);
-            if ((edges & 8) != 0) mc.levelRenderer.setSectionDirty(cx, sy, cz + 1);
-        }
+        if (mc.levelRenderer != null) rebuilt(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), was, is, mc.levelRenderer::setSectionDirty);
+    }
+
+    public interface Sections {
+        void at(int x, int y, int z);
     }
 
     /**
-     * Sections to rebuild, by world section index: 16 with marks of its own, and which chunk edges marks touch that shade the neighbour there (west 1, east 2, north 4, south 8). A flash marks every chunk of a city at once: the sections of
-     * a tower between a mark on its roof and one in the street, rebuilt too, held every core for seconds.
+     * Sections to rebuild for a chunk's marks. A flash marks every chunk of a city at once: the sections of a tower between a mark on its roof and one in the street, rebuilt too, held every core
+     * for seconds. Across an edge a mark shades corners in the next section up and down too, within its own chunk it does not.
      */
-    static Int2IntOpenHashMap sections(FlashMarks m) {
-        Int2IntOpenHashMap out = new Int2IntOpenHashMap();
-        for (FlashMarks.Layer l : m.layers()) {
-            for (int[] marks : new int[][]{l.chars(), l.shadows()}) {
-                for (int c : marks) {
-                    int y = FlashChar.y(c), edges = (FlashChar.lx(c) == 0 ? 1 : 0) | (FlashChar.lx(c) == 15 ? 2 : 0) | (FlashChar.lz(c) == 0 ? 4 : 0) | (FlashChar.lz(c) == 15 ? 8 : 0);
-                    out.mergeInt(y >> 4, 16 | edges, (a, b) -> a | b);
-                    // a mark on a section's edge shades corners in the neighbour's next section too
-                    if (edges != 0 && (y & 15) == 0) out.mergeInt((y >> 4) - 1, edges, (a, b) -> a | b);
-                    if (edges != 0 && (y & 15) == 15) out.mergeInt((y >> 4) + 1, edges, (a, b) -> a | b);
-                }
+    static void rebuilt(int cx, int cz, int[] was, int[] is, Sections to) {
+        for (int i = 0; i < SECTIONS; i++) {
+            int round = (was.length == 0 ? 0 : was[i]) | (is.length == 0 ? 0 : is[i]);
+            if (round == 0) continue;
+            if ((round & SectionMarks.bit(0, 0, 0)) != 0) to.at(cx, LOWEST + i, cz);
+            for (int side = 0; side < 4; side++) for (int dy = -1; dy <= 1; dy++) {
+                int dx = side == 0 ? -1 : side == 1 ? 1 : 0, dz = side == 2 ? -1 : side == 3 ? 1 : 0;
+                if ((round & SectionMarks.bit(dx, dy, dz)) != 0) to.at(cx + dx, LOWEST + i + dy, cz + dz);
             }
         }
+    }
+
+    /** Sections a mark can lie in ({@link FlashChar#key}), and the lowest of them. */
+    static final int SECTIONS = 256, LOWEST = -128;
+    private static final int[] NONE = {};
+
+    /** By section from {@link #LOWEST} on, the sections within one block of its marks ({@link SectionMarks#bit}). Any thread. */
+    public static int[] round(FlashMarks m) {
+        int[] out = new int[SECTIONS];
+        for (FlashMarks.Layer l : m.layers()) {
+            round(l.chars(), out);
+            round(l.shadows(), out);
+        }
         return out;
+    }
+
+    /** As {@link #round} what only one of the two has. */
+    public static int[] apart(FlashMarks a, FlashMarks b) {
+        IntOpenHashSet one = all(a), other = all(b);
+        int[] out = new int[SECTIONS];
+        round(one.intStream().filter(c -> !other.contains(c)).toArray(), out);
+        round(other.intStream().filter(c -> !one.contains(c)).toArray(), out);
+        // silhouettes lie on few faces: drawn anew with whatever else is
+        for (FlashMarks m : List.of(a, b)) for (FlashMarks.Layer l : m.layers()) round(l.shadows(), out);
+        return out;
+    }
+
+    private static IntOpenHashSet all(FlashMarks m) {
+        IntOpenHashSet out = new IntOpenHashSet();
+        for (FlashMarks.Layer l : m.layers()) for (int c : l.chars()) out.add(c);
+        return out;
+    }
+
+    /** A mark's lower twelve bits are its cell in the section as the game keeps them, the eight above its section. */
+    private static void round(int[] marks, int[] out) {
+        for (int c : marks) out[c >> 12 & SECTIONS - 1] |= SectionMarks.around(c & 0xFFF);
     }
 
     /**
@@ -197,6 +285,7 @@ public final class FlashMarksClient {
         CHUNKS.remove(key);
         SHOWN.remove(key);
         INDEX.remove(key);
+        AHEAD.remove(key);
     }
 
     /** Client world changed (dimension, logout). */
@@ -208,5 +297,6 @@ public final class FlashMarksClient {
         CHUNKS.clear();
         SHOWN.clear();
         INDEX.clear();
+        AHEAD.clear();
     }
 }
