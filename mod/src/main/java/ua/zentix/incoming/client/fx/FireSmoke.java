@@ -1,18 +1,27 @@
 package ua.zentix.incoming.client.fx;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.IntPredicate;
+import java.util.stream.Stream;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import ua.zentix.incoming.client.matter.source.Fires;
-import ua.zentix.incoming.client.fx.smoke.FirePlume;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.fx.layer.FxAtlas;
 import ua.zentix.incoming.client.fx.layer.FxLights;
+import ua.zentix.incoming.client.fx.layer.HeatPass;
+import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
+import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Fires;
 import ua.zentix.incoming.grid.SubstationBlock;
-
-import java.util.Locale;
+import ua.zentix.incoming.nuclear.model.FuelPool;
 
 /**
  * The mod's own fires left by strikes: crater fuel ({@link #pool}, {@link #fuel}) and oil from failed substations ({@link #substation}).
@@ -29,8 +38,8 @@ public final class FireSmoke {
     /** Burning oil of failed substations by block position ({@link #substation}). */
     private static final Long2ObjectOpenHashMap<FireSmoke> OIL_FIRES = new Long2ObjectOpenHashMap<>();
     /** Explosion crater fuel ({@link #pool}); server sources also keyed by crater ID (state changes, {@link #fuel}). */
-    private static final java.util.List<FireSmoke> POOLS = new java.util.ArrayList<>();
-    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<FireSmoke> POOL_IDS = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+    private static final List<FireSmoke> POOLS = new ArrayList<>();
+    private static final Int2ObjectOpenHashMap<FireSmoke> POOL_IDS = new Int2ObjectOpenHashMap<>();
 
     /**
      * Burning material: heat release and source area per unit source strength (one Minecraft-fire unit is one fire block), soot
@@ -56,13 +65,9 @@ public final class FireSmoke {
 
     /** Burning material. */
     final Fuel fuel;
-    /** Crater fuel burning share by source age (null for non-crater sources). */
-    @org.jetbrains.annotations.Nullable
-    java.util.function.DoubleUnaryOperator burning;
     /** Crater fuel (cells, law, position); null for other sources. */
-    @org.jetbrains.annotations.Nullable
-    private FuelBurn burn;
-    /** Source position, strength (fire blocks or fuel sources), burning start (smoke clock, s). */
+    private @Nullable FuelBurn burn;
+    /** Source position, strength (fire blocks or fuel sources), start of burning (smoke clock, s). One that is out is kept no more. */
     double x, y, z, blocks;
     final double start;
     /** When the client learned of a substation's, smoke clock, s. */
@@ -88,13 +93,13 @@ public final class FireSmoke {
      * the engine may be through a joiner's unseen past a moment later, and takes no old matter then.
      */
     private void met(double now) {
-        for (double s = Math.min(now - start, COLUMN); s > 1; s -= COLUMN_PART) smoke(burning == null ? 1 : burning.applyAsDouble(now - start - s), Math.min(COLUMN_PART, s), s);
-        smoke(burning == null ? 1 : burning.applyAsDouble(now - start), (PERIOD - clock % PERIOD) / 20.0, 0);
+        for (double s = Math.min(now - start, COLUMN); s > 1; s -= COLUMN_PART) smoke(burn == null ? 1 : burn.share(now - start - s), Math.min(COLUMN_PART, s), s);
+        smoke(burn == null ? 1 : burn.share(now - start), (PERIOD - clock % PERIOD) / 20.0, 0);
     }
 
     /** {@code seconds} of the fire at the strength {@code share}, begun {@code ago} s ago, to the engine. */
     private void smoke(double share, double seconds, double ago) {
-        if (share > 0) ua.zentix.incoming.client.matter.MatterGame.fire(fuel.watts() * share, fuel.sootPerJoule(), Math.sqrt(fuel.area() * Math.max(share, 0.05) / Math.PI), x, y, z, seconds, Math.round(ago * 20));
+        if (share > 0) MatterGame.fire(fuel.watts() * share, fuel.sootPerJoule(), Math.sqrt(fuel.area() * Math.max(share, 0.05) / Math.PI), x, y, z, seconds, Math.round(ago * 20));
     }
 
     /** Flame and hot gas at the source's present strength. */
@@ -102,7 +107,7 @@ public final class FireSmoke {
         own = fuel.plume(blocks);
         flame = own.flameHeight();
         // crater fuel burns as the world's fire blocks; the oil's flame is ours alone and stands no higher than a ceiling over it
-        if (burning == null && world != null) {
+        if (burn == null && world != null) {
             ClientLevel level = world;
             BlockPos at = BlockPos.containing(x, y, z);
             flame = under(flame, y - at.getY(), up -> level.getBlockState(at.above(up)).isCollisionShapeFullBlock(level, at.above(up)));
@@ -114,21 +119,15 @@ public final class FireSmoke {
         enter(level);
         if (!runs || ++clock % PERIOD != 0) return;
         double now = SmokeClock.seconds(0);
-        for (var it = OIL_FIRES.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
-            var e = it.next();
-            FireSmoke f = e.getValue();
+        OIL_FIRES.long2ObjectEntrySet().removeIf(e -> {
             BlockPos at = BlockPos.of(e.getLongKey());
             // the news of a fire may come a moment before its block's
-            if (now - f.told < 1) continue;
+            if (now - e.getValue().told < 1) return false;
             // client has the chunk: inspect block; restored power or removed substation means oil no longer burns
-            if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && !SubstationBlock.out(level.getBlockState(at))) {
-                it.remove();
-            }
-        }
+            return level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && !SubstationBlock.out(level.getBlockState(at));
+        });
         burnOut(now);
-        java.util.List<FireSmoke> burning = new java.util.ArrayList<>(OIL_FIRES.values());
-        burning.addAll(POOLS);
-        for (FireSmoke f : burning) {
+        for (FireSmoke f : all()) {
             f.burn();
             f.smoke(f.blocks, 1, 0);
         }
@@ -143,19 +142,14 @@ public final class FireSmoke {
         burnOut(SmokeClock.seconds(0));
     }
 
-    /**
-     * Crater fuel by its law's age on the grid clock at {@code now}: a spent source leaves.
-     */
+    /** Crater fuel by its law's age on the grid clock at {@code now}: a spent source goes. */
     private static void burnOut(double now) {
-        for (var it = POOLS.iterator(); it.hasNext(); ) {
-            FireSmoke f = it.next();
-            double share = f.burning.applyAsDouble(now - f.start);
-            f.blocks = share;
-            if (share <= 0 && now > f.start) {
-                it.remove();
-                if (f.burn != null) POOL_IDS.remove(f.burn.id, f);
-            }
-        }
+        POOLS.removeIf(f -> {
+            f.blocks = f.burn.share(now - f.start);
+            if (f.blocks > 0 || now <= f.start) return false;
+            POOL_IDS.remove(f.burn.id, f);
+            return true;
+        });
     }
 
     /**
@@ -179,12 +173,11 @@ public final class FireSmoke {
      * where fuel now burns, using the share of cells not extinguished early ({@link FuelBurn#share}). Returns new fuel
      * (for sound), or null if the crater already existed.
      */
-    @org.jetbrains.annotations.Nullable
-    public static FuelBurn fuel(ClientLevel level, int id, ua.zentix.incoming.nuclear.model.FuelPool law, java.util.List<BlockPos> cells,
+    public static @Nullable FuelBurn fuel(ClientLevel level, int id, FuelPool law, List<BlockPos> cells,
                                 long smothered, double age) {
         enter(level);
         FireSmoke known = POOL_IDS.get(id);
-        if (known != null && known.burn != null) {
+        if (known != null) {
             known.burn.update(cells, smothered);
             Vec3 c = known.burn.centre();
             known.x = c.x;
@@ -209,7 +202,6 @@ public final class FireSmoke {
         var law = burn.law;
         Fuel fuel = new Fuel(law.watts(), law.area(), law.fuel().sootYield / law.fuel().heatJPerKg);
         FireSmoke f = new FireSmoke(fuel, c.x, c.y, c.z, 1, now - age);
-        f.burning = burn::share;
         f.burn = burn;
         f.burn();
         if (level != null) f.met(now);
@@ -234,7 +226,7 @@ public final class FireSmoke {
 
     /** All sources: substation oil and crater fuel. */
     static Iterable<FireSmoke> all() {
-        return () -> java.util.stream.Stream.concat(OIL_FIRES.values().stream(), POOLS.stream()).iterator();
+        return () -> Stream.concat(OIL_FIRES.values().stream(), POOLS.stream()).iterator();
     }
 
     /** On-screen source fire (share of white; presentation): surrounding flame light no brighter than it (like fuel pools, {@code FarBlasts}). */
@@ -289,19 +281,19 @@ public final class FireSmoke {
             if (f.blocks <= 0 || f.flame <= 0) continue;
             // flame from side: Heskestad height (current source strength: fuel uses remaining burning share) × source diameter (oil:
             // all its sources), an equal-area disk at half height
-            double area = f.burning == null ? f.blocks * f.fuel.area : f.fuel.area;
+            double area = f.burn == null ? f.blocks * f.fuel.area : f.fuel.area;
             double across = 2 * Math.sqrt(area / Math.PI), radius = Math.sqrt(f.flame * across / Math.PI);
             double dx = f.x - cam.x, dy = f.y + 0.5 * f.flame - cam.y, dz = f.z - cam.z;
-            double d = Math.sqrt(dx * dx + dy * dy + dz * dz), w = body(f.burning != null, view.farShare(d)), t = view.air(d, dy);
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz), w = body(f.burn != null, view.farShare(d)), t = view.air(d, dy);
             // glare/veil at any distance, like plume and ball
-            double frame = (ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0) + f.x * 0.71 + f.z * 0.37) * ua.zentix.incoming.client.fx.layer.FxAtlas.flameFps();
+            double frame = (SmokeClock.seconds(0) + f.x * 0.71 + f.z * 0.37) * FxAtlas.flameFps();
             out.flame(dx, f.y - cam.y, dz, f.flame, across, radius, FirePlume.FLAME_LUMINANCE * view.exposure() * t, t, view.pixel(), r, g, b, w,
                     FLAME_ON_SCREEN, frame, FAR_LIGHT);
         }
     }
 
     /** Height of a flame that begins {@code from} above its block's foot, cut by the first full block over it, m. */
-    static double under(double flame, double from, java.util.function.IntPredicate full) {
+    static double under(double flame, double from, IntPredicate full) {
         for (int up = 1; up < from + flame; up++) if (full.test(up)) return up - from;
         return flame;
     }
@@ -317,7 +309,7 @@ public final class FireSmoke {
      * 15 fades over ~14 blocks, while 2–3 MW fuel flame lights tens of meters around it at night: without own light the night
      * frame is darker than before, FV check); fuel flame light originates at the centroid of its cells on blocks.
      */
-    public static void heat(Vec3 eye, ua.zentix.incoming.client.fx.layer.HeatPass.Frame f, double air) {
+    public static void heat(Vec3 eye, HeatPass.Frame f, double air) {
         if (OIL_FIRES.isEmpty() && POOLS.isEmpty()) return;
         FirePlume.flameLight(BB);
         for (FireSmoke fire : all()) {
@@ -333,7 +325,7 @@ public final class FireSmoke {
         FireSmoke first = OIL_FIRES.isEmpty() ? null : OIL_FIRES.values().iterator().next();
         String oil = first == null ? "" : String.format(Locale.ROOT, " oil %d (%.1f MW, flame %.1f)", OIL_FIRES.size(), OIL.watts() / 1e6, first.flame);
         if (!POOLS.isEmpty()) {
-            FireSmoke p = POOLS.get(POOLS.size() - 1);
+            FireSmoke p = POOLS.getLast();
             oil += String.format(Locale.ROOT, " pools %d (%.1f MW)", POOLS.size(), p.blocks * p.fuel.watts() / 1e6);
         }
         return oil.isEmpty() ? "fires 0" : "fires" + oil;

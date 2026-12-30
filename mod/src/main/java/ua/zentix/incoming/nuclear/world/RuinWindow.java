@@ -34,6 +34,7 @@ final class RuinWindow {
      * @param shots chunk and neighbor snapshots (index {@code k = (dz + 1) * 3 + dx + 1}); null — missing chunk
      */
     RuinWindow(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view) {
+        kindOf.defaultReturnValue(-1);
         this.centre = centre;
         this.x0 = centre.getMinBlockX() - 16;
         this.z0 = centre.getMinBlockZ() - 16;
@@ -84,17 +85,29 @@ final class RuinWindow {
     }
 
     /**
-     * Properties of the layers a solver works in ({@link #spread}), by {@code ((y − from) * SIDE + wz) * SIDE + wx}. A solver
-     * asks each position dozens of times, and through section, palette and bit storage that was half of a ruin plan's price.
+     * What stands in the layers a solver works in ({@link #spread}), by {@code ((y − from) * SIDE + wz) * SIDE + wx}: a place in {@link #kinds}. A solver
+     * asks each position dozens of times, and through section, palette and bit storage that was half of a ruin plan's price. Numbers, not the
+     * properties themselves: G1 pays for every reference stored into an old array, here some 300,000 a window.
      */
     @org.jetbrains.annotations.Nullable
-    private Blast.Props[] cells;
+    private short[] cells;
     private int from, layers;
+    private Blast.Props[] kinds = new Blast.Props[64];
+    private final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<Blast.Props> kindOf = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
     /**
      * This thread's buffer for {@link #cells} while no window has it (one is enough: fractures are solved before the plan's own
      * window). Softly: scratch memory the collector takes back when the heap runs short, outside the ruins' memory cap.
      */
-    private static final ThreadLocal<java.lang.ref.SoftReference<Blast.Props[]>> SPARE = new ThreadLocal<>();
+    private static final ThreadLocal<java.lang.ref.SoftReference<short[]>> SPARE = new ThreadLocal<>();
+
+    /** The place of {@code p} in {@link #kinds}. */
+    private short kind(Blast.Props p) {
+        int n = kindOf.size(), i = kindOf.putIfAbsent(p, n);
+        if (i != kindOf.defaultReturnValue()) return (short) i;
+        if (n == kinds.length) kinds = java.util.Arrays.copyOf(kinds, 2 * n);
+        kinds[n] = p;
+        return (short) n;
+    }
 
     /**
      * Spread layers {@code low}…{@code high} out for a solver; until {@link #fold} the window belongs to this thread.
@@ -106,26 +119,26 @@ final class RuinWindow {
         layers = Math.min(maxY - 1, high) - from + 1;
         int n = Math.max(0, layers) * SIDE * SIDE;
         var spare = SPARE.get();
-        Blast.Props[] out = spare == null ? null : spare.get();
+        short[] out = spare == null ? null : spare.get();
         SPARE.remove();
-        if (out == null || out.length < n) out = new Blast.Props[n];
+        if (out == null || out.length < n) out = new short[n];
+        short mass = kind(massProps);
         for (int y = from; y < from + layers; ) {
             int sec = (y - minY) >> 4, end = Math.min(from + layers, minY + (sec + 1 << 4));
             for (int k = 0; k < 9; k++) {
-                int bx = (k % 3) << 4, bz = (k / 3) << 4;
-                ChunkShot.Sec p = shots[k] == null ? null : section(k, sec);
-                for (int yy = y; yy < end; yy++) {
-                    for (int lz = 0; lz < 16; lz++) {
-                        int to = ((yy - from) * SIDE + bz + lz) * SIDE + bx;
-                        if (p == null) java.util.Arrays.fill(out, to, to + 16, massProps);
-                        else p.row((yy - minY & 15) << 8 | lz << 4, out, to);
-                    }
-                }
+                int to = ((y - from) * SIDE + ((k / 3) << 4)) * SIDE + ((k % 3) << 4);
+                if (shots[k] != null) section(k, sec).layers(y - minY & 15, end - y, this::kind, out, to);
+                else for (int row = 0; row < end - y << 4; row++) java.util.Arrays.fill(out, at(to, row), at(to, row) + 16, mass);
             }
             y = end;
         }
         cells = out;
         return true;
+    }
+
+    /** Where row {@code row} (sixteen along z, then up) of a section goes whose first is at {@code to}. */
+    static int at(int to, int row) {
+        return to + ((row >> 4) * SIDE + (row & 15)) * SIDE;
     }
 
     /** The solver is done: its buffer goes back to the thread. */
@@ -148,8 +161,8 @@ final class RuinWindow {
 
     /** Original block properties at window position. */
     Blast.Props props(int wx, int y, int wz) {
-        Blast.Props[] near = cells;
-        if (near != null && (wx | wz) >= 0 && wx < SIDE && wz < SIDE && y >= from && y < from + layers) return near[((y - from) * SIDE + wz) * SIDE + wx];
+        short[] near = cells;
+        if (near != null && (wx | wz) >= 0 && wx < SIDE && wz < SIDE && y >= from && y < from + layers) return kinds[near[((y - from) * SIDE + wz) * SIDE + wx]];
         if (y < minY || y >= maxY) return airProps;
         if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE) return massProps;
         int k = (wz >> 4) * 3 + (wx >> 4);

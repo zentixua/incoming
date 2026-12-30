@@ -476,13 +476,6 @@ public final class NukeFlash {
         return new float[]{(float) (GREY_MAX * (1 - dark) * bleach), (float) (lift * bleach)};
     }
 
-    /** Seconds the view stays near white (lift at least {@code white}) after the pulse maximum, for the report and tests. */
-    static double whiteSeconds(double seconds, float k, float dark, float gaze, float white) {
-        double t = 0;
-        while (t < seconds && look(t, seconds, k, dark, gaze)[1] >= white) t += 0.05;
-        return t;
-    }
-
     @Nullable
     private static PostChain eyeChain(Minecraft mc, RenderTarget main) {
         if (eyeChain == null && !eyeBroken) {

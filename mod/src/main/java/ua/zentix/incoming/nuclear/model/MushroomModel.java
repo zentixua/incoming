@@ -83,10 +83,9 @@ public final class MushroomModel {
      * @param capDrops  cap-droplet extinction, 1/m ({@link #DROP_SIGMA} × ring share × mushroom fraction, diluting with
      *                   area as it spreads)
      * @param capNo2    NO₂ molecules per cubic meter of cap (all detonation NO₂ in its volume, {@link #capVolume}, × mushroom fraction)
-     * @param endTop    stabilized cloud top: wind drift uses fraction of this height
      */
     public record Shape(double t, double life, double top, double capBottom, double capY, double capR, double ringR, double ringA,
-                        double ringB, double capDrops, double capNo2, double endTop) {}
+                        double ringB, double capDrops, double capNo2) {}
 
     /**
      * Richardson–Obukhov constant: particle pairs in turbulence separate as ⟨r²⟩ = g·ε·t³, g ≈ 0.5 (Ott and Mann 2000,
@@ -247,7 +246,7 @@ public final class MushroomModel {
         // Detonation NO₂ fills the entire volume: fireball (green τ across at one second ≈ 8 for 1 kt, 15 for 15 kt, 52 for
         // 1 Mt) is opaque from it
         double capNo2 = NO2_SHARE * NOX_PER_KT * yieldKt * life / Math.max(volume(capR, capH), 1);
-        return new Shape(t, life, capBot + capH, capBot, capY, capR, ringR, ringA, ringB, capDrops, capNo2, endTop);
+        return new Shape(t, life, capBot + capH, capBot, capY, capR, ringR, ringA, ringB, capDrops, capNo2);
     }
 
     private static double lerp(double a, double b, double f) {
