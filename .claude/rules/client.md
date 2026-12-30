@@ -79,7 +79,9 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   (`ServerActions.mapPlayers`; GameTest `mapPlayersShowsOnlyWhomItShould`).
 - Map tiles (`TerrainTiles`): a coarse tile is built from four fresh fine tiles (`kids`: a building or stale fine tile
   means wait, never reread DH); prebuild runs while the remote is in the inventory (`map_prefetch`), client-chunk tiles
-  in partial ticks capped at 2 ms (`Partial`), a tile with holes rereads when its chunk arrives (`arrived`).
+  in partial ticks capped at 2 ms (`Partial`), a tile with holes rereads when its chunk arrives (`arrived`). A column of terrain is one packed `int`
+  (`Column`) from every source to every reader. A tile is painted when it is drawn, never at a rebuild; pictures share pages (`TilePages`: a draw call a page, not a tile)
+  and leave the card 20 s after the map was last seen.
 - Screen flash (`FlashFalloff`): by day the screen barely brightens and the sphere lights the surroundings by a few
   percent of sunlight (`daylight`); caves, houses and night get the flash (eye adapted to its surroundings,
   `FarView.adaptation`). Only explosions in view dazzle.
