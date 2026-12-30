@@ -81,7 +81,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a
   nearer piece evicts the farthest (the wave travels toward the camera) (`fx/FarthestPool` heap, `FarthestPoolTest`); sources share slots (`Fragments.share`,
   at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; a step that may touch a block, or a piece near a Sable craft:
-  `Particle.move` decides; `OpenBoxGameTests`). A grounded piece stops tumbling and crumbles after a second; first tick
+  `Particle.move` decides; `OpenBoxGameTests`). Crater clods (`BlastEffects.Clod`) do the same. In a frame a piece lays only the faces turned to the eye, by the light read once a tick. A grounded piece stops tumbling and crumbles after a second; first tick
   pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind (`Fragments.Wind`, nuke `BlastGust`) with quadratic drag,
   exact per-tick step (`Fragments.step`: a leaf's 3-tick settling diverges under Euler); lift 0.02–0.12 off ground,
   up to tan 25° off an edge (`LIFT_EDGE`); real gravity 0.0245. A crown piece is a foliage tuft (a single leaf is
