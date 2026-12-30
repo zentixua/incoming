@@ -46,6 +46,8 @@ public final class FallsShown {
     /** Seconds a block takes from where its piece stopped to its cell; longest wait for the world to show it there. */
     private static final float SETTLES = .2f, WAITS = 1;
     private static final float TICK = .05f;
+    /** A recording's past comes in portions this far apart at most, s. */
+    private static final float PAUSES = .3f;
 
     private static final class One {
         final Shown shown;
@@ -55,6 +57,8 @@ public final class FallsShown {
         /** What the models of blocks that left were told of their places, by number; most: nothing. */
         final Int2ObjectOpenHashMap<ModelData> told = new Int2ObjectOpenHashMap<>();
         final Struck struck;
+        /** Seconds since the last word of the past ({@link Shown#past}). */
+        float quiet;
         float credit;
 
         One(int x, int y, int z) {
@@ -121,23 +125,46 @@ public final class FallsShown {
         o.solids.values().forEach(w -> w.forEach(Scene::remove));
     }
 
-    void told(FallPackets.Tick f) {
+    /** @param news false: a recording run to another place, over a world that is there already ({@link Running#through}) */
+    void told(FallPackets.Tick f, boolean news) {
         One o = all.get(f.id());
-        if (o != null) told(f.id(), o, f.told());
+        if (o != null) told(f.id(), o, f.told(), news);
     }
 
-    private void told(int id, One o, byte[] news) {
+    private void told(int id, One o, byte[] told, boolean news) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         go(o, o.credit);
         try {
-            o.shown.read(news);
+            o.shown.read(told);
         } catch (IllegalStateException e) {
             broken(id, e);
             return;
         }
         o.credit = TICK;
+        if (!news) {
+            for (Shown.Lies l : o.shown.lies) lies(o.shown, l);
+            o.shown.past();
+            o.quiet = 0;
+        } else holes(level, o.shown);
         changes(level, o);
+    }
+
+    /** The past is told to its end: what flies there is not in its wall as well. */
+    private static void holes(ClientLevel level, Shown s) {
+        s.holes.forEach((at, b) -> leaves(level, new BlockPos(at.x, at.y, at.z), s.state[b]));
+        s.holes.clear();
+    }
+
+    /** A block goes out of the cell it stood in, if it is there. */
+    private static void leaves(ClientLevel level, BlockPos p, int state) {
+        BlockState there = level.getBlockState(p);
+        if (!there.isAir() && there.getBlock() == Block.stateById(state).getBlock()) level.setBlock(p, there.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
+    /** The block looks from now on as it lies: a half, a turned log. */
+    private static void lies(Shown s, Shown.Lies l) {
+        s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
     }
 
     /** Blocks go and bodies come in the same breath. */
@@ -155,14 +182,11 @@ public final class FallsShown {
         }
         for (int i = 0; i < s.left.size(); i++) {
             int b = s.left.getInt(i);
-            p.set(s.liesX[b], s.liesY[b], s.liesZ[b]);
-            BlockState there = level.getBlockState(p);
-            if (!there.isAir() && there.getBlock() == Block.stateById(s.state[b]).getBlock()) level.setBlock(p, there.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            leaves(level, p.set(s.liesX[b], s.liesY[b], s.liesZ[b]), s.state[b]);
         }
         s.left.clear();
         for (Shown.Lies l : s.lies) o.settling.add(new Settling(l, mesh(o, new int[]{l.block()}, new int[1], new int[1], new int[1], 0, 0, 0)));
-        // the block looks from now on as it lies: a half, a turned log
-        for (Shown.Lies l : s.lies) s.state[l.block()] = Block.getId(Materials.lies(Block.stateById(s.state[l.block()]), l.turn(), l.block()));
+        for (Shown.Lies l : s.lies) lies(s, l);
         IntOpenHashSet laid = new IntOpenHashSet();
         for (Shown.Lies l : s.lies) laid.add(l.block());
         s.lies.clear();
@@ -234,6 +258,8 @@ public final class FallsShown {
         var mc = Minecraft.getInstance();
         if (all.isEmpty() || mc.level == null || mc.isPaused()) return;
         for (One o : all.values()) {
+            o.quiet += dt;
+            if (o.quiet > PAUSES && !o.shown.holes.isEmpty()) holes(mc.level, o.shown);
             go(o, Math.min(dt, o.credit));
             for (int i = o.settling.size() - 1; i >= 0; i--) {
                 Settling s = o.settling.get(i);
