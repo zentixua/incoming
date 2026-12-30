@@ -40,6 +40,7 @@ SCENES = {
     "raid100": (120, "100 missiles at the city, 8 posts of air defense"),
     "tnt37": (60, "37 TNT under a tower of 30 storeys"),
     "tnt500": (90, "500 TNT under a tower of 30 storeys"),
+    "tnt10000": (120, "10,000 TNT in a tower of 30 storeys and round it"),
     "falls": (120, "every second house within 160 blocks blown out from below"),
     "fire": (600, "every second house within 160 blocks lit"),
     "nuke15": (120, "15 kt on the ground 150 blocks outside the city"),

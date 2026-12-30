@@ -223,9 +223,15 @@ public final class BenchProbe {
         }
     }
 
-    /** A heap on the ground floor, its first block lit. */
+    /** A heap on the ground floor, its first block lit; a larger one fills the tower's rooms and the ground cleared round it, layer by layer. */
     private static void tnt(ServerLevel level, BlockPos o, int blocks) {
-        for (int i = 0; i < blocks; i++) level.setBlock(o.offset(i % 13 - 6, 1 + i / 169, i / 13 % 13 - 6), Blocks.TNT.defaultBlockState(), KEEP);
+        int left = blocks, r = blocks > 1000 ? 15 : 6;
+        for (int y = 1; left > 0 && y <= 90; y++) for (int x = -r; x <= r; x++) for (int z = -r; z <= r && left > 0; z++) {
+            BlockPos p = o.offset(x, y, z);
+            if (!level.getBlockState(p).isAir()) continue;
+            level.setBlock(p, Blocks.TNT.defaultBlockState(), KEEP);
+            left--;
+        }
         PrimedTnt lit = new PrimedTnt(level, o.getX() + .5, o.getY() + 1, o.getZ() + .5, null);
         lit.setFuse(1);
         level.addFreshEntity(lit);
