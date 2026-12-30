@@ -66,7 +66,8 @@ a player's wishes: critique them, propose better ones. Only what team.md reserve
 - Never delete what your task did not create (worlds, saves, files, worktrees) without his word.
 
 **The standard way first,** in tools and process as in code: what mod developers commonly use is worked out and proven, ours only where nothing ready exists
-(mods, libraries, community tools, the mod's own systems). Foundations (rendering paths, simulation cores,
+(mods, libraries, community tools, the mod's own systems). A costly or hard place: find it with a tool, see how known engines and papers
+solve it, only then write ours. Foundations (rendering paths, simulation cores,
 networking) follow published industry architecture, written in a design document and reviewed before code. A new required pack mod needs Artem's word.
 
 **License** GPL-3.0-only. Any mod may be read for reference; code is copied only from GPL-3.0, MIT or CC0. No foreign GPL code in the libraries
