@@ -92,16 +92,16 @@ public final class WaveFalls {
      * The smallest thing cut takes about so many pixels, 3 to this; farther off cells of two, four, eight, sixteen blocks go as one, so that at any distance a
      * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.
      */
-    private static final double CELL = Double.parseDouble(System.getProperty("incoming.falls.cell", "6")), LEAST = 2;
+    private static final double CELL = 6, LEAST = 2;
     private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
-    private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
+    private static final double NEAR_LEAD = .06, FAR_LEAD = 2.5;
 
     /**
      * presentation: the blow comes so long before the front, s, at any distance. A wall lets go up to .2 s after its blow and needs a moment more to be a metre off its place,
      * so to the eye the house breaks as the wall of dust comes to it. By a second it broke by itself, long before the wave; under .2 s the dust covers it while it still stands whole.
      */
-    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", ".3"));
+    private static final double AHEAD = .3;
 
     /** When what stands at this distance breaks, s after the burst. */
     private static double breaks(Event e, double distance) {
@@ -138,7 +138,7 @@ public final class WaveFalls {
     }
 
     /** So long before its turn a far chunk is given to Voxy already while Voxy has little to do, s: thousands at once would come late. */
-    private static final double FAR_EARLY = Double.parseDouble(System.getProperty("incoming.falls.early", "10"));
+    private static final double FAR_EARLY = 10;
     private static final int VOXY_IDLE = 64;
 
     /** Pixels a block takes one block away, by the camera as it was in the last frame: a zoom makes everything finer that is cut while it lasts. */
