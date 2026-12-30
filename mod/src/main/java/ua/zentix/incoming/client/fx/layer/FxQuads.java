@@ -95,8 +95,6 @@ public final class FxQuads implements SmokeTubes.Out {
     private byte[] parts = new byte[0];
     /** After {@link #draw}: order of the quads in the buffer (from the far ones), until the next sort. */
     private int[] drawn = new int[0];
-    /** After {@link #order}: sorted places of the first smoke tube and behind the last; {@code n, n} with none. */
-    private int tubesFrom, tubesTo;
 
     /**
      * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): thin smoke, fire and flame, glare and halos in the eye, particles, smoke tails
@@ -527,15 +525,8 @@ public final class FxQuads implements SmokeTubes.Out {
     int[] order() {
         drawn = sort.sort(keys, n);
         glowFrom = glowStart(drawn);
-        tubesFrom = tubesTo = n;
-        if (tubeCount == 0) return drawn;
-        tubesFrom = 0;
-        while (!isTube(drawn[tubesFrom])) tubesFrom++;
-        while (!isTube(drawn[tubesTo - 1])) tubesTo--;
         return drawn;
     }
-
-    private boolean isTube(int i) { return MemoryUtil.memGetByte(address(i) + 33) == TUBE; }
 
     /**
      * Sort the frame's quads far to near and upload them for {@link #drawRange} (and the glow pass, {@link #drawGlow});
@@ -572,26 +563,15 @@ public final class FxQuads implements SmokeTubes.Out {
      * Sorted quads from..to (after {@link #prepare}) with the current state: at half resolution ({@link HalfPass}) when {@code halfDepth} is that pass's
      * world distance texture (≥ 0), otherwise as the layer; {@code split} — 0 whole quads, 1 only where they lie behind their tile's last full-resolution
      * quad, 2 only in front (tile cut texture {@code cut}, tiles of {@code tile} frame pixels); {@code rect} ≥ 0 — clip each quad to its rectangle from
-     * that texture ({@code HalfRect}), rows from {@code row}. In order, those before the first smoke tube and behind the last by the program without tubes.
+     * that texture ({@code HalfRect}), rows from {@code row}. Each run by its program ({@link HalfPass#runs}).
      */
     void drawRange(LayerPrograms s, int from, int to, int halfDepth, int split, int cut, int tile, int rect, int row) {
-        inOrder(from, to, (tubes, a, b) -> {
-            ShaderInstance program = tubes ? s.tubes() : s.plain();
+        HalfPass.runs(this, from, to, split, (tubes, a, b) -> {
+            ShaderInstance program = s.of(tubes);
             passBegin(program, halfDepth, split, cut, tile, rect, row);
             elements(a, b);
             passEnd(program, rect);
         });
-    }
-
-    interface Run { void draw(boolean tubes, int from, int to); }
-
-    /** Sorted places from..to as up to three runs in order; {@code tubes}: there are smoke tubes in it. */
-    void inOrder(int from, int to, Run run) {
-        if (to <= from) return;
-        int a = Math.clamp(tubesFrom, from, to), b = Math.clamp(tubesTo, a, to);
-        if (a > from) run.draw(false, from, a);
-        if (b > a) run.draw(true, a, b);
-        if (to > b) run.draw(false, b, to);
     }
 
     private static void elements(int from, int to) {
@@ -712,7 +692,7 @@ public final class FxQuads implements SmokeTubes.Out {
             boolean soft = part == Part.GLARE.ordinal() || part == Part.TRAILS.ordinal();
             if (soft && !behind) soft = wideOnScreen(px, py, wide);
             half[k] = soft;
-            trail[k] = isTube(i) ? trailKey(q) : 0;
+            trail[k] = MemoryUtil.memGetByte(q + 33) == TUBE ? trailKey(q) : 0;
         }
     }
 
@@ -802,8 +782,8 @@ public final class FxQuads implements SmokeTubes.Out {
      */
     boolean drawGlow(LayerPrograms s, float pixel) {
         if (glowFrom >= n) return false;
-        inOrder(glowFrom, n, (tubes, a, b) -> {
-            ShaderInstance program = tubes ? s.tubes() : s.plain();
+        HalfPass.runs(this, glowFrom, n, 0, (tubes, a, b) -> {
+            ShaderInstance program = s.of(tubes);
             apply(program, 1, pixel, -1, 0, HalfPass.TILE, false, 0);
             elements(a, b);
             program.clear();
@@ -837,7 +817,7 @@ public final class FxQuads implements SmokeTubes.Out {
     }
 
     /** What draws part {@code p} alone. */
-    static ShaderInstance program(LayerPrograms s, int p) { return p == Part.TRAILS.ordinal() ? s.tubes() : s.plain(); }
+    static ShaderInstance program(LayerPrograms s, int p) { return s.of(p == Part.TRAILS.ordinal()); }
 
     /**
      * Segments of each part in the order order (the first n quads): for part p — pairs “start, length” by places in the

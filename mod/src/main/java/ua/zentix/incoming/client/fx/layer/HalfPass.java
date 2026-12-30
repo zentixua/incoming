@@ -66,6 +66,8 @@ final class HalfPass {
     private static Plan PLAN = new Plan();
     /** Per sorted quad: may draw at half resolution, and its tiles x0, y0, x1, y1 (inclusive; x0 > x1 — off screen). */
     private static boolean[] soft = new boolean[0];
+    /** They are this frame's. */
+    private static boolean screened;
     private static int[] tiles = new int[0], trails = new int[0];
     private static int[] VIEWPORT = new int[4];
     /** Last frame: quads by kind and lays, for the scenario line. */
@@ -398,7 +400,7 @@ final class HalfPass {
     static void draw(FxQuads q, LayerPrograms s, int scene, Matrix4fc viewProjection, int w, int h) {
         int n = q.size();
         lastLow = lastFull = lastFlushes = 0;
-        planned = false;
+        planned = screened = false;
         if (n == 0) return;
         Plan plan = PLAN;
         if (usable(scene, w, h)) {
@@ -410,6 +412,7 @@ final class HalfPass {
             plan.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
             q.screen(viewProjection, w, h, TILE, WIDE, soft, tiles, trails);
             plan.classify(soft, tiles, trails, n);
+            screened = true;
         }
         // nothing for the target (or no target): the layer as it always drew, without the half pass's fixed cost
         if (!usable(scene, w, h) || !plan.any || !begin(scene, w, h)) {
@@ -460,6 +463,23 @@ final class HalfPass {
             GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
             layerBlend();
         }
+    }
+
+    /**
+     * Sorted places from..to of the frame's quads in runs for the layer's two programs ({@link LayerPrograms#runs}): a tube counts only where it draws in this pass
+     * ({@code split} as in {@link FxQuads#drawRange}), and a stretch without one is worth a program of its own from a quarter of the frame on.
+     */
+    static void runs(FxQuads q, int from, int to, int split, LayerPrograms.Run run) {
+        if (to <= from) return;
+        if (q.tubes() == 0 || !screened) {
+            run.draw(q.tubes() > 0, from, to);
+            return;
+        }
+        int here = split == 1 ? Plan.FRAME | Plan.FRAME_BEHIND : split == 2 ? Plan.TARGET | Plan.TARGET_FRONT : -1;
+        int[] t = tiles;
+        LayerPrograms.runs(from, to, k -> trails[k] != 0 && (PLAN.where[k] & here) != 0 && t[4 * k] <= t[4 * k + 2],
+                k -> (PLAN.where[k] & here) == 0 ? 0 : Math.max(0, t[4 * k + 2] - t[4 * k] + 1) * Math.max(0, t[4 * k + 3] - t[4 * k + 1] + 1),
+                PLAN.tilesX * PLAN.tilesY / 4, run);
     }
 
     private static void layerBlend() {
@@ -724,6 +744,7 @@ final class HalfPass {
         private Plan PLAN = new Plan();
         private boolean[] soft = new boolean[0];
         private int[] tiles = new int[0], trails = new int[0];
+        private boolean screened;
         private int[] VIEWPORT = new int[4];
         private int lastLow;
         private int lastFull;
@@ -792,6 +813,9 @@ final class HalfPass {
             boolean[] oldsoft = HalfPass.soft;
             HalfPass.soft = soft;
             soft = oldsoft;
+            boolean oldscreened = HalfPass.screened;
+            HalfPass.screened = screened;
+            screened = oldscreened;
             int[] oldtiles = HalfPass.tiles;
             HalfPass.tiles = tiles;
             tiles = oldtiles;

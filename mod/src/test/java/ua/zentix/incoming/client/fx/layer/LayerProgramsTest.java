@@ -1,41 +1,45 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.far.SmokeTubes;
 
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The layer's quads go to the card in their order, each once, and a smoke tube only to the program that knows tubes. */
+/** The layer's quads go to the card in their order, each once, a smoke tube only to the program that knows tubes, and the other one is taken only where it is worth it. */
 class LayerProgramsTest {
     @Test
     void everyQuadIsDrawnOnceInOrderByAProgramThatKnowsIt() {
         Random random = new Random(7);
-        FxQuads quads = new FxQuads();
-        for (int frame = 0; frame < 300; frame++) {
-            quads.begin(new Vector3f(-1, 0, 0), new Vector3f(0, 1, 0));
-            int n = random.nextInt(12);
+        for (int frame = 0; frame < 20_000; frame++) {
+            int n = random.nextInt(14), worth = 1 + random.nextInt(12), from = n == 0 ? 0 : random.nextInt(n), to = from + random.nextInt(n - from + 1);
             double share = random.nextDouble();
-            for (int i = 0; i < n; i++) {
-                float far = 1 + random.nextInt(8);
-                if (random.nextDouble() < share) quads.tube(far, i, new SmokeTubes.Node(), new SmokeTubes.Node(), new double[12]);
-                else quads.billboard(0, 0, -far, far, 1, 0, FxAtlas.disc(), 1, 1, 1, 1, 0, 1, 0, 0);
-            }
-            int[] order = quads.order();
-            int from = n == 0 ? 0 : random.nextInt(n), to = from + random.nextInt(n - from + 1);
-            int[] at = {from, 0};
-            quads.inOrder(from, to, (tubes, a, b) -> {
+            boolean[] tube = new boolean[n];
+            int[] area = new int[n];
+            for (int k = 0; k < n; k++) { tube[k] = random.nextDouble() < share; area[k] = random.nextInt(6); }
+            int[] at = {from};
+            int[] was = {-1};
+            LayerPrograms.runs(from, to, k -> tube[k], k -> area[k], worth, (tubes, a, b) -> {
                 assertEquals(at[0], a);
                 assertTrue(b > a);
-                for (int k = a; k < b; k++) assertTrue(tubes || quads.partOf(order[k]) != FxQuads.Part.TRAILS, "a tube at " + k);
+                assertTrue(was[0] != (tubes ? 1 : 0), "two runs of one program side by side");
+                int covers = 0;
+                boolean any = false;
+                for (int k = a; k < b; k++) { covers += area[k]; any |= tube[k]; }
+                assertEquals(tubes, any, "the program with tubes is for tubes alone");
+                if (!tubes) assertTrue(covers >= worth || a == from && b == to, "a run without tubes covers " + covers);
                 at[0] = b;
-                at[1]++;
+                was[0] = tubes ? 1 : 0;
             });
             assertEquals(to, at[0]);
-            assertTrue(at[1] <= 3);
         }
+    }
+
+    @Test
+    void aWorthyStretchBetweenTubesGoesByItself() {
+        StringBuilder runs = new StringBuilder();
+        LayerPrograms.runs(0, 9, k -> k == 1 || k == 3 || k == 7, k -> 2, 6, (tubes, a, b) -> runs.append(tubes ? "T" : "p").append(a).append('-').append(b).append(' '));
+        assertEquals("T0-4 p4-7 T7-9 ", runs.toString());
     }
 }

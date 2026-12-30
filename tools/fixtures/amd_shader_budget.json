@@ -9,8 +9,8 @@
    "scratch": 0
   },
   "fx": {
-   "code_vert": 8240,
-   "code_frag": 16936,
+   "code_vert": 8284,
+   "code_frag": 16988,
    "memory_mb": 73,
    "scratch": 0
   },
@@ -90,6 +90,12 @@
    "code_vert": 476,
    "code_frag": 17828,
    "memory_mb": 68,
+   "scratch": 0
+  },
+  "fx_plain": {
+   "code_vert": 6292,
+   "code_frag": 7936,
+   "memory_mb": 63,
    "scratch": 0
   },
   "fx_probe": {
