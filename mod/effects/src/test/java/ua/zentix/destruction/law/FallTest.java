@@ -755,4 +755,28 @@ class FallTest {
             assertTrue(left >= half * .9 && right >= half * .9, "deck " + wide + " on piers of " + pier + ": " + left + " and " + right + " of " + half);
         }
     }
+
+    /**
+     * A deck of planks between two beams, over a solid arch from pier to pier, its middle blown out: planks lean on the beams beside them, so by the shortest ways the beams alone led from pier to pier, the
+     * bridge was no span, and strips of twice what concrete reaches stayed at the piers. Half a reach is left of it, no more.
+     */
+    @Test
+    void aBridgeOfPlanksAndBeamsLeavesNoStrip() {
+        Town t = new Town().box(0, 0, 0, 2, 19, 4, Stuffs.MASONRY).box(69, 0, 0, 71, 19, 4, Stuffs.MASONRY).box(-14, 0, 0, -12, 20, 4, Stuffs.MASONRY).box(83, 0, 0, 85, 20, 4, Stuffs.MASONRY);
+        t.box(-12, 20, 0, 83, 20, 4, Stuffs.BOARDS).box(-12, 20, 0, 83, 20, 0, Stuffs.CONCRETE).box(-12, 20, 4, 83, 20, 4, Stuffs.CONCRETE);
+        for (int x = 3; x < 69; x++) {
+            double q = (x - 35.5) / 33.5;
+            int y = (int) Math.round(8 + 9 * (1 - q * q));
+            t.box(x, y - 1, 0, x, y, 4, Stuffs.MASONRY);
+            if ((x - 3) % 4 == 0) t.box(x, y + 1, 2, x, 19, 2, Stuffs.MASONRY);
+        }
+        // the arch is gone but for its ends, and of the deck the middle: twelve blocks are left at each pier
+        Removals gone = new Removals();
+        for (int x = 3; x < 69; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 21; y++) if (t.at(x, y, z).solid() && (y < 20 || x >= 15 && x < 57)) gone.add(x, y, z, 0, 0, 0, false, false);
+        Set<Long> fell = new HashSet<>();
+        for (int[] b : go("bridge of planks and beams", t, gone).fell) fell.add(Town.key(b[0], b[1], b[2]));
+        int out = 0;
+        for (int x = 3; x < 69; x++) for (int z = 0; z < 5; z++) if ((x < 15 || x >= 57) && !fell.contains(Town.key(x, 20, z))) out = Math.max(out, x < 36 ? x - 2 : 69 - x);
+        assertTrue(out <= 3, "the deck sticks out " + out);
+    }
 }

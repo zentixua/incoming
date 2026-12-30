@@ -59,6 +59,12 @@ public final class Frame {
     private static final double PARTS = .3;
     /** The other half of a span is no more than so many times as wide where the two meet as where it is held (est.): a deck on narrow piers is, a platform at the end of a plank is not. */
     private static final int FANS = 7;
+    /**
+     * What is left of a long span at one of its holds stands out so far, shares of a reach (est.): it was made to bear from hold to hold, in concrete with its steel at the underside, and as a beam that sticks
+     * out it is pulled at the top. What was built to stick out has its whole reach. {@link #STUMP}: so many blocks beside the hold stand in any case.
+     */
+    private static final double STUB = .5;
+    private static final int STUMP = 3;
     /** Two parts of one span meet where both have come this share of their reach. */
     private static final double MEETS = .75;
     /** A block that glass was nearer to than what bears breaks off once its way is this much longer, reaches: a front of glass is gone then, not some windows. */
@@ -2098,7 +2104,14 @@ public final class Frame {
 
     private boolean outgrows(int i, double much) {
         int way = ways.way[i];
-        return here[i] && way > WAY && way != Integer.MAX_VALUE && way > (lone[i] + much) * WAY;
+        if (!here[i] || way <= STUB * WAY || way == Integer.MAX_VALUE || way <= (lone[i] + much) * WAY) return false;
+        return way > WAY || lone[i] == 0 && !stump(i);
+    }
+
+    private boolean stump(int i) {
+        int hold = i;
+        for (int p = ways.from(i); p >= 0; p = ways.from(p)) hold = p;
+        return Math.max(Math.abs(x[i] - x[hold]), Math.abs(z[i] - z[hold])) <= STUMP;
     }
 
     /** The hold at the end of its way; {@code root}: those known, else -1. */
@@ -2155,8 +2168,11 @@ public final class Frame {
             leading(way, leads, lead, l);
             double all = 0, over = 0;
             for (int k = 0; k < t; k++) {
-                all += weighs[q[k]];
-                if (leads[q[k]]) over += weighs[q[k]];
+                int i = q[k], b = i;
+                all += weighs[i];
+                // planks between two beams: their way goes to the beam first and along it, and they are as much of the span as it
+                while (b >= 0 && !leads[b] && way[b] * 2 >= way[i]) b = ways.from(b);
+                if (b >= 0 && leads[b] && way[b] * 2 >= way[i]) over += weighs[i];
             }
             if (over * 2 >= all) for (int k = 0; k < t; k++) spanned[q[k]] = true;
         }
