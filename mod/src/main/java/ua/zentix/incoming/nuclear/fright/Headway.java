@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.pathfinder.Path;
 
+import java.util.List;
 import java.util.Set;
 
 /** Whether one who runs gets on. Nobody hops on one spot under a nuclear flash: who has made no headway for a second gives that way up. */
@@ -12,28 +13,46 @@ public final class Headway {
     private static final double STEP = 1.5;
     /** Ticks without headway; in a crowd, where they give way to each other, and in water, where they swim 0.04 a tick, more. */
     private static final int SECOND = 20, LONG = 60;
+    /** One who runs is past {@link #STEP} by then: only who is slower is asked who stands beside it. */
+    private static final int SLOW = 8;
+
+    /** Farther than this from the cell it came through it was pushed off its way, blocks: half a cell and a step aside. */
+    private static final double OFF = 0.75;
 
     private double x, z;
-    private long since;
+    /** Since when it is where it is, and since when with nobody beside it. */
+    private long since, alone;
 
     public void begin(PathfinderMob mob, long now) {
         x = mob.getX();
         z = mob.getZ();
-        since = now;
+        since = alone = now;
     }
 
     /** To be asked again and again while it runs. */
     public boolean none(PathfinderMob mob, long now) {
         if (Math.hypot(mob.getX() - x, mob.getZ() - z) > STEP) begin(mob, now);
-        if (now - since < SECOND) return false;
-        return now - since >= LONG || !mob.isInLiquid() && mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob).isEmpty();
+        if (now - since < SLOW) return false;
+        // the time two were wedged in a doorway is not counted against the one who has just come free
+        if (!beside(mob).isEmpty()) alone = now;
+        return now - since >= LONG || now - alone >= SECOND && !mob.isInLiquid();
     }
 
-    /** It came to a stop: the cell it does not get into goes to {@code shut}. One pushed off its way only has to find it again from where it is. */
+    private static List<PathfinderMob> beside(PathfinderMob mob) {
+        return mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob);
+    }
+
+    /**
+     * It came to a stop: the cell it does not get into goes to {@code shut}. One pushed off its way only has to find it again from where it is; one held
+     * up by others who run too as well: they will be gone, and the door they stand in may be the only one.
+     */
     public static void stopped(PathfinderMob mob, Set<BlockPos> shut) {
         Path p = mob.getNavigation().getPath();
         if (p == null || p.isDone()) return;
+        // measured, not by the cell it is in: one who steps aside before a doorway it does not fit through is over the cell's edge half the time
         BlockPos was = p.getNodePos(Math.max(0, p.getNextNodeIndex() - 1));
-        if (was.getX() == mob.getBlockX() && was.getZ() == mob.getBlockZ()) shut.add(p.getNextNodePos());
+        if (Math.hypot(was.getX() + 0.5 - mob.getX(), was.getZ() + 0.5 - mob.getZ()) > OFF) return;
+        for (PathfinderMob other : beside(mob)) if (!other.getNavigation().isDone()) return;
+        shut.add(p.getNextNodePos());
     }
 }

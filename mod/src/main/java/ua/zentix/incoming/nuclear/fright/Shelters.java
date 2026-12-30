@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 /**
  * Where villagers hide from a nuclear strike: rooms of the village around its beds and workplaces (vanilla's points of
@@ -69,6 +70,8 @@ public final class Shelters {
     /** Who rings the bell. */
     final Tocsin tocsin = new Tocsin();
     private long tick = Long.MIN_VALUE, spent, worst;
+    /** Time the searches are charged by, ns. */
+    private LongSupplier clock = System::nanoTime;
 
     public static Shelters of(ServerLevel level) {
         return level.getData(ModAttachments.SHELTERS);
@@ -95,8 +98,13 @@ public final class Shelters {
     }
 
     private void charge(long since) {
-        spent += System.nanoTime() - since;
+        spent += clock.getAsLong() - since;
         worst = Math.max(worst, spent);
+    }
+
+    /** The searches of this level are charged by {@code nanos}, not by how fast the machine is; {@code null}: by real time again. */
+    public void clockForTest(@Nullable LongSupplier nanos) {
+        clock = nanos == null ? System::nanoTime : nanos;
     }
 
     /** The most this level spent on searches in one tick, ns (for tests). */
@@ -163,7 +171,7 @@ public final class Shelters {
         void work(ServerLevel level, long now) {
             // no way is found from the air: just spawned or in a jump
             while (!done && (mob.onGround() || mob.isInLiquid()) && admit(now)) {
-                long t0 = System.nanoTime();
+                long t0 = clock.getAsLong();
                 try {
                     step(level, now);
                 } finally {
@@ -214,7 +222,7 @@ public final class Shelters {
     /** As {@link Ways#find}. */
     @Nullable
     public Path again(PathfinderMob mob, BlockPos to, double range, int near, Set<BlockPos> shut) {
-        long t0 = System.nanoTime();
+        long t0 = clock.getAsLong();
         try {
             return Ways.find(mob, to, range, near, shut);
         } finally {
@@ -364,7 +372,7 @@ public final class Shelters {
 
     /** Whether {@code p} is in a room, not under a porch or an awning; costs as a search does, ask {@link #admit} first. */
     boolean in(ServerLevel level, BlockPos p) {
-        long t0 = System.nanoTime();
+        long t0 = clock.getAsLong();
         try {
             return !cells(level, p, new ArrayList<>()).isEmpty();
         } finally {
