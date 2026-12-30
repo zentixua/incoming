@@ -112,6 +112,14 @@ class WavesTest {
         assertTrue(Waves.over(law, 0, .05, 50, 400), "over the burst itself");
     }
 
+    /** The dust an earlier front has left lies ahead of a later one: cleared as the later one's own, the land stood bare for half a second between two bursts. */
+    @Test
+    void aFrontThatHasGoneByLeavesItsDustToTheNext() {
+        double[] one = {1, 1, 1};
+        Front law = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, one, one, List.of(), new double[0][], new double[0][], new double[0][], one, 60);
+        double gone = law.passes(1950); assertTrue(Waves.trod(law, 1950, gone + .1)); assertFalse(Waves.trod(law, 1950, gone - .1), "still on its way: ahead of it the land is clear"); assertFalse(Waves.trod(law, 5000, 30), "it never came so far");
+    }
+
     /** Round the eye a front's dust ends over its crest, by the highest ground there: by the ground under an eye in a valley the dust on the hills was cut off. */
     @Test
     void theDustEndsOverTheHighestGroundRoundTheEye() {

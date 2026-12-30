@@ -293,12 +293,16 @@ final class Waves {
     /** Of the time its wind blows: so much after the front its dust is there all along it, for it comes in tongues and over a while (late, LASTS in thrown.glsl). Drawn before that the roll was cut out of cells that held nothing yet. */
     private static final double DUSTY = .17;
 
-    /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, and the ground there on the way to {@code x}, {@code z}; null: none runs. */
+    /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, the ground there on the way to {@code x}, {@code z}, and 1 where another front has gone over that place before it and left its dust; null: none runs. */
     float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
-        float[] of = null; double soonest = 0;
-        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / w.rate; if (of == null || off < soonest) { of = one; soonest = off; } }
+        float[] of = null; double soonest = 0; Wave drawn = null;
+        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / w.rate; if (of == null || off < soonest) { of = one; soonest = off; drawn = w; } }
+        if (of != null) for (Wave w : waves) if (w != drawn && w.law.throwing() && trod(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at))) of[6] = 1;
         return of;
     }
+
+    /** Whether a front of that age has gone over a place {@code off} m from its middle. */
+    static boolean trod(Front law, double off, double age) { return off < law.outer() && age > law.passes(off); }
 
     /** Seconds of its own clock between a front of that age and its passing a place {@code off} m from its middle, coming or gone by. By its arrival, not by its speed of now: a front just born runs many times as fast. */
     static double away(Front law, double off, double age) { return Math.abs(law.passes(Math.min(off, law.outer())) - age); }
@@ -306,7 +310,7 @@ final class Waves {
     private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
         if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
         double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
-        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f))};
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f)), 0};
     }
 
     /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code LATEST}, {@code LASTS}). */
