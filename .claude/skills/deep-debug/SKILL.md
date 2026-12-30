@@ -103,6 +103,9 @@ Tell Artem in Russian the cause in one sentence with a number and what we fix; t
   one: cold code flushed after `CodeCache GC Threshold` collections, or a dependency invalidation, `-Xlog:codecache*,
   dependencies`). At a 1 Mt city front 70–78 % of 20–27 CPU-s of C2 in 4 s were recompiles. Our own long methods compile
   to units 50× their bytecode (`javap -c` sizes): a 2,550-byte one recompiled at 100–135 kB each time.
+- **The whole machine crawls** (a laptop held back by its power supply or heat), and every pass and thread looks guilty in turn: long frames with stacks all over the tick, the card at 0 % in them, then a second or two at 100 % with a third of its usual watts
+  and a lower clock. A strong sign is thread time, not wall time: a young collection of the usual size in `gc.log` with `User=` tens of times its neighbours' (11.8 s against 0.2). `[matter] … ms of the graphics card in a frame: FLOOR` then names a
+  slow card, not dear smoke: compare the `gpu=` of the `[matter]` lines outside such seconds. On the machine: `nvidia-smi --query-gpu=power.draw,clocks.sm,clocks_event_reasons.active --format=csv -lms 200` beside `/proc/cpuinfo`'s MHz: only that proves it.
 - `MinecraftServer.getTickTimesNanos` misses work done in `ServerTickEvent.Post`: take tick cost from spark
   tickmonitor or tick-start intervals. GC-log "Reaching safepoint" lines inside ZGC concurrent phases are not game
   stops: game threads keep running.
