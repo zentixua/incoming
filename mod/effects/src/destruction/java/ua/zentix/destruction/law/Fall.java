@@ -74,7 +74,7 @@ public final class Fall {
     }
 
     private LongOpenHashSet hangs(Cells was) {
-        return frame.hangs(now(was), was, (x, y, z) -> true, (x, y, z) -> false, new int[0], null);
+        return frame.hangs(now(was), was, (x, y, z) -> true, (x, y, z) -> false, new IntArrayList(), null);
     }
 
     /** Another look, at what {@link Frame#hangs} has found. */

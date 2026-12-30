@@ -374,6 +374,7 @@ public final class Blasts {
         blast.run(cells, at.x, at.y, at.z, w.kg, 0, grounded(world::stuff, at) ? -1 : 0, 0, w.crater());
         law += System.nanoTime() - t0;
         done(level, w, at, w.kg, seen(world, world::stuff, at, w.kg), world, blast, g);
+        blast.free();
     }
 
     /** The cracks round a place as they are now; read on any thread. Server thread. */
@@ -469,7 +470,7 @@ public final class Blasts {
 
     /**
      * Charges of one tick. Each reaches bodies as soon as it is counted, and its wave is forgotten; blocks go when all are counted. A few at a time:
-     * a strong wave takes tens of megabytes.
+     * a strong wave takes twenty megabytes.
      */
     private final class Salvo {
         private static final int AT_ONCE = 8;
@@ -645,6 +646,7 @@ public final class Blasts {
                 }
                 if (blast == null) return;
                 done(level, w, at, kg, seen, left, blast, g);
+                blast.free();
                 if (crafts != null) crafts.go(level, w);
             });
             return true;
