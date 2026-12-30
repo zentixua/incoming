@@ -15,7 +15,7 @@ import java.util.concurrent.locks.LockSupport;
 final class LawPace {
     private static final long TICK = 50_000_000L;
     /** Every counted law of the libraries goes through these ({@code WorkBudget.background}). */
-    private static final ThreadPoolExecutor LAWS = (ThreadPoolExecutor) Lanes.THREADS;
+    private static final ThreadPoolExecutor LAWS = (ThreadPoolExecutor) Lanes.LAWS;
 
     private static long tickAt = System.nanoTime();
 
