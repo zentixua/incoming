@@ -58,7 +58,7 @@ Launch an ICBM or fit a nuclear warhead to a Tomahawk or B-2 bomb, from 1 kt to 
 **Minecraft 1.21.1 · NeoForge 21.1.264+ · Java 21.** Incoming is required on the server and every client.
 No other mods are required.
 
-The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither, and we do not promise that the mod works there. Without them strikes keep their fireballs, debris, damage and sound, and fires look like the game's own.
+The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither, and we do not promise that the mod works there. Without them, and on old NVIDIA cards on Linux with the open driver nouveau, strikes keep their fireballs, debris, damage and sound, and fires look like the game's own.
 
 Create, Create Aeronautics with Sable, Sodium, Iris, Voxy through Roxy, LOD Server Support, Distant Horizons, Flashback, Vista, Jade, CC:Tweaked, Mekanism, Neo-Ledger, FTB Teams and Open Parties and Claims are optional.
 With Sodium, houses break into pieces as a nuclear wave reaches them; without it they turn into ruins as it passes.

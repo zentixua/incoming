@@ -19,7 +19,7 @@ names both versions.
 | Sodium | Houses break into pieces as a nuclear wave reaches them, instead of turning into ruins at once (needs OpenGL 4.3; beyond your render distance also Voxy) | Clients only |
 | Iris | Every effect with a shader pack | Clients only |
 | Flashback | Recording and replaying strikes. With Voxy, distant land in a replay is shown as it was at that moment; start recording before the launch, or ruins prepared during the flight can be there from the start | Clients only |
-| Neo-Ledger (checked with 1.3.5) | Its block log gets what conventional blasts, collapses and fires change, so `/ledger rollback` can put it back; nuclear ruins and flying craft are not logged | Server |
+| Neo-Ledger (checked with 1.3.5) | Its block log gets what conventional blasts, collapses and fires change, so `/ledger rollback` can put it back; so do the game's own fires that `/clearfire` puts out, under the name of the player who asked; nuclear ruins and flying craft are not logged | Server |
 | Vista and other in-game camera and screen mods | Strikes, smoke and the mushroom cloud on in-game screens (up to four at a time, with low cloud detail) | Clients only |
 | Mekanism | Its hazmat suit and other radiation-shielding items protect from nuclear radiation ([pack makers](packs.md#radiation-shielding-incomingradiation_shielding)) | Server and clients |
 | Jade | Looking at a launcher, SAM, substation or strike projectile shows its state; owner and mission only to the owner's side and operators ([details](packs.md#jade)) | Server and clients |

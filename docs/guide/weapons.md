@@ -135,10 +135,14 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   them for the part above to come down. Hits add up: a second one meets a house the first has weakened. Only what the
   blast touched can fall, and the state before the hit is the measure: a build that no real wall could hold (a wide roof without
   columns, a floating platform) stands until it is hit and then loses what the blast broke and what
-  that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
+  that held up. Natural ground that goes down into the land stays as it is, except over a hollow blown under it. A house of natural
+  stone, or a rock on a foot, comes down when nothing holds it any more. Sand, gravel and concrete powder that hung in the air before the hit stay there;
+  of them a blast brings down only what stood on the blocks it took out.
   What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
   where they strike. The heap that is left is rubble of the building's own blocks. About one in four of the blocks that went to bits leaves its
   item (ore always does), gathered in a few piles; in a very large collapse the share is smaller. What was in chests is all there. The same laws bring down the houses in a nuclear wave.
+  A neighbouring house loses what the falling parts break in it, and what that held up. A fall of any size runs to its end: if you close the world
+  in the middle of one, what was falling lies down at once, and after a crash the fall goes on from where it was last saved.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
@@ -415,7 +419,7 @@ them at the replay's pace.
 
 Clouds and crater fires belong to the world, not to whoever watched the hit: a player who joins later, comes back from
 another dimension or respawns sees those still up at their age, carried as far as the wind has taken them, and a
-Flashback replay shows them after a jump forward or back. Leaving the world or restarting the server clears the clouds still in the air; the
+Flashback replay shows them after a jump forward or back. So does the ash of a nuclear burst: a video that begins minutes after it opens with ash already in the air. Leaving the world or restarting the server clears the clouds still in the air; the
 crater fires burn on.
 
 The fireball's size, rise, colour and light come from the charge and the fuel left in the tanks; it is drawn from simulations of real
