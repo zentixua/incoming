@@ -6,6 +6,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Wind;
 import ua.zentix.incoming.nuclear.model.ArrivalTable;
 import ua.zentix.incoming.nuclear.model.BlastModel;
@@ -317,14 +318,20 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
         return Math.min(6.0, 0.8 * Math.sqrt(qKpa));
     }
 
-    /** Front-arrival table (per-detonation cache). */
+    /** Front-arrival table. */
     public ArrivalTable arrival() {
-        return Caches.arrival(this);
+        Laws l = laws();
+        if (l.arrival == null) l.arrival = ArrivalTable.of(yieldKt, groundHob(), Math.max(1000, metres(tableRange())));
+        return l.arrival;
     }
 
-    /** In-game front arrival (per-detonation cache): model near epicenter, then speed {@code wave} ({@link FrontProfile}). */
+    /** In-game front arrival: model near epicenter, then speed {@code wave} ({@link FrontProfile}). */
     public FrontProfile front() {
-        return Caches.front(this);
+        Laws l = laws();
+        // model near epicenter: flash and fireball unchanged; beyond dust wall (0.3 psi), only sound
+        if (l.front == null) l.front = FrontProfile.of(arrival(), scale, FrontProfile.slowFrom(fireballRadius()), slantOf(groundRange(HIT_KPA)), tableRange(),
+                wave * FrontProfile.SOUND_SPEED);
+        return l.front;
     }
 
     /** Ticks after burst until front reaches a point at distance {@code blocks}. */
@@ -365,7 +372,12 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
 
     /** Ground reach of any change (blocks): glass or 1st-degree burns, whichever reaches farther. */
     public double radiusMax() {
-        return Caches.radiusMax(this);
+        Laws l = laws();
+        if (l.radiusMax == null) {
+            double light = ThermalModel.rangeForFluence(ThermalModel.BURN_1, yieldKt, surface, visibility);
+            l.radiusMax = Math.max(groundRange(FAR_KPA), groundOf(blocks(light)));
+        }
+        return l.radiusMax;
     }
 
     /**
@@ -374,7 +386,16 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
      * for high bursts, pressure above ground reaches farther than at ground, where it may be absent even directly beneath burst.
      */
     public double blastReach() {
-        return Caches.blastReach(this);
+        Laws l = laws();
+        if (l.blastReach == null) {
+            double hob = groundHob(), psi = BlastModel.psi(HIT_KPA), m = 0;
+            for (int i = 0; i <= REACH_HEIGHTS; i++) {
+                double h = hob * i / REACH_HEIGHTS, g = HobBlast.rangeFor(psi, h, yieldKt);
+                if (g > 0) m = Math.max(m, Math.hypot(g, h));
+            }
+            l.blastReach = blocks(m);
+        }
+        return l.blastReach;
     }
 
     /**
@@ -382,7 +403,9 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
      * {@link #radiusMax}. At most 1.5 {@link #radiusMax} (0.34 psi versus 0.5), the front-arrival table range.
      */
     public double ruinRadius() {
-        return Caches.ruinRadius(this);
+        Laws l = laws();
+        if (l.ruinRadius == null) l.ruinRadius = Math.min(radiusMax() * 1.5, Math.max(radiusMax(), groundRange(RUIN_EDGE_KPA)));
+        return l.ruinRadius;
     }
 
     // ---------------------------------------------------------------- light and fireball
@@ -404,7 +427,9 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
      * and place), so server, clients and a {@link #forecast} have the same trace without a field in the save or the packet.
      */
     public FalloutModel falloutModel() {
-        return Caches.fallout(this);
+        Laws l = laws();
+        if (l.fallout == null) l.fallout = falloutNow();
+        return l.fallout;
     }
 
     private FalloutModel falloutNow() {
@@ -440,7 +465,13 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
 
     /** Black rain from this detonation's fires (no fires or rain disabled at detonation, no rain). */
     public BlackRainModel blackRainModel() {
-        return Caches.blackRain(this);
+        Laws l = laws();
+        if (l.rain == null) {
+            // fire zone where light ignites (as for ruins and client firestorm); absent if server does not ignite fires;
+            // without black rain (world rule) the fires make no rain cloud
+            l.rain = new BlackRainModel(yieldKt, fires && rain ? fireRadiusM() : 0, windDir, windSpeed, 1 - falloutModel().surfaceFraction());
+        }
+        return l.rain;
     }
 
     /**
@@ -477,7 +508,10 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
      * 0 — no plume.
      */
     public double lastLandingSeconds() {
-        return hasFallout() ? Caches.lastLanding(this) : 0;
+        if (!hasFallout()) return 0;
+        Laws l = laws();
+        if (l.lastLanding == null) l.lastLanding = falloutModel().lastLandingHours() * 3600;
+        return l.lastLanding;
     }
 
     /** Motion-age seconds by which all black-rain deposit has landed (the rain has ended everywhere); 0 — no rain. */
@@ -502,7 +536,14 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
      * their reach {@link SmokeParcels#reach}, widening by {@link SmokeParcels#SPREAD}).
      */
     public double groundReach(double groundHours, double rate) {
-        return Caches.groundReach(this, groundHours, rate);
+        // the law does not decay before its half-hour floor: one reach for every younger age
+        double hours = Math.max(groundHours, FalloutModel.MIN_DECAY_HOURS);
+        Laws l = laws();
+        Laws.GroundReach last = l.groundReach;
+        if (last == null || last.rate != rate || hours < last.hours || hours > last.hours * REACH_REUSE) {
+            l.groundReach = last = new Laws.GroundReach(hours, rate, groundReachNow(hours, rate));
+        }
+        return last.blocks;
     }
 
     /** {@link #groundReach} computed (the bound's bisection). */
@@ -553,87 +594,34 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
         return Math.sqrt(Math.max(0, slant * slant - hob * hob));
     }
 
-    /** Caches expensive to compute per call (arrival table, maximum radius). */
-    private static final class Caches {
-        private static final java.util.Map<Detonation, ArrivalTable> ARRIVAL = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        private static final java.util.Map<Detonation, FrontProfile> FRONT = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        private static final java.util.Map<Detonation, Double> RADIUS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        private static final java.util.Map<Detonation, Double> RUINS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        private static final java.util.Map<Detonation, Double> REACH = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        /** Height samples between ground and burst for {@link #blastReach}. */
-        private static final int REACH_HEIGHTS = 32;
-        private static final java.util.Map<Detonation, BlackRainModel> RAIN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        private static final java.util.Map<Detonation, Double> LANDING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** Height samples between ground and burst for {@link #blastReach}. */
+    private static final int REACH_HEIGHTS = 32;
+    /** A {@link #groundReach} is reused for ground ages up to this factor older (the bound shrinks with age: the old one covers it). */
+    private static final double REACH_REUSE = 1.05;
 
-        /** Last reach per detonation: {ground hours, rate, blocks}. */
-        private static final java.util.Map<Detonation, double[]> GROUND_REACH = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-        /** A reach is reused for ground ages up to this factor older (the bound shrinks with age: the old one covers it). */
-        private static final double REACH_REUSE = 1.05;
+    /**
+     * What is worked out once for a detonation, when first asked. Equal detonations share it (a host's server and client). Two threads that ask at
+     * once may both work a value out: it is the same, and nobody waits for the other.
+     */
+    private static final class Laws {
+        private static final java.util.Map<Detonation, Laws> ALL = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-        static double groundReach(Detonation d, double groundHours, double rate) {
-            // the law does not decay before its half-hour floor: one reach for every younger age
-            groundHours = Math.max(groundHours, FalloutModel.MIN_DECAY_HOURS);
-            double[] last = GROUND_REACH.get(d);
-            if (last != null && last[1] == rate && groundHours >= last[0] && groundHours <= last[0] * REACH_REUSE) return last[2];
-            double r = d.groundReachNow(groundHours, rate);
-            GROUND_REACH.put(d, new double[]{groundHours, rate, r});
-            return r;
-        }
+        private volatile @Nullable ArrivalTable arrival;
+        private volatile @Nullable FrontProfile front;
+        private volatile @Nullable FalloutModel fallout;
+        private volatile @Nullable BlackRainModel rain;
+        private volatile @Nullable Double radiusMax, ruinRadius, blastReach, lastLanding;
+        private volatile @Nullable GroundReach groundReach;
 
-        private static final java.util.Map<Detonation, FalloutModel> FALLOUT = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+        private record GroundReach(double hours, double rate, double blocks) {}
+    }
 
-        static FalloutModel fallout(Detonation d) {
-            return FALLOUT.computeIfAbsent(d, Detonation::falloutNow);
-        }
+    private Laws laws() {
+        return Laws.ALL.computeIfAbsent(this, d -> new Laws());
+    }
 
-        static double lastLanding(Detonation d) {
-            return LANDING.computeIfAbsent(d, x -> x.falloutModel().lastLandingHours() * 3600);
-        }
-
-        static double ruinRadius(Detonation d) {
-            return RUINS.computeIfAbsent(d, x -> Math.min(x.radiusMax() * 1.5, Math.max(x.radiusMax(), x.groundRange(RUIN_EDGE_KPA))));
-        }
-
-        static ArrivalTable arrival(Detonation d) {
-            return ARRIVAL.computeIfAbsent(d, x -> ArrivalTable.of(x.yieldKt, x.groundHob(), Math.max(1000, x.metres(tableRange(x)))));
-        }
-
-        static FrontProfile front(Detonation d) {
-            // model near epicenter: flash and fireball unchanged; beyond dust wall (0.3 psi), only sound
-            return FRONT.computeIfAbsent(d, x -> FrontProfile.of(x.arrival(), x.scale, FrontProfile.slowFrom(x.fireballRadius()),
-                    x.slantOf(x.groundRange(HIT_KPA)), tableRange(x), x.wave * FrontProfile.SOUND_SPEED));
-        }
-
-        /** Front-arrival table range, blocks: ruins (to 1.5 {@link #radiusMax}) and everything the wave still hits. */
-        private static double tableRange(Detonation d) {
-            return Math.max(d.radiusMax() * 1.5, d.blastReach());
-        }
-
-        static double blastReach(Detonation d) {
-            return REACH.computeIfAbsent(d, x -> {
-                double hob = x.groundHob(), psi = BlastModel.psi(HIT_KPA), m = 0;
-                for (int i = 0; i <= REACH_HEIGHTS; i++) {
-                    double h = hob * i / REACH_HEIGHTS, g = HobBlast.rangeFor(psi, h, x.yieldKt);
-                    if (g > 0) m = Math.max(m, Math.hypot(g, h));
-                }
-                return x.blocks(m);
-            });
-        }
-
-        static BlackRainModel blackRain(Detonation d) {
-            return RAIN.computeIfAbsent(d, x -> {
-                // fire zone where light ignites (as for ruins and client firestorm); absent if server does not ignite fires;
-                // without black rain (world rule) the fires make no rain cloud
-                double fire = x.fires && x.rain ? x.fireRadiusM() : 0;
-                return new BlackRainModel(x.yieldKt, fire, x.windDir, x.windSpeed, 1 - x.falloutModel().surfaceFraction());
-            });
-        }
-
-        static double radiusMax(Detonation d) {
-            return RADIUS.computeIfAbsent(d, x -> {
-                double light = ThermalModel.rangeForFluence(ThermalModel.BURN_1, x.yieldKt, x.surface, x.visibility);
-                return Math.max(x.groundRange(FAR_KPA), x.groundOf(x.blocks(light)));
-            });
-        }
+    /** Front-arrival table range, blocks: ruins (to 1.5 {@link #radiusMax}) and everything the wave still hits. */
+    private double tableRange() {
+        return Math.max(radiusMax() * 1.5, blastReach());
     }
 }
