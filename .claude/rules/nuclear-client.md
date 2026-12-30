@@ -56,11 +56,11 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (`GroundWave.AT_SEA`: a wave's kind of ground is all dust or all white, `Dust.white`): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
   (`PallField.surge`) at the camera; the engine draws the spray and the column, not the surge.
 - Matter follows its source (position − drift; `PallField.Water`): dust over water stays dust, spray ashore stays spray;
-  haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.nearest`),
+  haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.sources`),
   never an average.
 
 ## Wave head at the camera and condensation rings
-- `BlastWall` holds the head's laws for the camera (sound, `sigma`/`tau`).
+- `BlastWall` holds the head's laws for the camera (`head`: `sigma`, `tau`), kept for the moment asked last: all of a tick ask for the same one.
   The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
 - Head = youngest pall dust, a wedge from the front to local phase end (`tail` solves arrival + phase = t), ring on the
   actual epicentre (drift 0 at front). No ground dust inside the fireball (`underBall`, `FireballModel.groundRadius`);
@@ -97,6 +97,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   unchanged; `FireStorm.trust` checks local fire only while young). The server spends the fire counter in player chunks
   first, so the model excludes local fires. Secondaries are scheduled from the seed at wave arrival; after seek a new
   `Active` skips past ones.
+- `FireStorm.fill` and the roar's walk over its map (`NukeAfter.storm`: far cells four by four) are the zone's dearest work, for every burst at once: plain floats, no law call for each cell.
 - `FireWatch` counts what the library of fires says burns (`Fires.seen`) near detonations, once a second; it resets on world change.
 
 ## Ground surveys

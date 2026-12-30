@@ -19,7 +19,6 @@ import ua.zentix.incoming.client.map.TerrainTiles;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.WaterModel;
 
-import java.util.Locale;
 import java.util.OptionalInt;
 
 /**
@@ -56,8 +55,6 @@ public final class NukeWater {
 
     /** Frame ring profile (render thread; {@link WaterDecal#ring} immediately copies it to the texture). */
     private static final float[] DARK = new float[WaterDecal.SAMPLES], FOAM = new float[WaterDecal.SAMPLES];
-    /** For the scenario line: spray locations last tick. */
-    private static int lastSpots;
 
     private NukeWater() {}
 
@@ -112,11 +109,6 @@ public final class NukeWater {
         return u.sure() || age > (live ? GUESS_TICKS : GUESS_TICKS_PAST);
     }
 
-    /** Detonation tick after {@link #resolve}: camera spray. */
-    static void tick(ClientNuclear.Active a, ClientLevel level, Vec3 eye) {
-        front(a, level, eye);
-    }
-
     /**
      * Re-resolve water beneath ground zero while uncertain and the detonation is young: for pall (base surge, water where its map
      * knows nothing), mushroom (steam and spray) and spray. Also called when creating a detonation, before its pall ground map: otherwise someone joining mid-burst at sea would see brown dust
@@ -128,7 +120,7 @@ public final class NukeWater {
         Under u = under(level, a.d);
         w.set(u.water(), u.water() * WaterModel.wetBurst(a.d.hobMetres(), a.d.yieldKt()));
         a.pall.water(u.water(), w.wet());
-        if (settles(u, a.age(), a.live)) w.settle(u.source());
+        if (settles(u, a.age(), a.live)) w.settle();
     }
 
     /** Whether the top of a loaded chunk column is water (top block of the {@code MOTION_BLOCKING} heightmap is water). */
@@ -162,8 +154,7 @@ public final class NukeWater {
      * chunks), denser in stronger wind. The matter engine draws the mist itself up to the height at which wind
      * behind the front tears off crests ({@link WaterModel#sprayHeight}).
      */
-    private static void front(ClientNuclear.Active a, ClientLevel level, Vec3 eye) {
-        lastSpots = 0;
+    static void front(ClientNuclear.Active a, ClientLevel level, Vec3 eye) {
         if (level.dimensionType().hasCeiling()) return;
         Detonation d = a.d;
         double ticks = a.ticks(0), slant = d.frontRadius(ticks), hob = Math.max(0, d.burst().y - d.groundY());
@@ -193,7 +184,6 @@ public final class NukeWater {
             LevelChunk chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
             if (chunk == null || !water(chunk, bx, bz, pos)) continue;
             double surface = pos.getY() + 0.9;
-            lastSpots++;
             double up = Math.pow(RANDOM.nextDouble(), 2.2), h = height * 0.85 * up;
             // crest drops: carried by wind and falling
             if (RANDOM.nextDouble() < 0.4 + 0.6 * spray) {
@@ -242,27 +232,5 @@ public final class NukeWater {
             most = Math.max(most, Math.max(dark[i], foam[i]));
         }
         return most > 0.004f;
-    }
-
-    /**
-     * Scenario line: water decal, spray locations per tick, spray and ground-mist particles; per detonation — water beneath it, column
-     * (top, outer radius, water fraction not yet fallen; model m), base surge, wall head.
-     */
-    public static String describe() {
-        StringBuilder sb = new StringBuilder();
-        for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            double t = a.seconds(0);
-            WaterModel.Column c = a.water.wet() > 0 ? WaterModel.column(t, a.d.yieldKt()) : null;
-            String column = c == null ? "none" : String.format(Locale.ROOT, "top %.0f m, r %.0f m, water %.2f", c.top(), c.outer(), c.water());
-            BlastWall.Wall w = a.wall.wall(t);
-            sb.append(String.format(Locale.ROOT, " [#%d t=%.1fs wet=%.2f (%s) column %s, surge r %.0f m, wall=%.0f]", a.d.id(),
-                    t, a.water.wet(), a.water.source(), column, WaterModel.surgeRadius(t, a.d.yieldKt()) * (a.water.wet() > 0 ? 1 : 0),
-                    w.head()));
-        }
-        Minecraft mc = Minecraft.getInstance();
-        int live = mc.level == null ? 0 : ua.zentix.incoming.client.fx.particle.FxPool.INSTANCE.live(FxBudget.SPRAY);
-        int dust = mc.level == null ? 0 : ua.zentix.incoming.client.fx.particle.FxPool.INSTANCE.live(FxBudget.GROUND);
-        return String.format(Locale.ROOT, "decal %s, spray spots %d, spray particles %d, ground dust particles %d%s", WaterDecal.describe(), lastSpots,
-                live, dust, sb);
     }
 }

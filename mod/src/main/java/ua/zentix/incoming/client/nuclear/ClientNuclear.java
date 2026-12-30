@@ -914,7 +914,7 @@ public final class ClientNuclear {
             }
             // spawners add particles per tick of elapsed age: none while held (the frozen particle pool would only pile up)
             if (!held) {
-                NukeWater.tick(a, level, eye);
+                NukeWater.front(a, level, eye);
                 NukeDust.front(a, eye);
             }
             if (a.airTicks(0) > lifeTicks(a.d) && a.airTicks(0) / 20 > a.d.blackRainEndSeconds() && !a.pall.visible(a.ticks(0))) {
