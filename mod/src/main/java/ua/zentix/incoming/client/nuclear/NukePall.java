@@ -144,6 +144,16 @@ public final class NukePall {
         NukeAsh.tick(level, cam, dust, s - wet, nearest);
     }
 
+    /** Ash over a place {@code back} ticks before the moment shown, 0..1. */
+    static double ash(List<ClientNuclear.Active> all, Vec3 cam, float partial, double back) {
+        double most = 0;
+        for (ClientNuclear.Active a : all) {
+            double ticks = a.ticks(partial) - back;
+            if (ticks > 0 && a.pall.visible(ticks)) most = Math.max(most, a.pall.ashRate(cam.x - a.d.burst().x, cam.z - a.d.burst().z, ticks, water(a)));
+        }
+        return most;
+    }
+
     /** Water and hard-ground fractions beneath detonation pall (dx, dz from ground zero), from its {@link PallGround} map. */
     static PallField.Water water(ClientNuclear.Active a) {
         double x0 = a.d.burst().x, z0 = a.d.burst().z;

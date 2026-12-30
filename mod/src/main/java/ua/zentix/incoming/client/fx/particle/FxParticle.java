@@ -130,7 +130,7 @@ public final class FxParticle {
         xd = s.vx;
         yd = s.vy;
         zd = s.vz;
-        age = 0;
+        age = s.age;
         // flames start at a random frame of their loop; the fireball's variety is its mirror image
         // a flame starts where its whole life fits before the loop's end: the baked frames are consecutive simulation frames, and
         // the loop's last frame does not lead into its first (a cut, not a step)
