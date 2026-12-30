@@ -129,7 +129,7 @@ class BlastDamageTest {
         assertEquals(0.132, BlastDamage.ventSeconds(27, 1), 0.002);
         // shahed gases in the house 5×8×5 break the entire masonry of the walls (pressure is above the threshold, impulse - the curve has no limit)
         double kpa = BlastDamage.quasiStaticKpa(50, 200);
-        assertTrue(BlastDamage.breaks(kpa, kpa * 1000 * BlastDamage.ventSeconds(200, 8), BlastModel.kpa(12 * BlockResponse.JITTER_MAX)));
+        assertTrue(BlastDamage.breaks(kpa, kpa * 1000 * BlastDamage.ventSeconds(200, 8), BlastModel.kpa(12 * 1.15)));
     }
 
     /**

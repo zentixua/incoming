@@ -8,7 +8,6 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.block.state.BlockState;
@@ -138,9 +137,6 @@ public record FlashMarks(List<Layer> layers) {
         }
     };
 
-    /** For {@link FriendlyByteBuf} packets. */
-    public static final StreamCodec<FriendlyByteBuf, FlashMarks> FRIENDLY = STREAM_CODEC.cast();
-
     /** The same picture, whatever the numbers and the times of the detonations. */
     public boolean looks(FlashMarks o) {
         if (this == o) return true;
@@ -154,13 +150,6 @@ public record FlashMarks(List<Layer> layers) {
 
     public boolean isEmpty() {
         return layers.isEmpty();
-    }
-
-    /** Face count across all layers (scorch and silhouettes). */
-    public int size() {
-        int n = 0;
-        for (Layer l : layers) n += l.chars.length + l.shadows.length;
-        return n;
     }
 
     /**

@@ -109,7 +109,7 @@ three oaks  (`dry`: a savanna site; `gallery`: instead of them a lit gallery 20 
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not
-deferred). Same blocks break in the same wind each run: threshold scatter (`BlockResponse.jitterAt`)
+deferred). Same blocks break in the same wind each run: what is rolled by a block's place
 cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.asLong())`), detonation ID 9000, detonation game
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
