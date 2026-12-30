@@ -4,7 +4,6 @@ import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,14 +19,14 @@ import ua.zentix.base.Base;
  * <ul>
  * <li>What was written into the program before {@code apply} is lost. The game itself gives units only to the flat textures it knows; a {@code sampler3D} left on unit 0 beside a flat one makes the card refuse the
  * draw ({@code GL_INVALID_OPERATION}). So a program is told its units once, when it is made, and writes them after the change ({@link #apply}); who draws only binds the textures.</li>
- * <li>A driver finishes a program at its first draw: one drawn in the warm-up and then replaced is new again. {@link #stale} says so, and the warm-up draws it once more.</li>
+ * <li>A driver finishes a program at its first draw: one drawn in the warm-up and then replaced is new again. The warm-up keeps which program each of its passes drew with ({@link #watch}) and runs a pass again when one is another now.</li>
  * </ul>
  */
 public final class OwnShader extends ShaderInstance {
     /** Those there are now. Render thread. */
     private static final List<OwnShader> ALL = new ArrayList<>();
     /** Who draws is noted here, while a pass of the warm-up runs. */
-    private static @Nullable Collection<OwnShader> watch;
+    private static @Nullable Map<OwnShader, Integer> watch;
     /** The warm-up is over: a program that draws for the first time now makes the player wait. */
     public static boolean warmed;
     /** For so long none of them has changed: Veil changes one a frame, and a pass has several, ns. */
@@ -56,7 +55,7 @@ public final class OwnShader extends ShaderInstance {
             int at = Uniform.glGetUniformLocation(program, e.getKey());
             if (at >= 0) Uniform.uploadInteger(at, e.getValue());
         }
-        if (watch != null) watch.add(this);
+        if (watch != null) watch.put(this, program);
         else if (!drew && warmed) late = System.nanoTime();
         drew = true;
     }
@@ -80,11 +79,8 @@ public final class OwnShader extends ShaderInstance {
         known = getId(); drew = false; changed = System.nanoTime();
     }
 
-    /** It has not drawn since it was made or replaced. */
-    public boolean stale() { return !drew; }
-
-    /** Whoever draws from here on is added to {@code to}; null: nobody asks. */
-    public static void watch(@Nullable Collection<OwnShader> to) { watch = to; }
+    /** Whoever draws from here on is put into {@code to} with the program it drew with; null: nobody asks. */
+    public static void watch(@Nullable Map<OwnShader, Integer> to) { watch = to; }
 
     /** Looks at every program, once a frame; whether all have been the same for a while. */
     public static boolean settled() {

@@ -42,10 +42,10 @@ import java.io.IOException;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -83,8 +83,8 @@ public final class FxLayer {
     private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
     private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
-    /** The programs each pass drew with; a pass runs again when another mod has replaced one of them ({@link OwnShader}). */
-    private static final List<Set<OwnShader>> DREW = Stream.generate(() -> (Set<OwnShader>) new HashSet<OwnShader>()).limit(PASSES).toList();
+    /** The programs each pass drew with; a pass runs again when another mod has replaced one of them ({@link OwnShader}). By pass, for a driver may make a program anew for another target. */
+    private static final List<Map<OwnShader, Integer>> DREW = Stream.generate(() -> (Map<OwnShader, Integer>) new HashMap<OwnShader, Integer>()).limit(PASSES).toList();
     /** The pass that ran again last: the next search begins behind it. */
     private static int repeated;
 
@@ -115,7 +115,7 @@ public final class FxLayer {
                 shader = s;
                 rehearsed = 0;
                 OwnShader.warmed = false;
-                DREW.forEach(Set::clear);
+                DREW.forEach(Map::clear);
             });
         } catch (IOException ex) {
             shader = null;
@@ -345,6 +345,7 @@ public final class FxLayer {
         // its noise may still be in the making: this pass waits for it
         if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
+        if (warmup == PASSES) OwnShader.watch(null);
         if (!FxViews.secondary()) MatterPass.drawn();
         lastQuads = QUADS.size();
         boolean aimed = !FxViews.secondary() && SightPass.wanted();
@@ -477,7 +478,7 @@ public final class FxLayer {
             if (rehearsed == PASSES) {
                 Incoming.LOG.info("Effects layer: warm-up {} of {} again, a program was replaced, {} ms", warmup + 1, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
                 // one that did not draw this time either will not the next time
-                DREW.get(warmup).removeIf(OwnShader::stale);
+                DREW.get(warmup).replaceAll((its, drawn) -> its.getId());
                 return;
             }
             rehearsed = warmup + 1;
@@ -501,7 +502,7 @@ public final class FxLayer {
         if (!OwnShader.settled()) return PASSES;
         for (int i = 1; i <= PASSES; i++) {
             int pass = (repeated + i) % PASSES;
-            if (DREW.get(pass).stream().anyMatch(OwnShader::stale)) return repeated = pass;
+            if (DREW.get(pass).entrySet().stream().anyMatch(d -> d.getKey().getId() != d.getValue())) return repeated = pass;
         }
         OwnShader.warmed = true;
         return PASSES;

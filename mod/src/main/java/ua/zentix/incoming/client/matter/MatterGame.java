@@ -90,12 +90,15 @@ public final class MatterGame {
     private static void behindScreen() {
         Minecraft mc = Minecraft.getInstance();
         var all = MATTER.loaded();
-        if (all.isDone() || mc.getOverlay() != null) return;
-        LOG.info("Effects are on: the smoke's programs are made behind the loading screen");
-        mc.setOverlay(new net.minecraft.client.gui.screens.LoadingOverlay(mc, new net.minecraft.server.packs.resources.ReloadInstance() {
-            @Override public java.util.concurrent.CompletableFuture<?> done() { return all; }
-            @Override public float getActualProgress() { return all.isDone() ? 1 : 0; }
-        }, failed -> {}, true));
+        // a driver that knows them is done at once, and the screen would stand for its own fading alone
+        java.util.concurrent.CompletableFuture.delayedExecutor(300, java.util.concurrent.TimeUnit.MILLISECONDS, mc).execute(() -> {
+            if (all.isDone() || mc.getOverlay() != null) return;
+            LOG.info("Effects are on: the smoke's programs are made behind the loading screen");
+            mc.setOverlay(new net.minecraft.client.gui.screens.LoadingOverlay(mc, new net.minecraft.server.packs.resources.ReloadInstance() {
+                @Override public java.util.concurrent.CompletableFuture<?> done() { return all; }
+                @Override public float getActualProgress() { return all.isDone() ? 1 : 0; }
+            }, failed -> {}, true));
+        });
     }
 
     /** The libraries' parts put their matter into this engine, never into a second one. */
