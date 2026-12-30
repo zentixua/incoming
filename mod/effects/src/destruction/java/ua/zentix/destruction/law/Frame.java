@@ -165,6 +165,8 @@ public final class Frame {
         private static final int BROAD = 256;
         /** Built things touch it if there is one from below or a side for so many blocks of its breadth: the trees of a hill are fewer (est.). */
         private static final int TOUCHED = 4;
+        /** So far, blocks, a way from a mass down to the land is looked for. */
+        private static final int WAY = 1 << 16;
         private static final byte NONE = 0, LAND = 1, FLOATS = 2, VAST = 3;
         private final Cells c;
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
@@ -282,14 +284,11 @@ public final class Frame {
         }
 
         /**
-         * Nothing carries the mass: no part of a building is under it, and what is beside it, or thin stone under it that goes down to the land, could not bear its weight. The
-         * roof of a house of plain stone lies on such: its walls are natural and no land, and over a band of windows only their corners go down.
+         * Nothing carries the mass: no part of a building is under it, and what is beside it, or thin natural blocks that lead down to the land ({@link #carried}), could not bear its weight.
          */
         private boolean floats(LongArrayList mass) {
             double weight = 0, borne = 0;
             boolean thick = false;
-            LongOpenHashSet own = new LongOpenHashSet(mass);
-            Long2ByteOpenHashMap ways = new Long2ByteOpenHashMap();
             for (int k = 0; k < mass.size(); k++) {
                 int x = x(mass.getLong(k)), y = y(mass.getLong(k)), z = z(mass.getLong(k));
                 Stuff s = c.at(x, y, z);
@@ -299,40 +298,86 @@ public final class Frame {
                 while (c.at(x, y - d, z).natural()) d++;
                 thick |= s.natural() && d > THICK;
                 if (c.at(x, y - d, z).form() == Stuff.Form.PLATE) return false;
-                for (int[] o : SIDE) {
-                    if (o[1] > 0 || own.contains(key(x + o[0], y + o[1], z + o[2]))) continue;
-                    Stuff by = c.at(x + o[0], y + o[1], z + o[2]);
-                    if (!by.natural() || !goesDown(x + o[0], y + o[1], z + o[2], own, ways)) continue;
-                    borne += o[1] < 0 ? by.hold().crush() : Math.min(s.hold().shear(), by.hold().shear());
-                }
                 for (int i = 0; i < 6; i++) {
                     if (SIDE[i][1] != 0) continue;
                     Stuff by = c.at(x + SIDE[i][0], y, z + SIDE[i][2]);
                     if (by.form() == Stuff.Form.PLATE && !by.natural()) borne += Math.min(s.hold().shear(), by.hold().shear());
                 }
             }
-            return thick && borne < weight;
+            return thick && borne < weight && borne + carried(mass) < weight;
         }
 
-        /** Whether thin natural blocks lead from here to the land, past the mass itself. */
-        private boolean goesDown(int x, int y, int z, LongOpenHashSet mass, Long2ByteOpenHashMap ways) {
-            long from = key(x, y, z);
-            if (ways.containsKey(from)) return ways.get(from) != 0;
-            LongOpenHashSet seen = new LongOpenHashSet();
-            LongArrayList q = new LongArrayList();
-            q.add(from);
-            seen.add(from);
-            boolean down = false;
-            for (int k = 0; k < q.size() && !down; k++) {
-                int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k));
-                down = q.size() > large || deep(cx, cy, cz);
-                for (int[] o : SIDE) {
-                    long n = key(cx + o[0], cy + o[1], cz + o[2]);
-                    if (!mass.contains(n) && !cut.contains(n) && !c.loosened(cx + o[0], cy + o[1], cz + o[2]) && c.at(cx + o[0], cy + o[1], cz + o[2]).natural() && seen.add(n)) q.add(n);
+        /**
+         * What natural blocks that are no land themselves carry of the mass down to the land or to a part of a building: the walls of a house of plain stone under its roof, of which over a band of windows only the
+         * corners go down, or the rest of a stone roof on walls of another kind. Never more than the weakest place of the way bears: every step from there on is a cut through it, down a block it stands, sideways it holds by shear. So the
+         * thin bridge from an island to a cliff carries next to nothing, however much of the island's own underside hangs together with it.
+         */
+        private double carried(LongArrayList mass) {
+            LongOpenHashSet own = new LongOpenHashSet(mass);
+            Long2IntOpenHashMap far = new Long2IntOpenHashMap();
+            far.defaultReturnValue(-1);
+            LongArrayList q = new LongArrayList(), touch = new LongArrayList(), from = new LongArrayList();
+            for (long m : mass) for (int[] o : SIDE) {
+                long n = beside(m, o);
+                if (o[1] <= 0 && thin(n, own) && far.putIfAbsent(n, Integer.MAX_VALUE) == -1) {
+                    q.add(n);
+                    touch.add(n);
                 }
             }
-            for (long n : q) ways.put(n, (byte) (down ? 1 : 0));
-            return down;
+            for (int k = 0; k < q.size() && q.size() < WAY; k++) {
+                long p = q.getLong(k);
+                Stuff under = c.at(x(p), y(p) - 1, z(p));
+                if (deep(x(p), y(p), z(p)) || under.form() == Stuff.Form.PLATE && !under.natural()) {
+                    from.add(p);
+                    far.put(p, 0);
+                    continue;
+                }
+                for (int[] o : SIDE) {
+                    long n = beside(p, o);
+                    if (thin(n, own) && far.putIfAbsent(n, Integer.MAX_VALUE) == -1) q.add(n);
+                }
+            }
+            // from the land back to the mass
+            for (int k = 0; k < from.size(); k++) for (int[] o : SIDE) {
+                long n = beside(from.getLong(k), o);
+                if (far.get(n) != Integer.MAX_VALUE) continue;
+                far.put(n, far.get(from.getLong(k)) + 1);
+                from.add(n);
+            }
+            int near = Integer.MAX_VALUE;
+            double last = 0;
+            for (long m : mass) for (int[] o : SIDE) {
+                long n = beside(m, o);
+                int at = o[1] > 0 ? -1 : far.get(n);
+                if (at < 0 || at == Integer.MAX_VALUE) continue;
+                near = Math.min(near, at);
+                last += bears(m, n, o);
+            }
+            if (near == Integer.MAX_VALUE) return 0;
+            double[] cut = new double[near + 1];
+            cut[0] = last;
+            for (long p : from) if (far.get(p) > 0 && far.get(p) <= near) for (int[] o : SIDE) {
+                long n = beside(p, o);
+                if (far.get(n) == far.get(p) - 1) cut[far.get(p)] += bears(p, n, o);
+            }
+            double least = Double.POSITIVE_INFINITY;
+            for (double w : cut) least = Math.min(least, w);
+            return least;
+        }
+
+        /** What a block gives to the one on that side of it: standing on it all it has, as a column that goes straight down is land whatever is on it. */
+        private double bears(long p, long n, int[] to) {
+            if (to[1] < 0) return Double.POSITIVE_INFINITY;
+            Stuff.Hold a = c.at(x(p), y(p), z(p)).hold(), b = c.at(x(n), y(n), z(n)).hold();
+            return to[1] > 0 ? Math.min(a.pull(), b.pull()) : Math.min(a.shear(), b.shear());
+        }
+
+        private boolean thin(long p, LongOpenHashSet mass) {
+            return !mass.contains(p) && !cut.contains(p) && c.at(x(p), y(p), z(p)).natural() && !c.loosened(x(p), y(p), z(p));
+        }
+
+        private static long beside(long p, int[] o) {
+            return key(x(p) + o[0], y(p) + o[1], z(p) + o[2]);
         }
 
         private static long key(int x, int y, int z) {
