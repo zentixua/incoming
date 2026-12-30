@@ -21,7 +21,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.ExplosionDamageCalculator;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -65,9 +64,6 @@ import java.util.function.ToIntFunction;
  * glass, bodies, craft); ours are its fuel, debris and casing fragments. The client builds all visuals/sound from {@link S2C.Blast}: particles, flash, distance-delayed sound, shake.
  */
 public final class Warheads {
-    /** Sound/blast front: 343 m/s = 17.15 blocks/tick. */
-    public static final double FRONT_SPEED = BlastModel.SOUND_SPEED / 20;
-
     /** Whose wiring a strike's consequences follow ({@code Consequences}). */
     public static final net.minecraft.resources.ResourceLocation ORIGIN = Incoming.id("strike");
 
@@ -274,29 +270,6 @@ public final class Warheads {
     static final int EDGE = 2;
     /** Loaded-edge change: clients, no neighbor shapes/updates. */
     static final int EDGE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-
-    /**
-     * Fire at block if air and survives. Require block chunk/all neighbors ready: {@code setBlock} updates
-     * neighbors and chains farther (nearby door redstone check); Sable reads neighboring blocks ({@code
-     * SableCommonEvents.handleBlockChange}), synchronously loading at edge.
-     */
-    static boolean igniteAt(ServerLevel level, BlockPos pos) {
-        if (!Terrain.neighbourhoodReady(level, pos.getX() >> 4, pos.getZ() >> 4)) return false;
-        return level.getBlockState(pos).isAir() && igniteIn(level, pos);
-    }
-
-    /**
-     * Fire replacing {@code pos} contents (air or shapeless plant burned in place like vanilla), if survives;
-     * same readiness as {@link #igniteAt}. Returns placed.
-     */
-    static boolean igniteIn(ServerLevel level, BlockPos pos) {
-        if (!Terrain.neighbourhoodReady(level, pos.getX() >> 4, pos.getZ() >> 4)) return false;
-        BlockState fire = BaseFireBlock.getState(level, pos);
-        if (!fire.canSurvive(level, pos)) return false;
-        ua.zentix.incoming.work.BlockLighting.changed(level, pos);
-        level.setBlock(pos, fire, 11);
-        return true;
-    }
 
     // ================================================================ Shahed, missile, Grad, Lancet
 
@@ -624,7 +597,6 @@ public final class Warheads {
             double air = law.airCharge(hole);
             // The TM depth-coupling factor already includes venting: W and scaled depth both use the full charge.
             this.groundShock = new S2C.Quake(pos, law.tnt(), law.depth(), mat.ordinal(), level.getGameTime());
-            Vec3 top = new Vec3(pos.x, cover, pos.z);
             double held = Math.max(law.fracture(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
