@@ -297,6 +297,46 @@ class CollapseTest {
         c.free();
     }
 
+    /** A look that is kept knows of a fence that went from under a roof meanwhile, though nobody told the fall. */
+    @Test
+    void whatIsKeptKnowsOfAFenceThatWent() {
+        Town[] t = new Town[2];
+        for (int i = 0; i < 2; i++) {
+            t[i] = new Town().box(0, 3, 0, 2, 3, 2, Stuffs.BOARDS).box(0, 0, 0, 0, 2, 0, Stuffs.LOG);
+            if (i == 0) t[i].box(2, 0, 0, 2, 2, 0, Stuffs.FENCE).box(0, 0, 2, 0, 2, 2, Stuffs.FENCE).box(2, 0, 2, 2, 2, 2, Stuffs.FENCE);
+        }
+        Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
+        c.weakened(0, 1, 0, .7f);
+        run("a post chars", c);
+        c.refresh(t[1], (x, y, z, b) -> false);
+        c.weakened(0, 1, 0, 0);
+        run("the post burns through, the fences are gone", c);
+        assertTrue(c.count >= 10, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** What bears a look at its edge may stand on a pier far beyond it: with that one gone the look is made anew, whether another fall took it or somebody dug it away. */
+    @Test
+    void whatIsKeptKnowsOfAPierFarBeyondIt() {
+        for (boolean again : new boolean[]{false, true}) {
+            Town[] t = new Town[2];
+            for (int i = 0; i < 2; i++) {
+                t[i] = new Town().box(0, 8, 0, 23, 8, 2, Stuffs.LOG).box(0, 0, 0, 0, 7, 2, Stuffs.LOG);
+                if (i == 0) t[i].box(23, 0, 0, 23, 7, 2, Stuffs.LOG);
+            }
+            Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
+            for (int z = 0; z < 3; z++) c.weakened(0, 4, z, .7f);
+            run("one pier chars", c);
+            assertEquals(0, c.count, "it stands");
+            c.refresh(t[1], (x, y, z, b) -> false);
+            if (again) c.again();
+            for (int z = 0; z < 3; z++) c.weakened(0, 4, z, 0);
+            run("it burns through, the other is gone", c);
+            assertTrue(c.count >= 60, c.count + " blocks came down, " + again);
+            c.free();
+        }
+    }
+
     /** Two fires at the ends of a street are asked about each for itself: neither look goes over the houses between them, and one that creeps on is no reason to look at the other anew. */
     @Test
     void firesFarApartAreAskedAboutEachForItself() {

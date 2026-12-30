@@ -22,6 +22,7 @@ import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
+import ua.zentix.destruction.law.Shot;
 import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuff;
 
@@ -138,8 +139,8 @@ public final class Collapse {
     /** A second look at a fire goes on so far past what burns, blocks: it creeps on, and at every step out of the corners the house would be looked at anew. */
     private static final int ROOM = 12;
 
-    /** A near look, between which corners a new place is no reason for another, and what it has been told of. */
-    private record Near(Frame frame, int[] corners, LongOpenHashSet told) {
+    /** A near look, the cells it was made of, between which corners a new place is no reason for another, and what it has been told of. */
+    private record Near(Frame frame, Shot seen, int[] corners, LongOpenHashSet told) {
         boolean covers(LongArrayList fire) {
             for (long k : fire) if (!told.contains(k) && !(within(corners, k, 0) && keyY(k) >= corners[1] && keyY(k) <= corners[4] && frame.at(keyX(k), keyY(k), keyZ(k)) >= 0)) return false;
             return true;
@@ -371,8 +372,20 @@ public final class Collapse {
             else built.put(key(x, y, z), is);
             return Changed.NONE;
         });
-        boolean other = others[0] || frame != null && differs(frame, after);
-        nearby.removeIf(l -> others[0] || differs(l.frame, after));
+        boolean other = others[0];
+        if (frame != null && !other) {
+            look:
+            for (int i = 0; i < frame.n; i++) for (int s = 0; s < 7; s++) {
+                int x = frame.x[i] + SX[s], y = frame.y[i] + SY[s], z = frame.z[i] + SZ[s];
+                if (now.get(x, y, z) != Changed.NONE) continue;
+                Stuff was = before.at(x, y, z), is = after.at(x, y, z);
+                if (!was.solid() && !is.solid() || was.equals(is)) continue;
+                other = true;
+                break look;
+            }
+        }
+        // by all it was made of: what bears at its edge may stand on something far beyond it
+        nearby.removeIf(l -> others[0] || !l.seen.holds(after, (x, y, z) -> now.get(x, y, z) != Changed.NONE));
         // the fire took it before its last word was heard: the house has stood on it all the same
         for (var w : weak.long2FloatEntrySet()) {
             long k = w.getLongKey();
@@ -388,22 +401,12 @@ public final class Collapse {
         if (other && frame != null) tore = due = true;
     }
 
-    /** In a block of the frame or beside one stands another than did, and not by this fall. */
-    private boolean differs(Frame frame, Cells after) {
-        for (int i = 0; i < frame.n; i++) for (int s = 0; s < 7; s++) {
-            int x = frame.x[i] + SX[s], y = frame.y[i] + SY[s], z = frame.z[i] + SZ[s];
-            if (now.get(x, y, z) != Changed.NONE) continue;
-            Stuff was = before.at(x, y, z), is = after.at(x, y, z);
-            if ((was.solid() || is.solid()) && !was.equals(is)) return true;
-        }
-        return false;
-    }
-
     /** Another fall beside this one has come to its end: what held here may have hung on what that one took. */
     public void again() {
         if (frame != null) tore = due = true;
         // what stood without the burnt blocks may have stood on what the other fall took
         else if (!weak.isEmpty()) asks = true;
+        nearby.clear();
     }
 
     /** Its laws were not at work for so long, s: nothing moved, and what waits for its time has waited. */
@@ -985,11 +988,6 @@ public final class Collapse {
      * Whether all stands though fire or water took from it, by a look at what is close by: most of what burns in a town brings nothing down, and a look at a whole city block takes a second.
      * This one only answers that nothing gives. Where a single bond does the building is looked at as far as ever, as it stood before; what was taken is kept for that, or for the next question.
      */
-    /** The widest look kept now, blocks; for tests. */
-    int widest() {
-        return nearby.stream().mapToInt(l -> l.frame.n).max().orElse(0);
-    }
-
     private boolean stands() {
         List<Near> kept = new ArrayList<>(nearby);
         nearby.clear();
@@ -1002,6 +1000,11 @@ public final class Collapse {
             return stands;
         }
         return true;
+    }
+
+    /** The widest look kept now, blocks; for tests. */
+    int widest() {
+        return nearby.stream().mapToInt(l -> l.frame.n).max().orElse(0);
     }
 
     /** What burnt, in parts no nearer to each other than {@link #APART}. */
@@ -1051,10 +1054,11 @@ public final class Collapse {
         }
         for (int i = 0; i < 6; i++) c[i] += i < 3 ? -room : room;
         nears++;
-        return new Near(Frame.around((bx, by, bz) -> {
+        Shot seen = new Shot((bx, by, bz) -> {
             Stuff s = pending.get(key(bx, by, bz));
             return s == null ? at(bx, by, bz) : s;
-        }, x, y, z, n, NEAR + room), c, new LongOpenHashSet());
+        });
+        return new Near(Frame.around(seen, x, y, z, n, NEAR + room), seen, c, new LongOpenHashSet());
     }
 
     /** Whether nothing gives by this look for all that is weak by now; then it is kept. */

@@ -3,14 +3,14 @@ package ua.zentix.destruction.law;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 /** Cells as they were when first asked for: a look asks for each some twenty times, and who answers goes through what a fall has changed every time. */
-final class Shot implements Cells {
+public final class Shot implements Cells {
     private final Cells of;
     private final Long2ObjectOpenHashMap<Stuff[]> sections = new Long2ObjectOpenHashMap<>();
     /** Those asked for last, by their lowest bits: a block and its neighbours lie in eight at most. */
     private final long[] keys = new long[8];
     private final Stuff[][] last = new Stuff[8][];
 
-    Shot(Cells of) {
+    public Shot(Cells of) {
         this.of = of;
     }
 
@@ -28,6 +28,27 @@ final class Shot implements Cells {
         int c = (y & 15) << 8 | (z & 15) << 4 | x & 15;
         Stuff s = section[c];
         return s != null ? s : (section[c] = of.at(x, y, z));
+    }
+
+    /** Whether all that was asked for is so in {@code now} too, but for the places left out: whatever was found from it holds. */
+    public boolean holds(Cells now, Without without) {
+        for (var e : sections.long2ObjectEntrySet()) {
+            long k = e.getLongKey();
+            int x = (int) (k >> 42) << 4, z = (int) (k << 22 >> 42) << 4, y = (int) (k << 44 >> 44) << 4;
+            Stuff[] section = e.getValue();
+            for (int c = 0; c < section.length; c++) {
+                Stuff was = section[c];
+                if (was == null) continue;
+                int cx = x + (c & 15), cy = y + (c >> 8), cz = z + (c >> 4 & 15);
+                Stuff is = now.at(cx, cy, cz);
+                if (was != is && !(was.form() == Stuff.Form.VOID && is.form() == Stuff.Form.VOID) && !was.equals(is) && !without.at(cx, cy, cz)) return false;
+            }
+        }
+        return true;
+    }
+
+    public interface Without {
+        boolean at(int x, int y, int z);
     }
 
     @Override
