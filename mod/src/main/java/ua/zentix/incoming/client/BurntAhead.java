@@ -97,7 +97,7 @@ public final class BurntAhead {
 
     private static final Map<Long, Land> LAND = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedQueue<S2C.BurnAhead> GOT = new ConcurrentLinkedQueue<>();
-    private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
+    private static final Finished<Made> MADE = new Finished<>();
     /** How often what was built of a section went out of date, and at which of these it was last given to the builder: what cannot be kept is not tried again and again. */
     private static final Long2IntOpenHashMap VERSION = new Long2IntOpenHashMap(), TRIED = new Long2IntOpenHashMap();
     /** Sections whose moment is there, and those shown so. */
@@ -151,7 +151,7 @@ public final class BurntAhead {
         // what stands on screen of a flash that has not come
         drop(l -> true);
         GOT.clear();
-        MADE.clear();
+        MADE.drop();
         VERSION.clear();
         TRIED.clear();
         DUE.clear();
@@ -187,11 +187,13 @@ public final class BurntAhead {
             if (WAITS.remove(s) != NOBODY) owed.add(s);
             outdated(s);
         }
-        for (long s : owed) dirty(s);
+        // the world they lie in may be left
+        if (RuinsAhead.here()) for (long s : owed) dirty(s);
         // nobody hears of changes while there is nothing: what stays here would pass for the land of the next flash
         if (LAND.isEmpty()) {
             SHOWN.clear();
             WAITS.clear();
+            FlashMarksClient.forgetAhead();
         }
     }
 
@@ -247,6 +249,7 @@ public final class BurntAhead {
     /** Once a frame, within {@code until}. */
     static void frame(ClientLevel level, RuinsAhead.Builder builder, long until) {
         for (S2C.BurnAhead p; (p = GOT.poll()) != null; ) put(level, p);
+        for (Made m; System.nanoTime() < until && (m = MADE.poll()) != null; ) made(level, m);
         if (LAND.isEmpty()) return;
         long now = System.nanoTime();
         for (var it = BURSTS.int2LongEntrySet().fastIterator(); it.hasNext(); ) {
@@ -258,7 +261,6 @@ public final class BurntAhead {
             it.remove();
             drop(l -> l.strike == strike);
         }
-        for (Made m; System.nanoTime() < until && (m = MADE.poll()) != null; ) made(level, m);
         if (ROUND.isEmpty() && now - looked > LOOK) {
             looked = now;
             round(level, now);
@@ -346,6 +348,7 @@ public final class BurntAhead {
         l.making = true;
         l.at = now;
         making++;
+        int begun = MADE.begin();
         var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         net.minecraft.Util.backgroundExecutor().execute(() -> {
             BurntChunk made = null;
@@ -358,7 +361,7 @@ public final class BurntAhead {
                 // copied while a palette grew: once more, later
                 Incoming.LOG.debug("Burnt land ahead: chunk {}", l.live.getPos(), e);
             }
-            MADE.add(new Made(l, made, recoloured));
+            MADE.add(begun, new Made(l, made, recoloured));
         });
     }
 

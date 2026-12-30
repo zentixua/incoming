@@ -221,7 +221,7 @@ public final class RuinsAhead {
 
     private record Made(Twin twin, Bare bare, @Nullable LevelChunkSection[] own, @Nullable PalettedContainer<BlockState>[] stood) {}
 
-    private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
+    private static final Finished<Made> MADE = new Finished<>();
     /** Of the bare pictures: chunks whose sections are to be chosen, and sections to build. */
     private static final LongLinkedOpenHashSet BARE_WAITING = new LongLinkedOpenHashSet(), BARE_TODO = new LongLinkedOpenHashSet();
     /** A section of the bare picture is being started. */
@@ -290,6 +290,11 @@ public final class RuinsAhead {
         GOT.add(new Got(p, LodSections.read(p.sections(), level.registryAccess().registryOrThrow(Registries.BIOME)), System.nanoTime()));
     }
 
+    /** The game is still in the world all this is of. */
+    static boolean here() {
+        return world != null && world == Minecraft.getInstance().level;
+    }
+
     /** The server told the whole state anew: from nothing, and it must know, or what it has sent would not come again. */
     static void again() {
         boolean had = !TWINS.isEmpty() || !GOT.isEmpty() || BurntAhead.any();
@@ -299,7 +304,7 @@ public final class RuinsAhead {
 
     public static void clear() {
         // a redraw put off for a shown section is still owed to the world it was put off in
-        if (world != null && world == Minecraft.getInstance().level) {
+        if (here()) {
             for (long s : MARKED) dirty(s);
             for (Twin t : TWINS.values()) repay(t);
         }
@@ -308,7 +313,7 @@ public final class RuinsAhead {
         TWINS.clear();
         WAITING.clear();
         TODO.clear();
-        MADE.clear();
+        MADE.drop();
         BARE_WAITING.clear();
         BARE_TODO.clear();
         LATER.clear();
@@ -753,6 +758,7 @@ public final class RuinsAhead {
             biomes[i] = live.getSection(i).getBiomes();
         }
         BitSet[] gone = t.gone;
+        int begun = MADE.begin();
         net.minecraft.Util.backgroundExecutor().execute(() -> {
             try {
                 LevelChunkSection[] stands = new LevelChunkSection[stood.length];
@@ -768,7 +774,7 @@ public final class RuinsAhead {
                     LevelChunkSection as = bare.sections()[i] == t.sections[i] ? t.chunk.getSection(i) : bare.sections()[i].blocks();
                     own[i] = WaveFalls.ruined(as, stands[i].getBiomes());
                 }
-                MADE.add(new Made(t, bare, own, stood));
+                MADE.add(begun, new Made(t, bare, own, stood));
             } catch (RuntimeException e) {
                 // it stays without: its ruins are shown at once
                 Incoming.LOG.warn("Ruins ahead: chunk {} has no picture between the blow and the front", t.chunk.getPos(), e);

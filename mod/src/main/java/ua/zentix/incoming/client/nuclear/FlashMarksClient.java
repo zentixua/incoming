@@ -82,6 +82,11 @@ public final class FlashMarksClient {
         }
     }
 
+    /** No flash is to come. */
+    public static void forgetAhead() {
+        AHEAD.clear();
+    }
+
     /** Marks of one visible layer in one section: char, silhouettes and their masks ({@link FlashMarks.Layer}). */
     record Slice(int[] chars, int[] shadows, long[] masks) {}
 

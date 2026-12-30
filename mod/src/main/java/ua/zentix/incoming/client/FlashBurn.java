@@ -30,6 +30,7 @@ import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.ScorchedBiomes;
 import ua.zentix.matter.blocks.ClientGas;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,8 +46,8 @@ final class FlashBurn {
     private static final LongOpenHashSet DRAWN = new LongOpenHashSet(), COLOURED = new LongOpenHashSet();
     /** Sections that have burnt as foreseen: they are built already ({@link BurntAhead}); by the strike. */
     private static final Long2IntOpenHashMap EXPECTED = new Long2IntOpenHashMap();
-    @Nullable
-    private static ClientLevel world;
+    /** Weakly: nothing tells of a world that was left, and held here it stayed in memory with all its chunks. */
+    private static WeakReference<ClientLevel> world = new WeakReference<>(null);
     /** What the player changes by hand is not known to the server yet: so near blocks are set the game's way, which keeps account of it. */
     private static final double REACH = 8;
     /** For the log: chunks, blocks put straight into their sections, blocks set the game's way, sections marked, and sections that waited for the blow. */
@@ -239,9 +240,9 @@ final class FlashBurn {
         return out;
     }
 
-    private static void begin(ClientLevel level) {
-        if (level == world) return;
-        world = level;
+    static void begin(ClientLevel level) {
+        if (level == world.get()) return;
+        world = new WeakReference<>(level);
         DRAWN.clear();
         EXPECTED.clear();
         COLOURED.clear();
@@ -295,7 +296,7 @@ final class FlashBurn {
     static void draw() {
         if (DRAWN.isEmpty() && COLOURED.isEmpty() && EXPECTED.isEmpty()) return;
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || level != world) {
+        if (level == null || level != world.get()) {
             DRAWN.clear();
             EXPECTED.clear();
             COLOURED.clear();
