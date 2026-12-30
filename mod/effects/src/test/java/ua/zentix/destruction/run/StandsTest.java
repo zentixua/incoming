@@ -309,6 +309,32 @@ class StandsTest {
         }
     }
 
+    /** A salvo along a bridge that goes on past what is seen: the second cut opens a tick after the first, before that one was judged, and is looked at anew. The first half does not count as built so. */
+    @Test
+    void aSecondCutDoesNotForgiveTheFirst() {
+        Town t = new Town().box(0, 14, 0, 400, 14, 4, Stuffs.CONCRETE);
+        for (int x = 0; x <= 400; x += 20) t.box(x, 0, 0, x, 13, 4, Stuffs.CONCRETE);
+        Cells seen = (x, y, z) -> Math.abs(x - 110) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
+        for (int second : new int[]{165, 172}) {
+            Collapse c = new Collapse(seen, 110, 0, 2, 48, 3000, 1);
+            for (int tick = 0; tick < 4; tick++) {
+                if (tick == 0 || tick == 1) c.open();
+                if (tick == 0 || tick == 3) for (int x = -1; x < 2; x++) for (int z = 0; z < 5; z++) c.remove((tick == 0 ? 110 : second) + x, 14, z, 0, 0, 0, true);
+                if (tick == 0 || tick == 3) c.close();
+                // as the server does: what is knocked out is told first
+                c.wait = tick == 0;
+                for (int k = 0; k < 3; k++) c.step();
+                c.wait = false;
+                c.taken();
+            }
+            run(c);
+            int left = 0;
+            for (int x = 101; x < 120; x++) for (int z = 0; z < 5; z++) if (c.at(x, 14, z) == Stuffs.CONCRETE) left++;
+            assertTrue(left < 40, left + " blocks of 80 are left of the span cut first, the second cut at " + second);
+            c.free();
+        }
+    }
+
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {

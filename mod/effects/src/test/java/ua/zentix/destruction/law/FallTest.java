@@ -248,6 +248,10 @@ class FallTest {
             int all = (span / 2 - 1) * 9;
             assertTrue(span == 8 ? half == 0 : half > all * .9, of.name() + ", span " + span + ": " + half + " of " + all);
         }
+        // on piers narrower than the deck its edges go on past them: the next span is no hold for the half of this one
+        Town narrow = new Town().box(0, 14, 0, 90, 14, 6, Stuffs.CONCRETE).box(0, 13, 0, 90, 15, 0, Stuffs.CONCRETE).box(0, 13, 6, 90, 15, 6, Stuffs.CONCRETE);
+        for (int x = 0; x <= 90; x += 30) narrow.box(x, 0, 1, x, 13, 5, Stuffs.CONCRETE);
+        assertTrue(go("deck on narrow piers, cut in the middle", narrow, box(narrow, 45, 13, 0, 46, 15, 6)).fell.size() > 250);
         Town built = new Town().box(0, 0, 0, 3, 13, 4, Stuffs.CONCRETE).box(-14, 14, 0, 17, 14, 4, Stuffs.CONCRETE);
         assertTrue(go("deck built to reach out, one block of it", built, box(built, 17, 14, 0, 17, 14, 0)).fell.isEmpty());
     }

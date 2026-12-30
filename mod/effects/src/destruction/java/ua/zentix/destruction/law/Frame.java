@@ -132,7 +132,7 @@ public final class Frame {
     private final double[] lone;
     /** What held the block, by the shortest way, was only the end of the look. */
     private final boolean[] edge;
-    /** The look ended somewhere in what stands: that end counted as the other one of a span, too. */
+    /** The look ended somewhere in what stands: that end counted as the other one of a span, too. What was taken and not judged yet ({@link #cut}) is no way it stood. */
     private boolean cutoff;
     /** Held by the end of a former look, and by nothing now: {@link #stood}. */
     private boolean @Nullable [] freed;
@@ -1109,7 +1109,7 @@ public final class Frame {
             askew[i] = own ? old.askew[j] : Math.max(askew[i], old.askew[j]);
             // what was ground had no way to go: how far it is now is how far it always was
             far[i] = own ? old.far[j] : Math.max(far[i], old.far[j]);
-            lone[i] = own && !old.cutoff ? old.lone[j] : Math.max(lone[i], old.lone[j]);
+            lone[i] = own && (!old.cutoff || old.cut) ? old.lone[j] : Math.max(lone[i], old.lone[j]);
             glazed[i] = own ? old.glazed[j] : Math.max(glazed[i], old.glazed[j]);
             touched[i] |= old.touched[j];
             if (by != null && old.by != null) by[i] = old.by[j];
@@ -1574,13 +1574,13 @@ public final class Frame {
             if (ix * jx + iz * jz < PARTS * Math.sqrt((ix * ix + iz * iz) * (jx * jx + jz * jz))) spans[i] = spans[j] = true;
         }
         for (int i : order) if (spans[i] && from[i] >= 0) spans[from[i]] = true;
-        // whatever is joined to a span is no lone end: a floor round a hole hangs on the rest of it
+        // whatever is joined to a span is no lone end: a floor round a hole hangs on the rest of it; not by what goes on past a pier narrower than the deck, close to its hold
         int[] q = new int[n];
         int t = 0;
-        for (int i = 0; i < n; i++) if (spans[i] && way[i] > 0) q[t++] = i;
+        for (int i = 0; i < n; i++) if (spans[i] && way[i] >= WAY / 2) q[t++] = i;
         for (int k = 0; k < t; k++) for (int c = first[q[k]]; c < first[q[k] + 1]; c++) {
             int e = bonds[c], j = a[e] == q[k] ? b[e] : a[e];
-            if (!on[e] || spans[j] || way[j] == 0 || way[j] == Integer.MAX_VALUE) continue;
+            if (!on[e] || spans[j] || way[j] < WAY / 2 || way[j] == Integer.MAX_VALUE) continue;
             spans[j] = true;
             q[t++] = j;
         }
