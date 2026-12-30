@@ -17,7 +17,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL21;
@@ -40,29 +39,40 @@ import java.util.Locale;
 public final class SceneDepth {
     @Nullable
     public static ShaderInstance shader;
-    /**
-     * Two distance textures, this frame's and the previous one ({@link #previous}): the pall accumulation checks that history it
-     * reprojects came from the same place.
-     */
-    private static int[] FBOS = {-1, -1}, TEXTURES = {-1, -1};
-    private static int fbo = -1, texture = -1, width, height, current;
-    /**
-     * The layer's hardware depth with see-through surfaces ({@link SeeThrough}): the opaque world and what hides the layer in
-     * front of it, attached to both framebuffers. The distance to the nearest surface is the distance texture's second
-     * channel; the surface's own light and transmittance are {@link SeeThrough#glass}.
-     */
-    private static int hard = -1;
-    /** The first channel as if no flame stood in the frame ({@link OwnLight}), made with the first of them; filled in this frame. */
-    private static int bare = -1;
-    private static boolean bared;
-    /**
-     * Framebuffer the layer draws through: the frame's colour with {@link #hard}, attached anew on every bind. A texture name
-     * says nothing about the texture behind it: a GUI-scale change recreates the main target at the same size and the
-     * driver hands the freed colour name back, so an attachment kept by name would draw into the deleted texture.
-     */
-    private static int layerFbo = -1, layerDraw = -1, layerRead = -1;
-    /** This frame looks through see-through surfaces. */
-    private static boolean see, lodDrawn;
+    private static View now = new View();
+
+    static View now() { return now; }
+
+    /** What one view keeps. */
+    static final class View {
+        /** The distances and the framebuffer they are drawn into. */
+        int fbo = -1, texture = -1;
+        int width, height;
+        /**
+         * The layer's hardware depth with see-through surfaces ({@link SeeThrough}): the opaque world and what hides the layer in
+         * front of it, attached to that framebuffer. The distance to the nearest surface is the distance texture's second
+         * channel; the surface's own light and transmittance are {@link SeeThrough#glass}.
+         */
+        int hard = -1;
+        /** The first channel as if no flame stood in the frame ({@link OwnLight}), made with the first of them; filled in this frame. */
+        int bare = -1;
+        boolean bared;
+        /**
+         * Framebuffer the layer draws through: the frame's colour with {@link #hard}, attached anew on every bind. A texture name
+         * says nothing about the texture behind it: a GUI-scale change recreates the main target at the same size and the
+         * driver hands the freed colour name back, so an attachment kept by name would draw into the deleted texture.
+         */
+        int layerFbo = -1;
+        /** This frame looks through see-through surfaces. */
+        boolean see;
+        /** Last frame's layer occlusion: 0 — none, 1 — world, 2 — world and LOD. */
+        int last;
+        final LodDepth.View lod = new LodDepth.View();
+        final Matrix4f inverse = new Matrix4f();
+    }
+
+    private static int layerDraw = -1, layerRead = -1;
+    private static boolean lodDrawn;
     /** As {@link #lodDrawn}, of the player's own eyes ({@link #land}): a lens or a map drawn after them tells nothing of the far land. */
     private static boolean landDrawn;
     /** Frames in a row that said otherwise than {@link #landDrawn}, and how many settle it: a single frame the other mod skips changes nothing. */
@@ -70,13 +80,7 @@ public final class SceneDepth {
     private static final int LAND_SETTLES = 10;
     /** 1×1 stand-in for {@code FxGlass} with nothing to read (a sampler on the frame being drawn is a feedback loop, on 0 incomplete). */
     private static int idle = -1;
-    /** The other texture holds the frame before this one: the last two updates both succeeded at this size. */
-    private static boolean previousValid, lastOk;
-    private static LodDepth.View LOD = new LodDepth.View();
-    private static Matrix4f INVERSE = new Matrix4f();
-    private static int[] VIEWPORT = new int[4];
-    /** Last frame's layer occlusion: 0 — none, 1 — world, 2 — world and LOD. */
-    private static int last;
+    private static final int[] VIEWPORT = new int[4];
     /** Checks: distance columns and the share of LODs, read back from the GPU into the log. */
     public static boolean tells;
     private static final float[] ROWS = {0.1f, 0.3f, 0.45f, 0.55f, 0.65f, 0.75f, 0.9f};
@@ -109,11 +113,8 @@ public final class SceneDepth {
      */
     public static int update(Matrix4f projection, int depth, int w, int h, boolean primary) {
         ShaderInstance s = shader;
-        last = 0;
-        see = bared = false;
-        boolean was = lastOk;
-        lastOk = false;
-        previousValid = false;
+        now.last = 0;
+        now.see = now.bared = false;
         if (s == null || depth <= 0) return -1;
         // see-through surfaces (SeeThrough): the opaque world's depth, the surface's depth and colour; the depth now (BLEND:
         // what was drawn after translucent terrain)
@@ -125,23 +126,18 @@ public final class SceneDepth {
         boolean fabulous = translucent != null && mode == SeeThrough.Mode.FABULOUS;
         int opaque = mode == SeeThrough.Mode.NONE ? depth : SeeThrough.opaque();
         int surfaceDepth = fabulous ? translucent.getDepthTextureId() : depth;
-        boolean sized = FBOS[0] >= 0 && w == width && h == height;
         if (!ensure(w, h)) return -1;
-        current = 1 - current;
-        fbo = FBOS[current];
-        texture = TEXTURES[current];
-        previousValid = was && sized;
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
-        boolean lod = primary && LodDepth.current(LOD);
+        boolean lod = primary && LodDepth.current(now.lod);
         lodDrawn = lod;
         if (primary) land(lod);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
-        RenderSystem.viewport(0, 0, width, height);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, now.fbo);
+        RenderSystem.viewport(0, 0, now.width, now.height);
         int flames = OwnLight.after(w, h);
         if (flames > 0) {
-            if (bare < 0) bare = image(bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
-            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, bare, 0);
+            if (now.bare < 0) now.bare = image(now.bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
+            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, now.bare, 0);
             GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
         }
         // every pixel writes the layer's hardware depth; the depth function is restored after
@@ -152,15 +148,15 @@ public final class SceneDepth {
         RenderSystem.disableBlend();
         RenderSystem.setShader(() -> s);
         RenderSystem.setShaderTexture(0, opaque);
-        RenderSystem.setShaderTexture(1, lod ? LOD.texture : depth);
+        RenderSystem.setShaderTexture(1, lod ? now.lod.texture : depth);
         RenderSystem.setShaderTexture(2, surfaceDepth);
         RenderSystem.setShaderTexture(3, mode == SeeThrough.Mode.NONE ? idle() : SeeThrough.glass());
         RenderSystem.setShaderTexture(4, flames > 0 ? OwnLight.before() : depth);
         RenderSystem.setShaderTexture(5, flames > 0 ? flames : depth);
-        s.safeGetUniform("InvProj").set(projection.invert(INVERSE));
-        s.safeGetUniform("LodInvProj").set(lod ? LOD.inverseProjection : INVERSE);
-        s.safeGetUniform("LodDepth").set(lod ? 1f : 0f, LOD.negativeOneToOne ? 1f : 0f, LOD.empty, lod && LOD.pinsWorldDepth ? 1f : 0f);
-        s.safeGetUniform("LodWorld").set(lod ? LOD.world : -1f);
+        s.safeGetUniform("InvProj").set(projection.invert(now.inverse));
+        s.safeGetUniform("LodInvProj").set(lod ? now.lod.inverseProjection : now.inverse);
+        s.safeGetUniform("LodDepth").set(lod ? 1f : 0f, now.lod.negativeOneToOne ? 1f : 0f, now.lod.empty, lod && now.lod.pinsWorldDepth ? 1f : 0f);
+        s.safeGetUniform("LodWorld").set(lod ? now.lod.world : -1f);
         s.safeGetUniform("See").set(mode.code(), 0f, 0f, 0f);
         s.safeGetUniform("CloudUp").set(CLOUD_UP); s.safeGetUniform("CloudAt").set(CLOUD_AT); CLOUD_UP.zero();
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
@@ -172,19 +168,18 @@ public final class SceneDepth {
         if (mesh != null) BufferUploader.drawWithShader(mesh);
         if (flames > 0) {
             GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0});
-            bared = true;
+            now.bared = true;
         }
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
         RenderSystem.viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
         RenderSystem.depthFunc(func);
         RenderSystem.depthMask(false);
         RenderSystem.enableDepthTest();
-        last = lod ? 2 : 1;
-        lastOk = true;
+        now.last = lod ? 2 : 1;
         made++;
-        see = mode != SeeThrough.Mode.NONE;
+        now.see = mode != SeeThrough.Mode.NONE;
         if (tells) diag(depth, w, h, previous, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
-        return texture;
+        return now.texture;
     }
 
     /**
@@ -192,9 +187,9 @@ public final class SceneDepth {
      * resulting distance texture. Reads back three textures (waits for GPU) — only for run diagnostics.
      */
     private static void diag(int worldDepth, int w, int h, int drawn, int mainFbo) {
-        long now = System.currentTimeMillis();
-        if (now < nextDiag) return;
-        nextDiag = now + 1000;
+        long time = System.currentTimeMillis();
+        if (time < nextDiag) return;
+        nextDiag = time + 1000;
         // actual world render target: framebuffer bound at AFTER_LEVEL and its depth versus the Minecraft framebuffer
         int[] drawnDepth = attachment(drawn), mainDepth = attachment(mainFbo);
         Base.LOG.info(String.format(Locale.ROOT,
@@ -208,30 +203,30 @@ public final class SceneDepth {
             for (float row : ROWS) {
                 int y = Math.round((1 - row) * (oh - 1));
                 float raw = other != null && ow > 0 ? other[y * ow + ow / 2] : Float.NaN;
-                b.append(String.format(Locale.ROOT, "; %.2f: %.6f→%.1f", row, raw, along(INVERSE, 1 - 2 * row, raw * 2 - 1)));
+                b.append(String.format(Locale.ROOT, "; %.2f: %.6f→%.1f", row, raw, along(now.inverse, 1 - 2 * row, raw * 2 - 1)));
             }
             Base.LOG.info(b.toString());
         }
-        float[] scene = read(texture, GL11.GL_RED);
+        float[] scene = read(now.texture, GL11.GL_RED);
         float[] world = read(worldDepth, GL11.GL_DEPTH_COMPONENT);
-        float[] lod = last == 2 ? read(LOD.texture, GL11.GL_DEPTH_COMPONENT) : null;
-        int lodW = last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) : 0;
-        int lodH = last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT) : 0;
+        float[] lod = now.last == 2 ? read(now.lod.texture, GL11.GL_DEPTH_COMPONENT) : null;
+        int lodW = now.last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) : 0;
+        int lodH = now.last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT) : 0;
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT,
                 "Effects layer depth column: frame %dx%d, layer %dx%d, LOD %dx%d, inverse projection z row %.6f %.6f, w row %.6f %.6f",
-                w, h, width, height, lodW, lodH, INVERSE.m22(), INVERSE.m32(), INVERSE.m23(), INVERSE.m33()));
+                w, h, now.width, now.height, lodW, lodH, now.inverse.m22(), now.inverse.m32(), now.inverse.m23(), now.inverse.m33()));
         for (float row : ROWS) {
             float ny = 1 - 2 * row;
-            int x = width / 2, y = Math.round((1 - row) * (height - 1));
-            float raw = world != null ? world[y * width + x] : Float.NaN;
-            b.append(String.format(Locale.ROOT, "; %.2f: world %.6f→%.1f", row, raw, along(INVERSE, ny, raw * 2 - 1)));
+            int x = now.width / 2, y = Math.round((1 - row) * (now.height - 1));
+            float raw = world != null ? world[y * now.width + x] : Float.NaN;
+            b.append(String.format(Locale.ROOT, "; %.2f: world %.6f→%.1f", row, raw, along(now.inverse, ny, raw * 2 - 1)));
             if (lod != null && lodW > 0) {
                 int lx = lodW / 2, ly = Math.round((1 - row) * (lodH - 1));
                 float l = lod[ly * lodW + lx];
                 b.append(String.format(Locale.ROOT, " lod %.6f→%.1f", l,
-                        along(LOD.inverseProjection, ny, LOD.negativeOneToOne ? l * 2 - 1 : l)));
+                        along(now.lod.inverseProjection, ny, now.lod.negativeOneToOne ? l * 2 - 1 : l)));
             }
-            b.append(String.format(Locale.ROOT, " scene %.1f", scene != null ? scene[y * width + x] : Float.NaN));
+            b.append(String.format(Locale.ROOT, " scene %.1f", scene != null ? scene[y * now.width + x] : Float.NaN));
         }
         Base.LOG.info(b.toString());
     }
@@ -307,12 +302,12 @@ public final class SceneDepth {
 
     /** Last frame's layer occlusion. Ordinary timing probes must not synchronize with the GPU. */
     public static String describe() {
-        String occlusion = switch (last) {
-            case 2 -> "world and LOD (" + LOD.describe() + (tells ? lodShare() : "") + ")";
+        String occlusion = switch (now.last) {
+            case 2 -> "world and LOD (" + now.lod.describe() + (tells ? lodShare() : "") + ")";
             case 1 -> "world";
             default -> "none";
         };
-        return occlusion + ", see-through " + (see ? SeeThrough.describe() : "off");
+        return occlusion + ", see-through " + (now.see ? SeeThrough.describe() : "off");
     }
 
     /**
@@ -320,11 +315,11 @@ public final class SceneDepth {
      * distance texture (waits for GPU: only for explicit readback diagnostics).
      */
     private static String lodShare() {
-        if (texture < 0 || width <= 0) return "";
-        int n = width * height;
+        if (now.texture < 0 || now.width <= 0) return "";
+        int n = now.width * now.height;
         FloatBuffer b = MemoryUtil.memAllocFloat(n);
         try {
-            GlStateManager._bindTexture(texture);
+            GlStateManager._bindTexture(now.texture);
             texImage(GL11.GL_RED, b);
             float beyond = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
             int lod = 0;
@@ -346,7 +341,7 @@ public final class SceneDepth {
 
     /** Distance to the world behind this frame's flames; the ordinary one with none, or in a view they were not kept for. */
     public static int bare() {
-        return bared ? bare : texture;
+        return now.bared ? now.bare : now.texture;
     }
 
     /** Pictures {@link #update} has made: one more than at a view's draw, and what it holds is that view's own. */
@@ -369,7 +364,7 @@ public final class SceneDepth {
 
     /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first blast. */
     public static void quiet() {
-        land(LodDepth.current(LOD));
+        land(LodDepth.current(now.lod));
     }
 
     /** Whether another mod draws the land beyond the render distance. */
@@ -379,7 +374,7 @@ public final class SceneDepth {
 
     /** This frame's see-through surfaces ({@link #glass}, the distance texture's second channel) are filled. */
     public static boolean see() {
-        return see;
+        return now.see;
     }
 
     /** The see-through surface's own light and transmittance ({@code see.glsl}: FxGlass). */
@@ -399,9 +394,9 @@ public final class SceneDepth {
     public static void bindSee(ShaderInstance s) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + GLASS_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, see ? SeeThrough.glass() : idle());
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, now.see ? SeeThrough.glass() : idle());
         GlStateManager._activeTexture(unit);
-        s.safeGetUniform("FxSee").set(see ? 1f : 0f);
+        s.safeGetUniform("FxSee").set(now.see ? 1f : 0f);
     }
 
     /**
@@ -411,7 +406,7 @@ public final class SceneDepth {
     public static void glassUnit(int texture) {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + GLASS_UNIT);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, !see ? idle() : texture >= 0 ? texture : SeeThrough.glass());
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, !now.see ? idle() : texture >= 0 ? texture : SeeThrough.glass());
         GlStateManager._activeTexture(unit);
     }
 
@@ -449,7 +444,7 @@ public final class SceneDepth {
      */
     public static boolean bindLayer() {
         layerDraw = -1;
-        if (!see || hard < 0) return false;
+        if (!now.see || now.hard < 0) return false;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         if (draw == 0) return false;
         if (GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
@@ -457,10 +452,10 @@ public final class SceneDepth {
         int colour = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
                 GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
         int read = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-        if (layerFbo < 0) layerFbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, layerFbo);
+        if (now.layerFbo < 0) now.layerFbo = GlStateManager.glGenFramebuffers();
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, now.layerFbo);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, colour, 0);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, hard, 0);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, now.hard, 0);
         if (GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) != GlConst.GL_FRAMEBUFFER_COMPLETE) {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
@@ -479,31 +474,27 @@ public final class SceneDepth {
         layerDraw = -1;
     }
 
-    /**
-     * The previous frame's distance texture (as {@link #update} returned it then); −1 — none: the previous update failed, or the
-     * frame size changed since.
-     */
-    public static int previous() {
-        return previousValid ? TEXTURES[1 - current] : -1;
-    }
-
-    private static final float[] SKY_DISTANCE = {1e9f, 1e9f, 0f, 0f};
-
-    /** Both textures and framebuffers sized to the game frame (recreated on window resize). */
+    /** Sized to the game frame (recreated on window resize). */
     private static boolean ensure(int w, int h) {
-        if (FBOS[0] >= 0 && w == width && h == height) return true;
-        width = w;
-        height = h;
-        hard = image(hard, GL30.GL_DEPTH_COMPONENT32F, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, w, h);
-        if (bare >= 0) image(bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
-        for (int i = 0; i < 2; i++) {
-            if (!ensureOne(i, w, h)) {
-                Base.LOG.error("Effects layer: depth texture {}×{} not created, no soft edges", w, h);
-                width = height = 0;
-                return false;
-            }
-        }
-        return true;
+        if (now.fbo >= 0 && w == now.width && h == now.height) return true;
+        now.width = w;
+        now.height = h;
+        now.hard = image(now.hard, GL30.GL_DEPTH_COMPONENT32F, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, w, h);
+        if (now.bare >= 0) image(now.bare, GL30.GL_R32F, GL11.GL_RED, GL11.GL_FLOAT, w, h);
+        // r: the distance that hides the layer, g: to the nearest surface, see-through or not (see.glsl)
+        now.texture = image(now.texture, GL30.GL_RG32F, GL30.GL_RG, GL11.GL_FLOAT, w, h);
+        if (now.fbo < 0) now.fbo = GlStateManager.glGenFramebuffers();
+        int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, now.fbo);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, now.texture, 0);
+        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, now.hard, 0);
+        GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0});
+        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
+        if (ok) return true;
+        Base.LOG.error("Effects layer: depth texture {}×{} not created, no soft edges", w, h);
+        now.width = now.height = 0;
+        return false;
     }
 
     /** A frame-sized texture (created once, resized after): nearest, clamped. */
@@ -518,94 +509,19 @@ public final class SceneDepth {
         return tex;
     }
 
-    private static boolean ensureOne(int i, int w, int h) {
-        if (FBOS[i] < 0) FBOS[i] = GlStateManager.glGenFramebuffers();
-        // r: the distance that hides the layer, g: to the nearest surface, see-through or not (see.glsl)
-        TEXTURES[i] = image(TEXTURES[i], GL30.GL_RG32F, GL30.GL_RG, GL11.GL_FLOAT, w, h);
-        int tex = TEXTURES[i], fb = FBOS[i];
-        int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fb);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, tex, 0);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, hard, 0);
-        GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0});
-        boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previous);
-        return ok;
-    }
-
-    /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
+    /** What a secondary view keeps of its own ({@link FxViews}). */
     public static final class ViewState {
-        private int[] FBOS = {-1, -1};
-        private int[] TEXTURES = {-1, -1};
-        private int hard = -1, bare = -1, layerFbo = -1;
-        private boolean see, bared;
-        private int fbo = -1;
-        private int texture = -1;
-        private int width;
-        private int height;
-        private int current;
-        private boolean previousValid;
-        private boolean lastOk;
-        private LodDepth.View LOD = new LodDepth.View();
-        private Matrix4f INVERSE = new Matrix4f();
-        private int[] VIEWPORT = new int[4];
-        private int last;
-        private long nextDiag;
-
-        public void close() {
-            for (int t : new int[]{TEXTURES[0], TEXTURES[1], hard, bare}) if (t > 0) GlStateManager._deleteTexture(t);
-            for (int f : new int[]{FBOS[0], FBOS[1], layerFbo}) if (f > 0) GlStateManager._glDeleteFramebuffers(f);
-        }
+        private View its = new View();
 
         public void swap() {
-            int t;
-            t = SceneDepth.hard; SceneDepth.hard = hard; hard = t;
-            t = SceneDepth.bare; SceneDepth.bare = bare; bare = t;
-            t = SceneDepth.layerFbo; SceneDepth.layerFbo = layerFbo; layerFbo = t;
-            boolean b = SceneDepth.see; SceneDepth.see = see; see = b;
-            b = SceneDepth.bared; SceneDepth.bared = bared; bared = b;
-            int[] oldFBOS = SceneDepth.FBOS;
-            SceneDepth.FBOS = FBOS;
-            FBOS = oldFBOS;
-            int[] oldTEXTURES = SceneDepth.TEXTURES;
-            SceneDepth.TEXTURES = TEXTURES;
-            TEXTURES = oldTEXTURES;
-            int oldfbo = SceneDepth.fbo;
-            SceneDepth.fbo = fbo;
-            fbo = oldfbo;
-            int oldtexture = SceneDepth.texture;
-            SceneDepth.texture = texture;
-            texture = oldtexture;
-            int oldwidth = SceneDepth.width;
-            SceneDepth.width = width;
-            width = oldwidth;
-            int oldheight = SceneDepth.height;
-            SceneDepth.height = height;
-            height = oldheight;
-            int oldcurrent = SceneDepth.current;
-            SceneDepth.current = current;
-            current = oldcurrent;
-            boolean oldpreviousValid = SceneDepth.previousValid;
-            SceneDepth.previousValid = previousValid;
-            previousValid = oldpreviousValid;
-            boolean oldlastOk = SceneDepth.lastOk;
-            SceneDepth.lastOk = lastOk;
-            lastOk = oldlastOk;
-            LodDepth.View oldLOD = SceneDepth.LOD;
-            SceneDepth.LOD = LOD;
-            LOD = oldLOD;
-            Matrix4f oldINVERSE = SceneDepth.INVERSE;
-            SceneDepth.INVERSE = INVERSE;
-            INVERSE = oldINVERSE;
-            int[] oldVIEWPORT = SceneDepth.VIEWPORT;
-            SceneDepth.VIEWPORT = VIEWPORT;
-            VIEWPORT = oldVIEWPORT;
-            int oldlast = SceneDepth.last;
-            SceneDepth.last = last;
-            last = oldlast;
-            long oldnextDiag = SceneDepth.nextDiag;
-            SceneDepth.nextDiag = nextDiag;
-            nextDiag = oldnextDiag;
+            View v = now;
+            now = its;
+            its = v;
+        }
+
+        public void close() {
+            FxViews.textures(its.texture, its.hard, its.bare);
+            FxViews.framebuffers(its.fbo, its.layerFbo);
         }
     }
 }
