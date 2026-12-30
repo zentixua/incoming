@@ -83,7 +83,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
 - Parts other scripts call: `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
-- Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`), `check_libraries.py` (`libraries.md`).
+- Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 
 ## CI (`.github/workflows/build.yml`)
