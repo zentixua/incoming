@@ -49,6 +49,7 @@ import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.grid.GridLights;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
+import ua.zentix.incoming.nuclear.world.RuinWrite;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
 import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.CraterJob;
@@ -188,7 +189,7 @@ public final class NuclearGameTests {
         }
         // trunks that fell into a neighboring chunk - after the ruins of all chunks (as in a queue)
         for (RuinPlan plan : plans) {
-            for (int k = 0; k < plan.outsideCount(); k++) RuinPlan.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
+            for (int k = 0; k < plan.outsideCount(); k++) RuinWrite.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
         }
         return plans;
     }
@@ -2071,7 +2072,7 @@ public final class NuclearGameTests {
         chunk.setBlockEntity(be);
         try {
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "placing the dispenser loaded the west neighbour: the check would prove nothing");
-            RuinPlan.changed(level, be);
+            RuinWrite.changed(level, be);
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "marking the landed container changed loaded the west neighbour chunk");
         } finally {
             chunk.removeBlockEntity(at);
