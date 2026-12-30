@@ -1,5 +1,6 @@
 package ua.zentix.fire.inside;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -8,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -86,6 +88,8 @@ public final class Field implements Place, Fire.Told {
 
     // ---- written down in a step ----
     private final Long2ObjectLinkedOpenHashMap<Cell> gone = new Long2ObjectLinkedOpenHashMap<>();
+    /** A bit for the hash of each place in {@link #gone}: the law asks some hundred thousand times a step, and nearly none is there. */
+    private final long[] marks = new long[64];
     private final LongOpenHashSet looks = new LongOpenHashSet();
     private final List<Cell> news = new ArrayList<>();
     /** What was told of a block's strength and char, in tenths. */
@@ -104,10 +108,11 @@ public final class Field implements Place, Fire.Told {
     // the chunk asked last: a law asks for neighbours
     private @Nullable LevelChunk chunk;
     private long chunkAt = Long.MAX_VALUE;
-    /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for one unit of work. */
+    /** Chunks that can be changed: those round them are in memory too. Null: not now. Good for the units of one tick. */
     private final Long2ObjectOpenHashMap<LevelChunk> open = new Long2ObjectOpenHashMap<>();
     private @Nullable LevelChunk opened;
     private long openedAt = Long.MAX_VALUE;
+    private int asked;
     private final BlockPos.MutableBlockPos spot = new BlockPos.MutableBlockPos();
 
     private Field(ServerLevel level) {
@@ -484,7 +489,8 @@ public final class Field implements Place, Fire.Told {
         Stuff s = Stuffs.of(c.getBlockState(spot.set(x, y, z)));
         if (!s.fuel() && s != Stuff.GLASS) return s;
         long key = BlockPos.asLong(x, y, z);
-        return !gone.isEmpty() && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
+        long mark = HashCommon.mix(key);
+        return (marks[(int) (mark >>> 6 & 63)] >>> mark & 1) != 0 && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
     }
 
     /** Rain and heat of the biome: a savanna is dry, a jungle wet (game numbers). */
@@ -504,8 +510,14 @@ public final class Field implements Place, Fire.Told {
     public void gone(Cell c) {
         long key = BlockPos.asLong(c.x, c.y, c.z);
         gone.put(key, c);
+        mark(key);
         LevelChunk in = chunk(c.x, c.z);
         if (in != null) in.getData(Burnt.TYPE).cells.put(key, c);
+    }
+
+    private void mark(long key) {
+        long mark = HashCommon.mix(key);
+        marks[(int) (mark >>> 6 & 63)] |= 1L << mark;
     }
 
     /** Another block stands there than the one that burnt: it is new. */
@@ -566,6 +578,7 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void unloaded(LevelChunk c) {
+        fresh();
         if (!c.hasData(Burnt.TYPE)) return;
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
@@ -588,7 +601,10 @@ public final class Field implements Place, Fire.Told {
     }
 
     private boolean unit() {
-        fresh();
+        // the chunks of a world come and go between two ticks, not between two units
+        int tick = level.getServer().getTickCount();
+        if (tick != asked || !due.isEmpty()) fresh();
+        asked = tick;
         if (fire.busy()) {
             if (fire.work()) finish();
             return fire.busy() || !due.isEmpty();
@@ -620,6 +636,8 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void begin(double dt) {
+        Arrays.fill(marks, 0);
+        gone.keySet().forEach(this::mark);
         Wind wind = Wind.at(level).low();
         fire.windX = wind.x() * wind.speed();
         fire.windZ = wind.z() * wind.speed();
