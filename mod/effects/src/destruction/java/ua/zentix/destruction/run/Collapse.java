@@ -330,6 +330,9 @@ public final class Collapse {
             if (pending.containsKey(key(x, y, z)) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) return b;
             if (b >= 0) rubble.rem(b);
             others[0] = true;
+            Stuff is = after.at(x, y, z);
+            if (is.form() == Stuff.Form.VOID || is == Stuff.UNKNOWN) built.remove(key(x, y, z));
+            else built.put(key(x, y, z), is);
             return Changed.NONE;
         });
         boolean other = others[0];
@@ -686,8 +689,13 @@ public final class Collapse {
         else pending.keySet().removeIf(k -> weak.get(k) > 0);
     }
 
+    /** What others have put into places this fall had emptied. */
+    private final Long2ObjectOpenHashMap<Stuff> built = new Long2ObjectOpenHashMap<>();
+
     /** What stood in the place when the fall began, or what somebody built there since; null: what is there now. */
     private @Nullable Stuff began(int x, int y, int z) {
+        Stuff since = built.get(key(x, y, z));
+        if (since != null) return since;
         // a place that is seen no more says nothing of what this fall has made of it, one seen since only what is there now
         Stuff s = before.at(x, y, z) == Stuff.UNKNOWN ? Stuff.AIR : first.at(x, y, z);
         if (s.form() != Stuff.Form.VOID && s != Stuff.UNKNOWN) return s;

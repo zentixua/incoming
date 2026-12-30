@@ -63,6 +63,8 @@ public final class Frame {
     private static final double FARTHER = .5;
     /** Two holds bear a span together if the ways to them part by more than some 70 degrees, the cosine: a corner of two walls does, the two edges of one pier do not (est.). */
     private static final double PARTS = .3;
+    /** The other half of a span is no more than so many times as wide where the two meet as where it is held (est.): a deck on narrow piers is, a platform at the end of a plank is not. */
+    private static final int FANS = 4;
     /** Two parts of one span meet where both have come this share of their reach. */
     private static final double MEETS = .75;
     /** A block that glass was nearer to than what bears breaks off once its way is this much longer, reaches: a front of glass is gone then, not some windows. */
@@ -122,7 +124,7 @@ public final class Frame {
     private final double[] far;
     /** The same with glass as a hold like others, {@link #STEP} away. */
     private final double[] glazed;
-    /** How far it stood out from what is held from both ends, or from a hold, in shares of its reach: 0 within a span. */
+    /** How far it stood out alone, in shares of its reach: 0 for the half of a span. */
     private final double[] lone;
     /** Least and greatest x and z a look could go to. */
     private int[] rim = new int[4];
@@ -978,13 +980,14 @@ public final class Frame {
         }
         for (int i = 0; i < n; i++) levels[y[i] - least][many[y[i] - least]++] = i;
         balance(true);
-        int[] way = new int[n], near = new int[n], alone = new int[n];
-        ways(way, near, alone, new int[n]);
+        int[] way = new int[n], near = new int[n];
+        boolean[] spanned = new boolean[n];
+        ways(way, near, spanned);
         for (int i = 0; i < n; i++) {
             far[i] = Math.max(far[i], way[i] / (double) WAY);
             glazed[i] = Math.max(glazed[i], near[i] / (double) WAY);
             // what hung in the air hangs on
-            lone[i] = Math.max(Double.isInfinite(far[i]) ? far[i] : 0, alone[i] / (double) WAY);
+            lone[i] = spanned[i] && !Double.isInfinite(far[i]) ? 0 : far[i];
         }
         // nobody has to take a block for these to go
         changed |= !ground.cut.isEmpty();
@@ -1242,7 +1245,7 @@ public final class Frame {
     }
 
     /**
-     * Takes over what the bonds of a former look at the same building bear and have suffered: two falls that become one are looked at again, and must not
+     * Takes over what the bonds of a former look at the same building bear and have suffered: what {@link #hangs} has found is looked at again, and must not
      * find the damage of the first one to be how the building always stood. Not the rubble on it: some of that is a part now and weighs by itself.
      */
     public void inherit(Frame old) {
@@ -1775,13 +1778,14 @@ public final class Frame {
     }
 
     /**
-     * How far every block is from what holds it, in {@link #WAY}s: over what bears, or over glass where that is all there is. {@code near}: with glass as a hold for all; {@code alone}: from what
-     * {@link #spans} or holds; {@code from}: the block before each on its way. Were glass one hold among others, a wide floor would count as held by its windows and fall with a few of them.
+     * How far every block is from what holds it, in {@link #WAY}s: over what bears, or over glass where that is all there is. {@code near}: with glass as a hold for all; {@code spanned}: what is
+     * {@link #spanned}. Were glass one hold among others, a wide floor would count as held by its windows and fall with a few of them.
      */
-    private void ways(int[] way, int[] near, int[] alone, int[] from) {
+    private void ways(int[] way, int[] near, boolean[] spanned) {
         double[] share = shares();
+        int[] from = new int[n];
         way(share, way, from, false, null);
-        way(share, alone, new int[n], false, spans(way, from));
+        System.arraycopy(spanned(way, from), 0, spanned, 0, n);
         glass(share, way, near, from);
     }
 
@@ -1800,16 +1804,8 @@ public final class Frame {
      * cut in its middle is as far from its own pier as before.
      */
     private boolean[] spans(int[] way, int[] from) {
-        int[] order = inwards(from), root = new int[n];
-        for (int q = n - 1; q >= 0; q--) root[order[q]] = from[order[q]] < 0 ? order[q] : root[from[order[q]]];
-        boolean[] spans = new boolean[n];
-        for (int e = 0; e < m; e++) if (on[e]) {
-            int i = a[e], j = b[e];
-            if (way[i] == 0 || way[j] == 0 || way[i] == Integer.MAX_VALUE || way[j] == Integer.MAX_VALUE || root[i] == root[j]) continue;
-            double ix = x[root[i]] - x[i], iz = z[root[i]] - z[i], jx = x[root[j]] - x[j], jz = z[root[j]] - z[j];
-            if (ix * jx + iz * jz < PARTS * Math.sqrt((ix * ix + iz * iz) * (jx * jx + jz * jz))) spans[i] = spans[j] = true;
-        }
-        for (int i : order) if (spans[i] && from[i] >= 0) spans[from[i]] = true;
+        int[] order = inwards(from);
+        boolean[] spans = between(way, order, from, roots(from, order));
         // whatever is joined to a span is no lone end: a floor round a hole hangs on the rest of it; not by what goes on past a pier narrower than the deck, close to its hold
         int[] q = new int[n];
         int t = 0;
@@ -1820,6 +1816,63 @@ public final class Frame {
             spans[j] = true;
             q[t++] = j;
         }
+        return spans;
+    }
+
+    /**
+     * The same more narrowly, for how a building stood, asked of all together that reaches out from a hold: it was half of a span if most of it leads on to the other hold, and if where it meets the other
+     * half is no more than {@link #FANS} times as wide as what bears it. The deck of a bridge is. The floors of a tower with a footbridge at one of them are not, nor a platform with a plank to the
+     * next: they stood by themselves, and whoever cuts the footbridge takes nothing from them.
+     */
+    private boolean[] spanned(int[] way, int[] from) {
+        int[] order = inwards(from), root = roots(from, order), q = new int[n];
+        boolean[] between = between(way, order, from, root), seen = new boolean[n], spanned = new boolean[n];
+        for (int s = 0; s < n; s++) if (between[s] && !seen[s] && way[s] >= WAY / 2) {
+            seen[s] = true;
+            q[0] = s;
+            int t = 1;
+            double all = 0, leads = 0;
+            LongOpenHashSet meets = new LongOpenHashSet(), holds = new LongOpenHashSet();
+            for (int k = 0; k < t; k++) {
+                int i = q[k];
+                all += weighs[i];
+                if (between[i]) leads += weighs[i];
+                for (int c = first[i]; c < first[i + 1]; c++) {
+                    int e = bonds[c], j = a[e] == i ? b[e] : a[e];
+                    if (!on[e]) continue;
+                    if (meets(e, way, root)) {
+                        meets.add(Ground.key(x[i], 0, z[i]));
+                        holds.add(Ground.key(x[root[i]], 0, z[root[i]]));
+                    } else if (!seen[j] && way[j] >= WAY / 2 && way[j] != Integer.MAX_VALUE) {
+                        seen[j] = true;
+                        q[t++] = j;
+                    }
+                }
+            }
+            if (leads * 2 >= all && holds.size() * FANS >= meets.size()) for (int k = 0; k < t; k++) spanned[q[k]] = true;
+        }
+        return spanned;
+    }
+
+    private static int[] roots(int[] from, int[] order) {
+        int[] root = new int[from.length];
+        for (int q = from.length - 1; q >= 0; q--) root[order[q]] = from[order[q]] < 0 ? order[q] : root[from[order[q]]];
+        return root;
+    }
+
+    /** Over the bond the way from one hold meets that from another on the other side. */
+    private boolean meets(int e, int[] way, int[] root) {
+        int i = a[e], j = b[e];
+        if (way[i] == 0 || way[j] == 0 || way[i] == Integer.MAX_VALUE || way[j] == Integer.MAX_VALUE || root[i] == root[j]) return false;
+        double ix = x[root[i]] - x[i], iz = z[root[i]] - z[i], jx = x[root[j]] - x[j], jz = z[root[j]] - z[j];
+        return ix * jx + iz * jz < PARTS * Math.sqrt((ix * ix + iz * iz) * (jx * jx + jz * jz));
+    }
+
+    /** Over which blocks the ways go that lead from a hold to one on the other side. */
+    private boolean[] between(int[] way, int[] order, int[] from, int[] root) {
+        boolean[] spans = new boolean[n];
+        for (int e = 0; e < m; e++) if (on[e] && meets(e, way, root)) spans[a[e]] = spans[b[e]] = true;
+        for (int i : order) if (spans[i] && from[i] >= 0) spans[from[i]] = true;
         return spans;
     }
 

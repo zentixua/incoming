@@ -23,7 +23,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
 - `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven.
-  Past its reach stands only what is held from both ends (`Frame.spans`): the nearest does not tell that the other is gone. A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
+  What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold. A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
 - A span breaks where its hold was lost (`Frame.breaks`), not everything on the same foot: a floor without its far wall goes whole, one beside it stays.
 - Storeys over a hole share its load: posts are stiffer than floors (`UPRIGHT`), or the lowest floor takes it all and the hole climbs through the tower; side bonds have a share to spare. `UPRIGHT` and `SHEARS` go together: too much and a house stands over a pit half its size, too little and a hole in a floor fells a tower.
 - `Break`: a pulse that outlasts the plate's own movement (a nuclear wave, a gas explosion) takes the whole plate, a short one only

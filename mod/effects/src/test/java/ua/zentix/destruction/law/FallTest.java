@@ -729,4 +729,15 @@ class FallTest {
             }
         }
     }
+
+    /** A plank walk between two platforms, a footbridge between two towers: each stood by itself, and whoever cuts the way between them takes no more than that. */
+    @Test
+    void whatIsJoinedByAFootbridgeStandsWithoutIt() {
+        Town decks = new Town().box(-8, 12, -8, 8, 12, 8, Stuffs.CONCRETE).box(-1, 0, -1, 1, 11, 1, Stuffs.CONCRETE).box(13, 12, -8, 29, 12, 8, Stuffs.CONCRETE).box(20, 0, -1, 22, 11, 1, Stuffs.CONCRETE).box(9, 12, 0, 12, 12, 0, Stuffs.BOARDS);
+        assertTrue(go("two platforms, one plank between them", decks, box(decks, 10, 12, 0, 10, 12, 0)).fell.size() < 5);
+        Town tower = Buildings.core(23, 23, 10, 7, 40, 0, false), towers = new Town();
+        for (int x = 0; x < 23; x++) for (int y = 0; y < 40; y++) for (int z = 0; z < 23; z++) for (int k = 0; k < 2; k++) if (tower.at(x, y, z).form() != Stuff.Form.VOID) towers.set(x + 29 * k, y, z, tower.at(x, y, z));
+        towers.box(23, 19, 10, 28, 19, 12, Stuffs.CONCRETE);
+        assertTrue(go("two towers, the footbridge between them", towers, box(towers, 25, 19, 10, 25, 19, 12)).fell.size() < 25);
+    }
 }

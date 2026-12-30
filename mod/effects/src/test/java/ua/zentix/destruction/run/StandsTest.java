@@ -593,4 +593,24 @@ class StandsTest {
         assertTrue(left < 20, left + " blocks hang over the house's lost foot");
         c.free();
     }
+
+    /** Somebody puts a plant where a post stood while the fall still runs: a second look takes it for a plant, and the deck it stands under goes with the next post. */
+    @Test
+    void whatIsPutIntoAHoleIsWhatItIs() {
+        Town t = new Town().box(0, 8, 0, 12, 8, 2, Stuffs.CONCRETE), then = new Town().box(0, 8, 0, 12, 8, 2, Stuffs.CONCRETE).box(6, 0, 0, 6, 7, 2, Stuffs.PLANT);
+        for (int x : new int[]{0, 6, 12}) t.box(x, 0, 0, x, 7, 2, Stuffs.CONCRETE);
+        for (int x : new int[]{0, 12}) then.box(x, 0, 0, x, 7, 2, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 8, 0, 1, 48, 3000, 1);
+        c.open();
+        for (int y = 0; y < 8; y++) for (int z = 0; z < 3; z++) c.remove(6, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        c.refresh(then, (x, y, z, b) -> false);
+        c.open();
+        for (int y = 0; y < 8; y++) for (int z = 0; z < 3; z++) c.remove(12, y, z, 0, 0, 0, true);
+        c.close();
+        run(c);
+        assertTrue(c.count > 60, "only " + c.count + " are gone: the deck stands on a plant");
+        c.free();
+    }
 }
