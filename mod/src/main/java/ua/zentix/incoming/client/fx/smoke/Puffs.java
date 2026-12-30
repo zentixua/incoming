@@ -312,10 +312,10 @@ public final class Puffs implements ThinSmoke.Source {
             double t = Math.max(0, now - p.born), fade = trailFade(p, t);
             Thermal th = p.thermal;
             int o = 6 * i;
-            at[o] = p.x + th.driftX(t);
-            at[o + 1] = p.y + th.height(t);
-            at[o + 2] = p.z + th.driftZ(t);
-            at[o + 3] = Math.sqrt(th.sigmaH(t) * th.sigmaV(t));
+            th.at(t, at, o);
+            at[o] += p.x;
+            at[o + 1] += p.y;
+            at[o + 2] += p.z;
             at[o + 4] = p.soot * fade;
             at[o + 5] = p.dust * fade;
             int h = (p.chain * 0x9E3779B9 >>> 8) & (slots - 1);

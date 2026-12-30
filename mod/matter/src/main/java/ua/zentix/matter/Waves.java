@@ -431,6 +431,17 @@ final class Waves {
     /** Whether any front told of throws the air, now or later. */
     boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
 
+    /** The level the dust of the front that comes to a place first, or came last, rests on there, m; NaN: none throws, or its level is not final there yet. */
+    double level(double at, float x, float z) {
+        double soonest = 0, level = Double.NaN;
+        for (Wave w : waves) {
+            int i = (int) Math.floor((x - w.x + w.outer) / w.cell), j = (int) Math.floor((z - w.z + w.outer) / w.cell);
+            if (!w.law.throwing() || i < 0 || j < 0 || i >= w.side || j >= w.side || w.done[j / w.piece * (w.side / w.piece) + i / w.piece] != 2) continue;
+            double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)); if (Double.isNaN(level) || off < soonest) { soonest = off; level = w.land(i, j); }
+        }
+        return level;
+    }
+
     /** How high the dust of the fronts round a place ends, m over the ground, at engine time {@code at} ({@link #tops}); 0: none has come near. */
     float tops(double at, float x, float z) {
         double most = 0; for (Wave w : waves) if (w.law.throwing()) most = Math.max(most, tops(w.law, w.ageAt(at), Math.hypot(x - w.x, z - w.z)));

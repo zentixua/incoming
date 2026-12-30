@@ -334,6 +334,32 @@ class FireTest {
         assertTrue(crouched, "one who crouches breathes where one who stands does not");
     }
 
+    /** A room is kept while nothing round it changes: a hole in its roof lets the smoke out at the next look, and one nobody told of within a minute. */
+    @Test
+    void aHoleInTheRoofLetsTheSmokeOut() {
+        for (boolean told : new boolean[]{true, false}) {
+            Yard y = new Yard();
+            for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int h = 0; h < 5; h++) if (x % 4 == 0 || z % 4 == 0 || h == 4) y.put(x, h, z, Stuff.STONE);
+            y.put(1, 0, 1, Stuff.LOG).put(1, 1, 1, Stuff.LOG);
+            y.start(7);
+            for (int h = 0; h < 2; h++) y.fire.light(1, h, 1, 0);
+            for (double t = 0; t < 10; t += Yard.STEP) y.fire.step(Yard.STEP);
+            assertTrue(y.fire.smoke(2.5, 3.5, 2.5) > 0);
+            for (int x = 1; x < 4; x++) {
+                for (int z = 1; z < 4; z++) {
+                    if (told) y.put(x, 4, z, Stuff.AIR);
+                    else y.blocks.remove(Place.key(x, 4, z));
+                }
+            }
+            double out = 0;
+            while (y.fire.smoke(2.5, 3.5, 2.5) > 0 && out < 100) {
+                y.fire.step(Yard.STEP);
+                out += Yard.STEP;
+            }
+            assertTrue(out < (told ? 4 : 75), out + " s");
+        }
+    }
+
     @Test
     void fireGoesAlongWithAPiece() {
         Yard y = new Yard().put(0, 5, 0, Stuff.LOG).put(9, 0, 0, Stuff.BOARDS);

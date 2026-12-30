@@ -19,6 +19,7 @@ final class Yard {
     Yard put(int x, int y, int z, Stuff s) {
         if (s == Stuff.AIR) blocks.remove(Place.key(x, y, z));
         else blocks.put(Place.key(x, y, z), s);
+        if (fire != null) fire.changed(x, y, z);
         return this;
     }
 
