@@ -305,7 +305,7 @@ final class HalfPass {
         return !S.failed && depthShader != null && composite != null && scene >= 0 && w >= 4 && h >= 4;
     }
 
-    /** Targets for a w×h frame and the half-resolution world distance from {@code scene}; false — no half pass this frame. */
+    /** PassTargets for a w×h frame and the half-resolution world distance from {@code scene}; false — no half pass this frame. */
     private static boolean begin(int scene, int w, int h) {
         if (!usable(scene, w, h)) return false;
         int hw = (w + 1) / 2, hh = (h + 1) / 2;
@@ -317,11 +317,11 @@ final class HalfPass {
                 for (int i = 0; i < S.cuts.length; i++) S.cuts[i] = GlStateManager._genTexture();
                 for (int i = 0; i < S.rects.length; i++) S.rects[i] = GlStateManager._genTexture();
             }
-            S.accum = Targets.texture(S.accum, GL30.GL_RGBA16F, hw, hh, GL11.GL_NEAREST);
+            S.accum = PassTargets.texture(S.accum, GL30.GL_RGBA16F, hw, hh, GL11.GL_NEAREST);
             // r: world distance (the soft edge), g: to the nearest surface, see-through or not (the composite's key)
-            S.depth = Targets.texture(S.depth, GL30.GL_RG32F, hw, hh, GL11.GL_NEAREST);
-            S.glass = Targets.texture(S.glass, GL11.GL_RGBA8, hw, hh, GL11.GL_NEAREST);
-            boolean ok = Targets.attach(S.accumFbo, S.accum) && Targets.attach(S.depthFbo, S.depth, S.glass);
+            S.depth = PassTargets.texture(S.depth, GL30.GL_RG32F, hw, hh, GL11.GL_NEAREST);
+            S.glass = PassTargets.texture(S.glass, GL11.GL_RGBA8, hw, hh, GL11.GL_NEAREST);
+            boolean ok = PassTargets.attach(S.accumFbo, S.accum) && PassTargets.attach(S.depthFbo, S.depth, S.glass);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             if (!ok) {
                 Incoming.LOG.error("Effects layer: half-resolution smoke target {}×{} not created, smoke at full resolution", hw, hh);
@@ -488,7 +488,7 @@ final class HalfPass {
         b.clear();
         b.put(plan.cut, 0, count).flip();
         if (S.cutW[S.ring] != plan.tilesX || S.cutH[S.ring] != plan.tilesY) {
-            Targets.texture(S.cuts[S.ring], GL30.GL_R32F, plan.tilesX, plan.tilesY, GL11.GL_NEAREST);
+            PassTargets.texture(S.cuts[S.ring], GL30.GL_R32F, plan.tilesX, plan.tilesY, GL11.GL_NEAREST);
             S.cutW[S.ring] = plan.tilesX;
             S.cutH[S.ring] = plan.tilesY;
         }
@@ -550,7 +550,7 @@ final class HalfPass {
         b.flip();
         if (S.rectRows[S.ring] < 2 * rows) {
             int size = Math.max(2 * rows, 2 * S.rectRows[S.ring]);
-            Targets.texture(S.rects[S.ring], GL30.GL_RGBA32F, RECT_ROW, size, GL11.GL_NEAREST);
+            PassTargets.texture(S.rects[S.ring], GL30.GL_RGBA32F, RECT_ROW, size, GL11.GL_NEAREST);
             S.rectRows[S.ring] = size;
         }
         GlStateManager._bindTexture(S.rects[S.ring]);

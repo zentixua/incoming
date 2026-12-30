@@ -310,9 +310,9 @@ public final class LayerTimes {
     private static boolean copy(int w, int h) {
         if (S.copyFbo >= 0 && S.copyW == w && S.copyH == h) return true;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        S.copy = Targets.texture(S.copy, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
+        S.copy = PassTargets.texture(S.copy, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
         if (S.copyFbo < 0) S.copyFbo = GlStateManager.glGenFramebuffers();
-        boolean ok = Targets.attach(S.copyFbo, S.copy);
+        boolean ok = PassTargets.attach(S.copyFbo, S.copy);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
         S.copyW = w;
         S.copyH = h;

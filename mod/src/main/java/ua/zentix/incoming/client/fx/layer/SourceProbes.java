@@ -123,9 +123,9 @@ public final class SourceProbes {
         if (fbo >= 0 && need <= rows) return true;
         if (fbo < 0) fbo = GlStateManager.glGenFramebuffers();
         rows = Math.max(need, 2 * rows);
-        texture = Targets.texture(texture, GL30.GL_R8, WIDTH, rows, GL11.GL_NEAREST);
+        texture = PassTargets.texture(texture, GL30.GL_R8, WIDTH, rows, GL11.GL_NEAREST);
         int previous = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        boolean ok = Targets.attach(fbo, texture);
+        boolean ok = PassTargets.attach(fbo, texture);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous);
         if (!ok) {
             Incoming.LOG.error("Effects layer: source probe texture {}×{} not created, glare of hidden fire is not dimmed", WIDTH, rows);

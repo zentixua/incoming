@@ -73,34 +73,50 @@ public final class FxLayer {
     private static final FxQuads QUADS = new FxQuads();
     private static final FxLights LIGHTS = new FxLights();
     private static final SourceProbes PROBES = new SourceProbes();
-    private static FxFrame.Fog FOG = new FxFrame.Fog();
+
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        FxFrame.Fog FOG = new FxFrame.Fog();
+        /**
+         * Passes of the layer run once unseen with these shaders ({@link #rehearse}), one a frame from world entry: a program's first draw
+         * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
+         */
+        int rehearsed;
+
+        /**
+         * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
+         * longest of the frames without a garbage collection pause, and the thread's CPU time in it; frames with a
+         * collection; last second, ms.
+         */
+        long frameNanos, frameMax, cleanMax, cleanCpu;
+        int frames, ticks, collected, lastQuads;
+        double lastMean, lastMax, lastClean, lastCleanCpu;
+        int lastCollected;
+
+        /** GPU time of the whole layer: water decal, pall, probes, quads. */
+        GpuTimer GPU = new GpuTimer();
+        /** Heat shimmer and fire light pass ({@link HeatPass}) on the GPU — inside {@link #GPU}. */
+        GpuTimer HEAT = new GpuTimer();
+
+        void close() {
+            GPU.close(); HEAT.close();
+        }
+    }
+
+    private static State S = new State();
+
     private static final Vector4f HAZE = new Vector4f();
     private static final Matrix4f VIEW_PROJECTION = new Matrix4f(), VIEW = new Matrix4f();
     private static final FrustumIntersection FRUSTUM = new FrustumIntersection();
     /** Draws every quad; {@link LayerPrograms#plain}, null: that one draws these too. */
     @Nullable
     private static ShaderInstance shader, plain;
-    /**
-     * Passes of the layer run once unseen with these shaders ({@link #rehearse}), one a frame from world entry: a program's first draw
-     * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
-     */
-    private static int rehearsed;
     /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
     private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
     /** The programs each pass drew with; a pass runs again when another mod has replaced one of them ({@link OwnShader}). By pass, for a driver may make a program anew for another target. */
     private static final List<Map<OwnShader, Integer>> DREW = Stream.generate(() -> (Map<OwnShader, Integer>) new HashMap<OwnShader, Integer>()).limit(PASSES).toList();
     /** The pass that ran again last: the next search begins behind it. */
     private static int repeated;
-
-    /**
-     * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
-     * longest of the frames without a garbage collection pause, and the thread's CPU time in it; frames with a
-     * collection; last second, ms.
-     */
-    private static long frameNanos, frameMax, cleanMax, cleanCpu;
-    private static int frames, ticks, collected, lastQuads;
-    private static double lastMean, lastMax, lastClean, lastCleanCpu;
-    private static int lastCollected;
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     /**
      * Collectors that stop the JVM (in ZGC and Shenandoah — “… Pauses”; “… Cycles” run alongside the program).
@@ -117,7 +133,7 @@ public final class FxLayer {
         try {
             e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx"), FxQuads.FORMAT, LayerUnits.ALL), s -> {
                 shader = s;
-                rehearsed = 0;
+                S.rehearsed = 0;
                 OwnShader.warmed = false;
                 DREW.forEach(Map::clear);
             });
@@ -156,27 +172,22 @@ public final class FxLayer {
         }
     }
 
-    /** GPU time of the whole layer: water decal, pall, probes, quads. */
-    private static GpuTimer GPU = new GpuTimer();
-    /** Heat shimmer and fire light pass ({@link HeatPass}) on the GPU — inside {@link #GPU}. */
-    private static GpuTimer HEAT = new GpuTimer();
-
     /** Once per client tick (not while paused): the per-second frame time summary. */
     public static void tick() {
-        if (++ticks >= 20) {
-            lastMean = frames > 0 ? frameNanos / 1e6 / frames : 0;
-            lastMax = frameMax / 1e6;
-            lastClean = cleanMax / 1e6;
-            lastCleanCpu = cleanCpu / 1e6;
-            lastCollected = collected;
+        if (++S.ticks >= 20) {
+            S.lastMean = S.frames > 0 ? S.frameNanos / 1e6 / S.frames : 0;
+            S.lastMax = S.frameMax / 1e6;
+            S.lastClean = S.cleanMax / 1e6;
+            S.lastCleanCpu = S.cleanCpu / 1e6;
+            S.lastCollected = S.collected;
             NukePass.second();
             RingPass.second();
-            GPU.second();
-            HEAT.second();
+            S.GPU.second();
+            S.HEAT.second();
             FxBloom.second();
             LayerTimes.second();
-            frameNanos = frameMax = cleanMax = cleanCpu = 0;
-            frames = ticks = collected = 0;
+            S.frameNanos = S.frameMax = S.cleanMax = S.cleanCpu = 0;
+            S.frames = S.ticks = S.collected = 0;
         }
     }
 
@@ -233,17 +244,17 @@ public final class FxLayer {
 
     /** The frame's fog colour (on screen, rgba), captured at {@code AFTER_ENTITIES}: vanilla's sky fog colour, the airlight before distant matter ({@code NukePall}). */
     public static float[] fogColor() {
-        return FOG.color;
+        return S.FOG.color;
     }
 
     /**
      * World fog as set by the frame (water, lava, Nether, blindness, nuke ash); vanilla clears it by the frame's end.
      */
     private static void captureFog() {
-        FOG.start = RenderSystem.getShaderFogStart();
-        FOG.end = RenderSystem.getShaderFogEnd();
-        FOG.shape = RenderSystem.getShaderFogShape();
-        System.arraycopy(RenderSystem.getShaderFogColor(), 0, FOG.color, 0, 4);
+        S.FOG.start = RenderSystem.getShaderFogStart();
+        S.FOG.end = RenderSystem.getShaderFogEnd();
+        S.FOG.shape = RenderSystem.getShaderFogShape();
+        System.arraycopy(RenderSystem.getShaderFogColor(), 0, S.FOG.color, 0, 4);
     }
 
     private static void draw(RenderLevelStageEvent e) {
@@ -273,7 +284,7 @@ public final class FxLayer {
         heat.eye(FarRenderer.flamesAtEye() + ua.zentix.incoming.client.nuclear.FireStorms.eye(sky.camera(), air));
         FarView view = sky.exposed(Sight.exposure(sky.ambient(), heat.atEye()));
         heat.exposure = view.exposure();
-        int warmup = rehearsed < PASSES ? rehearsed : FxViews.secondary() ? PASSES : replaced();
+        int warmup = S.rehearsed < PASSES ? S.rehearsed : FxViews.secondary() ? PASSES : replaced();
         OwnShader.watch(warmup < PASSES ? DREW.get(warmup) : null);
         // far-model atlas with all meshes in video memory, before the frame is collected (warm-up restarts the atlas)
         if (warmup == QUADS_PASS) FarRenderer.warmup();
@@ -288,7 +299,7 @@ public final class FxLayer {
         LIGHTS.begin();
         PROBES.begin();
         QUADS.nearestTexels(true);
-        FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
+        FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, S.FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
         FarRenderer.collect(view, QUADS, LIGHTS, PROBES);
         // flames of fires and burning debris light the smoke and particles around
@@ -320,7 +331,7 @@ public final class FxLayer {
         if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
         if (warmup == PASSES) OwnShader.watch(null);
         if (!FxViews.secondary()) MatterPass.drawn();
-        lastQuads = QUADS.size();
+        S.lastQuads = QUADS.size();
         boolean aimed = !FxViews.secondary() && SightPass.wanted();
         if (QUADS.size() == 0 && !aimed && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
@@ -338,11 +349,11 @@ public final class FxLayer {
         int models = FarRenderer.renderModels();
         LayerTimes.mark(LayerTimes.Pass.MODELS);
         var frame = mc.getMainRenderTarget();
-        SceneDepth.clouds(VIEW, (float) (level.effects().getCloudHeight() - view.camera().y), FOG.start, FOG.end, FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER);
+        SceneDepth.clouds(VIEW, (float) (level.effects().getCloudHeight() - view.camera().y), S.FOG.start, S.FOG.end, S.FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER);
         int scene = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(frame.getDepthTextureId()), FxViews.width(frame.width), FxViews.height(frame.height), !FxViews.secondary());
         // the pack's picture before anything of ours lies on it: the colour of its far air is what far smoke fades to
         FrameChain.mark("models, depth");
-        if (!FxViews.secondary()) PackAir.look(level, scene, VIEW_PROJECTION, frame.width, frame.height, view.partial(), FOG.thick(view.world())[1] > 0);
+        if (!FxViews.secondary()) PackAir.look(level, scene, VIEW_PROJECTION, frame.width, frame.height, view.partial(), S.FOG.thick(view.world())[1] > 0);
         FrameChain.mark("pack's air");
         LayerTimes.mark(LayerTimes.Pass.DEPTH);
         // from here the layer is hidden by the opaque world, not by see-through blocks in front of it
@@ -350,18 +361,18 @@ public final class FxLayer {
         LightTexture light = mc.gameRenderer.lightTexture();
         FarDraw.begin(e, view.camera());
         // a drain frame costs one more pass of quads and stalls: it does not run during the layer
-        int timed = drained ? -1 : GPU.begin();
+        int timed = drained ? -1 : S.GPU.begin();
         try {
             // water decal — under the pall and the quads: dust, spray and smoke over water lie on it (on the water's own top,
             // the nearest surface: fx_water reads the distance texture's g)
-            if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
+            if (WaterDecal.active()) WaterDecal.draw(e, view, scene, S.FOG);
             LayerTimes.mark(LayerTimes.Pass.WATER);
             // the sight's zone lies on the land too
             if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
             if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.SIGHT);
             // fireballs and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
-            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
+            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), S.FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;
             if (!FxViews.secondary()) NukePass.seen(among);
@@ -369,13 +380,13 @@ public final class FxLayer {
             // light on the world and shimmer — before the quads: the layer's smoke and fire lie over
             // it
             if (hot && scene >= 0) {
-                int timedHeat = HEAT.begin();
-                HeatPass.draw(heat, scene, VIEW, e.getProjectionMatrix(), FOG.haze(view.range(), HAZE), view.pixel());
-                HEAT.end(timedHeat);
+                int timedHeat = S.HEAT.begin();
+                HeatPass.draw(heat, scene, VIEW, e.getProjectionMatrix(), S.FOG.haze(view.range(), HAZE), view.pixel());
+                S.HEAT.end(timedHeat);
             }
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
-            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), S.FOG.color, S.FOG.thick(view.world()));
             FrameChain.mark("smoke");
             // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
             if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
@@ -402,7 +413,7 @@ public final class FxLayer {
                 s.safeGetUniform("NukeOn").set(among ? 1f : 0f);
                 SceneDepth.bindSee(s);
                 MatterPass.bindFront(s);
-                s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
+                s.safeGetUniform("FxFogColor").set(S.FOG.color[0], S.FOG.color[1], S.FOG.color[2], S.FOG.color[3]);
                 s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);
                 s.safeGetUniform("FxProbes").set(seen >= 0 ? 1f : 0f);
                 s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
@@ -420,7 +431,7 @@ public final class FxLayer {
                 s.safeGetUniform("PallFireAt0").set(front.fire0.at.x, front.fire0.at.y, front.fire0.at.z);
                 s.safeGetUniform("PallFireAt1").set(front.fire1.at.x, front.fire1.at.y, front.fire1.at.z);
             });
-            if (QUADS.tubes() > 0) TubePass.light(all, level, view, FOG);
+            if (QUADS.tubes() > 0) TubePass.light(all, level, view, S.FOG);
             RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
@@ -438,7 +449,7 @@ public final class FxLayer {
             // (FxBloom)
             FxBloom.draw(QUADS, programs, VIEW_PROJECTION);
             LayerTimes.mark(LayerTimes.Pass.BLOOM);
-            GPU.end(timed);
+            S.GPU.end(timed);
             LayerTimes.end();
         } finally {
             light.turnOffLightLayer();
@@ -448,30 +459,30 @@ public final class FxLayer {
         long spent = System.nanoTime() - start;
         OwnShader.watch(null);
         if (warmup < PASSES) {
-            if (rehearsed == PASSES) {
+            if (S.rehearsed == PASSES) {
                 Incoming.LOG.info("Effects layer: warm-up {} of {} again, a program was replaced, {} ms", warmup + 1, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
                 // one that did not draw this time either will not the next time
                 DREW.get(warmup).replaceAll((its, drawn) -> its.getId());
                 return;
             }
-            rehearsed = warmup + 1;
-            Incoming.LOG.info("Effects layer: warm-up {} of {}, {} ms", rehearsed, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
+            S.rehearsed = warmup + 1;
+            Incoming.LOG.info("Effects layer: warm-up {} of {}, {} ms", S.rehearsed, PASSES, String.format(Locale.ROOT, "%.1f", spent / 1e6));
             return;
         }
         ua.zentix.incoming.client.fx.StrikeRehearsal.frame(level, view);
-        frameNanos += spent;
-        frameMax = Math.max(frameMax, spent);
-        frames++;
+        S.frameNanos += spent;
+        S.frameMax = Math.max(S.frameMax, spent);
+        S.frames++;
         if (pauses() != pauses) {
-            collected++;
-        } else if (spent > cleanMax) {
-            cleanMax = spent;
-            cleanCpu = cpuNanos() - cpu;
+            S.collected++;
+        } else if (spent > S.cleanMax) {
+            S.cleanMax = spent;
+            S.cleanCpu = cpuNanos() - cpu;
         }
     }
 
     /** The passes once more: a setting has brought one that was not there ({@code Effects} OFF has no glow). */
-    public static void rehearseAnew() { rehearsed = 0; OwnShader.warmed = false; }
+    public static void rehearseAnew() { S.rehearsed = 0; OwnShader.warmed = false; }
 
     /** The next pass with a program that has not drawn since it was replaced, once they stay as they are; {@link #PASSES}: none. */
     private static int replaced() {
@@ -532,9 +543,9 @@ public final class FxLayer {
      */
     public static String describeTiming() {
         return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f; without GC %.3f, CPU %.3f; frames with GC %d), "
-                + "GPU %.3f ms (longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", lastQuads, lastMean, lastMax,
-                lastClean, Math.max(0, lastCleanCpu), lastCollected, GPU.lastMean, GPU.lastMax, GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
-                HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe() + "; " + RingPass.describe());
+                + "GPU %.3f ms (longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", S.lastQuads, S.lastMean, S.lastMax,
+                S.lastClean, Math.max(0, S.lastCleanCpu), S.lastCollected, S.GPU.lastMean, S.GPU.lastMax, S.GPU.lastFrames, S.HEAT.lastMean, S.HEAT.lastMax,
+                S.HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe() + "; " + RingPass.describe());
     }
 
     /** F3 version line, read once when F3 first opens (class init runs without a mod list in unit tests). */
@@ -549,9 +560,9 @@ public final class FxLayer {
 
     /** Leaving the world or changing dimension. */
     public static void reset() {
-        frameNanos = frameMax = cleanMax = cleanCpu = 0;
-        frames = ticks = collected = lastCollected = lastQuads = 0;
-        lastMean = lastMax = lastClean = lastCleanCpu = 0;
+        S.frameNanos = S.frameMax = S.cleanMax = S.cleanCpu = 0;
+        S.frames = S.ticks = S.collected = S.lastCollected = S.lastQuads = 0;
+        S.lastMean = S.lastMax = S.lastClean = S.lastCleanCpu = 0;
         LayerTimes.reset();
         WaterDecal.forget();
         NukePass.forget();
@@ -571,80 +582,14 @@ public final class FxLayer {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private FxFrame.Fog FOG = new FxFrame.Fog();
-        private int rehearsed;
-        private long frameNanos;
-        private long frameMax;
-        private long cleanMax;
-        private long cleanCpu;
-        private int frames;
-        private int ticks;
-        private int collected;
-        private int lastQuads;
-        private double lastMean;
-        private double lastMax;
-        private double lastClean;
-        private double lastCleanCpu;
-        private int lastCollected;
-        private GpuTimer GPU = new GpuTimer();
-        private GpuTimer HEAT = new GpuTimer();
+        private State own = new State();
 
-        void close() {
-            GPU.close(); HEAT.close();
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            FxFrame.Fog oldFOG = FxLayer.FOG;
-            FxLayer.FOG = FOG;
-            FOG = oldFOG;
-            int oldrehearsed = FxLayer.rehearsed;
-            FxLayer.rehearsed = rehearsed;
-            rehearsed = oldrehearsed;
-            long oldframeNanos = FxLayer.frameNanos;
-            FxLayer.frameNanos = frameNanos;
-            frameNanos = oldframeNanos;
-            long oldframeMax = FxLayer.frameMax;
-            FxLayer.frameMax = frameMax;
-            frameMax = oldframeMax;
-            long oldcleanMax = FxLayer.cleanMax;
-            FxLayer.cleanMax = cleanMax;
-            cleanMax = oldcleanMax;
-            long oldcleanCpu = FxLayer.cleanCpu;
-            FxLayer.cleanCpu = cleanCpu;
-            cleanCpu = oldcleanCpu;
-            int oldframes = FxLayer.frames;
-            FxLayer.frames = frames;
-            frames = oldframes;
-            int oldticks = FxLayer.ticks;
-            FxLayer.ticks = ticks;
-            ticks = oldticks;
-            int oldcollected = FxLayer.collected;
-            FxLayer.collected = collected;
-            collected = oldcollected;
-            int oldlastQuads = FxLayer.lastQuads;
-            FxLayer.lastQuads = lastQuads;
-            lastQuads = oldlastQuads;
-            double oldlastMean = FxLayer.lastMean;
-            FxLayer.lastMean = lastMean;
-            lastMean = oldlastMean;
-            double oldlastMax = FxLayer.lastMax;
-            FxLayer.lastMax = lastMax;
-            lastMax = oldlastMax;
-            double oldlastClean = FxLayer.lastClean;
-            FxLayer.lastClean = lastClean;
-            lastClean = oldlastClean;
-            double oldlastCleanCpu = FxLayer.lastCleanCpu;
-            FxLayer.lastCleanCpu = lastCleanCpu;
-            lastCleanCpu = oldlastCleanCpu;
-            int oldlastCollected = FxLayer.lastCollected;
-            FxLayer.lastCollected = lastCollected;
-            lastCollected = oldlastCollected;
-            GpuTimer oldGPU = FxLayer.GPU;
-            FxLayer.GPU = GPU;
-            GPU = oldGPU;
-            GpuTimer oldHEAT = FxLayer.HEAT;
-            FxLayer.HEAT = HEAT;
-            HEAT = oldHEAT;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }

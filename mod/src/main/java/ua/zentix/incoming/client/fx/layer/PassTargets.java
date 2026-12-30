@@ -7,8 +7,8 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 /** Pictures a pass of the layer draws into and reads: one way to make them, for all passes. */
-final class Targets {
-    private Targets() {}
+final class PassTargets {
+    private PassTargets() {}
 
     /** Texture {@code id} (below zero: a new one) as an empty w×h picture of format {@code internal}, read by {@code filter} up to its edge; its name. It stays bound. */
     static int texture(int id, int internal, int w, int h, int filter) {

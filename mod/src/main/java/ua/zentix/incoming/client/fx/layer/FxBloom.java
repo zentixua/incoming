@@ -343,7 +343,7 @@ public final class FxBloom {
     /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
     private static final class State {
         /**
-         * Targets of the glow pass: emission (level {@link #glowLevel} of the pyramid) and the share of the glowing object
+         * PassTargets of the glow pass: emission (level {@link #glowLevel} of the pyramid) and the share of the glowing object
          * of the same size; the gathered levels — their own texture of the size of the first level.
          */
         int fbo = -1, cover = -1, gathered = -1, gatheredFbo = -1, frameW, frameH, frameG = -1;
@@ -549,14 +549,14 @@ public final class FxBloom {
             S.LEVEL_H[k] = size(h, k);
             S.LEVEL[k] = light(S.LEVEL[k], k, GL30.GL_R11F_G11F_B10F);
             if (S.LEVEL_FBO[k] < 0) S.LEVEL_FBO[k] = GlStateManager.glGenFramebuffers();
-            ok &= Targets.attach(S.LEVEL_FBO[k], S.LEVEL[k]);
+            ok &= PassTargets.attach(S.LEVEL_FBO[k], S.LEVEL[k]);
         }
         S.gathered = light(S.gathered, first(h), GL30.GL_R11F_G11F_B10F);
         if (S.gatheredFbo < 0) S.gatheredFbo = GlStateManager.glGenFramebuffers();
-        ok &= Targets.attach(S.gatheredFbo, S.gathered);
+        ok &= PassTargets.attach(S.gatheredFbo, S.gathered);
         S.cover = light(S.cover, g, GL30.GL_R8);
         if (S.fbo < 0) S.fbo = GlStateManager.glGenFramebuffers();
-        ok &= Targets.attach(S.fbo, S.LEVEL[g], S.cover);
+        ok &= PassTargets.attach(S.fbo, S.LEVEL[g], S.cover);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
         S.frameW = w;
         S.frameH = h;
@@ -569,7 +569,7 @@ public final class FxBloom {
     }
 
     /** A picture of the size of level k. */
-    private static int light(int id, int k, int format) { return Targets.texture(id, format, S.LEVEL_W[k], S.LEVEL_H[k], GL11.GL_LINEAR); }
+    private static int light(int id, int k, int format) { return PassTargets.texture(id, format, S.LEVEL_W[k], S.LEVEL_H[k], GL11.GL_LINEAR); }
 
     /** Once a second (layer tick). */
     static void second() {

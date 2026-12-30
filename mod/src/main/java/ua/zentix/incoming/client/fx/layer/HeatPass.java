@@ -767,8 +767,8 @@ public final class HeatPass {
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         if (w != S.shadowW || h != S.shadowH || S.shadowTex < 0) {
             if (S.shadowFbo < 0) S.shadowFbo = GlStateManager.glGenFramebuffers();
-            S.shadowTex = Targets.texture(S.shadowTex, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
-            boolean ok = Targets.attach(S.shadowFbo, S.shadowTex);
+            S.shadowTex = PassTargets.texture(S.shadowTex, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
+            boolean ok = PassTargets.attach(S.shadowFbo, S.shadowTex);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             if (!ok) {
                 Incoming.LOG.error("Heat pass: shadow target {}×{} not created, fire light without shadows", w, h);
@@ -814,7 +814,7 @@ public final class HeatPass {
         int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3];
         if (w <= 0 || h <= 0) return false;
         if (S.copy < 0 || w != S.copyW || h != S.copyH) {
-            S.copy = Targets.texture(S.copy, GL11.GL_RGBA8, w, h, GL11.GL_LINEAR);
+            S.copy = PassTargets.texture(S.copy, GL11.GL_RGBA8, w, h, GL11.GL_LINEAR);
             S.copyW = w;
             S.copyH = h;
         }
