@@ -19,8 +19,6 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
 // presentation: a place has the more dust the higher it stands, SPREAD (near by) or SPREADFAR (in heaps) of its height in crests, but no less than THIN and no more than THICK of what the ground gives, or a high ridge was a veil and a low place black. Over all places it is some .9 of that near by and once in heaps (est.)
 const float THIN = .88, THICK = 1.3, SPREAD = .8, SPREADFAR = .5;
-// The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
-float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 s = vec4(0), s2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;

@@ -783,7 +783,7 @@ public final class MatterPicture {
             q.use(); half(q, s); pages(q); q.f3("EYE", v.eyeX, v.eyeY, v.eyeZ); GL20C.glUniformMatrix4fv(q.at("RAYS"), false, v.rays);
             if (v.before != null) GL20C.glUniformMatrix4fv(q.at("PREV"), false, v.before);
             q.f4("PIX", w, h, f ? v.pixel * 2 : pixel(v, s), v.frame); int n = v.frame / sparse % 16 + 1;
-            boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, 0);
+            boolean still = f || keep <= 1; q.f4("JIT", still ? 0 : halton(n, 2), still ? 0 : halton(n, 3), v.seconds, (float) (shown % 60));
             between(q, from, share); q.i("LIGHTS", this.lights[0] + this.lights[1]); q.f("FIRE", fire(fires, v.eyeX, v.eyeY, v.eyeZ)); GL20C.glUniform3fv(q.at("BOX0"), box0); GL20C.glUniform3fv(q.at("BOX1"), box1); GL20C.glUniform3fv(q.at("SUN"), sun); GL20C.glUniform3fv(q.at("SUNC"), v.sunLight); GL20C.glUniform3fv(q.at("SKYC"), v.skyLight);
             GL20C.glUniform4fv(q.at("AIR"), v.air); GL20C.glUniform4fv(q.at("NEARC"), near(v)); q.f3("NODES", 1.8f / (e.ax * MatterEngine.PAD), 1.8f / (e.ay * MatterEngine.PAD), .9f / (e.az * MatterEngine.PAD)); GL20C.glUniform3fv(q.at("AIRS"), round(v.round)); q.f4("AIRC", v.airLight[0], v.airLight[1], v.airLight[2], v.outside); q.f3("FOG", v.fog[0], v.fog[1], v.fog[2]);
             tex(0, distance); MatterGl.read(1, e.a); MatterGl.read(2, looks); MatterGl.read(3, lit); MatterGl.read(5, places[0]); MatterGl.read(6, places[1]); MatterGl.read(7, noise); MatterGl.read(8, glow); MatterGl.read(9, flow); MatterGl.read(10, places[2]); MatterGl.read(11, places[3]);

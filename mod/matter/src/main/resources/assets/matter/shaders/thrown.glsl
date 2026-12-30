@@ -32,5 +32,7 @@ float clubs(int seed, vec2 p, float turn) {
 }
 float land(vec2 q, float top, float since) {
     vec2 m = q + .3 * top * (vec2(unoise(114, vec3(q / (.7 * top), 0)), unoise(115, vec3(q / (.7 * top), 0))) - .5); float turn = RESTLESS.x * RESTLESS.z * log(1. + max(since, 0.) / RESTLESS.z);
-    return LANDS * (.78 * clubs(110, m / (1.55 * top), turn) + .34 * clubs(112, m / (.62 * top), 1.7 * turn)) * mix(.55, 1.45, smoothstep(.25, .8, unoise(96, vec3(q / (3.6 * top), 0))));
+    return LANDS * (.78 * clubs(110, m / (1.55 * top), turn) + .34 * clubs(112, m / (.62 * top), 1.7 * turn)) * mix(.45, 1.75, smoothstep(.25, .8, unoise(96, vec3(q / (3.6 * top), 0))));
 }
+// The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
+float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }

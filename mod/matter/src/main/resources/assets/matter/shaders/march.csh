@@ -19,7 +19,7 @@ layout(binding = 8) uniform sampler3D GLOW;
 layout(binding = 9) uniform sampler3D FLOW;
 uniform vec3 EYE, SUN, SUNC, SKYC; uniform mat4 RAYS, PREV;  // -1..1 square to direction; place from the eye to last frame's
 uniform vec4 PIX;                                               // size, angle of a pixel, frame number
-uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame
+uniform vec4 JIT;                                               // place of the ray in its pixel, seconds since the last frame; the time shown, s, begun anew each minute
 #include rays
 uniform ivec4 AREA;                                          // pixels this dispatch covers: first, and one past the last; beyond them there is no matter
 // The time shown lies between two solutions, the first and the second of what follows: seconds since each was solved (the second: below 0 until its time); how far the detail's turn
@@ -214,8 +214,9 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #endif
 #ifdef VAST
 // presentation: SKINNED: a front's dust is at least so dense under its skin, 1/m; ROUGH: how far its lumps lift and sink that, m, by the place in the world (the land stands, and what the gas carries is pressed together behind a front: lumps read there were combs), OWN by the lumps it carries; LITBY: how much of the sun's light and of the sky's and the ground's it gives back, or a mass lit from behind stood as pale as the sky over it
-const float SKINNED = .2, ROUGH = 20., OWN = .6; const vec2 LITBY = vec2(.5, .12);
-float wisps(vec3 p) { const vec4 BY = vec4(.5, .3, .15, .05); return dot(BY, textureLod(NOISE, p / 48. + .31, 0.) - .64) + .45 * dot(BY, textureLod(NOISE, p / 13. + .77, 0.) - .64); }
+const float SKINNED = .2, ROUGH = 34., OWN = .6; const vec2 LITBY = vec2(.5, .12);
+// They turn into others as they go: the wide ones move up through the skin and the narrow ones down, at whole pieces of the noise a minute
+float wisps(vec3 p) { const vec4 BY = vec4(.5, .3, .15, .05); return dot(BY, textureLod(NOISE, p / 48. + vec3(.31, .31 - JIT.w / 6., .31), 0.) - .64) + .45 * dot(BY, textureLod(NOISE, p / 13. + vec3(.77, .77 + .5 * JIT.w, .77), 0.) - .64); }
 #endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
@@ -428,7 +429,7 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
 #ifdef VAST
-                if (w_ > 0. && T * e0 * st > .01) more = mix(more, clamp(rho_ * 8. * (smoothstep(-1., 4., high_ - SUN.y * 4. + ROUGH * wisps(EYE + d * s + SUN * 4.) + OWN * clamp(nz, -1.5, 1.2)) - .5), -2., 3.), w_);
+                if (w_ > 0. && T * e0 * st > .01) more = mix(more, clamp(rho_ * 14. * (smoothstep(-1., 4., high_ - SUN.y * 4. + ROUGH * wisps(EYE + d * s + SUN * 4.) + OWN * clamp(nz, -1.5, 1.2)) - .5), -2., 3.), w_);
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
 #ifdef VAST

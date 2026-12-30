@@ -34,8 +34,8 @@ float stood(vec3 x, vec3 h) {
     for (int k = 0; k < WAVES; k++) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r); float since = WAGE[k].y - course(k, r).x; if (th.y <= 0. || since < 0. || since > HOLDS.y || r < 10. * th.z) continue;
-        int n; float y = over(x.y, ground(k, q, n).x); if (y > 6. * th.z) continue;
-        float in_ = y > 2.6 * th.z + RAMP + h.y ? 0. : clamp((land(q, th.z, since) * th.z - y) / (h.y + RAMP) + .5, 0., 1.); all = min(all, mix(in_, 1., smoothstep(HOLDS.x, HOLDS.y, since)));
+        int n; float y = over(x.y, ground(k, q, n).x), broad = wide(th, h.x); if (y > 6. * th.z) continue;      // in wide cells its clubs are lost: there it lies in the heaps it was born in
+        float in_ = y > 3. * th.z + RAMP + h.y && broad <= 0. ? 0. : clamp((mix(land(q, th.z, since), far(q, th.z), broad) * th.z - y) / (h.y + RAMP) + .5, 0., 1.); all = min(all, mix(in_, 1., smoothstep(HOLDS.x, HOLDS.y, since)));
     }
     return all;
 }
