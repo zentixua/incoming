@@ -232,6 +232,13 @@ public final class Collapse {
             if (frame != null) carry(x, y, z, -stuff[old].hold().weight());
             return old;
         }
+        int b = number(x, y, z, s);
+        left(b, x, y, z);
+        return b;
+    }
+
+    /** One more block of this fall; its number. */
+    private int number(int x, int y, int z, Stuff s) {
         if (count == stuff.length) {
             int n = count * 2;
             stuff = Arrays.copyOf(stuff, n);
@@ -246,7 +253,6 @@ public final class Collapse {
         fromX[count] = liesX[count] = x;
         fromY[count] = liesY[count] = y;
         fromZ[count] = liesZ[count] = z;
-        left(count, x, y, z);
         return count++;
     }
 
@@ -466,6 +472,48 @@ public final class Collapse {
         }
         drop(more);
         due = true;
+    }
+
+    /** Every piece as it is now. */
+    public Flying flying() {
+        return new Flying(pieces, x0, y0, z0);
+    }
+
+    /**
+     * A block that was in the air when the server of its fall went down, of the body that flies so, by the cell it left then: the world has given it up already. Its number; it
+     * counts as come from where it is now. {@link #fly} sets the body on its way.
+     */
+    public int enlist(Flying.Way way, int x, int y, int z, Stuff s) {
+        Vector3f c = way.centre(x, y, z, x0, y0, z0);
+        return number(floor(c.x) + x0, floor(c.y) + y0, floor(c.z) + z0, s);
+    }
+
+    /** Such a body flies on: its blocks by number, and the cells they left; {@code whole}: it was one, else it goes in parts as what loses its hold does. */
+    public void fly(Flying.Way way, int[] block, int[] x, int[] y, int[] z, boolean whole) {
+        int n = 0;
+        int[] all = new int[block.length], lx = x.clone(), ly = y.clone(), lz = z.clone();
+        for (int i = 0; i < block.length; i++) {
+            lx[i] -= way.x();
+            ly[i] -= way.y();
+            lz[i] -= way.z();
+            Stuff s = stuff[block[i]];
+            if (s.solid() && s.form() != Stuff.Form.PANE) {
+                all[n++] = i;
+                continue;
+            }
+            Vector3f c = way.centre(x[i], y[i], z[i], x0, y0, z0);
+            crumbs.add(new Crumb(block[i], c.x, c.y, c.z, 0, 0, 0));
+        }
+        if (n == 0) return;
+        Groups parts = new Groups(lx, ly, lz, all, n);
+        if (!whole && n > 2500) parts.shatter(n / 1200, rnd);
+        parts.connect();
+        Vector3f place = way.centre(way.x(), way.y(), way.z(), x0, y0, z0);
+        for (int g = 0; g < parts.count; g++) {
+            int[] pick = parts.of(g);
+            Vector3f arm = way.turn().transform(middle(block, lx, ly, lz, pick, pick.length));
+            piece(0, block, lx, ly, lz, pick, pick.length, place, 0, 0, 0, way.turn(), new Vector3f(way.spin()).cross(arm).add(way.speed()), way.spin());
+        }
     }
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
@@ -729,18 +777,23 @@ public final class Collapse {
 
     /** A part of a piece goes on with the piece's own movement at that place. */
     private void part(Piece of, int[] pick, int n, float slow, float jitter) {
-        double w = 0, mx = 0, my = 0, mz = 0;
-        for (int i = 0; i < n; i++) {
-            double m = Math.max(.05, stuff[of.block[pick[i]]].hold().weight());
-            w += m;
-            mx += m * of.lx[pick[i]];
-            my += m * of.ly[pick[i]];
-            mz += m * of.lz[pick[i]];
-        }
-        Vector3f arm = of.turn.transform(new Vector3f((float) (mx / w) - of.cx, (float) (my / w) - of.cy, (float) (mz / w) - of.cz));
+        Vector3f arm = of.turn.transform(middle(of.block, of.lx, of.ly, of.lz, pick, n).sub(of.cx, of.cy, of.cz));
         Vector3f speed = new Vector3f(of.spin).cross(arm).add(of.speed).mul(slow).add(shake(jitter), 0, shake(jitter));
         Vector3f spin = new Vector3f(of.spin).add(shake(jitter), shake(jitter) * .7f, shake(jitter));
         piece(of.id, of.block, of.lx, of.ly, of.lz, pick, n, of.at, of.cx, of.cy, of.cz, of.turn, speed, spin);
+    }
+
+    /** Centre of mass of the picked blocks in their lattice. */
+    private Vector3f middle(int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n) {
+        double w = 0, mx = 0, my = 0, mz = 0;
+        for (int i = 0; i < n; i++) {
+            double m = Math.max(.05, stuff[block[pick[i]]].hold().weight());
+            w += m;
+            mx += m * lx[pick[i]];
+            my += m * ly[pick[i]];
+            mz += m * lz[pick[i]];
+        }
+        return new Vector3f((float) (mx / w), (float) (my / w), (float) (mz / w));
     }
 
     private float shake(float j) {
