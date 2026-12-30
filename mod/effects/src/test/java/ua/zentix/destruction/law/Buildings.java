@@ -56,6 +56,25 @@ public final class Buildings {
         return t;
     }
 
+    /**
+     * A tower as builders of the game make one, 27 x 37: floors one block thick on a core and four posts, panes all round, lines of blocks between them that end over a glazed
+     * ground floor: nothing but the storeys holds them. {@code of}: its floors and lines.
+     */
+    public static Town lobby(int storeys, Stuff of) {
+        Town t = new Town();
+        for (int s = 0; s < storeys; s++) {
+            int y = 4 * s;
+            t.box(0, y, 0, 26, y + 2, 36, Stuffs.GLASS).box(1, y, 1, 25, y + 2, 35, Stuff.AIR).box(0, y + 3, 0, 26, y + 3, 36, of);
+            if (s > 0) for (int k = 0; k <= 35; k += 5) {
+                t.box(0, y, k, 0, y + 2, k, of).box(26, y, k, 26, y + 2, k, of);
+                if (k <= 25) t.box(k, y, 0, k, y + 2, 0, of).box(k, y, 36, k, y + 2, 36, of);
+            }
+            t.box(10, y, 14, 16, y + 2, 22, Stuffs.CONCRETE).box(11, y, 15, 15, y + 2, 21, Stuff.AIR);
+            for (int x : new int[]{6, 20}) for (int z : new int[]{9, 27}) t.box(x, y, z, x, y + 2, z, Stuffs.CONCRETE);
+        }
+        return t;
+    }
+
     /** Stone bridge on five piers. */
     public static Town bridge() {
         Town t = new Town().box(0, 11, 0, 70, 11, 6, Stuffs.CONCRETE);

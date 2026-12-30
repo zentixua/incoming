@@ -23,15 +23,27 @@ import org.jetbrains.annotations.Nullable;
  * Not thread-safe; belongs to one event at a time.
  */
 public final class Frame {
-    /** Margin over the load carried before: standing, and hanging or sideways. */
+    /**
+     * Margin over the load carried before: standing or sideways, and hanging. Whatever the height: a floor that passes much load on has a share of it to spare as a
+     * light one has, or a hole of three blocks in a floor at the foot of a tower runs through the whole of it.
+     */
     static final double STANDING = 2.4, HANGING = 1.7;
+    /**
+     * A post or a wall hardly shortens under a load that bends the floors on it: stiffness up and down over that sideways. With both alike the lowest floor over a hole takes
+     * nearly all that stood there, breaks, and the next one after it; so the storeys over the hole share it. Not physical in number: real ones differ by hundreds.
+     * Whole buildings do share so: six storeys of concrete without two outer columns side by side sank by 6 mm (Sasani and Sagiroglu 2008, Hotel San Diego), twenty without
+     * an inner one by 10 mm (the same, Baptist Memorial Hospital), five of brick without a length of a bearing wall stood (Sinha and Hendry 1971).
+     */
+    private static final double UPRIGHT = 20;
     /** Blocks pressed together by what they carry hold each other sideways by friction, share of that load. */
     private static final double RUBS = .15;
     /**
      * An overloaded bond does not snap: it gives, bears what it can and leaves the rest to its neighbours, so the wall over a door-wide hole
-     * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing. {@link #EASE}: overload that is let be.
+     * stands. Stretched this many times past its limit it is lost: sideways, hanging, standing; the last two in the small way a post gives ({@link #UPRIGHT}). {@link #EASE}: overload that is let be.
      */
-    private static final double SHEARS = 5, TEARS = 3, CRUSHES = 3, EASE = 1.02;
+    private static final double SHEARS = 2.5, TEARS = 10, CRUSHES = 10, EASE = 1.02;
+    /** The same load worked out twice differs by less than this. */
+    private static final double HAIR = 1.05;
     /** What stands on a foot narrower than its height over this falls over. */
     private static final double SLENDER = 6.5;
     /** What stood askew or slender before the event topples only once it stands this many times worse. */
@@ -48,15 +60,19 @@ public final class Frame {
     private static final double FARTHER = .5;
     /** Two parts of one span meet where both have come this share of their reach. */
     private static final double MEETS = .75;
+    /** A block that glass was nearer to than what bears breaks off once its way is this much longer, reaches: a front of glass is gone then, not some windows. */
+    private static final double BARED = 1.5;
+    /** A span leaves no stub at its hold if this share of what reaches out from there, by weight times way, is lost: what stood on the other side of a post still stands. */
+    private static final double CLEAR = .75;
     /** Blocks above a cut that are too low to topple. */
     private static final int LOW = 5;
     /** How far a crown is followed from its wood, blocks: past its own rim, to see where the next tree begins. */
     private static final int CROWN = 6;
     /**
-     * Glass and doors bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its windows
-     * is the house it was. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}.
+     * Glass, doors, carpets ({@link #slight}) bear what nothing else does: a roof on glass walls stands on them, a floor between piers does not, so a house that loses its
+     * windows is the house it was, a tower on a glazed ground floor too. Stiffness of their bonds against their material's; as a hold for what reaches out they count for as far as a step can be, {@link #STEP}, and where there is no other or most of it goes ({@link #BARED}).
      */
-    private static final double IDLE = .01;
+    private static final double IDLE = .001;
     /** What hung in the air before is held once in so many blocks. */
     private static final int HELD = 16;
     /** Most blocks looked at; a building larger than this is held where the look stopped, if something holds it there. */
@@ -97,6 +113,8 @@ public final class Frame {
     private final double[] askew;
     /** How far the block stood from what holds it before the event, in shares of its reach. */
     private final double[] far;
+    /** The same with glass as a hold like others, {@link #STEP} away. */
+    private final double[] glazed;
     private final int m;
     private final int[] a, b, first, bonds, up;
     private final byte[] kind;
@@ -406,6 +424,7 @@ public final class Frame {
         rests = new double[n];
         askew = new double[n];
         far = new double[n];
+        glazed = new double[n];
         up = new int[n];
         grid = new int[w * h * d];
         Arrays.fill(grid, -1);
@@ -473,8 +492,8 @@ public final class Frame {
             bonds[fill[a[e]]++] = e;
             bonds[fill[b[e]]++] = e;
             Stuff.Hold i = stuff[a[e]].hold(), j = stuff[b[e]].hold();
-            stiff[e] = kind[e] == 2 ? 2 * i.stiffUp() * j.stiffUp() / (i.stiffUp() + j.stiffUp()) : 2 * i.stiffSide() * j.stiffSide() / (i.stiffSide() + j.stiffSide());
-            if (pane(a[e]) || pane(b[e])) stiff[e] *= IDLE;
+            stiff[e] = kind[e] == 2 ? (slight(a[e]) || slight(b[e]) ? 2 : 2 * UPRIGHT) * i.stiffUp() * j.stiffUp() / (i.stiffUp() + j.stiffUp()) : 2 * i.stiffSide() * j.stiffSide() / (i.stiffSide() + j.stiffSide());
+            if (slight(a[e]) || slight(b[e])) stiff[e] *= IDLE;
         }
         whole = stiff.clone();
         la = new int[m];
@@ -506,7 +525,7 @@ public final class Frame {
                 bears[e] = (Math.min(i.crush(), j.crush()) / 4 + STANDING * Math.max(0, f)) * k;
                 hangs[e] = (Math.min(i.pull(), j.pull()) + HANGING * Math.max(0, -f)) * k;
             } else if (stuff[a[e]].form() == Stuff.Form.CROWN || stuff[b[e]].form() == Stuff.Form.CROWN) bears[e] = Math.min(i.shear(), j.shear()) + 1.2 * Math.abs(f);
-            else bears[e] = (Math.min(i.shear(), j.shear()) + HANGING * .6 * Math.abs(f) + RUBS * Math.min(above(a[e]), above(b[e]))) * k;
+            else bears[e] = (Math.min(i.shear(), j.shear()) + STANDING * Math.abs(f) + RUBS * Math.min(above(a[e]), above(b[e]))) * k;
         }
         // uneven strength never makes a bond give under what it bore
         for (int e = 0; e < m; e++) {
@@ -528,9 +547,12 @@ public final class Frame {
         }
         for (int i = 0; i < n; i++) levels[y[i] - least][many[y[i] - least]++] = i;
         balance(true);
-        int[] way = new int[n];
-        way(way, new int[n]);
-        for (int i = 0; i < n; i++) far[i] = Math.max(far[i], way[i] / (double) WAY);
+        int[] way = new int[n], near = new int[n];
+        ways(way, near, new int[n]);
+        for (int i = 0; i < n; i++) {
+            far[i] = Math.max(far[i], way[i] / (double) WAY);
+            glazed[i] = Math.max(glazed[i], near[i] / (double) WAY);
+        }
     }
 
     private static final int OUTSIDE = -1;
@@ -599,7 +621,7 @@ public final class Frame {
             q[0] = i;
             t = flood(q, 1, seen);
             // it hung in the air before, however far that is
-            for (int k = 0; k < t; k++) far[q[k]] = Double.POSITIVE_INFINITY;
+            for (int k = 0; k < t; k++) far[q[k]] = glazed[q[k]] = Double.POSITIVE_INFINITY;
             int[] part = Arrays.copyOf(q, t);
             hung.add(part);
             if (island(cells, part)) continue;
@@ -685,6 +707,11 @@ public final class Frame {
 
     private boolean pane(int i) {
         return stuff[i].form() == Stuff.Form.PANE;
+    }
+
+    /** A pane, a door, a carpet, a torch; a fence is a post of its own. */
+    private boolean slight(int i) {
+        return pane(i) || stuff[i].form() == Stuff.Form.LOOSE && stuff[i].hold().weight() == 0;
     }
 
     /** Load on the block from the one over it. */
@@ -788,6 +815,7 @@ public final class Frame {
             push[i] = Math.max(old.push[j], old.felt[j]);
             askew[i] = old.askew[j];
             far[i] = old.far[j];
+            glazed[i] = old.glazed[j];
             touched[i] |= old.touched[j];
             if (by != null && old.by != null) by[i] = old.by[j];
             // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond
@@ -806,6 +834,27 @@ public final class Frame {
         }
         waited = old.waited;
         changed = cut = swayed = parted = true;
+    }
+
+    /**
+     * What the former look left at rest stands, whatever is found by working out its load again: bonds that gave are right at their limit, and a hair more would start a fall
+     * nothing has caused. Asked after {@link #inherit} and {@link #rest}, if the former look was {@link #quiet}, before anything new is taken. What hangs on nothing is held
+     * for this one sum, it is let go all the same. An overload past {@link #HAIR} is no matter of counting: something else took a support meanwhile, and that is judged.
+     */
+    public void stood() {
+        boolean[] held = fixed.clone(), seen = fixed.clone();
+        int[] q = new int[n];
+        int t = 0;
+        for (int i = 0; i < n; i++) if (fixed[i]) q[t++] = i;
+        flood(q, t, seen);
+        for (int i = 0; i < n; i++) fixed[i] |= !seen[i];
+        solve(LAST, 1e-7);
+        System.arraycopy(held, 0, fixed, 0, n);
+        for (int e = 0; e < m; e++) if (on[e]) {
+            double f = stiff[e] * (u[b[e]] - u[a[e]]), over = Math.abs(f);
+            double[] limit = kind[e] == 2 && f < 0 ? hangs : bears;
+            if (over > limit[e] && over <= limit[e] * HAIR) limit[e] = over;
+        }
     }
 
     /** Nothing will change until something new happens. */
@@ -967,7 +1016,7 @@ public final class Frame {
         for (int i = 0; i < n; i++) if (here[i]) {
             seat[i] = live;
             who[live] = i;
-            dg[live] = base[live] = fixed[i] ? 3 * stuff[i].hold().stiffUp() : 0;
+            dg[live] = base[live] = fixed[i] ? 3 * UPRIGHT * stuff[i].hold().stiffUp() : 0;
             v[live++] = u[i];
         } else u[i] = 0;
         for (int e = 0; e < m; e++) if (on[e]) {
@@ -986,7 +1035,7 @@ public final class Frame {
             if (piv[i] < 1e-9 * Math.max(1e-9, dg[i])) piv[i] = Math.max(1e-9, dg[i]);
         }
         if (coarse != null) {
-            for (int i = 0; i < n; i++) ground[i] = here[i] && fixed[i] ? 3 * stuff[i].hold().stiffUp() : 0;
+            for (int i = 0; i < n; i++) ground[i] = here[i] && fixed[i] ? 3 * UPRIGHT * stuff[i].hold().stiffUp() : 0;
             for (int e = 0; e < m; e++) tight[e] = on[e] ? stiff[e] : 0;
             coarse.load(tight, ground);
         }
@@ -1084,23 +1133,28 @@ public final class Frame {
     /** Parts of one whole reach, and the longest single step. */
     private static final int WAY = 256, STEP = 4 * WAY;
 
-    /**
-     * The shortest way of every block from what holds it, in {@link #WAY}s of a reach: up and down it is free, sideways a step is the longer the less of a beam
-     * is there. What is no part of a plate, a carpet, a fence, a crown, carries what stands on it and nothing else: it makes no beam deeper and bridges no gap.
-     * {@code from}: the block before it on that way, -1 for none.
-     */
-    private void way(int[] way, int[] from) {
+    /** Which part of its reach a step over each block takes. Glass and what is no glass are runs of their own: a wall is no deeper for the window over it. */
+    private double[] shares() {
         double[] share = new double[n];
         for (int i = 0; i < n; ) {
-            // a run of blocks joined one over another
             int j = i;
-            while (up[j] >= 0 && on[up[j]] && stuff[j].solid() && stuff[j + 1].solid()) j++;
+            while (up[j] >= 0 && on[up[j]] && stuff[j].solid() && stuff[j + 1].solid() && pane(j) == pane(j + 1)) j++;
             double root = REACH * Math.sqrt(j - i + 1);
             for (; i <= j; i++) {
                 Stuff.Hold h = stuff[i].hold();
                 share[i] = !stuff[i].solid() ? 0 : Math.sqrt((h.weight() + (stuff[i].form() == Stuff.Form.PLATE ? BORNE : 0)) / (h.pull() * left[i])) / root;
             }
         }
+        return share;
+    }
+
+    /**
+     * The shortest way of every block from what holds it, in {@link #WAY}s of a reach: up and down it is free, sideways a step is the longer the less of a beam
+     * is there. What is no part of a plate, a carpet, a fence, a crown, carries what stands on it and nothing else: it makes no beam deeper and bridges no gap.
+     * {@code from}: the block before it on that way, -1 for none; {@code glass}: what is {@link #slight} holds too, a {@link #STEP} away.
+     */
+    private void way(int[] way, int[] from, boolean glass) {
+        double[] share = shares();
         // buckets by the length of the way: steps are whole numbers and none is longer than STEP
         int[] bucket = new int[2 * STEP], next = new int[n], prev = new int[n];
         Arrays.fill(bucket, -1);
@@ -1128,7 +1182,8 @@ public final class Frame {
                     int j = a[e] == i ? b[e] : a[e];
                     boolean plates = stuff[i].solid() && stuff[j].solid();
                     if (!stuff[i].solid() && y[j] <= y[i]) continue;
-                    int one = pane(i) && !pane(j) ? STEP : kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
+                    if (!glass && slight(i) && !slight(j)) continue;
+                    int one = slight(i) && !slight(j) ? STEP : kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]));
                     waiting += nearer(i, j, at + one, way, from, bucket, next, prev);
                     if (kind[e] != 0 || !plates || pane(i) || pane(j)) continue;
                     // across a corner of the slab
@@ -1169,43 +1224,101 @@ public final class Frame {
         return added;
     }
 
+    /**
+     * How far every block is from what holds it, in {@link #WAY}s: over what bears, or over glass where that is all there is. {@code near}: with glass as a hold for all; {@code from}: the
+     * block before each on its way. Were glass one hold among others, a wide floor would count as held by its windows and fall with a few of them.
+     */
+    private void ways(int[] way, int[] near, int[] from) {
+        int[] over = new int[n];
+        way(way, from, false);
+        way(near, over, true);
+        for (int i = 0; i < n; i++) if (way[i] == Integer.MAX_VALUE) {
+            way[i] = near[i];
+            from[i] = over[i];
+        }
+    }
+
+    /** Glass was the nearer hold, and so much of it is gone. */
+    private boolean bared(int i, int[] near, double much) {
+        return near[i] != Integer.MAX_VALUE && near[i] > (glazed[i] + much) * WAY;
+    }
+
     /** Cuts off what reaches too far. True: something was cut. */
     private boolean sag() {
-        int[] way = new int[n], from = new int[n];
-        way(way, from);
-        // a span goes whole: all that is held where the block too far is, and what meets it there from the other side
-        int[] foot = new int[n];
-        Arrays.fill(foot, -1);
-        boolean[] off = new boolean[n];
+        int[] way = new int[n], near = new int[n], from = new int[n];
+        ways(way, near, from);
+        boolean[] lost = new boolean[n], starts = new boolean[n], goes = new boolean[n];
         boolean any = false;
-        for (int i = 0; i < n; i++) if (here[i] && way[i] > WAY && way[i] != Integer.MAX_VALUE && way[i] > far[i] * WAY * WORSE && farther(i, way, from)) {
-            any = true;
-            off[foot(i, way, from, foot)] = true;
+        for (int i = 0; i < n; i++) if (here[i] && way[i] > WAY && way[i] != Integer.MAX_VALUE && (way[i] > far[i] * WAY * WORSE && farther(i, way, from) || bared(i, near, BARED))) {
+            any = lost[i] = goes[i] = true;
+            // a pane whose neighbours broke comes out of its frame, a carpet off its floor: they take no wall with them
+            if (slight(i)) continue;
+            starts[i] = true;
+            // what meets it there from the other side
             for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) {
                 int j = a[bonds[k]] == i ? b[bonds[k]] : a[bonds[k]];
-                if (way[j] > MEETS * WAY && way[j] != Integer.MAX_VALUE) off[foot(j, way, from, foot)] = true;
+                if (way[j] > MEETS * WAY && way[j] != Integer.MAX_VALUE && !slight(j)) starts[j] = true;
             }
         }
         if (!any) return false;
-        boolean[] goes = new boolean[n];
-        for (int i = 0; i < n; i++) goes[i] = here[i] && way[i] > 0 && way[i] != Integer.MAX_VALUE && off[foot(i, way, from, foot)];
+        breaks(way, near, from, lost, starts, goes);
         for (int e = 0; e < m; e++) if (on[e] && goes[a[e]] != goes[b[e]]) cut(e, By.REACH);
         return changed = cut = true;
+    }
+
+    /**
+     * Where a span with a part too far out breaks: at the block nearest its hold over which most of what reaches out, by weight times way, has come to be further than it stood.
+     * So a floor that lost the wall under its other end breaks where it is held, and whole; a shelf that hung on a window falls alone, the floor it reached over lost nothing.
+     */
+    private void breaks(int[] way, int[] near, int[] from, boolean[] lost, boolean[] starts, boolean[] goes) {
+        int[] out = new int[n], order = new int[n];
+        for (int i = 0; i < n; i++) if (from[i] >= 0) out[from[i]]++;
+        int c = 0;
+        for (int i = 0; i < n; i++) if (out[i] == 0) order[c++] = i;
+        // weight and weight times way of all that is held over each block, and of what is further than it stood
+        double[] w = new double[n], arm = new double[n], fw = new double[n], farm = new double[n];
+        for (int q = 0; q < c; q++) {
+            int i = order[q], p = from[i];
+            if (here[i] && way[i] != Integer.MAX_VALUE) {
+                w[i] += weighs[i];
+                arm[i] += weighs[i] * way[i];
+                if (lost[i] || way[i] > (far[i] + FARTHER / 2) * WAY || bared(i, near, BARED / 2)) {
+                    fw[i] += weighs[i];
+                    farm[i] += weighs[i] * way[i];
+                }
+            }
+            if (p < 0) continue;
+            // a hold counts what reaches out from it there, not from the wall over it
+            if (way[i] > 0) {
+                w[p] += w[i];
+                arm[p] += arm[i];
+                fw[p] += fw[i];
+                farm[p] += farm[i];
+            }
+            if (--out[p] == 0) order[c++] = p;
+        }
+        boolean[] cut = new boolean[n];
+        for (int i = 0; i < n; i++) if (starts[i]) {
+            int at = lost[i] ? i : -1;
+            for (int k = from[i]; k >= 0 && farm[k] - way[k] * fw[k] > (way[k] == 0 ? CLEAR : .5) * (arm[k] - way[k] * w[k]); k = from[k]) {
+                at = k;
+                if (way[k] == 0) break;
+            }
+            if (at >= 0) cut[at] = true;
+        }
+        // with a block goes all that is held over it; a hold itself stays
+        for (int q = c - 1; q >= 0; q--) {
+            int i = order[q];
+            if (way[i] == 0) continue;
+            if (from[i] >= 0 && cut[from[i]]) cut[i] = true;
+            if (cut[i] && here[i]) goes[i] = true;
+        }
     }
 
     /** It, or a block its way goes through, is much further from what holds it than before. */
     private boolean farther(int i, int[] way, int[] from) {
         for (; way[i] > 0; i = from[i]) if (way[i] > (far[i] + FARTHER) * WAY) return true;
         return false;
-    }
-
-    /** The block that holds it: where its way begins. */
-    private static int foot(int i, int[] way, int[] from, int[] foot) {
-        int f = i;
-        while (foot[f] < 0 && way[f] > 0) f = from[f];
-        if (foot[f] >= 0) f = foot[f];
-        for (int j = i; j != f && foot[j] < 0; j = from[j]) foot[j] = f;
-        return foot[f] = f;
     }
 
     // ---- balance: what stands above a cut keeps its weight over its own foot and is not too slender, or no worse than it did; only parts the event touched ----
@@ -1268,8 +1381,8 @@ public final class Frame {
             for (var foot : feet.entrySet()) {
                 int g = foot.getKey();
                 if (anchored[g]) continue;
-                // glass is no foot beside a wall; it is cut with it all the same, or the part would hang on it and not topple
-                List<Integer> firm = foot.getValue().stream().filter(e -> !pane(a[e]) && !pane(b[e])).toList();
+                // glass or a carpet is no foot beside a wall; it is cut with it all the same, or the part would hang on it and not topple
+                List<Integer> firm = foot.getValue().stream().filter(e -> !slight(a[e]) && !slight(b[e])).toList();
                 List<Integer> stands = firm.isEmpty() ? foot.getValue() : firm;
                 double tall = top[g] - y[levels[l][0]] + 1, mx = cx[g] / wt[g], mz = cz[g] / wt[g], worst = 0, tx = 0, tz = 0, most = 0, stood = 0;
                 if (!before) for (int e : stands) stood = Math.max(stood, askew[y[a[e]] > y[b[e]] ? a[e] : b[e]]);
