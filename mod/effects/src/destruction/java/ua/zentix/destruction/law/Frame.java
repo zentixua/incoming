@@ -1971,45 +1971,53 @@ public final class Frame {
      * next: they stood by themselves, and whoever cuts the footbridge takes nothing from them.
      */
     private boolean[] spanned() {
-        int[] way = ways.way, root = new int[n], q = new int[n];
+        int[] way = ways.way, root = new int[n], q = new int[n], lead = new int[n];
         Arrays.fill(root, -1);
-        for (int i = 0; i < n; i++) root(i, root);
-        boolean[] between = leading(way, root, q), seen = new boolean[n], spanned = new boolean[n];
-        for (int s = 0; s < n; s++) if (between[s] && !seen[s] && way[s] >= WAY / 2) {
+        boolean[] seen = new boolean[n], leads = new boolean[n], spanned = new boolean[n];
+        // what is within its reach stands by one hold as well
+        for (int s = 0; s < n; s++) if (!seen[s] && way[s] > WAY && way[s] != Integer.MAX_VALUE) {
             seen[s] = true;
             q[0] = s;
-            int t = 1;
-            double all = 0, leads = 0;
-            LongOpenHashSet meets = new LongOpenHashSet(), holds = new LongOpenHashSet();
+            int t = 1, l = 0;
+            LongOpenHashSet meets = null, holds = null;
             for (int k = 0; k < t; k++) {
                 int i = q[k];
-                all += weighs[i];
-                if (between[i]) leads += weighs[i];
                 for (int c = first[i]; c < first[i + 1]; c++) {
                     int e = bonds[c], j = a[e] == i ? b[e] : a[e];
                     if (!on[e]) continue;
+                    root(i, root);
+                    root(j, root);
                     if (meets(e, way, root)) {
+                        if (meets == null) {
+                            meets = new LongOpenHashSet();
+                            holds = new LongOpenHashSet();
+                        }
                         meets.add(Ground.key(x[i], 0, z[i]));
                         holds.add(Ground.key(x[root[i]], 0, z[root[i]]));
+                        if (!leads[i]) {
+                            leads[i] = true;
+                            lead[l++] = i;
+                        }
                     } else if (!seen[j] && way[j] >= WAY / 2 && way[j] != Integer.MAX_VALUE) {
                         seen[j] = true;
                         q[t++] = j;
                     }
                 }
             }
-            if (leads * 2 >= all && holds.size() * FANS >= meets.size()) for (int k = 0; k < t; k++) spanned[q[k]] = true;
+            if (meets == null || holds.size() * FANS < meets.size()) continue;
+            leading(way, leads, lead, l);
+            double all = 0, over = 0;
+            for (int k = 0; k < t; k++) {
+                all += weighs[q[k]];
+                if (leads[q[k]]) over += weighs[q[k]];
+            }
+            if (over * 2 >= all) for (int k = 0; k < t; k++) spanned[q[k]] = true;
         }
         return spanned;
     }
 
     /** Over which blocks the ways go that lead from a hold to one on the other side: every shortest way, not the one of them that {@link Reach} happened to find first, or the two halves of a deck were not alike. */
-    private boolean[] leading(int[] way, int[] root, int[] q) {
-        boolean[] leads = new boolean[n];
-        int t = 0;
-        for (int e = 0; e < m; e++) if (on[e] && meets(e, way, root)) for (int i : new int[]{a[e], b[e]}) if (!leads[i]) {
-            leads[i] = true;
-            q[t++] = i;
-        }
+    private void leading(int[] way, boolean[] leads, int[] q, int t) {
         for (int k = 0; k < t; k++) {
             int i = q[k];
             for (int c = first[i]; c < first[i + 1]; c++) {
@@ -2033,7 +2041,6 @@ public final class Frame {
                 }
             }
         }
-        return leads;
     }
 
     /** Over the bond the way from one hold meets that from another on the other side. */
@@ -2041,7 +2048,8 @@ public final class Frame {
         int i = a[e], j = b[e];
         if (way[i] == 0 || way[j] == 0 || way[i] == Integer.MAX_VALUE || way[j] == Integer.MAX_VALUE || root[i] == root[j]) return false;
         double ix = x[root[i]] - x[i], iz = z[root[i]] - z[i], jx = x[root[j]] - x[j], jz = z[root[j]] - z[j];
-        return ix * jx + iz * jz < PARTS * Math.sqrt((ix * ix + iz * iz) * (jx * jx + jz * jz));
+        double both = ix * jx + iz * jz;
+        return both <= 0 ? both < 0 || (ix != 0 || iz != 0) && (jx != 0 || jz != 0) : both * both < PARTS * PARTS * (ix * ix + iz * iz) * (jx * jx + jz * jz);
     }
 
     /** All blocks, each before the one its way goes through. */
