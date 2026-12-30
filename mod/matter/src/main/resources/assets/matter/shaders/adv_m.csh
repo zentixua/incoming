@@ -62,14 +62,14 @@ vec4 half1(uvec4 v) { return vec4(unpackHalf2x16(v.z), unpackHalf2x16(v.w)); }
 struct Cell { vec4 r0, r1; float m; };      // matter by the cell's air
 float cross_ = 0., free_ = 1., air_ = 0.;      // of the cell read last: speed at its low face and the share of that no body takes, its air
 // A cell just read has its matter as the volumes hold it, not by its air.
-// A cell that a brick of this level holds, at texel t, with the velocity there: everything it needs lies in that brick and its apron. A block asleep is empty: only its air is asked.
-Cell ownAt(int b, ivec3 t, vec4 u0, bool side, bool full_) {
+// A cell that a brick of this level holds, at texel t, with the velocity there: everything it needs lies in that brick and its apron.
+Cell ownAt(int b, ivec3 t, vec4 u0, bool side) {
     float m = 1. + u0.w * DT;                               // with the gas born in the cell
     if (DONE.x == 1) m -= (texelFetch(U, t + ivec3(1, 0, 0), 0).x - u0.x) * k.x;
     if (DONE.y == 1) m -= (texelFetch(U, t + ivec3(0, 1, 0), 0).y - u0.y) * k.y;
     if (DONE.z == 1) m -= (texelFetch(U, t + ivec3(0, 0, 1), 0).z - u0.z) * k.z;
     vec4 a = texelFetch(A, t, 0), w = whole(b, t, a); cross_ = u0[AX]; free_ = airy(b, a, w)[AX]; air_ = a.w; m = max(m, .05);
-    Cell c = Cell(vec4(0), vec4(0), side || w[AX] <= 0. ? -m : m); if (full_) { c.r0 = texelFetch(S, t, 0); c.r1 = texelFetch(S2, t, 0); } return c;
+    Cell c = Cell(vec4(0), vec4(0), side || w[AX] <= 0. ? -m : m); c.r0 = texelFetch(S, t, 0); c.r1 = texelFetch(S2, t, 0); return c;
 }
 // A cell past the side where this level ends: the parent level's, found once for all it is asked; where that ends too each cell is looked for by itself.
 Cell overAt(ivec3 q) {
@@ -171,7 +171,7 @@ void outer(int id, int from, int to) {
     int own = row, n = id >> 4, many = to - from, i1 = (AX + 1) % 3, i2 = (AX + 2) % 3, sd = AX == 0 ? 1 : AX == 1 ? 3 : 9; ivec3 was = at0; row = id & 15;
     at0[i1] = (at0[i1] & 12) + (row & 3); at0[i2] = (at0[i2] & 12) + (row >> 2); n = n < many ? -1 - from - n : 16 + from + n - many;
     ivec3 h = cellOf(n); int nb = br[bi].nb[13 + (n < 0 ? -sd : sd)]; Cell x;
-    if (nb >= 0) { h[AX] &= 15; ivec3 t = br[nb].base.xyz + 1 + h; x = ownAt(nb, t, texelFetch(U, t, 0), false, bitOf(live[nb].awake, blockOf(h))); } else x = overAt(h);
+    if (nb >= 0) { h[AX] &= 15; ivec3 t = br[nb].base.xyz + 1 + h; x = ownAt(nb, t, texelFetch(U, t, 0), false); } else x = overAt(h);
     keep(n, x); if (AX == 1) falling(x); row = own; at0 = was;
 }
 void main() {
@@ -193,8 +193,8 @@ void main() {
 #ifdef SOLID
     ways = true;
 #endif
-    ivec3 c = cellOf(i); vec4 u0 = texelFetch(U, base + c, 0); float d = clamp(u0[AX] * k[AX], -6., 6.), rise = u0.y, air = 0.; vec2 fall = AX == 1 ? vec2(LAW.x, LAW.w) * k.y : vec2(0); bool awake = i < 16 && bitOf(on, blockOf(c));
-    if (i < 16) { Cell x = ownAt(bi, base + c, u0, i == 0 && n0 < 0 && apart(texelFetch(A, base + c - E, 0).w), awake); air = air_; keep(i, x); if (AX == 1) falling(x);
+    ivec3 c = cellOf(i); vec4 u0 = texelFetch(U, base + c, 0); float d = clamp(u0[AX] * k[AX], -6., 6.), rise = u0.y, air = 0.; vec2 fall = AX == 1 ? vec2(LAW.x, LAW.w) * k.y : vec2(0); 
+    if (i < 16) { Cell x = ownAt(bi, base + c, u0, i == 0 && n0 < 0 && apart(texelFetch(A, base + c - E, 0).w)); air = air_; keep(i, x); if (AX == 1) falling(x);
 #ifdef SLOW
         if (AX == 1 && (x.m < 0. || free_ < 1.)) atomicOr(lays, 1u);
 #endif
@@ -275,8 +275,7 @@ void main() {
     vec4 gone = vec4(0);
 #endif
     if (i < 16) {
-        if (!awake) { if (WIPE == 1) { imageStore(O, base + c, vec4(0)); imageStore(O2, base + c, vec4(0)); } }        // empty in the other copy as well
-        else if (air <= 0.) { imageStore(O, base + c, vec4(0)); imageStore(O2, base + c, vec4(0)); }
+        if (air <= 0. || !bitOf(on, blockOf(c))) { imageStore(O, base + c, vec4(0)); imageStore(O2, base + c, vec4(0)); }
         else {
             float m = M[(i + H) * 16 + row]; uvec4 own = R[(i + H) * 16 + row]; vec4 q1 = half0(own) + half0(F[id]) - half0(F[id + 1]), q2 = half1(own) + half1(F[id]) - half1(F[id + 1]);
             q1.xyz = max(q1.xyz, 0.); q2 = max(q2, 0.); if (m < 0.) lies = 1.;
