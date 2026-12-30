@@ -10,6 +10,10 @@ uniform vec2 CREST;                                                 // its crest
 #define HUMPS 1.
 #endif
 const float SOFTLY = 2.5, LEFT_ = .9, OVER_ = 1.4;                    // presentation: metres in which its top goes over to clear air, by a crest of 25 m; ages, s, from which on the cells' own dust is seen again and it alone. COMES_: s in which the face passes
+// How far the roll is the picture's at a place, by its age and its way from the eye. By the eye the grains and the cells tell the mass better: there the roll is but the face, and nearer yet nothing; laid over them it was a land of smooth dunes
+float drawnRoll(vec2 x, float s) {
+    float off = distance(x, EYE.xz), f = smoothstep(200., 330., off); return smoothstep(90., 180., off) * (1. - smoothstep(mix(.16, LEFT_, f), mix(.36, OVER_, f), s));
+}
 // Which lump of the noise is seen at a place. A lump is named by when it left the foot of the face, not by where: on the face it rides with the front and climbs, quick at the foot, slow at the crest; there it is let go, stays where it is in the world
 // and sinks a little. So one lump is seen all its way from the foot over the crest into the mass. Named by its place, it stood while the front ran through it, and the face boiled. presentation: a pattern's way, not the air's.
 // q: across, from the burst, m; y, high: over the ground, and of the roll there, m; s: since the front came, s; one: what a throw takes, a fiftieth of the crest, s
@@ -21,20 +25,20 @@ vec3 onPipe(vec2 q, float y, float high, float s, float one) {
 }
 // The height at which the cells are asked for the dust of a place: in the face, before the roll has lifted it there, that of the foot. by: a chance, 0..1, each sample its own, so that the one goes over into the other without a line
 float footed(vec3 x, float by) {
-    if (CREST.x <= 0. || x.y > CREST.y + 1.4 * CREST.x) return 1e9; float s = (ROLL.z - length(x.xz - ROLL.xy)) / ROLL.w; if (s < 0. || smoothstep(.12, .5, s) > by) return 1e9; return CREST.y + .16 * CREST.x;
+    if (CREST.x <= 0. || x.y > CREST.y + 1.4 * CREST.x) return 1e9; float s = (ROLL.z - length(x.xz - ROLL.xy)) / ROLL.w; if (s < 0. || drawnRoll(x.xz, s) * (1. - smoothstep(.08, .2, s)) * smoothstep(140., 240., distance(x.xz, EYE.xz)) <= by) return 1e9; return CREST.y + .16 * CREST.x;
 }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
 vec3 rolling(vec3 x) {
     if (CREST.x <= 0.) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.05 || s > OVER_) return vec3(0);
-    vec3 wide_ = (textureLod(NOISE, vec3(a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= .016 * wide_.y; if (s <= 0.) return vec3(0, 1, 0);
-    float y = (x.y - CREST.y) / k, q = max(1. - s / COMES_, 0.), high = 21. + HUMPS * (2.2 * wide_.x + 1.3 * wide_.y), stays = clamp((s - .2) / .5, 0., 1.); if (y > high + 14.) return vec3(0, 1. - smoothstep(LEFT_, OVER_, s), 0);
+    vec3 wide_ = (textureLod(NOISE, vec3(a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= .016 * wide_.y; if (s <= 0.) return vec3(0, drawnRoll(x.xz, 0.), 0);
+    float y = (x.y - CREST.y) / k, q = max(1. - s / COMES_, 0.), high = 21. + HUMPS * (2.2 * wide_.x + 1.3 * wide_.y), stays = clamp((s - .2) / .5, 0., 1.); if (y > high + 14.) return vec3(0, drawnRoll(x.xz, s), 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     float n = dot((textureLod(NOISE, named / (64. * k) + .137, 0.) - .64) * 4.6, vec4(.55, .5, .36, .24)); READ(1);
-    return vec3(clamp((high * sqrt(1. - q * q) + stays * (2.6 * wide_.z - 1.) + n * (1.1 + 1.1 * stays) - y) / SOFTLY, 0., 1.), 1. - smoothstep(LEFT_, OVER_, s), n);
+    return vec3(clamp((high * sqrt(1. - q * q) + stays * (2.6 * wide_.z - 1.) + n * (1.1 + 1.1 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s), n);
 }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
 vec4 rolls(vec3 x) {
     if (CREST.x <= 0.) return vec4(0); vec2 a = x.xz - ROLL.xy; float r = max(length(a), 1.), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.05 || s > OVER_) return vec4(0);
     float mass = smoothstep(LETGO.x, LETGO.y, s / (k * .5)), at = clamp((x.y - CREST.y) / (21. * k), 0., 1.), a4 = at * at * at * at;
-    return vec4(vec3(a.x / r * ROLL.w, 42. / (.95 + 8.5 * a4 * a4 * at * at * at), a.y / r * ROLL.w) * (1. - mass), 1. - smoothstep(LEFT_, OVER_, s));
+    return vec4(vec3(a.x / r * ROLL.w, 42. / (.95 + 8.5 * a4 * a4 * at * at * at), a.y / r * ROLL.w) * (1. - mass), drawnRoll(x.xz, s));
 }
