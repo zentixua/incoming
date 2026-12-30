@@ -168,7 +168,8 @@ final class Reach {
             boolean plates = f.solid(i) && f.solid(j);
             if (!f.solid(i) && f.y[j] <= f.y[i]) continue;
             if (!glass && f.slight(i) && !f.slight(j)) continue;
-            nearer(j, at + step(i, j, e), e, -1);
+            // no step is shorter than none: most are answered by that
+            if (way[j] > at) nearer(j, at + step(i, j, e), e, -1);
             if (f.kind[e] != 0 || !plates || f.pane(i) || f.pane(j)) continue;
             // across a corner of the slab
             boolean alongX = f.x[i] != f.x[j];
@@ -176,7 +177,7 @@ final class Reach {
                 int g = f.bonds[q];
                 if (!f.on[g] || f.kind[g] != 0) continue;
                 int v = other(g, j);
-                if (f.x[j] != f.x[v] == alongX || !f.solid(v) || f.pane(v)) continue;
+                if (way[v] <= at || f.x[j] != f.x[v] == alongX || !f.solid(v) || f.pane(v)) continue;
                 nearer(v, at + across(i, j, v), e, g);
             }
         }

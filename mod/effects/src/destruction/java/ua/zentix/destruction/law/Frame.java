@@ -129,9 +129,11 @@ public final class Frame {
     final int[] a, b, first, bonds;
     private final int[] up;
     final byte[] kind;
-    private final double[] stiff, whole, bears, hangs;
+    private final double[] stiff, whole, hangs;
+    final double[] bears;
     final boolean[] on;
-    private final double[] u, r, p, ap, dg, s, lo, piv;
+    final double[] u;
+    private final double[] r, p, ap, dg, s, lo, piv;
     private boolean changed, cut;
     /** Bonds, blocks or what an event touched are not as {@link Poise} last found nothing to fall over, or as {@link #release} left them: pushes and rubble change neither. */
     private boolean swayed = true, parted = true;
@@ -151,6 +153,8 @@ public final class Frame {
      */
     private final double[] ky, kx, kz;
     private final int[] jx, jz;
+    /** The other way: whose neighbour a block is along x and z. */
+    private final int[] ix, iz;
     private int edges;
     private int[] edge = new int[0], ea = edge, eb = edge;
     private double[] ek = new double[0];
@@ -164,6 +168,8 @@ public final class Frame {
     private final IntArrayList gone = new IntArrayList();
     /** The load is being worked out: rounds made, the seconds it took so far, how far off it is and the whole load; pushes that came meanwhile wait for the next one. */
     private boolean solving, anew;
+    /** For the log: spent on loads in the steps so far, ns. */
+    public long nsLoad;
     private int round;
     private double waited, off, all;
     /** The blows that the load being worked out is to answer. */
@@ -961,6 +967,8 @@ public final class Frame {
         kz = new double[n + 1];
         jx = new int[n];
         jz = new int[n];
+        ix = new int[n];
+        iz = new int[n];
         part = new int[n];
         carries = new double[n];
         weight = new double[n];
@@ -972,7 +980,7 @@ public final class Frame {
         weighs = new double[n];
         for (int i = 0; i < n; i++) weighs[i] = stuff[i].hold().weight();
         u = new double[n];
-        r = new double[n];
+        r = new double[n + 1];
         p = new double[n + 1];
         ap = new double[n + 1];
         dg = new double[n];
@@ -1478,16 +1486,20 @@ public final class Frame {
      */
     public boolean step(double dt, long work) {
         moment();
+        long since = System.nanoTime();
         if (!solving) {
             if (!changed) return false;
             begin();
+            since = System.nanoTime();
             load();
             solving = true;
         }
         waited += dt;
         // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
         int rounds = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
-        if (!rounds(rounds, LAST, KNOWN)) return true;
+        boolean known = rounds(rounds, LAST, KNOWN);
+        nsLoad += System.nanoTime() - since;
+        if (!known) return true;
         solving = false;
         // not all it took to know it: a bond overloaded just now must not give at once, and how much falls would depend on how long the counting took
         double took = Math.min(waited, .1);
@@ -1661,32 +1673,64 @@ public final class Frame {
         else alter();
         altered.clear();
         gone.clear();
-        for (int i = 0; i < live; i++) ap[i] = base[i] * v[i];
-        times(v, ap);
-        all = 0;
-        for (int i = 0; i < live; i++) {
-            if (dg[i] <= 0) {
-                v[i] = r[i] = 0;
-                continue;
-            }
-            int k = who[i];
-            double f = weighs[k] + felt[k] + rests[k];
-            if (f != carries[i]) {
-                carries[i] = f;
-                weight[i] = f * f / dg[i];
-            }
-            all += weight[i];
-            r[i] = f - ap[i];
+        blocks();
+        try (Split.Crew crew = new Split.Crew(blocks)) {
+            times(crew, v, ap);
+            double[] sums = this.sums;
+            crew.each(blocks, (k, to, part) -> {
+                double sum = 0;
+                for (int i = block[k]; i < block[k + 1]; i++) {
+                    if (dg[i] <= 0) {
+                        v[i] = r[i] = 0;
+                        continue;
+                    }
+                    int b = who[i];
+                    double f = weighs[b] + felt[b] + rests[b];
+                    if (f != carries[i]) {
+                        carries[i] = f;
+                        weight[i] = f * f / dg[i];
+                    }
+                    sum += weight[i];
+                    r[i] = f - ap[i];
+                }
+                sums[k] = sum;
+            });
+            all = sum(blocks);
+            if (crew.alone && coarse != null) coarse.clear();
+            double[] rest = crew.alone && coarse != null ? coarse.r : null;
+            crew.each(blocks, (k, to, number) -> up(block[k], block[k + 1], 0, rest));
+            off = answer(crew);
         }
-        if (coarse != null) coarse.clear();
-        double under = 0;
-        double[] rest = coarse == null ? null : coarse.r;
-        for (int i = 0; i < live; i++) {
-            s[i] = under = r[i] + (lo[i] != 0 ? lo[i] * under : 0);
-            if (rest != null) rest[part[i]] += r[i];
-        }
-        off = answer();
         System.arraycopy(s, 0, p, 0, live);
+    }
+
+    /** Blocks in a part of the rounds. */
+    private static final int BLOCK = 1 << 13;
+    /** Where the parts begin, each with the foot of a column: a column's answer goes through all of it. */
+    private int[] block = new int[1];
+    private int blocks;
+    /** One of each part, added up in their order, whoever has worked it out. */
+    private double[] sums = new double[1];
+
+    private void blocks() {
+        int most = live / BLOCK + 2;
+        if (block.length < most) {
+            block = new int[most];
+            sums = new double[most];
+        }
+        blocks = 0;
+        for (int at = 0; at < live; ) {
+            block[blocks++] = at;
+            at = Math.min(live, at + BLOCK);
+            while (at < live && ky[at - 1] > 0) at++;
+        }
+        block[blocks] = live;
+    }
+
+    private double sum(int parts) {
+        double sum = 0;
+        for (int k = 0; k < parts; k++) sum += sums[k];
+        return sum;
     }
 
     /** All of it, close together. */
@@ -1701,12 +1745,16 @@ public final class Frame {
             carries[live] = Double.NaN;
             v[live++] = u[i];
         } else u[i] = 0;
-        v[live] = p[live] = 0;
+        // what is gone lacks nothing
+        for (int i = 0; i < n; i++) if (!here[i]) seat[i] = live;
+        v[live] = p[live] = r[live] = 0;
         Arrays.fill(ky, 0, live + 1, 0);
         Arrays.fill(kx, 0, live + 1, 0);
         Arrays.fill(kz, 0, live + 1, 0);
         Arrays.fill(jx, 0, live, live);
         Arrays.fill(jz, 0, live, live);
+        Arrays.fill(ix, 0, live, live);
+        Arrays.fill(iz, 0, live, live);
         for (int e = 0; e < m; e++) if (on[e]) {
             int i = seat[a[e]], j = seat[b[e]];
             dg[i] += stiff[e];
@@ -1726,9 +1774,11 @@ public final class Frame {
             } else if (kind[e] == 2) ky[i] = stiff[e];
             else if (x[a[e]] != x[b[e]]) {
                 jx[i] = j;
+                ix[j] = i;
                 kx[i] = stiff[e];
             } else {
                 jz[i] = j;
+                iz[j] = i;
                 kz[i] = stiff[e];
             }
         }
@@ -1800,56 +1850,71 @@ public final class Frame {
         redo.add(q);
     }
 
-    /** The preconditioner's second half: {@link #s} and the parts' rest have come up with the sum that asks. Gives how far off the load is. */
-    private double answer() {
-        down();
-        double[] r = this.r, s = this.s;
+    /**
+     * A step of {@code al} on the way {@link #p}, and the first half of the columns' exact answer to what is lacking then, from their feet; {@code rest}: what each part of the building lacks of it, added up
+     * on the way by one who works alone, else null.
+     */
+    private void up(int from, int to, double al, double @Nullable [] rest) {
+        double[] u = v, r = this.r, p = this.p, ap = this.ap, s = this.s, lo = this.lo;
         int[] part = this.part;
-        double far = 0;
-        if (coarse == null) {
-            for (int i = 0; i < live; i++) far += r[i] * s[i];
-            return far;
+        double under = 0;
+        for (int i = from; i < to; i++) {
+            u[i] += al * p[i];
+            double q = r[i] - al * ap[i];
+            r[i] = q;
+            s[i] = under = q + (lo[i] != 0 ? lo[i] * under : 0);
+            if (rest != null) rest[part[i]] += q;
         }
-        coarse.solve();
-        double[] u = coarse.u;
-        for (int i = 0, n = live; i < n; i++) {
-            double q = s[i] + u[part[i]];
-            s[i] = q;
-            far += r[i] * q;
-        }
-        return far;
+    }
+
+    /** The preconditioner's second half, the columns' and that of the building seen from afar. Gives how far off the load is. */
+    private double answer(Split.Crew crew) {
+        double[] r = this.r, s = this.s, sums = this.sums;
+        int[] part = this.part, block = this.block;
+        int[] seat = this.seat;
+        crew.each(blocks + (coarse == null || crew.alone ? 0 : coarse.parts()), (k, to, number) -> {
+            if (k < blocks) down(block[k], block[k + 1]);
+            else coarse.gather(k - blocks, r, seat);
+        });
+        if (coarse != null) coarse.solve(crew);
+        double[] u = coarse == null ? null : coarse.u;
+        crew.each(blocks, (k, to, number) -> {
+            double far = 0;
+            for (int i = block[k], end = block[k + 1]; i < end; i++) {
+                double q = u == null ? s[i] : (s[i] += u[part[i]]);
+                far += r[i] * q;
+            }
+            sums[k] = far;
+        });
+        return sum(blocks);
     }
 
     /** At most {@code now} rounds of {@code most}. True: the load is known. */
     private boolean rounds(int now, int most, double fine) {
-        int n = live;
-        double[] u = v, r = this.r, p = this.p, ap = this.ap, s = this.s, lo = this.lo, base = this.base;
-        double[] rest = coarse == null ? null : coarse.r;
-        int[] part = this.part;
+        double[] u = v, p = this.p, ap = this.ap, s = this.s;
+        int[] block = this.block;
         double rz = off;
         boolean known = true;
-        for (; round < most && rz > fine * all; round++) {
-            if (now-- == 0) {
-                known = false;
-                break;
+        if (round < most && rz > fine * all) try (Split.Crew crew = new Split.Crew(blocks)) {
+            for (; round < most && rz > fine * all; round++) {
+                if (now-- == 0) {
+                    known = false;
+                    break;
+                }
+                double al = rz / times(crew, p, ap);
+                if (crew.alone && coarse != null) coarse.clear();
+                double[] rest = crew.alone && coarse != null ? coarse.r : null;
+                crew.each(blocks, (k, to, number) -> up(block[k], block[k + 1], al, rest));
+                double next = answer(crew), be = next / rz;
+                rz = next;
+                crew.each(blocks, (k, to, part) -> {
+                    for (int i = block[k], end = block[k + 1]; i < end; i++) p[i] = s[i] + be * p[i];
+                });
             }
-            for (int i = 0; i < n; i++) ap[i] = base[i] * p[i];
-            double al = rz / times(p, ap), under = 0;
-            if (coarse != null) coarse.clear();
-            for (int i = 0; i < n; i++) {
-                u[i] += al * p[i];
-                double q = r[i] - al * ap[i];
-                r[i] = q;
-                s[i] = under = q + (lo[i] != 0 ? lo[i] * under : 0);
-                if (rest != null) rest[part[i]] += q;
-            }
-            double next = answer(), be = next / rz;
-            rz = next;
-            for (int i = 0; i < n; i++) p[i] = s[i] + be * p[i];
         }
         off = rz;
         // one that is begun anew goes on from where it came to
-        for (int i = 0; i < n; i++) this.u[who[i]] = u[i];
+        for (int i = 0; i < live; i++) this.u[who[i]] = u[i];
         return known;
     }
 
@@ -1862,41 +1927,63 @@ public final class Frame {
         return all > 0 ? off / all : 0;
     }
 
-    /** The second half of a column's exact answer, from its top; the first goes up with the sum that asks. */
-    private void down() {
+    /** The second half of the columns' exact answer, from their tops. */
+    private void down(int from, int to) {
         double above = 0, by = 0;
         double[] s = this.s, piv = this.piv, lo = this.lo;
-        for (int i = live - 1; i >= 0; i--) {
+        for (int i = to - 1; i >= from; i--) {
             s[i] = above = s[i] / piv[i] + (by != 0 ? by * above : 0);
             by = lo[i];
         }
     }
 
-    /** Adds what the bonds give; the sum of both, place by place. */
-    private double times(double[] of, double[] out) {
-        double[] kx = this.kx, ky = this.ky, kz = this.kz;
-        int[] jx = this.jx, jz = this.jz;
-        double sum = 0, here = of[0], from = 0;
-        for (int i = 0, n = live, e = 0, next = edges > 0 ? ea[0] : -1; i < n; i++) {
-            double over = of[i + 1], fx = kx[i] * (here - of[jx[i]]), fz = kz[i] * (here - of[jz[i]]), fy = ky[i] * (here - over), all = out[i] - from + fx + fz + fy;
-            out[jx[i]] -= fx;
-            out[jz[i]] -= fz;
-            out[i] = all;
-            sum += here * all;
-            from = fy;
-            here = over;
-            while (i == next) {
-                double f = ek[e] * (of[i] - of[eb[e]]);
-                out[i] += f;
-                out[eb[e]] -= f;
-                next = ++e < edges ? ea[e] : -1;
+    /**
+     * What the ground and the bonds give; the sum of both, place by place. With helpers each block asks those beside it, or two would write into one place; alone each bond is gone over once and
+     * told to both its blocks, for a sixth less. What is added is the same in the same order, to the last bit.
+     */
+    private double times(Split.Crew crew, double[] of, double[] out) {
+        double[] kx = this.kx, ky = this.ky, kz = this.kz, base = this.base, sums = this.sums;
+        int[] jx = this.jx, jz = this.jz, ix = this.ix, iz = this.iz, block = this.block;
+        if (crew.alone) {
+            for (int i = 0; i < live; i++) out[i] = base[i] * of[i];
+            for (int k = 0; k < blocks; k++) {
+                double sum = 0, here = of[block[k]], under = 0;
+                for (int i = block[k], end = block[k + 1]; i < end; i++) {
+                    double over = of[i + 1], fx = kx[i] * (here - of[jx[i]]), fz = kz[i] * (here - of[jz[i]]), up = ky[i] * (here - over), all = out[i] - under + fx + fz + up;
+                    out[jx[i]] -= fx;
+                    out[jz[i]] -= fz;
+                    out[i] = all;
+                    sum += here * all;
+                    under = up;
+                    here = over;
+                }
+                sums[k] = sum;
             }
+        } else crew.each(blocks, (k, to, part) -> {
+            double sum = 0, here = of[block[k]], under = 0;
+            for (int i = block[k], end = block[k + 1]; i < end; i++) {
+                double over = of[i + 1], up = ky[i] * (here - over);
+                int bx = ix[i], bz = iz[i];
+                double all = base[i] * here - kx[bx] * (of[bx] - here) - kz[bz] * (of[bz] - here) - under + kx[i] * (here - of[jx[i]]) + kz[i] * (here - of[jz[i]]) + up;
+                out[i] = all;
+                sum += here * all;
+                under = up;
+                here = over;
+            }
+            sums[k] = sum;
+        });
+        if (edges == 0) return sum(blocks);
+        for (int e = 0; e < edges; e++) {
+            double f = ek[e] * (of[ea[e]] - of[eb[e]]);
+            out[ea[e]] += f;
+            out[eb[e]] -= f;
         }
-        // a bond over an edge may lead back to a block that was done
-        if (edges == 0) return sum;
-        sum = 0;
-        for (int i = 0; i < live; i++) sum += of[i] * out[i];
-        return sum;
+        crew.each(blocks, (k, to, part) -> {
+            double sum = 0;
+            for (int i = block[k], end = block[k + 1]; i < end; i++) sum += of[i] * out[i];
+            sums[k] = sum;
+        });
+        return sum(blocks);
     }
 
     // ---- reach: load counts how much a bond carries, not how far; a block too far from all that holds it, and further than it stood, breaks off ----

@@ -13,7 +13,7 @@ import ua.zentix.destruction.law.Town;
 /**
  * How long a building takes to decide whether it falls: small events in blocks of a city that hang together, and a tower that stands alone. {@code <jolt> [<place> [-scene[:times]…]…]}; each prints the seconds of the
  * laws, the longest call, ticks behind the clock, and a digest of all that left and lies, by which a change made for speed alone is told from one that changes a fall. {@code -Dhelp=<threads>}: that help the fall with its laws, else it works alone; {@code -Dwarm=true}: after what a server does at its
- * start ({@link Warm}); {@code -Dticks=<n>}: no longer than that, for the thick of a fall is its beginning.
+ * start ({@link Warm}); {@code -Dseed=<n>}: another fall of the same kind; {@code -Dticks=<n>}: no longer than that, for the thick of a fall is its beginning.
  */
 final class LookBench {
     /** A town in arrays: a map of a hundred thousand cells would be most of what is measured. */
@@ -125,7 +125,7 @@ final class LookBench {
     }
 
     private static void go(Dense town, Place place, String scene) {
-        Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, 7);
+        Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, Integer.getInteger("seed", 7));
         int took = 0, ticks = 0, late = 0;
         long digest = 1, all = 0, longest = 0;
         boolean more = true;

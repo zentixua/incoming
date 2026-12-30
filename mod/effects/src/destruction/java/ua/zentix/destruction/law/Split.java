@@ -72,6 +72,58 @@ public final class Split {
         each(things.length, 1, (from, to, k) -> things[k].run());
     }
 
+    /**
+     * Helpers for many short things one after another, as the rounds of a load are: they stay awake between them, for to wake takes longer than one of those. To be closed. Without helpers it is the same, alone.
+     */
+    public static final class Crew implements Runnable, AutoCloseable {
+        private volatile Job now;
+        private volatile boolean over;
+        /** Nobody helps: whoever works may choose what is shorter for one thread and gives the same. */
+        final boolean alone;
+
+        /** {@code parts}: how many the longest of the things has. */
+        public Crew(int parts) {
+            alone = parts < 3 || !may();
+            if (alone) return;
+            try {
+                for (int k = Math.min(help, parts - 1); k > 0; k--) threads.execute(this);
+            } catch (RejectedExecutionException e) {
+                // the game is on its way out: alone, then
+            }
+        }
+
+        public void each(int parts, Part work) {
+            if (alone) {
+                for (int k = 0; k < parts; k++) work.run(k, k + 1, k);
+                return;
+            }
+            Job job = new Job(parts, 1, parts, work);
+            now = job;
+            job.run();
+            job.await();
+        }
+
+        @Override
+        public void run() {
+            Job last = null;
+            for (int idle = 0; !over; ) {
+                Job job = now;
+                if (job != null && job != last) {
+                    job.run();
+                    last = job;
+                    idle = 0;
+                } else if (++idle < 2000) Thread.onSpinWait();
+                else Thread.yield();
+            }
+        }
+
+        @Override
+        public void close() {
+            over = true;
+            now = null;
+        }
+    }
+
     private static final class Job implements Runnable {
         private final int n, size, parts;
         private final Part work;

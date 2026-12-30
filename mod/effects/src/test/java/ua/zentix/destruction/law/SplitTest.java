@@ -51,6 +51,27 @@ class SplitTest {
         never.forEach(Runnable::run);
     }
 
+    /** Many short things one after another, each done before the next begins; the same alone, and with helpers that never come. */
+    @Test
+    void aCrewDoesOneThingAfterAnother() {
+        for (int way = 0; way < 3; way++) {
+            Split.with(way == 1 ? r -> {} : threads, way == 0 ? 0 : 3, 64);
+            int[] at = new int[7];
+            assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
+                try (Split.Crew crew = new Split.Crew(at.length)) {
+                    for (int k = 0; k < 2000; k++) {
+                        int now = k;
+                        crew.each(at.length, (from, to, part) -> {
+                            assertEquals(now, at[part]);
+                            at[part]++;
+                        });
+                    }
+                }
+            });
+            for (int n : at) assertEquals(2000, n);
+        }
+    }
+
     /** An error comes out where the work was asked for, and only when no part of it runs any more. */
     @Test
     void anErrorIsThrownWhenAllHaveEnded() {

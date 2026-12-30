@@ -86,6 +86,8 @@ public final class Collapse {
     public @Nullable Consumer<String> why;
     /** For the bench: time spent on the frame, the physics, the pieces, ns. */
     public long nsFrame, nsPhysics, nsPieces;
+    /** Of the frame: the looks, and the loads of the steps after them. */
+    public long nsLook, nsLoad;
     /** Times the building was taken in anew: the longest single thing the laws do. */
     public int looks;
 
@@ -997,7 +999,9 @@ public final class Collapse {
         }
         if (due && !wait) {
             due = false;
+            long since = System.nanoTime();
             look();
+            nsLook += System.nanoTime() - since;
         }
         // while the frame waits for a look, or all that strikes it till then would strike at once
         if (frame != null && steps % LOOKS == 0 && (open > 0 || due)) frame.moment();
@@ -1019,6 +1023,10 @@ public final class Collapse {
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
+        if (frame != null) {
+            nsLoad += frame.nsLoad;
+            frame.nsLoad = 0;
+        }
         if (fails != null) throw fails;
         if (pieces.isEmpty()) return;
         for (Piece p : pieces) {
