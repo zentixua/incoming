@@ -165,11 +165,10 @@ final class Reach {
             int e = f.bonds[k];
             if (!f.on[e]) continue;
             int j = other(e, i);
-            boolean plates = f.solid(i) && f.solid(j);
-            if (!f.solid(i) && f.y[j] <= f.y[i]) continue;
+            boolean plates = f.stuff[i].solid() && f.stuff[j].solid();
+            if (!f.stuff[i].solid() && f.y[j] <= f.y[i]) continue;
             if (!glass && f.slight(i) && !f.slight(j)) continue;
-            // no step is shorter than none: most are answered by that
-            if (way[j] > at) nearer(j, at + step(i, j, e), e, -1);
+            nearer(j, at + step(i, j, e), e, -1);
             if (f.kind[e] != 0 || !plates || f.pane(i) || f.pane(j)) continue;
             // across a corner of the slab
             boolean alongX = f.x[i] != f.x[j];
@@ -177,14 +176,14 @@ final class Reach {
                 int g = f.bonds[q];
                 if (!f.on[g] || f.kind[g] != 0) continue;
                 int v = other(g, j);
-                if (way[v] <= at || f.x[j] != f.x[v] == alongX || !f.solid(v) || f.pane(v)) continue;
+                if (f.x[j] != f.x[v] == alongX || !f.stuff[v].solid() || f.pane(v)) continue;
                 nearer(v, at + across(i, j, v), e, g);
             }
         }
     }
 
     int step(int i, int j, int e) {
-        return f.slight(i) && !f.slight(j) ? STEP : f.kind[e] == 2 || !f.solid(i) || !f.solid(j) ? 0 : sideways(Math.max(share[i], share[j]));
+        return f.slight(i) && !f.slight(j) ? STEP : f.kind[e] == 2 || !f.stuff[i].solid() || !f.stuff[j].solid() ? 0 : sideways(Math.max(share[i], share[j]));
     }
 
     int across(int i, int j, int v) {

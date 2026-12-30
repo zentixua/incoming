@@ -1,8 +1,5 @@
 package ua.zentix.destruction.run;
 
-import java.util.List;
-import java.util.function.IntConsumer;
-
 /** The physics under an event: pieces as rigid bodies among fixed blocks. Made by {@link Physics}; places are from the event's origin. */
 public interface Motion {
     /** The cell became solid or free. */
@@ -14,15 +11,15 @@ public interface Motion {
     /** What a ball of radius {@code r} touches must stand before the next step. */
     void near(float x, float y, float z, float r);
 
-    /** What the pieces can touch in the next step, of {@code dt} s, must stand before it. */
-    void near(List<Piece> all, float dt);
+    /** What the piece can touch in the next step, of {@code dt} s, must stand before it. */
+    void near(Piece p, float dt);
 
     void add(Piece p);
 
     void remove(Piece p);
 
-    /** Place, turn and speeds of the bodies into the pieces; {@code then}: told the number of each that has been read, on several threads. */
-    void read(List<Piece> all, IntConsumer then);
+    /** Place, turn and speeds of the body into the piece. */
+    void read(Piece p);
 
     /** Gives its body this speed. */
     void speed(Piece p, org.joml.Vector3f v);
