@@ -219,6 +219,9 @@ final class MatterGl {
     static @org.jetbrains.annotations.Nullable java.util.function.Consumer<Program> runs;
     static boolean ours(int name, boolean buffer) { return (buffer ? BUFFERS : TEXTURES).containsKey(name); }
 
+    /** What these programs are for is not done here: the rehearsal is not to wait for their first run. */
+    static void without(Program... programs) { for (Program p : programs) FIRSTS.without(p.key); }
+
     /** The programs that are there and never ran. */
     static List<String> strangers() { return java.util.stream.Stream.concat(KEPT.keySet().stream(), DRAWERS.keySet().stream()).filter(k -> !FIRSTS.met(k)).sorted().toList(); }
 

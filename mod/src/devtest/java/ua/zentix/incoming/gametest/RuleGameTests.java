@@ -41,7 +41,7 @@ import ua.zentix.incoming.registry.ModBlocks;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.SalvoData;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeRules;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.VirtualFlights;
@@ -148,7 +148,7 @@ public final class RuleGameTests {
         keepRules(h);
         String before = "b4before", after = "b4after";
         StrikeGameTests.afterTest(h, () -> {
-            for (String t : new String[]{before, after}) ServerActions.clearTag(level.getServer(), t, "test");
+            for (String t : new String[]{before, after}) StandDown.clearTag(level.getServer(), t, "test");
         });
         CommandSourceStack op = console(h, "rule_capture");
         BlockPos c = h.absolutePos(CENTER);

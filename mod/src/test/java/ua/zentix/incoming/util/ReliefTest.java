@@ -6,25 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ReliefTest {
     @Test
-    void cachesNegativeZeroAndPositiveHeightsWithoutConfusingUnreadColumns() {
-        int[] views = {0}, reads = {0};
+    void resolvesEachChunkOnceHoweverTheCorridorCrossesThem() {
+        int[] views = {0};
         Relief survey = new Relief.Survey((cx, cz) -> {
             views[0]++;
-            return (x, z) -> {
-                reads[0]++;
-                return switch (x & 15) {
-                    case 0 -> -64;
-                    case 1 -> 0;
-                    default -> 320;
-                };
-            };
+            return (x, z) -> 100 * cx + cz + (x & 15);
         });
         for (int pass = 0; pass < 3; pass++) {
-            assertEquals(-64, survey.at(-16, -1));
-            assertEquals(0, survey.at(-15, -1));
-            assertEquals(320, survey.at(-14, -1));
+            for (int x = -20; x < 20; x++) for (int z = -20; z < 20; z++) assertEquals(100 * (x >> 4) + (z >> 4) + (x & 15), survey.at(x, z));
         }
-        assertEquals(1, views[0]);
-        assertEquals(3, reads[0]);
+        assertEquals(16, views[0]);
     }
 }

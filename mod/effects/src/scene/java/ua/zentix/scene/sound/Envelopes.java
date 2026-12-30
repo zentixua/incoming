@@ -147,7 +147,7 @@ public final class Envelopes extends SimplePreparableReloadListener<Envelopes.Pr
         try (InputStream in = r.get().open()) {
             float[][] pcm = new float[1][];
             int rate = Envelope.read(in, pcm);
-            return new float[][]{Envelope.of(pcm[0], rate), Envelope.energy(pcm[0], rate)};
+            return Envelope.both(pcm[0], rate);
         } catch (IOException | RuntimeException e) {
             LOG.warn("Blast sound envelope of {} unreadable: {}", file, e.toString());
             return null;
