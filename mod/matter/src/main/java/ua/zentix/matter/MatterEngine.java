@@ -218,6 +218,8 @@ public final class MatterEngine {
     private static final String SOLID = "SOLID_1";
     /** Matter's way with the laws that have turns ({@link Shifts}). */
     private static final String SLOW = "SLOW_1";
+    private static final String[][] HEAVY = {{SLOW}, {SOLID, SLOW}, {}, {SOLID}};
+    private static int firsts;
     final Shifts shifts = new Shifts();
     private static int prepared;
 
@@ -226,6 +228,8 @@ public final class MatterEngine {
 
     /** Compiles the next program an engine needs; false: all are there. */
     static boolean prepare() {
+        // a driver may need longer for each of these than for all the others: those fit beside them
+        if (firsts < HEAVY.length) { MatterGl.program("adv_m", HEAVY[firsts++]); return true; }
         if (prepared < PROGRAMS.length) MatterGl.program(PROGRAMS[prepared]);
         else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
         else if (prepared == PROGRAMS.length + AMONG.length) MatterGl.program("adv_m", SLOW);

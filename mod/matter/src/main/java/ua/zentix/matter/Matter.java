@@ -329,6 +329,12 @@ public final class Matter {
      * clouds, panes or flames stand among the matter the light the picture has there, its own with theirs. */
     public record Seen(float shown, int front, int picture, int others) {}
 
+    /** The game loads: the driver may begin with the programs, which takes one that has never met them longer than a player needs to his first burst. Render thread. */
+    public void load() { if (around.on()) pass.load(); }
+
+    /** The game's own loading is over: done once the programs are there, a minute later at most, and never with an exception. A driver that knows them is done before. Render thread. */
+    public java.util.concurrent.CompletableFuture<Void> loaded() { return around.on() ? pass.loaded() : java.util.concurrent.CompletableFuture.completedFuture(null); }
+
     private final List<Event> events = new ArrayList<>();
     /** What the waves of this world have taken; it outlives the engine. */
     private final Swept swept = new Swept();
