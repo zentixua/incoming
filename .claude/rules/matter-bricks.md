@@ -33,7 +33,7 @@ The engine: `matter.md`. Lab: skill `smoke-lab`.
 - A brick goes to coarser cells once its matter is even (`fine` of `stats.csh`: soot, dust and mist over their neighbours' mean). A kind of matter left
   out of that sum loses its cells while it still has a shape: fog was gone after 8 s (`docs/design/matter/mist.jpg`, before and after).
 - Programs outlive the engine (`MatterGl.program`): never compile on a blast's frame. The driver gets them while the game loads (`Matter.load`), several at once (`Handing`), the four `adv_m` first; what is not there when the game's own loading ends is waited for
-  behind its bar (`Matter.loaded`, 60 s at most), then one a frame. NVIDIA's holds the thread for seconds in the link status of an `adv_m` though its completion status said yes, and locks a second context as long: a thread of its own is no way out. The log names every call over 50 ms. What waited for them longer than `LATE` runs its past, as for a joiner.
+  behind its bar (`Matter.loaded`, 60 s at most), then in the client's ticks. NVIDIA's holds the thread for seconds in the link status of an `adv_m` though its completion status said yes, and locks a second context as long: a thread of its own is no way out. The log names every call over 50 ms. What waited for them longer than `LATE` runs its past, as for a joiner.
 - With the engine closed or idle nothing runs per frame.
 - Every upload and reading of the pass goes through `MatterStream` (mapped memory, copies made by the card, fences asked without waiting): `glGetBufferSubData` may
   wait for all queued frames even after its fence, for the driver's own copy queues last. `MatterWaitsTest` counts such calls. How long the render thread is in

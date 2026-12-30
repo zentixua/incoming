@@ -73,11 +73,11 @@ public final class MatterGame {
         return barrier.wait(net.minecraft.util.Unit.INSTANCE).thenComposeAsync(u -> {
             var all = MATTER.loaded();
             // a driver that knows them needs a second or less, and there is nothing to tell
-            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS, game).execute(() -> {
+            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS, Minecraft.getInstance()).execute(() -> {
                 if (all.isDone()) return;
                 ua.zentix.incoming.Incoming.LOG.info("The game's loading waits for the smoke's programs, once after an update");
-                // the loading screen's font has Latin letters only
-                var bar = net.neoforged.fml.loading.progress.StartupNotificationManager.addProgressBar("Incoming: preparing smoke for this graphics card, once after an update", 0); all.thenRun(bar::complete);
+                // the loading screen's font has Latin letters only, and its smallest window room for some 50
+                var bar = net.neoforged.fml.loading.progress.StartupNotificationManager.addProgressBar("Incoming: preparing smoke, once after an update", 0); all.thenRun(bar::complete);
             });
             return all;
         }, game);

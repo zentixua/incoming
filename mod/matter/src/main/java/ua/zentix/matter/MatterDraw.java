@@ -62,7 +62,7 @@ final class MatterDraw {
 
     private void go() {
         if (!GL.getCapabilities().OpenGL43 || failed || loaded.isDone()) { loaded.complete(null); return; }
-        try { ready = ready || hand(); } catch (RuntimeException | OutOfMemoryError x) { refused = x; }
+        try { ready = ready || hand(); } catch (Throwable x) { refused = x; }       // the loading must end
         boolean late = !ready && refused == null && awaited != 0 && System.nanoTime() - awaited > MOST; if (late) Matter.LOG.warn("[matter] the programs are not all there after a minute: the game goes on, the rest is made in its ticks");
         if (ready || refused != null || late) { loaded.complete(null); return; }
         java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::go);
