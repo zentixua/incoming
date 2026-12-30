@@ -36,7 +36,7 @@ final class FlashBurn {
     /** What the player changes by hand is not known to the server yet: so near blocks are set the game's way, which keeps account of it. */
     private static final double REACH = 8;
     /** For the log: chunks, blocks put straight into their sections, blocks set the game's way, sections marked, and sections that waited for the blow. */
-    static int chunks, straight, slowly, marked, waited;
+    static int chunks, straight, slowly, lit, marked, waited;
 
     static Runnable receive(S2C.FlashBurnt p) {
         var marks = FlashMarksClient.receive(new S2C.NukeFlashMarks(p.chunk(), p.marks()));
@@ -75,8 +75,9 @@ final class FlashBurn {
     }
 
     private static void blocks(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p, int[] masks) {
-        // the client has taken its houses down by itself: block by block it is told which of them stay so
+        // the client has taken its houses down by itself: what pieces took does not come back
         boolean ours = RuinsAhead.ours(chunk.getPos().x, chunk.getPos().z), same = true, any = false;
+        RuinsAhead.Stays stays = ours ? RuinsAhead.stays(chunk.getPos().x, chunk.getPos().z) : (i, cell, now) -> now;
         var player = Minecraft.getInstance().player;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         Heightmap[] heights = new Heightmap[HEIGHTS.length];
@@ -85,10 +86,12 @@ final class FlashBurn {
             int i = RuinPlan.sectionOf(c), lx = c & 15, ly = c >> 8 & 15, lz = c >> 4 & 15;
             if (i >= masks.length || RuinPlan.state(c) >= p.states().size()) continue;
             LevelChunkSection section = chunk.getSection(i);
-            BlockState now = p.states().get(RuinPlan.state(c)), was = section.getBlockState(lx, ly, lz);
+            BlockState told = p.states().get(RuinPlan.state(c)), now = stays == null ? told : stays.at(i, c & 0xFFF, told), was = section.getBlockState(lx, ly, lz);
             at.set(chunk.getPos().getBlockX(lx), SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i)) + ly, chunk.getPos().getBlockZ(lz));
-            if (ours || player != null && player.distanceToSqr(at.getX() + .5, at.getY() + .5, at.getZ() + .5) < REACH * REACH || !plain(chunk, at, was, now)) {
-                level.setServerVerifiedBlockState(at.immutable(), now, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE);
+            boolean plain = plain(chunk, at, was, now);
+            if (!plain) lit++;
+            if (!plain || stays == null || player != null && player.distanceToSqr(at.getX() + .5, at.getY() + .5, at.getZ() + .5) < REACH * REACH) {
+                level.setServerVerifiedBlockState(at.immutable(), told, Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE);
                 slowly++;
                 continue;
             }
@@ -150,6 +153,6 @@ final class FlashBurn {
     }
 
     static String describe() {
-        return "burnt chunks " + chunks + ": blocks " + straight + " straight, " + slowly + " the game's way, sections marked " + marked + ", with their fall " + waited;
+        return "burnt chunks " + chunks + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited;
     }
 }

@@ -74,4 +74,15 @@ class FarTopsTest {
         far.changed(Integer.MIN_VALUE / 2, Integer.MIN_VALUE / 2, Integer.MAX_VALUE / 2, Integer.MAX_VALUE / 2, 0);
         assertEquals(0, far.size());
     }
+
+    /** What is asked ahead of a burst are the very places its wide bricks ask for as they come: a metre off, and all of it is read in the frames of the flash. */
+    @Test
+    void placesAskedAheadAreThoseOfTheBricks() {
+        for (int l = 5; l < 8; l++) {
+            java.util.Set<Long> ahead = new java.util.HashSet<>(), asked = new java.util.HashSet<>();
+            GameBlocks.Columns.each(l, -3, 2, (x, z) -> ahead.add(ChunkPos.asLong(x, z)));
+            new GameBlocks.Columns(l, -3, 2, (x, z) -> { asked.add(ChunkPos.asLong(x, z)); return 0; }).go(() -> false);
+            assertEquals(asked, ahead, "level " + l);
+        }
+    }
 }

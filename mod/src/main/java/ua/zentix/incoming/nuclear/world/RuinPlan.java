@@ -859,7 +859,10 @@ public final class RuinPlan {
         if (recoloured && !one) ScorchedBiomes.send(level, chunk);
         ctx.flashed(chunk, this, shotCurrent);
         ua.zentix.incoming.nuclear.flash.FlashSync.chars(level, chunk, d, flash(), !one);
-        if (one) burnt(chunk, standing, recoloured, viewers);
+        if (one) {
+            S2C.FlashBurnt packet = burnt(chunk, standing, recoloured);
+            for (ServerPlayer p : viewers) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
+        }
         int lit = light(level, chunk, d, budget);
         if (standing != null) unlit(level, chunk, standing);
         return lit;
@@ -871,10 +874,9 @@ public final class RuinPlan {
         return holder == null || holder.getTickingChunk() == null || ChunkDelivery.waiting(level, chunk) ? List.of() : ChunkDelivery.viewers(holder);
     }
 
-    private void burnt(LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean recoloured, List<ServerPlayer> viewers) {
-        S2C.FlashBurnt packet = new S2C.FlashBurnt(chunk.getPos().toLong(), burntCells(standing), List.of(states), recoloured ? biomes.levels() : new byte[0], recoloured ? biomes.from() : NONE,
+    S2C.FlashBurnt burnt(LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean recoloured) {
+        return new S2C.FlashBurnt(chunk.getPos().toLong(), burntCells(standing), List.of(states), recoloured ? biomes.levels() : new byte[0], recoloured ? biomes.from() : NONE,
                 ua.zentix.incoming.nuclear.flash.FlashSync.of(chunk));
-        for (ServerPlayer p : viewers) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, packet);
     }
 
     /** What {@link #write} puts into the sections by itself; the rest goes through the world, and the world tells of it. */

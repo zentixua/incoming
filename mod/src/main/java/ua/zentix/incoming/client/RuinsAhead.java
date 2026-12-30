@@ -1253,10 +1253,36 @@ public final class RuinsAhead {
         LevelChunk live = live(world, t);
         if (live == null) return;
         int x = pos.getX() & 15, y = pos.getY() & 15, z = pos.getZ() & 15;
-        BlockState ruin = t.chunk.getSection(i).getBlockState(x, y, z), now = live.getSection(i).getBlockState(x, y, z), left = t.stage == BARE ? Bare.after(now, ruin, true) : ruin;
+        BlockState now = live.getSection(i).getBlockState(x, y, z), left = left(t, i, Bare.cell(x, y, z), now);
         if (now == left) return;
         live.getSection(i).setBlockState(x, y, z, left, false);
         lateBlocks++;
+    }
+
+    /** What stands where a piece has taken the block already, though the server says {@code now}. */
+    private static BlockState left(Twin t, int i, int cell, BlockState now) {
+        BlockState ruin = t.chunk.getSection(i).getBlockState(cell & 15, cell >> 8, cell >> 4 & 15);
+        return t.stage == BARE ? Bare.after(now, ruin, true) : ruin;
+    }
+
+    /** Which of a chunk's blocks the flash may change, once the client has changed that chunk by itself; {@code cell} by its place in the section. The same law as {@link #backAgain}. */
+    interface Stays {
+        BlockState at(int section, int cell, BlockState now);
+    }
+
+    /** Null: it is not known, or all is written down for the server's answer ({@link #told}); then block by block. */
+    @Nullable
+    static Stays stays(int x, int z) {
+        Twin t = twin(x, z);
+        Said said = HIDDEN.get(ChunkPos.asLong(x, z));
+        if (t == null || world == null || said != null && said.chunk != null) return null;
+        boolean theirs = t.arrived || t.gone == null || t.stage == WHOLE && world.getGameTime() >= t.due;
+        return (i, cell, now) -> {
+            if (theirs || i >= t.gone.length || t.gone[i] == null || !t.gone[i].get(cell)) return now;
+            BlockState left = left(t, i, cell, now);
+            if (left != now) lateBlocks++;
+            return left;
+        };
     }
 
     /** Something changed in chunk {@code fromX, fromZ} that was not foreseen; where its ruins are still to come it does not count, they bring their own blocks. */

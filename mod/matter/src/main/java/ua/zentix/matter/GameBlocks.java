@@ -264,7 +264,12 @@ final class GameBlocks implements WorldBlocks {
             for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;
         }
         int px = (int) Math.floor(x) + originX >> 4, pz = (int) Math.floor(z) + originZ >> 4; if (round.size() > 8) round.clear();
-        round.computeIfAbsent(ChunkPos.asLong(px, pz), k -> new Spiral(ROUND_BURST)).go(px, pz, far.drops(), enough, (cx, cz) -> {
+        Spiral[] to = round.computeIfAbsent(ChunkPos.asLong(px, pz), k -> java.util.stream.IntStream.rangeClosed(0, GasBricks.LEVELS - WIDE).mapToObj(i -> new Spiral(i == 0 ? ROUND_BURST : ROUND_WIDE)).toArray(Spiral[]::new));
+        for (int l = GasBricks.LEVELS - 1, i = 1; l >= WIDE; l--, i++) {
+            int level = l; float s = MatterGrid.ACROSS[l] * 16;
+            if (enough.getAsBoolean() || !to[i].go((int) Math.floor(x / s), (int) Math.floor(z / s), far.drops(), enough, (bx, bz) -> Columns.each(level, bx, bz, (gx, gz) -> lone(gx + originX, gz + originZ)))) return;
+        }
+        if (!enough.getAsBoolean()) to[0].go(px, pz, far.drops(), enough, (cx, cz) -> {
             // one height to 4 x 4 blocks where no chunk is held ({@link ClientGas#ground})
             int step = chunk(cx, cz) == null ? 4 : 1; for (int i = step / 2; i < 16; i += step) for (int j = step / 2; j < 16; j += step) top((cx << 4) + i, (cz << 4) + j);
         });
@@ -272,8 +277,10 @@ final class GameBlocks implements WorldBlocks {
 
     /** So far round a great burst to come the land is asked ahead, chunks: its wave comes there in two seconds or so (est.). */
     private static final int ROUND_BURST = 64;
+    /** Bricks of cells of 16 m and more, not read block by block at first, lie so many to each side of it in its first seconds: those of 64 m cells ask for the land 4 km off (counted). */
+    private static final int WIDE = 5, ROUND_WIDE = 4;
     /** By the chunk it comes to: several may be on their way. */
-    private final Long2ObjectOpenHashMap<Spiral> round = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<Spiral[]> round = new Long2ObjectOpenHashMap<>();
 
     private boolean indoors(int l, int bx, int bz) {
         if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;
@@ -325,13 +332,23 @@ final class GameBlocks implements WorldBlocks {
          */
         static int samples(int l) { return broad(l) ? 4 : (int) Math.clamp(MatterGrid.ACROSS[l], 1, 2); }
 
+        private static int at(int b, int i, int k, float s) { return (int) Math.floor((b * 16 - 2 + (i + .5f) / k) * s); }
+
+        interface Point { void at(int x, int z); }
+
+        /** The places whose surfaces such a brick asks for. */
+        static void each(int l, int bx, int bz, Point to) {
+            int k = samples(l), n = 19 * k; float s = MatterGrid.ACROSS[l];
+            for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) to.at(at(bx, x, k, s), at(bz, z, k, s));
+        }
+
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {
             if (cell == n * n) return true;
             float s = MatterGrid.ACROSS[l];
             for (int from = cell; cell < n * n; cell++) {
                 if (cell > from && cell % 8 == 0 && enough.getAsBoolean()) return false;       // the first look at far ground takes long
-                h[cell] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (cell % n + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (cell / n + .5f) / k) * s));
+                h[cell] = top.applyAsInt(at(bx, cell % n, k, s), at(bz, cell / n, k, s));
             }
             int high = Integer.MIN_VALUE;
             for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {
