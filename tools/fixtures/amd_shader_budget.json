@@ -52,14 +52,14 @@
   },
   "fx_heat": {
    "code_vert": 476,
-   "code_frag": 42808,
-   "memory_mb": 94,
+   "code_frag": 21844,
+   "memory_mb": 95,
    "scratch": 0
   },
   "fx_heat_shadow": {
    "code_vert": 476,
-   "code_frag": 46748,
-   "memory_mb": 105,
+   "code_frag": 14408,
+   "memory_mb": 81,
    "scratch": 0
   },
   "fx_nuke": {

@@ -340,7 +340,7 @@ vec2 heatShift(vec3 dir, float dist) {
     float res = min(HAZE_ACUITY, HeatFrame.y);
     float wa = 1.0 - abs(2.0 * HeatClock.x - 1.0);
     float wb = 1.0 - wa;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < int(HeatCount.z); i++) {
         vec4 h = HeatHot[i];
         if (h.w <= 0.0) continue;
         vec4 s = HeatShape[i];
@@ -430,7 +430,7 @@ float frontJump(vec4 dn, float low, float sine) {
 vec3 frontShift(vec3 dir, float dist, out vec3 chemical) {
     vec3 bend = vec3(0.0);
     chemical = vec3(0.0);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < int(HeatCount.w); i++) {
         vec4 f = HeatFront[i];
         if (f.w <= 0.0) continue;
         float along = dot(f.xyz, dir);
