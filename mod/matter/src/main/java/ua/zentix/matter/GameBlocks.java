@@ -255,14 +255,23 @@ final class GameBlocks implements WorldBlocks {
 
     /**
      * Asks for the surfaces of the widest cells round the engine's ({@code x}, {@code z}), where a great burst is to come, until {@code enough} says so: their bricks are of its first
-     * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}).
+     * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}). Then for every surface round it that finer bricks and the wave ask for in the first seconds, over a
+     * hundred thousand: those hold until the ground changes.
      */
     @Override public void await(double x, double z, java.util.function.BooleanSupplier enough) {
         for (int l = MatterGrid.LEVELS - 1; broad(l); l--) {
             float s = MatterGrid.ACROSS[l] * 16; int bx = (int) Math.floor(x / s), bz = (int) Math.floor(z / s);
             for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;
         }
+        round.go((int) Math.floor(x) + originX >> 4, (int) Math.floor(z) + originZ >> 4, far.drops(), enough, (cx, cz) -> {
+            // one height to 4 x 4 blocks where no chunk is held ({@link ClientGas#ground})
+            int step = chunk(cx, cz) == null ? 4 : 1; for (int i = step / 2; i < 16; i += step) for (int j = step / 2; j < 16; j += step) top((cx << 4) + i, (cz << 4) + j);
+        });
     }
+
+    /** So far round a great burst to come the land is asked ahead, chunks: its wave comes there in two seconds or so (est.). */
+    private static final int ROUND_BURST = 64;
+    private final Spiral round = new Spiral(ROUND_BURST);
 
     private boolean indoors(int l, int bx, int bz) {
         if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;

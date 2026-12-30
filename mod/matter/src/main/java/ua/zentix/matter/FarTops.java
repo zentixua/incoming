@@ -32,7 +32,11 @@ final class FarTops {
     int size() { return tops.size(); }
 
     /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
-    void drop() { if (!tops.isEmpty()) tops = new Long2ObjectOpenHashMap<>(); lent.clear(); stale = false; }
+    void drop() { if (!tops.isEmpty()) tops = new Long2ObjectOpenHashMap<>(); lent.clear(); stale = false; drops++; }
+
+    private int drops;
+    /** How often all was dropped. */
+    int drops() { return drops; }
 
     /** The ground changed there, blocks. */
     void changed(int x0, int z0, int x1, int z1, long now) {
