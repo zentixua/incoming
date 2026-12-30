@@ -112,7 +112,13 @@ public final class StallWatch {
 
     /** Stall log: duration, location (inside/between ticks), and up to three stack-top locations by sample count. */
     private static void report(long nanos, boolean tick, List<StackTraceElement[]> samples) {
-        // group identical stack tops: sample count for each
+        reported++;
+        Incoming.LOG.warn("Server thread stalled for {} s {}, stack samples {}:{}", String.format(Locale.ROOT, "%.1f", nanos / 1e9),
+                tick ? "in a tick" : "between ticks", samples.size(), commonest(samples, 40));
+    }
+
+    /** The three commonest places among {@code samples} (alike in their twelve innermost calls), each with its count and its first {@code depth} calls. */
+    public static String commonest(List<StackTraceElement[]> samples, int depth) {
         Map<String, Integer> count = new LinkedHashMap<>();
         Map<String, StackTraceElement[]> first = new LinkedHashMap<>();
         for (StackTraceElement[] st : samples) {
@@ -125,10 +131,8 @@ public final class StallWatch {
         count.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3).forEach(en -> {
             sb.append("\n  samples ").append(en.getValue()).append(':');
             StackTraceElement[] st = first.get(en.getKey());
-            for (int i = 0; i < Math.min(40, st.length); i++) sb.append("\n    at ").append(st[i]);
+            for (int i = 0; i < Math.min(depth, st.length); i++) sb.append("\n    at ").append(st[i]);
         });
-        reported++;
-        Incoming.LOG.warn("Server thread stalled for {} s {}, stack samples {}:{}", String.format(Locale.ROOT, "%.1f", nanos / 1e9),
-                tick ? "in a tick" : "between ticks", samples.size(), sb);
+        return sb.toString();
     }
 }

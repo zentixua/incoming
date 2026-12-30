@@ -156,13 +156,6 @@ public final class RecoveryClock {
         if (end > until) until = end;
     }
 
-    /** The state's causes no longer hold it (an admin's restore): world rate from now, no blend. */
-    public void release() {
-        strike = NO_STRIKE;
-        until = NONE;
-        endedAt = NONE;
-    }
-
     /**
      * Step to game time {@code game}, with the clock without jumps {@code rate} and the jumps of dimension {@code dim} so far
      * ({@code counted}, {@code unseen}; world-clock ticks), detonation shows read from {@code shows}.
@@ -235,10 +228,5 @@ public final class RecoveryClock {
         if (r >= ramp) return ramp / 2 + (r - ramp);
         double x = r / ramp;
         return r * (x * x - x * x * x / 2);
-    }
-
-    /** For tests: a copy as a save would read it back (stepping state dropped). */
-    public RecoveryClock reloaded() {
-        return new RecoveryClock(clock, event, strike, until, endedAt);
     }
 }

@@ -3,11 +3,10 @@ package ua.zentix.incoming.nuclear.world;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.work.StallWatch;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -113,22 +112,8 @@ public final class NukeDiag {
             samples.clear();
         }
         if (start == 0 || ms < LONG_TICK_MS) return;
-        // group identical stack tops: sample count for each (sample every 20 ms after the tick's first 100 ms)
-        Map<String, Integer> count = new HashMap<>();
-        Map<String, StackTraceElement[]> full = new HashMap<>();
-        for (StackTraceElement[] st : got) {
-            StringBuilder key = new StringBuilder();
-            for (int i = 0; i < Math.min(12, st.length); i++) key.append(st[i]).append('|');
-            count.merge(key.toString(), 1, Integer::sum);
-            full.putIfAbsent(key.toString(), st);
-        }
-        StringBuilder sb = new StringBuilder();
-        count.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(3).forEach(en -> {
-            sb.append("\n  samples ").append(en.getValue()).append(':');
-            StackTraceElement[] st = full.get(en.getKey());
-            for (int i = 0; i < Math.min(45, st.length); i++) sb.append("\n    at ").append(st[i]);
-        });
-        Incoming.LOG.info("DIAG long tick {} ms, stack samples {}:{}", ms, got.size(), sb);
+        // sampled every 20 ms after the tick's first 100 ms
+        Incoming.LOG.info("DIAG long tick {} ms, stack samples {}:{}", ms, got.size(), StallWatch.commonest(got, 45));
     }
 
     private static synchronized void startSampler(MinecraftServer server) {
