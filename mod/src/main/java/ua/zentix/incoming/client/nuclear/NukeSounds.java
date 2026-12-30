@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.far.FarTerrain;
+import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.fx.CameraShake;
 import ua.zentix.incoming.client.fx.NearLitter;
 import ua.zentix.incoming.client.fx.Concussion;
@@ -82,13 +83,15 @@ public final class NukeSounds {
     private static int sirenWait;
 
     /**
-     * What sounds after a flash, the soonest first: decoded in turn, one a tick, from the first word of a strike (its order as a rule, a minute ahead). Half a
+     * What sounds after a flash, the soonest first: decoded in turn from the first word of a strike (its order as a rule, a minute ahead). Half a
      * minute of sound is 3 MB: kept from every start of the game, all of it was 30 MB for a player who never sees a nuke. The blow of the flash itself is
      * decoded at the start.
      */
-    private static final List<Supplier<SoundEvent>> COMING = List.of(ModSounds.NUKE_FRONT_NEAR, ModSounds.NUKE_FRONT_FAR, ModSounds.NUKE_FRONT_DULL, ModSounds.NUKE_TINNITUS,
-            ModSounds.NUKE_PUSH, ModSounds.NUKE_PUSH_OVER, ModSounds.NUKE_TREMBLE, ModSounds.NUKE_TREMBLE_LOW, ModSounds.NUKE_WIND, ModSounds.NUKE_HUM,
+    private static final List<Supplier<SoundEvent>> COMING = List.of(ModSounds.NUKE_FRONT_NEAR, ModSounds.NUKE_FRONT_FAR, ModSounds.NUKE_FRONT_DULL,
+            ModSounds.NUKE_PUSH, ModSounds.NUKE_PUSH_OVER, ModSounds.NUKE_TINNITUS, ModSounds.NUKE_TREMBLE, ModSounds.NUKE_TREMBLE_LOW, ModSounds.NUKE_WIND, ModSounds.NUKE_HUM,
             ModSounds.NUKE_ROAR, ModSounds.NUKE_MELT, ModSounds.NUKE_THUNDER, ModSounds.NUKE_RATTLE, ModSounds.NUKE_CRUMBS);
+    /** Of them the wave itself, asked for together: a burst nobody was warned of may be close by. */
+    private static final int WAVE = 3;
     /** Asked for since the engine started: it forgets what it has decoded with every restart. */
     private static int asked;
 
@@ -99,8 +102,13 @@ public final class NukeSounds {
     }
 
     private static void decode(SoundManager sounds) {
-        if (asked == COMING.size() || !ClientNuclear.warnings().iterator().hasNext() && ClientNuclear.detonations().stream().noneMatch(a -> a.live)) return;
-        WeighedSoundEvents event = sounds.getSoundEvent(COMING.get(asked++).get().getLocation());
+        if (asked == COMING.size() || !ClientNuclear.warnings().iterator().hasNext() && ClientNuclear.detonations().stream().noneMatch(a -> a.live || Replay.active())) return;
+        do ask(sounds, COMING.get(asked++).get());
+        while (asked < WAVE);
+    }
+
+    private static void ask(SoundManager sounds, SoundEvent sound) {
+        WeighedSoundEvents event = sounds.getSoundEvent(sound.getLocation());
         if (event == null) return;
         int takes = event.getWeight();
         sounds.soundEngine.soundBuffers.preload(IntStream.range(0, takes).mapToObj(i -> event.getSound(RandomSource.create(Quarters.seed(takes, i)))).toList());

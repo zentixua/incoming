@@ -65,6 +65,15 @@ class SoundAssetsTest {
         }
     }
 
+    /** A nuke's recordings are decoded ahead take by take ({@code NukeSounds.COMING}): each take has a seed that picks it. */
+    @Test
+    void everyTakeHasItsSeed() throws IOException {
+        for (String event : List.of("nuke.front_near", "nuke.tremble_low", "nuke.crumbs")) {
+            int n = files(event).size();
+            for (int q = 0; q < n; q++) assertEquals(q, net.minecraft.util.RandomSource.create(Quarters.seed(n, q)).nextInt(n), event);
+        }
+    }
+
     /**
      * Loops of the roar of fires ({@link Quarters}) add up in power in the ear only if their sounds are incoherent for any
      *  difference in starts: each quarter has its own version of {@code blast.fire} - its own piece of the recording 483323, and not a shift of one record
