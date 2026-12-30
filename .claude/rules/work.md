@@ -21,15 +21,15 @@ paths:
 - `UnitQueue` cancels after `GIVE_UP_TICKS` without a unit, not by age; `ready`/`blocked` are cached per window and a
   future started in a continuation must invalidate them (`UnitQueueTest`).
 - Early impact window = `min(2/3 cap, nextTickTime − now − reserve)` (`TickReserve`, unknown cost or overdue → late
-  fallback); it cannot foresee new vanilla or GC stalls. Both windows share one clock (`WorkClock.resume`): an overrun
-  forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. State is an unsaved
-  overworld attachment. The lanes' window after the worlds is a LOW listener: it takes up what NORMAL ones queued this tick. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
+  fallback). Both windows share one clock (`WorkClock.resume`): an overrun
+  forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. The lanes' window after the worlds is a LOW listener: it takes up what NORMAL ones queued this tick. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
   early overhead); readiness scans are indivisible (an all-waiting window may exceed its
   allowance).
   GameTests `work_impact_*`.
-- `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
+- `TickTiming` tees `ProfilerFiller` for a tick, till LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
+- Threads: pools are made by `Cores.pool`, never `Executors`: together they leave the game its cores.
 - Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
   cut at the tick's end: that doubled the ruins' lag (city, 99 % in 30 ticks for 15) and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
@@ -56,7 +56,7 @@ paths:
   tickets; one repair holds its source ring at a time.
 - `mixin/level/BlockEntityTickerRemovalMixin` drops replaced tickers in one pass (vanilla removes each from an
   `ArrayList`, MC-117075; chests in ruins: 200–300 ms ticks): `removedTickersLeaveInOnePass`.
-- Log line `Mod work over 30 s`: `tools/logscan.py`, `Work budget`.
+- Log line `Mod work over 30 s`: `tools/logscan.py`.
   `StallWatch` logs stalls > 2 s with common frames.
 - Client stall sampling: `jstack -l`/`dumpAllThreads(true, true)` stop at a safepoint for 115–250 ms each; sample with
   `Thread.getStackTrace` and subtract `-Xlog:safepoint`. Map Mojang line numbers with `javap -l -c`
