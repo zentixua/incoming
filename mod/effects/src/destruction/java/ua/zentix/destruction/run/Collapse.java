@@ -631,7 +631,7 @@ public final class Collapse {
             frame = Frame.around(new Cells() {
                 @Override
                 public Stuff at(int x, int y, int z) {
-                    Stuff s = pending.get(key(x, y, z));
+                    Stuff s = old == null ? pending.get(key(x, y, z)) : began(x, y, z);
                     if (s == null) s = Collapse.this.at(x, y, z);
                     return loosened(x, y, z) ? kept.computeIfAbsent(s, Stuff::kept) : s;
                 }
@@ -642,7 +642,14 @@ public final class Collapse {
                 }
             }, sx, sy, sz, c, reach);
             if (why != null) frame.tells();
-            if (old != null) frame.inherit(old);
+            if (old != null) {
+                frame.suffered(old);
+                // what went before, by this fall or by others, and what lies in its place; the new holes below
+                for (int i = 0; i < frame.n; i++) {
+                    int x = frame.x[i], y = frame.y[i], z = frame.z[i];
+                    if (!pending.containsKey(key(x, y, z)) && (now.get(x, y, z) != Changed.NONE || at(x, y, z).form() == Stuff.Form.VOID)) frame.remove(x, y, z);
+                }
+            }
             // rubble that the frame counts as a part now is no loose rubble any more
             for (int i = rubble.size() - 1; i >= 0; i--) {
                 int b = rubble.getInt(i);
@@ -667,6 +674,13 @@ public final class Collapse {
         // those that burnt through beyond the frame are still to be seen standing
         if (weak.isEmpty()) pending.clear();
         else pending.keySet().removeIf(k -> weak.get(k) > 0);
+    }
+
+    /** What stood in the place when the fall began, or what somebody built there since; null: what is there now. */
+    private @Nullable Stuff began(int x, int y, int z) {
+        // a place that is seen no more says nothing of what this fall has made of it
+        Stuff s = before.at(x, y, z) == Stuff.UNKNOWN ? Stuff.AIR : first.at(x, y, z);
+        return s.form() != Stuff.Form.VOID ? s : pending.get(key(x, y, z));
     }
 
     /** What the events have taken since the last look, by material, and between which corners. */

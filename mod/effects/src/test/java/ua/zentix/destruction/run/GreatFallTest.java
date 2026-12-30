@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -40,6 +41,29 @@ class GreatFallTest {
         Matcher m = Pattern.compile("standing blocks \\d+, at most (\\d+)").matcher(c.waits());
         assertTrue(m.find(), c.waits());
         assertTrue(Integer.parseInt(m.group(1)) < 1500, c.waits());
+        c.free();
+    }
+
+    /** Nine towers wall to wall, 300,000 blocks, with nothing left of their ground floor: the end of a look inside them held them all, whatever had gone. */
+    @Test
+    void towersWallToWallFallWithoutTheirFoot() {
+        Town one = Buildings.core(33, 33, 20, 11, 6, 3, false), t = new Town();
+        int all = 0;
+        for (int x = 0; x < 99; x++) for (int y = 0; y < 80; y++) for (int z = 0; z < 99; z++) {
+            Stuff s = one.at(x % 33, y, z % 33);
+            if (s.form() == Stuff.Form.VOID) continue;
+            t.set(x, y, z, s);
+            all++;
+        }
+        Collapse c = new Collapse(t, 49, 0, 49, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 99; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 99; z++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        for (int i = 0; i < 40 && c.count < all * .9; i++) {
+            c.step();
+            c.taken();
+        }
+        assertTrue(c.count >= all * .9, "of " + all + " fell " + c.count);
         c.free();
     }
 

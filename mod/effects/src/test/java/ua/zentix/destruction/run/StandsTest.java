@@ -273,6 +273,27 @@ class StandsTest {
         }
     }
 
+    /**
+     * A tower larger than a look once was. The look ended inside it, that end was a hold, and the next look judged the tower by what the first had left it to bear: one block mined and another look, as when
+     * a fall beside comes to its end, took 83,000 blocks. A look sees all of it and measures it as it stood when the fall began.
+     */
+    @Test
+    void aSecondLookTakesNothing() {
+        Town t = Buildings.core(45, 45, 48, 13, 6, 3, false);
+        for (int storey : new int[]{0, 5, 10, 20}) {
+            Collapse c = new Collapse(t, 22, 0, 22, 48, 3000, 1);
+            c.open();
+            c.remove(1, 4 * storey + 3, 6, 0, 0, 0, true);
+            c.close();
+            run(c);
+            int before = c.count;
+            c.again();
+            run(c);
+            assertTrue(c.looks == 2 && c.count - before < 5, "fell of itself " + (c.count - before) + ", looks " + c.looks);
+            c.free();
+        }
+    }
+
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {
