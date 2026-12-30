@@ -418,16 +418,8 @@ public final class MatterEngine {
         if (time < looked + 1) { if (!gave) givers.yielded(); return; }
         int old = 0, all = 0; for (Brick b : grid.at) if (b != null) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; all++; if (givers.far(b.x * s, b.y * t, b.z * s, s, t)) old++; }
         if (old < MUCH * all) { if (!gave) givers.yielded(); looked = time; return; }
-        float had = Math.max(tight, 1) * cells; far = Math.min(gave ? far * had : had, WIDEST); if (!gave) stood = far; tight = Math.min(tight, 1); law.angle /= cells; cells = 1; handed = true; givers.handed(); freed();
+        float had = Math.max(tight, 1) * cells; far = Math.min(gave ? far * had : had, WIDEST); if (!gave) stood = far; tight = Math.min(tight, 1); law.angle /= cells; cells = 1; handed = true; givers.handed();
     }
-    /**
-     * What is finer than is asked for from now on and seen as its parent already gives its slot to the strike's first step. By the last reading old matter beside it still held it ({@link Brick#claimed}), and it went a step later: a blast had a fifth of its finest bricks in the step that throws it, and stood five metres lower for good.
-     */
-    private void freed() {
-        List<Brick> go = new ArrayList<>(); for (Brick b : grid.at) if (b != null) { whose(b); if (levelFor(b) <= b.level) continue; b.claimed = false; if ((b.idle > 0 || b.smooth > 0) && b.unseen()) go.add(b); }
-        go.sort(java.util.Comparator.comparingInt(b -> b.level)); grid.sooner(go); ready = grid.ready();
-    }
-
     /** The least share of the bricks worth it, and when it was too little, s: a second later it is counted again. */
     private static final double MUCH = .25; private double looked = -1e9;
     /** Bricks of such matter that are finer than is asked of them now: they go some steps later. */
@@ -704,12 +696,15 @@ public final class MatterEngine {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, column(thin[i + 5], thin[i + 4], tight, !old ? 1 : givers.near() ? far : Math.min(far, stood), givers.near()) * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) / slack);
         }
-        // an old round cloud beside something fresh: with cells of a third of its radius its top was a box, and all that gave was two bricks
-        if (way == 2 && givers.near()) { float own = grain(x + s / 2, y + t / 2, z + s / 2, slack); if (own > 0) cell = Math.min(cell, ROUND * own / slack); }
+        // an old round cloud beside something fresh: with cells of a third of its radius its top was a box, and all that gave was two bricks. By all of the box: the middle of one kilometres wide lies outside the cloud it holds
+        if (way == 2 && givers.near()) for (int i = 0; i < whole.length; i += 5) {
+            float dx = clamp(whole[i], x, x + s) - whole[i], dy = clamp(whole[i + 1], y, y + t) - whole[i + 1], dz = clamp(whole[i + 2], z, z + s) - whole[i + 2], r = whole[i + 3] * slack;
+            if (dx * dx + dy * dy + dz * dz < r * r) cell = Math.min(cell, ROUND * whole[i + 4] / slack);
+        }
         return cell;
     }
     /** An old round cloud goes to cells so many times its own ({@link #whole}), a level wider and no more. */
-    private static final float ROUND = 2;
+    private static final float ROUND = 1.5f;
 
     /**
      * The widest cells of a thin column of radius {@code r} whose own are {@code cell}, m, where all is {@code tight} times coarser and the old {@code far} times ({@link #far}; 1: it is not old). While something fresh is near the old stem goes with the rest of the old,
@@ -1730,19 +1725,11 @@ public final class MatterEngine {
         float dx = clamp(eyeX, x, x + s) - eyeX, dy = clamp(eyeY, y, y + t) - eyeY, dz = clamp(eyeZ, z, z + s) - eyeZ; return dx * dx + dy * dy + dz * dz < s * s / 4;
     }
 
-    /**
-     * Whether bricks go on to their parents' looks at the reading of the moment {@code read}, s, after that of {@code last}: once in the time of a step, however many parts it is cut into. Each part has its reading, and by those alone the six of a strike's first step took the
-     * whole way in one frame: the cap of a burst two minutes old changed its top at once.
-     */
-    static boolean goes(double last, double read) { return read < last || read > last + .049; }
-    private double faded = -1;
-
     /** A brick over its parent's detail goes to its own lumps, one that says no more than its parent to the parent's, little by little ({@link Brick#grain}). */
     private void grains(Brick[] of) {
-        boolean on = goes(faded, read); if (on) faded = read;
         for (Brick b : of) {
             if (b == null || grid.at[b.slot] != b) continue;
-            int grain = close(b) && !b.fine ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain > b.grain && !on) continue; if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
+            int grain = close(b) && !b.fine ? 0 : b.turned(grid.freeSlots() < grid.slots / 12); if (grain != b.grain) { b.grain = grain; word(b, 11, grain); }
         }
     }
 }

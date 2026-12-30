@@ -114,9 +114,6 @@ final class MatterGrid {
     /** Bricks of the last reading that may give way, the first of them first: empty, finer than is asked for now, or no different from their parent. */
     void spare(List<Brick> bricks) { spare.clear(); spare.addAll(bricks); }
 
-    /** These go before all others of them, the first of them first. */
-    void sooner(List<Brick> bricks) { java.util.Set<Brick> now = new java.util.LinkedHashSet<>(bricks); now.addAll(spare); spare(new ArrayList<>(now)); }
-
     /** How many could give way now. */
     int ready() { int n = 0; for (Brick b : spare) if (at[b.slot] == b && loose(b)) n++; return n; }
     /** Of them, whose matter gives way ({@link Brick#aside}). */

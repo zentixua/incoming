@@ -44,16 +44,6 @@ class BrickFlagsTest {
         assertEquals(1, b.smooth, "even matter says no more than the parent");
     }
 
-    /** The parts of a strike's first step have a reading each: an old cloud's bricks went the whole way to their parents in that one frame. */
-    @Test
-    void aBrickGoesToItsParentByTimeNotByReadings() {
-        for (int parts : new int[]{1, 2, 6}) {
-            int turns = 0; double last = 0; for (int i = 1; i <= 10 * parts; i++) if (MatterEngine.goes(last, .05 * i / parts)) { last = .05 * i / parts; turns++; }
-            assertTrue(turns >= 9 && turns <= 10, turns + " in ten steps of " + parts + " parts");
-        }
-        assertTrue(MatterEngine.goes(120, 0), "another time begins");
-    }
-
     /** With a strike near, clear air over an old cloud went at once, and the parent's cells laid a band of the cloud there. Where the parent is clear too nothing waits. */
     @Test
     void clearAirBesideACloudGoesAsItsParent() {
