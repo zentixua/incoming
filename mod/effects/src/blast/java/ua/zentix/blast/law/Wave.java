@@ -40,8 +40,8 @@ public final class Wave {
     private double cx, cy, cz, kg;
     /**
      * Cells lie by layers, as the front comes to them: those {@code n} steps from the charge from {@code from[n]} on, in rows of dx and dy, the one below the
-     * charge's plane of z beside the one above. A layer asks only the one before it and the one behind it, so the front runs through memory in one direction;
-     * in a plain cube each cell would be fetched from main memory ten times over.
+     * charge's plane of z beside the one above. A layer asks only the one inside it and the one outside it, so the front runs through memory in one direction;
+     * in a plain cube its neighbours lie far apart, and a strong wave waits for main memory.
      */
     private int[] from = new int[0];
     /** Shares of the open wave behind each cell, of its peak and of its impulse; what reaches a solid one from outside is not kept. */
@@ -57,7 +57,7 @@ public final class Wave {
     private static final int STANDS = 1 << 24, TURNED = 1 << 25, SHADED = 1 << 26;
     /** Of the twelve ways to a cell that touches by an edge, those that stay in the layer: by the signs of the steps, x first. */
     private static final int[][] MOVES = new int[27][];
-    /** Along two axes at once. */
+    /** The twelve ways: a step along two axes at once. */
     private static final int[] MX = new int[12], MY = new int[12], MZ = new int[12];
 
     static {
