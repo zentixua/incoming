@@ -4,6 +4,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FireStormLaw;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.WaterModel;
@@ -289,20 +290,20 @@ class PallFieldTest {
 
     /**
      * Fire haze lives the city's burning on the detonation clock ({@link PallField#clock}): hours on real time (a stopped day,
-     * a day-length mod), gone once the fires are out ({@link FireStorm#OUT_S}); the dust settles on its own real time.
+     * a day-length mod), gone once the fires are out ({@link FireStormLaw#OUT_S}); the dust settles on its own real time.
      */
     @Test
     void hazeBurnsItsHoursOnTheDetonationClock() {
         PallField p = new PallField(GROUND);
         assertTrue(haze(p, 20 * 600) > 0, "10 minutes: the city burns");
         assertTrue(haze(p, 20 * 6 * 3600) > 0, "6 hours: still smouldering");
-        assertEquals(0, haze(p, 20 * (FireStorm.OUT_S + 1)), 1e-12, "burnt out");
+        assertEquals(0, haze(p, 20 * (FireStormLaw.OUT_S + 1)), 1e-12, "burnt out");
         assertTrue(p.visible(20 * 6 * 3600));
         // fires out: the last smoke parcels drift away downwind and thin out within hours (the air in real time)
         double gone = -1;
-        for (double t = FireStorm.OUT_S; t < FireStorm.OUT_S + 12 * 3600 && gone < 0; t += 600) if (!p.visible(20 * t)) gone = t;
+        for (double t = FireStormLaw.OUT_S; t < FireStormLaw.OUT_S + 12 * 3600 && gone < 0; t += 600) if (!p.visible(20 * t)) gone = t;
         assertTrue(gone > 0, "the smoke never leaves");
-        assertEquals(0, haze(p, 20 * (FireStorm.OUT_S + 600)), 1e-12, "the smoke has left the burnt-out zone");
+        assertEquals(0, haze(p, 20 * (FireStormLaw.OUT_S + 600)), 1e-12, "the smoke has left the burnt-out zone");
     }
 
     /**
