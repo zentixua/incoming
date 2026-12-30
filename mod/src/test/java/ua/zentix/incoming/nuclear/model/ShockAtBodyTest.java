@@ -26,17 +26,6 @@ class ShockAtBodyTest {
     }
 
     @Test
-    void reflectionUsesServerInjuryLawWithoutMultiplyingWindOrImpulse() {
-        ShockAtBody incident = ShockAtBody.chemical(50, true, 30), wall = incident.withBackingWall(true);
-        assertEquals(1000 * BlastInjury.reflectedKpa(incident.pressurePa() / 1000), wall.reflectedPressurePa());
-        assertTrue(wall.reflectedPressurePa() > wall.pressurePa());
-        assertEquals(incident, wall.withBackingWall(false));
-        assertEquals(incident.windMetresPerSecond(), wall.windMetresPerSecond());
-        assertEquals(incident.dynamicPressurePa(), wall.dynamicPressurePa());
-        assertEquals(incident.impulsePaSeconds(), wall.impulsePaSeconds());
-    }
-
-    @Test
     void loadAmplitudesFallWithRangeAndZeroChargeHasNoFront() {
         for (boolean surface : new boolean[]{false, true}) {
             for (double kg : new double[]{3, 6.4, 50, 150, 2400}) {

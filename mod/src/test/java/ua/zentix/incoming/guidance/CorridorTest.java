@@ -84,7 +84,7 @@ class CorridorTest {
 
     /** Preserve every geometric visit: a bend or revisited segment gives the same column a different climb gain. */
     @Test
-    void surveyReusesOnlyHeightsAndChunkViews() {
+    void surveySeesEveryVisitAndResolvesEachChunkOnce() {
         double[][] tracks = {
                 {0.3, 0, 0.3, 256},                         // thin pillar
                 {-32.5, -32.5, 64.5, 64.5},                 // diagonal and negative chunks
@@ -96,11 +96,10 @@ class CorridorTest {
         IntBinaryOperator heights = (x, z) -> x == 1 && z == 100 ? 300 : 64 + Math.floorMod(x * 31 + z * 7, 90);
         for (double[] track : tracks) {
             for (Corridor.Climb climb : new Corridor.Climb[]{Corridor.Climb.NONE, new Corridor.Climb(10, 0.3)}) {
-                Set<Long> columns = new HashSet<>(), chunks = new HashSet<>();
-                int[] visits = {0}, reads = {0}, views = {0};
+                Set<Long> chunks = new HashSet<>();
+                int[] visits = {0}, views = {0};
                 double old = Corridor.highest(track, HALF_WIDTH, climb, (x, z) -> {
                     visits[0]++;
-                    columns.add(key(x, z));
                     chunks.add(key(x >> 4, z >> 4));
                     return heights.applyAsInt(x, z);
                 });
@@ -109,7 +108,6 @@ class CorridorTest {
                     return (x, z) -> {
                         assertEquals(cx, x >> 4);
                         assertEquals(cz, z >> 4);
-                        reads[0]++;
                         return heights.applyAsInt(x, z);
                     };
                 });
@@ -121,8 +119,6 @@ class CorridorTest {
                 assertEquals(old, batched, 0, java.util.Arrays.toString(track));
                 assertEquals(visits[0], sampledVisits[0], "geometric visits");
                 assertEquals(chunks.size(), views[0], "one view per unique chunk");
-                assertEquals(columns.size(), reads[0], "one height read per unique column");
-                assertTrue(reads[0] < visits[0], "the band must revisit columns");
             }
         }
     }

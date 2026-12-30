@@ -37,6 +37,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -583,100 +584,60 @@ public final class TerrainTiles {
 
     /** Ground height in a column: most detailed ready tile, client chunks first. */
     public static OptionalInt height(int x, int z) {
-        return column(x, z, false);
+        return whole(find(x, z, TerrainSource.Column::height, (c, i) -> c.height[i]));
     }
 
     /** Water depth above bottom in a column (0 land, capped at 16), as {@link #height}. */
     public static OptionalInt waterDepth(int x, int z) {
-        return column(x, z, true);
+        return whole(find(x, z, TerrainSource.Column::waterDepth, (c, i) -> c.depth[i]));
+    }
+
+    private static OptionalInt whole(double found) {
+        return Double.isNaN(found) ? OptionalInt.empty() : OptionalInt.of((int) found);
     }
 
     /**
      * Where nuclear dust lies in column (x, z) ({@link TerrainSource.Column#ground}: the ground under a canopy, as the
-     * client chunks give it), from the most detailed ready tile; {@link Double#NaN} unknown, also under leaves whose ground
+     * client chunks give it), as {@link #height}; {@link Double#NaN} unknown, also under leaves whose ground
      * the source did not measure.
      */
     public static double dustGround(int x, int z) {
+        return find(x, z, TerrainSource.Column::ground, Columns::ground);
+    }
+
+    /** Whether column surface cannot burn (nuclear firestorm), as {@link #height}: −1 unknown, 1 water, ice or snow, 0 other. */
+    public static int wet(int x, int z) {
+        double found = find(x, z, c -> wetness(c.color().id, c.waterDepth()), (c, i) -> wetness(c.color[i] & 0x3F, c.depth[i]));
+        return Double.isNaN(found) ? -1 : (int) found;
+    }
+
+    /** Map color of the column surface ({@code MapColor} id), as {@link #height}: −1 unknown, {@code MapColor.WATER} where water lies on top. */
+    public static int color(int x, int z) {
+        double found = find(x, z, c -> c.waterDepth() > 0 ? MapColor.WATER.id : c.color().id, (c, i) -> c.depth[i] > 0 ? MapColor.WATER.id : c.color[i] & 0x3F);
+        return Double.isNaN(found) ? -1 : (int) found;
+    }
+
+    /** A number of column {@code i} of a tile. */
+    private interface OfTile {
+        double read(Columns columns, int i);
+    }
+
+    /** What is known of column (x, z), layer by layer, client chunks before the distant one: the source's own column, else its most detailed ready tile. NaN: nothing. */
+    private static double find(int x, int z, ToDoubleFunction<TerrainSource.Column> live, OfTile ready) {
         for (int i = layers.size() - 1; i >= 0; i--) {
             Layer layer = layers.get(i);
             if (!live(layer)) continue;
             TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return now.ground();
+            if (now != null) return live.applyAsDouble(now);
             for (int l = 0; l <= MAX_LEVEL; l++) {
                 int span = SIZE << l;
                 Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
                 if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return t.columns.ground(j);
+                int j = (Math.floorMod(z, span) >> l) * SIZE + (Math.floorMod(x, span) >> l);
+                if (t.columns.has(j)) return ready.read(t.columns, j);
             }
         }
         return Double.NaN;
-    }
-
-    private static OptionalInt column(int x, int z, boolean water) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return OptionalInt.of(water ? now.waterDepth() : now.height());
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (t.columns.has(j)) return OptionalInt.of(water ? t.columns.depth[j] : t.columns.height[j]);
-            }
-        }
-        return OptionalInt.empty();
-    }
-
-    /**
-     * Whether column surface cannot burn (nuclear firestorm): most detailed ready tile, client chunks first;
-     * −1 unknown, 1 water, ice or snow, 0 other.
-     */
-    public static int wet(int x, int z) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return wetness(now.color().id, now.waterDepth());
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return wetness(t.columns.color[j] & 0x3F, t.columns.depth[j]);
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Map color of the column surface ({@code MapColor} id), as {@link #height}: most detailed ready tile, client chunks first;
-     * −1 unknown, {@code MapColor.WATER} where water lies on top.
-     */
-    public static int color(int x, int z) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return now.waterDepth() > 0 ? MapColor.WATER.id : now.color().id;
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return t.columns.depth[j] > 0 ? MapColor.WATER.id : t.columns.color[j] & 0x3F;
-            }
-        }
-        return -1;
     }
 
     private static int wetness(int color, int waterDepth) {

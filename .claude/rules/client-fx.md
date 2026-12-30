@@ -68,7 +68,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
-  births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
+  births. Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
   read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`); the one exception is a pinch of it off a crack (`Fx.veil`, `ground-tremor.md`), too small for the engine's cells.
@@ -81,7 +81,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `Fragments` counts live pieces itself (unticked over 2 ticks = gone); limit 1200 at `Particles: All`; when full a
   nearer piece evicts the farthest (the wave travels toward the camera) (`fx/FarthestPool` heap, `FarthestPoolTest`); sources share slots (`Fragments.share`,
   at least a quarter each). Open air skips vanilla's sweep (`util/OpenBox.clear`; a step that may touch a block, or a piece near a Sable craft:
-  `Particle.move` decides; `OpenBoxGameTests`). A grounded piece stops tumbling and crumbles after a second; first tick
+  `Particle.move` decides; `OpenBoxGameTests`). Crater clods (`BlastEffects.Clod`) do the same. In a frame a piece lays only the faces turned to the eye, by the light read once a tick. A grounded piece stops tumbling and crumbles after a second; first tick
   pulls its box out of blocks. Pieces are bodies of their material (`Fragments.Kind`) under wind (`Fragments.Wind`, nuke `BlastGust`) with quadratic drag,
   exact per-tick step (`Fragments.step`: a leaf's 3-tick settling diverges under Euler); lift 0.02–0.12 off ground,
   up to tan 25° off an edge (`LIFT_EDGE`); real gravity 0.0245. A crown piece is a foliage tuft (a single leaf is
@@ -104,8 +104,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   lets pieces without size or light fly in the game's own particle list, where other mods take part. Vary what it plays (ages, ways, materials): Java
   throws away code compiled for the one case it has seen, and `jfr print --events jdk.Deoptimization` of a first hit names what is missing. New
   landing code on the client thread joins one of them, and is measured there cold.
-- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
-  full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
+- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU, `SceneDepthTelemetryTest`): RenderDoc tells what they hold.
 - Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, the sandbox's log).
   Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,
