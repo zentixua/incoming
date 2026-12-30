@@ -79,8 +79,9 @@ class LineOfSightTest {
             LineOfSight.Columns ground = (x, z) -> 60 + (int) Math.floorMod(HashCommon.mix(ChunkPos.asLong(x, z) ^ seed), 12L);
             LineOfSight.Chunks ready = (cx, cz) -> (HashCommon.mix(ChunkPos.asLong(cx, cz) + seed) & 1) == 0 ? ground : null;
             LineOfSight.Columns whole = (x, z) -> ready.at(x >> 4, z >> 4) == null ? LineOfSight.UNKNOWN : ground.top(x, z);
-            // from the middle of a block, as an antenna stands: only a line exactly through a corner may take the one column beside it or the other
-            Vec3 from = new Vec3(r.nextInt(-100, 100) + .5, r.nextDouble(66, 74), r.nextInt(-100, 100) + .5);
+            // from the middle of a block, as an antenna stands: only a line exactly through a corner, or ending on one, may touch another column there; near the origin and far from it
+            int far = i % 2 == 0 ? 0 : -3_000_000;
+            Vec3 from = new Vec3(far + r.nextInt(-100, 100) + .5, r.nextDouble(66, 74), far + r.nextInt(-100, 100) + .5);
             Vec3 to = from.add(r.nextDouble(-300, 300), r.nextDouble(-6, 30), i % 4 == 0 ? 0 : r.nextDouble(-300, 300));
             boolean clear = LineOfSight.clear(from, to, whole);
             assertEquals(clear, LineOfSight.clearByChunks(from, to, ready), from + " to " + to + ", ground " + seed);

@@ -48,7 +48,7 @@ public final class LineOfSight {
     static boolean clearByChunks(Vec3 from, Vec3 to, Chunks chunks) {
         return GridWalk.walk(from.x, from.z, to.x, to.z, 16, (GridWalk.SpanVisitor) (cx, cz, t0, t1) -> {
             Columns columns = chunks.at(cx, cz);
-            // the ends of its part lie on the chunk's border: the column beyond is the neighbour's
+            // a part ends on the chunk's border: the column beyond is the neighbour's
             return columns == null || clear(from.lerp(to, t0), from.lerp(to, t1), (x, z) -> x >> 4 == cx && z >> 4 == cz ? columns.top(x, z) : UNKNOWN);
         }) >= 1;
     }
