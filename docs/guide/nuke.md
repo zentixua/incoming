@@ -2,22 +2,22 @@
 
 English · [Русский](ru/nuke.md)
 
-A nuclear warhead of 1 kt to 1 Mt on an ICBM, a cruise missile or a B-2 bomb: flash, mushroom cloud, blast wave, fires, and
+A nuclear warhead of 1 kt to 1 Mt on an ICBM, a Tomahawk or a B-2 bomb: flash, mushroom cloud, blast wave, fires, and
 with a ground burst a crater and a fallout trail. By default, one block represents one meter and the distant wave is slowed so you can see it coming.
 Distances below assume full radii.
 See [Not physical](not-physical.md) and [world settings](settings.md#world-settings).
 
 In an alarm, get under thick ground, avoid windows and do not look at the fireball. After a ground burst, leave the
-fallout trail or stay under cover; water washes contamination off you. [Survival and radiation](#how-to-survive)
+fallout trail or stay under cover; water washes the dust of black rain off you. [Survival and radiation](#how-to-survive)
 come first; [what happens](#what-happens) describes the strike.
 
 ## How to launch
 
 By default operators and the host of a single-player or LAN world can, cheats on or off.
 
-1. You need an ICBM item, or a missile or bomb plus a Nuclear Warhead ([recipes](munitions.md#recipes)).
-2. On the [map](map.md) pick the ICBM, or the missile or the B-2 with **Warhead: nuclear**. Set the yield from 1 kt up to
-   the world's limit (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the missile, a burst on the
+1. You need an ICBM item, or a Tomahawk or bomb plus a Nuclear Warhead ([recipes](munitions.md#recipes)).
+2. On the [map](map.md) pick the ICBM, or the Tomahawk or the B-2 with **Warhead: nuclear**. Set the yield from 1 kt up to
+   the world's limit (`nuclear.max_yield`, 100 kt by default, at most 1 Mt); for the ICBM and the Tomahawk, a burst on the
    ground (the default, with a crater and a fallout trail) or in the air (wider destruction). The bomb explodes
    underground.
 3. Pick the target. The map shows at once what the strike will do there.
@@ -41,8 +41,8 @@ After a burst the map shows its trace: the ring of the blast wave running along 
 and the fallout as it settles. By your mark stand the seconds until the wave reaches you, or the minutes until the fallout
 does.
 
-The strike goes where you aimed when you started holding. If the yield is above the world's limit or nuclear weapons are
-off, the panel says so and does not launch.
+The strike goes where you aimed when you started holding. If the designator is set above the world's limit, the panel lowers the
+yield to it. If nuclear weapons are off, the panel says so and does not launch.
 
 Existing worlds need no config edit: burst mode is not stored in `incoming-server.toml`. Older versions normally
 omitted AIR from saved designator settings because it was the default, so those designators switch to GROUND after
@@ -69,14 +69,14 @@ approach.
 If the world owner has allowed nuclear weapons for everyone, a player without operator rights needs a second key
 whenever someone else is online: another player within 16 blocks presses `.` within 30 seconds. A bar at the top of the screen shows both of you the time left. With `world.early_warning = true`, every player is told
 about such a launch. With it off, the second-key request still goes to nearby players who can authorize it; there is no automatic launch notice or target alarm. Once ordered, the ordinary launching player cannot recall the nuclear strike, even while it waits for a second key, except an ICBM still in preparation; an operator or the host can
-abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a missile or B-2
+abort it with `/incoming clear`. The non-operator ICBM still flies for at least 90 seconds, and a Tomahawk or B-2
 with a nuclear warhead still waits 90 seconds before launch, even with early warning off. The owner keeps their countdown and launch confirmations.
 
 ## How to survive
 
 - **Get underground.** A thick mass of natural ground shelters a closed bunker or cave from the wave, and earth
-  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, whatever
-  it is made of; four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
+  stops light and attenuates radiation. A roof of one or two blocks over a room caves in close to the burst, be it
+  wood, stone or iron (obsidian and netherite blocks hold); four blocks and more hold. An exposed natural ridge, overhang or wall up to three blocks thick can break
   too, and narrow natural pillars can topple.
   A block of stone cuts the radiation of the burst about a hundredfold, a block of earth about thirtyfold. A trench
   or a wall stops what comes straight from the fireball, but not the part
@@ -87,9 +87,14 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **You hear the wave as it passes.** It comes at its own speed, after the flash and after the ground (below): then one heavy blow, the push of
   air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
 - **The ground comes first.** A burst on the ground sends a push through it faster than sound goes through the air: a dull thud under your feet, under a second after the flash at 1.5 km,
-  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
+  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. The view trembles a little, dust trickles from roofs and ledges, and pebbles hop. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
 - **In a mine only the ground is heard.** Neither the blow nor the wind of the wave comes down there: a push from below (if the burst touched the ground), grit pattering from a ceiling of earth or rock, a second
   and heavier push as the wave passes overhead, and the last crumbs. Near a cave mouth the wave is heard the weaker, the farther you stand from daylight.
+- **You feel the front.** The moment the wave reaches you the view is thrown aside for less than a second, what you hold swings
+  after it, and the wind leans you over. Your aim does not move. At 100 kt and 5.5 km it is a hard jolt, at 15 kt and 12 km a light
+  shiver. Grass and leaves around you tear off and fly past. From about 1.5 psi the picture also blurs, loses colour and darkens at the
+  edges for one to three seconds. Camera shake and Concussion on screen in the [settings](settings.md#your-settings) weaken this or turn it
+  off; the gentle style has neither the jolt nor the blur. Sealed underground the wave neither jolts, stuns nor deafens you.
 - **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
   world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
   a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
@@ -97,9 +102,9 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   Death restores your hearing; logging out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and
   burns the side of the body that faces it.
-- **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt bare skin
-  reddens out to about 3.4 km, blisters out to 2.6 km and burns through out to 2.1 km; a cotton shirt catches fire out
-  to 1.6 km. Clothes shield you only until they catch fire: burning clothes burn the skin beneath
+- **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt in clear weather
+  a ground burst reddens bare skin out to about 2.5 km, blisters it out to 1.9 km and burns it through out to 1.5 km; a cotton
+  shirt catches fire out to 1.2 km. An air burst reaches about a third farther: 3.4, 2.5, 2.0 and 1.5 km. Clothes shield you only until they catch fire: burning clothes burn the skin beneath
   them, so where a shirt catches fire a dressed player is burned over the whole side facing the fireball, like an animal.
   Farther out, only the face and arms burn. Iron armour stops the light; leather catches fire later than a shirt.
   Burns take a share of your health and keep it until they heal: two game weeks for blisters, five for deep burns.
@@ -116,7 +121,7 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   night. If you were looking towards the fireball, its image burns a blind spot into your eyes for good, at 15 kt out to
   about 30 km by day and 50 km at night. The spot moves with your gaze and is fainter off to the side; it goes away only
   when you die. Creative mode is dazzled the same way but gets no blind spots; spectator mode only sees the white flash
-  and the afterimage. The "Flash brightness" setting weakens or turns all of it off.
+  and the afterimage. The "Flash brightness" setting weakens the white view, the dazzle, the afterimage and the blind spots alike; at 0 there are none of them.
   A sealed shelter blocks the new flash; windows and cave mouths admit scattered light according to the opening.
   Torches do not let the flash through rock. A fireball partly hidden by hills or trees lights you only by its visible
   part. Entering cover does not erase an acquired afterimage.
@@ -126,8 +131,8 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   The style or its own switches turn it off ([settings](settings.md)).
 - **Leave the fallout trail, or wait it out indoors.** Fallout lies on everything open to the sky and shines through
   roofs and walls: a block of stone or earth stops nearly all of it, a block of wood about 95%, glass almost nothing,
-  and an open doorway lets it in. Water washes the dust off you (rain does not); otherwise it fades only as slowly
-  as the fallout itself. Fallout lands where the wind carries the cloud, when the cloud gets there: tens of kilometres
+  and an open doorway lets it in. Dry fallout does not stick to you; black rain does: its dust stays on you and
+  irradiates you until you get into water (ordinary rain does not wash it off), otherwise it fades only as slowly as the fallout itself. Fallout lands where the wind carries the cloud, when the cloud gets there: tens of kilometres
   downwind an hour or more after the burst, even after the cloud is too thin to see. The trail is uneven: it bends, because
   the wind blows differently higher up and from place to place, and lies in patches, so one place can be several times more dangerous than
   another at the same distance. On the ground it weakens as the
@@ -141,7 +146,7 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
   die. Milk does not cure it. Animals and villagers get the same dose and sickness; the undead do not.
 
 A Geiger Counter in hand clicks and shows the dose rate and your dose. Craft it from copper and iron ingots, redstone
-dust, a note block and an electron tube ([recipe](munitions.md#recipes)). In creative mode the dose does not build up.
+dust, a note block and an electron tube (without Create, a glass bottle; [recipe](munitions.md#recipes)). In creative mode the dose does not build up.
 
 A protective suit from another mod shields you if it declares radiation shielding: Mekanism's hazmat suit does,
 and a datapack can give any armor a share ([for pack makers](packs.md#radiation-shielding-incomingradiation_shielding)).
@@ -175,7 +180,7 @@ burst shines for many seconds: your eyes adjust to it, so the land and dust it l
 while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange, with the same shadows.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
 With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
-It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.
+The game prepares this while the missile flies, and the land the flash will burn as well: after a burst without warning mostly the farther houses break into pieces, and the near ones turn into ruins at once, as all of them do without Sodium.
 Fires and thick dust can make the area hard to see through long after the strike. The air shimmers above the parts of
 the town that burn; over ground that does not burn it stays still. Torches, lanterns and other light
 sources light the dust around them and keep lighting the ground under the dust's shadow; with LambDynamicLights, so does
@@ -198,7 +203,7 @@ The wave sweeps away any remaining wisps of smoke from flash-heated surfaces as 
 
 With the default ground burst, the dust column joins the mushroom cap. With an explicitly selected air burst
 at the standard burst height, the column is thinner and starts apart from the cloud, with clean air between them, and
-comes up to it later. Under a burst close to the ground a second, smaller brown cap hangs below the first.
+comes up to it later.
 
 The cap stands kilometres above the haze, so it keeps the sun longer than the ground. As the sun sets, its light on the
 cloud turns golden, then red, and the edge of the earth's shadow climbs the stem and the cap; a large cap stays lit for a
@@ -206,18 +211,26 @@ while after sunset on the ground.
 
 Several bursts share one air: their clouds lean with the same wind, meet and merge.
 
-A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
-dust. The dust rises where the wave passes, and only from ground under the open sky: none is torn up inside a closed
-house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
-roofs and rubble give much less. The dust then moves with the air around it: it flows around hills and buildings, rises
+A ground burst leaves a crater and radioactive fallout downwind. A burst over open water raises white spray instead of
+dust; a wave that comes off the land carries its dust out over the water. The dust rises where the wave passes, and only
+from ground under the open sky: none is torn up inside a closed house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust, and so does a town where the
+wave breaks its houses; bare rock and ice give none.
+
+From afar the wave is a wide, even wall of dark dust; as it nears, it stands along the whole horizon. At 15 kt it is about 30 m high
+1 km from the burst and 20 m at 1.9 km; a larger yield raises it higher. Its face is dark, its crest is lit by the fireball. Billows climb the
+face, pass over the crest and stay behind, where an uneven, restless layer of dust lies. The wave goes over hills and round houses, and houses
+it is strong enough to break come down as it reaches them. Then it closes over you: on a meadow within some 2.5 km of a 15 kt burst
+you see about 10 to 30 metres for the first half minute, on sand less. Over the meadow about half of the dust falls within a minute; after a larger
+burst, and over sand, bare earth and towns, it hangs for minutes. The dust moves with the air around it: it rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
 air and adds up; at most eight waves lift dust at once.
-For the first seconds a thin white condensation shell stands over the wave: the air behind it expands and cools below its dew
-point (Minecraft air is humid enough for it in clear weather and in rain).
-The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
+In moist air the wave leaves thin rings of mist at several heights round the ball and the stem: behind the front the air expands and cools
+below its dew point. They open from the middle, spread and melt within about ten seconds, longer for large yields; how many there are and
+how high they stand differ by place and day. In rain a dome of mist joins them.
+The wave's dust is dark brown over fields, woods and towns alike, paler over sand and white over snow. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
-All of them need a graphics card with OpenGL 4.3: without it (macOS has none), and on an old NVIDIA card run by the open Linux driver nouveau, they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces.
+All of them need a graphics card with OpenGL 4.3: without it (macOS has none), and on an NVIDIA card run by the open Linux driver nouveau, they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces. Fires after the strike still show: below OpenGL 4.4, and with nouveau, as the game's own fire on the burning blocks nearest to you.
 Burns, radiation and falling debris can still hurt you after the flash, so stay under cover and watch your dose.
 
 Villagers, wandering traders, witches, illagers and piglins who see the fireball stop and throw their arms before their faces.

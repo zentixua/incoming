@@ -3,11 +3,11 @@
 English · [Русский](ru/commands.md)
 
 The `/incoming` command orders conventional strikes and ICBMs and provides administration tools. It does not select
-a nuclear warhead for a cruise missile or B-2; use the designator for that. Its entity argument selects a player or
+a nuclear warhead for a Tomahawk or B-2; use the designator for that. Its entity argument selects a player or
 mob, rather than the designator's aircraft picker. For a regular player the command uses
 munitions and follows the same [rules](rules.md) as the designator; for operators and command blocks it does not.
 
-Conventional `<weapon>` values: `drone` (or `shahed`), `loiter` (`lancet`), `missile`, `rocket` (`grad`), `bunker`.
+Conventional `<weapon>` values: `drone` (or `shahed`), `shahed_238`, `loiter` (`lancet`), `missile` (Tomahawk), `kh_101`, `rocket` (`grad`), `bunker`.
 The separate `nuke` syntax is below; it has no entity target, `at <x z>` form or salvo command.
 
 ## Conventional strikes
@@ -19,12 +19,13 @@ The separate `nuke` syntax is below; it has no entity target, `at <x z>` form or
 | `/incoming <weapon> at <x z>` | strike at a place on the ground; the server finds its height, as for a place picked [on the map](map.md) |
 | `/incoming <weapon> at <x y z>` | strike at exactly this point; above the ground the round bursts in the air, a bomb falls to the ground |
 | `/incoming salvo <weapon> <count> <spread> [target]` | salvo; the target is `me` (where you stand, the default), `look`, a player or mob, `at <x z>` or `at <x y z>` |
-| `… via <x z> [<x z> …]` | route: up to five points, for the Shahed, missile, Lancet and B-2 only |
-| `… from <x z>` | launch point: a launcher sets up there (or at the nearest open, level spot within about 100 blocks) and stays until an abort; if there is none, the rounds take off from there without it (operators only) |
+| `… via <x z> [<x z> …]` | route: up to five points, for the Shaheds, Tomahawk, Kh-101, Lancet and B-2 only |
+| `… from <x z>` | launch point: a launcher sets up there (or at the nearest open, level spot within about 100 blocks) and stays until an abort; if there is none, the rounds take off from there without it; the Kh-101 and the B-2 only come in from that side (operators only) |
 | `… tag <name>` | name a group of orders, to check or recall them together (see below) |
 
 `from` and `via` go after the salvo target, `from` first; `tag` comes last. A single round on a route is a salvo of
-one: `salvo drone 1 0 …`.
+one: `salvo drone 1 0 …`. The count and the spread are cut to `launch.max_salvo` and `launch.max_spread`
+(30 and 150 by default), for operators and command blocks too.
 
 Every strike command returns how many rounds its order was given: a salvo of 20 returns 20 at once, although its
 rounds launch over the next seconds; an ICBM returns 1; a refused order returns 0. Command blocks and
@@ -38,7 +39,7 @@ another mod's check of an order is carried out on the next tick: it returns 0 an
 | `/incoming nuke [kt [air\|ground]]` | ICBM where you are looking |
 | `/incoming nuke at <x y z> [kt [air\|ground]]` | ICBM at a point |
 | `/incoming nuke [at <x y z>] [kt [air\|ground]] from <x z>` | ICBM from a chosen ground pad (operator only); no waypoints |
-| `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses fall later than the wave passes |
+| `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses near the burst can turn into ruins after the wave has passed |
 | `… tag <name>` | at the end of any `nuke` command: name a group of orders |
 | `… prep <seconds>` | after the yield: [preparation](nuke.md#how-to-launch) before the ICBM lifts off, 0–3600 s; without it, by yield |
 
@@ -63,7 +64,7 @@ Without a number: the world's `nuclear.default_yield` (15 kt by default). Withou
 For ordinary players, Grad rockets already in flight and released bombs continue to their targets; nuclear orders
 cannot be recalled, including those waiting for a second key; only an ICBM still in preparation can.
 
-A tag is one word of up to 32 letters, digits and `_ - . +`; capital letters count. Any number of orders, from any
+A tag is one word of up to 32 Latin letters, digits and `_ - . +`; capital letters count. Any number of orders, from any
 player, may share a tag, and it stays with them after a server restart. `status` returns the number of unfinished
 rounds: a datapack can wait for it to reach 0 (see [For server owners and pack makers](packs.md#command-results-status-and-tags)).
 
@@ -100,11 +101,11 @@ the right to launch, and a nuclear launch waiting for a second key asks its owne
 | `grid.enabled` | a strike near a [substation](blackout.md) knocks it out and darkens its area; a nuclear strike's blackout needs it too. TNT and creepers near a substation follow its current value |
 | `nuclear.enabled` | nuclear weapons: the ICBM, nuclear warheads, `/incoming nuke` |
 | `nuclear.ops_only` | only operators and the host launch nuclear strikes; off: other players need a second key |
-| `nuclear.carrier_nukes` | a nuclear warhead on the cruise missile and the B-2 |
+| `nuclear.carrier_nukes` | a nuclear warhead on the Tomahawk and the B-2 |
 | `launch.designator_for_everyone` | the designator works for every player, not only operators |
 | `launch.max_salvo` | largest salvo, 1–100 rounds |
 | `launch.max_spread` | largest salvo spread, 0–500 blocks |
-| `launch.max_active_per_player` | how many unfinished rounds a player may have for a new order to be accepted, 0–100000; 0: no limit |
+| `launch.max_active_per_player` | how many rounds waiting to launch or in flight a player may have for a new order to be accepted, 0–100000; 0: no limit; operators are exempt |
 
 With the five `world.*` rules and `grid.enabled` off, conventional strikes change no block and cut no power: an arena
 keeps its shape round after round ([example](packs.md#world-rules-for-a-minigame)). Nuclear strikes have their own
@@ -141,7 +142,7 @@ see it now.
 |---|---|
 | `/incoming launcher <x y z>` | status: mission, stock, last signal |
 | `… fire` | order by the mission, like a redstone signal; returns how many rounds the order was given, like a strike command |
-| `… mission <weapon> <count> <spread> <x z> [via <x z> …]` | mission without player rules; the target is a place on the ground or, with `<x y z>`, a point |
+| `… mission <weapon> <count> <spread> <x z> [via <x z> …]` | mission without player rules; the weapon is `drone`, `shahed_238`, `loiter`, `missile` or `rocket`; the target is a place on the ground or, with `<x y z>`, a point |
 | `… clear` | remove the mission |
 | `… load <N>` | put N munitions of the mission's weapon into stock |
 | `… owner <player>`, `owner none` | change the owner or make the launcher ownerless |
@@ -157,20 +158,20 @@ console.
 /incoming salvo loiter 5 20 look
 /incoming salvo drone 1 0 at 800 64 200 via 300 -100 600 -50
 /incoming salvo missile 4 10 at 120 70 -340 from -900 400
-/incoming salvo rocket 40 30 at 120 70 -340 tag wave1
+/incoming salvo rocket 30 30 at 120 70 -340 tag wave1
 /incoming status tag wave1
 /incoming nuke at 2000 64 0 1 ground
 /incoming launcher 100 64 -20 mission missile 2 10 120 70 -340
 /incoming rule world.block_damage false
 ```
 
-1. A cruise missile at the player Steve (if spotted).
+1. A Tomahawk at the player Steve (if spotted).
 2. A ripple of 20 Grad rockets with a spread of 25 blocks at a point.
 3. A swarm of five Lancets where you are looking.
 4. One Shahed at a point, detouring through two route points.
-5. Four cruise missiles at a point from a launcher at -900 400 (operator).
-6. A Grad ripple of 40 rockets in the group `wave1`.
+5. Four Tomahawks at a point from a launcher at -900 400 (operator).
+6. A Grad ripple of 30 rockets in the group `wave1`.
 7. How many rounds of `wave1` are still waiting, flying or exploding.
 8. A 1 kt ground burst at a point.
-9. A mission for the launcher at 100 64 -20: two cruise missiles with a spread of 10 blocks at a point (operator).
+9. A mission for the launcher at 100 64 -20: two Tomahawks with a spread of 10 blocks at a point (operator).
 10. From now on, conventional strikes break no blocks (operator).

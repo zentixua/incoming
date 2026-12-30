@@ -35,15 +35,16 @@ will fly and when it lands above them. When the reticle locks onto a mob, a play
 | nuclear burst on the ground or in the air | Ctrl+wheel |
 | launch a nuclear strike | hold LMB for three seconds |
 
-The red area on the ground is where a salvo can land. For a nuclear strike a small map in the corner shows how far it
+The red circle on the ground is where a salvo can land. It lies on the ground itself, under trees and wires, and on distant land drawn by Voxy or Distant Horizons too. For a nuclear strike a small map in the corner shows how far it
 reaches and whether it reaches you.
 
-The binoculars lock onto mobs, players, aircraft and blocks up to 400 blocks away. Farther out they mark the ground you
+The binoculars lock onto mobs, players, aircraft and blocks up to 400 blocks away; the world owner can [set](settings.md#world-settings) from 32 to 1024. Farther out they mark the ground you
 see, as far as the air lets you make it out: 20 km in clear weather, 5 km in rain, 1 km in a thunderstorm, and no farther
 than the map reaches. Past your render distance this needs distant terrain from Voxy, Distant Horizons or LOD Server
 Support; without one, use [the map](map.md).
 
-The map and the binoculars share one order: what you set on one, the other launches.
+The map and the binoculars share the weapon, count, spread and nuclear settings: what you set on one, the other launches. The
+route and the launch site work only for launches from the map.
 
 ## Projectiles on screen
 

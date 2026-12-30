@@ -15,12 +15,12 @@ a nuclear launch that waits for a second key or warning, or `/incoming nuke now`
 |---|---|
 | `StrikeOrderEvent$Request` | The order passed Incoming's own checks (permissions, targeting rules, nuclear rules, the active-strike limit, a launcher's mission and stock). Cancel it to refuse the order; nothing is paid yet. |
 | `StrikeOrderEvent$Rejected` | The order was refused after its request: cancelled by a listener, or the player lacked munitions when paying. |
-| `StrikeOrderEvent$Accepted` | The order is recorded and paid. It says how many rounds it has and how they are paid: upfront from the player's inventory, one by one from a fixed launcher's magazine, or not at all (console, command blocks, operators, creative). |
+| `StrikeOrderEvent$Accepted` | The order is recorded and paid. It says how many rounds it has and how they are paid: upfront from the player's inventory, one by one from a fixed launcher's magazine, or not at all (console, command blocks, operators' commands, creative). |
 | `StrikeRoundEvent$Released` | A round leaves: a projectile takes its rail or starts from afar, an ICBM launches, a `nuke now` burst begins. |
 | `StrikeRoundEvent$Ended` | A round is over: its warhead went off, it was shot down, it failed (crashed before arming, a failed launch), or it was recalled or cancelled. It also says whether the round's munitions came back and whether its owner steered it through its camera. |
 | `NuclearDetonationEvent` | A nuclear warhead bursts: position, yield, air or ground burst, and the order and round it belongs to. |
 | `NuclearRuinsSettledEvent` | A nuclear blast's ruins are finished in the saved world: every saved chunk of its ruin zone (after an operator's `/incoming clear`, of the part its wave had reached) has them. Chunks generated later get theirs when they load. |
-| `GridOutageEvent` | A power outage begins: a substation was knocked out or a nuclear burst cut the grid. |
+| `GridOutageEvent` | A power outage begins: a substation was knocked out, a nuclear burst cut the grid, or an operator ran `/incoming grid blackout`. |
 | `GridRestoreEvent` | This outage no longer darkens any district (another outage may still darken some). An outage around a destroyed area ends only when power is restored by command. |
 
 Every request ends in exactly one `Rejected` or `Accepted`, and every round of an accepted order ends in exactly one
@@ -132,7 +132,7 @@ scoreboards, datapacks and a game master that follows advancements use them as t
 
 | Advancement | Criterion trigger | Granted when |
 |---|---|---|
-| `incoming:strikes/root` (the tab) | `minecraft:inventory_changed`, `incoming:round_released` | the player holds any Incoming item or launches a round |
+| `incoming:strikes/root` (the tab) | `minecraft:inventory_changed`, `incoming:round_released` | the player has any Incoming item in the inventory or launches a round |
 | `incoming:strikes/first_strike` | `incoming:round_released` | a round of the player's leaves |
 | `incoming:strikes/camera_strike` | `incoming:camera_guided_hit` | a round the player steered through its camera goes off |
 | `incoming:strikes/first_interception` | `incoming:round_intercepted` | the player's SAM or weapon shoots down a hostile round |
@@ -143,7 +143,7 @@ Your own advancements can use the triggers with these conditions (all optional, 
 
 | Trigger | Conditions |
 |---|---|
-| `incoming:round_released` | `weapon`: `drone`, `loiter`, `rocket`, `missile`, `bunker` or `nuke` |
+| `incoming:round_released` | `weapon`: `drone`, `shahed_238`, `loiter`, `rocket`, `missile`, `kh_101`, `bunker` or `nuke` |
 | `incoming:camera_guided_hit` | `weapon` |
 | `incoming:round_intercepted` | `weapon` (of the round shot down), `by_sam` (true for a SAM, false for the player's own weapon) |
 | `incoming:nuclear_survived` | `overpressure_psi`, `yield_kt` (number ranges, as `{"min": 5}`) |
@@ -243,8 +243,8 @@ or deny each right per player or group, and per dimension through its contexts.
 | Node | Without a permission mod | What it allows |
 |---|---|---|
 | `incoming.launch` | everyone with `launch.designator_for_everyone` on, otherwise operators | the designator, its map and abort, strike commands |
-| `incoming.launch.<weapon>` | everyone | one weapon: `drone` (Shahed-136), `loiter` (Lancet), `rocket` (Grad), `missile` (cruise missile), `bunker` (B-2 with its bomb), `nuke` (ICBM) |
-| `incoming.nuclear` | everyone with `nuclear.ops_only` off, otherwise operators and the host of a single-player or LAN world | nuclear orders, a nuclear warhead on a cruise missile or B-2 included, and turning a second key |
+| `incoming.launch.<weapon>` | everyone | one weapon: `drone` (Shahed-136), `shahed_238` (Shahed-238), `loiter` (Lancet), `rocket` (Grad), `missile` (Tomahawk), `kh_101` (Kh-101), `bunker` (B-2 with its bomb), `nuke` (ICBM) |
+| `incoming.nuclear` | everyone with `nuclear.ops_only` off, otherwise operators and the host of a single-player or LAN world | nuclear orders, a nuclear warhead on a Tomahawk or B-2 included, and turning a second key |
 | `incoming.launcher.link` | as `incoming.launch` | linking fixed launchers to a designator and giving them missions |
 
 - The nodes apply to every order a player gives: the designator, the commands they type (an operator's too, and
@@ -287,8 +287,8 @@ for any explosion.
 
 - The claim mod decides as for any explosion: in Open Parties and Claims the claim's explosion protection, in FTB
   Chunks the team's "Allow explosions" setting. A conventional strike, and the collapse and fire that follow it, carry its
-  projectile as the source of the explosion, not its owner. A nuclear burst has no source, so FTB Chunks protects
-  against it only with `protect_unknown_explosions` on (its default).
+  projectile as the source of the explosion, not its owner. A nuclear burst always carries an ICBM as its source,
+  whatever brought it, so FTB Chunks protects against it with `protect_unknown_explosions` off too.
 - A nuclear burst decides each chunk for good: a chunk found protected when the flash or the wave reaches it keeps its
   blocks for that whole burst, even if the claim is removed a moment later, and a claim placed after the flash still
   keeps the wave out. The decision is saved with the world: ruins built after a restart, or when a far chunk loads
@@ -305,8 +305,8 @@ For mod authors: Incoming asks through `ExplosionEvent.Detonate` with an explosi
 `ua.zentix.incoming.api.ClaimQuery` (zero radius) whose block list holds the positions about to change, only in chunks
 already loaded; one with an empty block list and with entities asks whether a blast may hurt them. It is a question, not
 an explosion: a listener that reacts to explosions themselves (effects, sounds) should skip it.
-`ua.zentix.base.api.OwnExplosions.question(explosion)` tells every such question, those of our explosions and fires mods
-too, which are not of class `ClaimQuery`.
+`ua.zentix.base.api.OwnExplosions.question(explosion)` tells every such question, those asked by the bundled
+libraries too, which are not of class `ClaimQuery`.
 
 ## Redstone
 
@@ -320,6 +320,8 @@ learn of a change on the tick it happens, observers included. It works the same 
 | SAM | its radar's latest sweep (every half second) saw a hostile projectile, whether or not it would fire at it | no hostile projectile in its radar's sight; a solid roof over it blinds it |
 | Transformer Substation | it works (hums) | it is knocked out (sparks and burning oil), until power starts coming back to its area |
 
+- A hopper or a Create funnel that touches the SAM does not get its signal, so it goes on loading missiles; other blocks that
+  should not get it can be added to the block tag `incoming:loaders`.
 - The SAM's comparator output is still its stock. A SAM without an owner counts every projectile hostile; one without
   missiles still gives the signal. Details: [Defense](defense.md#redstone).
 - The substation's signal follows the substation itself, not its district: another substation's outage over it leaves
@@ -354,8 +356,8 @@ not:
 
 | Looking at | Everyone sees | The owner's side and operators also see |
 |---|---|---|
-| Fixed launcher | rounds of its mission's weapon in stock (munitions held, without a mission); ready to fire, or cannot fire, with the reason when it is about the launcher itself: no mission, busy, buildings in the way | the owner, the mission (weapon, count, target, spread) and every reason it cannot fire |
-| SAM | missiles on the rails and in stock; how many hostile targets its radar tracks, or that a roof blinds it | |
+| Fixed launcher | rounds of its mission's weapon in stock (munitions held, without a mission); ready to fire, or cannot fire, with the reason when it is about the launcher itself: no mission or busy; buildings in the way show only after a failed launch, in the launcher's own status line | the owner, the mission (weapon, count, target, spread) and every reason it cannot fire |
+| SAM | missiles on the rails and in stock; how many hostile targets its radar tracks, or that it is blocked from above and cannot fire | |
 | Transformer Substation | working; knocked out, and in how many hours of the world's day repairs start; or without power in a destroyed zone | |
 | Strike projectile | its weapon | its owner |
 
@@ -373,8 +375,8 @@ Fixed launcher, peripheral type `incoming_launcher`:
 
 | Method | Returns |
 |---|---|
-| `getStatus()` | a table: `weapon` (the mission's, as on the rack; absent without a mission), `ready` (a signal now would fire it), `busy`, and when it is not ready, `reason` (a code) and, for a reason about the launcher itself, `message` (the English text) |
-| `getStock()` | rounds held per weapon: `drone` (Shahed-136), `missile`, `rocket` (Grad), `loiter` (Lancet) |
+| `getStatus()` | a table: `weapon` (the mission's, as on the rack; absent without a mission), `ready` (a signal now would give the order; buildings in front of the rack are checked only at launch), `busy`, and when it is not ready, `reason` (a code) and, for a reason about the launcher itself, `message` (the English text) |
+| `getStock()` | rounds held per weapon: `drone` (Shahed-136), `shahed_238` (Shahed-238), `missile` (Tomahawk), `rocket` (Grad), `loiter` (Lancet) |
 | `fire()` | `true` when the order is given, otherwise `false, reason, message` (`false, "private"` for a reason about the owner or the mission) |
 
 `fire()` is a redstone signal: the same order in the owner's name with the owner's rights and limit, the same refusals,
@@ -392,7 +394,7 @@ SAM, peripheral type `incoming_sam`:
 | Method | Returns |
 |---|---|
 | `getStock()` | `ready` (missiles on the rails), `rails`, `stored` |
-| `getTracking()` | from its radar's latest sweep: `tracking` (a hostile target, as the redstone signal), `hostile`, `tracks` (everything on the radar), `covered` (a roof blinds it) |
+| `getTracking()` | from its radar's latest sweep: `tracking` (a hostile target, as the redstone signal), `hostile`, `tracks` (everything on the radar), `covered` (something above it, leaves included: it cannot fire; a solid roof also blinds the radar) |
 | `isTracking()` | `true` while its radar tracks a hostile target |
 
 While its radar tracks a hostile target, every sweep (twice a second) sends the event `incoming_alert` to the computers
@@ -416,8 +418,8 @@ end
 
 ## Blocks from other mods
 
-How a block holds up in a strike comes from data that a datapack or a mod can extend: a data map for what a bomb and a
-charge in contact go through, block tags for what a blast wave breaks, and block tags for what the heat of a burst
+How a block holds up in a strike comes from data that a datapack or a mod can extend: a data map for what a bomb goes
+through and where a warhead's fuze fires, a data map of materials for what a charge and a blast wave break, and block tags for what the heat of a burst
 sets alight. A file in your datapack at the same path adds its entries to Incoming's own (a block or a `#tag`); with
 `"replace": true` at its top it drops Incoming's entries instead. Strikes made after `/reload` use the new data.
 
@@ -427,18 +429,16 @@ sets alight. A file in your datapack at the same path adds its entries to Incomi
 
 | Field | Values | What it sets |
 |---|---|---|
-| `kind` | `soil`, `rock`, `concrete`, `fluid`, `stop` | the medium the B-2's bomb goes through (Young's equations): soil right under `concrete` is twice as hard for the first 5 blocks; `fluid` slows the bomb by density alone; `stop` stops the bomb and every charge |
+| `kind` | `soil`, `rock`, `concrete`, `fluid`, `stop` | the medium the B-2's bomb goes through (Young's equations): soil right under `concrete` is twice as hard for the first 5 blocks; `fluid` slows the bomb by density alone; `stop` stops the bomb |
 | `s` | number | Young's penetrability, larger is softer (for `fluid`, the density in kg/m³). Vanilla: dirt 12, sand 7.5, gravel 5, stone and concrete 0.84, deepslate 0.67 |
-| `breach` | `earth`, `poor`, `rock`, `dense`, `reinforced` | how hard a charge in contact finds it to blow through (U.S. Army FM 5-250): earth; timber and poor masonry; stone, brick and plain concrete; dense concrete; reinforced concrete. Without it: `soil` is earth, `rock` and `concrete` are rock |
+| `breach` | `earth`, `poor`, `rock`, `dense`, `reinforced` | only the picture of a hit on a slab over a void: whether it looks blown through (U.S. Army FM 5-250). What breaks goes by [`facts`](#strength-against-a-blast-the-facts-data-map). Earth; timber and poor masonry; stone, brick and plain concrete; dense concrete; reinforced concrete. Without it: `soil` is earth, `rock` and `concrete` are rock |
 | `thickness` | metres, 1 if left out | how much material one full block stands for: a vanilla concrete block is a 0.2 m wall, a plank 0.04 m of boards. Slabs, stairs and other partial blocks count only the part of the path inside their shape |
 
-An entry changes how far the B-2's bomb goes into the block, and how far the charge of any warhead that goes off against it
-blows through into a room or cave behind. A block without an entry
-counts as brick for the bomb (`s` 1, a full metre), and resists a charge by the tool that mines
-it. The bomb's underground blast needs no entry: any whole block of stone or masonry around the charge turns to gravel (natural stone to
-cobblestone or cobbled deepslate); soil, wood, chests and machines stay. A block without an entry that is mined with an axe and has no container or machine inside counts as planks for both (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
-glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. Otherwise a charge goes by the tool: axe as timber, shovel or hoe as earth, pickaxe up to cobblestone's hardness as stone, anything harder as reinforced
-concrete. No charge blows through a block with blast resistance 1200 or more.
+An entry changes how far the B-2's bomb goes into the block, and whether a warhead's body goes through it before the charge
+goes off. A block without an entry
+counts as brick-hard rock for the bomb (`s` 1, a full metre). The bomb's underground blast needs no entry: any whole block of stone or masonry around the charge turns to gravel (natural stone to
+cobblestone or cobbled deepslate); soil, wood, chests and machines stay. A block without an entry that is mined with an axe and has no container or machine inside counts as planks (0.04 m of boards) when its shape is not a full block; a full one (a log, a solid wooden block) counts as a bookshelf, a full metre of timber. Glass of any mod joins the shipped
+glazing entry (8 mm per full block) through the common `c:glass_blocks` and `c:glass_panes` tags. No charge blows through a block with blast resistance 1200 or more.
 
 A mod's reinforced concrete as a bunker wall, one full metre of reinforced concrete per block:
 
@@ -456,8 +456,9 @@ A mod's reinforced concrete as a bunker wall, one full metre of reinforced concr
 ```
 
 With it the B-2's bomb goes about 4 blocks into this concrete at game flight speeds (about 9 with real ones, preset
-`REAL`), where it goes through about 20 blocks of vanilla concrete. A cruise missile's warhead blows through a wall of up to 2
-blocks of it into the room behind, a Shahed-136's through 1 block, a Grad rocket's or a Lancet's through none.
+`REAL`), where it goes through about 20 blocks of vanilla concrete. In the picture of a hit a
+Tomahawk's warhead blows through a wall of up to 2 blocks of it into the room behind, a Shahed-136's through 1 block, a
+Grad rocket's or a Lancet's through none; the blocks it really breaks are set by the material in the next data map.
 
 ### Strength against a blast: the `facts` data map
 
@@ -508,7 +509,7 @@ The heat of a burst sets fire only to thin, dry fuel; each class needs its own a
 | `incoming:pulse_leaves` | leaves | leaves | a fuel fireball |
 
 The flash of a nuclear burst ignites only paper, fabric and dry plants, and the turf of dry biomes; live grass, leaves
-and wood char and smoke but do not catch. The fireball of a Shahed-136's or a cruise missile's burning fuel ignites
+and wood char and smoke but do not catch. The fireball of a Shahed-136's or a Tomahawk's burning fuel ignites
 every class in the table, but only blocks that vanilla fire can burn; a block in none of them counts as grass when
 vanilla fire spreads over it quickly, and otherwise does not catch from a flash that short (wood only chars).
 
