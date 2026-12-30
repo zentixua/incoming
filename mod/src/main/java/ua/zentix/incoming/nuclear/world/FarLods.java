@@ -85,8 +85,7 @@ public final class FarLods {
     /** Maximum queued trace requests: ring feeds more as queue reads. */
     static final int SCORCH_QUEUE = 2 * VISITS;
     /**
-     * Server-thread trace snapshots per tick, in chunks with disk heightmaps ({@link DiskShots.Read#cost}): snapshot
-     * tens of microseconds, heightmap priming up to 1.4 ms.
+     * Server-thread trace snapshots per tick, tens of microseconds each.
      */
     static final int SHOTS_PER_TICK = 2 * PER_TICK;
     /**
@@ -472,7 +471,6 @@ public final class FarLods {
         if (shots.isEmpty()) return;
         java.util.List<Read> taken = new java.util.ArrayList<>();
         java.util.List<ChunkShot> made = new java.util.ArrayList<>();
-        int cost = 0;
         long until = System.nanoTime() + SHOT_NANOS;
         // server thread only: peek/poll return same chunk
         for (Read r; (r = shots.peek()) != null; ) {
@@ -482,7 +480,7 @@ public final class FarLods {
                 continue;
             }
             String skip = r.scorch.read().skip();
-            if (skip == null && (cost >= SHOTS_PER_TICK || !taken.isEmpty() && System.nanoTime() >= until
+            if (skip == null && (taken.size() >= SHOTS_PER_TICK || !taken.isEmpty() && System.nanoTime() >= until
                     || RuinWorkers.inFlight() + taken.size() >= RuinWorkers.capacity())) break;
             shots.poll();
             if (skip != null) {
@@ -490,10 +488,9 @@ public final class FarLods {
                 continue;
             }
             DiskShots.Read read = r.scorch.read();
-            cost += read.cost();
             try {
                 // LOD-copy trace, not ruins: flash-layer chunk already traced
-                made.add(ChunkShot.fromDisk(read.primed(Blast.SERVER), null, null));
+                made.add(ChunkShot.fromDisk(read, null, null));
                 taken.add(r);
             } catch (RuntimeException e) {
                 // mod block state with throwing properties: no copy, not “Exception ticking world”
