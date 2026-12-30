@@ -9,7 +9,7 @@ import java.util.function.DoubleUnaryOperator;
  * <p>
  * It lifts dust only where it passes over open ground. The engine gives a column of ground its dust on the first surface
  * under open sky and nowhere else, so nothing rises inside a closed house; smoke and dust still blow in through an opening with the air.
- * No push goes with it, unless the wind behind it throws the air near the ground ahead and then up ({@code hurl.csh}): such a front stands up as a wall of lobes.
+ * No push goes with it, unless the wind behind it throws the air near the ground ahead and up ({@code hurl.csh}): along such a front goes a great roll.
  *
  * @param r        nodes, m from the point, rising
  * @param arrival  when it comes, s
@@ -23,7 +23,7 @@ import java.util.function.DoubleUnaryOperator;
  * @param heat     buoyancy of heated ground, m³/s² (m⁴/s² per m²), given off evenly over {@code warm}
  * @param warm     how long the ground gives its heat, s
  * @param ahead    how fast the air near the ground is thrown ahead, m/s
- * @param up       how fast it is thrown up after that, m/s; it lifts the dust to about {@code top}. 0: this front only lifts dust. The throw lasts by {@code duration}, {@link #THROW} at least
+ * @param up       how fast it is thrown up with that, m/s; it lifts the dust to about {@code top}. 0: this front only lifts dust. A throw lasts {@code top} over {@code up}, and its dust is there within it, not over {@code duration}
  * @param once     by kind: fine dust, m² on a square metre, that lies there and is not found again once a wave has taken it, as on a street; 0: there is always more, as of soil
  */
 public record Front(double[] r, double[] arrival, double[] duration, double[] top, List<Dust> kinds, List<Dust> dusts, double[][] fine, double[][] coarse, double[][] mist,
@@ -62,7 +62,7 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return false;
     }
 
-    /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same): early quickly, then as the wind dies. */
+    /** Share of a place's dust in the air after share {@code s} of the time it is lifted ({@code wave.csh} has the same where the front throws nothing; where it throws, only the whole is the same): early quickly, then as the wind dies. */
     public static double rising(double s) {
         double x = Math.max(0, Math.min(1, s)), y = 1 - x;
         return (0.25 - Math.exp(-2 * x) * (y * y / 2 - y / 2 + 0.25)) / ((1 - Math.exp(-2)) / 4);

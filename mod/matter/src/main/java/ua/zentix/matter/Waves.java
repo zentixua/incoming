@@ -291,7 +291,7 @@ final class Waves {
     /** The dust of a front that throws is born in its face, within this part of the time its wind blows ({@code late} and {@code risen} in the shaders); what comes after, by the ground, needs no bricks of its own. Asked for all that time, the
      *  roll's bricks stood for two seconds after it, and there were none for anything else. */
     private static final double BORN = .45;
-    /** Throws, the time a throw takes a crest up, after which nothing drives the air behind it any more ({@code hurl.csh}, {@code SPENT}). */
+    /** Throws, the time a throw takes a crest up, after which nothing stirs the air behind it any more ({@code hurl.csh}, {@code SPENT}). Its dust weighs on for some seconds, at the outermost edge no longer than this. */
     private static final double SPENT = 12;
 
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
@@ -331,7 +331,10 @@ final class Waves {
 
     /** How much wider the cells of these rolls have to be, by the eye ({@code by}) or everywhere else, so that all of them together need no more than {@code may} bricks. */
     static float wider(float[] roll, float[] swift, int rolling, float angle, float eyeX, float eyeZ, double may, boolean by, float most) {
-        for (float wider = 1; ; wider *= 1.1f) { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, wider, angle, eyeX, eyeZ, by); if (n <= may || wider >= most) return Math.min(wider, most); }
+        java.util.function.DoublePredicate fits = w -> { double n = 0; for (int k = 0; k < rolling; k++) n += needs(roll, swift, k, (float) w, angle, eyeX, eyeZ, by); return n <= may; };
+        if (rolling == 0 || fits.test(1)) return 1; double low = 0, high = Math.log(most); if (!fits.test(most)) return most;
+        for (int i = 0; i < 6; i++) { double at = (low + high) / 2; if (fits.test(Math.exp(at))) high = at; else low = at; }      // each question goes round every roll once: halving asks eight times, a step of a tenth thirty
+        return (float) Math.exp(high);
     }
 
     private final float[] swift = new float[MOST];

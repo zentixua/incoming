@@ -11,12 +11,14 @@ float strips(int seed, vec2 q, float across, float along) {
 }
 // presentation: how high the roll and the mass behind it stand at a place, in crests, by the reference's: long ridges along its way two crests wide, and on them lumps a crest and less wide with hollows between, that rise and sink as it goes by. The front
 // has no gap: nowhere is it lower than LOW_. Behind it hollows are as deep as a third of a crest (DEEP_), and right behind the crest runs a trough (TROUGH): so its edge stands alone, lit from behind, with a shade after it
-const float LOW_ = .84, HIGH_ = 1.4, DEEP_ = .62, TROUGH = .22;
+const float LOW_ = .84, HIGH_ = 1.4, DEEP_ = .62, TROUGH = .22, HIGHEST = 1.5; const vec2 SWELLS = vec2(.66, 1.35);
 // s: age there, throws
 float stands(vec2 q, float top, float s) {
     // half of the reference's relief is in waves of one to two crests; the widest are all that cells as wide as the crest is high can hold, and without them the mass far behind the front was a plate
-    float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(98, vec3(q / (1.9 * top), .8 * s)) + .27 * unoise(96, vec3(q / top, 1.3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), 2. * s));
-    return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.4, .7, s) * (1. - smoothstep(1., 1.8, s)));
+    float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(93, vec3(q / (1.9 * top), .8 * s)) + .27 * unoise(96, vec3(q / top, 1.3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), 2. * s));
+    // and on wide swells: billows of one height end far off in a ruled line, and a swell so wide stands in cells of sixteen metres too
+    float swell = mix(SWELLS.x, SWELLS.y, smoothstep(.25, .8, unoise(98, vec3(q / (3.6 * top), 0))));
+    return min(mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.4, .7, s) * (1. - smoothstep(1., 1.8, s))) * swell, HIGHEST);
 }
 // presentation: a lump of the dust is light or heavy, and pale or dark with it: a noise of a crest to a sixth of it at its birth, a normal number. It is carried as the dust's own colour, so it goes with the dust and mixes as the dust does;
 // SOIL: share of its light at the foot of the face, all at the crest; TONE: a lump's own part of it, by which its weight is read back (`heavy`)
