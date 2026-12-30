@@ -27,7 +27,17 @@ class WavesTest {
     void roomReachesAsHighAsTheDust() throws Exception {
         String text;
         try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
-        assertTrue(text.contains("const float HEAPED = " + MatterEngine.HEAPED + ";")); assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
+        assertTrue(text.contains("const float STANDS = " + MatterEngine.STANDS + ";"));
+    }
+
+    /** The bank is drawn as long as its front comes and goes by an eye; then the law lets go without a leap, and the picture has the cheap march again. For an eye the front never reaches it is drawn to the end. */
+    @Test
+    void theLawLetsGoOnceTheFrontHasGoneOverTheEye() {
+        double[] r = {0, 1000, 5000}, none = {0, 0, 0}, comes = {0, 4, 24}, blows = {1, 1, 1}; double[][] row = {blows};
+        Front law = new Front(r, comes, blows, blows, List.of(Dust.SAND), row, row, row, none, 1);
+        assertEquals(4, law.arrivalAt(1000), 1e-9); assertEquals(14, law.arrivalAt(3000), 1e-9); assertEquals(24, law.arrivalAt(9000), 1e-9);
+        assertEquals(1, Waves.holds(law, 1000, 0)); assertEquals(1, Waves.holds(law, 1000, 7), "still by the eye"); assertEquals(0, Waves.holds(law, 1000, 10)); assertEquals(1, Waves.holds(law, 6000, 23.9f));
+        float was = 1; for (double age = 7; age < 10; age += .05) { float now = Waves.holds(law, 1000, age); assertTrue(now <= was && was - now < .03, "no leap: " + age); was = now; }
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */

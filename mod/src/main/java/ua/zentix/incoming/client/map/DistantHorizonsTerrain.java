@@ -60,7 +60,6 @@ final class DistantHorizonsTerrain implements TerrainSource {
      * only for incompatible changes, so another version is not ours: terrain then comes only from chunks.
      */
     private static final int API_MAJOR = 7;
-    private static final int MAX_WATER_DEPTH = 16;
     /**
      * Complete tile reread every 5 minutes without a change event: DH sends events only while its chunk hash checks
      * are enabled ({@code disableUnchangedChunkCheck} off, as by default; {@code AbstractDhLevel}).
@@ -183,9 +182,8 @@ final class DistantHorizonsTerrain implements TerrainSource {
         notOpened = "";
         IDhApiTerrainDataCache cache = repo.createSoftCache();
         return new Reader() {
-            @Nullable
             @Override
-            public Column column(int x, int z) {
+            public int column(int x, int z) {
                 DhApiResult<DhApiTerrainDataPoint[]> r;
                 try {
                     r = repo.getColumnDataAtBlockPos(dhLevel, x, z, cache);
@@ -194,14 +192,14 @@ final class DistantHorizonsTerrain implements TerrainSource {
                     // one column does not fail the entire tile (which would be rebuilt every 5 s with a logged stack trace).
                     if (failed.getAndIncrement() == 0) firstFailure = e.toString();
                     if (!threw.getAndSet(true)) Incoming.LOG.warn("Distant Horizons: reading column ({}, {}) threw an exception", x, z, e);
-                    return null;
+                    return 0;
                 }
                 if (!r.success || r.payload == null) {
                     if (failed.getAndIncrement() == 0) firstFailure = r.message;
-                    return null;
+                    return 0;
                 }
-                Column c = top(r.payload);
-                (c == null ? empty : found).incrementAndGet();
+                int c = top(r.payload);
+                (c == 0 ? empty : found).incrementAndGet();
                 return c;
             }
 
@@ -234,16 +232,15 @@ final class DistantHorizonsTerrain implements TerrainSource {
     }
 
     /** DH column top (data top-down): first block with a map colour; underwater, depth to the bottom. */
-    @Nullable
-    private static Column top(DhApiTerrainDataPoint[] column) {
+    private static int top(DhApiTerrainDataPoint[] column) {
         for (int i = 0; i < column.length; i++) {
             DhApiTerrainDataPoint p = column[i];
             MapColor color = color(p);
             if (color == MapColor.NONE) continue;
             int depth = p.blockStateWrapper.isLiquid() ? waterDepth(column, i) : 0;
-            return new Column(p.topYBlockPos, color, depth, canopy(column, i));
+            return Column.pack(p.topYBlockPos, color.id, depth, canopy(column, i));
         }
-        return null;
+        return 0;
     }
 
     /** Blocks from the top point {@code top} down to the ground under leaves ({@code DustTop.top}); 0 without; −1 none. */
@@ -254,7 +251,7 @@ final class DistantHorizonsTerrain implements TerrainSource {
             if (p != null && p.blockStateWrapper != null && p.blockStateWrapper.getWrappedMcObject() instanceof BlockState s
                     && GROUND.test(s)) {
                 int canopy = column[top].topYBlockPos - p.topYBlockPos;
-                return canopy <= LssColumns.MAX_CANOPY ? Math.max(0, canopy) : -1;
+                return canopy <= Column.MAX_CANOPY ? Math.max(0, canopy) : -1;
             }
         }
         return -1;
@@ -265,10 +262,10 @@ final class DistantHorizonsTerrain implements TerrainSource {
         for (int i = water + 1; i < column.length; i++) {
             DhApiTerrainDataPoint p = column[i];
             if (p != null && !p.blockStateWrapper.isAir() && !p.blockStateWrapper.isLiquid()) {
-                return Math.min(MAX_WATER_DEPTH, surface - p.topYBlockPos);
+                return Math.min(Column.MAX_WATER_DEPTH, surface - p.topYBlockPos);
             }
         }
-        return MAX_WATER_DEPTH;
+        return Column.MAX_WATER_DEPTH;
     }
 
     private static MapColor color(@Nullable DhApiTerrainDataPoint p) {
