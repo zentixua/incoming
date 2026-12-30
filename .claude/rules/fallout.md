@@ -33,5 +33,6 @@ Clocks, the nuke and the rain law: `nuclear.md`; rule: time.md §8.3 rule 4.
   while its peak tops the floor (15 kt surface: 9.55·10⁵ world h, 1.5 real years); `/incoming clear` drops it.
 - Read only within `Detonation.groundReach` (`FalloutModel.boundH1`, proven at `GroundFallout.NEGLIGIBLE` = floor/10: 15
   kt 655 km after a week, 68 km after a year) at the step's youngest start age (`GroundFallout.reach`). Cost: one
-  distance check per player a second and mob pass, reach reused under 5 % age growth (`GroundFalloutCostTest`). Tests
+  distance check per player a second and mob pass, reach reused under 5 % age growth (`GroundFalloutCostTest`); a mob near fallout costs its
+  40 rays to the dust (`Shielding.fallout`). Bench of all a burst does to bodies, with digests: `-PgametestOnly=nuke_bodies_cost`. Tests
   `nuke_ground_field`, `nuke_ground_unseen`, `NuclearGroundFieldTest`.

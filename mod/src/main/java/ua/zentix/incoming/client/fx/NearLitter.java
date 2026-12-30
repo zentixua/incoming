@@ -20,9 +20,7 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.LocalLitter;
 import ua.zentix.incoming.nuclear.model.ShockAtBody;
-import ua.zentix.incoming.warhead.GroundMaterial;
 
-import java.util.Locale;
 
 /**
  * Litter right by the camera: when a conventional blast front passes the player, all light matter around them (within {@link #REACH} m)
@@ -75,8 +73,6 @@ public final class NearLitter {
      * ~50 m/s, and the front barely affects it in milliseconds.
      */
     static final double CRUMB_M = 0.002;
-    /** Last emission near the camera (client scenario line). */
-    private static String last = "-";
 
     /** Normal world wind at a piece ({@link ClientAir}): litter launched by the front then settles and follows it. */
     private static final Fragments.Wind AIR = (x, y, z, into) -> {
@@ -86,10 +82,6 @@ public final class NearLitter {
     };
 
     private NearLitter() {}
-
-    public static String describe() {
-        return last;
-    }
 
     /** Material at the site: law surface and piece material; null — nothing (water, air). */
     record Cover(DustModel.Surface surface, Fragments.Kind kind, BlockState torn, boolean pieces) {}
@@ -278,7 +270,6 @@ public final class NearLitter {
                 }
             }
         }
-        last = String.format(Locale.ROOT, "near litter pieces %d", born);
     }
 
     /**

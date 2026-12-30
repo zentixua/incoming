@@ -39,23 +39,12 @@ public final class FarRenderer {
         FarFlightView.tick();
     }
 
-    private static volatile boolean scenarioHidden;
-
-    /** Client scenarios only: true draws no distant visuals (a clean background frame for a frame probe). */
-    public static void scenarioHidden(boolean on) {
-        scenarioHidden = on;
-    }
-
     /**
      * Distant objects into effects-layer frame; fireballs also light frame particles ({@code lights}); bright
      * sources get visibility probes for their glare and veil ({@code probes}).
      */
     public static void collect(FarView view, FxQuads out, FxLights lights, SourceProbes probes) {
         SPRITES.begin(view, out, probes);
-        if (scenarioHidden) {
-            SPRITES.counts(LAST_FRAME);
-            return;
-        }
         SmokeTubes.begin();
         SmokeTubes.collect(view, out);
         if (!FarBlasts.isEmpty() || !FarFlightView.isEmpty()) {

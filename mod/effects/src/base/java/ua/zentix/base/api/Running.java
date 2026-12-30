@@ -32,12 +32,7 @@ public final class Running {
      * @param reach players within this, on the ground plan, are told, m
      */
     public static <S> Event<S> start(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, S state) {
-        return Events.start(level, type, cause, at, reach, 0, state);
-    }
-
-    /** The same for an event {@code age} ticks old already: one read from a save. */
-    public static <S> Event<S> resume(ServerLevel level, Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
-        return Events.start(level, type, cause, at, reach, age, state);
+        return Events.start(level, type, cause, at, reach, state);
     }
 
     /** The server's hold of an event. */
