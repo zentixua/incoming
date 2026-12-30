@@ -1,15 +1,14 @@
 package ua.zentix.fire.client;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
@@ -43,7 +42,8 @@ final class Flow {
     /** Shared by all boxes, made with the first. */
     private static final int[] STEP = new int[PARTS.length];
     private static int draw, lay, vao, noise;
-    private static final Map<Long, Integer> NAMES = new HashMap<>();
+    /** Places of uniforms, asked some thousand times a frame. */
+    private static final Long2IntOpenHashMap NAMES = new Long2IntOpenHashMap();
     /** Frames after which the card is surely done with a volume: deleting one it still works on stops the frame until it is. */
     private static final int DONE = 8;
     /** Volumes given up, oldest first, with the frame of it. */

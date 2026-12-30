@@ -58,7 +58,7 @@ import java.util.List;
  * </ul>
  * Reach: each block decision reads at most 16 blocks away, neighboring-chunk width in window.
  */
-record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees, List<BlockState> treeLogs) {
+record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<BlockState> treeLogs) {
     /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
     private static final net.minecraft.core.Direction[] DIRECTIONS = net.minecraft.core.Direction.values();
     /** Pressure penetration depth through opening, blocks. */
@@ -102,7 +102,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
      * {@link #flashHash}). {@code stuff} is what the block is made of for the shared strength law ({@link Break}).
      */
     record Props(BlockResponse response, boolean air, boolean full, boolean bearing, int span, boolean fluid, boolean waterlogged, boolean leaves,
-                 boolean log, boolean fixed, boolean anchored, boolean rubble, boolean wood, int flags, int lightBlock, int emission, VoxelShape occludeUp,
+                 boolean log, boolean fixed, boolean anchored, boolean rubble, boolean wood, int flags, int lightBlock, VoxelShape occludeUp,
                  VoxelShape occludeDown, BlockState normal, int flash, Stuff stuff) {
         /** Opaque to heightmap {@code RuinPlan.HEIGHTMAP_TYPES[i]}: bit {@code 1 << i}. */
         static final int OPAQUE = 1;
@@ -274,7 +274,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
         var fuel = Kindling.of(st);
         if (fuel != null) flags |= (java.util.Arrays.asList(Props.FUELS).indexOf(fuel) + 1) << Props.FUEL_SHIFT;
         return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, fixed && destroy < 0, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
-                flags, st.getLightBlock(at, BlockPos.ZERO), st.getLightEmission(at, BlockPos.ZERO),
+                flags, st.getLightBlock(at, BlockPos.ZERO),
                 LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.UP), LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.DOWN),
                 RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, fixed ? FIRM : Materials.of(st));
     }
@@ -290,13 +290,6 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
     }
 
     // ---------------------------------------------------------------- result
-
-    /** Chunk position (like {@link RuinPlan} keys: section, y, z, x) broken by wave or toppled with trunk. */
-    boolean gone(int lx, int y, int lz) {
-        int i = (y - minY) >> 4;
-        if (i < 0) return false;
-        return java.util.Arrays.binarySearch(removed, i << RuinPlan.SECTION_SHIFT | (y & 15) << 8 | lz << 4 | lx) >= 0;
-    }
 
     /** Fracture of window {@code w} chunk (any thread: snapshot window). */
     static Blast solve(RuinWindow w, Detonation d, boolean blockDamage, boolean treeFall) {
@@ -526,7 +519,7 @@ record Blast(RuinWindow.Stamp stamp, int minY, int[] removed, List<long[]> trees
             }
             int[] removed = out.toIntArray();
             java.util.Arrays.sort(removed);
-            return new Blast(w.stamp(), w.minY, removed, trees, treeLogs);
+            return new Blast(w.stamp(), removed, trees, treeLogs);
         }
 
         /**

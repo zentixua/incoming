@@ -41,6 +41,7 @@ import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.VirtualFlights;
@@ -84,7 +85,7 @@ public final class OrderStatusGameTests {
         listen(h, StrikeOrderEvent.Accepted.class, a -> {
             if ("status_command".equals(a.getActorName()) && accepted[0] == null) accepted[0] = a.getOrderId();
         });
-        StrikeGameTests.afterTest(h, () -> ServerActions.clearTag(level.getServer(), tag, "test"));
+        StrikeGameTests.afterTest(h, () -> StandDown.clearTag(level.getServer(), tag, "test"));
         BlockPos c = h.absolutePos(RANGE_CENTER);
         String at = " at " + c.getX() + " " + c.getY() + " " + c.getZ();
 
@@ -137,7 +138,7 @@ public final class OrderStatusGameTests {
         });
         StrikeGameTests.afterTest(h, () -> {
             NeoForge.EVENT_BUS.unregister(veto);
-            ServerActions.clearTag(level.getServer(), tag, "test");
+            StandDown.clearTag(level.getServer(), tag, "test");
             level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64)).forEach(Entity::discard);
         });
         Vec3 point = Vec3.atCenterOf(h.absolutePos(new BlockPos(16, 3, 200))).add(0, 0.5, 0);
@@ -211,7 +212,7 @@ public final class OrderStatusGameTests {
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         int flight = IncomingConfig.SERVER.nukeFlightTime.get();
         StrikeGameTests.afterTest(h, () -> {
-            ServerActions.clearTag(level.getServer(), tag, "test");
+            StandDown.clearTag(level.getServer(), tag, "test");
             IncomingConfig.SERVER.nukeEnabled.set(enabled);
             IncomingConfig.SERVER.nukeFlightTime.set(flight);
         });
@@ -263,7 +264,7 @@ public final class OrderStatusGameTests {
         String tag = "a2clear";
         boolean everyone = IncomingConfig.SERVER.designatorForEveryone.get();
         StrikeGameTests.afterTest(h, () -> {
-            ServerActions.clearTag(level.getServer(), tag, "test");
+            StandDown.clearTag(level.getServer(), tag, "test");
             IncomingConfig.SERVER.designatorForEveryone.set(everyone);
         });
         IncomingConfig.SERVER.designatorForEveryone.set(true);

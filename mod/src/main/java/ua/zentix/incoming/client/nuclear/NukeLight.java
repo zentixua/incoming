@@ -19,7 +19,6 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.FlashLight;
-import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.util.Terrain;
 
@@ -32,6 +31,8 @@ public final class NukeLight {
     private static final double PEAK = BlackBody.luminance(FireballModel.PEAK_K);
     private static long ticks;
     private static double last = Double.NaN, exposure = 1, bodyExposure = 1, day = 1, sky = 1;
+    /** {@link #exposure} as it comes with the flash on, whatever the setting: the daylight dims by it ({@link #daylight}). */
+    private static double dimming = 1;
     /**
      * The eye's slow adaptation, 0..1: how far it has adapted to a lasting light, growing with {@link #SLOW_UP_S} while the
      * ball's light exceeds the daylight and fading at that pace once it no longer does ({@link #adapt}).
@@ -183,9 +184,10 @@ public final class NukeLight {
         double target = Sight.exposure(ambient, fire);
         double dt = Double.isNaN(last) ? 0 : Math.max(0, now - last);
         exposure = Double.isNaN(last) ? target : FlashLight.follow(exposure, target, dt, NukeExposure.ADAPT_S);
+        dimming = Double.isNaN(last) ? target : FlashLight.follow(dimming, target, dt, NukeExposure.ADAPT_S);
         // the flash off: no moment of a frame not used to the light yet, in which shaded walls swelled pale and sank again
         if (setting <= 0) exposure = Math.min(exposure, target);
-        double x = Math.log(1 / ratio(exposure, bodyExposure));
+        double x = Math.log(1 / ratio(dimming, bodyExposure));
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
         // no ball shines any more: the next one starts by the field's measure, and no late answer is its own. A ball behind a trunk still shines on the land, and the meter goes on
@@ -283,19 +285,16 @@ public final class NukeLight {
 
     /** The ball's light at {@code eye} with nothing before it. */
     private static double unhidden(ClientNuclear.Active a, Vec3 eye, float partial) {
-        MushroomModel.Shape shape = NukeBall.shape(a, partial);
-        if (shape == null) return 0;
-        double[] centre = new double[3], rgb = new double[4];
-        NukeBall.centre(a, shape, centre);
-        FlashLight.world(shape, a.d.yieldKt(), a.d.surface(), rgb);
-        double distance = a.d.metres(new Vec3(centre[0], centre[1], centre[2]).distanceTo(eye));
-        return rgb[3] * FlashLight.dilution(shape.capR(), distance) * ThermalModel.transmittance(distance, a.d.visibility());
+        NukeBall.Now now = NukeBall.now(a, partial);
+        if (now == null) return 0;
+        double distance = a.d.metres(now.centre().distanceTo(eye));
+        return now.light()[3] * FlashLight.dilution(now.shape().capR(), distance) * ThermalModel.transmittance(distance, a.d.visibility());
     }
 
     /** Pre-flash state, before the first live source starts to brighten the frame. */
     static void detonation(ClientLevel level) {
         if (Double.isNaN(last)) {
-            exposure = bodyExposure = Sight.exposure(FarView.ambient(level, 0), 0);
+            exposure = dimming = bodyExposure = Sight.exposure(FarView.ambient(level, 0), 0);
             slow = 0;
             last = ticks / 20.0;
         }
@@ -312,9 +311,9 @@ public final class NukeLight {
 
     /**
      * The player's Flash brightness setting, capped in calm mode (vanilla Hide Lightning Flashes, {@code Flash.calm}): it scales
-     * the day's share in the one-exposure change and the eye's veil like every other flash path (0: the frame keeps its
-     * daylight exposure). Between full day and night (dusk, a lower setting) the frame's exposure moves log-linearly between
-     * the unflashed one and r^{@value #FOLLOW_DAY} of it.
+     * how far over the eye's exposure the balls' light is shown and the eye's veil, like every other flash path. The daylight dims by the light alone,
+     * whatever the setting ({@link #daylight}): it is for eyes that cannot bear the white, and a dark sky is none. Between full day and night (dusk) the
+     * frame's exposure moves log-linearly between the unflashed one and r^{@value #FOLLOW_DAY} of it.
      */
     static double flashSetting() {
         double k = ua.zentix.incoming.IncomingConfig.CLIENT.flash.get();
@@ -374,9 +373,9 @@ public final class NukeLight {
         return exposure * ballGain(ratio(exposure, bodyExposure), day, slow, shown);
     }
 
-    /** This frame's daylight multiplier under the flash, linear, ≤ 1 (1 without a flash or at night). */
+    /** This frame's daylight multiplier under a ball's light, linear, ≤ 1 (1 without a ball or at night); the same with the flash off. */
     public static double daylight() {
-        return daylightGain(ratio(exposure, bodyExposure), day, slow, shown);
+        return daylightGain(ratio(dimming, bodyExposure), sky, slow, shown);
     }
     /**
      * Share of the eye's veil the camera has, 0..1: none in a mine, where no light comes, neither the ball's nor the sky's; it comes and goes within
@@ -398,24 +397,17 @@ public final class NukeLight {
     /** Same light law for the player's eye at pulse acquisition and the frame camera at render time. */
     static FlashLight.Eye sample(ClientLevel level, ClientNuclear.Active a, Vec3 eye, float partial) {
         Detonation d = a.d;
-        MushroomModel.Shape shape = NukeBall.shape(a, partial);
-        if (shape == null && a.seconds(partial) > 0) return FlashLight.Eye.DARK;
+        NukeBall.Now now = NukeBall.now(a, partial);
+        if (now == null && a.seconds(partial) > 0) return FlashLight.Eye.DARK;
         double radius = FireballModel.maxRadius(d.yieldKt(), d.surface());
-        Vec3 source = d.burst();
-        double light = 0;
-        if (shape != null) {
-            double[] centre = new double[3], rgb = new double[4];
-            NukeBall.centre(a, shape, centre);
-            source = new Vec3(centre[0], centre[1], centre[2]);
-            FlashLight.world(shape, d.yieldKt(), d.surface(), rgb);
-            light = rgb[3] * FlashLight.dilution(shape.capR(), d.metres(source.distanceTo(eye)));
-        }
+        Vec3 source = now == null ? d.burst() : now.centre();
         double distance = d.metres(source.distanceTo(eye));
+        double light = now == null ? 0 : now.light()[3] * FlashLight.dilution(now.shape().capR(), distance);
         double total = ThermalModel.transmittance(distance, d.visibility());
         // Use the same uniform-air path for beam and total, as world relight; subtracting an altitude-thinned
         // beam from a sea-level total would erase scattered light at an elevated burst.
         double beam = Math.exp(-Sight.KOSCHMIEDER * distance / d.visibility());
-        double ballRadius = shape != null ? d.blocks(shape.capR()) : d.blocks(radius);
+        double ballRadius = d.blocks(now == null ? radius : now.shape().capR());
         double share = visible(level, eye, source, d.groundY(), ballRadius);
         // glare and dazzle keep a yes/no source: seen while most of the disc is
         boolean seen = share >= 0.5;
@@ -469,7 +461,7 @@ public final class NukeLight {
         CAMERA.clear();
         ticks = 0;
         last = Double.NaN;
-        exposure = bodyExposure = 1;
+        exposure = dimming = bodyExposure = 1;
         day = sky = 1;
         slow = 0;
         told = shown = 1;
@@ -488,6 +480,7 @@ public final class NukeLight {
         private double last = Double.NaN;
         private double exposure = 1;
         private double bodyExposure = 1;
+        private double dimming = 1;
         private double day = 1;
         private double sky = 1;
         private double slow, reached = 1, told = 1, shown = 1;
@@ -509,6 +502,9 @@ public final class NukeLight {
             double oldbodyExposure = NukeLight.bodyExposure;
             NukeLight.bodyExposure = bodyExposure;
             bodyExposure = oldbodyExposure;
+            double olddimming = NukeLight.dimming;
+            NukeLight.dimming = dimming;
+            dimming = olddimming;
             double oldday = NukeLight.day;
             NukeLight.day = day;
             day = oldday;

@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.Curves;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -423,7 +424,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
 
     /** Near recording weight: 1 closer than half {@link #FAR_AIR}, 0 from {@link #FAR_AIR} itself. */
     static double near(double d) {
-        return 1 - Propagation.smoothstep(FAR_AIR / 2, FAR_AIR, d);
+        return 1 - Curves.smooth(FAR_AIR / 2, FAR_AIR, d);
     }
 
     /**

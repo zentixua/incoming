@@ -1,5 +1,7 @@
 package ua.zentix.base.api.sound;
 
+import ua.zentix.base.api.Curves;
+
 /**
  * How a distant blast reaches an outdoor ear — ISO 9613-2 in two bands, without Minecraft (covered by unit tests).
  * Lows (63 Hz) carry the rumble and determine audibility; highs (2 kHz) determine how muffled it is.
@@ -116,7 +118,7 @@ public final class Outdoor {
      */
     public static float volume(double r0, double v640, Path p) {
         double m = margin(r0, p);
-        double v = v640 * Math.pow(10, (m - 20 * Math.log10(r0 / NEAR)) / 40) * Propagation.smoothstep(0, FADE, m);
+        double v = v640 * Math.pow(10, (m - 20 * Math.log10(r0 / NEAR)) / 40) * Curves.smooth(0, FADE, m);
         return (float) Math.min(1, v);
     }
 

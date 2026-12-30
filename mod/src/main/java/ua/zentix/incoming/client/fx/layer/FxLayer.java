@@ -106,8 +106,6 @@ public final class FxLayer {
 
     private FxLayer() {}
 
-    static { SceneDepth.tells = Boolean.getBoolean("incoming.nukeDiag"); }
-
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {
@@ -567,6 +565,8 @@ public final class FxLayer {
         frames = ticks = collected = lastCollected = lastQuads = 0;
         lastMean = lastMax = lastClean = lastCleanCpu = 0;
         LayerTimes.reset();
+        WaterDecal.forget();
+        NukePass.forget();
     }
 
     /** CPU time of the render thread, ns (−1 — the JVM does not support it: then 0 in the line). */

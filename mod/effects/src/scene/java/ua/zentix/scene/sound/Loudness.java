@@ -1,5 +1,6 @@
 package ua.zentix.scene.sound;
 
+import ua.zentix.base.api.Curves;
 import ua.zentix.base.api.sound.Propagation;
 
 /**
@@ -179,7 +180,7 @@ public final class Loudness {
      * one voice weigh it by their power ({@link PowerMix}).
      */
     public static double fade(double margin) {
-        return margin > 0 ? Propagation.smoothstep(0, Propagation.FADE, margin) : 0;
+        return margin > 0 ? Curves.smooth(0, Propagation.FADE, margin) : 0;
     }
 
     /** Minecraft volume (0..1) for gain {@code gain} ({@link #gain}) with a {@code fileLufs} file. */

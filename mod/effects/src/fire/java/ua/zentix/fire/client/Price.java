@@ -12,11 +12,9 @@ final class Price {
     static final boolean ON = Boolean.getBoolean("zentix.flames.cost");
     private static final Logger LOG = LogUtils.getLogger();
 
-    private record Frame(int[] stamps, int boxes, int tiles) {}
-
-    private final ArrayDeque<Frame> asked = new ArrayDeque<>();
+    private final ArrayDeque<int[]> asked = new ArrayDeque<>();
     private int[] stamps;
-    private int at, frames, boxes, tiles;
+    private int at, frames;
     private double flow, picture;
     private long told = System.nanoTime();
 
@@ -27,18 +25,16 @@ final class Price {
     }
 
     void end(int boxes, int tiles) {
-        asked.add(new Frame(stamps, boxes, tiles));
+        asked.add(stamps);
         at = 0;
         // nothing waits for the card
-        while (!asked.isEmpty() && GL15.glGetQueryObjecti(asked.peek().stamps[2], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
-            Frame f = asked.poll();
+        while (!asked.isEmpty() && GL15.glGetQueryObjecti(asked.peek()[2], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
+            int[] f = asked.poll();
             long[] t = new long[3];
-            for (int i = 0; i < 3; i++) t[i] = GL33.glGetQueryObjectui64(f.stamps[i], GL15.GL_QUERY_RESULT);
-            GL15.glDeleteQueries(f.stamps);
+            for (int i = 0; i < 3; i++) t[i] = GL33.glGetQueryObjectui64(f[i], GL15.GL_QUERY_RESULT);
+            GL15.glDeleteQueries(f);
             flow += (t[1] - t[0]) / 1e6;
             picture += (t[2] - t[1]) / 1e6;
-            this.boxes = f.boxes;
-            this.tiles = f.tiles;
             frames++;
         }
         if (frames == 0 || System.nanoTime() - told < 1_000_000_000L) return;
