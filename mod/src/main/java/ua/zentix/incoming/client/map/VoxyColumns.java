@@ -121,15 +121,22 @@ final class VoxyColumns {
         void section(int sy, @Nullable long[] data, LongToIntFunction blockId, IntUnaryOperator info) {
             if (sy >= lastY) throw new IllegalArgumentException("sections go top down: " + sy + " after " + lastY);
             lastY = sy;
-            for (int i = 0; i < AREA && open > 0; i++) {
-                if (finished(i)) continue;
-                for (int ly = SIDE - 1; ly >= 0 && !finished(i); ly--) {
-                    int bottom = ((sy << 5) + ly) << level;
-                    int id = data == null ? 0 : blockId.applyAsInt(data[ly << 10 | i]);
-                    int b = id == 0 ? 0 : info.applyAsInt(id);
+            // layer by layer, as the voxels lie in memory; most are the same as the one before, air above all, and are asked about once
+            long last = 0;
+            int b = data == null ? 0 : info(last, blockId, info);
+            for (int ly = SIDE - 1; ly >= 0 && open > 0; ly--) {
+                int bottom = ((sy << 5) + ly) << level;
+                for (int i = 0; i < AREA; i++) {
+                    if (finished(i)) continue;
+                    if (data != null && data[ly << 10 | i] != last) b = info(last = data[ly << 10 | i], blockId, info);
                     step(i, b, bottom);
                 }
             }
+        }
+
+        private static int info(long voxel, LongToIntFunction blockId, IntUnaryOperator info) {
+            int id = blockId.applyAsInt(voxel);
+            return id == 0 ? 0 : info.applyAsInt(id);
         }
 
         private boolean finished(int i) {
