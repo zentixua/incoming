@@ -93,6 +93,9 @@ const float AWAY = .4;
 // What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
 // presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
 // evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
+#ifndef FACED
+#define FACED .26
+#endif
 // presentation, as the sample stands: how far it is on the front's face, which looks away from the burst and lacks DARKS of its light; how far it is the wave's own dust; and what the drawn roll has over its light: the face FACES; the murk
 // behind the crest a bright band from afar, nearest to the crest most, and by the eye held down (MURKY), or it lay on the body as pale patches; and on the crest a thin rim (RIMS), where the dust is thin on the way to the burst (RIMT)
 float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, LIFTS = .02, DIMS = .7, FACES = .4, MOST_ = .4, MURKY = -.4, RIMS = 1., RIMT = 4.;
@@ -259,9 +262,6 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #endif
 #ifndef TONED
 #define TONED .9
-#endif
-#ifndef FACED
-#define FACED .26
 #endif
 #ifndef SHUTS
 #define SHUTS .4
@@ -572,7 +572,7 @@ void main() {
                 // the stem and what lies beyond the bank are the wave's dust too, and take its rust
                 if (roll_.y < .5 && CREST.x > 0. && !other_ && drawn_(EYE.xz + d.xz * s)) wave_ = drawnRoll(EYE.xz + d.xz * s, 0.);
                 float laid_ = told_.y + roll_.y; if (roll_.y > .5 || !other_) wave_ = max(wave_, laid_); if (laid_ > 0.) {
-                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = vec3(min(min(e_ / FULLY, 1.3) * shaded(at_, high), 1.)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
@@ -628,7 +628,8 @@ void main() {
 
 #ifdef VAST
                 // presentation: how much of the ball's light the shade of a wave holds has an end (MOST_): under a ball that fills the sky the dark face grew as bright as its crest
-                { float in_ = laid * (1. - min(pow(fold, 2.), 1.)), much_ = dot(gl, vec3(.2126, .7152, .0722)) / MOST_; gl *= inversesqrt(1. + in_ * much_ * much_); }
+                // It is an end for the face, not for each lump: by the light in a fold alone all of them came up to it, and a face the ball alone lights, the day dimmed by its flash, was one flat brown
+                { float in_ = laid * (1. - min(pow(fold, 2.), 1.)), lump_ = FACED / max(fold, .06), much_ = dot(gl, vec3(.2126, .7152, .0722)) / MOST_ * mix(lump_ * lump_, 1., smoothstep(.34, .5, fold)); gl *= inversesqrt(1. + in_ * much_ * much_); }
 #endif
                 READ(1); }
             vec4 ph = whole(phases);

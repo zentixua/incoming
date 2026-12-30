@@ -39,7 +39,7 @@ class FireFieldTest {
     }
 
     /**
-     * The limit of fires is by server count ({@code RuinPlan.write}): a layer of flare goes from the epicenter place by place, ignites,
+     * The limit of fires is by server count ({@code RuinPlan.apply}): a layer of flare goes from the epicenter place by place, ignites,
      *  until those unbeaten by the wave are less than the limit, those knocked down - without counting. The model after the wave holds the same amount before the same
      * rings, and before the wave the knocked down one burns. The air blast 15 kt at the epicenter has everything - from 2 psi and in full light:
      * after the wave 20 000, with a flash 40 000, fire - to the ring 128–160 blocks (according to the count of all lit blocks there would be 10 000,

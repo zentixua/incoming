@@ -61,6 +61,7 @@ class TrackTest {
      * A recording run to a moment within a fall: the pieces are where they are then, and nothing touches the world on the way, which is there already. The cells to clear at the end are those
      * nothing has come to lie in: what clears each as it is left takes landed rubble away.
      */
+    @Tag("manual")
     @Test
     void pastMovesPiecesAndNothingElse() {
         Collapse c = flats();

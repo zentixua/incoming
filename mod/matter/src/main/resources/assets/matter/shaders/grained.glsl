@@ -13,3 +13,13 @@ vec2 grained(vec3 x, int high) {
     }
     return sum_.y > 0. ? vec2(sum_.x / sum_.y, sum_.y) : vec2(1, 0);
 }
+layout(binding = 13) uniform sampler3D SCREENED;
+// How much of the light the lumps between a place and it hold back, 0..1, by dust that shades wholly (gather.csh, SHADE): the same windows, one going over to the next
+float shaded(vec3 x, int high) {
+    float sum_ = 0., left = 1.;
+    for (int l = 0; l < 4; l++) {
+        vec4 o = WINDOWS[4 * high + l]; if (o.w <= 0.) break; vec3 p = (x - o.xyz) / (o.w * WIDTH), e = min(p, 1. - p); float in_ = smoothstep(.01, EDGE, min(e.x, min(TOLDUP[4 * high + l] - p.y, e.z))) * step(0., p.y); if (in_ <= 0.) continue;
+        READ(1); sum_ += left * in_ * textureLod(SCREENED, vec3((p.x + SHOWN[high]) / 3., p.y, (p.z + float(l)) * .25), 0.).r; left *= 1. - in_; if (left <= .02) break;
+    }
+    return sum_ + left;
+}

@@ -29,6 +29,7 @@ import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.nuclear.flash.FlashSync;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
@@ -104,10 +105,10 @@ public final class AftermathGameTests {
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(BLAST)), 1, false, null, .05f);
         IncomingConfig.SERVER.leaves.choose(Aftermath.FULL, AftermathGameTests::put);
         var chunk = level.getChunkAt(h.absolutePos(HOUSE));
-        h.assertTrue(ua.zentix.incoming.nuclear.world.RuinPlanner.planFresh(level, d, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "ruins for a spared place");
+        h.assertTrue(ua.zentix.incoming.nuclear.world.RuinPlans.planFresh(level, d, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "ruins for a spared place");
         h.assertTrue(ua.zentix.incoming.nuclear.NuclearEvents.readBackForTest(level).spared(d.id()), "forgotten by a save");
         Detonation next = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(BLAST)), 1, false, null, .05f);
-        h.assertFalse(ua.zentix.incoming.nuclear.world.RuinPlanner.planFresh(level, next, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "no ruins under FULL");
+        h.assertFalse(ua.zentix.incoming.nuclear.world.RuinPlans.planFresh(level, next, chunk, false) == ua.zentix.incoming.nuclear.world.RuinPlan.EMPTY, "no ruins under FULL");
         h.succeed();
     }
 

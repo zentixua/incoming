@@ -38,7 +38,7 @@ paths:
   thread between ticks, up to 50 ms past tick end: the tick looks short but starts late. A load is charged its 3×3
   square's chunks not in memory; the gap is measured at the end of the last Post listener; decode cost is server-thread
   CPU, not wall time (disk waits); the minimum gap is too tight (`ChunkLoadPaceTest`).
-- `ChunkDelivery` sends our in-place writes (`RuinPlan.write`, `ChunkLights.applyInPlace`) to players holding the
+- `ChunkDelivery` sends our in-place writes (`RuinWrite`, `ChunkLights.applyInPlace`) to players holding the
   chunk (AT): few positions as section deltas this tick, more (`WHOLE_FROM`; lamps per chunk) as one whole chunk after
   its light: each delta costs the client a `setBlock` (Voxy re-snapshot) plus light.
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);

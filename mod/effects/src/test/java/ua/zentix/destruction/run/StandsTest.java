@@ -9,6 +9,7 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
@@ -66,6 +67,7 @@ class StandsTest {
     }
 
     /** Stone, soil and what never breaks are ground in the land, not on top of a tower: however thick they lie there, they come down with it. */
+    @Tag("manual")
     @Test
     void aMassOfStoneOnATowerIsNoGround() {
         for (Stuff top : new Stuff[]{Stuffs.ROCK, Stuffs.SOIL, Stuffs.FIRM}) {
@@ -155,6 +157,7 @@ class StandsTest {
     }
 
     /** An island stays when the bridge to it goes, and so does what somebody hung in the air beside the house. */
+    @Tag("manual")
     @Test
     void whatHungBeforeHangsOn() {
         Town t = tower().box(20, 20, 0, 32, 26, 12, Stuffs.SOIL).box(14, 23, 5, 19, 23, 7, Stuffs.BOARDS).box(3, 30, -2, 5, 30, -2, Stuffs.CONCRETE);
@@ -201,6 +204,7 @@ class StandsTest {
     }
 
     /** The world as a crash left it, by what stood in the places the fall had changed: the look knows an island from a rock that has lost its foot. */
+    @Tag("manual")
     @Test
     void anIslandHangsOnAfterACrashAndARockWithoutItsFootDoesNot() {
         for (boolean rock : new boolean[]{false, true}) {
@@ -246,6 +250,7 @@ class StandsTest {
     }
 
     /** A rock whose foot was blown out comes down though a second charge has hit a house beside it in the same fall. */
+    @Tag("manual")
     @Test
     void aSecondHitElsewhereDoesNotMakeTheFirstForgotten() {
         for (int later : new int[]{4, 30}) {
@@ -271,6 +276,7 @@ class StandsTest {
     }
 
     /** A spire of rock higher than any mass that is asked what it lies on comes down when its foot goes. */
+    @Tag("manual")
     @Test
     void aSpireWithoutItsFootComesDown() {
         Town t = new Town().box(0, 0, 0, 11, 44, 11, Stuffs.ROCK);
@@ -336,6 +342,7 @@ class StandsTest {
     }
 
     /** A building that has lost too much of its foot comes down after a crash too: what is left is measured by how it stood before, not by how the crash left it. */
+    @Tag("manual")
     @Test
     void aHalfFelledBuildingGoesOnFalling() {
         Town t = new Town().box(0, 0, 0, 20, 30, 20, Stuffs.BRICK);
@@ -372,6 +379,7 @@ class StandsTest {
     }
 
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
+    @Tag("manual")
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {
         // in the last ones a block of rubble comes to lie beside the rock: it holds nothing from there
@@ -453,6 +461,7 @@ class StandsTest {
     }
 
     /** A server that went down before the rest of a house had lost its hold finds it hanging, and what stood in the holes beside it says that it did not hang before. */
+    @Tag("manual")
     @Test
     void aFallCutShortGoesOn() {
         Town t = new Town().box(0, 10, 0, 13, 30, 13, Stuffs.BRICK).box(20, 10, 0, 28, 10, 8, Stuffs.BRICK).box(-20, 10, 0, -8, 16, 12, Stuffs.SOIL);
@@ -541,6 +550,7 @@ class StandsTest {
      * A tower larger than a look. It ended inside the tower, and the next look judged that by what the first had left it to bear: one block mined and another look, as when a fall beside comes to its
      * end, took 83,000 blocks. The second look measures the tower as it stood when the fall began.
      */
+    @Tag("manual")
     @Test
     void aSecondLookTakesNothing() {
         Town t = Buildings.core(45, 45, 48, 13, 6, 3, false);

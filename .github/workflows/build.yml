@@ -5,31 +5,70 @@ name: build
 on:
   push:
     branches: [main]
+    # the same list as the step "Does the change reach the build"
+    paths: [mod/**, docs/guide/**, tools/build_sounds.py, tools/bake_fx/pack.py, LICENSE, .github/workflows/build.yml]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # by hand for a draft: gh api -X POST repos/zentixua/incoming/actions/workflows/build.yml/dispatches -f ref=<branch>
+  workflow_dispatch:
 
+# A pull request's new head stops the run of the old one. On main a run is finished, and of those waiting only the newest stays
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Only for a draft. Pushed and marked ready at once, the event of the push still says "draft", comes last and cancels the run of the other: ask again
+  draft:
+    if: ${{ github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      still: ${{ steps.ask.outputs.still }}
+    steps:
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "still=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}" --jq .draft)" >> "$GITHUB_OUTPUT"
+
   build:
-    name: Итог
+    needs: draft
+    # The required check's name only for a ready pull request: a skipped check counts as passed, and one run by hand has not seen the merge with
+    # main, so a pull request just marked ready could merge on either (GitHub names the skipped job by this line itself)
+    name: ${{ github.event_name == 'pull_request' && needs.draft.outputs.still != 'true' && 'Итог' || 'build' }}
+    if: ${{ !cancelled() && needs.draft.outputs.still != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the merge commit and the base, for the next step
+      # Not `paths` of the trigger: the required check would never come, and the pull request would wait for it
+      - name: Does the change reach the build
+        id: change
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 -- \
+              mod docs/guide tools/build_sounds.py tools/bake_fx/pack.py LICENSE .github/workflows/build.yml; then
+            echo build=true >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v5
+        if: steps.change.outputs.build
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+        if: steps.change.outputs.build
       - name: Build, unit tests, GameTest
+        if: steps.change.outputs.build
         working-directory: mod
         run: ./gradlew build runGameTestServer --console=plain
       - uses: actions/upload-artifact@v6
+        if: steps.change.outputs.build
         with:
           name: incoming-jar
           path: mod/build/libs/*.jar

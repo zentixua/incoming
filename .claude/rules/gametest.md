@@ -73,7 +73,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
   queue budgets and wherever the result depends on how work splits across ticks.
 - When the outcome depends on when background work lands, finish it every tick with `BackgroundSettle.settle` (zone and
   settlement layouts, chunk I/O, `RuinWorkers`, then `InstantChunks.settle`), counting clocks (shared and
-  `usePreparationClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
+  `NuclearPrep.useClockForTest`) and `work.OpenLoadPace`; its 60 s wall limit only catches hangs. At 50 ms/tick,
   `nuke_prep_border`'s plan readiness otherwise follows the runner.
 - A big charge and a fall are counted on background threads in wall time while an idle GameTest server runs 100 ticks in about a millisecond: wait for
   the end of the work, never a number of ticks (`StrikeWorld.idle()`, which waits for the falls too; for a bare charge `gametest/Charge.done`).
@@ -166,7 +166,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - Rubble lies where the fall's physics puts it: a claim about a few pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.
 - After a blast, rubble or fire may fill a broken block's spot: assert the block is gone, not air. In nuclear ruins a broken full block lands back on
-  its cell as itself for 12 % of positions (`RuinPlanner.leavesRubble`): a lone test block sits where it leaves none
+  its cell as itself for 12 % of positions (`RuinPlans.leavesRubble`): a lone test block sits where it leaves none
   (`blastBreaksLightKeepsMasonryFellsTrees`); plan each step over the untouched chunk (`minedPlankMakesPlanStaleBeforeTheFlash`).
 - `BlastBody.hit` loses health by per-body fate (`BlastBody.fate`, body UUID + wave id): record the throw (`push`) to
   prove a hit (`craftBlocksGoRightAfterDamage`).
