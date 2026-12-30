@@ -446,6 +446,55 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /**
+     * What a fall leaves lies still without the game's full turn, and is an item all the same: it grows older by a tick in every tick, falls when what bears it goes, is carried by water that
+     * comes, and lies in a block put over it no longer than any other.
+     */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 900)
+    public static void aHeapAtRestIsStillAnItem(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 47);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, -2, -2), o.offset(26, -1, 6))) l.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+        // three heaps, each on a plinth of its own
+        Block[] of = {Blocks.BRICKS, Blocks.OAK_PLANKS, Blocks.WHITE_WOOL};
+        for (int i = 0; i < of.length; i++) {
+            BlockPos at = o.offset(i * 10, 0, 0);
+            l.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+            l.setBlock(at.above(), of[i].defaultBlockState(), 2);
+        }
+        Destruction.Event e = Destruction.open(l, o, House.cause(), 1);
+        for (int i = 0; i < of.length; i++) e.remove(o.offset(i * 10, 1, 0), Vec3.ZERO, true);
+        e.close();
+        ItemEntity[] heap = new ItemEntity[of.length];
+        Vec3[] lay = new Vec3[of.length];
+        int[] age = new int[1];
+        long[] since = new long[1];
+        test.startSequence().thenIdle(5).thenWaitUntil(() -> {
+            test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+            List<ItemEntity> all = l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(40));
+            test.assertTrue(all.size() == of.length && all.stream().allMatch(ItemEntity::onGround), all.size() + " heaps, some in the air");
+            for (int i = 0; i < of.length; i++) for (ItemEntity h : all) if (h.getItem().is(of[i].asItem())) heap[i] = h;
+        }).thenIdle(45).thenExecute(() -> {
+            for (int i = 0; i < of.length; i++) lay[i] = heap[i].position();
+            age[0] = heap[0].getAge();
+            since[0] = l.getGameTime();
+        }).thenIdle(50).thenExecute(() -> {
+            test.assertTrue(heap[0].position().equals(lay[0]), "it lay at " + lay[0] + " and is at " + heap[0].position());
+            test.assertTrue(heap[0].getAge() - age[0] == l.getGameTime() - since[0], heap[0].getAge() - age[0] + " ticks older after " + (l.getGameTime() - since[0]));
+            test.assertTrue(!heap[0].hasPickUpDelay(), "nobody could take it");
+            // what bears the first goes, water comes to the second, a block to the third
+            BlockPos under = BlockPos.containing(lay[0]).below();
+            for (BlockPos p : BlockPos.betweenClosed(under.offset(-1, 0, -1), under.offset(1, 0, 1))) l.removeBlock(p, false);
+            l.setBlock(BlockPos.containing(lay[1]), Blocks.WATER.defaultBlockState(), 3);
+            l.setBlock(BlockPos.containing(lay[2]), Blocks.STONE.defaultBlockState(), 3);
+            // the game moves an item at rest in every fourth tick
+        }).thenIdle(8).thenExecute(() -> {
+            test.assertTrue(heap[0].getY() < lay[0].y - .1, "it hangs in the air");
+            test.assertTrue(!heap[1].position().equals(lay[1]), "the water does not move it");
+            test.assertTrue(!heap[2].position().equals(lay[2]), "it lies in the stone");
+        }).thenSucceed();
+    }
+
     /** Of an item, in chests of the place and on the ground round it. */
     private static int things(ServerLevel l, BlockPos o, int wide, int high, net.minecraft.world.item.Item of) {
         int n = 0;

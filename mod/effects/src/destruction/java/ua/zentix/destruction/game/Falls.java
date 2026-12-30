@@ -75,8 +75,8 @@ public final class Falls {
 
     /** What was inside something, as it spills: all of it. */
     public void joins(EntityJoinLevelEvent e) {
-        // by its own class: an item another mod has made something more of is its own
-        if (writes == null || e.getLevel() != writes.level || e.getEntity().getClass() != ItemEntity.class || leavings(writes.level).laying()) return;
+        // by its own class: a heap is gathered already, and an item another mod has made something more of is its own
+        if (writes == null || e.getLevel() != writes.level || e.getEntity().getClass() != ItemEntity.class) return;
         ItemEntity i = (ItemEntity) e.getEntity();
         // somebody's own, or marked by a mod: it is not one of many
         if (i.getOwner() != null || !i.getPersistentData().isEmpty()) return;
