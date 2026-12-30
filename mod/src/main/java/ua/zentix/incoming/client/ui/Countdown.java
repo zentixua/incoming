@@ -1,10 +1,10 @@
-package ua.zentix.incoming.client.hud;
+package ua.zentix.incoming.client.ui;
 
 import java.util.Locale;
 
 /**
  * Remaining time of one HUD countdown (time to impact, time to detonation), as drawn: whole seconds, rounded up. The raw
- * value comes from client ticks since the last server packet ({@link ClientFlights}, every 5 ticks) or from the client's
+ * value comes from client ticks since the last server packet ({@code ClientFlights}, every 5 ticks) or from the client's
  * game time (corrected by the server once a second); a packet that arrives a few ticks late or a one-tick time correction
  * makes it rise by fractions of a second, which near a second boundary would show the counter stepping back up. Such
  * small rises are held until the countdown passes them; a larger one (the server moved the deadline, a resync after a

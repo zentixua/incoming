@@ -134,16 +134,16 @@ class FarBlastsTest {
         BlastSource breach = new BlastSource(WeaponType.BUNKER, shallow.airCharge(BlastSource.hole()), 0, true, false);
         CloudModel m = CloudModel.buried(breach, SiteAir.STANDARD, false);
         CloudModel whole = new CloudModel(new BlastSource(WeaponType.BUNKER, 2423, 0, true, false), SiteAir.STANDARD);
-        assertTrue(m.topZ < whole.topZ && m.topZ > model(WeaponType.ROCKET).topZ, "venting: top " + m.topZ + ", full charge " + whole.topZ);
+        assertTrue(m.thermal.topZ() < whole.thermal.topZ() && m.thermal.topZ() > model(WeaponType.ROCKET).thermal.topZ(), "venting: top " + m.thermal.topZ() + ", full charge " + whole.thermal.topZ());
         ua.zentix.incoming.warhead.BuriedBlast deep = new ua.zentix.incoming.warhead.BuriedBlast(2423, 20);
         CloudModel vent = new CloudModel(new BlastSource(WeaponType.BUNKER, deep.airCharge(BlastSource.hole()), 0, true, true), SiteAir.STANDARD);
-        assertTrue(vent.topZ < m.topZ, "bore gases rise less than venting");
+        assertTrue(vent.thermal.topZ() < m.thermal.topZ(), "bore gases rise less than venting");
     }
 
     @Test
     void cloudsRiseByTheirHeat() {
         for (CloudModel m : MODELS) {
-            double top = m.topZ + m.topR, church = church(m.source.chargeKg());
+            double top = m.thermal.topZ() + m.thermal.topR(), church = church(m.source.chargeKg());
             if (m.source.fuelKg() > 0) assertTrue(top > 1.5 * church, m.source + ": top " + top + " versus Church " + church);
             else assertEquals(1, top / church, 0.15, m.source + ": top " + top + " versus Church " + church);
         }

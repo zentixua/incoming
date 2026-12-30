@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.Curves;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -104,7 +105,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
      */
     double ahead() {
         double v = velocity.length();
-        return v < 1.0e-6 ? 0 : Acoustics.smoothstep(BEHIND_COS, AHEAD_COS, radial / v);
+        return v < 1.0e-6 ? 0 : Curves.smooth(BEHIND_COS, AHEAD_COS, radial / v);
     }
 
     Vec3 position() {

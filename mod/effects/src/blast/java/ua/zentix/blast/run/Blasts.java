@@ -3,7 +3,6 @@ package ua.zentix.blast.run;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,7 +17,6 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -34,7 +32,6 @@ import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
@@ -167,8 +164,6 @@ public final class Blasts {
 
     /** By level, until it unloads. */
     private final Map<ServerLevel, ArrayDeque<Runnable>> queues = new IdentityHashMap<>();
-    /** One answer per state, asked thousands of times a blast. Never cleared but replaced: in a single-player game the client's thread tells of new data too. */
-    private volatile Map<BlockState, Stuff> known = new Reference2ObjectOpenHashMap<>();
     private final Map<ServerLevel, Going> going = new IdentityHashMap<>();
     private final Blast blast = new Blast();
     /** Blasts run and their time, ns, since the start: for tests. */
@@ -191,8 +186,9 @@ public final class Blasts {
             queues.remove(level);
             going.remove(level);
         });
-        bus.addListener((TagsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
-        bus.addListener((DataMapsUpdatedEvent e) -> known = new Reference2ObjectOpenHashMap<>());
+        // after destruction's table, which this one is made of
+        bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
+        bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
             Blast.warm();
             return null;
@@ -300,8 +296,7 @@ public final class Blasts {
     }
 
     private World world(ServerLevel level, Going g, BlockPos middle) {
-        Map<BlockState, Stuff> answers = known;
-        return new World(level, s -> answers.computeIfAbsent(s, Matter::of), g.until, middle.getX(), middle.getY(), middle.getZ());
+        return new World(level, g.until, middle.getX(), middle.getY(), middle.getZ());
     }
 
     private void run(ServerLevel level, Waiting w) {
@@ -447,7 +442,6 @@ public final class Blasts {
             this.level = level;
             this.g = g;
             LongOpenHashSet gone = new LongOpenHashSet(g.until.keySet());
-            Map<BlockState, Stuff> now = known;
             Cells worn = null;
             Vec3 round = Vec3.ZERO;
             for (Waiting w : asked) {
@@ -472,7 +466,7 @@ public final class Blasts {
                 LongOpenHashSet holes = new LongOpenHashSet();
                 for (BlockPos p : through) holes.add(p.asLong());
                 BlockWindow pierced = holes.isEmpty() ? left : BlockWindow.without(left, holes);
-                Shown.Seen seen = seen(pierced, (a, b, c) -> now.computeIfAbsent(pierced.at(a, b, c), Matter::of), at, w.kg);
+                Shown.Seen seen = seen(pierced, (a, b, c) -> Matter.of(pierced.at(a, b, c)), at, w.kg);
                 CompletableFuture<Blast> answer = new CompletableFuture<>();
                 Crafts crafts = Crafts.round(level, at, w.kg, d.pierced(), w.crater());
                 all.add(new Counted(w, left, seen, crafts, answer));
@@ -493,7 +487,7 @@ public final class Blasts {
                         for (long l : holes) big.pierced(BlockPos.getX(l), BlockPos.getY(l), BlockPos.getZ(l), way.x * PIERCED, way.y * PIERCED, way.z * PIERCED);
                         big.sort();
                     }
-                    if (crafts != null) crafts.count(big, way, matter());
+                    if (crafts != null) crafts.count(big, way);
                     return big;
                 }));
             }
@@ -544,12 +538,6 @@ public final class Blasts {
         return false;
     }
 
-    /** One answer per state, for one thread. */
-    private static Function<BlockState, Stuff> matter() {
-        Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
-        return s -> answers.computeIfAbsent(s, Matter::of);
-    }
-
     /** Before the front takes a block: what burns must still be there. Water leaves none of it. */
     private static void heat(ServerLevel level, Vec3 at, Shown.Seen s, Cause cause) {
         if (s.water() > 0) return;
@@ -587,13 +575,12 @@ public final class Blasts {
         BlockWindow left = BlockWindow.without(BlockWindow.shot(level, box), new LongOpenHashSet(g.until.keySet()));
         Crafts crafts = known != null ? known : Crafts.round(level, at, kg, List.of(), w.crater());
         Cells cracks = cracks(level, at, Wave.FURTHEST + 2);
-        Map<BlockState, Stuff> now = this.known;
-        Shown.Seen seen = seen(left, (a, b, c) -> now.computeIfAbsent(left.at(a, b, c), Matter::of), at, kg);
+        Shown.Seen seen = seen(left, (a, b, c) -> Matter.of(left.at(a, b, c)), at, kg);
         CompletableFuture<Blast> laws = WorkBudget.background(() -> {
             Cells cells = Worn.of(new Sections(left, box), cracks);
             Blast big = new Blast();
             big.run(cells, at.x, at.y, at.z, kg, 0, grounded(cells, at) ? -1 : 0, 0, w.crater());
-            if (crafts != null) crafts.count(big, Vec3.ZERO, matter());
+            if (crafts != null) crafts.count(big, Vec3.ZERO);
             return big;
         });
         g.last = laws;

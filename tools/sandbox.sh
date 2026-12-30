@@ -57,8 +57,7 @@ export INCOMING_GPU_OWNER="${INCOMING_GPU_OWNER:-$(lease_owner "$ROOT")}"
 # the sandbox's client is alive: its laptop job's unit, or (check) the display wrapper this shell started
 running() {
   if [ -n "${CHECK_PID:-}" ]; then kill -0 "$CHECK_PID" 2>/dev/null
-  elif no_user_manager; then job_pid_lead "$FX/job.pid" >/dev/null
-  else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
+  else job_running "$UNIT" "$FX/job.pid"; fi
 }
 
 # Activity of the sandbox's job: every command (fx, swap) touches fx/active, also every 10 s while one runs; seconds
@@ -77,25 +76,10 @@ idle_seconds() {
 
 # One /fx command: file in inbox, wait for its result (*.done); output is the result, code 1 is an error
 fx() {
-  local id done res limit=${FX_LIMIT:-3600} t=0
-  mark_active
-  id=$(date +%s%N)
-  mkdir -p "$FX/inbox"
-  printf '%s\n' "$1" > "$FX/inbox/$id.tmp" && mv "$FX/inbox/$id.tmp" "$FX/inbox/$id.cmd"
-  done="$FX/inbox/$id.done"
-  while [ ! -f "$done" ]; do
-    running || { echo "sandbox is not running (tools/sandbox.sh start)$(stopped_note)" >&2; return 1; }
-    sleep 0.1; t=$((t + 1))
-    [ $((t % 100)) = 0 ] && mark_active
-    [ $t -gt $((limit * 10)) ] && { echo "no result after $limit s: $1" >&2; return 1; }
-  done
-  res=$(cat "$done"); rm -f "$done"
-  echo "fx $1 → $res"
-  [[ $res == ok* ]]
+  ask_game "$FX" "$1" "${FX_LIMIT:-3600}" "fx "; local rc=$?
+  [ $rc != 2 ] || { echo "sandbox is not running (tools/sandbox.sh start)$(stopped_note)" >&2; return 1; }
+  return $rc
 }
-
-# Seconds since timestamp $1 (date +%s.%N)
-since() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
 
 swap() {
   local stamp classes res data t0
@@ -321,7 +305,7 @@ run_client() {
     idle=$(idle_seconds)
     if [ "$limit" -gt 0 ] && [ -n "$idle" ] && [ "$idle" -ge "$limit" ]; then
       echo "$(date +%T) no command for $((idle / 60)) min (INCOMING_SANDBOX_IDLE=$limit s): sandbox stopped" | tee "$FX/stopped"
-      stop_jvms $(jvms_under $pc)
+      stop_jvms 30 $(jvms_under $pc)
       kill -TERM $pc 2>/dev/null; wait $pc
       return 0
     fi
@@ -343,42 +327,10 @@ jvms_under() {
   done
 }
 
-# TERM the given JVMs alone first: their shutdown dumps the JFR ring (run.jfr); up to 30 s, a zombie counts as gone
-stop_jvms() {
-  [ $# -gt 0 ] || return 0
-  local p alive
-  kill -TERM "$@" 2>/dev/null
-  for _ in $(seq 300); do
-    alive=0; for p in "$@"; do [ -d /proc/"$p" ] && [ "$(awk '{print $3}' /proc/"$p"/stat 2>/dev/null)" != Z ] && alive=1; done
-    [ $alive = 0 ] && break; sleep 0.1
-  done
-}
 
 stop() {
   running || { echo "sandbox is not running"; return 0; }
-  # the client JVM first, alone: its shutdown dumps the JFR ring (run.jfr); stopping the unit at once also takes KWin
-  # and Xwayland, and the client dies with its display before the dump. JVMs anywhere in the unit's own cgroup subtree
-  # only; a vanished unit (empty ControlGroup) signals nothing
-  local u cg p java=()
-  if no_user_manager; then
-    local lead; lead=$(job_pid_lead "$FX/job.pid")
-    for p in $(job_procs "$lead" -x java); do java+=("$p"); done
-    stop_jvms "${java[@]}"
-    job_pid_stop "$FX/job.pid"
-    echo "sandbox stopped"
-    return 0
-  fi
-  for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
-    cg=$(systemctl --user show "$u" -p ControlGroup --value)
-    [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
-    for p in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
-      # literal membership: the unit's cgroup itself or below it, not a sibling sharing its name as a prefix
-      local own; own=$(sed -n 's/^0:://p' "/proc/$p/cgroup" 2>/dev/null)
-      [ "$(cat /proc/"$p"/comm 2>/dev/null)" = java ] && { [ "$own" = "$cg" ] || [[ $own == "$cg"/* ]]; } && java+=("$p")
-    done
-  done
-  stop_jvms "${java[@]}"
-  systemctl --user stop "$UNIT-*"
+  stop_job "$UNIT" "$FX/job.pid" 30
   echo "sandbox stopped"
 }
 
@@ -553,7 +505,7 @@ check_stacks() {
 # end of check: the client JVM first (its JFR dump), then its display; a laptop job stops its unit on TERM
 check_stop() {
   [ -n "${CHECK_PID:-}" ] || return 0
-  stop_jvms $(jvms_under "$CHECK_PID")
+  stop_jvms 30 $(jvms_under "$CHECK_PID")
   kill -TERM "$CHECK_PID" 2>/dev/null
   wait "$CHECK_PID" 2>/dev/null
   CHECK_PID=

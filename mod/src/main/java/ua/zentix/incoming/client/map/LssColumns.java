@@ -305,23 +305,10 @@ final class LssColumns {
          */
         int coarsen(double x, double z, int limit, int keep) {
             if (full.get() <= limit) return 0;
-            List<long[]> found = new ArrayList<>();
-            for (Map.Entry<Long, AtomicReferenceArray<int[]>> e : regions.entrySet()) {
-                int rx = regionX(e.getKey()), rz = regionZ(e.getKey());
-                AtomicReferenceArray<int[]> r = e.getValue();
-                for (int i = 0; i < 1024; i++) {
-                    int[] c = r.get(i);
-                    if (c == null || c.length != FULL) continue;
-                    int cx = rx << 5 | i & 31, cz = rz << 5 | i >> 5;
-                    double dx = cx * 16 + 8 - x, dz = cz * 16 + 8 - z;
-                    found.add(new long[] {ChunkPos.asLong(cx, cz), (long) (dx * dx + dz * dz)});
-                }
-            }
-            found.sort(Comparator.comparingLong((long[] a) -> a[1]).reversed());
             int done = 0;
-            for (long[] f : found) {
+            for (long at : farthestFirst(x, z, true)) {
                 if (full.get() <= keep) break;
-                int cx = ChunkPos.getX(f[0]), cz = ChunkPos.getZ(f[0]);
+                int cx = ChunkPos.getX(at), cz = ChunkPos.getZ(at);
                 AtomicReferenceArray<int[]> r = regions.get(region(cx, cz));
                 int[] c = r.get(slot(cx, cz));
                 if (c == null || c.length != FULL) continue;
@@ -340,22 +327,10 @@ final class LssColumns {
          */
         int trim(double x, double z, int limit, int keep) {
             if (chunks.get() <= limit) return 0;
-            List<long[]> found = new ArrayList<>();
-            for (Map.Entry<Long, AtomicReferenceArray<int[]>> e : regions.entrySet()) {
-                int rx = regionX(e.getKey()), rz = regionZ(e.getKey());
-                AtomicReferenceArray<int[]> r = e.getValue();
-                for (int i = 0; i < 1024; i++) {
-                    if (r.get(i) == null) continue;
-                    int cx = rx << 5 | i & 31, cz = rz << 5 | i >> 5;
-                    double dx = cx * 16 + 8 - x, dz = cz * 16 + 8 - z;
-                    found.add(new long[] {ChunkPos.asLong(cx, cz), (long) (dx * dx + dz * dz)});
-                }
-            }
-            found.sort(Comparator.comparingLong((long[] a) -> a[1]).reversed());
             int done = 0;
-            for (long[] f : found) {
+            for (long at : farthestFirst(x, z, false)) {
                 if (chunks.get() <= keep) break;
-                int cx = ChunkPos.getX(f[0]), cz = ChunkPos.getZ(f[0]);
+                int cx = ChunkPos.getX(at), cz = ChunkPos.getZ(at);
                 AtomicReferenceArray<int[]> r = regions.get(region(cx, cz));
                 int[] c = r.get(slot(cx, cz));
                 if (c != null && r.compareAndSet(slot(cx, cz), c, null)) {
@@ -365,6 +340,24 @@ final class LssColumns {
                 }
             }
             return done;
+        }
+
+        /** Chunks held ({@link ChunkPos#asLong}), the farthest from block (x, z) first; {@code detailed}: only those with every column. */
+        private long[] farthestFirst(double x, double z, boolean detailed) {
+            record Far(long chunk, double distance) {}
+            List<Far> found = new ArrayList<>();
+            regions.forEach((key, r) -> {
+                int rx = regionX(key), rz = regionZ(key);
+                for (int i = 0; i < 1024; i++) {
+                    int[] c = r.get(i);
+                    if (c == null || detailed && c.length != FULL) continue;
+                    int cx = rx << 5 | i & 31, cz = rz << 5 | i >> 5;
+                    double dx = cx * 16 + 8 - x, dz = cz * 16 + 8 - z;
+                    found.add(new Far(ChunkPos.asLong(cx, cz), dx * dx + dz * dz));
+                }
+            });
+            found.sort(Comparator.comparingDouble(Far::distance).reversed());
+            return found.stream().mapToLong(Far::chunk).toArray();
         }
 
         /** Everything to disk: chunks one at a time, terminated by {@code false}. */

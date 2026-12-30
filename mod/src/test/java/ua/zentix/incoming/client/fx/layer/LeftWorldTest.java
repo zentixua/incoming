@@ -12,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LeftWorldTest {
     @Test
     void theLastBurstsMapsGoWithTheWorld() throws ReflectiveOperationException {
-        Object[] water = held(WaterDecal.class, "LAID"), rings = held(WaterDecal.class, "KNOWN"), fires = held(NukePass.class, "FIRE_SOURCE");
+        Object[] water = held(null, WaterDecal.class, "LAID"), fires = held(null, NukePass.class, "FIRE_SOURCE");
+        Object view = field(WaterDecal.class, "S").get(null);
+        Object[] rings = held(view, view.getClass(), "KNOWN");
         WaterDecal.Waters map = new WaterDecal.Waters() {
             @Override public double half() { return 1; }
 
@@ -27,9 +29,11 @@ class LeftWorldTest {
         for (Object[] all : new Object[][]{water, rings, fires}) assertTrue(Arrays.stream(all).allMatch(Objects::isNull), Arrays.toString(all));
     }
 
-    private static Object[] held(Class<?> of, String name) throws ReflectiveOperationException {
+    private static Object[] held(Object in, Class<?> of, String name) throws ReflectiveOperationException { return (Object[]) field(of, name).get(in); }
+
+    private static Field field(Class<?> of, String name) throws ReflectiveOperationException {
         Field f = of.getDeclaredField(name);
         f.setAccessible(true);
-        return (Object[]) f.get(null);
+        return f;
     }
 }
