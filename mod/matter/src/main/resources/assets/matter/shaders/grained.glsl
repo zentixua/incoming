@@ -2,6 +2,7 @@
 layout(binding = 12) uniform sampler3D GRAINED;
 uniform vec4 WINDOWS[8]; uniform float TOLDUP[8];                    // by the picture's half: low corner, cell (0: none); the share of its height that is told
 uniform vec2 SHOWN; uniform vec3 WIDTH;                            // where each half's solution lies; cells of a window
+uniform float FILLED;                                              // so much of its cell's dust a gap between the grains keeps, from seconds after the front has passed the eye: then they are few and old, and from inside the sky was seen between them
 // Over the outer part of a window it goes over to the next, and from the last to nothing
 const float EDGE = .14;
 vec2 grained(vec3 x, int high) {

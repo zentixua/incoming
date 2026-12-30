@@ -28,10 +28,13 @@ float drawnRoll(vec2 x, float s) { return smoothstep(HANDS - WIDELY, HANDS + WID
 #define HEAPS 1.8                                                     // how much more a lump stands out in the mass than on the face, and how much less in passing the crest, where its pattern is drawn out
 #endif
 #ifndef LEAFS
-#define LEAFS 1.
+#define LEAFS 1.2
+#endif
+#ifndef EDGED
+#define EDGED 2.6                                                     // m by which small lumps, a quarter and an eighth of a crest, break the crest's line: they lie at rest over the ground, as all does there
 #endif
 #ifndef LARGER
-#define LARGER 1.8                                                     // how much larger the lumps are than the pattern of 64 m
+#define LARGER 1.35                                                    // how much larger the lumps are than the pattern of 64 m
 #endif
 #ifndef ALONG_
 #define ALONG_ 1.15                                                    // and how many times longer along the way than across it: what is low on the face is spread over the front's way
@@ -48,13 +51,14 @@ float footed(vec3 x, float by) {
 }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
 vec3 rolling(vec3 x) {
-    if (CREST.x <= 0.) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.3 || s > OVER_) return vec3(0);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
-    vec3 wide_ = (textureLod(NOISE, vec3(a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= max(.016 * wide_.y + .025, 0.); if (s <= 0.) return vec3(0, drawnRoll(x.xz, 0.), 0);
-    float y = (x.y - CREST.y) / k, q = max(1. - s / COMES_, 0.), high = 25. + HUMPS * (4.4 * wide_.x + 1.6 * wide_.y), stays = clamp((s - .2) / .5, 0., 1.); float over_ = 1. - smoothstep(.3, .6, s) * smoothstep(2., 6., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
+    if (CREST.x <= 0.) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s > OVER_) return vec3(0);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
+    vec3 wide_ = (textureLod(NOISE, vec3(a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= max(.016 * wide_.y + .025, 0.); if (s <= 0.) return vec3(0, -drawnRoll(x.xz, 0.), 0);
+    float y = (x.y - CREST.y) / k, q = max(1. - s / COMES_, 0.), high = 25. + HUMPS * (3.2 * wide_.x + 2. * wide_.y + 1.2 * wide_.z), stays = clamp((s - .2) / .5, 0., 1.); float over_ = 1. - smoothstep(.3, .6, s) * smoothstep(2., 6., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
     if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     float n = dot((textureLod(NOISE, named / (64. * LARGER * k) + .137, 0.) - .64) * 4.6, vec4(.74, .5, .3, .18)); READ(1);
-    return vec3(clamp((high * sqrt(1. - q * q) + stays * (2.6 * wide_.z - 1.) + n * (1.7 + HEAPS * stays - LEAFS * smoothstep(.03, .1, s) * (1. - smoothstep(.2, .36, s))) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
+    float edge = EDGED * smoothstep(.08, .18, s) * (1. - smoothstep(.4, .8, s)); if (edge > 0.) { edge *= dot((textureLod(NOISE, x / (40. * k) + .61, 0.).xy - .64) * 4.6, vec2(1., .6)); READ(1); }
+    return vec3(clamp((edge + high * sqrt(1. - q * q) + stays * (2.6 * wide_.z - 1.) + n * (1.7 + HEAPS * stays - LEAFS * smoothstep(.03, .1, s) * (1. - smoothstep(.2, .36, s))) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
 }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
 vec4 rolls(vec3 x) {
