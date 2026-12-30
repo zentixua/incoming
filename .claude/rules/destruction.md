@@ -58,12 +58,12 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
 - `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and its hole appear in one frame.
-- The load of a large building is worked out in portions (`Frame.step` with `work`): pieces in the air do not wait for it. What changes the building in between starts it anew, a press waits for the next one.
+- The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   Balance (`Poise`), reach (`Reach`) and the way to the ground are asked again only when bonds or blocks went, and the first two only of what the cut changed: a new place that changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
-  A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (in the tests). `Collapse.WORK` is no such change.
+  A change for speed alone gives the same falls to the last bit: the digest of `LookBench`. `Collapse.WORK` is no such change.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
-- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), kept and told only what burnt since (`near`), says whether all stands; then a wide one decides by how it stood before:
+- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, kept and told only what burnt since (`nearby`), says whether all stands; then a wide one decides by how it stood before:
   one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Several large falls at once share the laws' threads (`Cores.laws`: two of four cores, then a third) and, from six cores on, Jolt's own (`Solids.shared`): how many there are changes only how late a fall is, not what comes of it, as long as Jolt's buffers for pairs and contacts hold.
 - The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box, never a ball).

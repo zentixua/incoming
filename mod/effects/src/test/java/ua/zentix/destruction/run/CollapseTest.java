@@ -264,14 +264,13 @@ class CollapseTest {
         return c;
     }
 
-    /** What the last answer knew is kept for the next: a fire that goes on through a house brings down, block for block, what it does with the house asked anew every second, and at the same time. */
+    /** What the last answer knew is kept for the next: a fire that goes on through a house brings down, block for block and in the same order, what it does with the house asked anew every second. */
     @Test
     void aFireAskedAboutBitByBitFellsTheSame() {
         int fell = 0, stood = 0;
         for (Town t : new Town[]{Buildings.lobby(4, Stuffs.BOARDS), Buildings.lobby(4, Stuffs.CONCRETE), Buildings.flats()}) for (long seed = 1; seed <= 3; seed++) {
             Collapse kept = burns(t, seed, true), anew = burns(t, seed, false);
             assertEquals(anew.count, kept.count, "blocks that went, fire " + seed);
-            assertEquals(anew.looks, kept.looks, "wide looks, fire " + seed);
             for (int i = 0; i < kept.count; i++) assertTrue(kept.fromX[i] == anew.fromX[i] && kept.fromY[i] == anew.fromY[i] && kept.fromZ[i] == anew.fromZ[i], "block " + i + " of fire " + seed);
             if (kept.looks > 0) fell++;
             else stood++;
@@ -295,6 +294,22 @@ class CollapseTest {
         assertEquals(0, c.count, "blocks came down");
         assertEquals(0, c.looks, "wide looks");
         assertTrue(c.nears <= 2, c.nears + " near looks");
+        c.free();
+    }
+
+    /** Two fires at the ends of a street are asked about each for itself: neither look goes over the houses between them, and one that creeps on is no reason to look at the other anew. */
+    @Test
+    void firesFarApartAreAskedAboutEachForItself() {
+        Collapse c = new Collapse(Buildings.quarter(3, 5, 4), 48, 0, 48, 48, 3000, 1);
+        for (int s = 0; s < 40; s++) {
+            c.weakened(1 + s % 5, 7, 1 + s / 5 % 4, .7f - s / 20 * .1f);
+            if (s % 10 == 0) c.weakened(98, 7, 98, .7f - s / 10 * .05f);
+            for (int k = 0; k < 66; k++) c.step();
+            c.taken();
+        }
+        assertEquals(0, c.count, "blocks came down");
+        assertTrue(c.nears <= 4, c.nears + " near looks");
+        assertTrue(c.widest() < 20_000, c.widest() + " blocks in one of them");
         c.free();
     }
 

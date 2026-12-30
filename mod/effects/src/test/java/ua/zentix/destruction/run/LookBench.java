@@ -77,6 +77,7 @@ final class LookBench {
         boolean q = p != Place.TOWERS;
         if (scene.startsWith("fire")) return fire(c, scene.equals("fire") ? 1 : 12, tick);
         if (scene.equals("embers")) return embers(c, t, tick);
+        if (scene.equals("creep")) return creep(c, t, tick);
         if (scene.equals("burning") && tick >= 100) return embers(c, t, tick - 100);
         if (!scene.equals("salvo") && tick > 0) return scene.equals("burning");
         switch (scene) {
@@ -112,6 +113,15 @@ final class LookBench {
         for (int i = 0; i < 40; i++) {
             int at = tick - i * 25, x = 1 + (i * 37 + 5) % 60, z = 1 + (i * 53 + 11) % 60, y = 3 + 4 * (i * 7 % 8);
             if (at >= 0 && at <= 300 && at % 60 == 0 && t.at(x, y, z).solid()) c.weakened(x, y, z, 1 - at / 600f);
+        }
+        return tick < 1300;
+    }
+
+    /** Fires in four houses far apart, each going on to a block beside it every two seconds. */
+    private static boolean creep(Collapse c, Dense t, int tick) {
+        for (int i = 0; i < 4; i++) for (int k = 0; k < 25; k++) {
+            int at = tick - 20 - k * 40 - i * 7, x = i % 2 * 96 + 1 + k % 5, y = 11 + 4 * i, z = i / 2 * 96 + 1 + k / 5;
+            if (at >= 0 && at <= 240 && at % 60 == 0 && t.at(x, y, z).solid()) c.weakened(x, y, z, 1 - at / 500f);
         }
         return tick < 1300;
     }
