@@ -310,7 +310,8 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   `faceLight`): by the open sky's, planks of a dim room were almost black and the light through a window was a dull stain on them.
 - **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a
   noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), and on smoke and dust (`Detonated.wide`: a wide light whose own surface has the ceiling), each ball by its own age,
-  whatever hides it from the eye meanwhile. Any other value changes nothing.
+  whatever hides it from the eye meanwhile. Any other value changes nothing. The sky and the sunlit land darken as with the flash on, at every value of the setting (`NukeLight.daylight`):
+  it is for eyes that cannot bear the white, not to take the burst's light away. With 0 the picture is not metered, so they darken as over a field.
 - **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
   open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.
 - **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.
