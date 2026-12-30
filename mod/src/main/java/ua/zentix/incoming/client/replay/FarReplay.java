@@ -47,7 +47,8 @@ public final class FarReplay {
         t.setPriority(Thread.MIN_PRIORITY);
         return t;
     });
-    private static final ThreadLocal<VoxelizedSection> SECTION = ThreadLocal.withInitial(VoxelizedSection::createEmpty);
+    /** Made at its first use: this class is asked at the end of every world, and must load beside a Voxy that has no such section. */
+    private static final ThreadLocal<VoxelizedSection> SECTION = new ThreadLocal<>();
 
     @Nullable
     private static FarReplay now;
@@ -188,10 +189,12 @@ public final class FarReplay {
         long[][] states = past.read(frame);
         Mapper mapper = engine.getMapper();
         Names names = new Names(mapper, biomes, past.names(frame));
+        VoxelizedSection empty = SECTION.get();
+        if (empty == null) SECTION.set(empty = VoxelizedSection.createEmpty());
         for (int i = 0; i < of.size() && !closing(); i += 2) {
             long at = of.getLong(i);
             long[] from = states[FarPast.number(of.getLong(i + 1))];
-            VoxelizedSection to = SECTION.get().setPosition(SectionPos.x(at), SectionPos.y(at), SectionPos.z(at));
+            VoxelizedSection to = empty.setPosition(SectionPos.x(at), SectionPos.y(at), SectionPos.z(at));
             int full = 0;
             for (int v = 0; v < FarPast.VOXELS; v++) if (!Mapper.isAir(to.section[v] = names.here(from[v]))) full++;
             to.lvl0NonAirCount = full;

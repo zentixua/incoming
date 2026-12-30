@@ -127,7 +127,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Flash traces render in `AddSectionGeometryEvent`: snapshot everything read in the event (`FlashMarksMesh.Section`;
   builders run off-thread). `QuadLighter.process` multiplies vertex colour: darken via copied quad colours. Scorch at
   model vertices with `LEQUAL`, no offset (flicker, seams); silhouette strips 1/256 block ahead (strips at model
-  vertices z-fight). Edge marks rebuild neighbour sections (`FlashMarksClient.dirty`). The mesh checks the block hash
+  vertices z-fight). Edge marks rebuild neighbour sections (`FlashMarksClient.rebuilt`). The mesh checks the block hash
   while the removal packet is pending.
 
 ## Client clock

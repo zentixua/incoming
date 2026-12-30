@@ -14,7 +14,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.DustTop;
+import ua.zentix.incoming.client.fx.layer.SolidShapes;
 
 import java.util.Arrays;
 import java.util.function.ToIntFunction;
@@ -52,22 +55,114 @@ public final class SectionMarks {
 
     private SectionMarks() {}
 
-    static int bit(int dx, int dy, int dz) {
+    /** The sections within one block of a cell, by its place in the order above. */
+    public static int around(int cell) {
+        return ROUND[cell];
+    }
+
+    public static int bit(int dx, int dy, int dz) {
         return 1 << (dy + 1) * 9 + (dz + 1) * 3 + dx + 1;
     }
 
-    /** A held chunk's sections before the packet is read into them; blocks null: only air. */
-    public record Shot(@Nullable PalettedContainer<BlockState>[] blocks, PalettedContainerRO<Holder<Biome>>[] biomes) {
+    /** The same chunk before the packet; null: none. */
+    @Nullable
+    private static Shot before;
+    /** What of its surface the packet changed, once asked ({@link #surface}). */
+    @Nullable
+    private static Surface surface;
+
+    /** Columns whose dust would lie elsewhere, and whether what one sees from above has other heights anywhere: that is the leaves over the ground, not the ground. */
+    record Surface(boolean[] columns, boolean higher) {}
+
+    /** A packet is about to be read into this held chunk; null: into a new one, or it was read. */
+    public static void reads(@Nullable LevelChunk held, @Nullable Shot shot) {
+        reread = held;
+        before = shot;
+        surface = null;
+    }
+
+    /**
+     * The columns (x, then z) of a chunk that was just read again whose surface is another: their height, or a block that holds a body, a leaf or a fluid, or of another shape. Null: not known, all of
+     * them. A flash sends every chunk of a town again with its lawns burnt, and what keeps heights read them all anew in the very frames of the burst.
+     */
+    public static boolean @Nullable [] surface(LevelChunk chunk) {
+        Surface s = of(chunk);
+        return s == null ? null : s.columns;
+    }
+
+    /** The land of a chunk that was just read again looks from above as high as before everywhere. */
+    public static boolean sameHeights(LevelChunk chunk) {
+        Surface s = of(chunk);
+        return s != null && !s.higher;
+    }
+
+    @Nullable
+    private static Surface of(LevelChunk chunk) {
+        if (chunk != reread || before == null || before.heights == null) return null;
+        if (surface == null) {
+            Heightmap heights = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING);
+            surface = before.surface(chunk.getSections(), heights.getRawData(), i -> heights.getFirstAvailable(i & 15, i >> 4) - 1 - chunk.getMinBuildHeight());
+        }
+        return surface;
+    }
+
+    /** The one in the place of the other leaves the land as high as it was, for dust, light and shadow alike. */
+    static boolean sameSurface(BlockState a, BlockState b) {
+        var stops = Heightmap.Types.MOTION_BLOCKING.isOpaque();
+        boolean one = stops.test(a);
+        return one == stops.test(b) && (!one || holds(a) == holds(b));
+    }
+
+    /** Of {@link #holds}: it is no leaf; it holds a fluid. */
+    private static final int BARE = 2, WET = 1;
+
+    /** All of a block that a surface depends on, as one number. */
+    private static int holds(BlockState s) {
+        return SolidShapes.code(s) << 2 | (DustTop.canopy(s) ? 0 : BARE) | (s.getFluidState().isEmpty() ? 0 : WET);
+    }
+
+    /** A held chunk's sections before the packet is read into them; blocks null: only air; {@code heights}: its raw map of what stops motion, null: changed by the client itself since it came. */
+    public record Shot(@Nullable PalettedContainer<BlockState>[] blocks, PalettedContainerRO<Holder<Biome>>[] biomes, long @Nullable [] heights) {
         @SuppressWarnings("unchecked")
-        public static Shot of(LevelChunk chunk) {
+        public static Shot of(LevelChunk chunk, boolean own) {
             LevelChunkSection[] sections = chunk.getSections();
             Shot shot = new Shot((PalettedContainer<BlockState>[]) new PalettedContainer<?>[sections.length],
-                    (PalettedContainerRO<Holder<Biome>>[]) new PalettedContainerRO<?>[sections.length]);
+                    (PalettedContainerRO<Holder<Biome>>[]) new PalettedContainerRO<?>[sections.length],
+                    own ? null : chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING).getRawData().clone());
             for (int i = 0; i < sections.length; i++) {
                 if (!sections[i].hasOnlyAir()) shot.blocks[i] = SectionMarks.copy(sections[i].getStates());
                 shot.biomes[i] = sections[i].getBiomes();
             }
             return shot;
+        }
+
+        /**
+         * {@link SectionMarks#surface}: by the map of heights and the one block on top. Under leaves and in water the surface lies deeper: such a column counts as another as soon as any block of the
+         * chunk is.
+         *
+         * @param top of a column now, blocks over the lowest of the chunk; under 0: it is empty
+         */
+        Surface surface(LevelChunkSection[] sections, long[] now, java.util.function.IntUnaryOperator top) {
+            boolean[] out = new boolean[256];
+            boolean any = false, higher = false;
+            for (int i = 0; !any && i < sections.length; i++) any = blocks[i] == null ? !sections[i].hasOnlyAir() : !sameBits(blocks[i], sections[i].getStates());
+            // so many heights to a long, none lies in two
+            int each = Math.ceilDiv(256, now.length), holds = 0;
+            BlockState last = null;
+            for (int i = 0; i < 256; i++) {
+                if (heights[i / each] != now[i / each]) {
+                    out[i] = higher = true;
+                    continue;
+                }
+                int y = any ? top.applyAsInt(i) : -1;
+                if (y < 0) continue;
+                BlockState is = sections[y >> 4].getBlockState(i & 15, y & 15, i >> 4), was = blocks[y >> 4] == null ? null : blocks[y >> 4].get(i & 15, y & 15, i >> 4);
+                if (is != last) holds = holds(last = is);
+                boolean other = was == null || (holds & WET) != 0 || was != is && holds(was) != holds;
+                higher |= other;
+                out[i] = other || (holds & BARE) == 0;
+            }
+            return new Surface(out, higher);
         }
 
         /** The masks of the chunk's sections against this shot. */
@@ -115,21 +210,36 @@ public final class SectionMarks {
         return TOPS;
     }
 
+    /** Each cell whose block is another, by its place in the order above; how many. */
+    static int differ(PalettedContainer<BlockState> was, PalettedContainer<BlockState> now, java.util.function.IntConsumer cell) {
+        if (sameBits(was, now)) return 0;
+        int[] names = both(was, now);
+        int n = 0;
+        for (int i = 0; i < CELLS; i++) if (OLD[i] != names[NEW[i]]) {
+            n++;
+            cell.accept(i);
+        }
+        return n;
+    }
+
     /** What a section's changed blocks touch. */
     static int blocks(PalettedContainer<BlockState> was, PalettedContainer<BlockState> now) {
-        if (sameBits(was, now)) return 0;
+        return sameBits(was, now) ? 0 : cells(OLD, NEW, both(was, now));
+    }
+
+    /** The two sections' cells in {@link #OLD} and {@link #NEW}, and the old one's name for each entry of the new one's palette. */
+    private static int[] both(PalettedContainer<BlockState> was, PalettedContainer<BlockState> now) {
         // each cell as its place in a palette: the new one's names are turned into the old one's once, not state by state in 4096 cells
         int[] old = OLD, cells = NEW;
         was.data.storage().unpack(old);
         now.data.storage().unpack(cells);
         var palette = was.data.palette();
         boolean all = was.data.storage().getBits() > 8;
-        int[] names = names(now, state -> {
+        return names(now, state -> {
             if (all) return Block.BLOCK_STATE_REGISTRY.getId(state);
             for (int i = 0; i < palette.getSize(); i++) if (palette.valueFor(i) == state) return i;
             return -1;
         });
-        return cells(old, cells, names);
     }
 
     /** What the blocks of a section that was only air touch. */

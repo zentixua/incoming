@@ -46,7 +46,10 @@ Ruins, plans and their order: `nuclear-world.md`. Fires in general: `fire.md`.
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
 - The first burst of a session is as fast as the second: `FlashRehearsal` reads the classes and burns a detached chunk at server start; in flight the layer is
   planned with the ruins (`RuinPlan.layer`, `nuke_flash_ahead`) and only written at the burst.
-- Sent `FLASH_PER_TICK` a tick, on a slow line by `ChunkLine` as all else (`tools/line.py 15/near:5`).
+- **One packet a chunk** (`S2C.FlashBurnt`: blocks, scorch tiers, all marks), sent as it is written, unless the chunk is about to go whole anyway (then `FLASH_PER_TICK` a tick, by `ChunkLine`). As whole chunks and block
+  updates a town in view held the client's frame for a quarter of a second in the flash. The client (`FlashBurn`) puts what is only another turf straight into the sections, what light or an entity asks for the game's way,
+  runs the same colour law (`ScorchedBiomes.write`), and marks each section once a frame. A chunk whose house breaks while the picture is still white (`WaveFalls.fallsUnseen`) is not drawn burnt first: its sections wait for the blow
+  (`RuinsAhead.hold`). Check: `nuke_flash_ahead` (the packet gives the server's chunk); in a log `burnt chunks … straight, … the game's way`.
 
 ## Shown in one frame (client)
 - `S2C.FlashDone` tells each player when nothing they look at is still to come (`FlashScorch.tell`). Until then `client/FlashSections` holds the rebuilt
