@@ -34,3 +34,9 @@ vec2 hump(float s, float high) {
     high = max(high, FOOT); if (s < CLIMBS) { float b = 1. - max(s, 0.) / CLIMBS; return vec2(FOOT + (high - FOOT) * (1. - b * b), 2. * (high - FOOT) * b / CLIMBS); }
     float b = (s - CLIMBS) / SETTLES, down = SINKS * (high - FOOT); return b < 1. ? vec2(high - down * b * b * (3. - 2. * b), -6. * down * b * (1. - b) / SETTLES) : vec2(high - down, 0.);
 }
+// presentation: a lump's own tone, given at its birth, light or dark: the dust's colour goes with its mass, so the same lump is known from the foot over the crest into the murk. What a cell cannot hold drops out
+const float TONE = .42, MIDDLE = .8;
+float lump(vec3 x, float top, float cell) {
+    vec3 p = x / top, told = 1. - smoothstep(vec3(.35), vec3(.7), cell / (top * vec3(1., .5, .25)));
+    return clamp(3.6 * dot(told * vec3(1.05, .85, .5), vec3(unoise(110, p), unoise(111, p / .5), unoise(112, p / .25)) - .5), -1.5, 1.5);
+}

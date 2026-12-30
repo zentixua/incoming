@@ -56,6 +56,10 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#if defined(VAST) && !defined(FRONT)
+#include grained
+#include rolling
+#endif
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 #ifndef THIN
@@ -216,6 +220,42 @@ float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothste
 float great(float cell, vec3 p, float dust) { return 0.; }
 #define GREATER 0.
 #endif
+#if defined(VAST) && !defined(FRONT)
+#ifndef TR
+#define TR .45
+#endif
+#ifndef FRAY
+#define FRAY .7
+#endif
+#ifndef GAIN
+#define GAIN 1.25
+#endif
+#ifndef KEY
+#define KEY .1
+#endif
+#ifndef SELF
+#define SELF .32
+#endif
+#ifndef THICKS
+#define THICKS 2.
+#endif
+#ifndef PALES
+#define PALES .45
+#endif
+#ifndef TONED
+#define TONED .47
+#endif
+#ifndef FACED
+#define FACED .45
+#endif
+#ifndef SHUTS
+#define SHUTS .4
+#endif
+#ifndef OPENS
+#define OPENS .45
+#endif
+const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
+#endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
@@ -314,7 +354,12 @@ void main() {
             // Beside walls the parent does not have all the matter yet: there it is taken as the parent will have it
             // All that lies on the nodes is the parent's there too: by its own a hill's dust kept other lumps to the last moment, and they changed in one frame.
             bool as_ = fract(j + float(i) * .41421) < .0625 * float(br[h].grain) && br[h].par >= 0; if (as_ && !walled(h)) { h = br[h].par; as_ = false; }
-            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, EYE + d * s) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
+            vec3 held = EYE + d * s;       // where the cells are asked
+#if defined(VAST) && !defined(FRONT)
+            // the face of a roll stands before the air has carried its dust up there: what it is made of is asked at its foot
+            { float foot_ = footed(held, fract(j + float(i) * .32471)); if (foot_ < held.y) { held.y = foot_; h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; } }
+#endif
+            int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
             vec3 gone = abs(fl.xyz * age) / CELL[br[n_].org.w]; float room = 2. - max(gone.x, max(gone.y, gone.z));                          // the nodes vouch for two cells around, less what the matter moved since
             float cell = CELL[br[h].org.w].x * (as_ ? 2. : 1.); bool empty_ = fl.w * cell < 1e-5 && room > 1. && !as_;
 #ifdef FRONT
@@ -323,7 +368,7 @@ void main() {
 #endif
             if (empty_) { TICK(clear); s += max(room * acrossOf(d, l), most) - st; continue; }
             bool apart, far_; vec4 a; {
-                vec3 x = EYE + d * s - fl.xyz * age, c = cellsOf(h, x);
+                vec3 x = held - fl.xyz * age, c = cellsOf(h, x);
                 if (age != 0.) {                                // between two solutions the matter goes with its velocity: on from the first, back from the second
                     if (any(lessThan(c, vec3(-.5))) || any(greaterThan(c, vec3(16.5)))) { h = finest(l, x); READ(1); if (h < 0) continue; c = cellsOf(h, x); }
                     if (as_) lc -= fl.xyz * age / CELL[br[n_].org.w] * .5 * NODES; else lc = (nodeOf(h, high) + c * .5) * NODES;
@@ -345,7 +390,7 @@ void main() {
 #endif
             if (g > .02 && !apart) { int up_ = br[h].par;
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
-                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, EYE + d * s - fl.xyz * age), high, far_), g); READ(1); } }
+                if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, held - fl.xyz * age), high, far_), g); READ(1); } }
             float e = a.w;
 #ifdef VAST
             fl.w = mix(fl.w, max(e, min(fl.w, FULL / (size_ * (1. + .4 * smoothstep(7., 12., size_) * (1. - vast_))))), max(vast_, brown(a)));
@@ -360,6 +405,9 @@ void main() {
 #endif
             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
+#if defined(VAST) && !defined(FRONT)
+                float e_ = e, li0 = li.x, sky0 = li.y;
+#endif
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
 #ifndef NOSHORT
 #ifdef QUICK
@@ -382,6 +430,17 @@ void main() {
                 // The lumps stay: without them hills and trees stood printed in thick dust
                 // Nor by the eye, which stands in it: there the gaps were a clean floor under a ceiling of dust
                 e0 = max(e0, e * brown(a) * (1. - vast_) * max(VEIL * smoothstep(300., 600., s) * (1. - smoothstep(1., 5., (end - s) / size_)), .5 - .5 * smoothstep(20., 80., s)));
+#endif
+#if defined(VAST) && !defined(FRONT)
+                // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
+                // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
+                vec3 roll_ = rolling(EYE + d * s); roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
+                // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
+                if (roll_.y > .5 && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } }
+                if (roll_.y > .1) { float few_ = max(.4, .003 * s); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
+                // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
+                if (told_.y > .1) { float few_ = max(.25, .008 * s); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
@@ -422,6 +481,20 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
+#if defined(VAST) && !defined(FRONT)
+                // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
+                // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
+                if (roll_.y < .5) { vec3 x_ = EYE + d * s; fold *= mix(1., PALES, drawnRoll(x_.xz, 0.) * (1. - crossed(x_)) * step(1., CREST.x)); }
+                float laid_ = told_.y + roll_.y; if (laid_ > 0.) {
+                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3 = roll_.y > told_.y ? vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x) : min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
+                    // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
+                    // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
+                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y);
+                        // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
+                        float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
+#endif
+
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
@@ -482,6 +555,9 @@ void main() {
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
             float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
 #endif
+#if defined(SHOWGRAINS) && defined(VAST) && !defined(FRONT)
+            { vec2 g_ = grained(EYE + d * s - fl.xyz * age, high); sc = vec3(.25 * g_.x * g_.y, .25 * g_.x * g_.y, 1. - g_.y); }
+#endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
         }
@@ -496,7 +572,11 @@ void main() {
 #else
     if (any(isnan(C)) || any(isinf(C))) { C = vec3(0); T = 1.; mw = 0.; }
     // the motion is that of the gas at the mean depth: summed over the ray it kept three values through the loop
-    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } }
+    float at = end; vec3 mv = vec3(0); if (mw > 1e-6) { at = md / mw; int b = finest(0, EYE + d * at); if (b >= 0) { mv = textureLod(FLOW, (nodeOf(b, high) + cellsOf(b, EYE + d * at) * .5) * NODES, 0.).xyz; } 
+#if defined(VAST) && !defined(FRONT)
+        { vec4 go_ = rolls(EYE + d * at); mv = mix(mv, go_.xyz, go_.w * (1. - grained(EYE + d * at, high).y)); }
+#endif
+    }
     vec4 was = PREV * vec4(d * at - mv * JIT.z, 1.); vec2 pu = vec2(-9.); if (was.w > 0.) pu = was.xy / was.w * .5 + .5 - placeOf(pixel());
     ivec2 q = pixel(); if (max(mw, max(C.r, max(C.g, C.b))) > LEAST && (tileOf(q) & MET) == 0u) atomicOr(tile[tileAt(q)], MET); imageStore(O, q, vec4(C, T)); imageStore(OD, q, vec4(at, end, pu));
 #endif
