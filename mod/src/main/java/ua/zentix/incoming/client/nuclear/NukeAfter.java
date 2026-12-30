@@ -238,10 +238,10 @@ final class NukeAfter {
         if (gate < 1e-3 || s.version() == 0) return 0;
         Minecraft mc = Minecraft.getInstance();
         Vec3 b = d.burst(), eye = mc.player == null ? ear : mc.player.position();
-        // chunks lie round the player, wherever the camera is
+        // chunks lie round the player, wherever the camera is, or round the one a spectator looks through
         double chunks = 16 * (mc.options.getEffectiveRenderDistance() + 4) + GATHER * cell;
         return storm(s.map(), s.side(), cell, gate * cell * cell * FirePlume.BLOCK_WATTS, ear.x - b.x, d.groundY() + STORM_FLAME_M - ear.y, ear.z - b.z,
-                (x, z) -> Math.max(Math.abs(x + b.x - eye.x), Math.abs(z + b.z - eye.z)) <= chunks,
+                (x, z) -> Math.max(Math.abs(x + b.x - eye.x), Math.abs(z + b.z - eye.z)) <= chunks || Math.max(Math.abs(x + b.x - ear.x), Math.abs(z + b.z - ear.z)) <= chunks,
                 (x, z) -> realFire(d, level.getChunkSource().getChunk(Mth.floor(x + b.x) >> 4, Mth.floor(z + b.z) >> 4, false) != null), fire);
     }
 
