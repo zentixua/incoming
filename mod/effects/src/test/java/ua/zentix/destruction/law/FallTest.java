@@ -779,4 +779,14 @@ class FallTest {
         for (int x = 3; x < 69; x++) for (int z = 0; z < 5; z++) if ((x < 15 || x >= 57) && !fell.contains(Town.key(x, 20, z))) out = Math.max(out, x < 36 ? x - 2 : 69 - x);
         assertTrue(out <= 3, "the deck sticks out " + out);
     }
+
+    /** A canopy on a wall and one post, balconies over a column: within its reach from the wall it stands without the post, it was no half of a span. */
+    @Test
+    void aCanopyThatLosesItsPostStands() {
+        for (int deep : new int[]{4, 5, 6}) for (int storeys : new int[]{1, 3}) {
+            Town t = new Town().box(-4, 0, 0, 0, 4 * storeys + 2, 6, Stuffs.CONCRETE);
+            for (int s = 0; s < storeys; s++) t.box(1, 4 * s + 3, 0, deep, 4 * s + 3, 6, Stuffs.CONCRETE).box(deep, 4 * s, 3, deep, 4 * s + 2, 3, Stuffs.CONCRETE);
+            assertTrue(go("canopy " + deep + " deep, storeys " + storeys, t, box(t, deep, 1, 3, deep, 1, 3)).fell.size() < 4);
+        }
+    }
 }
