@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.LevelResource;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.FlashbackReplay;
+import ua.zentix.incoming.net.S2C;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,6 +31,8 @@ import java.util.function.DoubleSupplier;
 public final class Replay {
     /** Client ticks without any marker before pending events become live: markers are not arriving at all. */
     private static final int NO_MARKERS = 600;
+    /** Kind of the libraries' running events ({@code Running}): a state with a beginning and an end. */
+    public static final String RUNNING = "running";
     private static final Markers MARKERS = new Markers();
     private static final List<Pending> PENDING = new ArrayList<>();
     /** Live and past event counts per type (for replay scenario). */
@@ -105,11 +108,13 @@ public final class Replay {
     /**
      * Replay server end-of-tick marker: prior events become live or past; first playback marker after seek calls
      * {@code rewound} first (everything before seeking belongs to another recording position). Where the recording's world was put up
-     * anew ({@code snapshot}, or the place went back), {@code anew} comes before the events that waited: what runs at the new place is among them.
+     * anew ({@code world}, or the place went back), {@code anew} comes before the events that waited: what runs at the new place is among them. But a jump out of
+     * another whose packets were still coming ({@link S2C.ReplayTick#CUT}) drops those of them that run: their end will never be told.
      */
-    public static void marker(int place, boolean seeking, boolean snapshot, Runnable seekStarted, Runnable anew, Runnable rewound) {
+    public static void marker(int place, boolean seeking, int world, Runnable seekStarted, Runnable anew, Runnable rewound) {
         openClock();
-        if (MARKERS.anew(place, snapshot)) anew.run();
+        if (world == S2C.ReplayTick.CUT) PENDING.removeIf(p -> p.kind.equals(RUNNING));
+        if (MARKERS.anew(place, world)) anew.run();
         Markers.Verdict v = MARKERS.next(place, seeking);
         if (MARKERS.interrupted) seekStarted.run();
         if (v == Markers.Verdict.SETTLED) rewound.run();
@@ -204,10 +209,10 @@ public final class Replay {
         private boolean interrupted, snapshot;
         long count;
 
-        /** Asked before {@link #next}. During a video's export the server says {@code snapshot} from the first one to the end. */
-        boolean anew(int place, boolean snapshot) {
-            boolean fresh = snapshot && !this.snapshot || count > 0 && place < this.place;
-            this.snapshot = snapshot;
+        /** Asked before {@link #next}. During a video's export a server without the line says {@code ANEW} from the first snapshot to the end. */
+        boolean anew(int place, int world) {
+            boolean fresh = world == S2C.ReplayTick.CUT || world == S2C.ReplayTick.ANEW && !snapshot || count > 0 && place < this.place;
+            snapshot = world == S2C.ReplayTick.ANEW;
             return fresh;
         }
 

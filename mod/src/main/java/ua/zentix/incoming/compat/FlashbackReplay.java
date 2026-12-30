@@ -43,6 +43,9 @@ public final class FlashbackReplay {
     @Nullable
     private static Field fastForwarding, exportJob;
     private static @Nullable Field snapshot;
+    /** The last tick's {@link #snapshot} and place. */
+    private static boolean wasFresh;
+    private static int wasAt;
 
     private static Method partialPosition, exportPosition, settings, startTick, getConfig, metadata;
     private static Field internal, recent, identifier;
@@ -229,23 +232,31 @@ public final class FlashbackReplay {
     /**
      * End of replay-server tick (and each seek read): send viewers a recording-position marker. It speaks of the packets before it, so where the fix mod still holds those back
      * (after a snapshot it hands them out by {@code MAX_CATCHUP_PACKETS_PER_TICK}) the marker takes its place behind them: sent past them, it called a blast of the past news.
+     * A snapshot empties that line, and what the client has of the old one ends in the middle: that is told at once, before the new line's first packet.
      */
     public static void onServerTick(ServerTickEvent.Post e) {
         MinecraftServer s = e.getServer();
         if (!isReplay(s)) return;
         try {
             boolean seeking = exportJob.get(null) != null ? fastForwarding.getBoolean(s) : !(boolean) rendering.invoke(s);
-            S2C.ReplayTick tick = new S2C.ReplayTick((int) place.invoke(s), seeking, snapshot != null && snapshot.getBoolean(s));
+            boolean fresh = snapshot != null && snapshot.getBoolean(s);
+            int at = (int) place.invoke(s);
+            // an export keeps the flag to its end
+            boolean cut = line != null && fresh && (!wasFresh || at < wasAt);
+            wasFresh = fresh;
+            wasAt = at;
             Collection<?> all = (Collection<?>) viewers.invoke(s);
-            if (all.isEmpty() || waitsInLine(s, new ClientboundCustomPayloadPacket(tick))) return;
-            for (Object v : all) {
-                if (v instanceof ServerPlayer player) {
-                    PacketDistributor.sendToPlayer(player, tick);
-                }
-            }
+            if (all.isEmpty()) return;
+            if (cut) send(all, new S2C.ReplayTick(at, true, S2C.ReplayTick.CUT));
+            S2C.ReplayTick tick = new S2C.ReplayTick(at, seeking, line == null && fresh ? S2C.ReplayTick.ANEW : S2C.ReplayTick.SAME);
+            if (!waitsInLine(s, new ClientboundCustomPayloadPacket(tick))) send(all, tick);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             off(ex);
         }
+    }
+
+    private static void send(Collection<?> viewers, S2C.ReplayTick tick) {
+        for (Object v : viewers) if (v instanceof ServerPlayer player) PacketDistributor.sendToPlayer(player, tick);
     }
 
     /** The fix mod holds back what the recording said before this packet, and has taken it into the same line. */

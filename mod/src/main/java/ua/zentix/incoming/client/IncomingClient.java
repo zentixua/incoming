@@ -124,7 +124,7 @@ public final class IncomingClient {
         });
 
         // falls and the libraries' other running events in a Flashback replay: past or live as our own
-        Running.through(told -> Replay.event("running", told));
+        Running.through(told -> Replay.event(Replay.RUNNING, told));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, IncomingClient::preTick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
@@ -777,7 +777,7 @@ public final class IncomingClient {
 
         @Override
         public void replayTick(S2C.ReplayTick p) {
-            Replay.marker(p.place(), p.seeking(), p.snapshot(), ClientNuclear::seekStarted, () -> {
+            Replay.marker(p.place(), p.seeking(), p.world(), ClientNuclear::seekStarted, () -> {
                 if (Minecraft.getInstance().level != null) Running.anew(Minecraft.getInstance().level);
             }, IncomingClient::rewound);
         }

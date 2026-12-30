@@ -1,6 +1,10 @@
 package ua.zentix.incoming.client.replay;
 
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.compat.FlashbackReplay;
+import ua.zentix.incoming.net.S2C;
+
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +12,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 
 /**
  * Live replay events Flashback by replay server tags. Server - model {@code ReplayServer.tickServer},
@@ -248,13 +255,34 @@ class ReplayTest {
                     waiting++;
                     continue;
                 }
-                if (m.anew(p[0], p[2] == 1)) anew++;
+                if (m.anew(p[0], p[2])) anew++;
                 if (m.next(p[0], p[1] == 1) == Replay.Markers.Verdict.LIVE) live += waiting;
                 waiting = 0;
             }
             assertEquals(1, anew);
             if (inLine) assertEquals(0, live);
             else assertTrue(live > 0, "the model shows the fault");
+        }
+    }
+
+    /** A second jump while the first one's packets are still coming: a fall the first began is not begun in the second's world, where nobody would end it. */
+    @Test
+    void jumpOutOfAJumpLeavesNothingRunning() {
+        try (var game = mockStatic(Minecraft.class); var compat = mockStatic(FlashbackReplay.class)) {
+            game.when(Minecraft::getInstance).thenReturn(mock(Minecraft.class));
+            compat.when(() -> FlashbackReplay.isReplay(any())).thenReturn(true);
+            List<String> told = new ArrayList<>();
+            Replay.reset();
+            Runnable nothing = () -> {}, anew = () -> told.add("anew");
+            for (int i = 0; i < 4; i++) Replay.marker(9000, false, S2C.ReplayTick.SAME, nothing, anew, nothing);
+            Replay.event(Replay.RUNNING, live -> told.add("begun by the first jump"));
+            Replay.event("strike_clouds", live -> told.add("a state, live " + live));
+            Replay.marker(280, true, S2C.ReplayTick.CUT, nothing, anew, nothing);
+            Replay.event(Replay.RUNNING, live -> told.add("begun by the second, live " + live));
+            Replay.marker(280, true, S2C.ReplayTick.SAME, nothing, anew, nothing);
+            assertEquals(List.of("anew", "a state, live false", "begun by the second, live false"), told);
+        } finally {
+            Replay.reset();
         }
     }
 
@@ -272,7 +300,7 @@ class ReplayTest {
     }
 
     private static boolean anew(Replay.Markers m, int place, boolean snapshot) {
-        boolean is = m.anew(place, snapshot);
+        boolean is = m.anew(place, snapshot ? S2C.ReplayTick.ANEW : S2C.ReplayTick.SAME);
         m.next(place, false);
         return is;
     }

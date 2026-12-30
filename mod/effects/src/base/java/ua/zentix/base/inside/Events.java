@@ -30,6 +30,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -66,9 +67,9 @@ public final class Events {
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
-                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> hear(news -> began(c.player().level(), p)))
-                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> hear(news -> changed(c.player().level(), p)))
-                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> hear(news -> ended(c.player().level(), p.id))));
+                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> hear(c, l -> began(l, p)))
+                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> hear(c, l -> changed(l, p)))
+                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> hear(c, l -> ended(l, p.id))));
         // after the lanes of this tick: what they started and changed goes out at once
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> e.getServer().getAllLevels().forEach(Events::tell));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
@@ -192,6 +193,14 @@ public final class Events {
 
     public static void hear(BooleanConsumer told) {
         line.accept(told);
+    }
+
+    /** What waited belongs to the world it was told of: that one may be left by then. */
+    private static void hear(IPayloadContext to, Consumer<Level> told) {
+        Level level = to.player().level();
+        hear(news -> {
+            if (to.player().level() == level) told.accept(level);
+        });
     }
 
     public static void anew(Level level) {
