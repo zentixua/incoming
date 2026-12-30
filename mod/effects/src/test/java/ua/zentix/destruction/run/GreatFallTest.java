@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
