@@ -3,7 +3,6 @@ package ua.zentix.incoming.nuclear.world;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Original world around a chunk — chunk and 8 neighbors (48×48 columns), as before this burst: ruined neighbors use
@@ -56,17 +55,13 @@ final class RuinWindow {
                         top[i] = solid[i] = maxY - 1;
                         continue;
                     }
-                    int t = c.surface[lz << 4 | lx], s = c.solid[lz << 4 | lx];
+                    int t = c.surface[lz << 4 | lx], s = c.support(lz << 4 | lx);
                     if (c.ruined) {
                         // ruins below original: top from old plan-position blocks; above original (fire, rubble in former air) — descend
                         // to an original block
-                        if (c.oldTops != null) {
-                            t = Math.max(t, c.oldTops[lz << 4 | lx]);
-                            s = Math.max(s, c.oldTops[256 + (lz << 4 | lx)]);
-                        }
+                        if (c.oldTops != null) t = Math.max(t, c.oldTops[lz << 4 | lx]);
                         int wx = bx + lx, wz = bz + lz;
                         while (t >= minY && get(wx, t, wz).isAir()) t--;
-                        while (s >= minY && !Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(get(wx, s, wz))) s--;
                     }
                     top[i] = t < minY ? Integer.MIN_VALUE : t;
                     solid[i] = s < minY ? Integer.MIN_VALUE : s;
@@ -194,17 +189,6 @@ final class RuinWindow {
     /** Original support top excluding leaves. */
     int solid(int wx, int wz) {
         return solid[wz * SIDE + wx];
-    }
-
-    /** Lowest support top of chunk {@code k}, empty columns aside; {@code Integer.MAX_VALUE} — none, or the chunk is not in the window. */
-    int low(int k) {
-        int low = Integer.MAX_VALUE;
-        if (!present(k)) return low;
-        for (int i = 0; i < 256; i++) {
-            int s = solid(((k % 3) << 4) + (i & 15), ((k / 3) << 4) + (i >> 4));
-            if (s != Integer.MIN_VALUE) low = Math.min(low, s);
-        }
-        return low;
     }
 
     /** Whether chunk {@code k} is in the window. */

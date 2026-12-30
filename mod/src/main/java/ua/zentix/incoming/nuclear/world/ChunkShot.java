@@ -157,6 +157,47 @@ public final class ChunkShot {
         this.bytes = size + 4L * (heights.length + 512 + (sky == null ? 0 : 256)) + 64L * sections + 256;
     }
 
+    /** Whether the original block bears ({@code MOTION_BLOCKING_NO_LEAVES}). */
+    private boolean bears(int c, int y) {
+        return Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(get(c & 15, y, c >> 4));
+    }
+
+    /** Original support top of column {@code c}, leaves aside; below {@link #minY} — empty. */
+    int support(int c) {
+        int s = solid[c];
+        if (!ruined) return s;
+        if (oldTops != null) s = Math.max(s, oldTops[256 + c]);
+        while (s >= minY && !bears(c, s)) s--;
+        return s;
+    }
+
+    /** Blocks without a gap that are land and no roof or platform ({@link #ground}). */
+    private static final int LAND = 16;
+    /** {@link #ground}, once asked for; {@link Integer#MIN_VALUE} before (any thread: all find the same). */
+    private int ground = Integer.MIN_VALUE;
+
+    /**
+     * Top of the chunk's lowest land, {@link Integer#MAX_VALUE} for an empty chunk. Where its lowest columns end in a roof or a platform, that is what lies
+     * under the air below them; over the void the platform is the land.
+     */
+    int ground() {
+        if (ground != Integer.MIN_VALUE) return ground;
+        int[] tops = new int[256];
+        int low = Integer.MAX_VALUE;
+        for (int c = 0; c < 256; c++) {
+            tops[c] = support(c);
+            if (tops[c] >= minY) low = Math.min(low, tops[c]);
+        }
+        int land = low;
+        for (int c = 0; c < 256; c++) {
+            if (tops[c] != low) continue;
+            int y = low, run = 0;
+            for (; y >= minY && run < LAND; y--) run = bears(c, y) ? run + 1 : 0;
+            if (run > 0) land = Math.min(land, y + run);
+        }
+        return ground = land;
+    }
+
     static int type(Heightmap.Types t) {
         for (int i = 0; i < RuinPlan.HEIGHTMAP_TYPES.length; i++) if (RuinPlan.HEIGHTMAP_TYPES[i] == t) return i;
         throw new IllegalStateException(t.name());

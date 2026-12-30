@@ -63,9 +63,9 @@ final class Collapse {
     final Blast[] blasts = new Blast[9];
     final int yb, yt, h;
     /**
-     * Ground of each of the window's nine chunks: the lowest original surface (column support top) of the chunk and the eight around it, below every
-     * break; all load-bearing blocks of the chunk at or below it are ground/support. By the chunk and not by the window: over a floating platform a
-     * window that reaches past its edge finds the land below, the next one does not, and what one lets fall held up what the other left standing.
+     * Ground of each of the window's nine chunks: the lowest land ({@link ChunkShot#ground}) of the chunk and the eight around it, below the chunk's own
+     * breaks; all load-bearing blocks of the chunk at or below it are ground/support. Nothing here may depend on the window: every plan that sees a block
+     * has to find the same ground for it, or one lets fall what held up what the other left standing.
      */
     private final int[] surface = new int[9];
     final long[] gone;
@@ -108,27 +108,18 @@ final class Collapse {
         }
         // fracture may extend below lowest support (underwater breach, leaves above ravine)
         int broken = Integer.MAX_VALUE;
-        for (int k = 0; k < 9; k++) {
-            if (blasts[k] == null || blasts[k].removed().length == 0) continue;
-            int c = blasts[k].removed()[0];
-            broken = Math.min(broken, w.minY + ((c >>> RuinPlan.SECTION_SHIFT) << 4) + ((c >> 8) & 15));
-        }
+        for (Blast b : blasts) if (b != null) broken = Math.min(broken, lowest(b));
         low = Math.min(low, broken);
         if (low == Integer.MAX_VALUE) low = high;
-        // never at or above a break: under a roof wider than the window the lowest column top is the roof, and the
-        // stories below it, taken for ground, could not fall (Zearth 250 kt, 07.11.2026: skyscraper walls hung in
-        // one-block bands up to 180 blocks above the rubble)
-        // the lowest surface of each chunk of the plan's window, five by five: four windows of three cover it
-        int[] lows = new int[25];
-        for (int q = 0; q < 4; q++) {
-            int wx = 2 * (q & 1), wz = q & 2;
-            RuinWindow corner = g.windowOf(wx - 1, wz - 1);
-            for (int k = 0; k < 9; k++) lows[(wz + k / 3) * 5 + wx + k % 3] = corner.low(k);
-        }
         for (int k = 0; k < 9; k++) {
             int ground = Integer.MAX_VALUE;
-            for (int n = 0; n < 9; n++) ground = Math.min(ground, lows[(k / 3 + n / 3) * 5 + k % 3 + n % 3]);
-            if (broken != Integer.MAX_VALUE) ground = Math.min(ground, broken - 1);
+            for (int n = 0; n < 9; n++) {
+                ChunkShot c = g.at(k % 3 + n % 3 - 2, k / 3 + n / 3 - 2);
+                if (c != null) ground = Math.min(ground, c.ground());
+            }
+            // never at or above a break: what is taken for ground cannot fall
+            int cut = blasts[k] == null ? Integer.MAX_VALUE : lowest(blasts[k]);
+            if (cut <= ground) ground = cut - 1;
             surface[k] = ground == Integer.MAX_VALUE ? w.minY - 1 : ground;
         }
         this.yb = Math.max(w.minY, low - 16);
@@ -159,6 +150,13 @@ final class Collapse {
     }
 
     // ---------------------------------------------------------------- positions
+
+    /** Height of the lowest block a fracture broke; {@link Integer#MAX_VALUE} — none. */
+    private int lowest(Blast b) {
+        if (b.removed().length == 0) return Integer.MAX_VALUE;
+        int c = b.removed()[0];
+        return w.minY + ((c >>> RuinPlan.SECTION_SHIFT) << 4) + ((c >> 8) & 15);
+    }
 
     /** Top of the ground in the column ({@link #surface}). */
     private int surface(int wx, int wz) {
