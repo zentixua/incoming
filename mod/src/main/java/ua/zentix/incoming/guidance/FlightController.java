@@ -125,7 +125,7 @@ public final class FlightController {
     }
 
     public void set(float yaw, float pitch) {
-        this.yaw = Mth.wrapDegrees(yaw);
+        this.yaw = wrapDegrees(yaw);
         this.pitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
     }
 
@@ -327,7 +327,7 @@ public final class FlightController {
     public void trackYaw(double targetYaw, double feedForward, double ticks, double speed, WeaponSpec.Envelope next) {
         WeaponSpec.Envelope e = flown(next);
         double vh = horizontalSpeed(speed);
-        double err = Mth.wrapDegrees(targetYaw - yaw - rollOut(vh, e));
+        double err = wrapDegrees(targetYaw - yaw - rollOut(vh, e));
         double rate = feedForward + err / Math.max(ticks, 1);
         double left = left(e);
         build(Mth.clamp(vh * Math.toRadians(rate), -left, left), left, e);
@@ -418,7 +418,7 @@ public final class FlightController {
         double lateral = Mth.clamp(side, -left, left);
         double rate = Math.toDegrees(lateral / horizontalSpeed);
         yawRate = (float) Mth.clamp(rate, -e.roll(), e.roll());
-        yaw = Mth.wrapDegrees(yaw + yawRate);
+        yaw = wrapDegrees(yaw + yawRate);
     }
 
     /**
@@ -461,9 +461,9 @@ public final class FlightController {
 
     /** Rocket-stage heading slew (bomb fins, no bank): rate = error × {@code gain} within {@code maxRate}, {@code maxAccel}. */
     public void slewYaw(double targetYaw, double gain, double maxRate, double maxAccel) {
-        double w = Mth.clamp(Mth.wrapDegrees(targetYaw - yaw) * gain, -maxRate, maxRate);
+        double w = Mth.clamp(wrapDegrees(targetYaw - yaw) * gain, -maxRate, maxRate);
         yawRate += (float) Mth.clamp(w - yawRate, -maxAccel, maxAccel);
-        yaw = Mth.wrapDegrees(yaw + yawRate);
+        yaw = wrapDegrees(yaw + yawRate);
     }
 
     public void save(CompoundTag tag) {
@@ -518,6 +518,25 @@ public final class FlightController {
         double h = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
         float pitch = (float) -(Mth.atan2(dy, h) * Mth.RAD_TO_DEG);
-        return new float[]{Mth.wrapDegrees(yaw), pitch};
+        return new float[]{wrapDegrees(yaw), pitch};
+    }
+
+    /**
+     * {@link Mth#wrapDegrees(float)} to the last bit without its remainder for an angle within one turn, which every
+     * difference of two headings is: the remainder is a call out of compiled code and took half the autopilot's time.
+     */
+    static float wrapDegrees(float degrees) {
+        float d = Math.abs(degrees) < 360 ? degrees : degrees % 360;
+        if (d >= 180) d -= 360;
+        if (d < -180) d += 360;
+        return d;
+    }
+
+    /** {@link #wrapDegrees(float)} of a double. */
+    static double wrapDegrees(double degrees) {
+        double d = Math.abs(degrees) < 360 ? degrees : degrees % 360;
+        if (d >= 180) d -= 360;
+        if (d < -180) d += 360;
+        return d;
     }
 }

@@ -1,6 +1,8 @@
 package ua.zentix.incoming.util;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.world.level.ChunkPos;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.function.IntBinaryOperator;
@@ -26,6 +28,9 @@ public interface Relief {
         private static final int UNREAD = Integer.MIN_VALUE;
         private final Chunks source;
         private final Long2ObjectOpenHashMap<Columns> chunks = new Long2ObjectOpenHashMap<>();
+        @Nullable
+        private Columns last;
+        private int lastX, lastZ;
 
         public Survey(Chunks source) {
             this.source = source;
@@ -34,15 +39,15 @@ public interface Relief {
         @Override
         public double at(int x, int z) {
             int cx = x >> 4, cz = z >> 4;
-            long key = (cx & 0xffffffffL) | ((long) cz << 32);
-            Columns columns = chunks.get(key);
-            if (columns == null) {
-                columns = new Columns(source.at(cx, cz));
-                chunks.put(key, columns);
+            // a walk stays in a chunk for some sixteen columns
+            if (last == null || cx != lastX || cz != lastZ) {
+                last = chunks.computeIfAbsent(ChunkPos.asLong(cx, cz), k -> new Columns(source.at(cx, cz)));
+                lastX = cx;
+                lastZ = cz;
             }
             int i = (x & 15) + (z & 15) * 16;
-            if (columns.y[i] == UNREAD) columns.y[i] = columns.source.applyAsInt(x, z);
-            return columns.y[i];
+            int y = last.y[i];
+            return y != UNREAD ? y : (last.y[i] = last.source.applyAsInt(x, z));
         }
 
         private static final class Columns {

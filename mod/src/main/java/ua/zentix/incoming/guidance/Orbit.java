@@ -1,6 +1,5 @@
 package ua.zentix.incoming.guidance;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -56,7 +55,7 @@ public record Orbit(double radius, int side) {
     public boolean captured(Vec3 pos, Vec3 center, Vec3 centerVelocity, double speed, float yaw) {
         double tangent = FlightController.anglesTo(pos, center)[0] - side * 90.0;
         double course = groundCourse(tangent, centerVelocity, relativeSpeed(tangent, centerVelocity, speed));
-        return Math.abs(horizontal(pos, center) - radius) < CAPTURE_DISTANCE && Math.abs(Mth.wrapDegrees(course - yaw)) < CAPTURE_YAW;
+        return Math.abs(horizontal(pos, center) - radius) < CAPTURE_DISTANCE && Math.abs(FlightController.wrapDegrees(course - yaw)) < CAPTURE_YAW;
     }
 
     /**

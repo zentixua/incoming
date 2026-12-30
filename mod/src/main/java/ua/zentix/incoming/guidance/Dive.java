@@ -1,6 +1,5 @@
 package ua.zentix.incoming.guidance;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.WeaponSpec;
 
@@ -44,7 +43,7 @@ public final class Dive {
      * Shahed/missile dive ({@link Autopilot#steer}).
      */
     static void steerOverhead(FlightController flight, double speed, double horizontal, float yawTo, double ticks, WeaponSpec.Envelope e) {
-        boolean behind = horizontal > OVERHEAD && Math.abs(Mth.wrapDegrees(yawTo - flight.yaw())) > 90;
+        boolean behind = horizontal > OVERHEAD && Math.abs(FlightController.wrapDegrees(yawTo - flight.yaw())) > 90;
         if (horizontal > DIVE_HOLD || behind) flight.steerYaw(yawTo, ticks, speed, e);
         else flight.settleYaw(speed, e);
     }

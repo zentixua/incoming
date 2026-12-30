@@ -68,9 +68,11 @@ public final class Corridor {
             double ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
             double sx = ax, sz = az, base = travelled;
             GridWalk.Visitor visit = (x, z) -> {
-                double along = point ? 0 : Math.max(0, base + (x + 0.5 - sx) * ux + (z + 0.5 - sz) * uz);
                 double h = relief.at(x, z);
-                max[0] = Math.max(max[0], h);
+                if (h > max[0]) max[0] = h;
+                // the climb only takes from it: most columns are out at once
+                if (h <= max[1]) return true;
+                double along = point ? 0 : Math.max(0, base + (x + 0.5 - sx) * ux + (z + 0.5 - sz) * uz);
                 double needed = h - climb.gain(along);
                 if (needed > max[1]) {
                     max[1] = needed;
