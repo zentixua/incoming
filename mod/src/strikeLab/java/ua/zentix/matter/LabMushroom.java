@@ -35,7 +35,7 @@ final class LabMushroom {
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "state", "states", "where", "since", "cost",
-            "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
+            "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
             "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
@@ -100,9 +100,9 @@ final class LabMushroom {
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
-                String[] c = set.get("cams").split(",")[shot].split("/"); float[] from = {X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
-                if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); BufferedImage seen = null;
-                for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, last && k == per); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
+                String[] c = set.get("cams").split(",")[shot].split("/"); float[] at = aim(c, X, Z, far * east, far * south), from = {X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])}; boolean last = t >= Float.parseFloat(shots[shot]) - 1e-3;
+                if (drawn == 0) lab.screen().forget(); int per = (int) LabScenes.f(set, "per", 1), keep = e.picture.keep; e.picture.keep = (int) LabScenes.f(set, "past", keep); boolean film = LabScenes.f(set, "film", 0) > 0; BufferedImage seen = null;
+                if (film) play.lit(LabScenes.f(set, "shine", 1)); for (int k = 1; k <= per; k++) { lab.relight = k == 1; e.picture.since(k == 1 ? dt / per : dt * (k - per) / per); seen = lab.frame(from, drawn == 0 ? null : from, drawn, dt / per, film || last && k == per); if (film) javax.imageio.ImageIO.write(seen, "png", new File(out, String.format("f%03d.png", drawn))); drawn++; } e.picture.keep = keep; if (last) { lab.sheet.add(seen); drawn = 0; }
             }
             if (shot >= shots.length || t < Float.parseFloat(shots[shot]) - 1e-3) continue;
             // shine=: how bright the eye sees the ball, which in the game goes by its adaptation (NukeLight.frameExposure)
@@ -110,12 +110,18 @@ final class LabMushroom {
             shot++; final float now = t; profile(e, t, kt, hob, surface, size, top, all.stream().filter(o -> o.total().heat() > 0 && o.keys().size() > 9).limit(8).mapToDouble(o -> o.shape(now).x()).average().orElse(0));
             lab.frames = 4; float law = (float) CloudModel.top(t / size, hob, kt, surface) * size;
             if (struckAt != null) lab.shoot((float) (eye.x - ox), (float) eye.y, (float) (eye.z - oz), struckAt[0], base + 14, struckAt[1], 50);
-            else if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); lab.shoot(X + far * east, up, Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])); }
+            else if (set.containsKey("cams")) { String[] c = set.get("cams").split(",")[shot - 1].split("/"); float[] at = aim(c, X, Z, far * east, far * south); lab.shoot(X + far * east, up, Z + far * south, at[0], base + Float.parseFloat(c[0]), at[1], Float.parseFloat(c[1])); }
             else if (set.containsKey("eye")) lab.shoot(X, up, Z - far, X, base + LabScenes.f(set, "eye", 130), Z, LabScenes.f(set, "crop", 50));
             else if (set.containsKey("yaw")) { for (String y : set.get("yaw").split(":")) { double turn = Math.toRadians(Float.parseFloat(y)); lab.shoot(X + 6000 * (float) Math.sin(turn), base + 185, Z - 6000 * (float) Math.cos(turn), X, base + 1650, Z, 19); } }
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
             lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
+    }
+
+    /** Where a camera at {@code dx}, {@code dz} from the burst looks: at it, or turned right by the third number of {@code cams=}, degrees. */
+    private static float[] aim(String[] cam, float X, float Z, float dx, float dz) {
+        double turn = cam.length > 2 ? Math.toRadians(Float.parseFloat(cam[2])) : 0, c = Math.cos(turn), s = Math.sin(turn);
+        return new float[]{(float) (X + dx - dx * c + dz * s), (float) (Z + dz - dz * c - dx * s)};
     }
 
     /** A quarter of a city of real blocks in the land: {@code x:z:side:tall:seed}, its low corner at the world's x and z, houses with rooms, windows, doors, holes in their roofs, yards. */

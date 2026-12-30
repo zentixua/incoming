@@ -290,6 +290,13 @@ final class Waves {
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;
 
+    /** The youngest front that throws, at engine time {@code at}: its middle, how far its edge has run, m, its speed, m/s, its crest there, m, and the ground there on the way to {@code x}, {@code z}; null: none runs. */
+    float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
+        Wave of = null; for (Wave w : waves) if (w.law.throwing() && w.ageAt(at) > 0 && w.ageAt(at) < w.law.arrival()[w.law.arrival().length - 1] && (of == null || w.ageAt(at) < of.ageAt(at))) of = w; if (of == null) return null;
+        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) out, (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f))};
+    }
+
     /** The highest crest of the fronts that throw and whose edge is within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
     float crest(double at, float x, float z, float reach) {
         double most = 0; for (Wave w : waves) if (w.law.throwing()) { double off = Math.hypot(x - w.x, z - w.z), age = w.ageAt(at); if (off - reach < w.law.outer() && age >= w.law.passes(Math.max(off - reach, 0)) && age <= w.law.passes(Math.min(off + reach, w.law.outer()))) most = Math.max(most, at(w.law, w.law.top(), off)); }

@@ -1165,6 +1165,8 @@ public final class MatterEngine {
         if (k == 2 && bodies.on()) { bodies.out(m1, n1, u1); watch("out", m1, n1); }
     }
 
+    float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
+
     /** What the causes give, and the coarser levels' share of it all. */
     private void give(float dt) {
         MatterGl.write(0, m1, MatterGl.RGBA16F); MatterGl.write(1, n1, MatterGl.RGBA16F);
