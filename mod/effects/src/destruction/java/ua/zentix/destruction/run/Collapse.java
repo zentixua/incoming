@@ -650,7 +650,7 @@ public final class Collapse {
                 public boolean gone(int x, int y, int z) {
                     return old != null && now.get(x, y, z) != Changed.NONE;
                 }
-            }, sx, sy, sz, c, reach);
+            }, sx, sy, sz, c, reach, spans);
             if (why != null) frame.tells();
             if (old != null) {
                 frame.suffered(old);
@@ -857,6 +857,20 @@ public final class Collapse {
         fallen(x, y, z, s, l.tipX(), l.tipZ());
     }
 
+    /** Of what went the look saw one half of a span, up to its own end: what is left of the other hangs on its pier alone, and is looked at. Once in a fall, all its looks go so far from then on. */
+    private void spans(IntArrayList over) {
+        for (int i = 0; i < over.size(); i += 3) for (int k = 0; k < 4; k++) {
+            int x = over.getInt(i) + (k == 0 ? 1 : k == 1 ? -1 : 0), y = over.getInt(i + 1), z = over.getInt(i + 2) + (k == 2 ? 1 : k == 3 ? -1 : 0);
+            if (now.get(x, y, z) != Changed.NONE || !frame.spans(this::at, x, y, z)) continue;
+            px.add(x);
+            py.add(y);
+            pz.add(z);
+            spans = due = true;
+        }
+    }
+
+    private boolean spans;
+
     /** These leave their cells and fly on as pieces; the arrays are used up. */
     private void fallen(int[] x, int[] y, int[] z, Stuff[] of, double tipX, double tipZ) {
         int n = x.length;
@@ -933,7 +947,10 @@ public final class Collapse {
             }
             frame.loose.clear();
             // what went reached over the end of the look: what is beyond and has no way to the land without it comes down with it, not only when all is still
-            if (!over.isEmpty()) drop(Frame.beside(this::at, first, this::kept, this::loose, over.toIntArray(), why));
+            if (!over.isEmpty()) {
+                drop(Frame.beside(this::at, first, this::kept, this::loose, over.toIntArray(), why));
+                if (!spans) spans(over);
+            }
         }
         if (steps % 6 == 0) slip();
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();

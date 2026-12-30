@@ -446,22 +446,48 @@ class FallTest {
         assertTrue(go("floating island", t, box(t, 7, 20, 7, 8, 20, 8)).fell.size() < 5);
     }
 
+    /** A building looked at again while a blow on it waits for its answer: the blow is not lost, and the block it struck feels the next. */
+    @Test
+    void aBlowIsFeltAcrossASecondLook() {
+        Town t = new Town().house(0, 0, 9, 9, 4, Stuffs.BRICK, Stuffs.BOARDS);
+        for (int blow : new int[]{3, 150}) {
+            int[] x = {0}, y = {3}, z = {0};
+            Frame old = Frame.around(t, x, y, z, 1, 48);
+            old.press(old.at(4, 4, 4), blow);
+            old.step(.05, 1);
+            Frame f = Frame.around(t, x, y, z, 1, 48);
+            f.suffered(old);
+            int i = f.at(4, 4, 4);
+            for (int k = 0; k < 200; k++) {
+                if (blow == 3) f.press(i, 150);
+                f.step(.05);
+            }
+            assertTrue(!f.stands(i), "a floor struck by " + blow + " and more stands as if nothing had struck it");
+        }
+    }
+
     /** A platform on posts far apart, wider than a look: its end bears what it bore, or the strips past the last posts would hang free from the start and one mined block take 100,000 with it. */
     @Test
     void oneMinedBlockFellsNoWideDeck() {
-        Town t = new Town().box(-120, 20, -120, 120, 21, 120, Stuffs.CONCRETE);
-        for (int x = -120; x <= 120; x += 60) for (int z = -120; z <= 120; z += 60) t.box(x - 2, 0, z - 2, x + 1, 19, z + 1, Stuffs.CONCRETE);
-        Cells seen = (x, y, z) -> Math.abs(x) > 96 || Math.abs(z) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
-        for (int[] at : new int[][]{{-6, 20, -6}, {-1, 10, -1}, {8, 20, 2}}) assertTrue(Fall.after(seen, box(t, at[0], at[1], at[2], at[0], at[1], at[2]), 48).fell.size() < 1000);
+        for (int thick : new int[]{3, 4}) {
+            Town t = new Town().box(-120, 20, -120, 120, 21, 120, Stuffs.CONCRETE);
+            int from = -thick / 2;
+            for (int x = -120; x <= 120; x += 60) for (int z = -120; z <= 120; z += 60) t.box(x + from, 0, z + from, x + from + thick - 1, 19, z + from + thick - 1, Stuffs.CONCRETE);
+            Cells seen = (x, y, z) -> Math.abs(x) > 96 || Math.abs(z) > 96 ? Stuff.UNKNOWN : t.at(x, y, z);
+            for (int[] at : new int[][]{{-6, 20, -6}, {-1, 14, -1}, {8, 20, 2}}) {
+                int fell = Fall.after(seen, box(t, at[0], at[1], at[2], at[0], at[1], at[2]), 48).fell.size();
+                assertTrue(fell < 100, "posts of " + thick + ", mined at " + at[0] + " " + at[1] + ": " + fell);
+            }
+        }
     }
 
     @Test
-    void aLookOverASpanEnds() {
+    void aLookEndsAtItsReach() {
         // it goes on to piers of its own; on the one pier alone it would fall to its last block (JoinedTest)
         Town t = new Town().box(-200, 12, 0, 200, 12, 3, Stuffs.CONCRETE).box(0, 0, 0, 1, 11, 3, Stuffs.MASONRY).box(-199, 0, 0, -198, 11, 3, Stuffs.MASONRY).box(198, 0, 0, 199, 11, 3, Stuffs.MASONRY);
         Fall f = go("long deck, looked at in part", t, box(t, 0, 5, 0, 1, 6, 3));
-        // over what has no foot of its own a look goes as far again, and no farther
-        for (int[] b : f.fell) assertTrue(b[0] >= -96 && b[0] <= 1 + 96);
+        // the pier is two blocks wide, and the end of the look goes too: nothing holds it but the building beyond
+        for (int[] b : f.fell) assertTrue(b[0] >= -48 && b[0] <= 1 + 48);
     }
 
     @Test
