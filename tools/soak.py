@@ -385,7 +385,7 @@ class Soak:
         with open(RUN / "soak.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
         say(json.dumps(row))
-        if self.n in self.args.dumps:
+        if self.n in self.args.dumps or row["heap_mb"] and row["heap_mb"] > getattr(self.args, "dump_over", 1e9):
             # the server stands still for it, before the next play is measured
             subprocess.check_call([str(ROOT / "tools/heap.sh"), "dump", str(self.pid()), str(RUN / f"{self.n:02d}.hprof")])
 
@@ -438,6 +438,7 @@ def main():
     a.add_argument("--client-heap", default="2200m", help="1200m is full within an hour of play")
     a.add_argument("--seed", type=int, default=1)
     a.add_argument("--dumps", type=lambda t: [int(n) for n in t.split(",")], default=[], help="heap dumps at these measurements, by their number")
+    a.add_argument("--dump-over", type=float, default=1e9, help="a heap dump at every measurement of a larger heap than this, MB")
     a.add_argument("--no-nuke", action="store_true")
     a.add_argument("--keep", action="store_true")
     args = a.parse_args()
