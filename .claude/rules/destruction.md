@@ -90,9 +90,9 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 
 ## Checks
 - `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; how much falls differs by half between runs),
-  `LAB_HEAVY=corner|tower|five|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items by whoever dropped them, memory, while it falls and `LAB_AFTER` seconds after),
+  `LAB_HEAVY=corner|tower|five|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed).
-- A city: `LAB_CITY=<blocks of TNT> ./gradlew runPartsServer` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder: what every house lost, what fell of itself, the ticks.
+- A city: `LAB_CITY=<blocks of TNT> ./gradlew runPartsServer` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder.
 - Furniture burning in a town: `LAB_BURNT=<pieces> ./gradlew runPartsServer` (`lab/BurntTown`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs for each fall what the events took and every part let go, with its corners and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: a folder of structure files (`.nbt` of structure mods, never committed: they belong to their authors) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more, prints what is left and fails
