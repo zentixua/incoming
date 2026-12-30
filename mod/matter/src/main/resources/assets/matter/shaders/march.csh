@@ -58,6 +58,8 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #include detail
 #if defined(VAST) && !defined(FRONT)
 #include grained
+#define FIELDS
+#include bank
 #include rolling
 #endif
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
@@ -269,6 +271,10 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #endif
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
+#if defined(VAST) && !defined(FRONT)
+// How far a place is on a front's bank: from its edge to where its dust stands for itself, by the ages at which the drawn roll ends; not by the stem
+float banked(vec2 x) { float a = afar(x), r = distance(x, ROLL.xy), s = (ROLL.z - r) / ROLL.w; return step(-1., s) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, r / ROLL.z + .3 * a); }
+#endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
@@ -473,9 +479,13 @@ void main() {
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
                 if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), brown(a) * (1. - roll_.y) * (1. - TROD));
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
-                // both steps below are short only where there is dust: in the clear air over a lump the ray goes on in long ones, and comes back when it has met the next (`few_`)
+                // whose light is the bank's: the roll's, and by a chance that of the wave's own dust on it (one light, below). On the face it is read over the crest: a dense wall's own cells keep little of the sky, and it stood beside the roll as a black one
+                // Behind the crest it is so only far off: round an eye that the front has passed the murk keeps its own light, or it was slate black there
+                bool on_ = roll_.y > .5, top_ = on_; if (!on_ && CREST.x > 0.) { float behind_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK), front_ = 1. - smoothstep(.9, 1.6, behind_), luck_ = fract(j + float(i) * .32471) / max(brown(a) * (1. - vast_) * banked(EYE.xz + d.xz * s) * smoothstep(10., 40., s), 1e-4);
+                    on_ = luck_ < max(front_, smoothstep(120., 260., s)); top_ = luck_ < front_; }
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
-                if (roll_.y > .5 && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
+                if (top_ && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
+                // both steps below are short only where there is dust: in the clear air over a lump the ray goes on in long ones, and comes back when it has met the next (`few_`)
                 if (roll_.y > .1) { float few_ = max(.4, .003 * s) * (roll_.x > 0. ? 1. : 6.); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
                 // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
                 // no step shorter than a fifth of a depth of the cell's dust: a lump so thin is not seen, and for seconds behind the front, while the grains live, a pixel over the thin murk took 1400 reads for 400
@@ -522,23 +532,23 @@ void main() {
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
 #if defined(VAST) && !defined(FRONT)
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
-                // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
-                float before_ = 0.; if (roll_.y < .5 && CREST.x > 0.) { vec3 x_ = EYE + d * s; before_ = (1. - crossed(x_, 0.)) * step(distance(x_.xz, ROLL.xy), ROLL.z + ROLL.w);
-                    if (drawn_(x_.xz)) { float here_ = drawnRoll(x_.xz, 0.) * step(1., CREST.x); if (other_) here_ = 0.; wave_ = here_; fold *= mix(1., PALES, here_ * before_); }
-                    if (told_.y > roll_.y) face_ = 4.2 * told_.y * before_; }
+                // the stem and what lies beyond the bank are the wave's dust too, and take its rust
+                if (roll_.y < .5 && CREST.x > 0. && !other_ && drawn_(EYE.xz + d.xz * s)) wave_ = drawnRoll(EYE.xz + d.xz * s, 0.);
                 float laid_ = told_.y + roll_.y; if (roll_.y > .5 || !other_) wave_ = max(wave_, laid_); if (laid_ > 0.) {
                     vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
-                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); face_ = max(1. - 5.4 * back_, 0.) * roll_.y; if (face_ > 0.) face_ *= 1. - LUMPED * (roll_.z - .2) * inversesqrt(1.6 + roll_.z * roll_.z);
-                        // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
-                        { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = roll_.y * (mix(FACES, mix(MURKY, mix(mix(2.3, .7, smoothstep(1., 2.6, t_)), 2.4, smoothstep(4., 12., t_)), smoothstep(120., 260., s)), back_) + RIMS * exp(-RIMT * self_) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_))); }
-                        li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);
-                        // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
-                        float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
-                // what is not the drawn roll's on the same face, the grains' and the cells' own, sees no more of the sky and the sun than it does: with all of it the cells' dust, where the one goes over into the other, lay on the dark body by day as pale patches
-                if (before_ > 0.) { before_ *= brown(a); li.y = mix(li.y, min(li.y, OPENS * sky0 * fold), before_); li.x += before_ * shady((EYE + d * s).xz - ROLL.xy); }
+                }
+                // one light for the whole bank, by the place on it: whoever tells its dust, the drawn roll, the grains or the cells, a place on the face is as dark and one behind the crest as lit. A sample has it whole or not at all, by a chance: a share kept costs a card registers
+                if (on_) {
+                    wave_ = 1.; float back_ = crossed(EYE + d * s, roll_.z), tone_ = roll_.y > .5 ? exp(TONED * (.45 + .3 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x) : min(fold * 1.2, 1.1);
+                    fold = mix(mix(FACED, mix(.55, .7, smoothstep(40., 120., s)), back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35); li.y = OPENS * sky0 * tone_;
+                    face_ = max(1. - 5.4 * back_, 0.) * (1. - LUMPED * roll_.y * (roll_.z - .2) * inversesqrt(1.6 + roll_.z * roll_.z));
+                    // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
+                    { float t_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK); rim_ = mix(FACES, mix(mix(-.62, MURKY, smoothstep(40., 100., s)), mix(mix(2.3, .7, smoothstep(1., 2.6, t_)), 2.4, smoothstep(4., 12., t_)), smoothstep(120., 260., s)), back_) + roll_.y * RIMS * smoothstep(25., 90., s) * exp(-RIMT * (li.x - KEY * li0)) * smoothstep(.3, .7, t_) * (1. - smoothstep(1., 1.3, t_)); }
+                    li.x += (1. - back_) * shady((EYE + d * s).xz - ROLL.xy);
+                }
 #endif
 
 #ifdef VAST

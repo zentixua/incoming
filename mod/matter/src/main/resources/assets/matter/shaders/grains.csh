@@ -3,6 +3,9 @@
 #include vel
 #include source
 #include waves
+layout(binding = 9) uniform sampler3D NOISE;
+#define FIELDS
+#include bank
 #include thrown
 #include torn
 // Grains: what carries the shape of a throwing front's dust below the cells (Grains.java). They lie in the ground round the eye on a lattice that repeats, wake as its ring passes over them, and go with the
@@ -46,10 +49,10 @@ vec3 whirls(vec3 born, float age) {
 }
 bool open_(vec3 p) { int b = finest(0, p); return b < 0 || texelFetch(A, tex(b, ivec3(floor(p / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0).w > 0.; }
 vec3 air(vec3 p) { int b = finest(0, p); return b < 0 ? vec3(0) : velAt(U, b, p / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.); }
-// presentation: shreds narrower than the cells ever hold, a tenth of a crest to a fiftieth, longer along the front's way than across it, with clear air between them: as in the accepted prototype each is a property of the dust, given at its birth
+// presentation: shreds narrower than the cells ever hold, a tenth of a crest to a fiftieth, longer along the front's way than across it (q: the place as lying() has it), with clear air between them: as in the accepted prototype each is a property of the dust, given at its birth
 float shreds(vec3 x, vec2 q, float at, float top, float cell) {
-    vec4 told = 1. - smoothstep(vec4(.35), vec4(.8), cell / (top * vec4(.19, .09, .045, .02))); float lean = 1.7 * at * top; vec2 l = q * (1. + lean / max(length(q), 1.)); vec3 y = vec3(1., .6, 1.) * x / top;
-    vec4 n = vec4(unoise(86, y / .19), .5 * unoise(87, y / .09) + .5 * strips(88, l, .09 * top, .3 * top), told.z > 0. ? unoise(89, y / .045) : .5, told.w > 0. ? unoise(79, y / .02) : .5) - .5;
+    vec4 told = 1. - smoothstep(vec4(.35), vec4(.8), cell / (top * vec4(.19, .09, .045, .02))); vec3 y = vec3(1., .6, 1.) * x / top;
+    vec4 n = vec4(unoise(86, y / .19), .5 * unoise(87, y / .09) + .5 * unoise(88, vec3(q.x, x.y, q.y) / (.09 * top)), told.z > 0. ? unoise(89, y / .045) : .5, told.w > 0. ? unoise(79, y / .02) : .5) - .5;
     return .06 + 1.9 * smoothstep(-.12, .14, dot(told * n, vec4(.5, .5, .35, .25)));
 }
 bool up_(uint i) { return (of[i].w & 0xffffu) != 0u; }
@@ -57,22 +60,30 @@ bool go(uint i, bool wakes) {
     int n = int(i) - LATTICE.z, across = LATTICE.x; if (n >= across * across * LATTICE.y) return false;
     ivec3 q = ivec3(n % across, n / (across * across), n / across % across); vec3 chance = vec3(uhash(311 + LATTICE.w, q), uhash(312 + LATTICE.w, q), uhash(313 + LATTICE.w, q));
     vec2 home = (vec2(q.xz) + chance.xz) * SPACE; float period = float(across) * SPACE; uvec4 g = of[i]; vec3 p; float age = float(g.w & 0xffffu) / AGES, dt = DT, weight = float(g.w >> 16 & 0xffu);
+    float up = (float(q.y) + chance.y) / float(LATTICE.y);
     if (wakes != (age == 0.)) return false;
     if (wakes) {
         vec2 at = home + period * floor((EYE.xz - home) / period + .5); bool woke = false;
         for (int k = 0; k < WAVES && !woke; k++) {
             vec2 a = at - WAT[k].xy; float r = length(a); if (r >= WAT[k].z) continue;
-            vec4 way = course(k, r); if (WAGE[k].y < way.x || WAGE[k].x > way.x + (LATEST + LASTS) * way.y) continue;       // the ring is not there: no noise for those it has long passed
-            vec4 th = thrown(k, r); if (th.y <= 0.) continue; float from = way.x + late(a, th.z) * way.y, whole = LASTS * way.y;
-            // each at a moment of its own while the front's ring stamps the dust, as evenly as the cells get theirs (wave.csh)
-            float when = from + whole * .98 * fract(7.3 * chance.x + chance.z); if (WAGE[k].x >= when || WAGE[k].y < when) continue;
+            // it wakes as the edge of the dust passes, at its share of a height that is still nothing, and goes up with the law
+            vec4 way = course(k, r), th = thrown(k, r); if (th.y <= 0. || WAGE[k].y < way.x) continue;
+            vec3 w_ = field(k, a); float speed = ran(k, r), when = comes(way, speed, w_, th.z); if (WAGE[k].x >= when || WAGE[k].y < when) continue;
             int kind; vec4 l = ground(k, a, kind); if (l.y + l.z <= 0.) continue;
-            float high = min(mix(FOOT, STAMPED * stands(a, th.z, k), whole_(th, max(WINDOW.w, 2.))), TALL) * l.w, up = (float(q.y) + chance.y) / float(LATTICE.y);
-            p = vec3(at.x, l.x + up * high, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w) * shreds(p, a, up, th.z, WINDOW.w), 1., 255.);
+            // its lump is that of the place it will have on the crest: by its height of now all of them would lie flat at the foot
+            vec2 z = lying(a, k); p = vec3(at.x, l.x + up * filled(1e6, th.z, w_), at.y); weight = clamp(64. * clump(p, z, up, th.z, WINDOW.w) * shreds(p, z, up, th.z, WINDOW.w), 1., 255.);
+            p.y = l.x + up * filled((WAGE[k].y - when) * speed, th.z, w_);
             if (weight < LIGHT_) { if (fract(5.7 * chance.x + 3.1 * chance.y + chance.z) * LIGHT_ >= weight) return false; weight = LIGHT_; } dt = clamp(WAGE[k].y - when, 1e-3, DT); woke = true;
         }
         if (!woke) return false;
-    } else p = uintBitsToFloat(g.xyz);
+    } else {
+        p = uintBitsToFloat(g.xyz);
+        // on the face it climbs: at its age the bank stands so high, and it at its share of that. After the crest it goes with the air alone
+        if (age < .6) for (int k = 0; k < WAVES; k++) {
+            vec2 a = p.xz - WAT[k].xy; float r = length(a); if (r >= WAT[k].z) continue; vec4 way = course(k, r), th = thrown(k, r); if (th.y <= 0. || WAGE[k].y < way.x) continue;
+            vec3 w_ = field(k, a); float speed = ran(k, r), when = comes(way, speed, w_, th.z); p.y += up * (filled((WAGE[k].y - when) * speed, th.z, w_) - filled((WAGE[k].x - when) * speed, th.z, w_));
+        }
+    }
     vec3 v = air(p), small_ = whirls(vec3(home.x, float(q.y) / float(LATTICE.y) * 20., home.y), age); v = air(p + .5 * dt * v) + small_;
     vec3 to = p + v * dt; if (!open_(to)) to = p; age += dt;
     if (age > mix(LIVES.x, LIVES.y, chance.y) || any(greaterThan(abs(to.xz - EYE.xz), vec2(FAR)))) { of[i] = uvec4(0); return false; }
