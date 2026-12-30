@@ -152,7 +152,7 @@ public final class C2S {
         }
     }
 
-    /** Remote cancel: stop player's own strikes ({@code ServerActions.recall}). */
+    /** Remote cancel: stop player's own strikes ({@code StandDown.recall}). */
     public record Clear() implements CustomPacketPayload {
         public static final Type<Clear> TYPE = new Type<>(Incoming.id("clear"));
         public static final StreamCodec<ByteBuf, Clear> CODEC = StreamCodec.unit(new Clear());

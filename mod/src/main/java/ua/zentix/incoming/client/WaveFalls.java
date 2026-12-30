@@ -1285,21 +1285,31 @@ public final class WaveFalls {
             if (gone[s] == null) gone[s] = new BitSet(4096);
             gone[s].set(Bare.cell(i, y, k));
         };
-        var light = level.getLightEngine();
-        Map<Long, DataLayer[]> layers = new HashMap<>();
+        var lamps = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
+        var sky = level.getLightEngine().getLayerListener(LightLayer.SKY);
+        LevelChunkSection[] blocks = new LevelChunkSection[9];
+        DataLayer[] lit = new DataLayer[9], open = new DataLayer[9];
+        int at = Integer.MIN_VALUE;
         for (int j = -1; j <= c.ny; j++) {
             int y = low + j;
             if (y < min || y >= level.getMaxBuildHeight()) continue;
+            if (y >> 4 != at) {
+                at = y >> 4;
+                for (int n = 0; n < 9; n++) {
+                    if (round[n] == null) continue;
+                    SectionPos section = SectionPos.of(round[n].getPos(), at);
+                    blocks[n] = round[n].getSection(round[n].getSectionIndex(y));
+                    lit[n] = lamps.getDataLayerData(section);
+                    open[n] = sky.getDataLayerData(section);
+                }
+            }
+            LevelChunkSection ruins = then.getSection(then.getSectionIndex(y));
             for (int k = -1; k <= 16; k++) for (int i = -1; i <= 16; i++) {
-                LevelChunk of = round[(k + 16 >> 4) * 3 + (i + 16 >> 4)];
-                if (of == null) continue;
-                BlockState s = of.getSection(of.getSectionIndex(y)).getBlockState(i & 15, y & 15, k & 15);
-                DataLayer[] l = layers.computeIfAbsent(SectionPos.asLong(of.getPos().x, y >> 4, of.getPos().z), key -> {
-                    SectionPos at = SectionPos.of(key);
-                    return new DataLayer[] {light.getLayerListener(LightLayer.BLOCK).getDataLayerData(at), light.getLayerListener(LightLayer.SKY).getDataLayerData(at)};
-                });
-                c.set(i, j, k, s, l[0] == null ? 0 : l[0].get(i & 15, y & 15, k & 15), l[1] == null ? 15 : l[1].get(i & 15, y & 15, k & 15));
-                if (i >= 0 && k >= 0 && j >= 0 && i < 16 && k < 16 && j < c.ny && taken(s, then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k))) {
+                int n = (k + 16 >> 4) * 3 + (i + 16 >> 4);
+                if (round[n] == null) continue;
+                BlockState s = blocks[n].getBlockState(i & 15, y & 15, k & 15);
+                c.set(i, j, k, s, lit[n] == null ? 0 : lit[n].get(i & 15, y & 15, k & 15), open[n] == null ? 15 : open[n].get(i & 15, y & 15, k & 15));
+                if (n == 4 && j >= 0 && j < c.ny && taken(s, ruins.getBlockState(i, y & 15, k))) {
                     c.take(i, j, k);
                     went.gone(i, y, k);
                 }

@@ -30,6 +30,7 @@ import ua.zentix.scene.sound.Quarters;
 import ua.zentix.scene.sound.Rumble;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.base.api.sound.Propagation;
+import ua.zentix.incoming.util.SoundWeather;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.client.fx.BlastHit;
@@ -122,8 +123,14 @@ public final class BlastSounds {
     /** Client tick. */
     static void tick() {
         FIRE.clear();
-        FIRES.removeIf(fire -> !fire.tick(Minecraft.getInstance()));
-        FIRE_RAYS.tick(FIRES, ear(), SoundFilters.WORLD, FIRE);
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) FIRES.clear();
+        if (!FIRES.isEmpty()) {
+            Vec3 ear = ear();
+            Propagation.Weather weather = SoundWeather.of(level);
+            FIRES.removeIf(fire -> !fire.tick(level, ear, weather));
+            FIRE_RAYS.tick(FIRES, ear, SoundFilters.WORLD, FIRE);
+        }
         fireLoops();
         StrikeClatter.tick();
     }
