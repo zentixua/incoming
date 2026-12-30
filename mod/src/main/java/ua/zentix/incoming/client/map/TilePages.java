@@ -23,6 +23,8 @@ final class TilePages {
     static final int TILE = TerrainTiles.SIZE;
     /** Tiles along a page's side: 1024 pixels, 4 MB. */
     private static final int SIDE = 16, SLOTS = SIDE * SIDE;
+    /** A two-hundredth of a tile's pixel: a pixel of the screen right on a tile's edge must not take its colour from the neighbour in the page. */
+    private static final float INSET = 0.005f / (SIDE * TILE);
     /** No picture. */
     static final int NONE = -1;
 
@@ -86,7 +88,7 @@ final class TilePages {
                 int slot = slots.getInt(i);
                 if (slot / SLOTS != page) continue;
                 if (b == null) b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                float u = slot % SIDE / (float) SIDE, v = slot % SLOTS / SIDE / (float) SIDE, end = 1f / SIDE;
+                float u = slot % SIDE / (float) SIDE + INSET, v = slot % SLOTS / SIDE / (float) SIDE + INSET, end = 1f / SIDE - 2 * INSET;
                 float x0 = edges.getFloat(4 * i), y0 = edges.getFloat(4 * i + 1), x1 = edges.getFloat(4 * i + 2), y1 = edges.getFloat(4 * i + 3);
                 b.addVertex(pose, x0, y0, 0).setUv(u, v);
                 b.addVertex(pose, x0, y1, 0).setUv(u, v + end);

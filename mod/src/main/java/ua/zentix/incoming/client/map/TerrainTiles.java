@@ -325,7 +325,7 @@ public final class TerrainTiles {
             }
             List<Key> keys = visible(map, want, left, top, right, bottom);
             // Existing larger tiles first, as a base while required tiles build (zooming in does not empty the map).
-            if (!keys.stream().allMatch(k -> complete(layer, k))) for (int l = MAX_LEVEL; l > want; l--) draw(g, map, layer, visible(map, l, left, top, right, bottom), false);
+            if (!keys.stream().allMatch(k -> covers(layer, k))) for (int l = MAX_LEVEL; l > want; l--) draw(g, map, layer, visible(map, l, left, top, right, bottom), false);
             if (!layer.source.offThread()) keys.removeIf(k -> !nearPlayer(k));
             draw(g, map, layer, keys, true);
             evict(layer);
@@ -864,15 +864,10 @@ public final class TerrainTiles {
         return (float) (origin + (at - centre) * scale);
     }
 
-    /** The tile covers all under it. */
-    private static boolean complete(Layer layer, Key key) {
+    /** The tile is drawn and leaves nothing of what lies under it: client chunks out of reach are not drawn, though they are remembered. */
+    static boolean covers(Layer layer, Key key) {
         Tile t = layer.peek(key.level, key.tx, key.tz);
-        return t != null && t.columns != null && t.columns.complete();
-    }
-
-    /** The client's chunks cover the whole tile of the far land. */
-    private static boolean hidden(Layer layer, Key key) {
-        return layer.far && complete(layers.getLast(), key) && nearPlayer(key);
+        return t != null && t.columns != null && t.columns.complete() && (layer.source.offThread() || nearPlayer(key));
     }
 
     /** @param create create a tile if absent (otherwise draw ready tiles only) */
@@ -881,7 +876,7 @@ public final class TerrainTiles {
             Tile t = create ? layer.create(key) : layer.tiles.get(key);
             if (t == null) continue;
             t.drawnFrame = frame;
-            if (t.columns == null || t.columns.empty() || create && hidden(layer, key)) continue;
+            if (t.columns == null || t.columns.empty() || create && layer.far && covers(layers.getLast(), key)) continue;
             if (!t.painted) upload(layer, t);
             // neighbours take their common edge from one number: nothing shows between them
             int span = key.span();
