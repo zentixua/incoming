@@ -42,7 +42,7 @@ const float FACE = .62;
 // presentation: its pace and its speeds are the reference's, by the lumps followed there: before the crest they gain on it at 23 m/s of a throw of 50, behind it they sink at up to 10.
 // SLOW: how fast it goes through its ages, of the table's own pace: at 1 a lump was over the crest twice too soon, and the whole roll turned over too fast. RUNS, CLIMBS: how much of the table's way ahead and up the face there is;
 // HELD: from this height of the roll to that its air is braked ahead; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
-const float SLOW = .72, RUNS = .9, CLIMBS = 1.6, SINKS = .06; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
+const float SLOW = .72, RUNS = .9, CLIMBS = 1.6, SINKS = .12; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
 const float LAST = 3.4;     // throws after which nothing of it is left
 vec2 rolled(float s, float at, float high) {
     if (s <= 0. || s >= LAST) return vec2(0); float since = s; s *= SLOW;
@@ -50,11 +50,11 @@ vec2 rolled(float s, float at, float high) {
     float ahead = 1.29 + dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(-.8772, -1.149, -1.346, -2.228)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, 1.)), vec4(-1.652, -.4516, -.09375, .03));
     float turns = dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(2.807, 3.448, .3205, -.6522)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, .5)), vec4(-.7826, -.4516, -.1563, -.04));
     float held = .4 + dot(clamp(s - vec4(0., .043, .714, 1.14), vec4(0), vec4(.043, .357, .426, .57)), vec4(4.884, .08403, -.5399, -.7193));
-    // the way up is its own: thrown up at once, spent after a throw, then a little down
-    float up = .3 + dot(clamp(since - vec4(0., .1, .3, 1.), vec4(0), vec4(.1, .2, .7, .5)), vec4(3.6, -.2, -.72, -.32));
+    // the way up is its own: thrown up at once, spent at the crest, a little down behind it, then nothing
+    float up = .45 + dot(clamp(since - vec4(0., .08, .2, .62), vec4(0), vec4(.08, .12, .42, .3)), vec4(4., -.8, -1.6, -.5)) + .15 * smoothstep(1., 1.8, since);
     float r = at / high;
     float x = RUNS * ahead * (1. - held * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
     float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.35 - r) / .6, 0., 1.) : 1.)
-            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.9, 1.3, since) * (1. - smoothstep(1.6, 3.2, since));
+            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.6, .85, since) * (1. - smoothstep(1.6, 3.2, since));
     return vec2(x, y) * (1. - smoothstep(1.25, 1.7, r));
 }
