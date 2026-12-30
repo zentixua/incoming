@@ -226,6 +226,10 @@ class BurntChunkTest {
         assertEquals(0, apart[0]);
         assertEquals(SectionMarks.around(4 << 8 | 5 << 4), apart[1]);
         assertEquals(0, apart[2]);
+        // a house that fell sooner fell burnt: what it lacks is no difference, what the flash still changed is
+        java.util.BitSet[] fallen = {null, new java.util.BitSet(), null};
+        assertEquals(false, BurntAhead.any(BurntAhead.apart(foreseen, live, fallen, new int[3])));
+        assertEquals(SectionMarks.SELF, BurntAhead.apart(foreseen, live, fallen, new int[] {0, SectionMarks.SELF | SectionMarks.COLOURS, 0})[1]);
     }
 
     @Test
@@ -234,5 +238,16 @@ class BurntChunkTest {
         BurntChunk made = made(live, packet(cell(0, 3, 4, 7, 0)));
         live[0].setBlockState(8, 8, 8, plank);
         assertEquals(false, made.stands(live));
+    }
+
+    /** What an earlier flash has shown is no picture of a later one over the same land, and one with land of its own still to burn waits for it. */
+    @Tag("regression")
+    @Test
+    void aSectionIsPassedOverOnlyWhereItShowsThisFlash() {
+        assertEquals(BurntAhead.Show.SHOWN, BurntAhead.show(7, 7, false, false, 7));
+        assertEquals(BurntAhead.Show.READY, BurntAhead.show(6, 7, false, true, 7), "an earlier strike's");
+        assertEquals(BurntAhead.Show.BUILD, BurntAhead.show(6, 7, false, true, 6), "built for another strike");
+        assertEquals(BurntAhead.Show.WAITS, BurntAhead.show(6, 7, true, true, 7));
+        assertEquals(BurntAhead.Show.BUILD, BurntAhead.show(6, 7, false, false, 7));
     }
 }

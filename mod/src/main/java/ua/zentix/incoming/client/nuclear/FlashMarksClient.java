@@ -14,7 +14,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.SectionMarks;
 import ua.zentix.incoming.net.S2C;
@@ -104,7 +103,7 @@ public final class FlashMarksClient {
     @Nullable
     private static Index index(long chunk, long now) {
         // a section built before the flash is marked as it will be; started here only, while other threads build the world's own
-        FlashMarks ahead = RuinsAhead.starts() && RenderSystem.isOnRenderThread() ? BurntAhead.marks(chunk) : null;
+        FlashMarks ahead = RenderSystem.isOnRenderThread() ? RuinsAhead.marksAhead(chunk) : null;
         if (ahead != null) {
             Index had = AHEAD.get(chunk);
             if (had == null || had.marks != ahead) AHEAD.put(chunk, had = parsed(ahead, ahead.layers().size(), Long.MAX_VALUE));

@@ -58,6 +58,11 @@ public final class NuclearClaims extends SavedData {
         return false;
     }
 
+    /** Whether handlers would refuse these positions of a chunk in memory, for a burst still to come: nothing is written down. Server thread. */
+    public static boolean refused(ServerLevel level, Detonation d, long chunk, long[] at) {
+        return at.length > 0 && Claims.offer(level, query(level, d, chunk), at, 0, at.length, null, true) != 0;
+    }
+
     /**
      * Detonation {@code d}'s gate for a writer that knows its positions only as it goes (the crater, one column at a
      * time): positions are asked by chunk; a refusal denies the chunk ({@link #allows}).

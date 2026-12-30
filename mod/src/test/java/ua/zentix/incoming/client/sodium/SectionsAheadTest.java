@@ -54,7 +54,7 @@ class SectionsAheadTest {
     void buildBegunLaterIsKeptWhicheverEndsFirst() {
         SectionsAhead store = new SectionsAhead();
         Output clean = new Output(), marked = new Output(), bare = new Output();
-        store.keep(5, marked, new RuinsAhead.Source(null, 0, 0, false, "marks", 2));
+        store.keep(5, marked, new RuinsAhead.Source(null, 0, 0, false, ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY, 2));
         store.keep(5, clean, new RuinsAhead.Source(null, 0, 0, false, null, 1));
         store.keep(5, bare, new RuinsAhead.Source(null, 0, 0, true, null, 3));
         assertEquals(1, clean.freed);

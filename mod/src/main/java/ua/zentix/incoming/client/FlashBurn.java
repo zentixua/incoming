@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.shorts.ShortOpenHashSet;
 import net.minecraft.client.Minecraft;
@@ -42,8 +43,8 @@ final class FlashBurn {
 
     /** Sections to be drawn anew, and chunks whose ground has other colours, since the last frame. */
     private static final LongOpenHashSet DRAWN = new LongOpenHashSet(), COLOURED = new LongOpenHashSet();
-    /** Sections that have burnt as foreseen: they are built already ({@link BurntAhead}). */
-    private static final LongOpenHashSet EXPECTED = new LongOpenHashSet();
+    /** Sections that have burnt as foreseen: they are built already ({@link BurntAhead}); by the strike. */
+    private static final Long2IntOpenHashMap EXPECTED = new Long2IntOpenHashMap();
     @Nullable
     private static ClientLevel world;
     /** What the player changes by hand is not known to the server yet: so near blocks are set the game's way, which keeps account of it. */
@@ -113,7 +114,7 @@ final class FlashBurn {
         if (p.levels().length > 0 && !RuinsAhead.delivered(x, z)) FlashbackReplay.also(() -> List.of(ClientboundChunksBiomesPacket.forChunks(List.of(chunk))));
         VoxyIngest.changed(chunk, masks);
         // what was foreseen in flight is built already, and so are the ruins of it
-        int[] off = BurntAhead.arrived(chunk, p.marks(), EXPECTED);
+        int[] off = BurntAhead.arrived(chunk, p.marks(), masks, EXPECTED);
         if (off == null) off = masks;
         if (BurntAhead.any(off)) RuinsAhead.burnt(chunk, off);
         for (int m : off) if ((m & SectionMarks.COLOURS) != 0) {
@@ -289,10 +290,11 @@ final class FlashBurn {
             renderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
             marked++;
         }
-        for (long s : EXPECTED) {
+        for (var e : EXPECTED.long2IntEntrySet()) {
+            long s = e.getLongKey();
             if (DRAWN.contains(s)) continue;
             if (waits(s)) BurntAhead.outdated(s);
-            else BurntAhead.show(s);
+            else BurntAhead.show(s, e.getIntValue());
         }
         DRAWN.clear();
         EXPECTED.clear();
@@ -307,6 +309,6 @@ final class FlashBurn {
     }
 
     static String describe() {
-        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), at once " + atOnce + ", coloured at once " + anew + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited;
+        return "burnt chunks " + chunks + ", made ahead " + ready + " (" + since + " blocks changed since), at once " + atOnce + ", coloured at once " + anew + ": blocks " + straight + " straight, " + slowly + " the game's way (" + lit + " for their light), sections marked " + marked + ", with their fall " + waited + "; " + BurntAhead.describe();
     }
 }

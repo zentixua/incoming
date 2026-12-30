@@ -22,6 +22,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.claim.NuclearClaims;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.grid.Blackouts;
@@ -198,7 +199,8 @@ public final class AheadChunks {
             if (chunk == null || !holds(p, key)) continue;
             burntSent.get(p.getUUID()).chunks.put(key, new WeakReference<>(plan.layer));
             S2C.FlashBurnt land = plan.layer.foreseen(level, chunk, d);
-            if (land != null) ChunkLine.carry(p, new S2C.BurnAhead(strike, level.dimension().location(), land));
+            // protected land will not burn; asked again at the burst, which writes down the answer
+            if (land != null && !NuclearClaims.refused(level, d, key, plan.layer.writes(chunk))) ChunkLine.carry(p, new S2C.BurnAhead(strike, level.dimension().location(), land));
         }
     }
 

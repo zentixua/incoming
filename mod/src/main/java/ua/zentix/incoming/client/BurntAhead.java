@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client;
 
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -44,6 +45,12 @@ public final class BurntAhead {
     private static final long LONELY = 3_000_000_000L;
     /** A chunk something changes in is made anew no sooner than this after the last time, ns. */
     private static final long ANEW = 2_000_000_000L;
+    /** Between two looks through all chunks, ns. */
+    private static final long LOOK = 200_000_000L;
+    /** A section beside burnt land whose own chunk still has not burnt is drawn as it is after this, ns: a claim, or a chunk the server is late with. */
+    private static final long ALONE = 1_000_000_000L;
+    /** No strike has this number. */
+    private static final int NOBODY = Integer.MIN_VALUE;
     /** Chunks in the making at most. */
     private static final int MAKING = 16;
     /** So long after the burst what has not burnt by then does not, ns. */
@@ -93,11 +100,15 @@ public final class BurntAhead {
     /** How often what was built of a section went out of date, and at which of these it was last given to the builder: what cannot be kept is not tried again and again. */
     private static final Long2IntOpenHashMap VERSION = new Long2IntOpenHashMap(), TRIED = new Long2IntOpenHashMap();
     /** Sections whose moment is there, and those shown so. */
-    private static final LongOpenHashSet DUE = new LongOpenHashSet(), SHOWN = new LongOpenHashSet();
+    private static final LongOpenHashSet DUE = new LongOpenHashSet();
+    /** By section the strike whose burnt land it shows, whose was built last, and whose word came for its neighbour while its own chunk is still to burn: its picture is of both. */
+    private static final Long2IntOpenHashMap SHOWN = new Long2IntOpenHashMap(), BUILT = new Long2IntOpenHashMap(), WAITS = new Long2IntOpenHashMap();
+    /** By strike when it burst, ns; its land is kept so long as {@link #OVER}. */
+    private static final Int2LongOpenHashMap BURSTS = new Int2LongOpenHashMap();
     /** Chunks still to be looked through for sections to build, the nearest at the end. */
     private static final LongArrayList ROUND = new LongArrayList();
-    private static int making, burstStrike;
-    private static long burstAt, order;
+    private static int making;
+    private static long order, looked;
     /** A section of ours is being started; one of ours is being marked. */
     private static boolean building, showing;
     /** For the log: chunks that burnt as foreseen and otherwise, sections shown as they were built, not marked a second time, and not ready. */
@@ -107,6 +118,7 @@ public final class BurntAhead {
 
     static {
         TRIED.defaultReturnValue(-1);
+        for (var m : List.of(SHOWN, BUILT, WAITS)) m.defaultReturnValue(NOBODY);
     }
 
     private BurntAhead() {}
@@ -143,9 +155,12 @@ public final class BurntAhead {
         TRIED.clear();
         DUE.clear();
         SHOWN.clear();
+        BUILT.clear();
+        WAITS.clear();
+        BURSTS.clear();
         ROUND.clear();
         making = 0;
-        burstAt = 0;
+        looked = 0;
         foreseen = otherwise = shown = once = late = begun = lost = 0;
     }
 
@@ -155,8 +170,7 @@ public final class BurntAhead {
     }
 
     static void burst(int strike) {
-        burstStrike = strike;
-        burstAt = System.nanoTime();
+        BURSTS.put(strike, System.nanoTime());
     }
 
     private static void drop(Predicate<Land> which) {
@@ -166,9 +180,14 @@ public final class BurntAhead {
             it.remove();
             for (long s : l.reaches) {
                 // a neighbour's edge was drawn as if this one had burnt too
-                if (!l.burnt && SHOWN.remove(s)) dirty(s);
+                if (SHOWN.remove(s) != NOBODY && !l.burnt) dirty(s);
                 outdated(s);
             }
+        }
+        // nobody hears of changes while there is nothing: what stays here would pass for the land of the next flash
+        if (LAND.isEmpty()) {
+            SHOWN.clear();
+            WAITS.clear();
         }
     }
 
@@ -191,22 +210,25 @@ public final class BurntAhead {
         if (RuinsAhead.holdsBurnt(s)) lost++;
         outdated(s);
         SHOWN.remove(s);
+        WAITS.remove(s);
         Land own = LAND.get(ChunkPos.asLong(x, z));
-        if (own != null && !own.burnt) own.stale = true;
+        if (own != null) own.stale |= !own.burnt;
+        // it has no land of its own, but may have got something in the colours of the ground beside it
+        else for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (LAND.get(ChunkPos.asLong(x + dx, z + dz)) instanceof Land n && !n.burnt) n.stale = true;
     }
 
-    /** The chunk as the flash will leave it, from when that is known until it has burnt; null: the world's own is all there is. */
+    /** The chunk as the flash of this strike will leave it, from when that is known until it has burnt; null: the world's own is all there is. */
     @Nullable
-    static LevelChunk blocks(int x, int z) {
+    static LevelChunk blocks(int x, int z, int strike) {
         Land l = LAND.isEmpty() ? null : LAND.get(ChunkPos.asLong(x, z));
-        return l == null || l.burnt ? null : l.chunk;
+        return l == null || l.burnt || l.strike != strike ? null : l.chunk;
     }
 
     /** Its marks. */
     @Nullable
-    public static FlashMarks marks(long chunk) {
+    public static FlashMarks marks(long chunk, int strike) {
         Land l = LAND.isEmpty() ? null : LAND.get(chunk);
-        return l == null || l.burnt || l.chunk == null ? null : l.told.marks();
+        return l == null || l.burnt || l.strike != strike || l.chunk == null ? null : l.told.marks();
     }
 
     static boolean building() {
@@ -223,14 +245,20 @@ public final class BurntAhead {
         for (S2C.BurnAhead p; (p = GOT.poll()) != null; ) put(level, p);
         if (LAND.isEmpty()) return;
         long now = System.nanoTime();
-        if (burstAt != 0 && now - burstAt > OVER) {
+        for (var it = BURSTS.int2LongEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            int strike = e.getIntKey();
+            if (now - e.getLongValue() > ALONE && !WAITS.isEmpty()) alone(strike);
+            if (now - e.getLongValue() <= OVER) continue;
             Incoming.LOG.info("Burnt land built ahead of the flash: {}", describe());
-            drop(l -> l.strike == burstStrike);
-            burstAt = 0;
-            return;
+            it.remove();
+            drop(l -> l.strike == strike);
         }
         for (Made m; System.nanoTime() < until && (m = MADE.poll()) != null; ) made(level, m);
-        if (ROUND.isEmpty()) round(level, now);
+        if (ROUND.isEmpty() && now - looked > LOOK) {
+            looked = now;
+            round(level, now);
+        }
         while (!ROUND.isEmpty() && System.nanoTime() < until && builder.incoming$room()) {
             Land l = LAND.get(ROUND.getLong(ROUND.size() - 1));
             if (l != null && !l.burnt && !over(l) && build(l, builder, now)) continue;
@@ -240,7 +268,7 @@ public final class BurntAhead {
 
     /** Its flash is there: what is not built by now is built as it burns. */
     private static boolean over(Land l) {
-        return burstAt != 0 && l.strike == burstStrike;
+        return BURSTS.containsKey(l.strike);
     }
 
     /** All chunks once more; what is to be made anew is given away. */
@@ -273,12 +301,13 @@ public final class BurntAhead {
             int version = VERSION.get(s);
             if (TRIED.get(s) == version) continue;
             int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
-            if (!builder.incoming$seen(x, y, z) || !ripe(x, z, now)) continue;
+            if (!builder.incoming$seen(x, y, z) || !ripe(x, z, l.strike, now)) continue;
             TRIED.put(s, version);
+            BUILT.put(s, l.strike);
             begun++;
             building = true;
             try {
-                RuinsAhead.start(x, y, z);
+                RuinsAhead.start(x, y, z, l.strike);
             } finally {
                 building = false;
             }
@@ -288,13 +317,13 @@ public final class BurntAhead {
     }
 
     /** Everything round the section is known as it will be. */
-    private static boolean ripe(int x, int z, long now) {
+    private static boolean ripe(int x, int z, int strike, long now) {
         for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
             Land n = LAND.get(ChunkPos.asLong(x + dx, z + dz));
-            if (n != null && !n.burnt && !n.ready()) return false;
+            if (n != null && n.strike == strike && !n.burnt && !n.ready()) return false;
             if (n == null) for (int ez = -1; ez <= 1; ez++) for (int ex = -1; ex <= 1; ex++) {
                 Land o = LAND.get(ChunkPos.asLong(x + ex, z + ez));
-                if (o != null && now - o.since < LONELY) return false;
+                if (o != null && o.strike == strike && now - o.since < LONELY) return false;
             }
         }
         return true;
@@ -334,6 +363,11 @@ public final class BurntAhead {
         making = Math.max(0, making - 1);
         l.making = false;
         if (LAND.get(l.told.chunk()) != l || l.burnt) return;
+        // too late: a neighbour may be shown already as if this one did not burn
+        if (over(l)) {
+            l.stale = true;
+            return;
+        }
         // the copy is taken beside this thread: one that is not the chunk as it stands is no picture of it
         if (m.chunk == null || !m.chunk.stands(l.live.getSections())) {
             l.stale = true;
@@ -342,49 +376,65 @@ public final class BurntAhead {
         LevelChunk was = l.chunk;
         l.made = m.chunk;
         l.chunk = new LevelChunk(level, l.live.getPos(), UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0, m.chunk.burnt(l.live.getSections(), m.recoloured), null, null);
-        int lowest = l.live.getMinSection();
         int[] masks = m.chunk.masks().clone();
         boolean colours = m.chunk.colours() != null;
         if (colours) for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
-        if (was == null) {
-            int[] marks = FlashMarksClient.of(FlashMarksClient.round(l.told.marks()), lowest, masks.length);
-            LongOpenHashSet reaches = new LongOpenHashSet();
-            FlashBurn.reached(level, l.live.getPos(), lowest, masks, reaches);
-            FlashBurn.reached(level, l.live.getPos(), lowest, marks, reaches);
-            // over the roofs nothing is drawn, before and after
-            reaches.removeIf((long s) -> empty(level, s));
-            l.reaches = reaches;
-            // a neighbour's edge may be built already, without this
-            for (long s : reaches) outdated(s);
-            RuinsAhead.burnt(l.live, masks);
-        } else {
-            int[] other = apart(was.getSections(), l.chunk.getSections());
-            if (any(other)) RuinsAhead.burnt(l.live, other);
+        LongOpenHashSet reaches = reached(level, l, masks);
+        for (long s : reaches) if (l.reaches.add(s)) {
+            // a neighbour's edge may be built already, or shown since an earlier flash, without this
+            outdated(s);
+            SHOWN.remove(s);
+        }
+        int[] other = was == null ? masks : apart(was.getSections(), l.chunk.getSections());
+        if (any(other)) RuinsAhead.burnt(l.live, other);
+    }
+
+    private static LongOpenHashSet reached(ClientLevel level, Land l, int[] masks) {
+        int lowest = l.live.getMinSection();
+        LongOpenHashSet out = new LongOpenHashSet();
+        FlashBurn.reached(level, l.live.getPos(), lowest, masks, out);
+        FlashBurn.reached(level, l.live.getPos(), lowest, FlashMarksClient.of(FlashMarksClient.round(l.told.marks()), lowest, masks.length), out);
+        // over the roofs nothing is drawn, before and after
+        out.removeIf((long s) -> empty(level, s, l.strike));
+        return out;
+    }
+
+    /** Sections whose own chunk has not burnt after all are drawn beside the burnt ones as they are. */
+    private static void alone(int strike) {
+        for (var it = WAITS.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (e.getIntValue() != strike) continue;
+            long s = e.getLongKey();
+            it.remove();
+            outdated(s);
+            showing = true;
+            dirty(s);
+            showing = false;
         }
     }
 
-    private static boolean empty(ClientLevel level, long s) {
+    private static boolean empty(ClientLevel level, long s, int strike) {
         int i = SectionPos.y(s) - level.getMinSection();
         if (i < 0 || i >= level.getSectionsCount()) return true;
-        LevelChunk live = level.getChunkSource().getChunk(SectionPos.x(s), SectionPos.z(s), false), burnt = blocks(SectionPos.x(s), SectionPos.z(s));
-        return (live == null || live.getSection(i).hasOnlyAir()) && (burnt == null || burnt.getSection(i).hasOnlyAir());
+        LevelChunk live = level.getChunkSource().getChunk(SectionPos.x(s), SectionPos.z(s), false), burnt = blocks(SectionPos.x(s), SectionPos.z(s), strike);
+        // it may still come
+        return live != null && live.getSection(i).hasOnlyAir() && (burnt == null || burnt.getSection(i).hasOnlyAir());
     }
 
     /** By section, what differs between the two and what that touches ({@link SectionMarks#bit}, {@link SectionMarks#COLOURS}). */
     static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b) {
-        return apart(a, b, null);
+        return apart(a, b, null, null);
     }
 
-    /** @param but by section, cells that do not count */
-    static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b, @Nullable BitSet @Nullable [] but) {
+    /**
+     * @param fallen sections pieces have taken blocks from already, not null there: they were given burnt with the blow, so only what the flash's own word still {@code changed} in them is another
+     *               picture; compared with the houses that stood there, each cost its four thousand cells in the frames of the burst
+     */
+    static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b, @Nullable BitSet @Nullable [] fallen, int @Nullable [] changed) {
         int[] out = new int[a.length];
         for (int i = 0; i < out.length; i++) {
             if (a[i] == b[i]) continue;
-            BitSet not = but == null ? null : but[i];
-            int section = i;
-            if (not != null) SectionMarks.differ(a[i].getStates(), b[i].getStates(), c -> {
-                if (!not.get(c)) out[section] |= SectionMarks.around(c);
-            });
+            if (fallen != null && fallen[i] != null) out[i] = changed[i] & SectionMarks.ALL;
             else if (a[i].getStates() != b[i].getStates() && !(a[i].hasOnlyAir() && b[i].hasOnlyAir())) out[i] = SectionMarks.blocks(a[i].getStates(), b[i].getStates());
             if (!SectionMarks.sameBiomes(a[i].getBiomes(), b[i].getBiomes())) out[i] |= SectionMarks.COLOURS;
         }
@@ -399,12 +449,13 @@ public final class BurntAhead {
     /**
      * The flash has burnt this chunk, and the client has it so. Its sections as foreseen go into {@code expected}.
      *
+     * @param changed by section, what the blocks written just now touch
      * @return by section, what is not as foreseen and what that touches; null: nothing was foreseen
      */
-    static int @Nullable [] arrived(LevelChunk chunk, FlashMarks marks, LongOpenHashSet expected) {
+    static int @Nullable [] arrived(LevelChunk chunk, FlashMarks marks, int[] changed, Long2IntOpenHashMap expected) {
         Land l = LAND.get(chunk.getPos().toLong());
         if (l == null || l.burnt) return null;
-        if (l.chunk == null || l.live != chunk || burstAt == 0 || l.strike != burstStrike) {
+        if (l.chunk == null || l.live != chunk || !over(l)) {
             // another strike's flash was here first
             l.stale = true;
             return null;
@@ -413,28 +464,65 @@ public final class BurntAhead {
         // the front has passed already: the ruins are seen
         if (RuinsAhead.past(chunk.getPos().x, chunk.getPos().z)) return null;
         // where the blow was sooner, what pieces took is no difference
-        int[] off = apart(l.chunk.getSections(), chunk.getSections(), RuinsAhead.taken(chunk.getPos().x, chunk.getPos().z));
+        int[] off = apart(l.chunk.getSections(), chunk.getSections(), RuinsAhead.taken(chunk.getPos().x, chunk.getPos().z), changed);
         if (!marks.looks(l.told.marks())) {
             int[] other = FlashMarksClient.of(FlashMarksClient.apart(marks, l.told.marks()), chunk.getMinSection(), off.length);
             for (int i = 0; i < off.length; i++) off[i] |= other[i];
         }
         if (any(off)) otherwise++;
         else foreseen++;
-        expected.addAll(l.reaches);
+        for (long s : l.reaches) expected.put(s, l.strike);
+        // something has changed since it was made, which may take the colours of the ground
+        if (l.stale) for (long s : reached(level(chunk), l, colouredOnly(off.length))) expected.put(s, l.strike);
+        for (int i = 0; i < off.length; i++) {
+            long s = SectionPos.asLong(chunk.getPos().x, chunk.getMinSection() + i, chunk.getPos().z);
+            if (WAITS.remove(s) != NOBODY) expected.put(s, l.strike);
+        }
         return off;
     }
 
+    private static ClientLevel level(LevelChunk chunk) {
+        return (ClientLevel) chunk.getLevel();
+    }
+
+    private static int[] colouredOnly(int sections) {
+        int[] out = new int[sections];
+        out[0] = SectionMarks.COLOURS;
+        return out;
+    }
+
+    /** What to do with a section the flash of {@code strike} has reached. */
+    enum Show {
+        /** It shows this land already: a neighbour that burnt a tick sooner brought it. */
+        SHOWN,
+        /** Its own chunk burns yet, and is in its picture. */
+        WAITS,
+        READY, BUILD
+    }
+
+    static Show show(int shown, int strike, boolean ownToBurn, boolean held, int built) {
+        return shown == strike ? Show.SHOWN : ownToBurn ? Show.WAITS : held && built == strike ? Show.READY : Show.BUILD;
+    }
+
     /** The section has burnt as foreseen: it is shown as it was built, or built now. */
-    static void show(long s) {
-        // a neighbour that burnt a tick sooner brought it already
-        if (SHOWN.contains(s)) {
-            once++;
-            return;
-        }
-        if (RuinsAhead.holdsBurnt(s)) DUE.add(s);
-        else {
-            late++;
-            outdated(s);
+    static void show(long s, int strike) {
+        int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
+        switch (show(SHOWN.get(s), strike, blocks(x, z, strike) != null, RuinsAhead.holdsBurnt(s), BUILT.get(s))) {
+            case SHOWN -> {
+                once++;
+                // what is built beside it must not take a copy of it from before
+                RuinsAhead.staleCopy(x, y, z);
+                return;
+            }
+            case WAITS -> {
+                WAITS.put(s, strike);
+                return;
+            }
+            case READY -> DUE.add(s);
+            case BUILD -> {
+                late++;
+                outdated(s);
+            }
         }
         showing = true;
         try {
@@ -451,15 +539,15 @@ public final class BurntAhead {
 
     public static void shown(long s) {
         DUE.remove(s);
-        SHOWN.add(s);
+        SHOWN.put(s, BUILT.get(s));
         shown++;
     }
 
-    /** A picture of the ruins or of the time before the front is shown: where the flash is still to be told, it has it already. */
-    static void brought(long s) {
+    /** A picture of the ruins of {@code strike}, or of the time before their front, is shown: where its flash is still to be told, it has it already. */
+    static void brought(long s, int strike) {
         if (LAND.isEmpty()) return;
-        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (blocks(SectionPos.x(s) + dx, SectionPos.z(s) + dz) != null) {
-            SHOWN.add(s);
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (blocks(SectionPos.x(s) + dx, SectionPos.z(s) + dz, strike) != null) {
+            SHOWN.put(s, strike);
             return;
         }
     }
