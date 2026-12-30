@@ -219,6 +219,21 @@ class FallTest {
         }
     }
 
+    /** A deck between piers, cut across the middle of a span: each half was held from both ends and is held by one now. Past its reach it comes down; a short one stays, and so does one that was built to reach out so. */
+    @Test
+    void halfOfASpanDoesNotReachOutAsTheSpanDid() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int span : new int[]{8, 30}) {
+            Town t = new Town().box(0, 14, 0, 3 * span, 14, 4, of).box(0, 13, 0, 3 * span, 15, 0, of).box(0, 13, 4, 3 * span, 15, 4, of);
+            for (int x = 0; x <= 3 * span; x += span) t.box(x, 0, 0, x, 13, 4, of);
+            int mid = span + span / 2, half = 0;
+            for (int[] b : go("deck of " + of.name() + ", span " + span + " cut in the middle", t, box(t, mid, 13, 0, mid + 1, 15, 4)).fell) if (b[0] > span && b[0] < mid) half++;
+            int all = (span / 2 - 1) * 9;
+            assertTrue(span == 8 ? half == 0 : half > all * .9, of.name() + ", span " + span + ": " + half + " of " + all);
+        }
+        Town built = new Town().box(0, 0, 0, 3, 13, 4, Stuffs.CONCRETE).box(-14, 14, 0, 17, 14, 4, Stuffs.CONCRETE);
+        assertTrue(go("deck built to reach out, one block of it", built, box(built, 17, 14, 0, 17, 14, 0)).fell.isEmpty());
+    }
+
     /** Glass walls did hold a wide roof, whatever single post stands beside: with all of them gone it comes down. */
     @Test
     void aWideRoofOnGlassGoesWithItsGlass() {
