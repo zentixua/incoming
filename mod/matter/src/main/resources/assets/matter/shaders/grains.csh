@@ -32,6 +32,12 @@ vec3 whirls(vec3 born, float period, float age, int most) {
 }
 bool open_(vec3 p) { int b = finest(0, p); return b < 0 || texelFetch(A, tex(b, ivec3(floor(p / CELL[br[b].org.w])) - br[b].org.xyz * 16), 0).w > 0.; }
 vec3 air(vec3 p) { int b = finest(0, p); return b < 0 ? vec3(0) : velAt(U, b, p / CELL[br[b].org.w] - vec3(br[b].org.xyz) * 16.); }
+// presentation: shreds narrower than the cells ever hold, a tenth of a crest to a fiftieth, longer along the front's way than across it, with clear air between them: as in the accepted prototype each is a property of the dust, given at its birth
+float shreds(vec3 x, vec2 q, float at, float top, float cell) {
+    vec4 told = 1. - smoothstep(vec4(.35), vec4(.8), cell / (top * vec4(.19, .09, .045, .02))); float lean = 1.7 * at * top; vec2 l = q * (1. + lean / max(length(q), 1.)); vec3 y = vec3(1., .6, 1.) * x / top;
+    vec4 n = vec4(unoise(86, y / .19), .5 * unoise(87, y / .09) + .5 * strips(88, l, .09 * top, .3 * top), told.z > 0. ? unoise(89, y / .045) : .5, told.w > 0. ? unoise(79, y / .02) : .5) - .5;
+    return .06 + 1.9 * smoothstep(-.12, .14, dot(told * n, vec4(.5, .5, .35, .25)));
+}
 void go(uint i) {
     int n = int(i) - LATTICE.z, across = LATTICE.x; if (n >= across * across * LATTICE.y) return;
     ivec3 q = ivec3(n % across, n / (across * across), n / across % across); vec3 chance = vec3(uhash(311 + LATTICE.w, q), uhash(312 + LATTICE.w, q), uhash(313 + LATTICE.w, q));
@@ -46,7 +52,7 @@ void go(uint i) {
             float when = round_ * (1. - sqrt(1. - up * up)) + .5 * COMES + APART * smoothstep(.1, .35, up) * max(unoise(85, vec3(a, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.);
             if (s.x >= when || s.y < when) continue;
             int kind; vec4 l = ground(k, a, kind); if (l.y + l.z <= 0.) continue;
-            p = vec3(at.x, l.x + y, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w), 1., 255.); dt = clamp((s.y - when) * one, 1e-3, DT); woke = true;
+            p = vec3(at.x, l.x + y, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w) * shreds(p, a, up, th.z, WINDOW.w), 1., 255.); dt = clamp((s.y - when) * one, 1e-3, DT); woke = true;
         }
         if (!woke) return;
     } else p = uintBitsToFloat(g.xyz);

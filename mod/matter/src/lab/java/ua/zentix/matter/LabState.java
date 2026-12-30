@@ -51,6 +51,7 @@ final class LabState {
             for (Part p : parts(e)) { int[] s = size(p.texture), of = size(e, p.texture); ByteBuffer d = BufferUtils.createByteBuffer(s[0] * s[1] * s[2] * p.bytes); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, p.format, p.type, d); write(o, d.slice(0, of[0] * of[1] * of[2] * p.bytes)); }
             o.writeInt(e.steps); o.writeDouble(e.topSpeed); o.writeFloat(e.tight); for (double v : e.picture.turns()) o.writeDouble(v); o.writeInt(GIVERS); e.keep(o);
         }
+        if (e.picture.grains.on()) try (DataOutputStream o = new DataOutputStream(new FileOutputStream(to + ".grains"))) { ByteBuffer d = e.picture.grains.kept(); byte[] b = new byte[d.capacity()]; d.get(0, b); o.write(b); }
     }
 
     private static void write(DataOutputStream o, ByteBuffer d) throws IOException { byte[] b = new byte[d.capacity()]; d.get(0, b); o.write(b); }
@@ -83,5 +84,6 @@ final class LabState {
             // whose cells give way: without it a strike after the burst had other neighbours in the lab than in the game
             try { if (i.readInt() != GIVERS) throw new java.io.EOFException("kept otherwise"); e.kept(i); } catch (java.io.EOFException older) { Matter.LOG.warn("[matter] this state does not say where its matter came from: which cells give way is not as in the game"); }
         }
+        File grains = new File(from + ".grains"); if (grains.exists()) { byte[] b = java.nio.file.Files.readAllBytes(grains.toPath()); ByteBuffer d = BufferUtils.createByteBuffer(b.length); d.put(0, b); e.picture.grains.keep(d); }
     }
 }

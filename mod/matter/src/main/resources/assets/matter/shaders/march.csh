@@ -214,6 +214,21 @@ float beside_(vec3 p) { float o = 1.; for (int b = 0; b < 3; b++) o *= smoothste
 float great(float cell, vec3 p, float dust) { return 0.; }
 #define GREATER 0.
 #endif
+#if defined(VAST) && !defined(FRONT)
+#ifndef TR
+#define TR .45
+#endif
+#ifndef GAIN
+#define GAIN 1.25
+#endif
+#ifndef KEY
+#define KEY .1
+#endif
+#ifndef SELF
+#define SELF .25
+#endif
+const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
+#endif
 void main() {
     float t = 0., T = 1., md = 0., end, stop, j; vec3 C = vec3(0), d; uvec2 phases; bool two;     // two: the ray sees the second solution
     {
@@ -358,6 +373,9 @@ void main() {
 #endif
             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
             if (k > .02) {
+#if defined(VAST) && !defined(FRONT)
+                float e_ = e, li0 = li.x, sky0 = li.y;
+#endif
                 // where the flow has drawn its lumps out the pair that is renewed soon stands in
 #ifndef NOSHORT
 #ifdef QUICK
@@ -383,7 +401,9 @@ void main() {
 #endif
 #if defined(VAST) && !defined(FRONT)
                 // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
-                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high, j); e0 = mix(e0, e * told_.x, told_.y); nz *= 1. - told_.y;
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x - TR * FULLY * told_.y * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
+                // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
+                if (told_.y > .1) { float few_ = max(.25, .008 * s); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
@@ -409,9 +429,6 @@ void main() {
 #ifdef VAST
                   slope = SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
 #endif
-#if defined(VAST) && !defined(FRONT)
-                  if (told_.y > 0.) { vec3 at_ = EYE + d * s - fl.xyz * age; more = mix(more, e * (1.8 * (grained(at_ + SUN * 1.2, high, j).x - 1.) + 3. * (grained(at_ + SUN * 3.6, high, j).x - 1.)), told_.y); }
-#endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz
 #ifdef VAST
@@ -427,6 +444,13 @@ void main() {
                 { vec3 al_ = min(a.rgb / a.w, vec3(1)); take = mix(max(dot(sqrt((1.001 - al_) * (1. - .6 * al_)), vec3(1)) / 1.26, 1.), 1., vast); }
 #endif
                 fold = .4 * more + mix(.6, DIM, vast) * pit; fold = exp(-(fold > 0. ? fold * take : fold)); li.y = min(li.y * fold, max(li.y, 1.)); e = e0;
+#if defined(VAST) && !defined(FRONT)
+                // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
+                if (told_.y > 0.) {
+                    vec3 at_ = EYE + d * s - fl.xyz * age, near3 = min(e_ / FULLY * vec3(grained(at_ + SUN * 1.6, high).x, grained(at_ + SUN * 4.5, high).x, grained(at_ + SUN * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    li.x = mix(li.x, KEY * li0 + self_, told_.y); fold = mix(fold, exp(.45 * (1.4 - self_)), told_.y); li.y = mix(li.y, min(sky0 * fold, 1.), told_.y); }
+#endif
+
 #ifdef VAST
                 // read anew and here, not taken from billow(): kept from there it takes 96 registers to 110
                 if (s < ALONE && vast_ < 1.) {
@@ -482,6 +506,9 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
             // on film what is many times brighter than white is white through haze too, and the haze is not seen before it: with the haze's blue added, fire far off was pink. Nor does the thin mist round a young ball dim it
             float clears = smoothstep(8., 20., fire.r) * smoothstep(.2, .5, T) * (1. - smoothstep(.4, .8, C.r / max(1. - T, 1e-3))); T += (1. - T) * clears; C *= 1. - clears; md *= 1. - clears; fire *= air; float bright = 1. - exp(-fire.r); sc = sc * (1. - bright) + 1. - exp(-fire) + HOTTER * HOTTEST_HUE * (1. - exp(-fire.b));
+#endif
+#if defined(SHOWGRAINS) && defined(VAST) && !defined(FRONT)
+            { vec2 g_ = grained(EYE + d * s - fl.xyz * age, high); sc = vec3(.25 * g_.x * g_.y, .25 * g_.x * g_.y, 1. - g_.y); }
 #endif
             float thick = e * st, w = T * (1. - exp(-thick)); C += w * sc; T -= w;
             md += w * s; st = min(thick < .07 + .5 * (1. - T) ? st * 1.6 : st, wide);
