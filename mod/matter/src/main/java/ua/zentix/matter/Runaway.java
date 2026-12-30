@@ -29,9 +29,10 @@ final class Runaway {
      * @param driven a violent source gives, or gave just now, or the event's own size does
      * @param held  soot in the air and what the account says has left it, m²
      * @param given soot the sources had given then, m²; 0: not known
+     * @param room  the most that all cells there are can hold, m²: more was never in the air, so the account itself is torn, its words on the card written over; infinite: not known
      * @return what to log, or null
      */
-    @Nullable String of(double time, boolean driven, double held, double given, double speed, double divergence, long broken) {
+    @Nullable String of(double time, boolean driven, double held, double given, double room, double speed, double divergence, long broken) {
         if (time < told) told = Double.NEGATIVE_INFINITY;
         if (!missing.isEmpty() && time < missing.peekLast()[0]) missing.clear();
         double gained = gained(time, given - held);
@@ -39,9 +40,14 @@ final class Runaway {
         boolean made = given > 0 && (held > MORE * given + SOME || gained > GAIN * given + SOME), fast = time - since > LONG;
         if (!made && !fast && broken == 0 || time - told < AGAIN) return null;
         told = time; times++;
-        return String.format(Locale.ROOT, "[matter] RUNAWAY at t=%.2f:%s%s%s; soot held %.0f of %.0f m2 given, %.0f of it gained in %.0f s, speed %.0f m/s, divergence %.1f 1/s, broken cells %d", time, made ? " matter is made" : "",
+        return String.format(Locale.ROOT, "[matter] RUNAWAY at t=%.2f:%s%s%s; soot held %.0f of %.0f m2 given, %.0f of it gained in %.0f s, speed %.0f m/s, divergence %.1f 1/s, broken cells %d", time, !made ? "" : held > room ? TORN : " matter is made",
                 fast ? " air stays fast" : "", broken > 0 ? " cells hold no number" : "", held, given, Math.max(gained, 0), WINDOW, speed, divergence, broken);
     }
+
+    @Nullable String of(double time, boolean driven, double held, double given, double speed, double divergence, long broken) { return of(time, driven, held, given, Double.POSITIVE_INFINITY, speed, divergence, broken); }
+
+    /** What the line says where so much is held as never was in the air. */
+    static final String TORN = " the account of matter is torn";
 
     /** The air was clean since the last reading: nothing of what was missing counts any more. */
     void anew() { missing.clear(); }

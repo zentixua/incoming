@@ -1604,6 +1604,21 @@ public final class MatterEngine {
         }
     }
 
+    /** The most a half float says, 1/m: no cell holds more. */
+    private static final double FULLEST = 65504;
+    /** What a brick of a level holds with every cell full, m². */
+    static double full(int level) { return FULLEST * 4096 * MatterGrid.ACROSS[level] * MatterGrid.ACROSS[level] * MatterGrid.UP[level]; }
+
+    /**
+     * For the log of a fault: where the soot is that is held, m². {@code torn}: with the account's words as they were read and the size of its buffer as OpenGL has it. Only {@link #clean} and the four programs that {@code tell} write there, so other
+     * words are another's: of another size, the buffer's name was given away and taken again, of the same, its memory was written over.
+     */
+    private String account(boolean torn) {
+        String parts = String.format(java.util.Locale.ROOT, "of it in the air %.0f, settled %.0f, faded %.0f, strayed %.0f, gone with bricks %.0f; born %.0f, dust raised %.0f", totals[0], settled[0], dispersed[0], strayed[0], leftThen[0], gave[0], raised); if (!torn) return parts;
+        StringBuilder words = new StringBuilder(parts).append("; words"); for (int i = 0; i < ACCOUNT; i += 4) words.append(' ').append(Integer.toHexString(answer.getInt(grid.slots * STAT * 4 + i)));
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); return words.append(" in a buffer of ").append(GL15C.glGetBufferParameteri(GL43C.GL_SHADER_STORAGE_BUFFER, GL15C.GL_BUFFER_SIZE)).append(" bytes").toString();
+    }
+
     private double told(int at) { return ((answer.getInt(at + 4) & 0xffffffffL) * 4294967296. + (answer.getInt(at) & 0xffffffffL)) / 8192; }
 
     /** For checks: all soot, fine, coarse dust (m²), heat (m⁴/s²), mist and thrown grains (m²) in the finest cells there are; reads the whole volumes back. */
@@ -1715,7 +1730,8 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        double soot = totals[0] + settled[0] + dispersed(0), room = full(grid.deep - 1); for (Brick b : of) if (b != null) room += full(b.level);      // one brick of the widest cells more: what lay down long ago was held by bricks that are gone
+        String line = runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), soot, givenThen, room, topSpeed, worstDivergence, broken); if (line != null) fault = line + "; " + account(line.contains(Runaway.TORN));
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now
