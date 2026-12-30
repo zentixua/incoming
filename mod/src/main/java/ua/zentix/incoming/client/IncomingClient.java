@@ -255,6 +255,7 @@ public final class IncomingClient {
         Minecraft mc = Minecraft.getInstance();
         // conventional effects run on the level's tick: paused, /tick freeze and a paused replay hold them (ClientTicks)
         ClientTicks.pre(mc);
+        ua.zentix.incoming.client.nuclear.NukeDust.takeOff();
         if (ClientTicks.runs()) ua.zentix.incoming.client.fx.BlastTime.advance();
     }
 

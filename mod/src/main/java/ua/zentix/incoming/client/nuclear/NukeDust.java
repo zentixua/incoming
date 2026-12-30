@@ -175,14 +175,7 @@ public final class NukeDust {
             TornMatter m = TornMatter.of(level, pos, p.state());
             double expect = m.kind().perBlock * share;
             int n = (int) expect + (luck < expect - (int) expect ? 1 : 0);
-            // most places are too far for a piece to be seen, and a wind has its price: none where the pool is full of nearer ones ({@link #JITTER} at most nearer than the place)
-            if (n > 0 && Fragments.takes(Math.max(0, dist - JITTER))) {
-                BlastGust gust = BlastGust.at(a, new Vec3(x, y, z));
-                for (int i = 0; i < n; i++) {
-                    if (Fragments.torn(level, p.state(), pos, m.kind(), x + (RANDOM.nextDouble() - 0.5) * 0.6, y + (RANDOM.nextDouble() - 0.5) * 0.6,
-                            z + (RANDOM.nextDouble() - 0.5) * 0.6, 0, 0, 0, 0.25f + 0.35f * RANDOM.nextFloat(), gust, 0, !m.ground())) TORN[m.kind().ordinal()]++;
-                }
-            }
+            if (n > 0) LOOSE.add(new Loose(a, level, p, m, n, dist));
             if (dist > NEAR || m.kind() != Fragments.Kind.CHUNK) continue;
             // masonry crumbles into dust — stone, brick, concrete; wood, ice and metal do not; natural soil and rock are dust of
             // the pall itself (ground entrainment, DustModel), not debris
@@ -208,6 +201,35 @@ public final class NukeDust {
             MatterGame.breach(a, h.wall, mid, h.kg, size, g.arrival / 20, g.phase / 20, g.ax * way, g.az * way);
             streaks++;
         }
+    }
+
+    /** A torn block whose pieces have not taken off yet. */
+    private record Loose(ClientNuclear.Active a, ClientLevel level, S2C.NukeDebris.Piece block, TornMatter of, int pieces, double away) {}
+
+    private static final List<Loose> LOOSE = new ArrayList<>();
+
+    /**
+     * The pieces of all that was torn off since the last tick take off, the nearest first. The game's engine takes new particles in only as it ticks, so before that tick is
+     * early enough; and a town gives in one frame far more pieces than there are slots: packet by packet most were made, given a wind and driven out again by nearer ones.
+     */
+    public static void takeOff() {
+        if (LOOSE.isEmpty()) return;
+        ClientLevel level = Minecraft.getInstance().level;
+        LOOSE.sort(Comparator.comparingDouble(Loose::away));
+        for (Loose l : LOOSE) {
+            if (l.level != level) continue;
+            // the rest is farther yet
+            if (!Fragments.takes(Math.max(0, l.away - JITTER))) break;
+            BlockPos pos = l.block.pos();
+            double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+            // most places are too far for a piece to be seen, and a wind has its price
+            BlastGust gust = BlastGust.at(l.a, new Vec3(x, y, z));
+            for (int i = 0; i < l.pieces; i++) {
+                if (Fragments.torn(level, l.block.state(), pos, l.of.kind(), x + (RANDOM.nextDouble() - 0.5) * 0.6, y + (RANDOM.nextDouble() - 0.5) * 0.6,
+                        z + (RANDOM.nextDouble() - 0.5) * 0.6, 0, 0, 0, 0.25f + 0.35f * RANDOM.nextFloat(), gust, 0, !l.of.ground())) TORN[l.of.kind().ordinal()]++;
+            }
+        }
+        LOOSE.clear();
     }
 
     /** A piece starts so far from the middle of its block at most, blocks: .3 on each axis. */
@@ -319,6 +341,7 @@ public final class NukeDust {
     }
 
     static void reset() {
+        LOOSE.clear();
         packets = places = streaks = 0;
         java.util.Arrays.fill(TORN, 0);
     }

@@ -12,6 +12,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -200,6 +201,30 @@ public final class NearLitter {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    /** Blocks of one column, asked downwards: its section is looked up once for sixteen. */
+    private static final class Column implements java.util.function.IntFunction<BlockState> {
+        private final LevelChunk chunk;
+        private final int x, z;
+        private int at = Integer.MIN_VALUE;
+        @Nullable private LevelChunkSection section;
+
+        Column(LevelChunk chunk, int x, int z) {
+            this.chunk = chunk;
+            this.x = x & 15;
+            this.z = z & 15;
+        }
+
+        @Override
+        public BlockState apply(int y) {
+            if (y >> 4 != at) {
+                at = y >> 4;
+                section = chunk.isOutsideBuildHeight(y) ? null : chunk.getSection(chunk.getSectionIndex(y));
+                if (section != null && section.hasOnlyAir()) section = null;
+            }
+            return section == null ? Blocks.AIR.defaultBlockState() : section.getBlockState(x, y & 15, z);
+        }
+    }
+
     /**
      * Real piece body terminal speed in still air, m/s: grass/foliage tuft — from mass per area (size
      * irrelevant); grit — soil grain {@link #CRUMB_M}. The law launches by this speed; flight and settling use the same value
@@ -236,7 +261,7 @@ public final class NearLitter {
             if (chunk == null) continue;
             // no exposed sites above the column's highest block (chunk getHeight already returns it)
             int from = Math.min(high, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15));
-            for (int top : exposed(y -> chunk.getBlockState(m.set(bx, y, bz)), from, low)) {
+            for (int top : exposed(new Column(chunk, bx, bz), from, low)) {
                 double y = top + 1.05;
                 if (dx * dx + dz * dz + (y - eye.y) * (y - eye.y) > REACH * REACH) continue;
                 // front travels through outdoor air: it does not affect sites without skylight (cave underfoot, enclosed room) —
