@@ -107,9 +107,12 @@ class FarTopsTest {
             far.frame(now += 90_000 * MS);
             assertEquals(0, other.stream().filter(c -> far.get(c) == null).count(), "made ready for a missile in flight");
             assertEquals(0, living.stream().filter(c -> far.get(c) == null).count(), "of the burst that still asks");
+            int drops = far.drops(), had = far.size();
             far.frame(now += 90_000 * MS);
+            assertTrue(far.size() >= had || far.drops() > drops, "who asked ahead hears that land was let go");
             assertTrue(far.size() < 5 * living.size(), "kept " + far.size() + " after " + k);
         }
+        assertTrue(far.drops() >= 5, "each turn is told: " + far.drops());
         java.util.Set<Long> first = burst(20_000);
         assertTrue(first.stream().filter(c -> far.get(c) == null).count() > first.size() / 2, "nobody asks for that land any more, but for what the others share");
         far.changed(0, 0, 15, 15, now);

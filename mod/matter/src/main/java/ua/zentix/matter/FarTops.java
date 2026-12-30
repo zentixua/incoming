@@ -57,7 +57,7 @@ final class FarTops {
     void drop() { if (size() > 0) { tops = new Long2ObjectOpenHashMap<>(); before = new Long2ObjectOpenHashMap<>(); } lent.clear(); dated.clear(); stale = false; drops++; }
 
     private int drops;
-    /** How often all was dropped. */
+    /** How often land was let go, all or what nobody asked for: who has asked ahead asks once more, or a second burst on an old place found nothing ready. */
     int drops() { return drops; }
 
     /** The ground changed there, blocks. */
@@ -71,7 +71,7 @@ final class FarTops {
     /** Once a frame. */
     void frame(long now) {
         if (tops.isEmpty()) turned = now;
-        else if (tops.size() >= TURN && now - turned > LATELY) { before = tops; tops = new Long2ObjectOpenHashMap<>(); turned = now; }
+        else if (tops.size() >= TURN && now - turned > LATELY) { before = tops; tops = new Long2ObjectOpenHashMap<>(); turned = now; drops++; }
         if (!stale || now - since <= LENT) return;
         stale = false; back(lent);
     }
