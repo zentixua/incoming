@@ -277,7 +277,7 @@ engine), when the player goes to another world or leaves, and when the engine is
   The volume has 37 slices, to 15.6 km: past the last everything stands before everything, and with 32 (4 km) a burst seen from ten kilometres had its dark column over its ball.
   What of the picture is white hot (`blaze` in `composite.csh`) is seen through such a cloud wherever its face is, never dimmer than alone. Without
   it burning gas stood grey while the ball before it gave way to it. A cloud that lets nothing through yet hides it: gas that burns white in places stood on the
-  whole ball as white pillars.
+  whole ball as white pillars. The mist of a condensation ring behind such a ball takes none of its light (`ringLaid`, `fx_rings.fsh`): it lay across the ball as a dark band ([before, now](ball-ring.jpg)).
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
 - **The colour of a shader pack's air** (`PackAir`, `FarAir`; `-Dzentix.pack_air=false` leaves the game's fog colour). The pack's haze never touches the matter, and the game's fog colour, which a pack ignores, made of a far cloud
