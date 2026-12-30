@@ -84,7 +84,7 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
 - `Sight` never loads: `ClipContext.Block.VISUAL` (glass transparent), unready chunk = unseen, entities only within
   vanilla send range.
 - `Sightings` (per side, non-persistent): each player marks hostile players and Sable craft in a cone through own eyes
-  and own projectile camera; sensors use `Sightings.spot`; memory `sight_memory`. Map `mapPlayers`: friendlies always,
+  and own projectile camera (one a mate has seen this tick is not looked for again); sensors use `Sightings.spot`; memory `sight_memory`. Map `mapPlayers`: friendlies always,
   hostiles at last seen place with age; without `sight_rules` all players.
 - Rules apply to remote, binoculars, map, projectile camera, and commands without operator permission
   (`IncomingCommand.rules`); console, command blocks, `dispatch`, bench bypass. Under rules: within `map_range`;

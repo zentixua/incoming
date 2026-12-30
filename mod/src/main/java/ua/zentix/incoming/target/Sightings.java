@@ -140,20 +140,26 @@ public final class Sightings {
 
     /**
      * Scan: each living non-spectator in {@code players} records for their side hostile players from same list
-     * and Sable craft currently visible ({@link #sees}, {@link #seesCraft}); remove forgotten sightings.
+     * and Sable craft currently visible ({@link #sees}, {@link #seesCraft}); remove forgotten sightings. What a side sees is one for all
+     * its members, so a player one of them has seen this tick is not looked for by the rest: every look costs up to two lines of sight,
+     * and in a battle of two teams each member's looks fall into the same tick.
+     *
+     * @return how many times a player was looked for
      */
-    public static void scan(ServerLevel level, List<? extends ServerPlayer> players) {
+    public static int scan(ServerLevel level, List<? extends ServerPlayer> players) {
         Sightings s = get(level);
         long now = level.getGameTime(), memory = memory();
         s.sides.values().removeIf(known -> {
             known.values().removeIf(c -> c.age(now) > memory);
             return known.isEmpty();
         });
+        int looks = 0;
         for (ServerPlayer viewer : players) {
             if (viewer.isSpectator() || !viewer.isAlive() || viewer.level() != level) continue;
             String side = Sides.side(viewer);
             for (ServerPlayer other : players) {
-                if (other == viewer || other.isSpectator() || Sides.friendly(viewer, other)) continue;
+                if (other == viewer || other.isSpectator() || s.seenAt(side, other, now) || Sides.friendly(viewer, other)) continue;
+                looks++;
                 Source by = seenBy(viewer, other);
                 if (by != null) s.put(side, new Contact(other.getUUID(), other.getGameProfile().getName(), Kind.PLAYER,
                         other.position(), now, by));
@@ -164,6 +170,14 @@ public final class Sightings {
                 }
             }
         }
+        return looks;
+    }
+
+    /** Whether the side has seen {@code target} this very tick. */
+    private boolean seenAt(String side, Entity target, long now) {
+        Map<UUID, Contact> known = sides.get(side);
+        Contact c = known == null ? null : known.get(target.getUUID());
+        return c != null && c.time() == now;
     }
 
     /** Player currently sees entity via eyes or own projectile camera (in FOV, unobstructed). */
