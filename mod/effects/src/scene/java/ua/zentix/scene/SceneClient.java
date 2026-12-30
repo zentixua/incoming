@@ -2,6 +2,7 @@ package ua.zentix.scene;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.io.IOException;
+import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -31,6 +32,7 @@ import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
 import ua.zentix.scene.sound.SoundTrace;
 import ua.zentix.scene.sound.SoundPhysicsRates;
+import ua.zentix.scene.view.OwnShader;
 import ua.zentix.scene.view.FrameBlend;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
@@ -104,7 +106,7 @@ public final class SceneClient {
     private static void shader(RegisterShadersEvent e, String name, Consumer<ShaderInstance> to, String without) {
         to.accept(null);
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(Base.ID, name), DefaultVertexFormat.POSITION), to);
+            e.registerShader(new OwnShader(e.getResourceProvider(), ResourceLocation.fromNamespaceAndPath(Base.ID, name), DefaultVertexFormat.POSITION, Map.of()), to);
         } catch (IOException ex) {
             Base.LOG.error("Shader {} failed to load: {}", name, without, ex);
         }
