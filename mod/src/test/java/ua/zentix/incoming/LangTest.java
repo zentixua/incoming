@@ -134,21 +134,26 @@ class LangTest {
     }
 
     /**
-     * Every line of the mod's own ({@code incoming.…}) is asked for: its key stands in the code, or begins with a prefix the code adds a name to.
+     * Every line of the mod's own ({@code incoming.…}) is asked for: its key stands in the code, or begins with a prefix the code adds a name to,
+     * and the name is a word of the code as well: a setting that went takes its lines along.
      * The rest the game or a neighbour asks by itself (names of items, deaths, statistics; Create: {@code incoming.display_source.<id>}).
      */
     @Test
     void everyKeyIsAskedFor() throws Exception {
         TreeSet<String> whole = new TreeSet<>(), prefixes = new TreeSet<>(List.of("incoming.display_source."));
-        Pattern literal = Pattern.compile("\"(incoming\\.[a-z0-9_.]+)\"(\\s*\\+)?");
+        TreeSet<String> words = new TreeSet<>(List.of("tooltip", "desc"));
+        Pattern literal = Pattern.compile("\"(incoming\\.[a-z0-9_.]+)\"(\\s*\\+)?"), word = Pattern.compile("\\w+");
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path f : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                Matcher m = literal.matcher(Files.readString(f));
+                String code = Files.readString(f);
+                word.matcher(code).results().forEach(w -> words.add(w.group().toLowerCase(java.util.Locale.ROOT)));
+                Matcher m = literal.matcher(code);
                 while (m.find()) (m.group(2) == null ? whole : prefixes).add(m.group(1));
             }
         }
         TreeSet<String> unused = new TreeSet<>(load("en_us").keySet());
-        unused.removeIf(key -> !key.startsWith("incoming.") || whole.contains(key) || prefixes.stream().anyMatch(key::startsWith));
+        unused.removeIf(key -> !key.startsWith("incoming.") || whole.contains(key) || prefixes.stream().anyMatch(p -> key.startsWith(p)
+                && (p.equals("incoming.display_source.") || words.containsAll(List.of(key.substring(p.length()).split("\\."))))));
         assertEquals(new TreeSet<>(), unused, "translations nothing asks for");
     }
 
