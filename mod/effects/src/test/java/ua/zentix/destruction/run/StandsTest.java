@@ -288,13 +288,18 @@ class StandsTest {
             for (int x = 0; x < h[1]; x++) for (int z = 0; z < 12; z++) for (int y = 0; y < h[2]; y++) c.remove(x, y, z, 0, 0, 0, false);
             for (int x = -12; x < -6; x++) for (int z = 3; z < 9; z++) for (int y = 0; y < 4; y++) c.remove(x, y, z, 0, 0, 0, true);
             c.close();
-            int[] before = {-1};
+            int[] before = {-1, 0};
             c.why = s -> {
-                if (before[0] < 0 && s.contains("lost their hold")) before[0] = c.count;
+                if (before[0] >= 0 || !s.contains("lost their hold")) return;
+                before[0] = c.count;
+                // rubble that flew as far may have struck a few off it before
+                before[1] = Integer.parseInt(s.substring(0, s.indexOf(' ')));
             };
             run(c);
             assertTrue(before[0] > 1000, "a rock hangs, and the end of the fall did not find it: " + hangs(c::at, 60, 60));
-            assertEquals(6 * 6 * 11, c.count - before[0], "blocks that went with the rock, hole " + h[1] + " x " + h[2]);
+            assertTrue(before[1] > 6 * 6 * 11 * .95, "the rock had lost its foot alone, and " + before[1] + " of it came down");
+            assertEquals(before[1], c.count - before[0], "blocks that went with the rock, hole " + h[1] + " x " + h[2]);
+            assertEquals(0, hangs(c::at, 60, 60), "in the air, hole " + h[1] + " x " + h[2]);
             c.free();
         }
     }
