@@ -64,7 +64,7 @@ public final class Frame {
     /** Two holds bear a span together if the ways to them part by more than some 70 degrees, the cosine: a corner of two walls does, the two edges of one pier do not (est.). */
     private static final double PARTS = .3;
     /** The other half of a span is no more than so many times as wide where the two meet as where it is held (est.): a deck on narrow piers is, a platform at the end of a plank is not. */
-    private static final int FANS = 4;
+    private static final int FANS = 7;
     /** Two parts of one span meet where both have come this share of their reach. */
     private static final double MEETS = .75;
     /** A block that glass was nearer to than what bears breaks off once its way is this much longer, reaches: a front of glass is gone then, not some windows. */
@@ -1297,6 +1297,12 @@ public final class Frame {
         changed = cut = swayed = parted = true;
     }
 
+    /** Somebody has put this there since the fall began: it never bore what stood over the place, and stands as it is. */
+    public void built(int px, int py, int pz) {
+        int i = at(px, py, pz);
+        if (i >= 0) askew[i] = Double.POSITIVE_INFINITY;
+    }
+
     /** Blows no load has answered yet go on waiting. */
     private void waits(Frame old) {
         moment();
@@ -1785,7 +1791,7 @@ public final class Frame {
         double[] share = shares();
         int[] from = new int[n];
         way(share, way, from, false, null);
-        System.arraycopy(spanned(way, from), 0, spanned, 0, n);
+        System.arraycopy(spanned(share, way, from), 0, spanned, 0, n);
         glass(share, way, near, from);
     }
 
@@ -1824,9 +1830,9 @@ public final class Frame {
      * half is no more than {@link #FANS} times as wide as what bears it. The deck of a bridge is. The floors of a tower with a footbridge at one of them are not, nor a platform with a plank to the
      * next: they stood by themselves, and whoever cuts the footbridge takes nothing from them.
      */
-    private boolean[] spanned(int[] way, int[] from) {
+    private boolean[] spanned(double[] share, int[] way, int[] from) {
         int[] order = inwards(from), root = roots(from, order), q = new int[n];
-        boolean[] between = between(way, order, from, root), seen = new boolean[n], spanned = new boolean[n];
+        boolean[] between = leading(share, way, root, q), seen = new boolean[n], spanned = new boolean[n];
         for (int s = 0; s < n; s++) if (between[s] && !seen[s] && way[s] >= WAY / 2) {
             seen[s] = true;
             q[0] = s;
@@ -1852,6 +1858,40 @@ public final class Frame {
             if (leads * 2 >= all && holds.size() * FANS >= meets.size()) for (int k = 0; k < t; k++) spanned[q[k]] = true;
         }
         return spanned;
+    }
+
+    /** The same as {@link #between} by every shortest way, not the one of them that {@link #way} happened to find first: the two halves of a deck are alike. */
+    private boolean[] leading(double[] share, int[] way, int[] root, int[] q) {
+        boolean[] leads = new boolean[n];
+        int t = 0;
+        for (int e = 0; e < m; e++) if (on[e] && meets(e, way, root)) for (int i : new int[]{a[e], b[e]}) if (!leads[i]) {
+            leads[i] = true;
+            q[t++] = i;
+        }
+        for (int k = 0; k < t; k++) {
+            int i = q[k];
+            for (int c = first[i]; c < first[i + 1]; c++) {
+                int e = bonds[c], j = a[e] == i ? b[e] : a[e];
+                if (!on[e]) continue;
+                boolean plates = stuff[i].solid() && stuff[j].solid();
+                // from j to i, as {@link #way} goes
+                if ((stuff[j].solid() || y[i] > y[j]) && !(slight(j) && !slight(i)) && !leads[j] && way[j] != Integer.MAX_VALUE
+                        && way[j] + (kind[e] == 2 || !plates ? 0 : sideways(Math.max(share[i], share[j]))) == way[i]) {
+                    leads[j] = true;
+                    q[t++] = j;
+                }
+                if (kind[e] != 0 || !plates || pane(i) || pane(j)) continue;
+                boolean alongX = x[i] != x[j];
+                for (int d = first[j]; d < first[j + 1]; d++) {
+                    int f = bonds[d], h = a[f] == j ? b[f] : a[f];
+                    if (!on[f] || kind[f] != 0 || leads[h] || x[j] != x[h] == alongX || !stuff[h].solid() || pane(h) || way[h] == Integer.MAX_VALUE) continue;
+                    if (way[h] + sideways(1.4142 * Math.max(share[i], Math.max(share[j], share[h]))) != way[i]) continue;
+                    leads[h] = true;
+                    q[t++] = h;
+                }
+            }
+        }
+        return leads;
     }
 
     private static int[] roots(int[] from, int[] order) {

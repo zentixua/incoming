@@ -662,6 +662,7 @@ public final class Collapse {
                     int x = frame.x[i], y = frame.y[i], z = frame.z[i];
                     if (!pending.containsKey(key(x, y, z)) && (now.get(x, y, z) != Changed.NONE || loose(x, y, z) || at(x, y, z).form() == Stuff.Form.VOID)) frame.remove(x, y, z);
                 }
+                for (long k : built.keySet()) frame.built(keyX(k), keyY(k), keyZ(k));
             }
             // rubble that the frame counts as a part now is no loose rubble any more
             for (int i = rubble.size() - 1; i >= 0; i--) {

@@ -740,4 +740,19 @@ class FallTest {
         towers.box(23, 19, 10, 28, 19, 12, Stuffs.CONCRETE);
         assertTrue(go("two towers, the footbridge between them", towers, box(towers, 25, 19, 10, 25, 19, 12)).fell.size() < 25);
     }
+
+    /** On piers narrower than the deck both halves of a cut span go: which of two equally short ways is found first must not tell them apart. */
+    @Test
+    void bothHalvesOfASpanAreAlike() {
+        for (int[] is : new int[][]{{3, 1}, {7, 1}, {7, 3}, {9, 3}, {9, 5}}) {
+            int wide = is[0], pier = is[1], span = 24, mid = span + span / 2, half = (span / 2 - 1) * wide, left = 0, right = 0;
+            Town t = new Town().box(0, 14, 0, 3 * span, 14, wide - 1, Stuffs.CONCRETE);
+            for (int x = 0; x <= 3 * span; x += span) t.box(x, 0, (wide - pier) / 2, x, 13, (wide + pier) / 2 - 1, Stuffs.CONCRETE);
+            for (int[] b : go("deck " + wide + " on piers of " + pier, t, box(t, mid, 14, 0, mid, 14, wide - 1)).fell) {
+                if (b[0] < mid) left++;
+                else right++;
+            }
+            assertTrue(left >= half * .9 && right >= half * .9, "deck " + wide + " on piers of " + pier + ": " + left + " and " + right + " of " + half);
+        }
+    }
 }
