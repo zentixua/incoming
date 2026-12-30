@@ -102,7 +102,7 @@ layer call the same three stages; only the player's own view captures.
 - The place aimed at on far land is the pixel under the crosshair (`SightPass`, read back without waiting): the map's heights (`FarTerrain`) are known round the player only,
   and a ray over them passed through a wood 1 km off and struck 800 m behind it. Without a mod that draws far land they are still what the sight has. `TerrainTiles.sight` has the
   ground where the sight rests read at once, as many tiles as the source reads side by side.
-- The ground is read 1 ms a frame, nearest first, and kept while the sight is up; the zone is drawn only on ground that is read, or it lies on the crowns and jumps off them
+- The ground is read 1 ms a frame, nearest first, and kept while the sight is up; the zone is drawn only on ground that is read (under the circle and, to come up, before it), or it lies on the crowns and jumps off them
   a moment later. A far tile still on order is not read (`TerrainTiles.sightRead`), however often it was asked for; a source silent for three seconds (`SightRest`) is waited for no longer and, with `map_prefetch` off, nothing is: the zone then lies on what is known. The edge has one width on the screen: distance to the circle over its change to the neighbour
   on the same surface, never `dFdx`. Where something firm hides the land the tint ends without an edge: the line is only where the zone ends.
 - After a change: `tools/spread_zone_gl.py` (crowns and wires leave the circle to the pixel), `SpreadGroundTest`; the sight led over a wood, film or price, and on Voxy's far land (`far`):

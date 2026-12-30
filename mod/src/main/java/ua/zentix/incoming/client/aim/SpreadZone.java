@@ -146,10 +146,15 @@ public final class SpreadZone {
         long read = System.nanoTime(), now = clock.getAsLong();
         SPENT[0] += read - start;
         // once up it stays while the ground under the circle itself is known: what is read ahead round it may lag
-        boolean known = GROUND.known(zone.centre().x, zone.centre().z, zone.radius());
-        if (!known) whole = 0;
+        if (!GROUND.known(zone.centre().x, zone.centre().z, zone.radius())) {
+            whole = 0;
+            return;
+        }
         if (whole == 0) {
-            if (!known || !GROUND.complete()) return;
+            // crowns before the circle are seen through to it: their ground too, but not what lies behind or beside it
+            Vec3 at = zone.centre(), eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double way = Math.max(1, Math.hypot(eye.x - at.x, eye.z - at.z)), by = Math.min(way, TerrainTiles.SIGHT_ROUND) / way;
+            if (!GROUND.complete() || !GROUND.known(at.x + (eye.x - at.x) * by, at.z + (eye.z - at.z) * by, zone.radius())) return;
             whole = now;
         }
         // the whole map at once is a few milliseconds at the widest: not each frame while it fills
@@ -173,14 +178,14 @@ public final class SpreadZone {
         SPENT[2]++;
     }
 
-    private static SpreadGround.Answer tops(ClientLevel level, int cx, int cz, short[] out) {
+    private static boolean tops(ClientLevel level, int cx, int cz, short[] out) {
         LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
         for (int i = 0; i < 256; i++) {
             int x = cx * 16 + (i & 15), z = cz * 16 + (i >> 4);
             double top = chunk == null ? TerrainTiles.sightGround(x, z) : DustTop.top(chunk, x, z) + 1;
             out[i] = (short) (Double.isNaN(top) ? SpreadGround.UNKNOWN : Math.round(top));
         }
-        return chunk != null || TerrainTiles.sightRead(cx, cz) ? SpreadGround.Answer.READ : TerrainTiles.sightWants(cx, cz) ? SpreadGround.Answer.WAITED : SpreadGround.Answer.BEYOND;
+        return chunk != null || TerrainTiles.sightRead(cx, cz);
     }
 
     private static int upload(int texture, int side, FloatBuffer from) {

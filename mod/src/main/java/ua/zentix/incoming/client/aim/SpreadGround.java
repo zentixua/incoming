@@ -24,28 +24,26 @@ final class SpreadGround {
     /** A block higher than its neighbours is the land's own step, not a thing on it. */
     private static final int STEP = 1;
     /** A chunk is read again after this many ticks. */
-    private static final int FRESH = 20;
+    private static final int FRESH = 20, SOON = 1;
     /** Chunks kept: more than the widest map holds. */
     private static final int KEPT = 3 * (2 * MOST + 1) * (2 * MOST + 1) / 2;
 
     /**
-     * The tops of one chunk's columns into {@code out}, x fastest: first air over what is firm, or {@link #UNKNOWN}. Only with
-     * {@link Answer#READ} does that say something of the land.
+     * The tops of one chunk's columns into {@code out}, x fastest: first air over what is firm, or {@link #UNKNOWN}. False: the
+     * land has not been read (far land is, off the thread), so {@link #UNKNOWN} says nothing of it yet and the chunk is asked for again soon.
      */
     @FunctionalInterface
     interface Source {
-        Answer read(int chunkX, int chunkZ, short[] out);
+        boolean read(int chunkX, int chunkZ, short[] out);
     }
-
-    /** Far land is read off the thread. {@code WAITED}: the answer is on its way, asked for again at the next tick; {@code BEYOND}: so far round the zone nobody has asked for it. */
-    enum Answer { READ, WAITED, BEYOND }
 
     private static final class Tile {
         final short[] top = new short[256], firm = new short[256];
         long read;
         /** {@link #firm} is of an older {@link #top}, its own or a neighbour's. */
         boolean stale;
-        Answer answer = Answer.WAITED;
+        /** The source has answered. */
+        boolean settled;
     }
 
     private final Long2ObjectOpenHashMap<Tile> tiles = new Long2ObjectOpenHashMap<>();
@@ -94,35 +92,30 @@ final class SpreadGround {
                 }
         complete = true;
         // what is old, for a quarter of the time: on from where the last call stopped, or the far ones would never have their turn
-        // or for all of it while some of the land is still on its way
-        long most = complete() ? nanos / 4 : nanos;
         int wide = 2 * reach + 1;
         for (int n = 0; n < wide * wide; n++) {
             again = (again + 1) % (wide * wide);
             int tx = cx - reach + again % wide, tz = cz - reach + again / wide;
             Tile t = tiles.get(ChunkPos.asLong(tx, tz));
-            if (Math.abs(now - t.read) <= (t.answer == Answer.READ ? FRESH : t.answer == Answer.BEYOND ? FRESH / 5 : 0)) continue;
+            if (Math.abs(now - t.read) <= (t.settled ? FRESH : SOON)) continue;
             tile(t, tx, tz, now, source);
-            if (System.nanoTime() - start >= most) break;
+            if (System.nanoTime() - start >= nanos / 4) break;
         }
         return changed;
     }
 
-    /** Every chunk of the map has been read, or nobody will read it. */
+    /** Every chunk of the map has been asked for. */
     boolean complete() {
-        return complete && settled(cx - reach, cz - reach, cx + reach, cz + reach, true);
+        return complete;
     }
 
     /** Every chunk under the circle has been read. */
     boolean known(double x, double z, double radius) {
-        return settled((int) Math.floor((x - radius) / 16), (int) Math.floor((z - radius) / 16), (int) Math.floor((x + radius) / 16), (int) Math.floor((z + radius) / 16), false);
-    }
-
-    private boolean settled(int x0, int z0, int x1, int z1, boolean beyond) {
-        for (int z = z0; z <= z1; z++)
-            for (int x = x0; x <= x1; x++) {
-                Tile t = tiles.get(ChunkPos.asLong(x, z));
-                if (t == null || t.answer == Answer.WAITED || t.answer == Answer.BEYOND && !beyond) return false;
+        int x0 = (int) Math.floor((x - radius) / 16), z0 = (int) Math.floor((z - radius) / 16), x1 = (int) Math.floor((x + radius) / 16), z1 = (int) Math.floor((z + radius) / 16);
+        for (int tz = z0; tz <= z1; tz++)
+            for (int tx = x0; tx <= x1; tx++) {
+                Tile t = tiles.get(ChunkPos.asLong(tx, tz));
+                if (t == null || !t.settled) return false;
             }
         return true;
     }
@@ -130,7 +123,7 @@ final class SpreadGround {
     private void tile(Tile t, int x, int z, long now, Source source) {
         boolean first = t.read == 0 && !t.stale;
         t.read = now;
-        t.answer = source.read(x, z, fresh);
+        t.settled = source.read(x, z, fresh);
         if (!first && Arrays.equals(fresh, t.top)) return;
         System.arraycopy(fresh, 0, t.top, 0, 256);
         changed = true;

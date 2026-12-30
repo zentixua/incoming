@@ -816,7 +816,7 @@ public final class TerrainTiles {
     /** Reads the far source had answered at the last tick. */
     private static int answers;
     /** Round the zone's edge, blocks: crowns before it are looked through to their ground. */
-    private static final int SIGHT_ROUND = 32;
+    public static final int SIGHT_ROUND = 32;
     /** Tiles to each side of the sight's own at most. */
     static final int SIGHT_RADIUS = 3;
 
@@ -853,14 +853,6 @@ public final class TerrainTiles {
      */
     public static boolean sightRead(int chunkX, int chunkZ) {
         return far == null || far.broken || !prefetching || rest.silent() || read(far, chunkX >> 2, chunkZ >> 2);
-    }
-
-    /** Whether the chunk is among those read for the sight where it is now. */
-    public static boolean sightWants(int chunkX, int chunkZ) {
-        Looked at = looking;
-        if (at == null) return false;
-        int r = sightRadius(at.radius);
-        return Math.abs((chunkX >> 2) - tile(at.x)) <= r && Math.abs((chunkZ >> 2) - tile(at.z)) <= r;
     }
 
     /** The tile of single blocks has been built, with land or without. */
