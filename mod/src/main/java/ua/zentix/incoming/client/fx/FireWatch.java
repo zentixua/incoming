@@ -127,7 +127,7 @@ public final class FireWatch {
         int minY = level.getMinBuildHeight();
         for (Long2LongMap.Entry e : SEEN.long2LongEntrySet()) {
             long key = e.getLongKey(), val = e.getLongValue();
-int count = (int) (val >>> 32);
+            int count = (int) (val >>> 32);
             v.fire(ChunkPos.getX(key) * 16 + 8, minY + (double) (val & 0xFFFFFFFFL) / count, ChunkPos.getZ(key) * 16 + 8, count);
         }
     }
