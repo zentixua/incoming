@@ -358,6 +358,11 @@ public final class Fire {
         return work != Work.NONE;
     }
 
+    /** What was read of the place may be so no more: blocks went out of memory, or nothing asks for them now. */
+    public void unread() {
+        known.forget();
+    }
+
     /** Whether a step would change anything; smoke of a fire that is gone still has to go. */
     public boolean idle() {
         return active.isEmpty() && rooms.gas.isEmpty() && glow.isEmpty();

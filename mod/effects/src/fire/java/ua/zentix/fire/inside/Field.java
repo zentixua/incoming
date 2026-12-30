@@ -580,6 +580,7 @@ public final class Field implements Place, Fire.Told {
     private void unloaded(LevelChunk c) {
         fresh();
         if (!c.hasData(Burnt.TYPE)) return;
+        fire.unread();
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
             if (fire.at(x.x, x.y, x.z) == x) fire.take(x.x, x.y, x.z);
@@ -625,6 +626,7 @@ public final class Field implements Place, Fire.Told {
             writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
+            fire.unread();
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);

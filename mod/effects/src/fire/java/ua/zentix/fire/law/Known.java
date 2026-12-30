@@ -22,7 +22,9 @@ final class Known implements Place {
         this.place = place;
     }
 
+    /** All is to be read anew. Room is kept for as much as was read last. */
     void forget() {
+        spare.clear();
         for (byte[] cube : cubes.values()) {
             Arrays.fill(cube, UNREAD);
             spare.add(cube);
