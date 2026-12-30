@@ -106,20 +106,19 @@ public final class FlashbackReplay {
         }
     }
 
-    private static boolean packetsLooked;
+    private static volatile boolean packetsLooked;
     @Nullable
-    private static Field recording;
+    private static volatile Field recording;
     @Nullable
     private static Method packet;
 
     /**
      * Vanilla packets into the recording going on, as if the server had just sent them; without one they are not made. A replay's server keeps a world of its own and knows only the game's packets: what
-     * a packet of ours writes into the client's chunks would be missing in it after every jump. Client thread.
+     * a packet of ours writes into the client's chunks would be missing in it after every jump. Any thread: what the network's gives stands among the packets read there.
      */
     public static void also(java.util.function.Supplier<Collection<net.minecraft.network.protocol.Packet<?>>> packets) {
-        if (!packetsLooked) {
-            packetsLooked = true;
-            if (ModList.get().isLoaded("flashback")) try {
+        if (!packetsLooked) synchronized (FlashbackReplay.class) {
+            if (!packetsLooked && ModList.get().isLoaded("flashback")) try {
                 ClassLoader loader = FlashbackReplay.class.getClassLoader();
                 packet = Class.forName("com.moulberry.flashback.record.Recorder", false, loader)
                         .getMethod("writePacketAsync", net.minecraft.network.protocol.Packet.class, net.minecraft.network.ConnectionProtocol.class);
@@ -127,10 +126,12 @@ public final class FlashbackReplay {
             } catch (ReflectiveOperationException | LinkageError e) {
                 Incoming.LOG.warn("Flashback: land burnt by a flash is not burnt in a recording ({})", e.toString());
             }
+            packetsLooked = true;
         }
-        if (recording == null) return;
+        Field from = recording;
+        if (from == null) return;
         try {
-            Object to = recording.get(null);
+            Object to = from.get(null);
             if (to == null) return;
             for (var p : packets.get()) packet.invoke(to, p, net.minecraft.network.ConnectionProtocol.PLAY);
         } catch (ReflectiveOperationException | RuntimeException e) {

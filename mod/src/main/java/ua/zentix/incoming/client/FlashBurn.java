@@ -47,7 +47,11 @@ final class FlashBurn {
     /** For the log: chunks, blocks put straight into their sections, blocks set the game's way, sections marked, and sections that waited for the blow. */
     static int chunks, straight, slowly, lit, marked, waited;
 
+    /** On the network's thread. */
     static Runnable receive(S2C.FlashBurnt p) {
+        // a recording takes the game's packets as they are read: written later, the burnt land came after the ruins of the same chunk
+        ClientLevel into = Minecraft.getInstance().level;
+        if (into != null && !Replay.active()) FlashbackReplay.also(() -> recorded(into, p));
         var marks = FlashMarksClient.receive(new S2C.NukeFlashMarks(p.chunk(), p.marks()));
         return () -> apply(p, marks);
     }
@@ -69,7 +73,8 @@ final class FlashBurn {
             COLOURED.add(p.chunk());
             for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
         }
-        FlashbackReplay.also(() -> recorded(level, chunk, p));
+        // its colours are known here only; the ruins, once here, brought theirs
+        if (p.levels().length > 0 && !RuinsAhead.delivered(x, z)) FlashbackReplay.also(() -> List.of(ClientboundChunksBiomesPacket.forChunks(List.of(chunk))));
         RuinsAhead.burnt(chunk, masks);
         VoxyIngest.changed(chunk, masks);
         for (int i = 0; i < masks.length; i++) if ((masks[i] & SectionMarks.ALL) != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
@@ -79,10 +84,10 @@ final class FlashBurn {
     }
 
     /** The same as the game would have sent it, for a recording: what the server says, not what the client has made of it. */
-    private static List<Packet<?>> recorded(ClientLevel level, LevelChunk chunk, S2C.FlashBurnt p) {
+    private static List<Packet<?>> recorded(ClientLevel level, S2C.FlashBurnt p) {
         List<Packet<?>> out = new ArrayList<>();
         var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
-        LevelChunkSection[] told = new LevelChunkSection[chunk.getSectionsCount()];
+        LevelChunkSection[] told = new LevelChunkSection[level.getSectionsCount()];
         ShortOpenHashSet[] cells = new ShortOpenHashSet[told.length];
         for (int c : p.cells()) {
             int i = RuinPlan.sectionOf(c), state = RuinPlan.state(c);
@@ -95,8 +100,7 @@ final class FlashBurn {
             told[i].setBlockState(x, y, z, p.states().get(state), false);
             cells[i].add((short) (x << 8 | z << 4 | y));
         }
-        for (int i = 0; i < told.length; i++) if (told[i] != null) out.add(new ClientboundSectionBlocksUpdatePacket(SectionPos.of(chunk.getPos(), chunk.getSectionYFromSectionIndex(i)), cells[i], told[i]));
-        if (p.levels().length > 0) out.add(ClientboundChunksBiomesPacket.forChunks(List.of(chunk)));
+        for (int i = 0; i < told.length; i++) if (told[i] != null) out.add(new ClientboundSectionBlocksUpdatePacket(SectionPos.of(new ChunkPos(p.chunk()), level.getSectionYFromSectionIndex(i)), cells[i], told[i]));
         return out;
     }
 
