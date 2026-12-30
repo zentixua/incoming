@@ -43,7 +43,7 @@ public class DroneAutopilot implements Pilot {
     private boolean overObstacle;
     private final Autopilot.Reapproach reapproach = new Autopilot.Reapproach();
 
-    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    @Override
     public boolean extending() {
         return reapproach.extending();
     }

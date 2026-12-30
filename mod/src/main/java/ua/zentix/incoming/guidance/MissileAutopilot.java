@@ -37,7 +37,7 @@ public class MissileAutopilot implements Pilot {
         return arrival;
     }
 
-    /** Flying past the target to come back to it ({@link Autopilot.Reapproach}), held from the last tick. */
+    @Override
     public boolean extending() {
         return reapproach.extending();
     }
