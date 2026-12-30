@@ -64,6 +64,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
   up to which its matter was given: nothing is lost or given twice. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
+- A step is cut into parts by the fastest gas against its cells. In a great burst's air the few smallest cells, round an eye or in a room, do not set that for all: no more parts than levels with steps of their own would cost (`MatterEngine.shared`), but for some seconds after a source threw hard in small cells. Check: `run.sh mushroom … quarter= hearths= tally=`.
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
 - Smoke is as old as the clock says at any frame rate (`PairsTest`): a late step is as long as the time it owes (`Matter.longer`), and where a step takes longer than ordinary ones bring, by the card or the thread, it is as long as it takes, in cells as wide as the wind needs for that (`slips`, `covers`; unseen as soon as it is late). No time is ever let go: seconds behind a hidden window were lost so, and on a weak card the smoke stood for minutes. Time is never made up in sight: where a client only ticks the matter goes on in its ticks (`Matter.Hidden`; who draws says `drawn`). A leap of the
@@ -120,6 +121,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   A great burst's first matter goes by time, not frames (`Matter.blind`, `volumes`; logged).
   Surfaces are kept between frames, the wider the cells the longer (`GameBlocks.columns`), distant ones until their chunk changes. Code first run as a strike lands is 20 to 100 times slower:
   it belongs into `MatterWarm`, a small unseen engine.
+- `Card.able` is the one answer whether programs that compute may be given to this driver (OpenGL 4.3, and not nouveau): smoke, `Flames` and `Sweep` ask it before they compile any.
 - A driver finishes a program at its first run and holds the frame for it. Every dispatch goes through `MatterGl.run`; in the rehearsal it lets `Firsts.FEW` new programs a frame, without a world (`MatterWarm.NOWHERE`: from the menu on, and on in the world until all have run), and the first
   event waits for the rest (`MatterWarm.waits`: then 25 ms of each frame are its own), so a new program needs a run in the rehearsal: the log line `rehearsal over` names what never ran, and the longest frame. The programs that lay
   the cloud on the frame run there too (`MatterLay`), and a view's pictures are made ahead (`MatterDraw.stock`). A `long frame` line of `CALLS` ends with its causes: `first:` what was made or run for the first

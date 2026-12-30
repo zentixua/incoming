@@ -12,7 +12,7 @@ import ua.zentix.incoming.client.render.QuadMesh;
  * (which cannot be there without Sodium) widens it to its entity format by itself, the glowing outline takes it too. Under a shader pack only.
  */
 public final class BulkQuads {
-    /** Faces at once: 9 KB of the thread's 64 KB stack, of which a consumer of two buffers (the glowing outline) takes three times as much. */
+    /** Faces at once: 9 KB of the thread's 64 KB stack, of which a consumer of two buffers (the glowing outline) takes four times as much. */
     private static final int AT_ONCE = 64;
 
     private BulkQuads() {}
@@ -27,7 +27,8 @@ public final class BulkQuads {
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 long at = stack.nmalloc(4, count * QuadMesh.QUAD_BYTES);
                 mesh.write(at, first, count, pose, color, light, overlay);
-                writer.push(stack, at, 4 * count, DefaultVertexFormat.NEW_ENTITY);
+                // not the writer's own method: Sodium 0.8.14 gave it another name
+                VertexBufferWriter.copyInto(writer, stack, at, 4 * count, DefaultVertexFormat.NEW_ENTITY);
             }
         }
         return true;

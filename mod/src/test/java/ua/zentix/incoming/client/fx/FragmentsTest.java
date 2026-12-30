@@ -1,11 +1,23 @@
 package ua.zentix.incoming.client.fx;
 
+import net.minecraft.world.level.LevelReader;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FragmentsTest {
+    /** The answer kept for the last block outlives a change of dimension, which resets nothing: held by it, the world left behind stayed in memory with all its chunks (26 MB). */
+    @Tag("regression")
+    @Test
+    void theLastLookHoldsNoWorld() throws ClassNotFoundException {
+        for (var f : Class.forName(Fragments.class.getName() + "$Look", false, Fragments.class.getClassLoader()).getDeclaredFields()) {
+            assertFalse(LevelReader.class.isAssignableFrom(f.getType()), f.getName() + " holds a world");
+        }
+    }
+
     /**
      * Falling speed from mass and area: leaf - 1–2,5 m/s (falling leaves), window 25 kg/m² and board in 2,5 cm - 10–25 m/s,
      *  stone fragment in 30 cm - more than 50 m/s; The larger the fragment, the faster.

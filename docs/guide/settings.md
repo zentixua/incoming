@@ -56,7 +56,7 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Muffle distant and hidden strikes | on | distant strikes lose high tones, hidden ones sound muffled, and inside the dust pall all distant sounds are muffled |
 | Hints already shown | empty | first-use hints this game has already shown or whose action you have already used, such as the map hint the first time you hold a designator; clear the list to see them again |
 
-The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest for the rest of the session. At one second or more they turn off until you restart the game.
+The smoke and dust of strikes, the mushroom cloud and the nuclear dust wave need a graphics card with OpenGL 4.3; without it, and on an old NVIDIA card run by the open Linux driver nouveau, strikes have fire, light, debris and sound but no smoke or dust, and only thin trails are drawn. The game prepares them during the first seconds after you join a world. If the graphics card spends at least 250 ms but less than one second drawing them in one frame, their detail drops to its lowest for the rest of the session. At one second or more they turn off until you restart the game.
 
 The mod's sounds follow the Ambient/Environment volume slider.
 

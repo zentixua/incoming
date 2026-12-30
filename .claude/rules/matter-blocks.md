@@ -35,7 +35,7 @@ every frame.
 - Half-block cells take their block's faces and air; the face in the block's middle is its lines passing from side to side.
 - A cell has one number for all its air, so one that holds a room and the street puts the room's smoke into the street through any wall, and one wider than the room loses it. Hence `Rooms`: what is born under a roof
   (`MatterBlocks.covered`) keeps cells that hold its walls, 1 to 4 m, for as long as it holds matter: an upper bound in the one choice of cells (`MatterEngine.held` in `levelFor`), and a brick there is never "even". It costs
-  some 20 to 30 bricks a small room (few fine ones, their parents and neighbours); all rooms have at most a fifth of the bricks, 12 of them, the nearest to the eye first, one over 200 m off for a minute. A place refused for a room's sake counts as no
+  some 20 to 30 bricks a small room (few fine ones, their parents and neighbours); all rooms have at most a fifth of the bricks, 12 of them, the nearest to the eye first, one over 200 m off for a minute. Only what is born in the room's own air asks for them, never a wave's patch or a wide source whose middle lies in its box; and in a great burst's dust only while an eye could tell its smoke from the air outside (`MatterEngine.shows`, `Rooms.SEEN`): a house in dust as thick as its own smoke parts nothing. A place refused for a room's sake counts as no
   shortage for the others (`denied`), but the slots it takes do: its smoke waits inside, without its push, until the bricks are there (`MatterEngine.closed`). So it does in a room past that share. A room in a world with a ceiling (its `height` is the floor) leaks as its cells do, and so does smoke that was in a room before it lost its bricks.
 - 0 and 255 are exact (nothing, everything) for faces; any crack is at least 1.
 - The picture has walls too (`within`, `march.csh`): a sample is not mixed with a cell behind a shut face, and a cell apart takes nothing
@@ -75,6 +75,7 @@ every frame.
 - Published bytes are shared and never written.
 - While a great burst is on its way every surface round it is asked, 1 km all of them and farther the points of the wide bricks (`GameBlocks.await`, `Spiral`), and holds until its ground changes.
 - Surfaces of absent chunks (`FarTops`) go with the change that names them; only those borrowed from a chunk held are asked anew, 2 s after a change. All of them went at the first change after a quiet time, the flash.
+  Of much land what nobody has asked for in two minutes goes too (`LATELY`), longer than a missile flies.
 - Nothing is asked of the world twice: surfaces of loaded chunks are kept until a block of their column changes (a chunk sent again: `Land.surface`, ours `SectionMarks.surface`, says which columns; a flash sends a whole town again with the same heights), kinds and solidity of blocks
   until the tags do (`ClientGas`). Asked anew at every step they were most of what the engine took of the render thread over a town.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when

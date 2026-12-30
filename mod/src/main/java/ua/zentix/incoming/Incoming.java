@@ -170,6 +170,7 @@ public final class Incoming {
         NeoForge.EVENT_BUS.addListener(FlashbackReplay::onServerTick);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStarting);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.FlightTickets::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.strike.AreaLoader::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.nuclear.world.FlashRehearsal::onServerStarted);
         NeoForge.EVENT_BUS.addListener(DhChunks::onServerStopped);

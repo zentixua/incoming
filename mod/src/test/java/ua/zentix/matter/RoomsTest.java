@@ -72,18 +72,18 @@ class RoomsTest {
     @Test
     void aRoomIsKeptWhileItHoldsMatter() {
         Rooms rooms = new Rooms(); MatterBlocks b = house(0, 1, false); for (int i = 0; i < 5; i++) rooms.add(b, 3.5, .5, 3.5, 0, false);
-        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, 100, 0, 0, 0, 1024).size());
-        assertEquals(1, rooms.now(b, r -> false, 102, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> false, 112, 0, 0, 0, 1024).size());
+        assertEquals(1, rooms.now(b, r -> true, SEEN, 1, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, SEEN, 100, 0, 0, 0, 1024).size());
+        assertEquals(1, rooms.now(b, r -> false, SEEN, 102, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> false, SEEN, 112, 0, 0, 0, 1024).size());
         MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 20), y, z)); for (int i = 0; i < 20; i++) rooms.add(street, 20 * i + 3.5, .5, 3.5, 0, false);
-        List<Rooms.Room> kept = rooms.now(street, r -> true, 1, 0, 0, 0, 1024); assertEquals(Rooms.MOST, kept.size()); assertTrue(kept.stream().allMatch(r -> r.x0() < 20 * Rooms.MOST));
+        List<Rooms.Room> kept = rooms.now(street, r -> true, SEEN, 1, 0, 0, 0, 1024); assertEquals(Rooms.MOST, kept.size()); assertTrue(kept.stream().allMatch(r -> r.x0() < 20 * Rooms.MOST));
     }
 
     /** The blast that breaks the roof ends the room: its smoke is in the open from then on. */
     @Test
     void aRoomWithoutARoofIsNone() {
         boolean[] gone = {false}; MatterBlocks whole = house(0, 1, false), b = blocks(0, (x, y, z) -> whole.full(x, y, z) && !(gone[0] && y >= 0)); Rooms rooms = new Rooms();
-        rooms.add(b, 3.5, .5, 3.5, 0, false); assertEquals(1, rooms.now(b, r -> true, .1, 0, 0, 0, 1024).size()); gone[0] = true;
-        assertEquals(1, rooms.now(b, r -> true, 1, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 6, 0, 0, 0, 1024).size());
+        rooms.add(b, 3.5, .5, 3.5, 0, false); assertEquals(1, rooms.now(b, r -> true, SEEN, .1, 0, 0, 0, 1024).size()); gone[0] = true;
+        assertEquals(1, rooms.now(b, r -> true, SEEN, 1, 0, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, SEEN, 6, 0, 0, 0, 1024).size());
     }
 
     /** The blast opens the roof right over itself: the rest of the cave holds its smoke still. */
@@ -93,7 +93,7 @@ class RoomsTest {
         for (boolean told : new boolean[]{true, false}) {
             Rooms rooms = new Rooms(); gone[0] = false; rooms.add(b, .5, -11.5, .5, 0, false); gone[0] = true;
             if (told) { double[] at = b.covered(.5, -11.5, .5, b.walls(.5, -11.5, .5)); rooms.add(b, at[0], at[1], at[2], 1, true); }
-            assertEquals(1, rooms.now(b, r -> true, told ? 1 : 6, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, 20, 0, 0, 0, 1024).size());
+            assertEquals(1, rooms.now(b, r -> true, SEEN, told ? 1 : 6, 0, 0, 0, 1024).size()); assertEquals(1, rooms.now(b, r -> true, SEEN, 20, 0, 0, 0, 1024).size());
         }
     }
 
@@ -101,11 +101,59 @@ class RoomsTest {
     @Test
     void roomsLeaveBricksToTheRest() {
         MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false);
-        assertEquals(1, rooms.now(b, r -> true, 500, 100, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, 501, 300, 0, 0, 1024).size());
+        assertEquals(1, rooms.now(b, r -> true, SEEN, 500, 100, 0, 0, 1024).size()); assertEquals(0, rooms.now(b, r -> true, SEEN, 501, 300, 0, 0, 1024).size());
         MatterBlocks street = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 40), y, z)); for (int i = 0; i < 12; i++) rooms.add(street, 40 * i + 3.5, .5, 3.5, 0, false);
-        List<Rooms.Room> few = rooms.now(street, r -> true, 1, 0, 0, 0, SLOTS); assertTrue(few.size() < 12, "not all"); assertTrue(!few.isEmpty() && bricks(few) <= SLOTS * Rooms.SHARE, few.size() + " rooms, bricks " + bricks(few)); assertEquals(12, few.size() + rooms.beyond.size(), "the others are known: their smoke waits");
+        List<Rooms.Room> few = rooms.now(street, r -> true, SEEN, 1, 0, 0, 0, SLOTS); assertTrue(few.size() < 12, "not all"); assertTrue(!few.isEmpty() && bricks(few) <= SLOTS * Rooms.SHARE, few.size() + " rooms, bricks " + bricks(few)); assertEquals(12, few.size() + rooms.beyond.size(), "the others are known: their smoke waits");
     }
 
+    /** A wall that nobody could tell the two sides of asks for no cells, and smoke in it does not wait for any; between the two bounds it stays as it was, or a room would come and go with every reading. */
+    @Test
+    void aWallThatPartsNothingSeenKeepsNoCells() {
+        MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false); double[] contrast = {.5}, at = {1};
+        for (double[] c : new double[][]{{.5, 1}, {.03, 1}, {.01, 0}, {.03, 0}, {.06, 1}}) {
+            contrast[0] = c[0]; assertEquals((int) c[1], rooms.now(b, r -> true, (r, born) -> contrast[0], at[0]++, 0, 0, 0, 1024).size(), "a contrast of " + c[0]); assertTrue(rooms.beyond.isEmpty(), "nothing waits");
+        }
+    }
+
+    /** In a burning town every room is asked in its turn, the far ones too, and once the burst is over all walls count again. */
+    @Test
+    void everyRoomHasItsTurn() {
+        MatterBlocks town = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 20), y, z)); Rooms rooms = new Rooms(); for (int i = 0; i < Rooms.KNOWN; i++) rooms.add(town, 20 * i + 3.5, .5, 3.5, 0, false);
+        java.util.Set<Rooms.Room> asked = new java.util.HashSet<>(); for (int k = 1; k <= 8; k++) rooms.now(town, r -> true, (r, born) -> { asked.add(r); return 0; }, .1 * k, 0, 0, 0, 1024);
+        assertEquals(Rooms.KNOWN, asked.size()); assertEquals(0, rooms.now(town, r -> true, (r, born) -> 0, .9, 0, 0, 0, 1024).size()); assertEquals(Rooms.MOST, rooms.now(town, r -> true, null, 1, 0, 0, 0, 1024).size());
+    }
+
+    /** The rock round a cave is no air: smoke in it counts against the dust its own air would hold. */
+    @Test
+    void aBrickKnowsItsAir() {
+        Brick b = new Brick(0, 3, 0, 0, 0, 0); ByteBuffer of = ByteBuffer.allocate(18 * 18 * 18 * 4); for (int x = 1; x <= 2; x++) of.put(4 * (x + 18 * (1 + 18)) + 3, (byte) 255);
+        b.air(of); assertEquals(2 * 64, b.airy(), 1e-3); b.child[0] = b; assertEquals(0, b.airy(), 1e-3);
+    }
+
+    /** In clean air a wall counts whatever stands behind it, thick or thin; in dust only for smoke over that, seen through what lies before it. */
+    @Test
+    void onlyDustOutsideMakesAWallNothing() {
+        for (double smoke : new double[]{0, 1, 1e6}) assertEquals(1, MatterEngine.told(smoke, 0, 0));
+        assertEquals(0, MatterEngine.told(0, 100, 0)); assertTrue(MatterEngine.told(100, 100, 1) > Rooms.SEEN); assertTrue(MatterEngine.told(1e6, 100, 4) < Rooms.UNSEEN);
+    }
+
+    /** What a room was given counts for it alone, and fades. */
+    @Test
+    void aRoomKnowsWhatWasBornInIt() {
+        MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false); double[] of = {0}; java.util.function.ToDoubleBiFunction<Rooms.Room, Double> reads = (r, born) -> { of[0] = born; return 1; };
+        rooms.given(List.of(new Release(3.5f, 1, 3.5f, Shape.ball(0, 0, 0, 1), new Amounts(2, 3, 0, 0, 0, 5, 7, 1, 1, 1, 1), 0, 0, Dust.EARTH, true), puff(-20, 0)), .05); rooms.now(b, r -> true, reads, .1, 0, 0, 0, 1024); assertEquals(5, of[0], 1e-9);
+        rooms.given(List.of(), 10); rooms.now(b, r -> true, reads, 1, 0, 0, 0, 1024); assertEquals(5 / Math.E, of[0], 1e-9);
+    }
+
+    /** The few smallest cells do not cut the step of all the air; where many bricks need the parts, they get them. */
+    @Test
+    void aHandfulOfSmallCellsDoesNotSetTheStep() {
+        int[] few = new int[MatterGrid.LEVELS], many = new int[MatterGrid.LEVELS]; double[] fast = new double[MatterGrid.LEVELS]; for (int l = 0; l < fast.length; l++) fast[l] = 200 / MatterGrid.ACROSS[l];
+        few[1] = 28; few[2] = 38; few[4] = 340; many[1] = 340; many[4] = 66;
+        assertEquals(1, MatterEngine.shared(fast, few, .1)); assertEquals(3, MatterEngine.shared(fast, many, .1)); assertEquals(0, MatterEngine.shared(fast, new int[MatterGrid.LEVELS], .1));
+    }
+
+    private static final java.util.function.ToDoubleBiFunction<Rooms.Room, Double> SEEN = (r, born) -> 1;
     private static final int SLOTS = 160;
     private static int bricks(List<Rooms.Room> of) { var all = Rooms.sets(); return of.stream().mapToInt(r -> r.bricks(all)).sum(); }
 
