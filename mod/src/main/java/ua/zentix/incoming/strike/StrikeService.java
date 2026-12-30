@@ -60,132 +60,101 @@ public final class StrikeService {
 
     private StrikeService() {}
 
-    /**
-     * Launch result.
-     *
-     * @param eta ticks until impact (shooter message)
-     */
-    public record Result(boolean ok, int eta) {
-        static final Result FAILED = new Result(false, 0);
-    }
-
-    /**
-     * @param approachYaw approach heading (usually player view): projectile arrives “from behind” shooter
-     * @param siren first projectile of order (single or first salvo shot): enable target siren on approach (one
-     * per salvo), search launcher site anew
-     * @param nuke nuclear yield/burst; cruise missile/bomb only with {@code onCarrier} (ICBM always nuclear)
-     * @param via operator points: Shahed, missile, Lancet use these instead of detour ({@code approachYaw} unused
-     * then); other weapons have no route
-     * @param from launch origin ({@link LaunchOrigin}). Ordered horizontal site (launch resolves height): Shahed,
-     * missile, MLRS, Lancet start on launcher there, or from that site outside the loaded world if no suitable
-     * placement exists; B-2 approaches from its side at {@code approachYaw}, ICBM from its own pad. Fixed
-     * launcher accepts only rack-launched weapons, from itself only. Null means near shooter or from afar
-     */
-    public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from) {
-        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, 0);
-    }
-
-    /** {@link #launch} as order round {@code round}: the projectile (or scheduled ICBM strike) carries it, Released posted. */
-    public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                @Nullable RoundRef round) {
-        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, 0, round, null);
-    }
-
-    /**
-     * Salvo projectile ({@link SalvoData}) as {@link #launch}, in its own lane: route shifted sideways {@code
-     * lane} blocks ({@link WeaponSpec.Lanes}, {@link Route#inLane}); 0 follows path itself.
-     */
-    public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from, double lane) {
-        return launch(level, weapon, target, point, approachYaw, owner, siren, nuke, via, from, lane, null, null);
-    }
-
     /** The place an order is at, before a round's scatter and miss; {@code aloft}: {@link StrikeProjectile#hangs} for it, null: not known yet. */
     public record Ordered(Vec3 at, @Nullable Boolean aloft) {}
 
-    /** Salvo projectile in its lane as order round {@code round} (null: outside the order lifecycle); {@code ordered}: null for {@code point} itself. */
-    public static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                @Nullable UUID owner, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from, double lane,
-                                @Nullable RoundRef round, @Nullable Ordered ordered) {
-        ServerPlayer shooter = owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
-        return launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, lane, round, ordered);
-    }
-
     /**
-     * Launch for already known player (designator, player command), like {@link #launch} without player-list
-     * search (GameTest shooter is NeoForge {@code FakePlayer}, absent from list).
+     * One round to launch.
+     *
+     * @param point where {@code target} is now
+     * @param yaw approach heading (usually player view): projectile arrives “from behind” shooter
+     * @param first first projectile of order (single or first salvo shot): enable target siren on approach (one
+     * per salvo), search launcher site anew
+     * @param nuke nuclear yield/burst; cruise missile/bomb only with {@code onCarrier} (ICBM always nuclear)
+     * @param via operator points: Shahed, missile, Lancet use these instead of detour ({@code yaw} unused
+     * then); other weapons have no route
+     * @param from launch origin ({@link LaunchOrigin}). Ordered horizontal site (launch resolves height): Shahed,
+     * missile, MLRS, Lancet start on launcher there, or from that site outside the loaded world if no suitable
+     * placement exists; B-2 approaches from its side at {@code yaw}, ICBM from its own pad. Fixed
+     * launcher accepts only rack-launched weapons, from itself only. Null means near shooter or from afar
+     * @param lane salvo projectile's own lane: route shifted sideways by so many blocks ({@link WeaponSpec.Lanes}, {@link Route#inLane}); 0 follows
+     * the path itself
+     * @param round order round the projectile (or scheduled ICBM strike) carries, Released posted; null: outside the order lifecycle
+     * @param ordered null for {@code point} itself
      */
-    public static Result launchBy(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                  ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from) {
-        return launchBy(level, weapon, target, point, approachYaw, shooter, siren, nuke, via, from, null);
+    public record Shot(WeaponType weapon, Target target, Vec3 point, float yaw, @Nullable UUID owner, boolean first, Loadout.Nuke nuke, Waypoints via,
+                       @Nullable LaunchOrigin from, double lane, @Nullable RoundRef round, @Nullable Ordered ordered) {
+        /** A round on its own: in no lane, at the place it is aimed at. */
+        public Shot(WeaponType weapon, Target target, Vec3 point, float yaw, @Nullable UUID owner, boolean first, Loadout.Nuke nuke, Waypoints via,
+                    @Nullable LaunchOrigin from, @Nullable RoundRef round) {
+            this(weapon, target, point, yaw, owner, first, nuke, via, from, 0, round, null);
+        }
+
+        private WeaponSpec spec() {
+            return weapon.spec();
+        }
+
+        /** Guidance error: aims {@code miss} beside; the order stays where it was. */
+        private Shot missing(Vec3 miss) {
+            return miss.equals(Vec3.ZERO) ? this : new Shot(weapon, target.offset(miss), point.add(miss), yaw, owner, first, nuke, via, from, lane, round, place());
+        }
+
+        private Ordered place() {
+            return ordered != null ? ordered : new Ordered(point, null);
+        }
     }
 
-    /** {@link #launchBy} as order round {@code round}. */
-    public static Result launchBy(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw,
-                                  ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                  @Nullable RoundRef round) {
-        return launch(level, weapon, target, point, approachYaw, shooter.getUUID(), shooter, siren, nuke, via, from, 0, round, null);
+    /** Launches {@code shot} beside its owner, if they are online and in {@code level}. */
+    public static boolean launch(ServerLevel level, Shot shot) {
+        return launch(level, shot, shot.owner() == null ? null : level.getServer().getPlayerList().getPlayer(shot.owner()));
     }
 
-    private static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw, @Nullable UUID owner,
-                                 @Nullable ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                 double lane, @Nullable RoundRef round, @Nullable Ordered ordered) {
+    /** Same for already known {@code shooter} (GameTest shooter is NeoForge {@code FakePlayer}, absent from the player list). */
+    public static boolean launch(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter) {
         if (shooter != null && shooter.level() != level) shooter = null;
-        WeaponSpec spec = weapon.spec();
         FixedLauncherBlockEntity fixed = null;
-        Munitions.Bill shot = null;
-        if (from instanceof LaunchOrigin.Fixed f) {
+        Munitions.Bill bill = null;
+        if (shot.from() instanceof LaunchOrigin.Fixed f) {
             // Fixed-launcher rack: launcher present, turntable carries this weapon's rack, pays projectile from inventory.
             fixed = f.launcher(level);
-            if (fixed == null || !fixed.located() || spec.rack() == null || !fixed.hasRack() || fixed.weapon() != weapon) return Result.FAILED;
-            shot = new Munitions.Bill(weapon, 1, 0);
-            MutableComponent missing = Munitions.pay(fixed.store(), shot);
+            if (fixed == null || !fixed.located() || shot.spec().rack() == null || !fixed.hasRack() || fixed.weapon() != shot.weapon()) return false;
+            bill = new Munitions.Bill(shot.weapon(), 1, 0);
+            MutableComponent missing = Munitions.pay(fixed.store(), bill);
             if (missing != null) {
                 fixed.report(missing);
-                return Result.FAILED;
+                return false;
             }
         }
         boolean ok = false;
         try {
-            Result r = launch(level, weapon, target, point, approachYaw, owner, shooter, siren, nuke, via, from, fixed, lane, round, ordered != null ? ordered : new Ordered(point, null));
-            ok = r.ok();
-            return r;
+            ok = launch(level, shot, shooter, fixed);
+            return ok;
         } finally {
             // Failed launch, including exception: refund projectile to inventory.
-            if (!ok && fixed != null) Munitions.refund(fixed.store(), shot);
+            if (!ok && fixed != null) Munitions.refund(fixed.store(), bill);
         }
     }
 
-    private static Result launch(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float approachYaw, @Nullable UUID owner,
-                                 @Nullable ServerPlayer shooter, boolean siren, Loadout.Nuke nuke, Waypoints via, @Nullable LaunchOrigin from,
-                                 @Nullable FixedLauncherBlockEntity fixed, double lane, @Nullable RoundRef round, Ordered ordered) {
-        if (siren) StrikeWorld.get(level).newOrder(owner, weapon);
+    private static boolean launch(ServerLevel level, Shot aimed, @Nullable ServerPlayer shooter, @Nullable FixedLauncherBlockEntity fixed) {
+        WeaponType weapon = aimed.weapon();
+        if (aimed.first()) StrikeWorld.get(level).newOrder(aimed.owner(), weapon);
         WeaponSpec spec = weapon.spec();
         // This launch's miss (spec): aim at shifted target, relative offset for entity.
-        Vec3 miss = spec.route().miss(level.random);
-        if (!miss.equals(Vec3.ZERO)) {
-            target = target.offset(miss);
-            point = point.add(miss);
-        }
-        if (spec.launch() == WeaponSpec.Launch.ICBM) {
-            return launchIcbm(level, target, point, nuke, shooter, owner, from, IncomingConfig.SERVER.nukeFlightTime.get(), round);
-        }
-        Loadout.Nuke warhead = nuke.onCarrier() && Loadout.carriesNuke(weapon) ? nuke : null;
-        Stand stand = fixed != null ? Stand.fixed(fixed) : new Stand(post(level, shooter, owner, from, point), null, from == null ? null : from.at(level));
+        Shot shot = aimed.missing(spec.route().miss(level.random));
+        if (spec.launch() == WeaponSpec.Launch.ICBM) return launchIcbm(level, shot, shooter, IncomingConfig.SERVER.nukeFlightTime.get());
+        LaunchOrigin from = shot.from();
+        Stand stand = fixed != null ? Stand.fixed(fixed) : new Stand(post(level, shooter, shot), null, from == null ? null : from.at(level));
         StrikeProjectile p = switch (spec.launch()) {
-            case GUIDED -> launchGuided(level, weapon, target, point, approachYaw, owner, shooter, stand, via, lane);
-            case ROCKET -> launchRocket(level, target, point, approachYaw, owner, shooter, stand);
-            case LOITER -> launchLoiter(level, target, point, approachYaw, owner, shooter, stand, via, lane);
-            case BOMBER -> launchBomber(level, target, point, approachYaw, owner, via);
+            case GUIDED -> launchGuided(level, shot, shooter, stand);
+            case ROCKET -> launchRocket(level, shot, shooter, stand);
+            case LOITER -> launchLoiter(level, shot, shooter, stand);
+            case BOMBER -> launchBomber(level, shot);
             case ICBM -> throw new IllegalStateException("ICBMs are launched by NuclearStrikes");
         };
-        if (p == null) return Result.FAILED;
-        p.setNuclear(warhead);
-        p.ordered(level, ordered.at(), ordered.aloft());
-        if (siren && IncomingConfig.SERVER.earlyWarning.get()) p.armSiren(spec.sirenLead());
-        int eta = p.etaTicks();
+        if (p == null) return false;
+        p.setNuclear(shot.nuke().onCarrier() && Loadout.carriesNuke(weapon) ? shot.nuke() : null);
+        p.ordered(level, shot.place().at(), shot.place().aloft());
+        if (shot.first() && IncomingConfig.SERVER.earlyWarning.get()) p.armSiren(spec.sirenLead());
         if (!p.isVirtual()) {
             // On launcher: acquire tickets before world entry; ordered site may not entity-tick.
             p.holdChunks(level);
@@ -198,46 +167,32 @@ public final class StrikeService {
                 // propagate exception: failed launch refunds payment.
                 if (!added) p.discard();
             }
-            if (!added) return Result.FAILED;
+            if (!added) return false;
         }
-        if (round != null) {
+        if (shot.round() != null) {
             // Only a projectile that made it into the world or off-world flight carries the round: a refused one failed.
-            p.attachRound(round);
-            Orders.released(level, round, weapon, owner, p.position(), point);
+            p.attachRound(shot.round());
+            Orders.released(level, shot.round(), weapon, shot.owner(), p.position(), shot.point());
         }
-        return new Result(true, eta);
+        return true;
     }
 
     /**
-     * ICBM strikes coordinates without following moving target; launch itself raises warning.
+     * ICBM strikes coordinates without following moving target; launch itself raises warning. From an ordered pad, else from beside {@code
+     * shooter}, else from afar.
      *
      * @param flightTicks launch-to-detonation flight (world setting; non-operator strike at least 90 s, {@link
      * NuclearKeys})
      */
-    public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter, int flightTicks) {
-        return launchIcbm(level, target, point, nuke, shooter, shooter == null ? null : shooter.getUUID(), null, flightTicks);
-    }
-
-    /** ICBM at an ordered pad, retaining the owner even when they are offline. */
-    public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter,
-                                    @Nullable UUID owner, @Nullable LaunchOrigin from, int flightTicks) {
-        return launchIcbm(level, target, point, nuke, shooter, owner, from, flightTicks, null);
-    }
-
-    /** ICBM as order round {@code round}: the scheduled strike carries it ({@link NuclearStrikes}). */
-    public static Result launchIcbm(ServerLevel level, Target target, Vec3 point, Loadout.Nuke nuke, @Nullable ServerPlayer shooter,
-                                    @Nullable UUID owner, @Nullable LaunchOrigin from, int flightTicks, @Nullable RoundRef round) {
+    public static boolean launchIcbm(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter, int flightTicks) {
         if (shooter != null && shooter.level() != level) shooter = null;
-        int prep = LaunchPreparation.ticks(nuke), eta = prep + flightTicks;
-        if (from != null) {
-            Vec3 aim = target instanceof Target.Ground ? point : NuclearStrikes.ground(level, point);
-            return new Result(NuclearStrikes.launchAt(level, aim, target instanceof Target.Ground, nuke.yieldKt(), nuke.airBurst(),
-                    from, owner, flightTicks, prep, round), eta);
-        }
-        boolean ok = target instanceof Target.Ground
-                ? NuclearStrikes.launch(level, point, true, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round)
-                : NuclearStrikes.launch(level, NuclearStrikes.ground(level, point), false, nuke.yieldKt(), nuke.airBurst(), shooter, owner, flightTicks, prep, round);
-        return new Result(ok, eta);
+        Loadout.Nuke nuke = shot.nuke();
+        int prep = LaunchPreparation.ticks(nuke);
+        boolean surface = shot.target() instanceof Target.Ground;
+        Vec3 aim = surface ? shot.point() : NuclearStrikes.ground(level, shot.point());
+        return shot.from() != null
+                ? NuclearStrikes.launchAt(level, aim, surface, nuke.yieldKt(), nuke.airBurst(), shot.from(), shot.owner(), flightTicks, prep, shot.round())
+                : NuclearStrikes.launch(level, aim, surface, nuke.yieldKt(), nuke.airBurst(), shooter, shot.owner(), flightTicks, prep, shot.round());
     }
 
     /**
@@ -245,8 +200,8 @@ public final class StrikeService {
      * launcher.
      */
     @Nullable
-    private static LaunchSite.Post post(ServerLevel level, @Nullable ServerPlayer shooter, @Nullable UUID owner, @Nullable LaunchOrigin from, Vec3 point) {
-        if (from != null) return LaunchSite.Post.ordered(level, from.at(level), point, owner);
+    private static LaunchSite.Post post(ServerLevel level, @Nullable ServerPlayer shooter, Shot shot) {
+        if (shot.from() != null) return LaunchSite.Post.ordered(level, shot.from().at(level), shot.point(), shot.owner());
         return shooter != null && IncomingConfig.SERVER.launchNearPlayer.get() ? LaunchSite.Post.of(shooter) : null;
     }
 
@@ -291,35 +246,34 @@ public final class StrikeService {
      * ({@link Stand}). Projectile not yet added to world.
      */
     @Nullable
-    private static StrikeProjectile launchGuided(ServerLevel level, WeaponType weapon, Target target, Vec3 point, float yaw, @Nullable UUID owner,
-                                                 @Nullable ServerPlayer shooter, Stand stand, Waypoints via, double lane) {
-        Vec3 behind = stand.from() != null ? stand.from() : shooter != null ? shooter.position() : null;
-        boolean racked = weapon.spec().rack() != null;
-        Course course = via.isEmpty()
-                ? new Loop(point, Local.horizontal(yaw), pathLength(weapon), entryDistance(weapon, point, behind), level.random.nextBoolean() ? 1 : -1,
-                        weapon.spec().airframe().turnRadius(weapon.spec().airframe().cruiseSpeed()))
-                : new Through(point, via);
+    private static StrikeProjectile launchGuided(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter, Stand stand) {
+        WeaponSpec spec = shot.spec();
+        Vec3 point = shot.point(), behind = stand.from() != null ? stand.from() : shooter != null ? shooter.position() : null;
+        boolean racked = spec.rack() != null;
+        Course course = shot.via().isEmpty()
+                ? new Loop(point, Local.horizontal(shot.yaw()), pathLength(shot.weapon()), entryDistance(shot.weapon(), point, behind), level.random.nextBoolean() ? 1 : -1,
+                        spec.airframe().turnRadius(spec.airframe().cruiseSpeed()))
+                : new Through(point, shot.via());
         if (stand.fixed() != null) {
-            int option = aimFixed(level, stand.fixed(), weapon, point, course);
-            return option < 0 ? null : onLauncher(level, weapon, target, point, course, stand.fixed(), option, owner, lane);
+            int option = aimFixed(level, stand.fixed(), shot.weapon(), point, course);
+            return option < 0 ? null : onLauncher(level, shot, course, stand.fixed(), option);
         }
         if (racked && stand.post() != null) {
-            StrikeProjectile p = fromLauncher(level, weapon, target, point, course, stand.post(), shooter, lane);
+            StrikeProjectile p = fromLauncher(level, shot, course, stand.post(), shooter);
             if (p != null) return p;
         }
-        // air-launched (no rack): an ordered site only gives the side it comes from, as for the B-2 (approachYaw, the entry line)
-        return fromAfar(level, weapon, target, point, course, owner, racked ? stand.from() : null, lane);
+        // air-launched (no rack): an ordered site only gives the side it comes from, as for the B-2 (yaw, the entry line)
+        return fromAfar(level, shot, course, racked ? stand.from() : null);
     }
 
     /**
-     * Shahed/missile for {@code shooter}, like designator but no player-list search (GameTest shooter is NeoForge
-     * {@code FakePlayer}). Not yet added: add if on launcher; virtual one already flying.
+     * Shahed/missile for {@code shooter}, not yet added (tests): add if on launcher; virtual one already flying.
      */
     @Nullable
     public static StrikeProjectile launchGuided(ServerLevel level, WeaponType weapon, Vec3 point, float yaw, ServerPlayer shooter, Waypoints via) {
         StrikeWorld.get(level).newOrder(shooter.getUUID(), weapon);
-        Stand stand = new Stand(post(level, shooter, shooter.getUUID(), null, point), null, null);
-        return launchGuided(level, weapon, new Target.Point(point), point, yaw, shooter.getUUID(), shooter, stand, via, 0);
+        Shot shot = new Shot(weapon, new Target.Point(point), point, yaw, shooter.getUUID(), true, Loadout.Nuke.DEFAULT, via, null, null);
+        return launchGuided(level, shot, shooter, new Stand(post(level, shooter, shot), null, null));
     }
 
     /**
@@ -407,8 +361,9 @@ public final class StrikeService {
 
     /** Shahed/missile on firing-position {@code post} launcher; null if absent and no placement possible. */
     @Nullable
-    private static StrikeProjectile fromLauncher(ServerLevel level, WeaponType weapon, Target target, Vec3 point, Course course,
-                                                 LaunchSite.Post post, @Nullable ServerPlayer shooter, double lane) {
+    private static StrikeProjectile fromLauncher(ServerLevel level, Shot shot, Course course, LaunchSite.Post post, @Nullable ServerPlayer shooter) {
+        WeaponType weapon = shot.weapon();
+        Vec3 point = shot.point();
         // Launcher with sector blocked by structure is unsuitable: projectile would crash before arming; owned check
         // and placement search share one budget.
         LaunchSite.Budget budget = new LaunchSite.Budget();
@@ -433,25 +388,24 @@ public final class StrikeService {
             option = Math.max(0, pick.preferred());
             launcher = LaunchSite.deploy(level, pick.site(), pick.yaw(), weapon, post);
         }
-        return onLauncher(level, weapon, target, point, course, launcher, option, post.owner(), lane);
+        return onLauncher(level, shot, course, launcher, option);
     }
 
     /**
-     * Shahed/missile in {@code launcher} cell (mobile/fixed), path {@code option} in {@code lane} ({@link
+     * Shahed/missile in {@code launcher} cell (mobile/fixed), path {@code option} in the shot's lane ({@link
      * #inLane}).
      */
     @Nullable
-    private static StrikeProjectile onLauncher(ServerLevel level, WeaponType weapon, Target target, Vec3 point, Course course, Launcher launcher,
-                                               int option, @Nullable UUID owner, double lane) {
-        StrikeProjectile p = create(level, weapon);
+    private static StrikeProjectile onLauncher(ServerLevel level, Shot shot, Course course, Launcher launcher, int option) {
+        StrikeProjectile p = create(level, shot.weapon());
         if (p == null) return null;
         Slot slot = Slot.reserve(level, launcher);
-        p.placeOnLauncher(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), target, point, owner);
+        p.placeOnLauncher(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), shot.target(), shot.point(), shot.owner());
         slot.ride(p, true);
         // First waypoint on launcher heading at arming distance: follow the checked sector straight
         // until there, then turn onto route armed; salvo projectile enters its lane after gate.
         Vec3 gate = gate(slot.rail(), slot.yaw());
-        p.setRoute(inLane(course.from(gate, ProximityFuse.ARM_DISTANCE, option), weapon, lane, point).after(gate, slot.rail()));
+        p.setRoute(inLane(course.from(gate, ProximityFuse.ARM_DISTANCE, option), shot).after(gate, slot.rail()));
         return p;
     }
 
@@ -598,15 +552,14 @@ public final class StrikeService {
      * starts far away on the approach line at the flight-time distance from the target, or before the first
      * operator waypoint (at a loaded site it enters the world immediately).
      */
-    private static StrikeProjectile fromAfar(ServerLevel level, WeaponType weapon, Target target, Vec3 point, Course course,
-                                             @Nullable UUID owner, @Nullable Vec3 from, double lane) {
-        StrikeProjectile p = create(level, weapon);
+    private static StrikeProjectile fromAfar(ServerLevel level, Shot shot, Course course, @Nullable Vec3 from) {
+        StrikeProjectile p = create(level, shot.weapon());
         if (p == null) return null;
-        Vec3 at = from != null ? from : course.afar(weapon);
-        Vec3 start = new Vec3(at.x, point.y + weapon.spec().airframe().cruiseHeight(), at.z);
-        p.launch(start, target, point, owner);
-        p.setRoute(inLane(course.from(start, 0, 0), weapon, lane, point));
-        startVirtual(level, p);
+        Vec3 at = from != null ? from : course.afar(shot.weapon());
+        Vec3 start = new Vec3(at.x, shot.point().y + shot.spec().airframe().cruiseHeight(), at.z);
+        p.launch(start, shot.target(), shot.point(), shot.owner());
+        p.setRoute(inLane(course.from(start, 0, 0), shot));
+        VirtualFlights.launch(level, p);
         return p;
     }
 
@@ -616,15 +569,15 @@ public final class StrikeService {
      * spread/wind ({@link WeaponSpec.Ballistic}, rocket itself), no target tracking.
      */
     @Nullable
-    private static StrikeProjectile launchRocket(ServerLevel level, Target target, Vec3 point, float yaw, @Nullable UUID owner,
-                                                 @Nullable ServerPlayer shooter, Stand stand) {
+    private static StrikeProjectile launchRocket(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter, Stand stand) {
+        Vec3 point = shot.point();
         RocketEntity r = ModEntities.ROCKET.get().create(level);
         if (r == null) return null;
         Launcher launcher = aimed(level, stand, shooter, WeaponType.ROCKET, point);
         if (launcher != null) {
             Slot slot = Slot.reserve(level, launcher);
-            r.placeInTube(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), target,
-                    point, owner);
+            r.placeInTube(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), shot.target(),
+                    point, shot.owner());
             slot.ride(r, false);
             r.fireData(level.random);
             return r;
@@ -632,10 +585,10 @@ public final class StrikeService {
         if (stand.fixed() != null) return null;
         Vec3 from = stand.from();
         Vec3 start = from != null ? new Vec3(from.x, point.y, from.z)
-                : point.subtract(Local.horizontal(yaw).scale(WeaponType.ROCKET.spec().standoff()));
+                : point.subtract(Local.horizontal(shot.yaw()).scale(WeaponType.ROCKET.spec().standoff()));
         r.fireData(level.random);
-        r.launchFrom(start, target, point, owner);
-        startVirtual(level, r);
+        r.launchFrom(start, shot.target(), point, shot.owner());
+        VirtualFlights.launch(level, r);
         return r;
     }
 
@@ -645,16 +598,17 @@ public final class StrikeService {
      * approach starts spec standoff before it.
      */
     @Nullable
-    private static StrikeProjectile launchLoiter(ServerLevel level, Target target, Vec3 point, float yaw, @Nullable UUID owner,
-                                                 @Nullable ServerPlayer shooter, Stand stand, Waypoints via, double lane) {
+    private static StrikeProjectile launchLoiter(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter, Stand stand) {
+        Vec3 point = shot.point();
+        Waypoints via = shot.via();
         LoiterEntity e = ModEntities.LOITER.get().create(level);
         if (e == null) return null;
         Launcher launcher = aimed(level, stand, shooter, WeaponType.LOITER, via.isEmpty() ? point : via.points().getFirst());
         if (launcher != null) {
             Slot slot = Slot.reserve(level, launcher);
-            e.placeOnLauncher(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), target, point, owner);
+            e.placeOnLauncher(slot.rail(), slot.yaw(), slot.elevation(), slot.ready(), slot.hidden(), shot.target(), point, shot.owner());
             Vec3 gate = gate(slot.rail(), slot.yaw());
-            Route route = loiterRoute(via, slot.rail(), point, lane, gate);
+            Route route = loiterRoute(via, slot.rail(), point, shot.lane(), gate);
             e.setRoute(route);
             Vec3 first = route == null ? null : route.current();
             slot.ride(e, first != null && first.x == gate.x && first.z == gate.z);
@@ -664,12 +618,12 @@ public final class StrikeService {
         Vec3 from = stand.from();
         WeaponSpec spec = WeaponType.LOITER.spec();
         Vec3 start = from != null ? new Vec3(from.x, point.y, from.z)
-                : via.isEmpty() ? point.subtract(Local.horizontal(yaw).scale(spec.standoff()))
+                : via.isEmpty() ? point.subtract(Local.horizontal(shot.yaw()).scale(spec.standoff()))
                 : via.afar(point, spec.standoff()).add(0, point.y, 0);
         start = start.add(0, spec.airframe().cruiseHeight(), 0);
-        e.launch(start, target, point, owner);
-        e.setRoute(loiterRoute(via, start, point, lane, null));
-        startVirtual(level, e);
+        e.launch(start, shot.target(), point, shot.owner());
+        e.setRoute(loiterRoute(via, start, point, shot.lane(), null));
+        VirtualFlights.launch(level, e);
         return e;
     }
 
@@ -696,6 +650,10 @@ public final class StrikeService {
      * Salvo {@code route} in its lane: {@code lane} lateral blocks ({@link WeaponSpec.Lanes#offset});
      * entry/convergence toward {@code point} per spec ({@link Route#inLane}); 0 unchanged.
      */
+    private static Route inLane(Route route, Shot shot) {
+        return inLane(route, shot.weapon(), shot.lane(), shot.point());
+    }
+
     private static Route inLane(Route route, WeaponType weapon, double lane, Vec3 point) {
         if (lane == 0) return route;
         WeaponSpec.Lanes lanes = weapon.spec().lanes();
@@ -706,7 +664,10 @@ public final class StrikeService {
      * Bomb strikes surface point above target (spec miss, {@link WeaponSpec.Route#error}), does not follow moving
      * target; target over 4 blocks underground (cave/bunker) means penetrate toward it.
      */
-    private static StrikeProjectile launchBomber(ServerLevel level, Target target, Vec3 point, float yaw, @Nullable UUID owner, Waypoints via) {
+    private static StrikeProjectile launchBomber(ServerLevel level, Shot shot) {
+        Target target = shot.target();
+        Vec3 point = shot.point();
+        Waypoints via = shot.via();
         int sx = Mth.floor(point.x), sz = Mth.floor(point.z);
         // Surface beneath target (no chunk load for launch): target may be airborne, bomb falls to ground below;
         // unready map-site chunk already has estimate (client map better than generator); by release B-2
@@ -721,16 +682,11 @@ public final class StrikeService {
         if (e == null) return null;
         WeaponSpec spec = WeaponType.BUNKER.spec();
         double length = spec.airframe().cruiseSpeed() * spec.route().seconds() * 20 + BomberEntity.releaseLine(spec.airframe().cruiseHeight());
-        Vec3 start = via.isEmpty() ? surface.subtract(Local.horizontal(yaw).scale(length)) : via.afar(surface, length);
-        e.launch(start, surface, goal, owner);
+        Vec3 start = via.isEmpty() ? surface.subtract(Local.horizontal(shot.yaw()).scale(length)) : via.afar(surface, length);
+        e.launch(start, surface, goal, shot.owner());
         e.routeThrough(via);
-        startVirtual(level, e);
+        VirtualFlights.launch(level, e);
         return e;
-    }
-
-    /** Flight starts outside the loaded world; at a loaded site, the projectile materializes on the next tick. */
-    private static void startVirtual(ServerLevel level, StrikeProjectile p) {
-        VirtualFlights.launch(level, p);
     }
 
     /** Siren and “AIR ALERT” for everyone within 350 blocks of target (each has own memory, see client). */
