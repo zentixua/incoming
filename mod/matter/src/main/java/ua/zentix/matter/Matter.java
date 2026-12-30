@@ -1120,7 +1120,8 @@ public final class Matter {
         if (crosses || (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = crosses ? across : 0; !crosses || k < over.length; k++) {
             if (whole && !crosses && k > 0) { through(opened); if (engine.busy() || !seen && !load.more(began)) break; made = true; }
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
-            engine.law.finest = coarse ? 2 : 0; boolean violent = engine.violent(2 * STEP);
+            // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
+            engine.law.finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
             boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
