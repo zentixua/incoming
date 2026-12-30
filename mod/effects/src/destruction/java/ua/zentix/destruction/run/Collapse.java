@@ -664,6 +664,8 @@ public final class Collapse {
                 sz[c++] = old.z[i];
             }
             looks++;
+            // two looks at one building are a while in memory together
+            if (old != null) old.idle();
             frame = Frame.around(new Cells() {
                 @Override
                 public Stuff at(int x, int y, int z) {

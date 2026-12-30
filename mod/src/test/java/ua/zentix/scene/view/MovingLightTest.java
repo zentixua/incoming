@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -46,6 +47,21 @@ class MovingLightTest {
         for (int k = 0; k < MovingLight.SIZE; k++) for (int j = 0; j < MovingLight.SIZE; j++) for (int i = 0; i < MovingLight.SIZE; i++) {
             float expected = 15 - 0.5f * i / MovingLight.STEP - 0.25f * j / MovingLight.STEP - 0.125f * k / MovingLight.STEP;
             assertEquals(expected, MovingLight.at(i, j, k), 1e-4, "block " + i + " " + j + " " + k);
+        }
+    }
+
+    /** A section sent anew has lost the box only where the two meet; a box that is not in the texture can't be lost. */
+    @Test
+    void onlyASectionTheBoxLiesInTakesItAway() {
+        for (int sx = -3; sx <= 3; sx++) for (int sy = -3; sy <= 3; sy++) for (int sz = -3; sz <= 3; sz++) {
+            var box = new MovingLight.Box();
+            box.x = -10; box.y = 15; box.z = 16;
+            box.sent(sx, sy, sz);
+            assertFalse(box.lost);
+            box.had = true;
+            box.sent(sx, sy, sz);
+            // blocks -10..6, 15..31, 16..32
+            assertEquals(sx >= -1 && sx <= 0 && sy >= 0 && sy <= 1 && sz >= 1 && sz <= 2, box.lost, sx + " " + sy + " " + sz);
         }
     }
 }

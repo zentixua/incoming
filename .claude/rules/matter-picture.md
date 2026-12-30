@@ -11,6 +11,8 @@ paths:
 
 The engine: `matter.md`. Design: `docs/design/matter/picture.md`. Trials of a look and the register count: skill `smoke-lab`.
 
+- The pictures of a view are 41 bytes a pixel of the frame, 170 MB at 2560×1600, and a window drawn by hand has a new size every frame: they follow the size by `Resting` (the first change at once, of a run
+  only the size that stands), and till then the last picture is laid over the whole frame (`MatterLay`) while its shape is within 5 %. Who reads them does so by places on the screen, never by the frame's pixels. Check: `tools/gl_calls/run.sh`.
 - `march.csh` runs its loop for every pixel in every scene: a value kept through it costs registers, so all rays, used or not (the night's
   colours alone took 128 to 144 on AMD's compiler). What only some frames need is a program of its own (`NIGHT`).
   Cards work on fewer rays at once past certain counts: with 144, on an RTX 4060, any one of three pieces of the loop taken out gave the same 1.7 of 6.2 ms, two no more; with 112 the
