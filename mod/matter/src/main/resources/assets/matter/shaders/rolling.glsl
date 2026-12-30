@@ -36,7 +36,7 @@ void ends(vec3 d) {
     vec2 a = ROLL.xy - EYE.xz, e = d.xz * inversesqrt(dot(d.xz, d.xz) + 1e-6); float m = clamp((ROLL.z - abs(a.x * e.y - a.y * e.x)) / max(ENDS * ROLL.z, 1.), 0., 1.);
     sunk_ = 25. * (1. - sqrt(m * (2. - m)) * (.5 + .5 * m)) * smoothstep(200., 500., dot(a, e)) * smoothstep(0., 150., length(a) - ROLL.z);      // far off alone, and until the front is over the eye
 }
-float drawnRoll(vec2 x, float s) { float a = afar(x), in_ = 1. - s * ROLL.w / ROLL.z; return max(smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz)), 1. - smoothstep(.8, 1.5, s * ROLL.w * 25. / (RISES * CREST.x))) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, in_ + .3 * a); }      // nor in the inner half of the way the front has run: there stand the stem and the dust it draws in, the cells'
+float drawnRoll(vec2 x, float s) { float a = afar(x), in_ = 1. - s * ROLL.w / ROLL.z; return max(smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz)), 1. - smoothstep(1.05, 1.35, s * ROLL.w * 25. / (RISES * CREST.x))) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, in_ + .3 * a); }      // nor in the inner half of the way the front has run: there stand the stem and the dust it draws in, the cells'
 // Which lump of the noise is seen at a place. A lump is named by when it left the foot of the face, not by where: on the face it rides with the front and climbs, quick at the foot, slow at the crest; there it is let go, stays where it is in the world
 // and sinks a little. So one lump is seen all its way from the foot over the crest into the mass. Named by its place, it stood while the front ran through it, and the face boiled. presentation: a pattern's way, not the air's.
 // Under the ground's height, in a valley, the same goes on downward: held at the foot the lumps stood there as upright planks.
@@ -59,11 +59,12 @@ float footed(vec3 x, float by) {
     float up = (x.y - CREST.y) / CREST.x; if (CREST.x <= 0. || up > 6.) return 1e9; float s = (ROLL.z - length(x.xz - ROLL.xy)) / ROLL.w, hill = mound(1. - s * ROLL.w / ROLL.z); if (s < 0. || up > 1.4 && up > 1.1 + MOUND / 25. * hill || drawnRoll(x.xz, s) * (up > .7 && hill > .02 ? 1. : 1. - smoothstep(.6, .9, s / PEAK)) <= by) return 1e9; return CREST.y + .16 * CREST.x;
 }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
-vec3 rolling(vec3 x) {
+// Where x is not over 0 there is no dust, and it says how far off that is at least, m: over it, or ahead of its edge. A ray may go so far at once (march.csh)
+vec3 rolled(vec3 x) {
     if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s * (1. - .97 * afar(x.xz)) > OVER_) return vec3(0); float hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
-    vec3 wide_ = field(a, FIELD); READ(1); s -= begins(wide_, CREST.x) / ROLL.w; if (s <= 0.) return vec3(0, s < -.06 && TROD > .5 ? 0. : s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
+    vec3 wide_ = field(a, FIELD); READ(1); s -= begins(wide_, CREST.x) / ROLL.w; if (s <= 0.) return vec3(s * ROLL.w, s < -.06 && TROD > .5 ? 0. : s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
     float y = (x.y - CREST.y) / k + sunk_, high = 25. + more(wide_, s / (k * PEAK)) + MOUND * hill * (1. + .45 * (1. - hill) * wide_.x), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = hill > .3 || distance(x.xz, EYE.xz) < 300. + 40. * wide_.y ? 1. - smoothstep(.9, 1.3, s / PEAK) * smoothstep(1., 6., y - high) : 1.;      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
-    if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
+    if (y > high + 18.) return vec3((high + 18. - y) * k, drawnRoll(x.xz, s) * over_, 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     // the noise is a tile: read along its side it showed one figure again and again along the front. Turned askew to it, and a second, wider reading turned the other way
     vec3 one_ = mat3(.79, .36, -.49, -.21, .92, .33, .57, -.16, .81) * named, two_ = mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * named;
@@ -72,10 +73,13 @@ vec3 rolling(vec3 x) {
     // Not by their name: that lays a hundred metres of way on twenty of height, and what is as fine as this came out as flat scales
     float far_ = distance(x, EYE), let_ = smoothstep(LETGO.x, LETGO.y, s / (k * .5)); if (far_ < 420.) {
         float near_ = 1. - smoothstep(150., 420., far_); n *= 1. - .65 * near_;
-        n += 1.6 * near_ * min(3. * abs(2. * let_ - 1.), 1.) * dot((textureLod(NOISE, mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * (let_ < .5 ? vec3(y * k - GOES_ * ROLL.z, s * ROLL.w, named.z / .7) : x) / (58. * k) + .71, 0.) - .64) * 4.6, vec4(.8, .6, .35, .15)); READ(1);
+        n += 1.6 * near_ * (1. - .4 * smoothstep(.6, 1.4, s / (k * PEAK))) * min(3. * abs(2. * let_ - 1.), 1.) * dot((textureLod(NOISE, mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * (let_ < .5 ? vec3(y * k - GOES_ * ROLL.z, s * ROLL.w, named.z / .7) : x) / (90. * k) + .71, 0.) - .64) * 4.6, vec4(1., .75, .55, .4)); READ(1);
     }
-    return vec3(clamp((bank(s * ROLL.w, CREST.x, high - 25.) / k + smoothstep(1., 5., s / (k * PEAK)) * (mix(3.8, 1.2, afar(x.xz)) * wide_.z + 2.1 * wide_.x) + (n > 0. ? n : mix(.35, 1., stays) * n) * (1.7 - .6 * stays) - y) / (SOFTLY * (1. + stays + 1.5 * afar(x.xz))), 0., 1.), drawnRoll(x.xz, s) * over_, n);
+    // the edge goes by the lumps, by up to a ninth of a crest and more where a hollow is: by the place along the front alone the face was a wall of slabs, each with a straight upright side, and its foot ran in even arcs
+    // of a lump that stands out only so much, or it rose over the bricks the front has and was cut off flat; its tone is told by two thirds of it, or every knob had a pale rim, like cotton wool
+    float over = bank(s * ROLL.w - .11 * CREST.x * clamp(1. - .7 * n, 0., 2.) * (1. - stays), CREST.x, high - 25.) / k + smoothstep(1., 5., s / (k * PEAK)) * (mix(3.8, 1.2, afar(x.xz)) * wide_.z + 2.1 * wide_.x) + (n > 0. ? n / (1. + .35 * n) : mix(.35, 1., stays) * n) * (1.7 - .6 * stays) - y; return vec3(over > 0. ? min(over / (SOFTLY * (1. + stays + 1.5 * afar(x.xz))), 1.) : over * k, drawnRoll(x.xz, s - .3 * k * PEAK * clamp(n, -1., 1.)) * over_, .65 * n);
 }
+vec3 rolling(vec3 x) { vec3 n = rolled(x); n.x = max(n.x, 0.); return n; }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
 vec4 rolls(vec3 x) {
     if (CREST.x <= 0.) return vec4(0); vec2 a = x.xz - ROLL.xy; float r = max(length(a), 1.), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.05 || s > OVER_) return vec4(0);

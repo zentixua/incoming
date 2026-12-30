@@ -152,6 +152,9 @@ final class GameBlocks implements WorldBlocks {
     }
 
     @Override
+    public boolean known(float x, float z) { int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; return chunk(bx >> 4, bz >> 4) != null || ClientGas.land().farKnown(bx, bz); }
+
+    @Override
     public Dust kind(float x, float z) {
         int bx = (int) Math.floor(x) + originX, bz = (int) Math.floor(z) + originZ; LevelChunk c = chunk(bx >> 4, bz >> 4);
         return c == null ? ClientGas.land().farKind(bx, bz) : ClientGas.kind(c.getBlockState(at.set(bx, ground(bx, bz) - 1, bz)));

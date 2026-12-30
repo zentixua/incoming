@@ -15,7 +15,7 @@ layout(binding = 2) uniform sampler3D S;
 // The motion the front gives the layer behind it, ahead, in parts of the throw, by age and height in shares of the layer's: it only moves lumps about, the bank is filled to its height (wave.csh)
 // presentation: RUNS, SPENT_: how fast ahead and till when: dust that went up and down as fast as along stood as round pillars, and only what is carried on is drawn out
 const float RUNS = .8, SPENT_ = 1.5;
-float rides(float s, float n) { return s <= 0. || s >= CLIMBS + SETTLES ? 0. : RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n); }
+float rides(float s, float n) { return s <= 0. || s >= CLIMBS + SETTLES ? 0. : RUNS * max(1. - s / SPENT_, 0.) * (1. - smoothstep(1., 2., n)); }
 const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = .45, WILD = 90.;
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction, never over free fall. It counts so many seconds after the front, up to four crests high and farther than so many crests
 // from the burst: the cloud and its stem have a law of their own (force.csh)
@@ -81,7 +81,7 @@ void main() {
         // each level side of the cell by its own place: taken from the middle the wave stood half a cell too near on one side of the burst and too far on the other
         for (int a = 0; a < 3; a++) {
             if (open[a] <= 0. || (only >= 0 && a != only)) continue;
-            vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float ra = max(length(qa), 1.), s = (WAGE[k].y - course(k, ra).x) / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y;
+            vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float ra = max(length(qa), 1.), s = (WAGE[k].y - course(k, ra).x) / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y; if (step_ <= 0.) continue;       // its clock is held: the ring gives nothing twice
             float in_ = clamp((min(s, LASTS + step_) - max(s - step_, 0.)) / step_, 0., 1.); if (in_ <= 0.) continue;
             float high = max(filled(s * cs.y * speed, th.z, w_), h.y), ya = y - (a == 1 ? .5 * h.y : 0.), low = clamp((high - ya) / h.y + .5, 0., 1.); if (low <= 0.) continue;
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
