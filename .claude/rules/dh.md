@@ -40,7 +40,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
 - DH only via `DhApi.Delayed.terrainRepo`, in DH's I/O pool below LOD loading (entry/travel: cloud 30+ s, host 0.3–1 s
   first tile; then tens of ms). Every column read loads a full 64×64 section (no coarse data in 3.3.3), so a level L
   tile costs (2^L)²: read once, build large tiles from small. First-row shading uses the north tile if in memory, never
-  a neighbour read. Never on the game thread (hangs); two threads while the map is hidden, DH's `threadCount` while
+  a neighbour read. Never on the game thread (hangs); two threads while the map is hidden (for the tiles under a resting sight `threadCount` beside them), DH's `threadCount` while
   shown with no preloading (one shared queue: two threads made a 400-tile view take minutes). Preload near the player
   while closed (`TerrainTiles.tick`); update on DH events, no timer; the map never waits. Memory: two widest views plus
   a reserve (`capacity`). Events `DhApiAfterDhInitEvent`, `DhApiLevelLoadEvent`/`…Unload`; API 7 only, else off;
