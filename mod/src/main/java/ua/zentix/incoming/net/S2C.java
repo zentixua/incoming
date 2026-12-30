@@ -1085,6 +1085,23 @@ public final class S2C {
     }
 
     /**
+     * The same of a flash still to come, while its missile flies: the client builds the picture of the burnt land at leisure ({@code client/BurntAhead}). Only a foresight: nothing of it is in the
+     * world before {@link FlashBurnt} says so, and what turned out otherwise is drawn as it always was.
+     *
+     * @param strike as {@link RuinAhead} has it
+     */
+    public record BurnAhead(int strike, net.minecraft.resources.ResourceLocation dimension, FlashBurnt land) implements CustomPacketPayload {
+        public static final Type<BurnAhead> TYPE = new Type<>(Incoming.id("burn_ahead"));
+        public static final StreamCodec<ByteBuf, BurnAhead> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, BurnAhead::strike, net.minecraft.resources.ResourceLocation.STREAM_CODEC, BurnAhead::dimension,
+                FlashBurnt.CODEC, BurnAhead::land, BurnAhead::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * Mobs that saw a detonation's ball, each with the tick of its flinch since the flash; the rest of it follows from the mob's
      * own number ({@code nuclear.fright.Fright}).
      *

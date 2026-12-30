@@ -142,7 +142,28 @@ public final class Frame {
     private boolean solving, anew;
     private int round;
     private double waited, off, all;
+    /** The blows that the load being worked out is to answer. */
     private final double[] felt;
+    /**
+     * Blows not answered yet, those of one step together: they come at once, those of two steps do not. The load of a large building takes many steps to work out, and all that struck it
+     * meanwhile, laid on it together, is several times what it ever bore. So a load answers one moment, in each square of {@link #APART} the hardest, and the others wait for the next loads.
+     */
+    private final List<Moment> waits = new ArrayList<>();
+    /** Blocks pressed since the last step. */
+    private final IntArrayList pressed = new IntArrayList();
+    /** Blows in squares of so many blocks load different things: about a house (est.). */
+    private static final int APART = 32;
+    /**
+     * Steps a blow waits at most, a second. Harder ones that keep coming would let it go by unfelt: so one that is more than the bonds of its own block bear is then answered beside the
+     * hardest. Any other is past: all of them together would again be a load that never was.
+     */
+    private static final int PAST = 20;
+    /** Steps so far. */
+    private int now;
+
+    /** Blows of one step; {@code load} 0: answered. */
+    private record Moment(int at, int[] nodes, double[] load) {}
+
     private final int[][] levels;
     private final Coarse coarse;
     /** For {@link #coarse}: bonds as they are now, and the hold of the ground. */
@@ -1106,9 +1127,24 @@ public final class Frame {
     /** A blow or a weight from above for the next step, in block weights; the largest of one step counts. */
     public void press(int node, double load) {
         if (here[node] && load > push[node]) {
+            if (push[node] == 0) pressed.add(node);
             push[node] = load;
             changed = true;
         }
+    }
+
+    /** A step is over: what was pressed since the last one was pressed at once. */
+    public void moment() {
+        now++;
+        if (pressed.isEmpty()) return;
+        int[] nodes = pressed.toIntArray();
+        double[] load = new double[nodes.length];
+        for (int k = 0; k < nodes.length; k++) {
+            load[k] = push[nodes[k]];
+            push[nodes[k]] = 0;
+        }
+        pressed.clear();
+        waits.add(new Moment(now, nodes, load));
     }
 
     /** Rubble came to rest on the block, or left it again (negative): its weight stays until then. */
@@ -1140,7 +1176,9 @@ public final class Frame {
             int j = old.at(x[i], y[i], z[i]);
             if (j < 0) continue;
             left[i] = old.left[j];
-            push[i] = Math.max(old.push[j], old.felt[j]);
+            // answered by no load yet
+            push[i] = old.felt[j];
+            if (push[i] > 0) pressed.add(i);
             askew[i] = old.askew[j];
             // what was ground had no way to go: how far it is now is how far it always was
             far[i] = old.fixed[j] ? Math.max(far[i], old.far[j]) : old.far[j];
@@ -1162,6 +1200,20 @@ public final class Frame {
                 hangs |= j >= 0 && old.fixed[j] && old.why[j] != ENDS;
             }
             if (known && !hangs) for (int i : part) if (why[i] == HUNG) fixed[i] = false;
+        }
+        moment();
+        old.moment();
+        for (Moment o : old.waits) {
+            int[] nodes = new int[o.nodes.length];
+            double[] load = new double[nodes.length];
+            int c = 0;
+            for (int k = 0; k < nodes.length; k++) {
+                int j = o.nodes[k], i = at(old.x[j], old.y[j], old.z[j]);
+                if (i < 0) continue;
+                nodes[c] = i;
+                load[c++] = o.load[k];
+            }
+            waits.add(new Moment(now + o.at - old.now, Arrays.copyOf(nodes, c), Arrays.copyOf(load, c)));
         }
         waited = old.waited;
         changed = cut = swayed = parted = true;
@@ -1209,6 +1261,7 @@ public final class Frame {
 
     /** {@code dt} seconds: bonds give and break, balance is checked, what lost its way to the ground is let go. False: nothing to do. */
     public boolean step(double dt) {
+        moment();
         if (quiet()) return false;
         // one half worked out is done anew, and whole
         solving = anew = false;
@@ -1224,6 +1277,7 @@ public final class Frame {
      * it is known. What happens meanwhile is seen by the next load; if it changed the building, this one starts again from where it came to.
      */
     public boolean step(double dt, long work) {
+        moment();
         if (!solving) {
             if (!changed) return false;
             begin();
@@ -1232,8 +1286,8 @@ public final class Frame {
         }
         waited += dt;
         // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
-        int now = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
-        if (!rounds(now, LAST, KNOWN)) return true;
+        int rounds = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
+        if (!rounds(rounds, LAST, KNOWN)) return true;
         solving = false;
         // not all it took to know it: a bond overloaded just now must not give at once, and how much falls would depend on how long the counting took
         double took = Math.min(waited, .1);
@@ -1255,10 +1309,53 @@ public final class Frame {
             cut = false;
             if (sag()) release(null);
         }
-        for (int i = 0; i < n; i++) {
-            felt[i] = Math.max(felt[i], push[i]);
-            push[i] = 0;
+        feel();
+    }
+
+    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and what has waited too long and is more than its own block bears ({@link #PAST}). */
+    private void feel() {
+        // of a load begun anew the blows are still to be answered
+        for (int i = 0; i < n; i++) if (felt[i] > 0) return;
+        int[] hardest = new int[(w / APART + 1) * (d / APART + 1)];
+        double[] most = new double[hardest.length], sum = new double[hardest.length];
+        for (int k = 0; k < waits.size(); k++) {
+            Moment o = waits.get(k);
+            Arrays.fill(sum, 0);
+            for (int c = 0; c < o.nodes.length; c++) if (here[o.nodes[c]]) sum[square(o.nodes[c])] += o.load[c];
+            for (int q = 0; q < sum.length; q++) if (sum[q] > most[q]) {
+                most[q] = sum[q];
+                hardest[q] = k;
+            }
         }
+        for (int k = 0; k < waits.size(); k++) {
+            Moment o = waits.get(k);
+            boolean late = now - o.at > PAST;
+            for (int c = 0; c < o.nodes.length; c++) {
+                int i = o.nodes[c];
+                if (here[i] && (late && o.load[c] > borne(i) || hardest[square(i)] == k)) felt[i] = Math.max(felt[i], o.load[c]);
+            }
+        }
+        // what a block bears now it need not bear once more: a piece that lies on it presses in every step
+        waits.removeIf(o -> {
+            if (now - o.at > PAST) return true;
+            boolean any = false;
+            for (int c = 0; c < o.nodes.length; c++) {
+                if (!here[o.nodes[c]] || o.load[c] <= felt[o.nodes[c]] * HAIR) o.load[c] = 0;
+                any |= o.load[c] > 0;
+            }
+            return !any;
+        });
+    }
+
+    /** What the bonds of a block bear together of a weight on it. */
+    private double borne(int i) {
+        double all = 0;
+        for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) all += bonds[k] == up[i] ? hangs[bonds[k]] : bears[bonds[k]];
+        return all;
+    }
+
+    private int square(int i) {
+        return (z[i] - z0) / APART * (w / APART + 1) + (x[i] - x0) / APART;
     }
 
     /** The load is known: what it is too much for gives, breaks, is let go. */
@@ -1290,8 +1387,8 @@ public final class Frame {
             pushed = true;
         }
         release(null);
-        // a load taken off again must be solved once more
-        changed |= over | pushed;
+        // a load taken off again must be solved once more, and a blow that waits has its turn
+        changed |= over | pushed | !waits.isEmpty();
     }
 
     private int flood(int[] q, int t, boolean[] seen) {
