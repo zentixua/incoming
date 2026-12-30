@@ -1198,6 +1198,6 @@ public final class Matter {
         moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE && (s.place == null || grown.add(s.place)));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
-        if (idle) { grown.clear(); rooms.clear(); engine.unroom(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
+        if (idle) { grown.clear(); rooms.clear(); engine.unroom(); engine.picture.grains.close(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read
     }
 }

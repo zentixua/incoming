@@ -1268,7 +1268,10 @@ public final class MatterEngine {
         return new float[]{top + crest, top + 1.45f * crest};
     }
 
+    float tops(double at) { return waves.tops(at, eyeX, eyeZ); }
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
+    /** {@link Waves#sprays} of the front that {@link #roll} told of last. */
+    float[] sprays(float out) { return waves.sprays(out); }
 
     /** What the causes give, and the coarser levels' share of it all. */
     private void give(float dt) {
