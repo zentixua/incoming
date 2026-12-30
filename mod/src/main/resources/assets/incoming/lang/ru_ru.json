@@ -283,8 +283,6 @@
   "incoming.nuke.burst.ground": "наземный",
   "incoming.nuke.delayed": "Ядерный взрыв вот-вот",
   "incoming.nuke.detected": "Где-то запустили МБР",
-  "incoming.yield.tactical": "(тактическая)",
-  "incoming.yield.hiroshima": "(Хиросима)",
   "incoming.geiger.rate": "☢ %s",
   "incoming.geiger.dose": "Доза: %s Гр",
   "incoming.unit.usv_h": "%s мкЗв/ч",

@@ -25,7 +25,7 @@ public final class ConcussionDose {
     public static double dose(ShockAtBody shock, double hearingShiftDb, double headRadians) {
         // Known backing-wall reflection contributes peak pressure; impulse remains the incident model's impulse,
         // since neither the record nor BlastBody specifies a reflected time history. No invented reflected impulse.
-        double p = Math.log(Math.max(1, Math.max(shock.pressurePa(), shock.reflectedPressurePa()) / PRESSURE_ONSET_PA));
+        double p = Math.log(Math.max(1, shock.pressurePa() / PRESSURE_ONSET_PA));
         double i = Math.log(Math.max(1, shock.impulsePaSeconds() / IMPULSE_ONSET_PA_SECONDS));
         if (!(p > 0 && i > 0)) return 0;
         double modifiers = 1 + Math.max(0, hearingShiftDb) / HEARING_SCALE_DB + Math.abs(headRadians) / HEAD_SCALE_RADIANS;
