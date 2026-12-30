@@ -181,6 +181,26 @@ class FarPathTest {
         }
     }
 
+    /** A server that makes up for a pause just as a flight begins, or later, is no faster server: the flight does not run out past the last packet and stand, over and over. */
+    @Test
+    void aServerCatchingUpIsNoFasterServer() {
+        for (int at : new int[]{3, 20, 70}) for (int period : new int[]{2, 4}) try (FlightPlay play = new FlightPlay()) {
+            UUID id = new UUID(9, at);
+            int sent = 0;
+            double was = 0;
+            for (int c = 1; c < 260; c++) {
+                for (int to = c + (c >= at ? 14 : 0); sent < to; ) if (++sent % period == 0) play.hear(sent, sent % 4 == 0, packet(id, period, place(sent), FlightPhase.CRUISE, sent));
+                play.tick(c);
+                play.far();
+                Vec3 p = FlightPlay.drawn(id, c);
+                if (p == null) continue;
+                double step = p.x / 12 - was;
+                if (was > 0) assertTrue(step > 0.9 && step < 1.8, "caught up at " + at + ", packets every " + period + ", tick " + c + ": a step of " + step);
+                was = p.x / 12;
+            }
+        }
+    }
+
     /** The end the server tells of is the last of it: a late packet does not bring it back. */
     @Test
     void nothingComesAfterTheEnd() {

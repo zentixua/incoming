@@ -35,6 +35,11 @@ public final class Playout {
      * Taken for the server's rate, a tenth too fast, they kept the clock two ticks ahead of its lag for as long as they were counted.
      */
     static final int UNEVEN = 10;
+    /**
+     * A server is no faster than this to its clients but by an operator's word ({@code /tick rate}): less is one that makes up for a pause, and is even again in a moment. Taken for
+     * its rate, the clock ran out past the last news and stood, over and over. The pull alone follows it.
+     */
+    static final double CATCHES_UP = 1.5;
 
     /** The server tick shown, fractional; NaN: not started. */
     double shown = Double.NaN;
@@ -120,7 +125,10 @@ public final class Playout {
         counts[countAt] = came;
         countAt = (countAt + 1) % RATE_TICKS;
         if (ticks < RATE_TICKS) ticks++;
-        if (word) rate = Math.abs(counted - ticks) <= UNEVEN ? 1 : counted / ticks;
+        if (word) {
+            double heard = counted / ticks;
+            rate = Math.abs(counted - ticks) <= UNEVEN || heard > 1 && heard < CATCHES_UP || heard > 1 && ticks < RATE_TICKS / 4 ? 1 : heard;
+        }
         if (!stalled || word) pace = rate;
     }
 
