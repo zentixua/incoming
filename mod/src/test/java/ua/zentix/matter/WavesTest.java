@@ -27,32 +27,7 @@ class WavesTest {
     void roomReachesAsHighAsTheDust() throws Exception {
         String text;
         try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
-        assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
-    }
-
-    /** The rolls of all fronts at once keep to their share of the bricks: past it their cells grow, and what else is in the air keeps its own. One as wide as 15 kt has it 1.7 km out is in cells it can turn in. */
-    @Test
-    void rollsKeepToTheirShare() {
-        float[] roll = new float[6 * 5], swift = new float[5]; double may = MatterEngine.ROLLS * MatterSettings.HIGH.bricks(); float angle = MatterSettings.HIGH.angle(), one = 0;
-        for (int k = 0; k < 5; k++) { float[] a = {400 * k, 0, 1590, 1700, 96, 20}; System.arraycopy(a, 0, roll, 6 * k, 6); swift[k] = 206; }
-        for (int many = 1; many <= 5; many++) {
-            float wider = Waves.wider(roll, swift, many, angle, 0, -1900, may, false, 16); double n = 0; for (int k = 0; k < many; k++) n += Waves.needs(roll, swift, k, wider, angle, 0, -1900, false);
-            assertTrue(n <= may, many + " rolls need " + n + " of " + may); if (many == 1) one = wider; else assertTrue(wider >= one);
-        }
-        assertTrue(one < 4, "cells of one roll " + one + " times wider");
-        // by the eye too: as it comes, stands there and has passed
-        for (int k = 0; k <= 20; k++) {
-            roll[2] = 1690 + 20 * k; roll[3] = roll[2] + 110; float close = Waves.wider(roll, swift, 1, angle, 0, -1900, may / 2, true, 3);
-            assertTrue(Waves.needs(roll, swift, 0, close, angle, 0, -1900, true) <= may / 2 && close < 2.5, "at " + roll[3] + " m " + close);
-        }
-    }
-
-    /** The cloud over the rolls does not pay for them: as soon as bricks are short, and its cells would grow, they have fewer; but never none. */
-    @Test
-    void rollsGiveWayToTheCloud() {
-        assertEquals(MatterEngine.ROLLS, MatterEngine.rolling(1), 1e-9); assertEquals(MatterEngine.ROLLS, MatterEngine.rolling(.5f), 1e-9); double last = MatterEngine.ROLLS;
-        for (float tight = 1; tight <= 64; tight *= 1.2f) { double now = MatterEngine.rolling(tight); assertTrue(now <= last && now >= .1); last = now; }
-        assertTrue(MatterEngine.rolling(4) <= MatterEngine.ROLLS / 2);
+        assertTrue(text.contains("const float HEAPED = " + MatterEngine.HEAPED + ";")); assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */

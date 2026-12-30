@@ -84,7 +84,8 @@ const float AWAY = .4;
 // presentation: the dust a wave throws up is dark within: of what lights it in its own shade it has only so much, light from grain to grain (GRAINS, other matter .78), of the sky's (UNDER) and of what is left deep inside (DEEP_).
 // So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
 // Close to an eye that stands in it (3 to 14 m) it has all of that last light: there it is brown, not black
-const float GRAINS = .4, UNDER = .95, DEEP_ = .25;
+// What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
+const float GRAINS = .4, UNDER = .4, DEEP_ = .25, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
 const float HELD = 8.;
@@ -440,18 +441,18 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
 #endif
-            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
-            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
-#ifdef VAST
-                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1.);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
-#else
-                * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
-#endif
-                READ(1); }
             float laid = 0.;
 #ifdef VAST
             laid = (1. - vast_) * brown(a);
 #endif
+            vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
+            if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
+#ifdef VAST
+                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+#else
+                * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
+#endif
+                READ(1); }
             vec4 ph = whole(phases);
             for (int o = 0; o < 4; o++) { sc += am * ap * ph[o] * exp(-ex_ * li.x); am *= mix(.78, GRAINS, laid); ex_ *= .4; ap *= al; }
             vec3 ms = al / (1.25 - .25 * al);
@@ -466,7 +467,7 @@ void main() {
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
             last = mix(last, mix(1., DEEP_, smoothstep(3., 14., s)) * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
-            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., UNDER, laid);
+            vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., mix(UNDER, TOPS, smoothstep(.25, .8, li.y)), laid);
 #ifdef NIGHT
             if (night > 0.) {     // by night light the eye sees no hue of the matter: brown dust under a blue sky was violet
                 plain = mix(ms, vec3(dot(ms, vec3(.2126, .7152, .0722))), night); if (LIGHTS > 0) open = beside(open, gl, night); }

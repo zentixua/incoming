@@ -457,8 +457,6 @@ public final class MatterEngine {
     private static final float BACK = .3f;
 
     public float tight() { return tight; }
-    /** How much wider the cells of the fronts' rolls are than they would be with bricks for all of them. */
-    public float rolled() { return waves.wider(); }
     /** The same of the matter that has the widest: what is old and far may carry it for all else. */
     float shortage() { return Math.max(tight, Math.max(tight, 1) * far); }
     int byBrick() { return touch.byBrick(); }
@@ -473,15 +471,6 @@ public final class MatterEngine {
     static final int THIN = 7;
     /** By the bricks of a great cloud in its mist, 448 in all: 1.3 to 2.5 (est.). */
     private static final float SPARED = 3;
-    /**
-     * The rolls of fronts ({@link Waves#widest}) are to have at most this share of all bricks, however many run: past it their cells grow. An estimate and no wall ({@link Waves#needs}): with many rolls round one eye it comes out up to twice as much. By the need of all others they lost their shape while the cloud's own
-     * bricks were few; without a bound they took all there were, and the cloud was left in cells of hundreds of metres. Their parents up to cells of a crest count too.
-     */
-    static final double ROLLS = .4;
-    /** Above this {@link #tight} the rolls give way, down to {@link #FLOOR} of all bricks: the cloud over them would pay for them with its own shape. In the game it was left in cells thirty times too wide, half as large again and blurred. */
-    private static final float PAYS = 1; private static final double FLOOR = .16;
-    /** Share of all bricks the rolls may have while all else has cells so many times wider than the setting's. */
-    static double rolling(float tight) { return Math.max(ROLLS * Math.min(PAYS / tight, 1), FLOOR); }
     /** Their motion, m/s: how fast they widen, rise and grow in half their height, and that half height, m; four numbers each; none: the flow alone shapes them. */
     public float[] rolls = {};
     /** So many of them, the first. */
@@ -659,9 +648,6 @@ public final class MatterEngine {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, thin[i + 5] * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) * Math.max(Math.min(tight, 1), (old ? Math.max(tight, Math.min(far, stood)) : tight) / SPARED) / slack);
         }
-        // the roll of a front keeps cells it can turn in, as wide as the setting gives them there: when bricks run short what lies still pays first
-        float dx = Math.max(Math.max(x - eyeX, eyeX - x - s), 0), dz = Math.max(Math.max(z - eyeZ, eyeZ - z - s), 0), away = (float) Math.hypot(dx, dz), roll = waves.widest(x, y, z, s, away, law.angle * away);
-        if (roll < cell) { cell = Math.min(cell, roll / slack); }
         return cell;
     }
 
@@ -748,8 +734,10 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
-    /** The highest thrown dust stands, in crests ({@code waves.glsl}). */
-    static final float TALL = 1.6f;
+    /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
+    static final float HEAPED = 4.8f;
+    /** The highest ridges of it in narrower ones. */
+    static final float TALL = 2.2f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
@@ -770,11 +758,12 @@ public final class MatterEngine {
         double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
         int l = levelFor(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL : 1), z + side);
+        float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .8f) / .9f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL + (HEAPED - TALL) * heap : 1), z + side);
     }
 
-    /** How far the first front that throws has run by the last step, m, and how fast it goes there, m/s; null: none. */
-    double @org.jetbrains.annotations.Nullable [] running() { return waves.running(time); }
+    /** How far the first front that throws the air has run by the last step, m, and how fast it goes there, m/s; null: none. */
+    public double @org.jetbrains.annotations.Nullable [] running() { return waves.running(time); }
 
     /** What a front lifts from the ground it meets, from its age {@code age}, s; it goes on with the engine's time, or as {@link #wave(Object, double, float)} says. */
     public Object wave(ua.zentix.matter.source.Front law, float x, float z, double age, long seed) { return wave(law, x, Double.NaN, z, age, seed, null); }
@@ -956,7 +945,7 @@ public final class MatterEngine {
         // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a strike's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
         for (Release r : now) if (r.age() < Givers.FRESH) givers.add(r); gaze();
         MatterCalls.mark(null); boolean far = dt > ALONG; now = now.stream().map(r -> far ? r.along(blocks, dt, law.windX, law.windZ, law.stable) : r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
-        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze(); waves.rolls(time, end, blocks, law.angle, eyeX, eyeZ, rolling(tight) * grid.slots);
+        for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze();
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         lawful = Math.max(asks(rolls), lawful * Math.exp(-dt));       // what it set going goes on for a second or so (est.)
         double[] of = new double[now.size()];
@@ -1244,7 +1233,7 @@ public final class MatterEngine {
         force.use(); force.f("LOAD", (float) (law.load * (thrown > 0 ? heavy / thrown : 1))); force.f4("FORCE", law.confinement, law.dustWeight, law.calmClean, law.calmMatter); force.f("MIXES", law.stirred); force.f("ROLLS", law.rolls); lobes(force);
         MatterGl.read(0, u1); MatterGl.read(2, m); MatterGl.read(3, phi); MatterGl.read(4, n); MatterGl.write(0, u, MatterGl.RGBA16F); ends(force, total * 2); over(force, 8); if (mixed != law.stirred) { mixed = law.stirred; MatterGl.Program apron = now(this.apron); apron.use(); wind(apron); }
         if (touch.groups() > 0) { GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, 3, sums); push.use(); ends(push, touch.groups()); touched(push); }
-        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); MatterGl.read(3, n); ends(hurl, total * 2); over(hurl, 8); }
+        if (waves.throwing(time)) { hurl.use(); waves.use(hurl, time, time + next); MatterGl.write(0, u, MatterGl.RGBA16F); MatterGl.read(0, u1); MatterGl.read(1, a); MatterGl.read(2, m); ends(hurl, total * 2); over(hurl, 8); }
         bodies.after(time, next); airs(next);
         average(u, 1); aprons(u, 3);      // the pressure asks the bricks beside themselves
     }
