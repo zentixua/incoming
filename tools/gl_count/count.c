@@ -28,6 +28,7 @@ COUNTED(void, glDrawElementsInstancedBaseVertex, DRAWS, (E m, I n, E t, D i, I k
 COUNTED(void, glDrawArraysIndirect, DRAWS, (E m, D i), (m, i))
 COUNTED(void, glDrawElementsIndirect, DRAWS, (E m, E t, D i), (m, t, i))
 COUNTED(void, glMultiDrawArrays, DRAWS, (E m, const I *f, const I *n, I k), (m, f, n, k))
+COUNTED(void, glMultiDrawElements, DRAWS, (E m, const I *n, E t, const D *i, I k), (m, n, t, i, k))
 COUNTED(void, glMultiDrawElementsBaseVertex, DRAWS, (E m, const I *n, E t, const D *i, I k, const I *b), (m, n, t, i, k, b))
 COUNTED(void, glMultiDrawElementsIndirect, DRAWS, (E m, E t, D i, I k, I s), (m, t, i, k, s))
 COUNTED(void, glMultiDrawElementsIndirectCountARB, DRAWS, (E m, E t, D i, P c, I k, I s), (m, t, i, c, k, s))
@@ -91,7 +92,7 @@ static void my_glFlushMappedBufferRange(E t, P o, P n) { GET(void, glFlushMapped
 #define O(name) {#name, (F) my_##name}
 F glXGetProcAddress(const unsigned char *n) {
     static const struct { const char *name; F f; } ours[] = {O(glDrawArrays), O(glDrawElements), O(glDrawRangeElements), O(glDrawElementsBaseVertex), O(glDrawArraysInstanced), O(glDrawElementsInstanced),
-        O(glDrawElementsInstancedBaseVertex), O(glDrawArraysIndirect), O(glDrawElementsIndirect), O(glMultiDrawArrays), O(glMultiDrawElementsBaseVertex), O(glMultiDrawElementsIndirect), O(glMultiDrawElementsIndirectCountARB),
+        O(glDrawElementsInstancedBaseVertex), O(glDrawArraysIndirect), O(glDrawElementsIndirect), O(glMultiDrawArrays), O(glMultiDrawElements), O(glMultiDrawElementsBaseVertex), O(glMultiDrawElementsIndirect), O(glMultiDrawElementsIndirectCountARB),
         O(glDispatchCompute), O(glDispatchComputeIndirect), O(glLinkProgram), O(glFinish), O(glGetBufferSubData), O(glClientWaitSync), O(glReadPixels), O(glTexImage2D), O(glTexImage3D), O(glTexStorage2D), O(glTexStorage3D),
         O(glTexSubImage2D), O(glTexSubImage3D), O(glDeleteTextures), O(glBufferData), O(glBufferStorage), O(glBufferSubData), O(glNamedBufferData), O(glNamedBufferStorage), O(glNamedBufferSubData), O(glDeleteBuffers), O(glFlushMappedBufferRange)};
     if (!strcmp((const char *) n, "benchCounts")) return (F) count;

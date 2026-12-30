@@ -76,7 +76,7 @@ class BenchProfile {
             // what a wrapper of ours lets the game do is the game's
             if (name.contains("mixinextras$bridge") || type.startsWith("com.llamalad7.mixinextras")) wrapped = true;
             // only while nothing above it was Java: the driver under the call, not a caller of one
-            if (system == null && type.startsWith("org.lwjgl.opengl")) driver = true;
+            if (system == null && (type.startsWith("org.lwjgl.opengl") || type.startsWith("org.lwjgl.glfw"))) driver = true;
             if (system == null && type.startsWith("ua.zentix.")) {
                 String s = system(type);
                 if (s.isEmpty()) { if (common == null) { common = shorter(f); shared = type.startsWith("ua.zentix.incoming.work") ? "work" : type.startsWith("ua.zentix.base") ? "base" : "other of ours"; } }
@@ -98,13 +98,11 @@ class BenchProfile {
             if (n.contains("GCThread") || n.contains("WorkerThread::run") || n.contains("G1")) return "collector";
             if (n.contains("gallium") || n.contains("llvmpipe") || n.contains("swrast")) return "drawing";
         }
-        if (t == null) return "other";
-        String n = Objects.requireNonNullElse(t.getJavaName(), Objects.requireNonNullElse(t.getOSName(), "other"));
+        // another native one (sound, the driver's workers) has the system's name of the thread that made it, the render thread's as a rule
+        if (t == null || t.getJavaName() == null) return "native";
+        String n = t.getJavaName();
         if (n.equals("Render thread") || n.equals("main") || t.getJavaThreadId() == 1) return "render";
         if (n.equals("Server thread")) return "server";
-        if (n.startsWith("llvmpipe") || n.startsWith("java:")) return "drawing";
-        if (n.startsWith("C1") || n.startsWith("C2")) return "compiler";
-        if (n.startsWith("G1") || n.startsWith("GC") || n.startsWith("ZWorker") || n.contains("Shenandoah")) return "collector";
         return "background";
     }
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The tables of tools/client_bench.sh out of its files: `python3 tools/client_bench.py <dir> [<dir> …]`, several folders side by side (before and after). Rounds of a scene are averaged."""
 import collections
+import datetime
 import glob
 import os
 import re
@@ -43,11 +44,17 @@ def read(folder):
         base = f[:-4]
         if os.path.exists(base + ".prof"): r["prof"] = [l.rstrip("\n").split("\t") for l in open(base + ".prof")]
         scaled(r)
-        for line in open(base + ".passes", errors="replace") if os.path.exists(base + ".passes") else ():
-            m = re.search(r"PASSES of (\d+) frames, card's ms a frame [\d.]+:(.*)", line)
-            if not m: continue
-            n = int(m[1]); r["pass_frames"] += n
-            for name, ms in re.findall(r" (\S.*?) (\d+\.\d+)(?= |$)", m[2]): r["passes"][name] += float(ms) * n
+        lines = open(base + ".passes", errors="replace").read().splitlines() if os.path.exists(base + ".passes") else []
+        zone, stamps = "+0000", []
+        for line in lines:
+            if line.startswith("zone "): zone = line[5:]
+            m = re.search(r"^\[(\S+ [\d:.]+)\].*PASSES of (\d+) frames, card's ms a frame [\d.]+:(.*)", line)
+            if m: stamps.append((datetime.datetime.strptime(m[1] + zone, "%d%b%Y %H:%M:%S.%f%z").timestamp() * 1000, int(m[2]), m[3]))
+        # a line tells of the period before the last (MatterCalls.card): only those that lie wholly in the window
+        for i in range(2, len(stamps)):
+            if stamps[i - 2][0] < r["n"]["from_ms"] or stamps[i - 1][0] > r["n"]["to_ms"]: continue
+            n = stamps[i][1]; r["pass_frames"] += n
+            for name, ms in re.findall(r" (\S.*?) (\d+\.\d+)(?= |$)", stamps[i][2]): r["passes"][name] += float(ms) * n
         scenes[os.path.basename(f).split(".")[0]].append(r)
     return scenes
 

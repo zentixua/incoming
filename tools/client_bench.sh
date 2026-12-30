@@ -27,7 +27,8 @@ while [ $# -gt 0 ]; do
 done
 source tools/soft_gl.sh
 card=1; by_lease || xvfb_on_card || card=
-out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$([ -z "$weak" ] || echo -weak)$([ "$quality" = MEDIUM ] || echo "-${quality,,}")}; mkdir -p "$out"; out=$(realpath "$out")
+kind=${view#--}
+out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo +edits)-${kind:-vanilla}-${quality,,}${size:+-$size}${weak:+-weak}${passes:+-passes}}; mkdir -p "$out"; out=$(realpath "$out")
 
 profiler() {
   local home=${INCOMING_PROFILER_HOME:-$HOME/.cache/incoming-async-profiler}
@@ -43,20 +44,22 @@ if command -v gcc > /dev/null; then
   mkdir -p mod/build; gcc -shared -fPIC -O1 -o mod/build/libglcount.so tools/gl_count/count.c -ldl; flags="$flags -Dorg.lwjgl.opengl.libname=$PWD/mod/build/libglcount.so"
 else echo "no gcc: the calls of the driver are not counted" >&2; fi
 if [ -z "$card" ]; then size=${size:-320x200}; flags="$flags -Dmatter.bricks=192"; export INCOMING_SOFT_HEAP=${INCOMING_SOFT_HEAP:-5g} INCOMING_SOFT_RESERVE_MB=${INCOMING_SOFT_RESERVE_MB:-1000}; fi
-wrap=()
 if [ -n "$weak" ]; then
   export MESA_GL_VERSION_OVERRIDE=4.1FC MESA_GLSL_VERSION_OVERRIDE=410 INCOMING_SOFT_HEAP=6g
-  flags="$flags -Xmx6g -XX:ActiveProcessorCount=4"; wrap=(taskset -c 0-3)
+  flags="$flags -Xmx6g -XX:ActiveProcessorCount=4"; INCOMING_JAVA_WRAP="taskset -c 0-3"; export INCOMING_JAVA_WRAP
 fi
 export INCOMING_CLIENT_JVM="$flags ${INCOMING_CLIENT_JVM:-}"
 
+# its settings and its world are changed here, and it is stopped at the end: never somebody else's client
+[ "$($D status)" = "not running" ] || { echo "a dev client of this checkout is open or waits for the card: tools/dev_client.sh stop" >&2; exit 1; }
 config=$RUN/config/incoming-client.toml
 # the client's own settings come back as they were
 if [ -f "$config" ]; then cp "$config" "$out/.config"; fi
 trap '$D stop > /dev/null 2>&1 || true; if [ -f "$out/.config" ]; then mv "$out/.config" "$config"; else rm -f "$config"; fi' EXIT
 [ -d "$world" ] || { INCOMING_SANDBOX_START=900 tools/sandbox.sh start --size 640x360; tools/sandbox.sh stop; }
 say() { $D cmd "$1" > /dev/null 2>&1 || true; }
-begin() { "${wrap[@]}" $D start client-bench "$@" $view ${size:+--size "$size"}; }
+# always from the kept town: without a view dev_client.sh goes on in the ruins of the last scene
+begin() { rm -rf "$RUN/saves/client-bench"; $D start client-bench "$@" $view ${size:+--size "$size"}; }
 # the mod rehearses its programs and a strike's code in a session's first seconds, minutes where a processor draws: nothing is measured meanwhile
 rehearsed() {
   local i log=$RUN/logs/latest.log
@@ -69,7 +72,6 @@ rehearsed() {
 
 kept="$(git rev-parse --path-format=absolute --git-common-dir)/../mod/run/dev-worlds/client-bench"
 if [ ! -d "${INCOMING_WORLDS:-}/client-bench" ] && [ ! -d "$kept" ]; then
-  rm -rf "$RUN/saves/client-bench"
   begin --from "$world"
   for c in 'gamerule doDaylightCycle false' 'gamerule doWeatherCycle false' 'gamerule doMobSpawning false' 'gamerule commandModificationBlockLimit 200000' 'time set noon' 'weather clear' 'kill @e[type=!player]' 'gamemode spectator' \
       'tp @s 0.5 78 20.5 180 12'; do say "$c"; done
@@ -104,7 +106,8 @@ scene() {
     *) echo "no scene $1" >&2; exit 2 ;;
   esac
 }
-for s in ${only//,/ }; do scene "$s" > /dev/null; done
+# a scene that fails leaves nothing of an earlier run in its place
+for s in ${only//,/ }; do scene "$s" > /dev/null; rm -f "$out/$s".[0-9]*.*; done
 rm -f "$RUN"/bench/*.tsv
 mkdir -p "$RUN/config"; printf 'effects_quality = "%s"\n' "$quality" > "$config"
 begin
@@ -119,7 +122,9 @@ take() {
   cp "$RUN/bench/$name.tsv" "$out/$name.tsv"
   # how it looked as it ended: whether the scene was the scene
   $D shot "bench-$name" --settle 0 > /dev/null && mv "$RUN/shots/bench-$name.png" "$out/$name.png" || true
-  tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|bricks of\|Can.t keep up\|failed\|ERROR' > "$out/$name.passes" || true
+  # the log tells the time of this machine's clock, the table may be made on another
+  date "+zone %z" > "$out/$name.passes"
+  tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|bricks of\|Can.t keep up\|failed\|ERROR' >> "$out/$name.passes" || true
   "$(dirname "$(cat "$RUN/dev/java")")/java" tools/BenchProfile.java "$out/$name.jfr" "$(awk -F'\t' '$1 == "from_ms" { print $2 }' "$out/$name.tsv")" "$(awk -F'\t' '$1 == "to_ms" { print $2 }' "$out/$name.tsv")" 1 2> /dev/null > "$out/$name.prof"
 }
 rehearsed
