@@ -40,7 +40,7 @@ Unit scheduling: `work.md`. Sable traps: `sable.md`. Explosions, falls and fires
 ## Ground after the charge
 - `CraterFalls`: live falling blocks capped per area and world; other falls become the block placed on its support
   (sand and gravel round a crater would spawn hundreds of entities).
-- `SurfaceDamage` (the nuke's shallow digging, and craters saved by older versions): fractional depth in cohesive material; whole metres removed, the
+- `SurfaceDamage` (craters saved by older versions; nothing makes new ones): fractional depth in cohesive material; whole metres removed, the
   rest stored; cracks are vanilla break packets refreshed (the client forgets them). Visible trace: `noSave` `block_display`s, capped, restored near
   players; look only (collision kept). A custom renderer must keep `DisplayRenderer`'s synced transform.
 
