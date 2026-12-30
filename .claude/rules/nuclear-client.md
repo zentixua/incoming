@@ -71,7 +71,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Mist behind the front (`CondensationRings`): rings in moist sheets of the air (`MoistLayers`), a dome between them. Set their causes (heights, thickness, humidity), never width,
   hollow or life. All comes from the detonation, not the client's weather or clock (`everybodySeesTheSame`).
 - `RingPass` runs after the engine, before the quads: each side of a sheet at its own distance (`matterFrontSeen`). Before the open sky mist only adds light; all rings' light is summed linear and shown once, or two sides meet in a seam.
-- Mist before a glowing ball takes only what it throws aside (`ringBefore`), or bars cross it; mist behind a ball takes none of its light, or a ball half gone is banded (`rings_gl.py`). On a bright sky it is under white (`ringHeld`).
+- Mist before a glowing ball takes only what it throws aside (`ringBefore`), or bars cross it; mist behind a ball takes none of its light, or a ball half gone is banded (`rings_gl.py`). On bright sky it is under white (`ringHeld`).
 - The fire's light on mist: `NukeBall.fire`, held under `NukeRings.shown`: a night's exposure clips it cream by a dark cap.
 - A ring is uneven by many patches round its circle: two or three broad ones are clouds beside the cap (`aRingToItsEnd`). Its outer rim is a clean circle, crisper than by the law of
   15 kt (`crisp`); at 3 Mt the law alone gives the rim of Dominic Yeso.
