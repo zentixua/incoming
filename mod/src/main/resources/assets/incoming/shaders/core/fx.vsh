@@ -50,7 +50,6 @@ uniform mat4 ProjMat;
 uniform float NukeOn;
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
-uniform mat4 NukeShell;
 // fire storms: maps of their fires and ground zeros from the eye (pall.glsl), light of the fires from below on the layer's smoke and dust
 uniform sampler2D Sampler7;
 uniform sampler2D Sampler8;
@@ -66,7 +65,7 @@ out float softness;
 out float fog;
 out float nearest;
 out float opacity;
-// how much the balls and shells between the eye and the square pass (their light: fx.fsh, by their picture)
+// how much the balls between the eye and the square pass (their light: fx.fsh, by their picture)
 out float nukeFront;
 // the square's place relative to the eye (fx.fsh: the matter engine's front)
 out vec3 eyeAt;
@@ -214,7 +213,7 @@ void main() {
     if (NukeOn > 0.5 && (UV1.x >= 0 || FxProbes < 0.5)) {
         vec3 p = place;
         float len = length(p);
-        if (len > 1e-3) nukeFront = nukeThrough(NukeAt, NukeLook, NukeShell, p / len, len, false);
+        if (len > 1e-3) nukeFront = nukeThrough(NukeAt, NukeLook, p / len, len, false);
     }
     eyeAt = Position / unfold;
 }

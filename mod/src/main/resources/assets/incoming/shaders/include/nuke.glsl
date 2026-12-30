@@ -104,12 +104,6 @@ vec3 nukeFilm3(vec3 x) {
     return d + (1.0 - d) * nukeFilmWhite(max(max(x.r, x.g), x.b));
 }
 
-// Ball on screen (NukeExposure.cap): surface light e (linear, eye adaptation adapt), exposed for same surface,
-// caps ball light on surroundings (Wilson-cloud shell)
-vec3 nukeBallCap(vec3 e, float adapt) {
-    return nukeFilm3(e * nukeBallGain(dot(e, vec3(0.2126, 0.7152, 0.0722)), adapt));
-}
-
 float hg(float g, float c) {
     float k = 1.0 + g * g - 2.0 * g * c;
     return (1.0 - g * g) / (k * sqrt(k));
@@ -117,8 +111,8 @@ float hg(float g, float c) {
 
 // Henyey–Greenstein phase for an extended disk source with angular-radius cosine mu0: along axis, use cone-averaged
 // scattering rather than point-source peak, 2F/(1 − mu0), F = (1 − g²)/(2g)·(1/(1 − g) − 1/√(1 + g² − 2g·mu0))
-// (phase integral over cone); farther off-axis, phase itself. A ball beside its Wilson shell spans tens of degrees;
-// point-like droplet peak (g 0.85: 82 times mean) made the shell around the ball several times brighter than it
+// (phase integral over cone); farther off-axis, phase itself. A ball beside the mist round it (fx_rings) spans tens of degrees;
+// point-like droplet peak (g 0.85: 82 times mean) made that mist several times brighter than the ball
 float hgDisc(float g, float c, float mu0) {
     float p = hg(g, c);
     if (1.0 - mu0 < 1e-3) return p;
@@ -154,7 +148,6 @@ float nukeNoise(vec3 p) {
 // ---------------------------------------------------------------- detonations of the frame (NukePass.Frame), farthest first; column i of each:
 //   at    = (centre of the ball from the eye; its radius, blocks, 0: rolled up)
 //   look  = (how much of the ball is still a ball; its pattern: frame position from -1 (none yet), share; ground under it from the eye)
-//   shell = (Wilson cloud: middle from the eye; radius; half-thickness; extinction in its middle, 1/block, 0: none)
 
 // The ball on the ray: distance (0: the eye is in it), and the share of the pixel it takes, whose width at one block is pixel
 vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
@@ -166,39 +159,15 @@ vec2 nukeBall(vec4 at, vec3 dir, float pixel) {
     return vec2(along - sqrt(max(r2 - off * off, 0.0)), clamp((at.w - off) / soft + 0.5, 0.0, 1.0));
 }
 
-// The shell where the ray up to end passes it, twice at most: (distance, optical depth, distance, optical depth). It is Gaussian across: the depth of
-// one pass is √π·half-thickness·extinction over the cosine of the ray to it, no less than 0.6 (presentation: with less its rim was a drawn line, a glass dome round the ball); past its rim it fades. None under the ground. Of a pass at
-// the eye or at end only the part between them counts: as a whole it went out over all the frame at once when the shell met the eye
+// How much of a sheet of mist at t, w thick, lies between the eye and end: counted as a whole, it went out over all the frame at once when it met the eye
 float nukeBetween(float t, float end, float w) {
     return clamp(0.5 * (tanh(clamp(1.2 * t / w, -9.0, 9.0)) + tanh(clamp(1.2 * (end - t) / w, -9.0, 9.0))), 0.0, 1.0);
 }
 
-vec4 nukeShell(vec4 at, vec4 look, vec4 shell, vec3 dir, float end) {
-    if (shell.w <= 0.0) return vec4(0.0);
-    vec3 b = vec3(at.x, shell.x, at.z);
-    float along = dot(dir, b), q2 = max(dot(b, b) - along * along, 0.0), r = shell.y, w = max(shell.z, 1e-3);
-    float base = 1.7724539 * w * shell.w;
-    vec4 hit = vec4(0.0);
-    if (q2 < r * r) {
-        float h = sqrt(r * r - q2);
-        float slant = max(h / r, 0.6), tau = base / slant;
-        hit = vec4(along - h, tau * nukeBetween(along - h, end, w / slant), along + h, tau * nukeBetween(along + h, end, w / slant));
-    } else {
-        float x = (sqrt(q2) - r) / w;
-        hit = vec4(along, 2.0 * base / 0.6 * exp(-x * x) * nukeBetween(along, end, w / 0.6), 1.0, 0.0);
-    }
-    hit.xz = clamp(hit.xz, 0.0, end);
-    if (dir.y * hit.x < look.w) hit.y = 0.0;
-    if (dir.y * hit.z < look.w) hit.w = 0.0;
-    return hit;
-}
-
-// What the balls and shells before a point pass of its light; own: the ball round the point is its source and hides nothing
-float nukeThrough(mat4 at, mat4 look, mat4 shell, vec3 dir, float len, bool own) {
+// What the balls before a point pass of its light; own: the ball round the point is its source and hides nothing
+float nukeThrough(mat4 at, mat4 look, vec3 dir, float len, bool own) {
     float through = 1.0;
     for (int i = 0; i < 4; i++) {
-        vec4 s = nukeShell(at[i], look[i], shell[i], dir, len);
-        through *= exp(-s.y - s.w);
         if (own && distance(at[i].xyz, dir * len) < 1.5 * at[i].w) continue;
         vec2 b = nukeBall(at[i], dir, 0.0);
         if (b.x < len) through *= 1.0 - b.y * look[i].x;

@@ -101,7 +101,7 @@ public final class NukeExposure {
     }
 
     /**
-     * On-screen ball and its light cap on what wraps around it ({@code nukeBallCap} in {@code nuke.glsl}): the ball
+     * On-screen ball and its light cap on what wraps around it: the ball
      * surface with light {@code rgb} (eye adaptation {@code adapt}) at exposure set by that surface — linear, per channel, into
      * {@code out}.
      */

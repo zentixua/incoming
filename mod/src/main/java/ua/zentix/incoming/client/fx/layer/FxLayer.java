@@ -372,7 +372,7 @@ public final class FxLayer {
             if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
             if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
             LayerTimes.mark(LayerTimes.Pass.SIGHT);
-            // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
+            // fireballs and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
             boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;
@@ -403,7 +403,7 @@ public final class FxLayer {
             int fire0 = nuclear ? NukePass.fire(0) : -1, fire1 = nuclear ? NukePass.fire(1) : -1;
             RenderSystem.setShaderTexture(7, fire0 >= 0 ? fire0 : atlas);
             RenderSystem.setShaderTexture(8, fire1 >= 0 ? fire1 : atlas);
-            // balls and shells in front of the quad (nuke.glsl)
+            // balls in front of the quad (nuke.glsl)
             NukePass.places(s, front);
             s.safeGetUniform("NukeOn").set(among ? 1f : 0f);
             SceneDepth.bindSee(s);
