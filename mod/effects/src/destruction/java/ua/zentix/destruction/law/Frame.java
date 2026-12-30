@@ -281,10 +281,15 @@ public final class Frame {
             return land;
         }
 
-        /** Nothing carries the mass: no part of a building is under it, and what is beside it could not bear its weight. */
+        /**
+         * Nothing carries the mass: no part of a building is under it, and what is beside it, or thin stone under it that goes down to the land, could not bear its weight. The
+         * roof of a house of plain stone lies on such: its walls are natural and no land, and over a band of windows only their corners go down.
+         */
         private boolean floats(LongArrayList mass) {
             double weight = 0, borne = 0;
             boolean thick = false;
+            LongOpenHashSet own = new LongOpenHashSet(mass);
+            Long2ByteOpenHashMap ways = new Long2ByteOpenHashMap();
             for (int k = 0; k < mass.size(); k++) {
                 int x = x(mass.getLong(k)), y = y(mass.getLong(k)), z = z(mass.getLong(k));
                 Stuff s = c.at(x, y, z);
@@ -294,6 +299,12 @@ public final class Frame {
                 while (c.at(x, y - d, z).natural()) d++;
                 thick |= s.natural() && d > THICK;
                 if (c.at(x, y - d, z).form() == Stuff.Form.PLATE) return false;
+                for (int[] o : SIDE) {
+                    if (o[1] > 0 || own.contains(key(x + o[0], y + o[1], z + o[2]))) continue;
+                    Stuff by = c.at(x + o[0], y + o[1], z + o[2]);
+                    if (!by.natural() || !goesDown(x + o[0], y + o[1], z + o[2], own, ways)) continue;
+                    borne += o[1] < 0 ? by.hold().crush() : Math.min(s.hold().shear(), by.hold().shear());
+                }
                 for (int i = 0; i < 6; i++) {
                     if (SIDE[i][1] != 0) continue;
                     Stuff by = c.at(x + SIDE[i][0], y, z + SIDE[i][2]);
@@ -301,6 +312,27 @@ public final class Frame {
                 }
             }
             return thick && borne < weight;
+        }
+
+        /** Whether thin natural blocks lead from here to the land, past the mass itself. */
+        private boolean goesDown(int x, int y, int z, LongOpenHashSet mass, Long2ByteOpenHashMap ways) {
+            long from = key(x, y, z);
+            if (ways.containsKey(from)) return ways.get(from) != 0;
+            LongOpenHashSet seen = new LongOpenHashSet();
+            LongArrayList q = new LongArrayList();
+            q.add(from);
+            seen.add(from);
+            boolean down = false;
+            for (int k = 0; k < q.size() && !down; k++) {
+                int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k));
+                down = q.size() > large || deep(cx, cy, cz);
+                for (int[] o : SIDE) {
+                    long n = key(cx + o[0], cy + o[1], cz + o[2]);
+                    if (!mass.contains(n) && !cut.contains(n) && !c.loosened(cx + o[0], cy + o[1], cz + o[2]) && c.at(cx + o[0], cy + o[1], cz + o[2]).natural() && seen.add(n)) q.add(n);
+                }
+            }
+            for (long n : q) ways.put(n, (byte) (down ? 1 : 0));
+            return down;
         }
 
         private static long key(int x, int y, int z) {

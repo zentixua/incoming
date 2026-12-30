@@ -81,6 +81,25 @@ class StandsTest {
         }
     }
 
+    /** A house of plain stone with a band of windows round it: over them only its corners carry the roof, and it is no island for that. */
+    @Test
+    void theRoofOfAStoneHouseIsNoIsland() {
+        for (Stuff window : new Stuff[]{Stuffs.GLASS, Stuff.AIR}) for (int thick : new int[]{3, 6}) {
+            Town t = new Town();
+            for (int x = 0; x < 11; x++) for (int z = 0; z < 11; z++) for (int y = 0; y < 12 + thick; y++) {
+                boolean wall = x % 10 == 0 || z % 10 == 0, corner = x % 10 == 0 && z % 10 == 0;
+                if (wall || y >= 12) t.set(x, y, z, wall && !corner && (y == 5 || y == 6) ? window : Stuffs.ROCK);
+            }
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 11; x++) for (int z = 0; z < 11; z++) for (int y = 0; y < 3; y++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            run(c);
+            assertEquals(0, hangs(c::at, 50, 60), "in the air, of a stone house with a roof " + thick + " thick and windows of " + window.name());
+            c.free();
+        }
+    }
+
     /** An island stays when the bridge to it goes, and so does what somebody hung in the air beside the house. */
     @Test
     void whatHungBeforeHangsOn() {
