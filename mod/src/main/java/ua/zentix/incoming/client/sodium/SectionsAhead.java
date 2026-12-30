@@ -198,8 +198,22 @@ public final class SectionsAhead {
         forget(old.out);
     }
 
-    /** What was taken since the last frame, bytes: it goes to the card in this one. */
-    public static long taken;
+    /** What was taken since the last frame, bytes and sections: it goes to the card in this one. */
+    private static long taken, count;
+    /** For the log: the most of it in one frame. */
+    private static long most, mostCount;
+
+    public static long taken() {
+        return taken;
+    }
+
+    public static void frame() {
+        if (taken > most) {
+            most = taken;
+            mostCount = count;
+        }
+        taken = count = 0;
+    }
 
     /** The finished section, if its time has come. */
     @Nullable
@@ -214,7 +228,6 @@ public final class SectionsAhead {
                 free(flash.out);
                 return null;
             }
-            taken += size;
             BurntAhead.shown(key);
             return now(level, section, flash.out, frame);
         }
@@ -236,6 +249,8 @@ public final class SectionsAhead {
 
     private ChunkBuildOutput now(ClientLevel level, RenderSection section, ChunkBuildOutput out, int frame) {
         blockEntities(level, section, out);
+        taken += out.getResultSize();
+        count++;
         shown++;
         return new ChunkBuildOutput(section, frame, out.translucentData, out.info, out.meshes);
     }
@@ -287,6 +302,6 @@ public final class SectionsAhead {
 
     @Override
     public String toString() {
-        return made + " sections built, " + shown + " shown, " + (bytes >> 20) + " MB kept, of the burnt land at most " + (burntMost >> 20);
+        return made + " sections built, " + shown + " shown, " + (bytes >> 20) + " MB kept, of the burnt land at most " + (burntMost >> 20) + "; the most shown in one frame " + mostCount + " sections, " + (most >> 10) + " KB";
     }
 }

@@ -89,7 +89,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "updateChunks", at = @At("HEAD"))
     private void incoming$frame(boolean immediately, CallbackInfo ci) {
-        SectionsAhead.taken = 0;
+        SectionsAhead.frame();
         incoming$store.collect();
         RuinsAhead.frame();
     }

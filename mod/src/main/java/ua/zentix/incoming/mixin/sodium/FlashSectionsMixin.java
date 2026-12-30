@@ -86,13 +86,13 @@ public abstract class FlashSectionsMixin {
     @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
             at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;hasBudgetRemaining()Z"))
     private boolean incoming$more(ChunkJobCollector collector, Operation<Boolean> has) {
-        return has.call(collector) || incoming$until != 0 && SectionsAhead.taken < incoming$AT_ONCE && System.nanoTime() < incoming$until;
+        return has.call(collector) || incoming$until != 0 && SectionsAhead.taken() < incoming$AT_ONCE && System.nanoTime() < incoming$until;
     }
 
     @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
             at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;isAvailable()Z"))
     private boolean incoming$moreUploads(UploadResourceBudget budget, Operation<Boolean> has) {
-        return has.call(budget) || incoming$until != 0 && SectionsAhead.taken < incoming$AT_ONCE && System.nanoTime() < incoming$until;
+        return has.call(budget) || incoming$until != 0 && SectionsAhead.taken() < incoming$AT_ONCE && System.nanoTime() < incoming$until;
     }
 
     @Inject(method = "scheduleRebuild", at = @At("HEAD"))
