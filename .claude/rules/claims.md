@@ -9,7 +9,7 @@ paths:
 # Claim protection (`claim/`)
 
 ## Design
-- One mechanism for every Incoming block write: candidate
+- One mechanism for every Incoming block write outside a real charge's own vanilla explosion list: candidate
   `ExplosionEvent.Detonate` batches on `api/ClaimQuery` (never finalized, no packet). Open Parties and Claims and FTB
   Chunks (ignores sourceless explosions unless `protect_unknown_explosions`, default true) answer without compat code;
   any other `Detonate` filter is asked too. FTB Chunks decides by the claim's `allow_explosions` alone, never
@@ -23,11 +23,11 @@ paths:
   finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.
-- The charge keeps its own `Start` veto (follow-ups run only if `happened()`); no `Detonate` of its own is posted, its blocks are asked by the same
-  question as everything after it. `StrikeClaims` asks for Incoming's writers (fragments, fires of the flash), the libraries by
+- `StrikeClaims`: the real charge keeps its own `Start` veto (follow-ups run only if `happened()`); its real `Detonate` list is diffed and a chunk with any removed position is denied to every later
+  writer of the strike; other writers ask as the strike's explosion. The libraries ask by
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim
-  mods let through what has no source. No answer is kept over a tick: each writer asks where and when it writes.
+  mods let through what has no source.
 - `NuclearClaims` (saved): denied chunks per detonation, never lifted. Any refusal at any position a chunk's ruin write
   changes (`RuinPlan.writes`) denies the whole chunk (its ruins are one result). A chunk not in memory gets only its
   stored answer.

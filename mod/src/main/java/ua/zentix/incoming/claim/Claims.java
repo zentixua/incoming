@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Claim protection for Incoming's world writes: candidate
+ * Claim protection for Incoming's world writes outside a real charge's own explosion list: candidate
  * {@code ExplosionEvent.Detonate} batches on a {@link ClaimQuery} (claim mods filter {@code Detonate}: Open Parties and
  * Claims and FTB Chunks by claimed chunk, others by position). Server thread only. A position in a chunk not in memory is
  * refused without asking: a handler reading its position must never load a chunk on the tick.

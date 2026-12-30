@@ -14,8 +14,9 @@ import ua.zentix.incoming.registry.ModParticles;
 import ua.zentix.incoming.registry.ModSounds;
 
 /**
- * Not a physical explosion: Incoming's question to claim protection. Before Incoming changes blocks (a blast's
- * own, a crater, broken glass, a collapse, fire, fragment dents, nuclear ruins, the flash, distant LOD copies), it posts {@code ExplosionEvent.Detonate} on {@code NeoForge.EVENT_BUS} with an explosion of this
+ * Not a physical explosion: Incoming's question to claim protection. Before Incoming changes blocks outside a real
+ * charge's own vanilla explosion (a crater, broken glass, a collapse, fire, fragment dents, nuclear ruins, the flash,
+ * distant LOD copies), it posts {@code ExplosionEvent.Detonate} on {@code NeoForge.EVENT_BUS} with an explosion of this
  * class: zero radius, block interaction {@code KEEP}, its block list the positions about to change. A handler removes the positions it protects, as it
  * does for any explosion, and Incoming leaves those positions as they are. A query with an empty block list and with
  * entities asks the same about bodies the blast is about to hurt. The event is posted on the

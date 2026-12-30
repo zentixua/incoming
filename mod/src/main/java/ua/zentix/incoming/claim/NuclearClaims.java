@@ -59,9 +59,13 @@ public final class NuclearClaims extends SavedData {
     public boolean allows(ServerLevel level, Detonation d, long chunk, long[] at, int n) {
         if (denied(d.id(), chunk)) return false;
         if (n == 0 || !Terrain.ready(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk))) return true;
-        if (made == null || madeFor != chunk) made = query(level, chunk);
+        ClaimQuery ask = made != null && madeFor == chunk ? made : query(level, chunk);
+        // a listener that makes us ask again gets a question of its own
+        made = null;
+        int refused = Claims.offer(level, ask, at, 0, n, null, true);
+        made = ask;
         madeFor = chunk;
-        if (Claims.offer(level, made, at, 0, n, null, true) == 0) return true;
+        if (refused == 0) return true;
         deny(level, d.id(), chunk);
         return false;
     }
