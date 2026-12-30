@@ -79,15 +79,15 @@ public abstract class ChunkMarksMixin {
     private void incoming$before(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
         incoming$changed = null;
         LevelChunk held = level.getChunkSource().getChunk(x, z, false);
-        incoming$before = held == null ? null : SectionMarks.Shot.of(held);
-        SectionMarks.reread = held;
+        incoming$before = held == null ? null : SectionMarks.Shot.of(held, RuinsAhead.ours(x, z));
+        SectionMarks.reads(held, incoming$before);
     }
 
     @Inject(method = "updateLevelChunk", at = @At("RETURN"))
     private void incoming$compare(int x, int z, ClientboundLevelChunkPacketData data, CallbackInfo ci) {
         SectionMarks.Shot before = incoming$before;
         incoming$before = null;
-        SectionMarks.reread = null;
+        SectionMarks.reads(null, null);
         LevelChunk held = before == null ? null : level.getChunkSource().getChunk(x, z, false);
         if (held != null) {
             // before anything is compared or drawn: its houses may be pieces by now

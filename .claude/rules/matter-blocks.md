@@ -73,7 +73,9 @@ every frame.
   section read from blocks keeps them when its chunk leaves (`grounded` tells which stand on ground; new block tags reread
   all). `far/GroundChanges` only queues columns; their heights are compared a few a frame.
 - Published bytes are shared and never written.
-- Nothing is asked of the world twice: surfaces of loaded chunks are kept until a block of their column changes, kinds and solidity of blocks
+- While a great burst is on its way every surface round it is asked, 1 km all of them and farther the points of the wide bricks (`GameBlocks.await`, `Spiral`), and holds until its ground changes.
+- Surfaces of absent chunks (`FarTops`) go with the change that names them; only those borrowed from a chunk held are asked anew, 2 s after a change. All of them went at the first change after a quiet time, the flash.
+- Nothing is asked of the world twice: surfaces of loaded chunks are kept until a block of their column changes (a chunk sent again: `Land.surface`, ours `SectionMarks.surface`, says which columns; a flash sends a whole town again with the same heights), kinds and solidity of blocks
   until the tags do (`ClientGas`). Asked anew at every step they were most of what the engine took of the render thread over a town.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
   its blocks arrive. `-Dmatter.exact` waits for them.
