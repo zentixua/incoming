@@ -7,11 +7,11 @@ import ua.zentix.incoming.nuclear.Detonation;
 import java.util.function.DoubleSupplier;
 
 /**
- * Wind behind the shock front at one location — the same law that carries wall-head dust ({@link BlastWall#carried}):
+ * Wind behind the shock front at one location:
  * along the ground away from ground zero, immediately behind the front {@link Detonation#blastWind} (Rankine–Hugoniot × √along-ground dynamic-pressure share),
  * then Friedlander u(t) = U(1 − t/t₊)e^(−t/t₊) (Glasstone and Dolan 1977, §3.57), where t₊ is the local positive phase
  * ({@link Detonation#positivePhaseTicks}); reversed and weaker in the negative phase (maximum e^(−2) of U at 2t₊).
- * Air displacement since arrival — ∫u dt = U·t₊·x·e^(−x), x = t/t₊: U·t₊/e at phase end ({@link BlastWall#CARRY}), then back.
+ * Air displacement since arrival — ∫u dt = U·t₊·x·e^(−x), x = t/t₊: U·t₊/e at phase end, then back.
  * It carries demolished pieces ({@link Fragments}) and breach dust ({@link NukeDust}) near the camera. Wind is sampled where
  * they were torn away: pieces and dust travel tens of blocks, over which pressure barely changes (⚠ approximation).
  * <p>
@@ -32,8 +32,6 @@ public final class BlastGust implements Fragments.Wind {
     /** Front arrival and positive phase, ticks since detonation; wind immediately behind the front, blocks per tick; direction from ground zero. */
     final double arrival, phase, u0, ax, az;
     private final DoubleSupplier clock;
-    /** Farthest air position ({@link #travel}): time in ticks since detonation, displacement in blocks; calculated on first request. */
-    private double peakTicks = Double.NaN, peakPath;
 
     private BlastGust(Detonation d, Vec3 at, DoubleSupplier clock) {
         this.d = d;
@@ -116,28 +114,6 @@ public final class BlastGust implements Fragments.Wind {
         double x = x(ticks);
         if (x <= 0) return 0;
         return Math.min(u0 * phase * x * Math.exp(-x), Math.max(0, front.radiusAt(ticks) - slant));
-    }
-
-    /**
-     * Total air distance traveled outward and back, blocks (nondecreasing): displacement up to the farthest position, then the entire
-     * return trip too. Displacement rises once and falls once (Friedlander wind changes sign once; the front only recedes),
-     * so there is one farthest position ({@link #peak}).
-     */
-    double travel(double ticks) {
-        if (Double.isNaN(peakTicks)) peak();
-        return ticks <= peakTicks ? path(ticks) : 2 * peakPath - path(ticks);
-    }
-
-    /** Time and displacement of the farthest air position: ternary search (unimodal displacement) from arrival to three phases. */
-    private void peak() {
-        double lo = arrival, hi = arrival + 3 * phase;
-        for (int i = 0; i < 60; i++) {
-            double m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
-            if (path(m1) < path(m2)) lo = m1;
-            else hi = m2;
-        }
-        peakTicks = 0.5 * (lo + hi);
-        peakPath = path(peakTicks);
     }
 
     @Override

@@ -17,8 +17,9 @@ as a charred frame, leaves, wool and thin boards are gone. The tests in `FireTes
   and never fills the room. The client's volume shows the smoke; both must agree on the height of the layer.
   Harm asks for the smoke at a point (`Fires.smoke`): the eyes of one who stands and of one who crouches are in the same block, and the edge of the layer hangs between them.
 - A step is cut into parts (`begin`, then `work` until true) for `WorkBudget`; how it is cut never shows. Only cells something happens to are looked at (`active`): a cold ruin
-  is free. What a flame reaches is found every 3 s and kept as cells, so a town of 38 000 burning blocks costs about 9 ms a tick and a wood of 12 000 about 1 (est., measured beside
-  another load). Never add a scan of the world to every step.
+  is free. What a flame reaches is found every 3 s and kept as cells. Reading the world's blocks is the dearest part of a step, so flames, rooms and glow read each once a step (`Known`);
+  the part that changes cells (`CHANGE`) and whoever calls from outside ask the `Place` itself. A step costs about 6 ms for each thousand burning blocks (cloud CPU, `FireBench`), spread over its ten ticks.
+  Never add a scan of the world to every step.
 - One lit block must light the next before it is burnt out: a flame with none beside it uses its fuel slowly (`ALONE`). Stronger heat sideways cures it too, but doubles the
   first minute, which has to stay small.
 - Flames go up; the way down is what falls (`fall`): a block that burnt through drops burning on the first block under it. Without it a fire on a roof or on top of a heap in a wind

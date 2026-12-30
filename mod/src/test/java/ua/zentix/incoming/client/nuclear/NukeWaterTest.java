@@ -58,21 +58,20 @@ class NukeWaterTest {
     }
 
     /**
-     * The head of the wall above the water is splashes behind the dark ring: its leading edge lags behind the edge of the dust on the path of the head behind the last {@link WaterModel#SPRAY_LAG} (the drops do not rise immediately; {@link BlastWall#slot}), and the dust above the land goes
+     * The head of the wall above the water is splashes behind the dark ring: its leading edge lags behind the edge of the dust on the path of the head behind the last {@link WaterModel#SPRAY_LAG} (the drops do not rise immediately; {@link BlastWall#head}), and the dust above the land goes
      *  with the head.
      */
     @Test
     void sprayWallTrailsTheDarkRing() {
         BlastWall wall = new BlastWall(SEA);
-        float[] s = new float[BlastWall.SLOT];
         for (double t : new double[]{3, 6}) {
-            assertTrue(wall.slot(t, s));
-            double head = s[0], lag = s[5], low = 0.1 * s[2] * s[6];
+            BlastWall.Head s = wall.head(t);
+            double head = s.edge(), lag = s.lag(), low = 0.1 * s.top() * s.crest();
             assertTrue(lag > 30, t + " s: path of the head during the rise of the spray " + lag);
-            assertTrue(s[7] > 0, t + " s: no splashes");
-            assertTrue(BlastWall.sigma(s, head - 0.25 * lag, 0, low, 0) > 0, t + " s: there is no dust on the head");
-            assertEquals(0, BlastWall.sigma(s, head - 0.7 * lag, 0, low, 1), t + " s: splashes ahead, near the dark ring");
-            assertTrue(BlastWall.sigma(s, head - lag - 0.5 * s[1], 0, low, 1) > 0, t + " s: no splashes behind the ring");
+            assertTrue(s.spray() > 0, t + " s: no splashes");
+            assertTrue(s.sigma(head - 0.25 * lag, 0, low, 0, 0) > 0, t + " s: there is no dust on the head");
+            assertEquals(0, s.sigma(head - 0.7 * lag, 0, low, 1, 0), t + " s: splashes ahead, near the dark ring");
+            assertTrue(s.sigma(head - lag - 0.5 * s.length(), 0, low, 1, 0) > 0, t + " s: no splashes behind the ring");
         }
     }
 

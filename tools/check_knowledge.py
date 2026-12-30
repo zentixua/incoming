@@ -21,6 +21,7 @@ changes what agents know. Checks:
     exists: a rewrite that drops the rule fails here instead of silently.
   - A session sees every tool there is: each file and folder of tools/ (tests aside) is named in AGENTS.md, a rule or a
     skill, each skill in AGENTS.md, and every `tools/…` path these texts name exists.
+  - A `Class.member` of ours that a rule, a skill or AGENTS.md names exists, so a rename does not leave a rule that misleads.
   - Public repository: no IPv4 addresses (except loopback/any/multicast), private mounts, personal e-mail addresses
     or claude.ai links in AGENTS.md, rules or any plugin file.
 Run: python3 tools/check_knowledge.py [repo root]; exit 1 with the list of problems.
@@ -56,7 +57,7 @@ PRIVATE = [
     (re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b|224\.)(?:\d{1,3}\.){3}\d{1,3}\b"), "IPv4 address"),
     (re.compile(r"/mnt/project-files"), "private claude.ai project files path"),
     (re.compile(r"claude\.ai/(?:chat|project|artifact)"), "claude.ai link"),
-    (re.compile(r"[\w.+-]+@(?!(?:example\.(?:com|org)|anthropic\.com|users\.noreply\.github\.com)\b)[\w-]+\.[\w.-]+"),
+    (re.compile(r"(?<![\w.+-])[\w.+-]+@(?!(?:example\.(?:com|org)|anthropic\.com|users\.noreply\.github\.com)\b)[\w-]+\.[\w.-]+"),
      "e-mail address"),
 ]
 
@@ -112,6 +113,33 @@ def check_tools(root: Path, files: list[str]) -> list[str]:
     for named in sorted(set(re.findall(r"`([\w./-]+\.(?:py|sh))\b", texts.get(catalogue, "")))):
         if named.rsplit("/", 1)[-1] not in known:
             problems.append(f"{catalogue.relative_to(root)}: names `{named}`, which does not exist")
+    return problems
+
+
+def check_members(root: Path, files: list[str]) -> list[str]:
+    """`Class.member` of ours in the rules, skills and AGENTS.md exists: in a file that declares the class or one it extends."""
+    source: dict[str, str] = {}  # class, nested ones too -> the text of the files that declare it
+    above: dict[str, set[str]] = {}
+    top = set()
+    for f in files:
+        if f.endswith(".java") and (root / f).is_file():
+            top.add(Path(f).stem)
+            text = (root / f).read_text(encoding="utf-8")
+            for name, parents in re.findall(r"\b(?:class|record|enum|interface)\s+(\w+)[^{;]*?((?:extends|implements)\s[^{;]*)?\{", re.sub(r"/\*[\s\S]*?\*/|//.*", "", text)):
+                source[name] = source.get(name, "") + text
+                above.setdefault(name, set()).update(re.findall(r"\b[A-Z]\w+", parents))
+
+    def has(name: str, member: str, seen: frozenset = frozenset()) -> bool:
+        if name not in source:  # a class of the game or of Java: what it has is not known here
+            return bool(seen)
+        return bool(re.search(rf"\b{member}\b", source[name])) or any(has(p, member, seen | {name}) for p in above[name] - seen - {name})
+
+    problems = []
+    for f in [root / "AGENTS.md", *sorted((root / ".claude/rules").glob("*.md")), *sorted((root / SKILLS).rglob("*.md"))]:
+        for quoted in re.findall(r"`([^`\n]+)`", f.read_text(encoding="utf-8")):
+            for name, member in re.findall(r"(?<![\w.])([A-Z]\w+)\.(\w+)(?!\w|\*)", quoted):
+                if name in top and member not in ("java", "class", "md") and not has(name, member):
+                    problems.append(f"{f.relative_to(root)}: names `{name}.{member}`, which {name} does not have")
     return problems
 
 
@@ -176,6 +204,7 @@ def check(root: Path) -> list[str]:
         problems.append(f"AGENTS.md lists `{name}` but .claude/rules/{name} does not exist")
 
     problems += check_tools(root, files)
+    problems += check_members(root, files)
 
     plugin = root / PLUGIN
     for j in [plugin / ".claude-plugin/plugin.json", plugin / "hooks/hooks.json", root / ".claude-plugin/marketplace.json"]:

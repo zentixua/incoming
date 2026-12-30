@@ -67,7 +67,7 @@ public class ReplayExportFramesProbeTest {
                 double age = clock.at(job.tick % 1);
                 assertEquals(Math.max(0, start + job.tick - birth), age, "export frame " + f);
                 if (f > 30) assertTrue(age > previous, "held export frame " + f);
-                sigma[f] = wall.sigmas(age / 20, new double[3]);
+                sigma[f] = densest(wall, age / 20);
                 previous = age;
             }
             assertTrue(java.util.Arrays.stream(sigma).max().orElseThrow() > 0);
@@ -79,7 +79,7 @@ public class ReplayExportFramesProbeTest {
                     Replay.marker((int) editorTick[0] + 1, twelfths == 0, () -> {}, () -> {});
                     assertEquals(Math.max(0, editorTick[0] - birth), clock.at(0), "tick reader at next marker");
                     if (twelfths % 4 == 0)
-                        assertEquals(sigma[twelfths / 4], wall.sigmas(clock.at(0.9) / 20, new double[3]));
+                        assertEquals(sigma[twelfths / 4], densest(wall, clock.at(0.9) / 20));
                 }
             }
             editorTick[0] = start + 31.25;
@@ -91,5 +91,10 @@ public class ReplayExportFramesProbeTest {
             Replay.reset();
             for (var entry : saved.entrySet()) entry.getKey().set(null, entry.getValue());
         }
+    }
+
+    private static double densest(BlastWall wall, double t) {
+        BlastWall.Head head = wall.head(t);
+        return head == null ? 0 : head.dense();
     }
 }
