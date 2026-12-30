@@ -25,7 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * An explosion at the edge of loading does not load chunks synchronously: the soil and surface of the impact point, the ring of fire of a rocket, broken glass
+ * An explosion at the edge of loading does not load chunks synchronously: the soil and surface of the impact point, broken glass
  *  and logs of trunks felled by a nuclear explosion, read and change only ready-made chunks. Checking - on a fresh chunk without a
  *  ticket: reading an unready chunk on the server loads it directly in the call, and the chunk would be ready after the call.
  */
