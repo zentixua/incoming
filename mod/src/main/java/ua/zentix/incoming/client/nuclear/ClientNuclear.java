@@ -909,9 +909,6 @@ public final class ClientNuclear {
             if ((a.pall.visible(a.ticks(0)) || wall > 0) && (a.overWater() || a.ticks(0) >= SURVEYED_FROM)) {
                 SURVEYS.add(a);
             }
-            // firestorm tornadoes follow terrain beneath them
-            // the tick's own age: a frame-fraction query of the next tick would advance the clock past every frame of this one
-            if (heights != null) a.storm.track(a.ticks(0) / 20.0, heights);
             // spawners add particles per tick of elapsed age: none while held (the frozen particle pool would only pile up)
             if (!held) {
                 NukeWater.tick(a, level, eye);

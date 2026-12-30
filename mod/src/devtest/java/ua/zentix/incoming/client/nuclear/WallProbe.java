@@ -3,6 +3,7 @@ package ua.zentix.incoming.client.nuclear;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FireStormLaw;
 
 import java.util.Locale;
 
@@ -33,7 +34,7 @@ public final class WallProbe {
             boolean head = a.wall.slot(t, s) && s[3] > 0;
             b.append(String.format(Locale.ROOT, " | det %d %.0f kt %s: t %.2f s, clock %.1f s, camera range %.0f, shock radius %.1f, fire growth %.4f",
                     d.id(), d.yieldKt(), d.surface() ? "surface" : "air", t, a.clockSeconds(0), range, d.frontRadius(ticks),
-                    FireStorm.growth(a.clockSeconds(0))));
+                    FireStormLaw.growth(a.clockSeconds(0))));
             if (!head) {
                 b.append(", no head");
                 continue;
