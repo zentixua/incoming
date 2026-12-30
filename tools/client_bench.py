@@ -110,7 +110,7 @@ def report(folder):
             ["garbage of all threads, MB/s"] + second("bytes_all", M), ["of the render thread, MB/s"] + second("bytes_render", M), ["collections"] + n("collections"), ["in them, ms"] + n("collecting_ms"), ["heap, most, MB"] + n("heap_most", M)]
     if counted:
         rows += [["draw calls a frame"] + piece("draws"), ["compute runs a frame"] + piece("dispatches"), ["uploads a frame"] + piece("uploads"), ["uploaded, KB a frame"] + piece("upload_bytes", 1 / 1024),
-                 ["programs linked in the scene"] + n("programs"), ["calls that may wait, a frame"] + piece("waits"),
+                 ["storage made on the card, KB a frame"] + piece("made_bytes", 1 / 1024), ["programs linked in the scene"] + n("programs"), ["calls that may wait, a frame"] + piece("waits"),
                  ["textures alive, most, MB"] + n("card_textures_most", M), ["buffers alive, most, MB"] + n("card_buffers_most", M)]
     if any("card_free_least" in r["n"] for rs in data.values() for r in rs): rows.append(["card's memory free, least, MB"] + n("card_free_least", M))
     print("### The scenes\n"); table([""] + scenes, rows)
@@ -159,14 +159,14 @@ def report(folder):
                 for k, v in r["passes"].items(): got[s][k] += v / max(r["pass_frames"], 1) / len(data[s])
         matrix("The smoke's passes on the card, ms a frame", scenes, got, 2, 0.02)
     for s in scenes:
-        rows, columns = [], ["card_ms", "work_ms"] + (["draws", "dispatches", "uploads", "upload_bytes", "waits"] if counted else []) + ["bytes"]
+        rows, columns = [], ["card_ms", "work_ms"] + (["draws", "dispatches", "uploads", "upload_bytes", "made_bytes", "waits"] if counted else []) + ["bytes"]
         names = dict.fromkeys(k for r in data[s] for k in r["piece"])
         value = lambda name, c: mean(data[s], lambda r: r["piece"].get(name, {}).get(c, 0))
         for name in names:
             if max(value(name, "card_ms"), value(name, "work_ms")) < 0.02 and value(name, "bytes") < 1024: continue
             rows.append([name, show(value(name, "card_ms"), 2), show(value(name, "work_ms"), 2)] + ([show(value(name, c), 1) for c in columns[2:-1]] if counted else []) + [show(value(name, "bytes") / 1024, 1)])
         print(f"<details><summary>{s}: the frame in pieces; the dearest methods; who makes the garbage</summary>\n")
-        table(["piece", "card, ms", "processor, ms"] + (["draws", "computes", "uploads", "bytes up", "waits"] if counted else []) + ["garbage, KB"], rows)
+        table(["piece", "card, ms", "processor, ms"] + (["draws", "computes", "uploads", "bytes up", "bytes of storage made", "waits"] if counted else []) + ["garbage, KB"], rows)
         tops, makers = collections.Counter(), collections.Counter()
         for r in data[s]:
             for row in r["prof"]:

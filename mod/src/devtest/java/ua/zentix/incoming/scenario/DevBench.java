@@ -39,7 +39,7 @@ import java.util.function.Consumer;
  */
 final class DevBench extends DevTake {
     /** Of {@code tools/gl_count/count.c}, in its order. */
-    private static final String[] CALLS = {"draws", "dispatches", "uploads", "upload_bytes", "programs", "waits"};
+    private static final String[] CALLS = {"draws", "dispatches", "uploads", "upload_bytes", "programs", "waits", "made_bytes"};
     /** Of the same: the programs; and what are no sums, bytes of the textures and of the buffers that live now. */
     private static final int PROGRAMS = 4, TEXTURES = CALLS.length, BUFFERS = TEXTURES + 1;
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

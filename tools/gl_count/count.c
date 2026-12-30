@@ -1,12 +1,13 @@
 // Stands between LWJGL and the driver (-Dorg.lwjgl.opengl.libname) and counts what the game asks of it, whoever asks: the game, Sodium, our raw calls. For tools/client_bench.sh.
-// The game reads the numbers at the address it gets for "benchCounts" (devtest DevBench): draws, dispatches, uploads, their bytes, programs linked, calls that wait for the card;
+// The game reads the numbers at the address it gets for "benchCounts" (devtest DevBench): draws, dispatches, uploads, their bytes, programs linked, calls that wait for the card, bytes of storage made;
 // then bytes of the textures and of the buffers alive. What is written into a buffer that stays mapped is not seen, a picture's bytes are its texels by their format.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 typedef unsigned E; typedef int I; typedef intptr_t P; typedef const void *D; typedef void (*F)(void);
-enum { DRAWS, DISPATCHES, UPLOADS, BYTES, PROGRAMS, WAITS, TEXTURES, BUFFERS, ALL };
+enum { DRAWS, DISPATCHES, UPLOADS, BYTES, PROGRAMS, WAITS, MADE, TEXTURES, BUFFERS, ALL };
 static int64_t count[ALL];
 static F (*next)(const char *);
 static F real(const char *n) {
@@ -60,7 +61,11 @@ static int64_t given(I w, I h, I d, E f, E t) {
 }
 enum { NAMES = 1 << 17, LEVELS = 16 };
 static int64_t textures[NAMES][LEVELS], buffers[NAMES];
-static void holds(int64_t *of, E sum, int64_t bytes) { count[sum] += bytes - *of; *of = bytes; }
+// each of 4 MB and more is told in the client's output: whose it is, its size and format say
+static void holds(int64_t *of, E sum, int64_t bytes) {
+    if ((bytes >= 4 << 20 || *of >= 4 << 20) && bytes != *of) fprintf(stderr, "[glcount] %s %ld: %.1f -> %.1f MB, alive %.0f + %.0f MB\n", sum == TEXTURES ? "texture" : "buffer", sum == TEXTURES ? (long) ((of - textures[0]) / LEVELS) : (long) (of - buffers), *of / 1048576., bytes / 1048576., count[TEXTURES] / 1048576., count[BUFFERS] / 1048576.);
+    count[sum] += bytes - *of; count[MADE] += bytes; *of = bytes;
+}
 static int64_t *texture(E t, I level) {
     I name = geti(t == 0x0DE1 ? 0x8069 : t == 0x806F ? 0x806A : t == 0x8C1A ? 0x8C1D : t == 0x0DE0 ? 0x8068 : 0x8514);              // 2D, 3D, array, 1D, else a cube
     return name > 0 && name < NAMES && level < LEVELS ? &textures[name][level] : 0;
