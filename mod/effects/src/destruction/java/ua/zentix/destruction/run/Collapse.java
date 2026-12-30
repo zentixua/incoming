@@ -21,7 +21,6 @@ import ua.zentix.destruction.law.Cells;
 import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Frame;
-import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuff;
 
 /**
@@ -86,8 +85,6 @@ public final class Collapse {
     public @Nullable Consumer<String> why;
     /** For the bench: time spent on the frame, the physics, the pieces, ns. */
     public long nsFrame, nsPhysics, nsPieces;
-    /** Of the frame: the looks, and the loads of the steps after them. */
-    public long nsLook, nsLoad;
     /** Times the building was taken in anew: the longest single thing the laws do. */
     public int looks;
 
@@ -974,15 +971,6 @@ public final class Collapse {
     // ---- a step ----
 
     public void step() {
-        Split.enter();
-        try {
-            go();
-        } finally {
-            Split.leave();
-        }
-    }
-
-    private void go() {
         time += DT;
         steps++;
         long t0 = System.nanoTime();
@@ -1001,9 +989,7 @@ public final class Collapse {
         }
         if (due && !wait) {
             due = false;
-            long since = System.nanoTime();
             look();
-            nsLook += System.nanoTime() - since;
         }
         // while the frame waits for a look, or all that strikes it till then would strike at once
         if (frame != null && steps % LOOKS == 0 && (open > 0 || due)) frame.moment();
@@ -1025,34 +1011,26 @@ public final class Collapse {
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
-        if (frame != null) {
-            nsLoad += frame.nsLoad;
-            frame.nsLoad = 0;
-        }
         if (fails != null) throw fails;
         if (pieces.isEmpty()) return;
         for (Piece p : pieces) {
             if (p.drag > 0) solids.speed(p, p.speed.mul(Flight.kept(p.drag, p.speed, DT)));
             p.speedWas.set(p.speed);
             p.spinWas.set(p.spin);
+            solids.near(p, DT);
         }
-        solids.near(pieces, DT);
         for (Hull h : hulls) solids.near(h.at().x, h.at().y, h.at().z, Math.min(HELD, h.radius()) + h.speed().length() * DT);
         solids.step(DT);
         for (Hull h : hulls) solids.read(h);
         long t2 = System.nanoTime();
         nsPhysics += t2 - t1;
-        // what one of them does now is felt by the others in the next step only
-        byte[] ahead = new byte[pieces.size()];
-        solids.read(pieces, k -> ahead[k] = lives(pieces.get(k), true));
         List<Piece> was = new ArrayList<>(pieces);
         pieces.clear();
         waiting = was.size();
         try {
-            for (int k = 0; k < ahead.length; k++) {
-                Piece p = was.get(k);
+            for (Piece p : was) {
                 waiting--;
-                if (fails == null && ahead[k] != STAYS && lives(p, false) == GOES) drop(p);
+                if (fails == null && !lives(p)) drop(p);
                 else pieces.add(p);
             }
         } finally {
@@ -1087,66 +1065,54 @@ public final class Collapse {
         }
     }
 
-    /** Of a piece after a step: it broke or came to rest; it goes on; it touches more than itself, to be asked in its turn. */
-    private static final byte GOES = 0, STAYS = 1, ASKS = 2;
-
-    /**
-     * Follows the piece after a step. {@code ahead}: of many at once on several threads, before any of them has changed what stands: most fly on or lie as they lay, and nothing but the piece itself is
-     * touched. What is more than that is {@link #ASKS}, and nothing has been done.
-     */
-    private byte lives(Piece p, boolean ahead) {
+    /** Follows the piece after a step; false: it broke or came to rest. */
+    private boolean lives(Piece p) {
+        solids.read(p);
         int s = p.size();
         if (p.at.y < -400) {
-            if (ahead) return ASKS;
             // out of the world: nothing to lie on, but not lost either
             for (int k = 0; k < s; k++) {
                 Vector3f c = p.centre(k, new Vector3f());
                 crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, 0, 0, 0));
             }
-            return GOES;
+            return false;
         }
         // the blow: change of speed beyond gravity, at the middle and at the rim
         Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0), change = new Vector3f(d);
         float blow = d.length();
         if (s <= BIG) blow += .5f * p.radius * d.set(p.spin).sub(p.spinWas).length();
-        Hull aboard = null;
-        if (blow > .05f) {
-            if (!ahead) aboard = press(p, blow, change);
-            else if (!hulls.isEmpty() || leans(p)) return ASKS;
-        }
+        aboard = null;
+        if (blow > .05f) press(p, blow, change);
         float lost = p.kg * (p.speedWas.lengthSquared() - p.speed.lengthSquared()) / 2;
         boolean young = time - p.born <= .12f;
         // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
         boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
         // what goes to bits tells of its energy itself
-        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
-        if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
+        boolean tells = blow > 1 && lost > 500 && !thrown;
         p.told = tells ? lost / p.kg : 0;
         if (tells) struck(p, lost);
-        if (breaks) {
+        if (!young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s)) {
             if (s > BIG) chip(p);
             else shatter(p, s > 40 ? 14 : s > 8 ? 4 : 1, s > 40 ? .95f : .8f);
-            return GOES;
+            return false;
         }
         if (thrown) {
             shatter(p, 1, 0);
-            return GOES;
+            return false;
         }
-        if (crumbles && crushes(p)) {
+        if (s > BIG && !young && (steps + p.id) % 6 == 0 && crushes(p)) {
             chip(p);
-            return GOES;
+            return false;
         }
         // beside a craft it rests on the ground or on the craft: one under way would carry it along for ever, one that pushes in vain goes past it for ever
         float moves = (aboard == null ? p.speed.length() : Math.min(p.speed.length(), p.speed.distance(aboard.speed()))) + .5f * p.spin.length();
-        int still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
+        p.still = moves < .6f ? p.still + 1 : Math.max(0, p.still - 1);
         // slow and long on its way, but on something: at the top of its flight a piece is slow too
-        boolean lain = time - p.born > 5 && moves < 2 && s <= 40 && blow > .5f * G * DT, rests = still > (s > 40 ? 90 : 18) || lain;
-        if (ahead && rests) return ASKS;
-        p.still = still;
-        if (!rests) return STAYS;
+        boolean lain = time - p.born > 5 && moves < 2 && s <= 40 && blow > .5f * G * DT;
+        if (p.still <= (s > 40 ? 90 : 18) && !lain) return true;
         if (s > 12) shatter(p, 5, .85f);
         else settle(p);
-        return GOES;
+        return false;
     }
 
     /** Energy a piece lost in a step, at the low ones of its blocks. */
@@ -1257,30 +1223,20 @@ public final class Collapse {
         return bears > 0 && p.mass > bears;
     }
 
+    /** The craft the piece looked at last touched. */
+    private Hull aboard;
+
     private final int[] leans = new int[512];
 
-    /** The block of the frame right under this one of the piece, below 0 for none. */
-    private int under(Piece p, int k, Vector3f c) {
-        p.centre(k, c);
-        return frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
-    }
-
-    /** It lies on something the frame knows. */
-    private boolean leans(Piece p) {
-        Vector3f c = new Vector3f();
-        for (int k = 0; frame != null && k < p.size(); k++) if (under(p, k, c) >= 0) return true;
-        return false;
-    }
-
-    /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. The craft it touches, or null. */
-    private @Nullable Hull press(Piece p, float blow, Vector3f change) {
-        if (frame == null && hulls.isEmpty()) return null;
-        Hull aboard = null;
+    /** The load of a blow, or of a weight at rest, on the standing blocks right under the piece. */
+    private void press(Piece p, float blow, Vector3f change) {
+        if (frame == null && hulls.isEmpty()) return;
         Vector3f c = new Vector3f();
         int under = 0, on = 0;
         int[] nodes = leans;
         for (int k = 0; frame != null && k < p.size() && under < nodes.length; k++) {
-            int i = under(p, k, c);
+            p.centre(k, c);
+            int i = frame.at(floor(c.x) + x0, floor(c.y - .75f) + y0, floor(c.z) + z0);
             if (i >= 0) nodes[under++] = i;
         }
         List<IntOpenHashSet> hit = new ArrayList<>(hulls.size());
@@ -1299,7 +1255,6 @@ public final class Collapse {
             if (share > 0) hulls.get(i).struck(p.mass * share, change.x, change.y, change.z);
             for (int cell : hit.get(i)) hulls.get(i).press(cell, load);
         }
-        return aboard;
     }
 
     private void settle(Piece p) {
@@ -1380,15 +1335,6 @@ public final class Collapse {
 
     /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops, and for a fall whose motion met an error. */
     public void finish() {
-        Split.enter();
-        try {
-            end();
-        } finally {
-            Split.leave();
-        }
-    }
-
-    private void end() {
         // places still to be looked at without a look to come: the last one met an error
         if (open > 0 || due || asks || !px.isEmpty()) {
             open = 0;

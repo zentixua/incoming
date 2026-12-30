@@ -534,8 +534,15 @@ public final class MatterPicture {
         return new float[]{(float) x, (float) y, (float) z, (float) near, wide >= Math.PI ? -1 : (float) Math.cos(wide)};
     }
 
+    /** Which way the light comes from that shapes the lumps of a wave: the fire's, a little raised, else the sun ({@code march.csh}, {@code key_}). */
+    float[] key = {0, 1, 0};
+    private void key(float[] heated, float[] sun) {
+        if (heated[3] >= 1e8f) { key = sun.clone(); return; }
+        float x = heated[0], z = heated[2], all = (float) Math.sqrt(x * x + .25 + z * z); key = new float[]{x / all, .5f / all, z / all};
+    }
+
     private void bodies(MatterGl.Program q, float share, View v) {
-        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]);
+        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]); key(to, sun);
         for (int h = 0; h < 2; h++) {
             float[] b = both[h];
             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }

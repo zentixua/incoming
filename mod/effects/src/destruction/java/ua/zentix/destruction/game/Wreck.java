@@ -184,7 +184,7 @@ public final class Wreck {
     /** Tick of its last event, weakening by fire or water too. */
     private int told;
     /** For the log and the bench: ns on the server thread and in the laws, ticks the laws were late, blocks moved. */
-    long nsServer, nsLaws, nsFrame, nsPhysics, nsPieces, nsTold, nsLook, nsLoad, longest, worstServer, bytes;
+    long nsServer, nsLaws, nsFrame, nsPhysics, longest, worstServer, bytes;
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
@@ -511,18 +511,13 @@ public final class Wreck {
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             if (run.wait) early += run.left.size();
-            long since = System.nanoTime();
             looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
             made = run.pieces.isEmpty() ? null : run.flying();
             if (made != null) room = around(run);
-            nsTold += System.nanoTime() - since;
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
             nsFrame = run.nsFrame;
-            nsPieces = run.nsPieces;
-            nsLook = run.nsLook;
-            nsLoad = run.nsLoad;
             nsPhysics = run.nsPhysics;
             anew = run.looks;
             return news;
