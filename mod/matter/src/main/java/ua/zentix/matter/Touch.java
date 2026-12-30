@@ -35,7 +35,7 @@ final class Touch {
 
     private float[] clear = new float[64];
     /** Whether cells that no finer ones cover are reached, and how high something stands in the bricks reached, of the level at hand. */
-    private boolean bare; private float stands;
+    private boolean bare; private float stands, moving;
 
     /**
      * Height, engine metres, over which source {@code i} of the last {@link #sort} has no shut face in the bricks it reaches: what looks at it from above
@@ -48,8 +48,9 @@ final class Touch {
         source[used] = of; next[used] = head; return used++;
     }
 
-    /** Sorts the first {@code n} sources of a step into the bricks there are. {@code born}: widths of the cells they are made for, m. */
-    void sort(MatterGrid grid, List<Release> now, float[] born, int n, MatterStream stream) {
+    /** Sorts the first {@code n} sources of a step into the bricks there are. {@code born}: widths of the cells they are made for, m; {@code moving}: {@link Bodies#top}. */
+    void sort(MatterGrid grid, List<Release> now, float[] born, int n, float moving, MatterStream stream) {
+        this.moving = moving;
         Arrays.fill(eighth, -1); Arrays.fill(brick, -1); used = 0;
         if (clear.length < n) clear = new float[2 * n];
         for (int i = n - 1; i >= 0; i--) {
@@ -88,8 +89,8 @@ final class Touch {
     }
 
     private void take(Brick b, Release r, float born, int i, int x0, int y0, int z0, int x1, int y1, int z1) {
-        brick[b.slot] = chain(brick[b.slot], i); stands = Math.max(stands, shut(b)); int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
-        boolean lies = !r.roofed() && r.layer(); float ground = lies ? ground(b) : 0, lobes = r.shape().kind() == Shape.Kind.BALL ? lobes(r.uneven()) : LOBES;
+        brick[b.slot] = chain(brick[b.slot], i); stands = Math.max(stands, shut(b, moving)); int up = b.level == 0 ? 1 : MatterGrid.ratioUp(b.level - 1);
+        boolean lies = !r.roofed() && r.layer(); float ground = lies ? ground(b, moving) : 0, lobes = r.shape().kind() == Shape.Kind.BALL ? lobes(r.uneven()) : LOBES;
         for (int o = 0; o < 8; o++) {
             int x = 2 * b.x + (o & 1), y = 2 * b.y + (o >> 1 & 1), z = 2 * b.z + (o >> 2);
             if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) continue;
@@ -100,16 +101,16 @@ final class Touch {
         }
     }
 
-    /** {@link Brick#shut} with the moving bodies, which may be anywhere in it. */
-    private static float shut(Brick b) { return b.body ? (b.y * 16 + 17) * MatterGrid.UP[b.level] : b.shut; }
+    /** {@link Brick#shut} with the moving bodies: one may be anywhere in a brick that has one, and in any up to the height {@code moving} and the cell it reaches into. */
+    private static float shut(Brick b, float moving) { float v = MatterGrid.UP[b.level]; return b.body ? (b.y * 16 + 17) * v : Math.max(b.shut, moving + 2 * v); }
 
     /**
      * Height over which {@code aboveGround()} in {@code source.glsl} finds no ground from a cell of {@code b}: it goes down through the brick and the one under it. Where there is none its low side is the
      * coarser cells' too ({@code ends.csh}), and what they have there counts.
      */
-    static float ground(Brick b) {
-        float is = shut(b);
-        for (Brick p = b; p != null; p = p.parent) { is = Math.max(is, shut(p)); Brick low = p.near[UNDER]; if (low != null) return Math.max(is, shut(low)); }
+    static float ground(Brick b, float moving) {
+        float is = shut(b, moving);
+        for (Brick p = b; p != null; p = p.parent) { is = Math.max(is, shut(p, moving)); Brick low = p.near[UNDER]; if (low != null) return Math.max(is, shut(low, moving)); }
         return is;
     }
     private static final int UNDER = 10;

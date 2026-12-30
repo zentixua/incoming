@@ -68,7 +68,7 @@ class TouchTest {
             for (int y = 0; y < 2; y++) {
                 boolean gives = false;
                 for (int c = 8 * y; c < 8 * y + 8; c++) for (int k = 0; k < 4 && (under || c - k >= 0); k++) if (c - k <= top) { gives |= (Math.max(high, v) - (k + .5) * v) / v + .5 > 1e-6; break; }
-                boolean asked = Touch.lies(r, l, y, Touch.ground(b)); if (gives) { lies++; assertTrue(asked, "level " + l + ", ground at " + top + ", eighth " + y + ", " + high + " high"); } else if (!asked) left++;
+                boolean asked = Touch.lies(r, l, y, Touch.ground(b, Float.NEGATIVE_INFINITY)); if (gives) { lies++; assertTrue(asked, "level " + l + ", ground at " + top + ", eighth " + y + ", " + high + " high"); } else if (!asked) left++;
             }
         }
         assertTrue(lies > 500 && left > 500, lies + " lie, " + left + " left out");
@@ -78,6 +78,6 @@ class TouchTest {
     @Test
     void whereALevelEndsTheCoarserGroundCounts() {
         Brick b = new Brick(0, 0, 0, 2, 0, 0), wide = new Brick(1, 1, 0, 1, 0, 0), low = new Brick(2, 1, 0, 0, 0, 0); b.shut = wide.shut = Float.NEGATIVE_INFINITY; low.shut = 32 * MatterGrid.UP[0]; b.parent = wide; wide.near[10] = low;
-        assertEquals(32 * MatterGrid.UP[0], Touch.ground(b)); b.body = true; assertEquals((32 + 17) * MatterGrid.UP[0], Touch.ground(b), "a body may be anywhere in it");
+        assertEquals(32 * MatterGrid.UP[0], Touch.ground(b, Float.NEGATIVE_INFINITY)); assertTrue(Touch.ground(b, 40 * MatterGrid.UP[0]) > 41 * MatterGrid.UP[0], "a body that came in this step, before its brick knows of it"); b.body = true; assertEquals((32 + 17) * MatterGrid.UP[0], Touch.ground(b, Float.NEGATIVE_INFINITY), "a body may be anywhere in it");
     }
 }
