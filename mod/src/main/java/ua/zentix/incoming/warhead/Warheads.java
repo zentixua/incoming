@@ -20,8 +20,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Explosion;
-import net.minecraft.world.level.ExplosionDamageCalculator;
-import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -275,29 +273,6 @@ public final class Warheads {
     /** Loaded-edge change: clients, no neighbor shapes/updates. */
     static final int EDGE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-    /**
-     * Fire at block if air and survives. Require block chunk/all neighbors ready: {@code setBlock} updates
-     * neighbors and chains farther (nearby door redstone check); Sable reads neighboring blocks ({@code
-     * SableCommonEvents.handleBlockChange}), synchronously loading at edge.
-     */
-    static boolean igniteAt(ServerLevel level, BlockPos pos) {
-        if (!Terrain.neighbourhoodReady(level, pos.getX() >> 4, pos.getZ() >> 4)) return false;
-        return level.getBlockState(pos).isAir() && igniteIn(level, pos);
-    }
-
-    /**
-     * Fire replacing {@code pos} contents (air or shapeless plant burned in place like vanilla), if survives;
-     * same readiness as {@link #igniteAt}. Returns placed.
-     */
-    static boolean igniteIn(ServerLevel level, BlockPos pos) {
-        if (!Terrain.neighbourhoodReady(level, pos.getX() >> 4, pos.getZ() >> 4)) return false;
-        BlockState fire = BaseFireBlock.getState(level, pos);
-        if (!fire.canSurvive(level, pos)) return false;
-        ua.zentix.incoming.work.BlockLighting.changed(level, pos);
-        level.setBlock(pos, fire, 11);
-        return true;
-    }
-
     // ================================================================ Shahed, missile, Grad, Lancet
 
     /**
@@ -307,7 +282,7 @@ public final class Warheads {
     public static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 at, double tntKg, @Nullable Vec3 axis, @Nullable Entity direct) {
         Explosion e = new Explosion(level, direct, null, null, at.x, at.y, at.z, (float) breakReach(tntKg), false,
                 Explosion.BlockInteraction.KEEP, ModParticles.NONE.get(), ModParticles.NONE.get(), ua.zentix.incoming.registry.ModSounds.SILENT);
-        return SlabBreach.support(level, at, tntKg, axis, e, new ExplosionDamageCalculator());
+        return SlabBreach.support(level, at, tntKg, axis, e);
     }
 
     /** Farthest a {@code tntKg} charge's wave breaks anything: the weakest block at the lowest spread, blocks. */
@@ -397,7 +372,6 @@ public final class Warheads {
         private final UUID owner;
         private final GroundMaterial mat;
         private final BlastArea area;
-        private final Cause cause;
         /** The face the warhead stands on or in; null: it hangs in the air. */
         @Nullable
         private final S2C.Blast.Support face;
@@ -425,8 +399,6 @@ public final class Warheads {
                 // at server's far-data range.
                 double reach = Math.max(IncomingConfig.SERVER.farRange.get(),
                         Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(spec.charge())));
-                this.reach = reach;
-                this.born = level.getGameTime();
                 this.seed = seed;
                 this.axis = heading != null && heading.lengthSqr() > 1e-8 ? heading.normalize() : axis(direct);
                 // Charge on craft: no crater/fuel ball, hull rather than ground. Projectile supplies craft impact point
@@ -438,18 +410,14 @@ public final class Warheads {
                 // the strike's show: until the cloud's apex and the end of its crater fuel
                 boolean fuel = !onCraft && spec.fuelAtImpact() > 0 && !mat.isWater() && area.rules().fire() && StrikeRules.fireBurnsOut(level);
                 int show = Math.max(StrikeShow.apexTicks(level), fuel ? StrikeShow.fuelTicks(spec, spec.pool().cells()) : 0);
-                area.show(born + show);
+                area.show(level.getGameTime() + show);
                 // the ground under the point before the crater: a late joiner's client builds the cloud over it, not over the crater
                 StrikeClouds.send(level, pos, reach,
                         new S2C.Blast(kind, pos, mat.ordinal(), (float) pos.y, seed, Optional.ofNullable(direct).map(Entity::getUUID), weapon.id(), axis,
                                 true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
                 this.holed = holed;
                 this.face = support.orElse(null);
-                area.struckBy(direct);
-                StrikeRules may = area.rules();
-                this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
-                StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
-                this.shot = new Shot(area, this::detonation);
+                this.shot = new Shot(level, area, direct, owner, this::detonation);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
                 area.release(level);
@@ -463,9 +431,6 @@ public final class Warheads {
         private final boolean inPlots;
         /** Blast seed (also in packet): identical server/client fragments. */
         private final long seed;
-        /** Blast/crater-fuel packet range, blocks; impact tick. */
-        private final double reach;
-        private final long born;
         /** Warhead axis, projectile impact heading. */
         private final Vec3 axis;
 
@@ -497,21 +462,21 @@ public final class Warheads {
             double kg = weapon.spec().charge();
             // in the hole its own body has punched it is open on both sides
             Vec3 there = inPlots ? Craft.toWorld(level, pos) : pos;
-            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(there, kg, cause).flying(axis, holed).by(direct, by).unseen();
+            if (face == null || holed.contains(BlockPos.containing(pos))) return Detonation.of(there, kg, shot.cause).flying(axis, holed).by(direct, by).unseen();
             Vec3 in = face.normal();
             // it goes off on contact: a nose a part of a block in is still a charge on the face, a hair outside it
             Vec3 at = face.lift() > 0 ? pos.subtract(in.scale(face.lift() + SKIN)) : pos;
-            return Detonation.of(at, kg, cause).flying(axis, holed).on(Direction.getNearest(in), 0).by(direct, by).unseen();
+            return Detonation.of(at, kg, shot.cause).flying(axis, holed).on(Direction.getNearest(in), 0).by(direct, by).unseen();
         }
 
         /** What follows the charge and is ours: fuel, wreck parts, fragments. */
         private void aftermath(ServerLevel level) {
             if (weapon.spec().fuelAtImpact() > 0 && !onCraft && area.rules().fire()) {
-                Craters.ignite(level, area, this::happened, pos, weapon.spec().fuelAtImpact(), cause);
+                Craters.ignite(level, area, this::happened, pos, weapon.spec().fuelAtImpact(), shot.cause);
                 // the rest runs into the crater and burns there
                 FuelPool pool = weapon.spec().pool();
-                if (!mat.isWater()) Consequences.of(cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, FUEL_BURNS * pool.cells() * pool.seconds(), pos,
-                        Math.sqrt(pool.cells() / Math.PI)), cause);
+                if (!mat.isWater()) Consequences.of(shot.cause).heat(level, new Heat.Fall(Heat.Fuel.LIQUID, FUEL_BURNS * pool.cells() * pool.seconds(), pos,
+                        Math.sqrt(pool.cells() / Math.PI)), shot.cause);
             }
             unit(level, area, ImpactCost.Kind.DEBRIS, "Debris",
                     l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
@@ -524,8 +489,7 @@ public final class Warheads {
 
         @Override
         public void end(ServerLevel level) {
-            StrikeWorld.get(level).live().remove(cause.event());
-            area.release(level);
+            shot.end(level);
         }
 
         /** Falls are waited for so long at most, ticks (est.), and so near, blocks. */
@@ -541,6 +505,8 @@ public final class Warheads {
     private static final class Shot {
         private final BlastArea area;
         private final Function<ServerLevel, Detonation> what;
+        /** Under its event the strike's rules and show are found while it lasts ({@link StrikeWorld#live}). */
+        final Cause cause;
         private boolean asked;
         /** What became of the charge; null: not known yet. */
         private Detonation.@Nullable Answer answer;
@@ -548,9 +514,13 @@ public final class Warheads {
         private boolean gone;
         private int waited;
 
-        Shot(BlastArea area, Function<ServerLevel, Detonation> what) {
+        Shot(ServerLevel level, BlastArea area, @Nullable Entity direct, @Nullable UUID owner, Function<ServerLevel, Detonation> what) {
             this.area = area;
             this.what = what;
+            area.struckBy(direct);
+            StrikeRules may = area.rules();
+            cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+            StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
         }
 
         /** Asked every tick; true once it is known that it does not go off, or all it broke has left the world. */
@@ -569,6 +539,11 @@ public final class Warheads {
 
         boolean happened() {
             return answer == Detonation.Answer.WENT_OFF;
+        }
+
+        void end(ServerLevel level) {
+            StrikeWorld.get(level).live().remove(cause.event());
+            area.release(level);
         }
     }
 
@@ -602,7 +577,6 @@ public final class Warheads {
         /** Bomb bore cross-section, m². */
         private final double hole;
         private final BlastArea area;
-        private final Cause cause;
         private final Shot shot;
         private int after;
         /** The roof of the hollow stands this long, ticks (est.). */
@@ -624,11 +598,9 @@ public final class Warheads {
             double air = law.airCharge(hole);
             // The TM depth-coupling factor already includes venting: W and scaled depth both use the full charge.
             this.groundShock = new S2C.Quake(pos, law.tnt(), law.depth(), mat.ordinal(), level.getGameTime());
-            Vec3 top = new Vec3(pos.x, cover, pos.z);
             double held = Math.max(law.fracture(), 2 * law.craterRadius(CraterModel.Soil.WET) + 1) + EDGE;
             this.area = BlastArea.hold(level, pos, held, impact);
             try {
-
                 // Visible to far_range, audible to air-escaped charge share's sound range (HearingModel).
                 double reach = Math.max(IncomingConfig.SERVER.farRange.get(), Math.min(IncomingConfig.FAR_RANGE_MAX, HearingModel.audibleRangeM(air)));
                 // the strike's show: its cloud's apex (no crater fuel)
@@ -638,11 +610,7 @@ public final class Warheads {
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
                                 WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos), open));
 
-                area.struckBy(direct);
-                StrikeRules may = area.rules();
-                this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
-                StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
-                this.shot = new Shot(area, this::detonation);
+                this.shot = new Shot(level, area, direct, owner, this::detonation);
             } catch (RuntimeException e) {
                 // a failed setup releases its own holder; jobs it already queued keep theirs (the round's impact work ends with the last)
                 area.release(level);
@@ -684,11 +652,11 @@ public final class Warheads {
         /** The charge under the face of the ground over it; in an open room or a cave it hangs in the air there. */
         private Detonation detonation(ServerLevel level) {
             Detonation d;
-            if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), cause);
+            if (open || cover <= pos.y) d = Detonation.of(pos, law.tnt(), shot.cause);
             else {
                 Vec3 at = beside(level);
                 in = Materials.of(level.getBlockState(BlockPos.containing(at.x, pos.y, at.z))).cut();
-                d = Detonation.of(at, law.tnt(), cause).on(Direction.DOWN, at.y - pos.y);
+                d = Detonation.of(at, law.tnt(), shot.cause).on(Direction.DOWN, at.y - pos.y);
             }
             return d.by(direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, StrikeOwner.online(level, owner))).unseen();
         }
@@ -707,8 +675,7 @@ public final class Warheads {
 
         @Override
         public void end(ServerLevel level) {
-            StrikeWorld.get(level).live().remove(cause.event());
-            area.release(level);
+            shot.end(level);
         }
 
         /**

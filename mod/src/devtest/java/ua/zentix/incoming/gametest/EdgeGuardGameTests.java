@@ -19,7 +19,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.WeaponType;
@@ -50,17 +49,6 @@ public final class EdgeGuardGameTests {
 
     private static Vec3 middle(ChunkPos c) {
         return new Vec3(c.getMiddleBlockX() + 0.5, 90, c.getMiddleBlockZ() + 0.5);
-    }
-
-    /** Strike fire at a block of an unfinished chunk (crater fuel at the loaded edge) neither ignites nor loads it. */
-    @GameTest(template = "range", batch = "edge_guard_fire", manualOnly = true)
-    public static void igniteAtUnreadyChunkLoadsNothing(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        h.assertTrue(IncomingConfig.SERVER.fire.get(), "the fire is turned off in the setting - strike fire cannot be checked");
-        ChunkPos ring = fresh(h, 45, -55);
-        h.assertFalse(ua.zentix.incoming.warhead.FuelProbe.ignite(level, BlockPos.containing(middle(ring))), "fire placed in an unready chunk");
-        h.assertFalse(Terrain.ready(level, ring.x, ring.z), "setting fire loaded the chunk " + ring);
-        h.succeed();
     }
 
     /** The ground of the impact point in an unfinished chunk is gravel, the chunk will not load. */

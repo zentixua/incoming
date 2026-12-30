@@ -84,11 +84,6 @@ final class BlastArea {
         this.distance = Math.max(Math.max(west, east), Math.max(north, south));
     }
 
-    /** Acquire area: everything within {@code reach} of {@code centre} loads/stays ready until {@link #release}. */
-    static BlastArea hold(ServerLevel level, Vec3 centre, double reach) {
-        return hold(level, centre, reach, null);
-    }
-
     /** Same, as round {@code impact}'s impact: the round's impact work lasts until the last holder releases the area. */
     static BlastArea hold(ServerLevel level, Vec3 centre, double reach, ImpactWork.@Nullable Impact impact) {
         BlastArea area = new BlastArea(centre, reach, impact);

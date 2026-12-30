@@ -98,13 +98,16 @@ public final class Blackouts {
         StrikeRules rules = Warheads.rulesOf(level, e.getExplosion());
         if (!(rules != null ? rules : StrikeRules.live()).grid()) return;
         if (e.getExplosion().getBlockInteraction() == Explosion.BlockInteraction.TRIGGER_BLOCK || e.getExplosion().radius() < MIN_BLAST) return;
+        PowerGrid grid = PowerGrid.get(level);
+        // most worlds have no substation: nothing to work out for each blast of a raid
+        if (!grid.nodes().iterator().hasNext()) return;
         Vec3 at = e.getExplosion().center();
         // Warhead explosion by charge: substation equipment is outdoors; disabled where the wave breaks
         // light structures (4 psi, pressure–impulse curve); vanilla explosions use their radius.
         double charge = Warheads.chargeOf(e.getExplosion());
         double reach = HIT + (charge > 0 ? Warheads.breakReach(EQUIPMENT_PSI, charge) : e.getExplosion().radius());
         List<Node> hit = new ArrayList<>();
-        for (Node n : PowerGrid.get(level).nodes()) {
+        for (Node n : grid.nodes()) {
             if (Vec3.atCenterOf(n.pos()).distanceToSqr(at) <= reach * reach) hit.add(n);
         }
         // a strike's show holds the repairs it causes at real rate (Outage, RecoveryClock)

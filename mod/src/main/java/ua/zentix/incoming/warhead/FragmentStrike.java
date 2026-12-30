@@ -92,9 +92,9 @@ public final class FragmentStrike implements UnitQueue.Job {
     private long[] blockList;
     private int blockNext;
     private final LongOpenHashSet touched = new LongOpenHashSet();
-    /** For checks: hits on a body by UUID (weighted by rays), and how many glass panes and chips. */
+    /** For checks: hits on a body by UUID (weighted by rays), and how many glass panes. */
     private final Map<UUID, Double> hits = new HashMap<>();
-    private int glassBroken, chipped;
+    private int glassBroken;
     private boolean done;
 
     private FragmentStrike(@Nullable BlastArea area, BooleanSupplier happened, FragmentModel model, Vec3 centre,
@@ -282,7 +282,6 @@ public final class FragmentStrike implements UnitQueue.Job {
                     () -> level.setBlock(m, to, edgesReady ? Block.UPDATE_ALL : Warheads.EDGE_FLAGS));
             touched.add(ChunkPos.asLong(cx, cz));
             if (to.isAir()) glassBroken++;
-            else chipped++;
         }
         return n;
     }
@@ -336,10 +335,6 @@ public final class FragmentStrike implements UnitQueue.Job {
 
     public int glassBroken() {
         return glassBroken;
-    }
-
-    public int chipped() {
-        return chipped;
     }
 
     /** A body in the list: its box at the moment of the explosion and what hit it. */

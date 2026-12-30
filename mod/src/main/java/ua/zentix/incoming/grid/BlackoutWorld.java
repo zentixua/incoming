@@ -1,5 +1,7 @@
 package ua.zentix.incoming.grid;
 
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -36,7 +38,9 @@ import ua.zentix.incoming.nuclear.world.NuclearTickets;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.Palettes;
+import ua.zentix.incoming.util.RecoveryClock;
 import ua.zentix.incoming.util.Terrain;
+import ua.zentix.incoming.work.BlockLighting;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,6 +48,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.IntSupplier;
 import java.util.function.LongPredicate;
 
 /**
@@ -222,8 +227,8 @@ public final class BlackoutWorld {
      * Recovery clocks of outages a show may still hold, by outage ({@link Blackouts#hold}), and the lag each had when its
      * clock started (a restart starts a new clock from the saved lag).
      */
-    final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ua.zentix.incoming.util.RecoveryClock> holds = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
-    final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap holdBase = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+    final Int2ObjectOpenHashMap<RecoveryClock> holds = new Int2ObjectOpenHashMap<>();
+    final Int2LongOpenHashMap holdBase = new Int2LongOpenHashMap();
     /**
      * Chunks due for conversion: from a cascade, loading or lamp placement. Player-near chunks first
      * ({@link #NEAR_CHUNKS}), then the rest: in a city with millions of lamps the queue takes minutes, and lights near a
@@ -446,10 +451,8 @@ public final class BlackoutWorld {
     /** Counterparts unrelated to blackout: {@link #LAMPS_PER_UNIT} per work unit. */
     private void relightPlaced(ServerLevel level, WorkClock clock) {
         while (!relight.isEmpty() && clock.canStart()) {
-            long c0 = clock.begin(), t0 = System.nanoTime();
-            long[] counted = count.clone(), timed = nanos.clone();
-            int lamps = 0;
-            try {
+            unit(level, clock, Work.RELIGHT, "lamps", () -> {
+                int lamps = 0;
                 for (int n = 0; n < LAMPS_PER_UNIT && !relight.isEmpty(); n++) {
                     BlockPos pos = BlockPos.of(relight.removeFirstLong());
                     boolean plot = Craft.isInPlot(level, Vec3.atCenterOf(pos));
@@ -469,11 +472,8 @@ public final class BlackoutWorld {
                         lamps++;
                     }
                 }
-            } finally {
-                note(Work.RELIGHT, 1, clock.end(c0));
-                long took = System.nanoTime() - t0;
-                if (slow(level, took)) logSlowUnit(level, "relight", took, "lamps " + lamps, counted, timed);
-            }
+                return lamps;
+            });
         }
     }
 
@@ -666,27 +666,39 @@ public final class BlackoutWorld {
         advanceSweeps(level, grid, at, clock);
         updateSweepsDue(at);
         while (!queueEmpty() && clock.canStart()) {
-            long c0 = clock.begin(), t0 = System.nanoTime();
-            long[] counted = count.clone(), timed = nanos.clone();
-            long c = 0, first = 0;
-            int chunks = 0;
-            try {
-                int work = 0;
-                for (; chunks < CHUNKS_PER_UNIT && work < UNIT_WORK && !queueEmpty(); chunks++) {
-                    c = take();
-                    if (chunks == 0) first = c;
-                    work += handle(level, grid, c, at, UNIT_WORK - work);
-                }
-            } catch (RuntimeException e) {
-                if (!taken.isEmpty() && taken.firstLong() == c) taken.dequeueLong();
-                queued.remove(c);
-                resume.remove(c);
-                Incoming.LOG.error("Blackout: switching chunk {} failed with an exception; chunk skipped", new ChunkPos(c), e);
-            } finally {
-                note(Work.UNIT, 1, clock.end(c0));
-                long took = System.nanoTime() - t0;
-                if (slow(level, took)) logSlowUnit(level, "queue", took, "chunks " + chunks + (chunks > 0 ? ", first " + new ChunkPos(first) : ""), counted, timed);
+            unit(level, clock, Work.UNIT, "chunks", () -> switchLamps(level, grid, at));
+        }
+    }
+
+    /** One unit of the chunk queue; returns chunks taken. */
+    private int switchLamps(ServerLevel level, PowerGrid grid, long now) {
+        int chunks = 0;
+        long c = 0;
+        try {
+            for (int work = 0; chunks < CHUNKS_PER_UNIT && work < UNIT_WORK && !queueEmpty(); chunks++) {
+                c = take();
+                work += handle(level, grid, c, now, UNIT_WORK - work);
             }
+        } catch (RuntimeException e) {
+            if (!taken.isEmpty() && taken.firstLong() == c) taken.dequeueLong();
+            queued.remove(c);
+            resume.remove(c);
+            Incoming.LOG.error("Blackout: switching chunk {} failed with an exception; chunk skipped", new ChunkPos(c), e);
+        }
+        return chunks;
+    }
+
+    /** Runs one work unit under the clock and counts it; {@code work} returns how much it did, and of {@code what}, for the log of a slow one. */
+    private void unit(ServerLevel level, WorkClock clock, Work kind, String what, IntSupplier work) {
+        long c0 = clock.begin(), t0 = System.nanoTime();
+        long[] counted = count.clone(), timed = nanos.clone();
+        int done = 0;
+        try {
+            done = work.getAsInt();
+        } finally {
+            note(kind, kind == Work.ISSUE ? done : 1, clock.end(c0));
+            long took = System.nanoTime() - t0;
+            if (slow(level, took)) logSlowUnit(level, kind, took, done + " " + what + (kind == Work.UNIT ? ", last " + new ChunkPos(headChunk) : ""), counted, timed);
         }
     }
 
@@ -704,23 +716,23 @@ public final class BlackoutWorld {
      * client), district sound. A remainder exceeding half the unit is not blackout work: INFO, not WARN (one GC pause already
      * exceeds the threshold). Relighting and cascade rows have no kind breakdown — only time and amount.
      */
-    private void logSlowUnit(ServerLevel level, String unit, long took, String what, long[] counted, long[] timed) {
+    private void logSlowUnit(ServerLevel level, Work unit, long took, String did, long[] counted, long[] timed) {
         StringBuilder kinds = new StringBuilder();
         long inKinds = 0;
         for (Work w : Work.values()) {
             long n = count[w.ordinal()] - counted[w.ordinal()], t = nanos[w.ordinal()] - timed[w.ordinal()];
             // the whole unit (queue, relighting, cascade) is took
-            if (w == Work.UNIT || w == Work.RELIGHT || w == Work.BUILD || n == 0 && t == 0) continue;
+            if (w == unit || n == 0 && t == 0) continue;
             inKinds += t;
             kinds.append(' ').append(w.name().toLowerCase(Locale.ROOT)).append('=').append(n);
             if (t > 0) kinds.append('/').append(ms(t)).append("ms");
         }
         // only a queue unit's time is split by kind (relighting and cascade have no kinds)
-        boolean split = unit.equals("queue");
+        boolean split = unit == Work.UNIT;
         long outside = Math.max(0, took - inKinds);
         if (split) kinds.append("; outside kinds ").append(ms(outside)).append("ms");
         String line = "Blackout ({}): work unit ({}) {} ms, {}" + (kinds.isEmpty() ? "{}" : ":{}");
-        Object[] args = {level.dimension().location(), unit, ms(took), what, kinds};
+        Object[] args = {level.dimension().location(), split ? "queue" : unit.name().toLowerCase(Locale.ROOT), ms(took), did, kinds};
         if (split && outside * 2 > took) Incoming.LOG.info(line, args);
         else Incoming.LOG.warn(line, args);
     }
@@ -784,21 +796,11 @@ public final class BlackoutWorld {
                 if (!s.built()) s.early.addAll(left);
             }
             while (!s.built() && clock.canStart()) {
-                long c0 = clock.begin(), t0 = System.nanoTime();
-                long[] counted = count.clone(), timed = nanos.clone();
-                int built = s.buildRow();
-                note(Work.BUILD, 1, clock.end(c0));
-                long took = System.nanoTime() - t0;
-                if (slow(level, took)) logSlowUnit(level, "cascade", took, built + " districts of a row", counted, timed);
+                unit(level, clock, Work.BUILD, "districts", s::buildRow);
             }
             if (!s.built()) continue;
             while (s.next() <= now && clock.canStart()) {
-                long c0 = clock.begin(), t0 = System.nanoTime();
-                long[] counted = count.clone(), timed = nanos.clone();
-                int issued = issue(level, s, now);
-                note(Work.ISSUE, issued, clock.end(c0));
-                long took = System.nanoTime() - t0;
-                if (slow(level, took)) logSlowUnit(level, "cascade issue", took, issued + " chunks", counted, timed);
+                unit(level, clock, Work.ISSUE, "chunks", () -> issue(level, s, now));
             }
             // save progress: fully processed — not repeated after restart
             grid.swept(s.outage.id(), s.restore, s.done() ? Long.MAX_VALUE : s.issuedThrough(now));
@@ -873,7 +875,7 @@ public final class BlackoutWorld {
         LongArrayList stale = staleLight.get(c);
         if (stale != null) {
             // Retain and save initialized neighbor light through the shared lease.
-            ua.zentix.incoming.work.BlockLighting.changed(level, pos);
+            BlockLighting.changed(level, pos);
             var light = level.getChunkSource().getLightEngine();
             int n = 0;
             for (; n < limit && !stale.isEmpty(); n++) light.checkBlock(BlockPos.of(stale.removeLong(stale.size() - 1)));

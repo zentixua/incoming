@@ -209,45 +209,6 @@ public record FragmentModel(double count, double mu, double speed, double taylor
     }
 
     /**
-     * DDESB hazard density: one fragment ≥{@link #HAZARD_J} per 600 square feet (55.7 m²), determining hazard
-     * distance (DoD 6055.09-M).
-     */
-    public static final double HAZARD_DENSITY = 1 / 55.7;
-
-    /**
-     * Fragments ≥{@code joules} per m² across ray at belt center {@code r} m away (ignoring warhead velocity):
-     * N·P(m ≥ m*)·g(0)/(2π·r²), g(0) angular belt density at center.
-     */
-    public double peakDensity(double r, double joules) {
-        double peak = 1 / (BELT_SIGMA * Math.sqrt(2 * Math.PI)) / (2 * Math.PI);
-        return count * shareAbove(lightest(r, joules)) * peak / (r * r);
-    }
-
-    /** Lightest fragment retaining ≥{@code joules} at {@code r} m (energy increases with mass), kg. */
-    double lightest(double r, double joules) {
-        double lo = 1e-9, hi = 1e4 * mu;
-        if (energy(hi, speedAt(speed, hi, r)) < joules) return hi;
-        for (int i = 0; i < 80; i++) {
-            double m = Math.sqrt(lo * hi);
-            if (energy(m, speedAt(speed, m, r)) >= joules) hi = m;
-            else lo = m;
-        }
-        return hi;
-    }
-
-    /** DDESB fragment hazard distance (density {@link #HAZARD_DENSITY} at belt center), m. */
-    public double hazardDistance() {
-        double lo = 1, hi = MAX_RANGE;
-        if (peakDensity(hi, HAZARD_J) >= HAZARD_DENSITY) return hi;
-        for (int i = 0; i < 60; i++) {
-            double r = (lo + hi) / 2;
-            if (peakDensity(r, HAZARD_J) >= HAZARD_DENSITY) lo = r;
-            else hi = r;
-        }
-        return lo;
-    }
-
-    /**
      * Fragment {@code i} of blast {@code seed} with warhead {@code axis} (unit vector, nose along heading): unit
      * direction, mass, world speed. Identical server/client.
      */

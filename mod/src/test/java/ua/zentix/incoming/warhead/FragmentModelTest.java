@@ -4,8 +4,6 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.strike.WeaponType;
 
-import java.util.Locale;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -17,16 +15,6 @@ class FragmentModelTest {
         FragmentModel m = FragmentModel.of(w.spec());
         assertNotNull(m, w + ": no splinters");
         return m;
-    }
-
-    @Test
-    void table() {
-        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.LOITER, WeaponType.MISSILE, WeaponType.ROCKET}) {
-            FragmentModel m = of(w);
-            System.out.printf(Locale.ROOT, "%s: V0 %.0f m/s, N %.0f, mean %.2f g, wall %.1f mm, d %.0f mm, L %.0f mm, reach %.0f m, hazard(mean) %.0f m, HFD %.0f m, dens30 %.2f/m2%n",
-                    w, m.speed(), m.count(), m.meanMass() * 1000, m.wall() * 1000, m.inner() * 1000, m.length() * 1000, m.reach(),
-                    FragmentModel.rangeTo(m.speed(), m.meanMass(), FragmentModel.HAZARD_J), m.hazardDistance(), m.peakDensity(30, FragmentModel.HAZARD_J));
-        }
     }
 
     /** Garni: “Grad” (β 0,53) has 1–2 km/s, like high-explosive fragmentation shells. */
@@ -100,16 +88,6 @@ class FragmentModelTest {
         }
         assertTrue(inBelt > 0.95 * n, "in the belt " + inBelt);
         assertEquals(0.5, (double) east / n, 0.01);
-    }
-
-    /** The dangerous density falls faster than 1/R² (braking), the dangerous distance is where it is equal to DDESB. */
-    @Test
-    void hazardDistanceByDdesb() {
-        FragmentModel m = of(WeaponType.DRONE);
-        double r = m.hazardDistance();
-        assertEquals(FragmentModel.HAZARD_DENSITY, m.peakDensity(r, FragmentModel.HAZARD_J), 1e-3 * FragmentModel.HAZARD_DENSITY);
-        assertTrue(m.peakDensity(20, FragmentModel.HAZARD_J) * 400 <= m.peakDensity(10, FragmentModel.HAZARD_J) * 100 + 1e-9);
-        assertTrue(r > 50 && r < 1000, "shahed: " + r);
     }
 
     /** One seed - one shard (server and client). */
