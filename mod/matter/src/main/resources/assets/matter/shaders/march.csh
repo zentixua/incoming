@@ -375,7 +375,7 @@ void main() {
             // the face of a roll is its own: what is asked in it neither its being nor its dust nor its light has from the cells. In the first hundred metres behind the edge they hold none yet: asked there, at a place of chance, one ray found some
             // and its neighbour went deeper, and the face was a weave of dots; its foot, where they held none at all, was missing or as pale as the crest
             // Farther back, on the hill towards the stem, the old way: only where the cells have dust within 120 m
-            float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;
+            float foot_ = footed(held, fract(j + float(i) * .32471)); bool by_ = foot_ < 1e8 && held.y > CREST.y - 4. && ROLL.z - distance(held.xz, ROLL.xy) < 5. * RISES;      // not under the ground: where the land is beyond the view's reach nothing hid it there
             if (foot_ < 1e8 && !by_) { held.y = min(held.y, foot_); held.xz -= normalize(held.xz - ROLL.xy) * 120. * fract(j + float(i) * .7549); h = finest(0, held); READ(1); if (h < 0) { s += most - st; continue; } as_ = false; }
 #endif
             int n_ = as_ ? br[h].par : h; vec3 lc = (nodeOf(n_, high) + cellsOf(n_, held) * .5) * NODES, now_ = vec3(lc.xy, lc.z * 2. - float(high)); vec4 fl = textureLod(FLOW, lc, 0.); READ(1);
