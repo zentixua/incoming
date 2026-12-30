@@ -41,16 +41,27 @@ float tubeLit(vec3 c, float centre, vec3 axis, vec3 to) {
     return mix(TUBE_ROUND, 1.0, exp(-0.42 * tubeOut(c, centre, side / max(f, 1e-4), f)));
 }
 
-// The light of flames and fireballs at a place of the tube, p from the eye: `wide`, how far the trail is so wide (16 to 48 m) that it has a lit side and a shaded one; folds: what its hollows keep. What the eye sees of thick smoke is its
-// near side: a ball behind it lights the far one, and an ICBM's trail before the fire of its own strike shone pink all over; and by one light for all of it, it stood under a nuclear flash as an even orange patch
-vec3 tubeBalls(vec3 p, vec3 c, float centre, vec3 axis, float wide, float folds) {
-    vec3 sum = vec3(0.0), to;
+// Light of the balls at a place of the tube, p from the eye: `wide`, how far the trail is so wide (16 to 48 m) that it has a lit side and a shaded one; folds: what its hollows keep. What the eye sees of thick smoke is its near side: a ball
+// behind it lights the far one. `small`, of flames and fireballs: display values (ballAt). `burst`, linear: a great burst's light, by the matter engine's law for its smoke (light.csh, great_ and `beyond`): what the ball gives a wall
+// there, held back over TUBE_HELD (BALLLIT) by the light the place stands in. For the lower part of a launch's column is the engine's and the upper a tube's, and they meet: taken for a display value and raised to the power of one, that
+// light lost its green and blue, and the tube burnt an even red orange beside grey smoke
+const float TUBE_HELD = 0.12;
+void tubeBalls(vec3 p, vec3 c, float centre, vec3 axis, float wide, float folds, out vec3 small, out vec3 burst) {
+    small = vec3(0.0);
+    burst = vec3(0.0);
+    float open = 0.0;
     for (int i = 0; i < 4; i++) {
-        vec3 add = ballAt(i, p, to);
-        if (wide > 0.0) add *= mix(1.0, folds * tubeLit(c, centre, axis, to), wide);
-        sum += add;
+        float r = FxBalls[i].w;
+        if (r <= 0.0) continue;
+        vec3 to, add = ballAt(i, p, to), v = FxBalls[i].xyz - p;
+        float great = smoothstep(40.0, 100.0, r), lit = 1.0;
+        if (wide > 0.0) lit = mix(1.0, folds * tubeLit(c, centre, axis, to), wide);
+        vec3 falls = FxBallLight[i].rgb * (great * min(r * r / max(dot(v, v), 1e-4), 1.0));
+        small += add * (lit * (1.0 - great));
+        burst += falls * lit;
+        open += max(max(falls.r, falls.g), falls.b);
     }
-    return sum;
+    burst *= pow(max(open * max(max(tubeAlbedo.r, tubeAlbedo.g), tubeAlbedo.b) / TUBE_HELD, 1.0), -0.6);
 }
 
 // The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
@@ -137,8 +148,9 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
     // the light of flames and fireballs, at the place the smoke is seen: one for a whole piece lit pieces by the flame alone, as clots
     vec3 place = way * at - tubeA.xyz;
     float run = dot(place, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
-    vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire = tubeBalls(way * at, (place - axis * run) / sigma, mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, axis, smoothstep(16.0, 48.0, 2.355 * wide), folds / max(cover, 1e-5));
-    vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0));
+    vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire, burst;
+    tubeBalls(way * at, (place - axis * run) / sigma, mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, axis, smoothstep(16.0, 48.0, 2.355 * wide), folds / max(cover, 1e-5), fire, burst);
+    vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0)) + burst;
     vec3 soft = tubeAlbedo / (1.25 - 0.25 * tubeAlbedo), below = TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC;
     vec3 light = tubeSky * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
             + vec3(0.030, 0.024, 0.017) * cover))) + soft * glow * cover;

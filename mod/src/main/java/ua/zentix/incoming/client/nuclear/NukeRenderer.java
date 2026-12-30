@@ -29,6 +29,7 @@ import ua.zentix.incoming.client.far.FarSprites;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.fx.layer.FxLights;
+import ua.zentix.incoming.client.matter.Detonated;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.incoming.net.S2C;
@@ -181,7 +182,9 @@ public final class NukeRenderer {
             double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt) * NukeLight.rise(a, view.partial());
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall; in a mine none comes to them
             double framed = world[3] * NukeLight.frameExposure() * NukeLight.rise(a, view.partial()) * NukeLight.reached();
-            if (world[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
+            // with the flash off as the engine's smoke has it (Detonated.wide): no brighter than the ceiling, of a ball so much wider
+            double most = NukeLight.ceiling(a.seconds(view.partial()) * d.scale()), over = most > 0 ? Math.max(1, framed * Math.max(lr, Math.max(lg, lb)) / (Detonated.FAR * most)) : 1;
+            if (world[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r * Math.sqrt(over), framed / over, Math.min(1, Math.pow(framed / over, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = PICTURE[3] * adapt * air;
             double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);
