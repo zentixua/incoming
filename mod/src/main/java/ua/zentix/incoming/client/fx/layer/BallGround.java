@@ -235,7 +235,18 @@ final class BallGround {
             if (x >> 4 != cx || z >> 4 != cz) chunk = level.getChunkSource().getChunkNow(cx = x >> 4, cz = z >> 4);
             TILE_READ.put(j * TILE + i, chunk != null ? top(chunk, x, z) : relief(x, z));
         }
+        heights += (l.part[4 * slot + 2] - l.part[4 * slot] + 1) * (l.part[4 * slot + 3] - l.part[4 * slot + 1] + 1);
         return mips(TILE_READ, 0);
+    }
+
+    /** Heights read so far, for the log. */
+    private static long heights;
+
+    /** For the log: how much of the land is there, and how many heights were read since the game began. */
+    static String ready() {
+        int done = 0, all = 0;
+        for (Land l : LANDS) { done += l.done; all += l.held.length; }
+        return 100 * done / all + " % of the land read, " + heights + " heights so far";
     }
 
     /** The highest of each four texels, level after level, behind the tile at {@code at}; returns the last. */

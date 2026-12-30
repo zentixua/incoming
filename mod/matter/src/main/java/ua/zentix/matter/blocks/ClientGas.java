@@ -110,16 +110,26 @@ public final class ClientGas {
     /** First air over the ground at a block of a loaded chunk, whose {@link #tops} are {@code of}. */
     public static int top(LevelChunk chunk, int[] of, int x, int z) {
         int i = (z & 15) << 4 | x & 15;
-        return of[i] != UNREAD ? of[i] : (of[i] = land.top(chunk, x, z) + 1);
+        if (of[i] != UNREAD) return of[i];
+        read++;
+        return of[i] = land.top(chunk, x, z) + 1;
     }
+
+    private static long read, again, kept;
+
+    /** For a log: heights of loaded ground asked of the blocks since the game began, and of chunks that came again those kept and those to be asked once more. */
+    public static String asked() { return read + " heights read so far, of chunks sent again " + kept + " kept and " + again + " dropped"; }
 
     /** A chunk sent again has as a rule the ground it had: only what is another there is asked anew. */
     private static void arrived(ChunkAccess chunk) {
         int[] of = tops.get(chunk.getPos().toLong());
         if (of == null) return;
         boolean[] other = chunk instanceof LevelChunk c ? land.surface(c) : null;
-        if (other == null) tops.remove(chunk.getPos().toLong());
-        else for (int i = 0; i < 256; i++) if (other[i]) of[i] = UNREAD;
+        for (int i = 0; i < 256; i++) if (of[i] != UNREAD) {
+            if (other != null && !other[i]) { kept++; continue; }
+            of[i] = UNREAD;
+            again++;
+        }
     }
 
     /** The kind of ground a block is, found once for each: a wave asks for thousands of places at once, and a look at a block's tags takes long. */

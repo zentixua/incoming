@@ -183,6 +183,9 @@ public final class NukePass {
 
     static void second() { GPU.second(); SHADE.second(); }
 
+    /** For the log: what the shadows of a ball have of the land. */
+    public static String land() { return BallGround.ready(); }
+
     public static String describe() { return String.format(java.util.Locale.ROOT, "nuclear light %.3f ms (longest %.3f, %d frames), of it shadows %.3f ms (longest %.3f), %s", GPU.lastMean, GPU.lastMax, GPU.lastFrames,
             SHADE.lastMean, SHADE.lastMax, BallShadow.describe()); }
 
