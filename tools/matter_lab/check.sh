@@ -28,6 +28,7 @@ lab joined joined                       # who joins 4 s after a burst has its cl
 lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab gap gap gaps=30                     # a gap of 30 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
+lab spoilt spoilt                       # the card loses what the engine keeps there: the smoke that is left has its account again, smoke that is gone comes again from what still burns (gone for good, and a wrong account to the end, without)
 export LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"
 lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another window, a step takes the card a quarter of a second: the smoke is as old as the clock (8 s behind without its law)
 lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
