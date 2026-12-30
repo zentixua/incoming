@@ -24,10 +24,13 @@ jobs:
   build:
     # The required check's name only for a ready pull request: a skipped check counts as passed, and one run by hand has not seen the merge with
     # main, so a pull request just marked ready could merge on either (GitHub names the skipped job by this line itself)
-    name: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && 'Итог' || 'build' }}
+    name: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && 'Итог' || 'build' }} ${{ matrix.cold }}
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        include: [{cold: true, args: ''}, {cold: false, args: '--no-build-cache'}]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,20 +50,22 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
         if: steps.change.outputs.build
+        with:
+          cache-disabled: ${{ matrix.cold }}
       - name: Build, unit tests, GameTest
         if: steps.change.outputs.build
         working-directory: mod
-        run: ./gradlew build runGameTestServer --console=plain
+        run: ./gradlew build runGameTestServer --console=plain ${{ matrix.args }}
       - uses: actions/upload-artifact@v6
         if: steps.change.outputs.build
         with:
-          name: incoming-jar
+          name: incoming-jar-${{ matrix.cold }}
           path: mod/build/libs/*.jar
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: reports
+          name: reports-${{ matrix.cold }}
           path: |
             mod/**/build/reports/tests/
             mod/**/run/gametest/logs/
