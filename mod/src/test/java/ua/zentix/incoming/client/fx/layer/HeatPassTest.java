@@ -39,7 +39,7 @@ class HeatPassTest {
     }
 
     /**
-     * The antiderivative of the direct light of a segment ({@link HeatPass#segment}) is the same as the integral numerically, for any position of the
+     * The antiderivative of the direct light of a segment ({@link HeatLaws#segment}) is the same as the integral numerically, for any position of the
      *  face: the segment is entirely above it, partly below it (stream into the ground) and at the axis itself.
      */
     @Tag("manual")
@@ -49,7 +49,7 @@ class HeatPassTest {
         for (int i = 0; i < 200; i++) {
             double[] a = {r.nextGaussian() * 6, r.nextGaussian() * 6, r.nextGaussian() * 6}, u = unit(r), n = unit(r);
             double t0 = r.nextDouble() * 3, t1 = t0 + 0.2 + r.nextDouble() * 20, w2 = Math.pow(0.05 + r.nextDouble() * 0.5, 2);
-            double exact = HeatPass.segment(a[0], a[1], a[2], u[0], u[1], u[2], t0, t1, n[0], n[1], n[2], w2);
+            double exact = HeatLaws.segment(a[0], a[1], a[2], u[0], u[1], u[2], t0, t1, n[0], n[1], n[2], w2);
             double num = numeric(a, u, t0, t1, n, w2);
             assertEquals(num, exact, 1e-4 * Math.max(num, 1e-3), "case " + i);
         }
@@ -58,7 +58,7 @@ class HeatPassTest {
         for (double[] q : near) {
             double[] a = {-q[0], -q[1], -q[2]}, u = {0, 1, 0};
             for (double[] n : new double[][]{{1, 0, 0}, {0.6, 0.8, 0}, {0, -1, 0}}) {
-                double exact = HeatPass.segment(a[0], a[1], a[2], u[0], u[1], u[2], 0, 6, n[0], n[1], n[2], 0.01);
+                double exact = HeatLaws.segment(a[0], a[1], a[2], u[0], u[1], u[2], 0, 6, n[0], n[1], n[2], 0.01);
                 double num = numeric(a, u, 0, 6, n, 0.01);
                 assertEquals(num, exact, 1e-4 * Math.max(num, 1e-3), "at the axis " + java.util.Arrays.toString(q) + " " + java.util.Arrays.toString(n));
             }
@@ -81,7 +81,7 @@ class HeatPassTest {
         double d = 2000, sum = 0;
         for (int k = 0; k < 3; k++) {
             double q = lum[k] * parts[k] / ((span[k][1] - span[k][0]) * Math.PI);
-            sum += q * HeatPass.segment(-f.middle(), d, 0, 1, 0, 0, span[k][0], span[k][1], 0, 1, 0, 0);
+            sum += q * HeatLaws.segment(-f.middle(), d, 0, 1, 0, 0, span[k][0], span[k][1], 0, 1, 0, 0);
         }
         double r = f.lightRadius(), ball = f.brightness() * r * r / (d * d);
         assertEquals(ball, sum, 1e-3 * ball, "in the distance is a ball of the same area");
@@ -89,7 +89,7 @@ class HeatPassTest {
         double atNozzle = 0, h = 2;
         for (int k = 0; k < 3; k++) {
             double q = lum[k] * parts[k] / ((span[k][1] - span[k][0]) * Math.PI);
-            atNozzle += q * HeatPass.segment(0, h, 0, 1, 0, 0, span[k][0], span[k][1], 0, 1, 0, 0);
+            atNozzle += q * HeatLaws.segment(0, h, 0, 1, 0, 0, span[k][0], span[k][1], 0, 1, 0, 0);
         }
         double ballThere = f.brightness() * r * r / Math.max(f.middle() * f.middle() + h * h, r * r) * h / Math.hypot(f.middle(), h);
         assertTrue(atNozzle > ballThere, "at the nozzle along the segment " + atNozzle + " against the ball in the middle " + ballThere);
@@ -99,12 +99,12 @@ class HeatPassTest {
     @Test
     void partBelowTheFaceDoesNotLight() {
         // vertical stream from 3 m above ground, length 10 m: underground 7 m
-        double whole = HeatPass.segment(1, 3, 0, 0, -1, 0, 0, 10, 0, 1, 0, 0.01);
-        double aboveOnly = HeatPass.segment(1, 3, 0, 0, -1, 0, 0, 3, 0, 1, 0, 0.01);
+        double whole = HeatLaws.segment(1, 3, 0, 0, -1, 0, 0, 10, 0, 1, 0, 0.01);
+        double aboveOnly = HeatLaws.segment(1, 3, 0, 0, -1, 0, 0, 3, 0, 1, 0, 0.01);
         assertEquals(aboveOnly, whole, 1e-12);
-        double[] t = HeatPass.above(1, 3, 0, 0, -1, 0, 0, 10, 0, 1, 0);
+        double[] t = HeatLaws.above(1, 3, 0, 0, -1, 0, 0, 10, 0, 1, 0);
         assertEquals(3, t[1], 1e-12);
-        assertEquals(0, HeatPass.segment(1, -3, 0, 0, -1, 0, 0, 10, 0, 1, 0, 0.01), "all under the brink");
+        assertEquals(0, HeatLaws.segment(1, -3, 0, 0, -1, 0, 0, 10, 0, 1, 0, 0.01), "all under the brink");
     }
 
     /** Screen window: block boxes (inclusively and exclusively on blocks), ground - everything below y = groundY. */
@@ -116,7 +116,7 @@ class HeatPassTest {
 
     private static final int[] SIZE = {192, 96, 192};
 
-    private static HeatPass.Cells world(int groundY, Box... boxes) {
+    private static HeatLaws.Cells world(int groundY, Box... boxes) {
         return (x, y, z) -> {
             if (y < groundY) return true;
             for (Box b : boxes) if (b.has(x, y, z)) return true;
@@ -124,8 +124,8 @@ class HeatPassTest {
         };
     }
 
-    private static boolean shadowed(HeatPass.Cells w, double[] p, double[] q) {
-        return HeatPass.blocked(p[0], p[1], p[2], q[0], q[1], q[2], SIZE, w);
+    private static boolean shadowed(HeatLaws.Cells w, double[] p, double[] q) {
+        return HeatLaws.blocked(p[0], p[1], p[2], q[0], q[1], q[2], SIZE, w);
     }
 
     /**
@@ -155,7 +155,7 @@ class HeatPassTest {
         // a point in a cell of the wall block itself (the place in depth is on the edge, the shift along the normal is small): its own cell is not a barrier,
         //  the light in front of the wall is open; without the passage of its cell, the wall would shade itself
         assertFalse(shadowed(world(g, house), new double[]{100.5, 42, 50.01}, new double[]{100.5, 43, 30}), "your own cage is not a barrier");
-        assertTrue(HeatPass.blocked(100.5, 42, 50.01, 100.5, 43, 30, SIZE, (x, y, z) -> x == 100 && y == 42 && z == 50) == false);
+        assertTrue(HeatLaws.blocked(100.5, 42, 50.01, 100.5, 43, 30, SIZE, (x, y, z) -> x == 100 && y == 42 && z == 50) == false);
         // and the far wall is a barrier for the point in its cell
         assertTrue(shadowed(world(g, house), new double[]{100.5, 42, 50.01}, new double[]{100.5, 43, 70}), "through the house - shadow");
         // outside the window - free: the barrier outside the window is unknown
@@ -172,15 +172,15 @@ class HeatPassTest {
         // a ball of radius 6 with a middle at 5 above the ground behind the ridge of height 5 (top of the ridge - y 45), point - in front of the ridge
         double[] ball = {100.5, 45, 90.5}, ground = {100.5, 40.02, 40.5};
         Box ridge = new Box(80, 40, 70, 120, 45, 72);
-        double half = HeatPass.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, ridge));
+        double half = HeatLaws.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, ridge));
         // from a point above the edge the top of the disk is visible above 0,58 r (area ~0,13); quadrature sees the top node - ¼
         assertEquals(0.25, half, 1e-12, "the top of the ball is visible - a fraction, not zero");
         Box wall = new Box(80, 40, 70, 120, 60, 72);
-        assertEquals(0, HeatPass.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, wall)), 1e-12, "behind the wall - nothing");
-        assertEquals(1, HeatPass.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g)), 1e-12, "open - all");
+        assertEquals(0, HeatLaws.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, wall)), 1e-12, "behind the wall - nothing");
+        assertEquals(1, HeatLaws.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g)), 1e-12, "open - all");
         // edge below the middle: the bottom of the disc is closed, the middle is visible - three quarters
         Box low = new Box(80, 40, 70, 120, 42, 72);
-        assertEquals(0.75, HeatPass.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, low)), 1e-12, "the middle is visible, the bottom is closed");
+        assertEquals(0.75, HeatLaws.ballSeen(ground[0], ground[1], ground[2], ball[0], ball[1], ball[2], 6, SIZE, world(g, low)), 1e-12, "the middle is visible, the bottom is closed");
     }
 
     /**

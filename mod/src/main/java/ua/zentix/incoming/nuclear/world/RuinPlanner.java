@@ -90,7 +90,6 @@ public final class RuinPlanner {
     /** Ground marked “snowy” beneath snow ({@code snowy}): no snow above means no snow appearance. */
     private static final BlockState[] SNOWY_GROUND = {Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
             Blocks.MYCELIUM.defaultBlockState()};
-    private static final Direction[] DIRECTIONS = Direction.values();
     /** Property-table reset after which own states already present (server thread). */
     private static int ownStates = -1;
 

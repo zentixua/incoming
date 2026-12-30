@@ -19,6 +19,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 
@@ -961,6 +962,37 @@ public final class RuinPlan {
             if ((c & BLOWN) == 0) budget.lit();
         }
         return lit;
+    }
+
+    /** Changes worked out from the chunk as it stands, to be written in the same moment ({@link #put}): the crater's ({@link CraterJob}). {@code at}: {@link BlockPos#asLong}, each place once. */
+    static RuinPlan of(LevelChunk chunk, LongArrayList at, List<BlockState> was, List<BlockState> with) {
+        int n = at.size(), minY = chunk.getMinBuildHeight();
+        int[] cells = new int[n];
+        List<BlockState> states = new java.util.ArrayList<>();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < n; k++) {
+            m.set(at.getLong(k));
+            BlockState old = was.get(k), now = with.get(k);
+            int idx = states.indexOf(now), y = m.getY() - minY;
+            if (idx < 0) {
+                idx = states.size();
+                states.add(now);
+            }
+            boolean slow = throughWorld(old, now);
+            boolean light = !slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now);
+            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (slow ? SLOW : 0) | (light ? LIGHT : 0);
+        }
+        return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), Olds.of(was.toArray(NO_STATES), n), NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
+    }
+
+    /** A block entity or a place of interest: such a change goes through the world. */
+    static boolean throughWorld(BlockState old, BlockState now) {
+        return Blast.SERVER.get(old).is(Blast.Props.SLOW) || Blast.SERVER.get(now).is(Blast.Props.SLOW);
+    }
+
+    /** Write it now. Server thread; the chunk's neighbours are loaded. */
+    void put(ServerLevel level, LevelChunk chunk) {
+        new RuinWrite(this, level, chunk, null, false).run(System.nanoTime(), false, level.getGameTime());
     }
 
     /** Trunks toppled into neighboring chunks: count. */
