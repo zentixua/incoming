@@ -50,8 +50,8 @@ public final class BomberRouteGameTests {
         // Far enough for the last corner and a run straight along the runway, whose ticking chunks are two wide: slanted, it passes beside them.
         double out = 145 + 4 * WeaponSpec.BUNKER.capture();
         Waypoints via = new Waypoints(List.of(aim.add(4000, 0, -out - 1000), close ? aim.add(80, 0, -40) : aim.add(0, 0, -out)));
-        h.assertTrue(StrikeService.launch(level, WeaponType.BUNKER, new Target.Ground(aim), aim, 0, owner, false,
-                nuclear ? new Loadout.Nuke(1, true, true) : Loadout.Nuke.DEFAULT, via, null).ok(), "B-2 order failed");
+        h.assertTrue(StrikeService.launch(level, new StrikeService.Shot(WeaponType.BUNKER, new Target.Ground(aim), aim, 0, owner, false,
+                nuclear ? new Loadout.Nuke(1, true, true) : Loadout.Nuke.DEFAULT, via, null, null)), "B-2 order failed");
         BomberEntity original = (BomberEntity) StrikeWorld.projectiles(level).stream().filter(p -> owner.equals(p.ownerId())).findFirst().orElseThrow();
         UUID id = original.getUUID();
         Vec3 expected = original.aimPoint(); // spec guidance miss belongs to this mission

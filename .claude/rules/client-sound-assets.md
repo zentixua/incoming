@@ -21,8 +21,9 @@ The recordings and how `tools/build_sounds.py` builds them: Incoming's own, and 
   (`SoundAssetsTest.motorFilesAtTheirLoudness`, `LoudnessTest`).
 - Explosion perspectives use EBU R128 with peak headroom like vanilla TNT (≈ 10 dB peak to loudness, `dense`), never crushed by a
   soft limiter (5–8 dB headroom sounds like an old game). The low hit is in the near one and limited with it: as two sounds their peaks met, 3–5 dB of loudness lost.
-  Limiting lifts the roll beside the hit: a recording of many charges sinks once more after it (`roll`). Explosions and one-shots played on front arrival are
-  `"preload": true` (else first use decodes at start), impact from the first sample.
+  Limiting lifts the roll beside the hit: a recording of many charges sinks once more after it (`roll`). Explosions, the sonic booms and the blow of
+  a nuclear flash are `"preload": true` (else first use decodes at start), impact from the first sample; what a nuke sounds with after its flash is long
+  (30 MB decoded) and is decoded when a strike is announced (`NukeSounds.COMING`).
 - Motor loops and starts: EBU R128 1.5 dB under their ceiling (`MOTOR_LUFS`, build events `MOTOR`; MLRS rail exit 2 dB lower,
   separation pop and catapult at reference: never louder than `REF` where a player can stand). Crushed loops play
   louder than explosions.

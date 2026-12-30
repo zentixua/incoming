@@ -11,6 +11,7 @@ import ua.zentix.incoming.registry.ModBlocks;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,31 +22,25 @@ import java.util.Set;
  * restoration needs no record of what stood where.
  */
 public final class GridLights {
-    /** Lamp state → counterpart state and back (all states of every pair; one lookup, no property copying). */
-    private static volatile Map<BlockState, BlockState> toUnlit, toLit;
-    /** State pairs that cannot change directly in a section palette (see {@link #inPlace}); grid lamps have none. */
-    private static volatile Set<BlockState> notInPlace;
-
     private GridLights() {}
 
-    private static void init() {
-        if (toUnlit != null) return;
-        Map<BlockState, BlockState> unlit = new IdentityHashMap<>(), lit = new IdentityHashMap<>();
-        Set<BlockState> bad = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (ModBlocks.UnlitPair p : ModBlocks.UNLIT) {
-            Block on = p.lit().get(), off = p.unlit().get();
-            for (BlockState s : on.getStateDefinition().getPossibleStates()) unlit.put(s, copy(s, off.defaultBlockState()));
-            for (BlockState s : off.getStateDefinition().getPossibleStates()) lit.put(s, copy(s, on.defaultBlockState()));
+    /** Made at first use: the blocks are registered by then. */
+    private static final class Pairs {
+        /** Lamp state → counterpart state and back (all states of every pair; one lookup, no property copying). */
+        static final Map<BlockState, BlockState> UNLIT = new IdentityHashMap<>(), LIT = new IdentityHashMap<>();
+        /** State pairs that cannot change directly in a section palette (see {@link #inPlace}); grid lamps have none. */
+        static final Set<BlockState> NOT_IN_PLACE = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        static {
+            for (ModBlocks.UnlitPair p : ModBlocks.UNLIT) {
+                Block on = p.lit().get(), off = p.unlit().get();
+                for (BlockState s : on.getStateDefinition().getPossibleStates()) UNLIT.put(s, copy(s, off.defaultBlockState()));
+                for (BlockState s : off.getStateDefinition().getPossibleStates()) LIT.put(s, copy(s, on.defaultBlockState()));
+            }
+            for (var pairs : List.of(UNLIT, LIT)) pairs.forEach((from, to) -> {
+                if (!sameInWorld(from, to)) NOT_IN_PLACE.add(from);
+            });
         }
-        unlit.forEach((from, to) -> {
-            if (!sameInWorld(from, to)) bad.add(from);
-        });
-        lit.forEach((from, to) -> {
-            if (!sameInWorld(from, to)) bad.add(from);
-        });
-        notInPlace = bad;
-        toLit = lit;
-        toUnlit = unlit;
     }
 
     /**
@@ -71,34 +66,29 @@ public final class GridLights {
 
     /** Conversion of {@code state} (lamp or counterpart) can happen directly in the palette ({@link #sameInWorld}). */
     public static boolean inPlace(BlockState state) {
-        init();
-        return !notInPlace.contains(state);
+        return !Pairs.NOT_IN_PLACE.contains(state);
     }
 
     /** Lit grid lamp (goes dark in a blackout). */
     public static boolean isLit(BlockState state) {
-        init();
-        return toUnlit.containsKey(state);
+        return Pairs.UNLIT.containsKey(state);
     }
 
     /** Unlit lamp (counterpart). */
     public static boolean isUnlit(BlockState state) {
-        init();
-        return toLit.containsKey(state);
+        return Pairs.LIT.containsKey(state);
     }
 
     /** Lamp counterpart with the same properties; null — not a grid lamp. */
     @Nullable
     public static BlockState unlit(BlockState state) {
-        init();
-        return toUnlit.get(state);
+        return Pairs.UNLIT.get(state);
     }
 
     /** Lamp from counterpart with the same properties; null — not a counterpart. */
     @Nullable
     public static BlockState lit(BlockState state) {
-        init();
-        return toLit.get(state);
+        return Pairs.LIT.get(state);
     }
 
     /** Convert to the desired grid state: {@code dark} — darken, otherwise light; null — nothing to change. */
@@ -107,9 +97,9 @@ public final class GridLights {
         return dark ? unlit(state) : lit(state);
     }
 
-    /** Lamp needing conversion to grid state ({@code dark} — lit, otherwise unlit). */
-    public static boolean needs(BlockState state, boolean dark) {
-        return dark ? isLit(state) : isUnlit(state);
+    /** States needing conversion to grid state: {@code dark} — lamps, otherwise their counterparts. */
+    public static Set<BlockState> toConvert(boolean dark) {
+        return (dark ? Pairs.UNLIT : Pairs.LIT).keySet();
     }
 
     private static BlockState copy(BlockState from, BlockState to) {

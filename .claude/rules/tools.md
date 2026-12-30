@@ -17,7 +17,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   (PRISM); `instances/Open-Skies/minecraft/` is Artem's playing instance (MC, overridden by `MC_DIR`): only its logs are read, development runs take
   nothing from it; `java/java-runtime-delta` is JDK 21.
 - Other mods in runs are Gradle dependencies from Modrinth (`otherMods` in `mod/build.gradle`: one line per mod and version).
-- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md` with its status table).
+- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md`).
   Player guide `docs/guide/` (`/ru`), store texts `docs/store/` (fields `docs/store/modrinth.json`), media `docs/media/`
   (pixel icon `icon.png`, `banner.jpg`, `hero.webp`, gallery frames), wide logo
   `mod/src/main/resources/incoming.png`, release notes `docs/releases/<version>.md`.
@@ -48,6 +48,8 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
   tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
+- `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them: ms a tick, cores, memory, bytes to a player; `table <before> <after>` sets two
+  builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `line.py`: what the server sends each player around a nuclear burst in a dense city, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a
   game packet waits, who is thrown out. Run on changes to what goes to players in bulk (`ChunkDelivery`, `VoxyLods`, `AheadChunks`). Needs root for `tc`, 10 GB, no card.
 - `heap.sh`: who holds the memory of a running game, or what it gained between two moments (when: skill `deep-debug`).
@@ -82,7 +84,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
-- Parts other scripts call: `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
+- Parts other scripts call: `llvmpipe.py` (the context, includes, textures and targets of every `*_gl.py`; without libEGL, as in the cloud, `xvfb-run -a` before them), `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
 - Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 

@@ -28,7 +28,7 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
 - Normals from depth: the world's depth buffer tells apart z²/(near·2²⁴) blocks (.05 at 200 m, .3 at 500 m), as much as a pixel is wide, so next-door pixels gave
   white strokes on roofs and water. `sceneNormal` steps over the longest straight run there (`sceneRun`).
 - An engine torch is a jet (`HeatPass.Frame.jet` from `FarFlightView.lit`): core, flame and tail to the Draper point
-  as even segments, direct light the exact integral over each part above the face (`HeatPass.segment` =
+  as even segments, direct light the exact integral over each part above the face (`HeatLaws.segment` =
   `heatSegment`, no subtraction of close numbers in float); far away it converges to the ball of equal area
   (`HeatPassTest`). The jet ends where its axis enters the ground (first `MOTION_BLOCKING` block under the nozzle; else
   a launch-pad wall took 3× light from the buried part). ⚠ No glow of the wall jet.
@@ -38,15 +38,17 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
   frame's sources, the rest new ones and rings from the eye, at least one: else sections at fires took the whole budget and the window never filled; air-only or full-only sections by palette;
   unchanged sections skipped by fingerprint). Sections upload in one batch through a new PBO per frame (direct upload
   into a texture the previous frame reads waited +6.7 ms). No shadows beyond the window.
-- Shadow ray: Amanatides–Woo through the window (`HeatPass.blocked` = `heatBlocked`, ≤ 160 cells), no divisions or
+- Shadow ray: Amanatides–Woo through the window (`HeatLaws.blocked` = `heatBlocked`, ≤ 160 cells), no divisions or
   branches per step (texture repeat for the modulus, `step` for the axis: `%` and `if` cost more than a sample; a 4³
   two-level pass cost more too — measure first). Skipped when the source's direct light is under 2 % of the face's
   total (`WEBER`, Blackwell 1946) or under the sRGB black step 3e-4. A ball's visible share is a Gauss–Chebyshev
-  quadrature of the vertical diameter (`HeatPass.ballSeen` = `heatBallSeen`, shares 0, ¼, ¾, 1): one ray to the middle
+  quadrature of the vertical diameter (`HeatLaws.ballSeen` = `heatBallSeen`, shares 0, ¼, ¾, 1): one ray to the middle
   blacked a ball whose top showed over a hill.
 - Shadow rays run at half resolution (`fx_heat_shadow`, RGBA16F visibility codes plus scene distance); the light pass
   takes the nearest-distance sample of four, so an edge never takes the background's visibility. Full-frame shadow
   rays at a night Grad salvo: 2.7–3.3 ms GPU, 0.27 without.
+- Loops over sources end at how many there are (`HeatCount`), never at a constant: a fixed end the compiler writes out source by source, two and three times the
+  code, past the 32 KB a card's instruction cache holds (`tools/amd_shader_check.py --only heat`).
 
 ## Shimmer
 - Along hot-gas columns on their own axis (`HeatPass.Frame.hot`/`plume` upward, `exhaust` along a jet): Kolmogorov

@@ -135,7 +135,7 @@ class EyeShieldTest {
             EyeShieldPlan p = t < gap ? plan(hand, a) : plan(hand, a, b);
             Vector3f tip = EyeShield.forearm(take.at(t, p.down(), false), p.much(), take.left(), new org.joml.Quaternionf())[1];
             // the space before the eyes is twice the real one: 3.8 m/s, a hand in a reflex
-            if (before != null) assertTrue(tip.distance(before) < (wave2 < 6 ? .05 : .038), here + ": a jump of " + tip.distance(before) + " at " + t);
+            if (before != null && !(tip.distance(before) < (wave2 < 6 ? .05 : .038))) fail(here + ": a jump of " + tip.distance(before) + " at " + t);
             before = tip;
             over = p.over();
             if (over && t < gap) covered = true; // the second gets a movement of its own

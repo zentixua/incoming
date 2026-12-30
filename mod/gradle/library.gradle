@@ -45,6 +45,7 @@ neoForge.addModdingDependenciesTo(sourceSets.test)
 test {
     // long tests, by hand: -PallTests
     useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
+    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
 }
 
 def metadata = tasks.register('generateModMetadata', ProcessResources) {
