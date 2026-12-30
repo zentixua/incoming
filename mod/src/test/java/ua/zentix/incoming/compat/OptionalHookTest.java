@@ -58,6 +58,13 @@ class OptionalHookTest {
         Class.forName("ua.zentix.incoming.client.replay.FarRecorder", true, without).getMethod("changing", Object.class, Object.class).invoke(null, this, this);
     }
 
+    /** Every world is left through these: with another Voxy they have nothing to end, and what is reset after them has its turn. */
+    @Test
+    void worldIsLeftWithoutVoxy() throws ReflectiveOperationException {
+        ClassLoader without = new WithoutVoxy();
+        for (String name : List.of("FarRecorder", "FarReplay")) Class.forName("ua.zentix.incoming.client.replay." + name, true, without).getMethod("reset").invoke(null);
+    }
+
     private static final class WithoutVoxy extends ClassLoader {
         WithoutVoxy() {
             super(OptionalHookTest.class.getClassLoader());
