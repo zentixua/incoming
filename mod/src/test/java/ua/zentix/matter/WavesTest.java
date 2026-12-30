@@ -90,4 +90,12 @@ class WavesTest {
         assertTrue(MatterEngine.finest(28, 5, true) < .5, "at the eye");
         assertEquals(MatterEngine.finest(1, 0, false), MatterEngine.finest(0, 0, false), "a veil without depth");
     }
+
+    /** One front has the drawn roll: the one about to reach the eye keeps it when another burst goes off, or its dark face would turn into a pale band in a frame. */
+    @Test
+    void theFrontAboutToComeKeepsTheRollWhenAnotherIsBorn() {
+        double[] nothing = {0, 0, 0}, warm = {1, 1, 0};
+        Front law = new Front(new double[]{100, 1000, 4000}, new double[]{0, 2, 17}, new double[]{.5, .5, .5}, nothing, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertTrue(Waves.away(law, 1900, 4.3) < Waves.away(law, 2250, .1)); assertTrue(Waves.away(law, 1900, 12) > Waves.away(law, 2250, 7), "gone by long ago");
+    }
 }
