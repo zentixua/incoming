@@ -29,8 +29,6 @@ public record Motor(String name, int nozzles, double exhaust, double fuel, doubl
                     double efficiency) {
     /** Universal gas constant, J/(mol·K). */
     public static final double R = 8.31446;
-    /** g₀, m/s². */
-    public static final double G0 = 9.80665;
 
     /** Gas specific heat at constant pressure, J/(kg·K). */
     public double cp() {

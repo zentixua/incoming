@@ -36,9 +36,4 @@ public final class Grains {
     }
 
     private Grains() {}
-
-    /** Drops of radius {@code r}, m: m²/kg. */
-    static double drops(double r) {
-        return 3 / (2 * 1000 * r);
-    }
 }

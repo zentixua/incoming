@@ -29,7 +29,7 @@ public final class CloudModel extends Fireball {
      * The same albedo for detonation soot and engine soot is an estimate (⚠ est.). Extinction 10 m²/g (⚠ est.): with
      * this albedo, absorption 6.25 m²/g, near the 7.5 m²/g of fresh black carbon at 550 nm (Bond &amp; Bergstrom 2006).
      */
-    public static final double SOOT_K = 1e4, SOOT_W = 0.375, SOOT_G = 0.5;
+    public static final double SOOT_K = 1e4, SOOT_W = 0.375;
 
     /** Condensation drops, 5 µm: 3·2/(2·1000·5·10⁻⁶), m²/kg; asymmetry. */
     public static final double DROP_K = 600, DROP_G = 0.85;

@@ -31,7 +31,7 @@ class EjectaTest {
                     GroundMaterial.BRICK, GroundMaterial.WOOD}) {
                 BlastTarget t = BlastTarget.of(m, tnt, 0);
                 double grains = t.family() == BlastTarget.Family.SOIL ? t.ballistic(tnt) * (1 - t.matter().clods) : 0;
-                assertEquals(t.mass(tnt), t.clods(tnt) + grains + t.dust(tnt), 1e-9 * t.mass(tnt), m + ", " + tnt + " kg");
+                assertEquals(t.mass(tnt), t.clods(tnt) + grains + t.mass(tnt) * t.matter().fines, 1e-9 * t.mass(tnt), m + ", " + tnt + " kg");
                 assertEquals(t.clods(tnt), t.clodVolume(tnt) * t.matter().density, 1e-9 * t.mass(tnt));
                 assertTrue(t.clodVolume(tnt) < t.volume(tnt), m + ": in pieces - less than the entire bowl");
             }
@@ -39,8 +39,7 @@ class EjectaTest {
             double r = ua.zentix.incoming.warhead.BreachModel.Material.POOR.radius(tnt, ua.zentix.incoming.warhead.BreachModel.UNTAMPED);
             BlastTarget slab = BlastTarget.of(GroundMaterial.WOOD, false, 0.5, r);
             assertEquals(BlastTarget.Family.SLAB, slab.family());
-            double behind = slab.mass(tnt) * slab.matter().fines * (1 - BlastTarget.SLAB_FRONT);
-            assertEquals(slab.mass(tnt), slab.clods(tnt) + slab.dust(tnt) + behind, 1e-9 * slab.mass(tnt));
+            assertEquals(slab.mass(tnt), slab.clods(tnt) + slab.mass(tnt) * slab.matter().fines, 1e-9 * slab.mass(tnt));
         }
     }
 }

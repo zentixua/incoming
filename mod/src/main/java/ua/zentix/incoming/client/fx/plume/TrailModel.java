@@ -483,9 +483,4 @@ public final class TrailModel {
         for (int i = 0; i < table.length; i++) table[i] = out.get(i);
         return table;
     }
-
-    /** This engine has no trail at all (neither smoke nor water). */
-    public static boolean none(@Nullable Trail t) {
-        return t == null || t.motor().smokeFlow() <= 0 && t.motor().waterFlow() <= 0;
-    }
 }

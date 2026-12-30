@@ -83,14 +83,6 @@ public final class ClientAir {
         return site(x, z, a).from(y);
     }
 
-    /** Ground-wind speed at site (x, z) and world height y, m/s: world wind at height above the site ground, with its correction. */
-    public static double speed(double x, double y, double z) {
-        Air a = now();
-        LocalWind site = site(x, z);
-        double h = site.above(y, a.sea());
-        return a.wind().at(h, ua.zentix.base.api.Stability.alpha(a.stability())) * site.overGround(h);
-    }
-
     /** Wind along x at world height y, blocks per tick. */
     public static double windX(double y) {
         Air a = now();

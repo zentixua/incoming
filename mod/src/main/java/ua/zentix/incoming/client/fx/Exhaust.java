@@ -88,7 +88,7 @@ public final class Exhaust {
         switch (e) {
             case IcbmEntity icbm -> icbm(level, icbm, s);
             case CruiseMissileEntity m -> missile(level, m, s);
-            case DroneEntity d -> drone(level, d, s);
+            case DroneEntity d -> booster(level, d, s);
             case RocketEntity rk -> rocket(level, rk, s);
             case BunkerBusterEntity b -> bomb(level, b, s);
             case LoiterEntity l -> loiter(level, l, s);
@@ -136,13 +136,6 @@ public final class Exhaust {
     /** Point in projectile axes to world coordinates. */
     private static Vec3 at(StrikeProjectile e, ClientWeaponSpec.At p) {
         return Local.at(e.position(), e.getYRot(), e.getXRot(), p.x(), p.y(), p.z());
-    }
-
-    // ---------------------------------------------------------------- Shahed
-
-    /** Booster launch; afterwards, thin bluish piston-engine exhaust as a trail only. */
-    private static void drone(ClientLevel level, DroneEntity e, State s) {
-        booster(level, e, s);
     }
 
     /** The loitering munition's catapult: one small white billow behind it as it is thrown off the rail (4 m² of mist at 4 m/s, est.). */
@@ -403,26 +396,14 @@ public final class Exhaust {
 
     // ---------------------------------------------------------------- debris
 
-    /** Burning debris smoke, a trail of its puffs per fragment ({@link Puffs#trail}). */
-    private static final Map<DebrisEntity, Burning> BURNING = new WeakHashMap<>();
+    /**
+     * Smoke of burning pieces, a trail each: wood burns with a face of ~1 m² ({@link FirePlume#BLOCK_WATTS}, like a fire block); every {@link #PUFF_S} s of flight
+     * its heat and soot ({@link FirePlume#SOOT_PER_JOULE}) leave as a thermal from the piece, gas above the flame at Heskestad's axial excess at its tip
+     * ({@link FirePlume#excess}).
+     */
+    private static final Map<DebrisEntity, Shed> BURNING = new WeakHashMap<>();
     /** A flying loose clod's dust, a trail per clod. */
     private static final Map<DebrisEntity, Shed> DUSTING = new WeakHashMap<>();
-
-    /**
-     * Burning fragment: wood burns with a face of ~1 m² ({@link FirePlume#BLOCK_WATTS}, like a fire block for fire smoke); every
-     * {@link #PUFF_S} s of flight — wood heat and soot emission ({@link FirePlume#SOOT_PER_JOULE}) as a thermal from the fragment's position.
-     * Gas above the flame — Heskestad axial excess at the flame tip ({@link FirePlume#excess}).
-     */
-    private static final class Burning {
-        final Puffs smoke;
-        double fed;
-        Vec3 at = Vec3.ZERO;
-
-        Burning(Puffs smoke, double seconds) {
-            this.smoke = smoke;
-            this.fed = seconds;
-        }
-    }
 
     private static final double[] BB = new double[4];
 
@@ -436,7 +417,7 @@ public final class Exhaust {
         FirePlume.flameLight(BB);
         double m = Math.max(BB[0], Math.max(BB[1], BB[2]));
         Vec3 cam = view.camera();
-        for (Burning b : BURNING.values()) {
+        for (Shed b : BURNING.values()) {
             if (now - b.fed > 2 * PUFF_S + 0.1) continue;
             lights.add(b.at.x - cam.x, b.at.y + r - cam.y, b.at.z - cam.z, r, BB[3] * view.exposure(), FireSmoke.FLAME_ON_SCREEN,
                     (float) (BB[0] / m), (float) (BB[1] / m), (float) (BB[2] / m));
@@ -448,7 +429,7 @@ public final class Exhaust {
         if (BURNING.isEmpty()) return;
         double r = 0.5 * DEBRIS_FLAME.flameHeight();
         FirePlume.flameLight(BB);
-        for (Burning b : BURNING.values()) {
+        for (Shed b : BURNING.values()) {
             if (seconds - b.fed > 2 * PUFF_S + 0.1) continue;
             f.light(b.at.x - eye.x, b.at.y + r - eye.y, b.at.z - eye.z, r, BB[0], BB[1], BB[2], air, Math.max(r, 1));
         }
@@ -487,7 +468,7 @@ public final class Exhaust {
     static final float[] CLOD_DUST = {0.54f, 0.51f, 0.47f};
 
     /**
-     * Burning fragment: flame tongues as particles (luminous body) and smoke as a trail of its puffs ({@link Burning}), flame light —
+     * Burning fragment: flame tongues as particles (luminous body) and smoke as a trail of its puffs ({@link #BURNING}), flame light —
      * on surrounding smoke and particles ({@link #lights}); cold clod of loose soil (shovel-diggable: dirt, sand, gravel) —
      * a dust trail while flying, shed by the oncoming flow ({@link #CLOD_DUST_PER_M}). A cold casing, concrete or stone fragment
      * leaves no trail: no detachable dust, and smoke comes only from combustion (BLASTSEQ D12).
@@ -505,10 +486,10 @@ public final class Exhaust {
                 Fx.fire().vel(0, 0.02, 0).size(size, size).life(FLAME_LIFE).spawn(level, Fx.flameCentre(p.add(0, -0.5, 0), size));
             }
             double now = SmokeClock.seconds(0);
-            Burning b = BURNING.get(e);
+            Shed b = BURNING.get(e);
             // a world change or replay seek cleared the grid: the piece's smoke starts a new source
             if (b == null || b.smoke.forgotten()) {
-                b = new Burning(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()), now);
+                b = new Shed(new Puffs(FarBlasts.air(level, p), 0.2f, 0.19f, 0.18f, e.getUUID().getLeastSignificantBits()), now, p);
                 BURNING.put(e, b);
                 ThinSmoke.add(b.smoke);
             }

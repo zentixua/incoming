@@ -121,9 +121,4 @@ final class Explosions {
         double a = rnd.nextDouble() * Mth.TWO_PI, h = Math.sqrt(1 - y * y);
         return new Vec3(Math.cos(a) * h, y, Math.sin(a) * h);
     }
-
-    static int rgb(GroundMaterial m) {
-        return (int) (m.r * 255) << 16 | (int) (m.g * 255) << 8 | (int) (m.b * 255);
-    }
-
 }

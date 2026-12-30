@@ -100,11 +100,6 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
             this.b = b;
         }
 
-        /** Ballistic ejecta extinction per kg, m²/kg: 3Q/(2ρd), Q = 2 (geometrical optics, as {@code DustModel}). */
-        public double extinction() {
-            return grain > 0 ? 3 * 2 / (2 * grainDensity * grain) : 0;
-        }
-
         /** Matter for the packet material. */
         public static Matter of(GroundMaterial m) {
             return switch (m) {
@@ -255,24 +250,6 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
         return GURNEY_TNT / Math.sqrt((a * a * a + 1) / (6 * (1 + k)) + k);
     }
 
-    /**
-     * Destroyed breached slab share in crater on charge side; rest is rear spall entering void behind slab.
-     * Contact explosion tests on 0.3 m ordinary reinforced concrete slab breached through (Zhang W. et al., "The impacts
-     * of contact explosions on ultra-high performance reinforced concrete slabs", Sci. Rep. 14:25700 (2024), table 3,
-     * NRCS-3…5: 2.2–5 kg TNT): crater volume / crater plus spall volume (diameter² × depth, same shape) 0.17, 0.21, 0.46,
-     * increasing with breach strength. (est.) 0.3: experiments smaller than our charges and slabs, same shape assumed.
-     */
-    public static final double SLAB_FRONT = 0.3;
-
-    /**
-     * Destroyed dust becoming airborne on charge side, kg: {@link #mass} × matter fines share ({@link Matter#fines});
-     * breached slab only from crater on impact face ({@link #SLAB_FRONT}): spall fines enter the void behind slab with
-     * it (indoors under a roof; indoor air not modelled here).
-     */
-    public double dust(double tntKg) {
-        return mass(tntKg) * matter().fines * (family == Family.SLAB ? SLAB_FRONT : 1);
-    }
-
     /** Ballistic destroyed ejecta, kg: {@link #mass} minus airborne dust. */
     public double ballistic(double tntKg) {
         return mass(tntKg) * (1 - matter().fines);
@@ -281,7 +258,7 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
     /**
      * Ballistic ejecta pieces as nearby particles, kg: soil uses matter clod share ({@link Matter#clods}), remainder
      * is curtain grains ({@link Ejecta#grains}); hard and slab have no curtain, so all pieces. Pieces + curtain grains
-     * + dust = {@link #mass}; breached slabs also include rear fines entering room behind ({@link #SLAB_FRONT}).
+     * + dust = {@link #mass}.
      */
     public double clods(double tntKg) {
         return family == Family.SOIL ? ballistic(tntKg) * matter().clods : ballistic(tntKg);
@@ -290,17 +267,6 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
     /** Same as in-place volume (bulk density), m³: bowl or breach volume travelling as pieces. */
     public double clodVolume(double tntKg) {
         return clods(tntKg) / matter().density;
-    }
-
-    /**
-     * Radius of the crater a {@code tntKg} kg charge {@code hobM} m above this target's ground digs, m (0: none): the server's
-     * {@code Craters.dig}, its bowl ({@link CraterModel#chargeRadius}) in this ground's soil wherever the ground lies within the
-     * bowl's depth plus a block of the charge ({@link CraterModel#digs}); a slab's breach and water leave none in the ground.
-     */
-    public double crater(double tntKg, double hobM) {
-        if (family == Family.SLAB || family == Family.WATER || material.isWater()) return 0;
-        CraterModel.Soil soil = material.soil();
-        return CraterModel.digs(CraterModel.chargeDepth(tntKg, soil), hobM) ? CraterModel.chargeRadius(tntKg, soil) : 0;
     }
 
     /** Destroyed target matter mass, kg: {@link #volume} × bulk density. */
