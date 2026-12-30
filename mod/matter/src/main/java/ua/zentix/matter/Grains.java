@@ -66,7 +66,7 @@ final class Grains {
     /** A step begins: whether a throwing front comes near enough to the eye to wake them. */
     void comes(Waves waves) {
         if (!OFF && waves.throwing()) { make(); asked = e.time; } else if (of != 0 && e.time > Math.max(asked, until) + KEPT) close();
-        float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0 && sees(e.eyeY, Math.max(e.law.ground, e.blocks.height(e.eyeX, e.eyeZ)), c)) { until = e.time + LAST; crest = c; }
+        float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0 && sees(e.eyeY, land(LEVELS - 1)[1], c)) { until = e.time + LAST; crest = c; }
     }
     /** Whether an eye so high has any dust of a crest over that ground in its windows: the widest ends {@link #UNDER} of its height under the eye. The rest is for an eye that comes down meanwhile. */
     static boolean sees(float eye, float ground, float crest) { return eye - UNDER * UP * cell(LEVELS - 1) < ground + HIGHEST * crest + 60; }
@@ -104,11 +104,18 @@ final class Grains {
 
     private void pages(MatterGl.Program q) { GL30C.glUniform3iv(q.at("PLO"), e.low); MatterGl.read(4, e.page); }
 
+    /** The lowest and the highest ground in a window: by that of the burst and of the eye alone a valley beside a hill was cut off below, and a hill beside a valley above. */
+    private float[] land(int l) {
+        float half = .5f * ACROSS * cell(l), at = e.blocks.height(e.eyeX, e.eyeZ), low = at, high = at;
+        for (int i = 0; i < 24; i++) { double a = i * Math.PI / 4, r = half * (1 + i / 8) / 3; float g = e.blocks.height((float) (e.eyeX + r * Math.cos(a)), (float) (e.eyeZ + r * Math.sin(a))); low = Math.min(low, g); high = Math.max(high, g); }
+        return new float[]{low, high};
+    }
+
     /** One window of the step's solution, a work of its own: all of them in one frame would be seen. */
     void gather(int l) {
         if (fresh) return; if (l == 0) { made = 0; while (made == shown[0] || made == shown[1]) made++; } if (made < 0) return;
-        float c = cell(l), low = Math.max(Math.min(e.law.ground, e.eyeY - 2) - 4 * c, e.eyeY - UNDER * UP * c), snap = 8 * c; float[] w = {(float) Math.floor((e.eyeX - .5f * ACROSS * c) / snap) * snap, (float) Math.floor(low / c) * c, (float) Math.floor((e.eyeZ - .5f * ACROSS * c) / snap) * snap, c};
-        int k = LEVELS * made + l, high = Math.clamp((int) Math.ceil((e.eyeY + HIGHEST * crest - w[1]) / c / 8), 1, UP / 8); System.arraycopy(w, 0, windows, 4 * k, 4); tops[k] = high * 8f / UP;
+        float c = cell(l), land[] = land(l), low = Math.max(Math.min(land[0], e.eyeY - 2) - 4 * c, e.eyeY - UNDER * UP * c), snap = 8 * c; float[] w = {(float) Math.floor((e.eyeX - .5f * ACROSS * c) / snap) * snap, (float) Math.floor(low / c) * c, (float) Math.floor((e.eyeZ - .5f * ACROSS * c) / snap) * snap, c};
+        int k = LEVELS * made + l, high = Math.clamp((int) Math.ceil((Math.max(e.eyeY, land[1]) + HIGHEST * crest - w[1]) / c / 8), 1, UP / 8); System.arraycopy(w, 0, windows, 4 * k, 4); tops[k] = high * 8f / UP;
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT); bind();
         grains.use(); lattice(l); grains.f4("WINDOW", w[0], w[1], w[2], c); GL20C.glUniform3i(grains.at("SIDE"), ACROSS, UP, ACROSS); awake(l, 1); leave();

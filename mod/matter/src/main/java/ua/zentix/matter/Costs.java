@@ -29,6 +29,9 @@ final class Costs {
     /** Makes the stamps; needs the graphics context. */
     void open() { GL15C.glGenQueries(queries); }
 
+    /** How the works compare before any was measured. */
+    static double guess(int kind) { return GUESS[kind]; }
+
     /** Share of a work, in units that all of {@link #KINDS} have in common. */
     double of(int kind) {
         if (missing > 0) return GUESS[kind]; if (samples[kind] > 0) return ms[kind];
@@ -47,8 +50,12 @@ final class Costs {
     /** What the works begun since the last call usually take, ms; NaN: not all are measured yet. */
     double worked() { double w = missing > 0 ? Double.NaN : worked; worked = 0; return w; }
 
+    /** The lab's: hears of every work in place of the card's stamps, whose time a card done in software does not have; null: the stamps. */
+    java.util.function.IntConsumer reckons;
+
     /** The work begins; with no stamp free it goes unmeasured. */
     void begin(int kind) {
+        if (reckons != null) { reckons.accept(kind); return; }
         read(); worked += ms[kind]; if (next - oldest == RING) { open = -1; return; }
         open = next % RING; kinds[open] = kind; GL33C.glQueryCounter(queries[2 * open], GL33C.GL_TIMESTAMP);
     }

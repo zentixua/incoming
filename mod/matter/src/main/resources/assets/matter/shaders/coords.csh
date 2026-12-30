@@ -47,7 +47,7 @@ float given(int b, vec3 x, vec3 h) {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 t = course(k, r); if (WAGE[k].y < t.x || WAGE[k].x > t.x + t.y) continue;
         int n; vec4 g = ground(k, q, n);
-        if (x.y > LOW - 2. * h.y && x.y < g.x + max(g.w, .5) + 2. * h.y) w = max(w, .8);
+        if (x.y > LOW - 2. * h.y && x.y < (course(k, r, 1).y > 0. ? max(g.x, land(k, q)) : g.x) + max(g.w, .5) + 2. * h.y) w = max(w, .8);
     }
     return w;
 }
