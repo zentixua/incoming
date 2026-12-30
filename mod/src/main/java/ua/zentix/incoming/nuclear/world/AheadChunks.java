@@ -182,8 +182,11 @@ public final class AheadChunks {
             if (burst && ScarQueue.due(d, c) - now <= LATE || p.connection.chunkSender.isPending(c.toLong())) return;
             RuinPlan plan = plans.apply(c.toLong());
             // planned anew: what was sent is no longer what will come
-            if (plan != null && !has.has(c.toLong(), plan) && ChunkDelivery.whole(plan.changedBlocks())) {
-                found.add(c);
+            if (plan == null || has.has(c.toLong(), plan)) return;
+            boolean whole = ChunkDelivery.whole(plan.changedBlocks());
+            // of others only what the flash does to them is told
+            if (whole || !burst && plan.layer != null) found.add(c);
+            if (whole) {
                 AheadRest.add(still, FarAhead.away(p, c.toLong()), AheadRest.high(plan));
             }
         });
@@ -214,8 +217,12 @@ public final class AheadChunks {
             had.chunks.put(key, new WeakReference<>(plan));
             to.add(p.getUUID());
         }
-        Copy copy = to.isEmpty() ? null : Copy.of(level, chunk, plan, dark(level, d, pos, due));
-        if (copy == null) return false;
+        if (to.isEmpty()) return false;
+        // before the ruins: their picture is made with it
+        S2C.BurnAhead burn = plan.ahead(level, chunk, d, strike, !burst);
+        if (burn != null) for (UUID one : to) if (level.getPlayerByUUID(one) instanceof ServerPlayer p) ChunkLine.carry(p, burn);
+        Copy copy = !ChunkDelivery.whole(plan.changedBlocks()) ? null : Copy.of(level, chunk, plan, dark(level, d, pos, due));
+        if (copy == null) return burn != null;
         var dimension = level.dimension().location();
         int ticks = burst ? (int) (due - now) : -1;
         var of = of(strike, d, when);

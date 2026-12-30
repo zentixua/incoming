@@ -99,12 +99,12 @@ final class FlashBurn {
         if ((java.util.Arrays.stream(masks).reduce(0, (a, b) -> a | b) & SectionMarks.COLOURS) != 0) COLOURED.add(p.chunk());
         // its colours are known here only; the ruins, once here, brought theirs
         if (p.levels().length > 0 && !RuinsAhead.delivered(x, z)) FlashbackReplay.also(() -> List.of(ClientboundChunksBiomesPacket.forChunks(List.of(chunk))));
-        RuinsAhead.burnt(chunk, masks);
+        RuinsAhead.burnt(chunk, masks, BurntAhead.came(p));
         VoxyIngest.changed(chunk, masks);
         for (int i = 0; i < masks.length; i++) if ((masks[i] & SectionMarks.ALL) != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-            if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) DRAWN.add(SectionPos.asLong(x + dx, chunk.getMinSection() + i + dy, z + dz));
+            if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) drawn(SectionPos.asLong(x + dx, chunk.getMinSection() + i + dy, z + dz), SectionCount.Why.BURNT);
         }
-        marks.run((sx, sy, sz) -> DRAWN.add(SectionPos.asLong(sx, sy, sz)));
+        marks.run((sx, sy, sz) -> drawn(SectionPos.asLong(sx, sy, sz), SectionCount.Why.MARKS));
     }
 
     private static boolean near(ChunkPos at) {
@@ -240,10 +240,20 @@ final class FlashBurn {
             LongOpenHashSet round = new LongOpenHashSet();
             for (long c : COLOURED) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) round.add(ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz));
             for (long c : round) for (int y = level.getMinSection(); y < level.getMaxSection(); y++) {
-                if (coloured.redrawn(ChunkPos.getX(c), y, ChunkPos.getZ(c), COLOURED.contains(c))) DRAWN.add(SectionPos.asLong(ChunkPos.getX(c), y, ChunkPos.getZ(c)));
+                if (coloured.redrawn(ChunkPos.getX(c), y, ChunkPos.getZ(c), COLOURED.contains(c))) drawn(SectionPos.asLong(ChunkPos.getX(c), y, ChunkPos.getZ(c)), SectionCount.Why.COLOURS);
             }
             COLOURED.clear();
         }
+        SectionCount.by(null, () -> BurntAhead.flash(FlashBurn::mark));
+        DRAWN.clear();
+    }
+
+    private static void drawn(long section, SectionCount.Why why) {
+        DRAWN.add(section);
+        SectionCount.why(section, why);
+    }
+
+    private static void mark() {
         var renderer = Minecraft.getInstance().levelRenderer;
         for (long s : DRAWN) {
             int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
@@ -252,10 +262,13 @@ final class FlashBurn {
                 continue;
             }
             if (RuinsAhead.later(x, y, z, x, y, z)) continue;
+            if (BurntAhead.has(s)) {
+                RuinsAhead.stale(x, y, z);
+                continue;
+            }
             renderer.setSectionDirty(x, y, z);
             marked++;
         }
-        DRAWN.clear();
     }
 
     static String describe() {

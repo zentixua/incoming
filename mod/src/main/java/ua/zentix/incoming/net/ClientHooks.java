@@ -77,6 +77,8 @@ public interface ClientHooks {
 
     /** Network thread. */
     default void ruinAhead(S2C.RuinAhead p) {}
+    /** Network thread. */
+    default void burnAhead(S2C.BurnAhead p) {}
 
     /** The land in sight, or all of it, has come as the flash left it. */
     default void flashDone(S2C.FlashDone p) {}

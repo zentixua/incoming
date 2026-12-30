@@ -591,6 +591,11 @@ public final class IncomingClient {
         }
 
         @Override
+        public void burnAhead(S2C.BurnAhead p) {
+            BurntAhead.accept(p);
+        }
+
+        @Override
         public void nukeApproach(S2C.NukeApproach p) {
             // Keep snapshot order with burst events and apply it after the replay seek reset.
             Replay.event("nuke_approach", live -> ClientNuclear.approach(p));

@@ -82,6 +82,7 @@ public final class FlashSections {
         bursts = List.copyOf(now);
         still = 0;
         born = System.nanoTime();
+        SectionCount.burst(d.gameTime());
     }
 
     /** No burnt land in sight is still to come, or with {@code all} none the player holds; said again after more has come. */

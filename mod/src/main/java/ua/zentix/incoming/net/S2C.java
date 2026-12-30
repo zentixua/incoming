@@ -1085,6 +1085,29 @@ public final class S2C {
     }
 
     /**
+     * What a strike will do to the picture of a chunk besides its ruins ({@link RuinAhead}), told while there is time: the client builds the sections of the burnt land and of the ruins with it, and
+     * in the frames of the flash only shows them.
+     *
+     * @param burnt  what the flash will burn, as {@link FlashBurnt} will say it; its marks are of no detonation yet
+     * @param flash  the flash is still to come; else {@code burnt} is empty
+     * @param ruined the marks left once the wave has passed
+     */
+    public record BurnAhead(int strike, net.minecraft.resources.ResourceLocation dimension, FlashBurnt burnt, boolean flash, ua.zentix.incoming.nuclear.flash.FlashMarks ruined) implements CustomPacketPayload {
+        public static final Type<BurnAhead> TYPE = new Type<>(Incoming.id("burn_ahead"));
+        public static final StreamCodec<ByteBuf, BurnAhead> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, BurnAhead::strike, net.minecraft.resources.ResourceLocation.STREAM_CODEC, BurnAhead::dimension,
+                FlashBurnt.CODEC, BurnAhead::burnt, ByteBufCodecs.BOOL, BurnAhead::flash, ua.zentix.incoming.nuclear.flash.FlashMarks.STREAM_CODEC, BurnAhead::ruined, BurnAhead::new);
+
+        public long chunk() {
+            return burnt.chunk();
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /**
      * Mobs that saw a detonation's ball, each with the tick of its flinch since the flash; the rest of it follows from the mob's
      * own number ({@code nuclear.fright.Fright}).
      *

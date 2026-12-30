@@ -883,6 +883,31 @@ public final class RuinPlan {
                 ua.zentix.incoming.nuclear.flash.FlashSync.of(chunk));
     }
 
+    /**
+     * What a strike in flight will do to the chunk's picture besides its ruins, told ahead ({@link AheadChunks}); {@code flash}: its flash is still to come. Null: nothing to tell, or older marks
+     * lie here, and what of them the strike leaves is known only then.
+     */
+    @Nullable
+    S2C.BurnAhead ahead(ServerLevel level, LevelChunk chunk, Detonation d, int strike, boolean flash) {
+        if (!ua.zentix.incoming.nuclear.flash.FlashSync.of(chunk).isEmpty()) return null;
+        S2C.FlashBurnt burnt = flash && layer != null && layer != EMPTY ? layer.foreburnt(level, chunk, d) : null;
+        if (burnt == null && flash() == NONE) return null;
+        return new S2C.BurnAhead(strike, level.dimension().location(), burnt != null ? burnt : new S2C.FlashBurnt(chunk.getPos().toLong(), NONE, List.of(), new byte[0], NONE, ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY),
+                burnt != null, foremarks());
+    }
+
+    /** {@link #burnt} before the flash. */
+    private S2C.FlashBurnt foreburnt(ServerLevel level, LevelChunk chunk, Detonation d) {
+        boolean recolours = biomes != null && ScorchedBiomes.colours(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME), i -> chunk.getSection(i).getBiomes(), chunk.getSectionsCount(),
+                chunk.getMinSection(), biomes) != null;
+        return new S2C.FlashBurnt(chunk.getPos().toLong(), burntCells(standing(level, chunk, new ColumnScar.Budget(d.blockFire()))), List.of(states), recolours ? biomes.levels() : new byte[0], recolours ? biomes.from() : NONE, foremarks());
+    }
+
+    /** This plan's marks before there is a detonation to have them. */
+    private ua.zentix.incoming.nuclear.flash.FlashMarks foremarks() {
+        return flash().length == 0 ? ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY : ua.zentix.incoming.nuclear.flash.FlashMarks.EMPTY.withChars(-1, 0, flash());
+    }
+
     /** What {@link #write} puts into the sections by itself; the rest goes through the world, and the world tells of it. */
     private int[] burntCells(@Nullable Int2IntOpenHashMap standing) {
         int[] out = new int[cells.length];
