@@ -1030,7 +1030,7 @@ public final class MatterEngine {
         double sum = 0; int n = 0; for (int l = 0; l < bricks.length; l++) { sum += bricks[l] * Math.clamp(crossing[l] * dt / CROSSES, 1, PARTS); n += bricks[l]; } return n == 0 ? 0 : Math.rint(sum / n);
     }
     private boolean shared;
-    /** Cells of this width, m, and smaller ones are a strike's beside the eye, and so long after a source threw hard in them their steps are its own, s (est.). */
+    /** Cells of this width, m, and smaller ones are a blast's beside the eye, and so long after a source threw hard in them their steps are its own, s (est.). */
     private static final float SMALL = 2; private static final double THROWS = 2; private double thrownSmall = -1e9;
 
     /** Parts a step may be cut into: fewer the more bricks each of them works on. */
