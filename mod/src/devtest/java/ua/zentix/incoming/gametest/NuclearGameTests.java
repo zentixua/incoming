@@ -400,23 +400,25 @@ public final class NuclearGameTests {
     }
 
     /**
-     * A house over the middle of a hall thirty blocks wide, eight blocks of land between them, where the wave breaks glass and no walls: the land over the hall is
-     * ground, and the house stands. Taken for a roof, it left the house without support, and one broken window felled it whole ({@code ChunkShot.ground}).
+     * A house over the middle of a hall 29 blocks wide, eight blocks of land between them, where the wave breaks glass and no walls: the land over the hall is
+     * ground, and the house stands. Taken for a roof, it left the house without support, and one broken window felled it whole ({@code ChunkShot.Land}).
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_house_over_hall", skyAccess = true, manualOnly = true)
     public static void houseOverAHallStands(GameTestHelper h) {
-        for (BlockPos p : BlockPos.betweenClosed(new BlockPos(17, 1, 17), new BlockPos(47, 3, 47))) h.setBlock(p, Blocks.AIR);
+        // in the middle of a chunk: the chunks around it lie within the platform
+        BlockPos c = chunkCorner(h).offset(8, 0, 8);
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, -11, -14), c.offset(14, -9, 14))) h.setBlock(p, Blocks.AIR);
         int walls = 0, panes = 0;
-        for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-3, 0, -3), CENTER.offset(3, 5, 3))) {
-            int dx = Math.abs(p.getX() - CENTER.getX()), dz = Math.abs(p.getZ() - CENTER.getZ()), y = p.getY() - CENTER.getY();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 5, 3))) {
+            int dx = Math.abs(p.getX() - c.getX()), dz = Math.abs(p.getZ() - c.getZ()), y = p.getY() - c.getY();
             if (Math.max(dx, dz) < 3 && y < 5) continue;
             boolean pane = y == 2 && dx + dz == 3;
             h.setBlock(p, pane ? Blocks.GLASS : Blocks.GRAY_CONCRETE);
             if (pane) panes++;
             else walls++;
         }
-        scarAll(h, atPsi(h, new BlockPos(2, 12, 2), true, CENTER, 1.2), new ColumnScar.Budget(false));
-        for (BlockPos p : BlockPos.betweenClosed(CENTER.offset(-3, 0, -3), CENTER.offset(3, 5, 3))) {
+        scarAll(h, atPsi(h, new BlockPos(2, 12, 2), true, c, 1.2), new ColumnScar.Budget(false));
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 5, 3))) {
             if (h.getBlockState(p).is(Blocks.GRAY_CONCRETE)) walls--;
             if (h.getBlockState(p).is(Blocks.GLASS)) panes--;
         }

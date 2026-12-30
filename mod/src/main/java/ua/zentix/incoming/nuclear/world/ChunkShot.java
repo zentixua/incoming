@@ -171,31 +171,57 @@ public final class ChunkShot {
         return s;
     }
 
-    /** {@link #ground}, once asked for; {@link Integer#MIN_VALUE} before (any thread: all find the same). */
-    private int ground = Integer.MIN_VALUE;
+    /** {@link #land}, once asked for (any thread: all find the same). */
+    @Nullable
+    private Land land;
+
+    /** Blocks without a gap under a column's top, or fewer down to the bottom of the world, with which it stands on solid ground. */
+    private static final int SOLID = 16;
 
     /**
-     * Top of the chunk's lowest land, {@link Integer#MAX_VALUE} for an empty chunk. Land is a mass ({@link Collapse#MASS} blocks without a gap, or fewer down to
-     * the bottom of the world): where the lowest columns end in less, a roof, a platform or the thin ceiling of a cave, it is what lies under the air below
-     * them; over the void the platform is the land.
+     * What the chunk's lowest columns end in: their {@code top} ({@link Integer#MAX_VALUE} — empty chunk), how many they are, how many of them stand on solid
+     * ground ({@link #SOLID}), and the lowest solid ground {@code under} them all, where there is any; over the void it is the top.
      */
-    int ground() {
-        int known = ground;
-        if (known != Integer.MIN_VALUE) return known;
+    record Land(int top, int columns, int solid, int under) {
+        /**
+         * Height of the ground these chunks share: their lowest top, if most of its columns stand on solid ground. If not, it is a roof or a platform and no
+         * land (a cave or a hall takes the ground from under the smaller part), and the ground is what lies under the air below it.
+         */
+        static int ground(Iterable<Land> around) {
+            int top = Integer.MAX_VALUE, columns = 0, solid = 0, under = Integer.MAX_VALUE;
+            for (Land l : around) {
+                if (l.top > top || l.columns == 0) continue;
+                if (l.top < top) {
+                    top = under = l.top;
+                    columns = solid = 0;
+                }
+                columns += l.columns;
+                solid += l.solid;
+                under = Math.min(under, l.under);
+            }
+            return 2 * solid >= columns ? top : under;
+        }
+    }
+
+    Land land() {
+        Land known = land;
+        if (known != null) return known;
         int[] tops = new int[256];
-        int low = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
         for (int c = 0; c < 256; c++) {
             tops[c] = support(c);
-            if (tops[c] >= minY) low = Math.min(low, tops[c]);
+            if (tops[c] >= minY) top = Math.min(top, tops[c]);
         }
-        int land = low;
+        int columns = 0, solid = 0, under = top;
         for (int c = 0; c < 256; c++) {
-            if (tops[c] != low) continue;
-            int y = low, run = 0;
-            for (; y >= minY && run < Collapse.MASS; y--) run = bears(c, y) ? run + 1 : 0;
-            if (run > 0) land = Math.min(land, y + run);
+            if (tops[c] != top) continue;
+            int y = top, run = 0;
+            for (; y >= minY && run < SOLID; y--) run = bears(c, y) ? run + 1 : 0;
+            columns++;
+            if (y + run == top) solid++;
+            else if (run > 0) under = Math.min(under, y + run);
         }
-        return ground = land;
+        return land = new Land(top, columns, solid, under);
     }
 
     static int type(Heightmap.Types t) {
