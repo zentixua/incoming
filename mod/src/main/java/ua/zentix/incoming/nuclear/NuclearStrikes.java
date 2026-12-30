@@ -605,19 +605,13 @@ public final class NuclearStrikes {
     /** Login and dimension change: this dimension's active detonations and missiles in flight. */
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
+            enter(p);
             ua.zentix.incoming.nuclear.radiation.Ears.sync(p);
         }
     }
 
     public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
-        }
+        if (e.getEntity() instanceof ServerPlayer p) enter(p);
     }
 
     /**
@@ -626,11 +620,14 @@ public final class NuclearStrikes {
      * detonations and ICBMs in flight too.
      */
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
-        }
+        if (e.getEntity() instanceof ServerPlayer p) enter(p);
+    }
+
+    /** A player comes into a dimension: its detonations and missiles, and the state of their own body. */
+    private static void enter(ServerPlayer p) {
+        sync(p);
+        RadiationTicker.sync(p);
+        FlashEyes.sync(p);
     }
 
     private static void sync(ServerPlayer p) {
