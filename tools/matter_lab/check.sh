@@ -26,6 +26,8 @@ lab leap leap                           # fast matter goes whole from a step of 
 lab foretold foretold                   # a burst that was foreseen finds its bricks, whatever smoke is in the air (4 born in its first half second, 261 without)
 lab joined joined                       # who joins 4 s after a burst has its cloud at once; a wall broken meanwhile does not begin its past again
 lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
+lab clocks clocks                       # the air's clock goes on by 3 s at once and a burst's own does not: the burst is the same, pixel by pixel (its fire 3.7 times as high, a column over the ball, where the engine goes by the air's alone)
+lab clocks clocks-catches catches=1     # and its clock comes up to it at three times the pace
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab gap gap gaps=30                     # a gap of 30 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
 lab spoilt spoilt                       # the card loses what the engine keeps there: the smoke that is left has its account again, smoke that is gone comes again from what still burns (gone for good, and a wrong account to the end, without)
@@ -51,6 +53,7 @@ lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 
 # the front has run from 700 m on before it is judged: begun 1300 m out it had bare land behind it, as no burst has, and its crest stood against that. The sides are left out: there the lab's ruled horizon is seen through the thin ends
 lab surge foot blinks=5 sides=.2 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # far dust does not blink (.2)
 lab surge ground blinks=20 sides=.2 under=.47 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=1.62     # nor its foot before a player's eye (4; 162 where its lumps were told to come from under the ground)
+lab surge hills hills=50 stands=.12 law=1 vast=1 trees=0 finest=2 angle=.03 from=5.4 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=40 w=640     # over hills a front does not jump as one piece (.05 to .1 of its crest a frame on flat ground, .25 where all of it took one height), its dust fills the low ground, and its top is even (4 m; 24 where the dust copied the land)
 lab fire smoke scene=house weapon=shahed view=near from=1.5 seconds=1.2               # smoke changes evenly from frame to frame
 uv run jumps.py hold=.115 "$out/smoke" || { echo "FAILED: jumps"; failed=1; }
 lab town town                             # a burning town in cells as coarse as a crowded sky has them (64 times coarser): no part of the smoke goes at once (.5 % of its patches when all lumps turned at one pace, .1 now)

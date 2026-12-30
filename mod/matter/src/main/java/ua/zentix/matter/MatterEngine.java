@@ -1301,6 +1301,8 @@ public final class MatterEngine {
     /** The ground of the front {@link #roll} told of last. */
     int landOf() { return waves.landOf(); }
     float[] landAt(double at) { return waves.landAt(at, eyeX, eyeZ); }
+    /** {@link Waves#level} now. */
+    double level(float x, float z) { return waves.level(time, x, z); }
     float tops(double at) { return waves.tops(at, eyeX, eyeZ); }
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
     /** {@link Waves#sprays} of the front that {@link #roll} told of last. */

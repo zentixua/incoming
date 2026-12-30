@@ -73,7 +73,9 @@ public final class MatterPicture {
         private final int halfW, halfH;
         /** Size of the picture now, of {@link #halfW} by {@link #halfH} at most ({@link #rays}), and that of each past. */
         int w, h; private final int[][] sized = new int[2][];
-        private final int now, aux, front, wide, folds;      // the last two: wide.csh
+        private final int front, wide, folds;      // the last two: wide.csh
+        /** This frame's rays, half its size: light and the share of the scene seen; how far off the matter is seen, m, and the scene. */
+        final int now, aux;
         private final int[] past = new int[2], pastAux = new int[2];
         private int turn;
         private boolean fresh = true;
@@ -646,7 +648,7 @@ public final class MatterPicture {
             for (float[] a : new float[][]{su, sv}) { float c = a[0] * at[0] + a[1] * at[1] + a[2] * at[2], d = Math.round(c / step) * step - c; for (int i = 0; i < 3; i++) at[i] += a[i] * d; }
             ahead[s] = (float) (front - sun[0] * (double) at[0] - sun[1] * (double) at[1] - sun[2] * (double) at[2]); System.arraycopy(at, 0, squares, 4 * s, 4);
             shade.use(); pages(shade); GL20C.glUniform4fv(shade.at("AT"), at); GL20C.glUniform3fv(shade.at("SUN"), sun); GL20C.glUniform3fv(shade.at("SU"), su); GL20C.glUniform3fv(shade.at("SV"), sv);
-            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); if (roll == null || roll[6] > 0) shade.f3("EDGE", 0, 0, 0); else shade.f3("EDGE", roll[0], roll[1], roll[2]); shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
+            shade.f("SIZE", SHADOW); shade.i("HIGH", late); shade.f("AHEAD", ahead[s]); if (roll == null || roll[6] > 0) shade.f3("EDGE", 0, 0, 0); else { shade.f3("EDGE", roll[0], roll[1], roll[2]); shade.f("TALL", roll[4]); float[] land = e.landAt(to); shade.f4("LANDS", land[0], land[1], land[2], land[3]); shade.f("BARE", land[4]); MatterGl.reads(14, e.landOf()); } shade.f("DEEP", (float) deep); shade.i("ROW", SHADOW * s); shade.i("WHOLE", e.great() && n >= NEAR - 1 ? 1 : 0);      // those two say where the matter ends (roofed, composite.csh)
             MatterGl.read(2, looks); image(0, shadowMap, GL30C.GL_RGBA16F); MatterGl.run(SHADOW / 8, SHADOW / 8, 1);
         }
         MatterGl.barrier(); MatterGl.mark("shade");
