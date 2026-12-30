@@ -1,5 +1,6 @@
 package ua.zentix.incoming.sound;
 
+import ua.zentix.base.api.Curves;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.sound.Air;
 import ua.zentix.base.api.sound.Propagation;
@@ -147,7 +148,7 @@ public record Noise(@Nullable Engine engine, @Nullable Rocket motor, @Nullable B
         @Override
         public double revs(FlightPhase ph, double age, double v) {
             if (ph.launching()) return 0;
-            if (ph == FlightPhase.CLIMB) return idle + (1 - idle) * Propagation.smoothstep(0, spool, age);
+            if (ph == FlightPhase.CLIMB) return idle + (1 - idle) * Curves.smooth(0, spool, age);
             if (ph == FlightPhase.POP_UP) return 1;
             return Math.max(idle, Math.min(1, v * 20 / full));
         }

@@ -30,10 +30,6 @@ final class Author {
     private final ExplosionDamageCalculator rules;
     private final BiPredicate<Explosion, Entity> spared;
 
-    Author(Explosion x) {
-        this(x, (e, b) -> false);
-    }
-
     /** @param spared whom it neither hurts nor pushes, where the author says so by code of its own */
     Author(Explosion x, BiPredicate<Explosion, Entity> spared) {
         this.spared = spared;
