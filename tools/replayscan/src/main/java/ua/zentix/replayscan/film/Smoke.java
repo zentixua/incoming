@@ -20,7 +20,7 @@ import java.util.Collection;
  * ({@link #available()}), reported; missing column fields leaves particles only ({@link #columns()}).
  */
 final class Smoke {
-    /** Dense billow core fraction of half-size, as rendered ({@code FxParticle.DENSE}). */
+    /** Dense billow core fraction of half-size. */
     private static final double DENSE = 0.7;
     /** Column: billow opacity, axis spread in radii, wind drift ({@code FarBlasts}). */
     private static final double OPACITY = 0.85, SPREAD = 0.4;
