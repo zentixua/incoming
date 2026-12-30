@@ -47,7 +47,7 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
 - `BlockWindow`: block states of a box; a `Shot` is readable off the server thread, shares its sections with the other shots of the tick, answers `UNKNOWN` for what is not in memory and whether a place
   has changed since (`current`); `without` shows it with blocks gone; `empty` tells when a whole section is air for sure, so a reader passes over it. **All laws take this, never `ServerLevel`.**
 - `BlockFacts`: `Material` (strength, mass, limits, what it becomes in a pile), share of a full block, fuel in kg, alive, wet; one shared object per state, no allocation. The data map `zentix_effects:facts` first, then a guess from the block's traits.
-- `Load`: peak, impulse, seconds, the way it pushes and the face it comes to (a zero way: gas pressing from inside a room). `Load.Contact`: a charge on a face. `Load.Field`: load by place and time, for wide sweeps (glass).
+- `Load`: peak, impulse, seconds, the way it pushes and the face it comes to (a zero way: gas pressing from inside a room). `Load.Field`: load by place and time, for wide sweeps (glass).
   Whether the back is free is read from the window by the one who answers.
 - `Heat`: `Pulse` (energy with the place of its source, so a wall shades what is behind it) or `Fall` (fuel, embers or a burning charge that comes down: kg, place, spread).
 - `Consequences`: receivers a mod registers once for its origin, found by the event's `Cause` (code cannot be saved, a fire after a restart must still find them): `heat`, `weakened`, `charred`, `moved`, and `spreads`, whether its fire may light what it was not put on; `question`: the explosion claims are asked with, where a mod's own has a source and damage of its own. Default: nothing, and fire spreads. A library never looks for another or for a mod.
@@ -57,7 +57,10 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets (null: asked again on the next tick).
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot; `helpers`: whose threads, and how many, such work may cut itself into parts for (destruction's `Split`).
+- `Cores`: makes pools of background threads (`pool`), a new one always here: each has its own size and queue, together no more work at once than the server's thread, the picture and the game's own work leave cores for, what a player waits
+  for first. A task never waits for one of another pool.
 - `Air`, `Wind`, `Stability`, `LocalWind`, `StandardAtmosphere`: the one air of a world, the same on both sides without a packet; `Sea.of(level)`: where heights above the sea start (a client is told).
+- `Curves.smooth`: the one smoothstep. `Pois`: beds, bells and workplaces the world has no record of, written down before one goes.
 - `CleanAir`: all smoke and dust of a server taken away at once, for every player; nothing is ended, and who joins later is not shown what went. Its command `/clearsmoke` is the library's, one however many mods ask: a library alone gives a
   server no command, each of our mods asks for it in its constructor. Who shows smoke beside the volume hears of it by `Scene.cleared`.
 - `Moment`: something a command does to all worlds of a server at once (`/clearsmoke`, `/clearfire`): when it was last done, saved and told to players.

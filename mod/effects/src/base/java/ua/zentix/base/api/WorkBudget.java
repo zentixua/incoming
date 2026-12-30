@@ -6,6 +6,7 @@ import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import ua.zentix.base.inside.Lanes;
@@ -134,7 +135,7 @@ public final class WorkBudget {
      * ({@code thenAcceptAsync(…, server)}), and check {@link BlockWindow.Shot#current} before acting on it.
      */
     public static <T> CompletableFuture<T> background(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, Lanes.THREADS);
+        return CompletableFuture.supplyAsync(task, Lanes.LAWS);
     }
 
     /**
@@ -147,6 +148,6 @@ public final class WorkBudget {
     public record Helpers(Executor threads, int help, int room) {}
 
     public static Helpers helpers() {
-        return Lanes.helpers();
+        return new Helpers(Util.backgroundExecutor(), Cores.help(), Cores.room());
     }
 }

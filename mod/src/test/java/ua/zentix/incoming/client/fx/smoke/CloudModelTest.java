@@ -39,10 +39,10 @@ class CloudModelTest {
                 double f = 3 * m.buoyancy / (4 * Math.PI);
                 // point thermal of the same buoyancy starting at the virtual origin: sphere radius / α below its center
                 double zMax = Math.pow(8 * f / (Math.pow(CloudModel.ALPHA, 3) * n * n), 0.25) - m.radius(0) / CloudModel.ALPHA + m.height(0);
-                assertEquals(1, m.topZ / zMax, 0.03, "N " + n + ", " + kg + " kg: apex " + m.topZ + " versus MTT " + zMax);
-                assertEquals(Math.PI / n, m.topSeconds, 0.08 * Math.PI / n, "N " + n + ", " + kg + " kg: apex time");
+                assertEquals(1, m.thermal.topZ() / zMax, 0.03, "N " + n + ", " + kg + " kg: apex " + m.thermal.topZ() + " versus MTT " + zMax);
+                assertEquals(Math.PI / n, m.thermal.topSeconds(), 0.08 * Math.PI / n, "N " + n + ", " + kg + " kg: apex time");
                 // thermal radius at the apex is α·height (MTT: dR/dz = α), corrected for the initial sphere
-                assertEquals(CloudModel.ALPHA, (m.topR - m.radius(0)) / (m.topZ - m.height(0)), 0.03);
+                assertEquals(CloudModel.ALPHA, (m.thermal.topR() - m.radius(0)) / (m.thermal.topZ() - m.height(0)), 0.03);
             }
         }
     }
@@ -51,8 +51,8 @@ class CloudModelTest {
     @Test
     void stableNightKeepsTheCloudLower() {
         CloudModel day = model(WeaponType.DRONE, air(Stability.B, 0.9, 0.45, 0.5)), night = model(WeaponType.DRONE, air(Stability.F, 0.9, 0.45, 0.5));
-        assertTrue(night.topZ < day.topZ, "night " + night.topZ + ", day " + day.topZ);
-        assertEquals(Math.sqrt(CloudModel.N_STANDARD / Stability.brunt(Stability.F)), night.topZ / day.topZ, 0.1);
+        assertTrue(night.thermal.topZ() < day.thermal.topZ(), "night " + night.thermal.topZ() + ", day " + day.thermal.topZ());
+        assertEquals(Math.sqrt(CloudModel.N_STANDARD / Stability.brunt(Stability.F)), night.thermal.topZ() / day.thermal.topZ(), 0.1);
     }
 
     /** Explosive cloud in a standard atmosphere: Church top (92.6·W^¼ m); the W^¼ law itself follows from MTT. */
@@ -61,7 +61,7 @@ class CloudModelTest {
         for (double kg : new double[]{3, 6.4, 50, 150, 450}) {
             CloudModel m = point(kg, SiteAir.STANDARD);
             double church = 92.6 * Math.pow(kg, 0.25);
-            assertEquals(1, (m.topZ + m.topR) / church, 0.1, kg + " kg: top " + (m.topZ + m.topR) + " versus Church " + church);
+            assertEquals(1, (m.thermal.topZ() + m.thermal.topR()) / church, 0.1, kg + " kg: top " + (m.thermal.topZ() + m.thermal.topR()) + " versus Church " + church);
         }
         // explosive heat in the cloud is one third of TNT energy; the wave and light carry away the rest
         assertEquals(0.31, CloudModel.HE_HEAT / 4.184e6, 0.03);

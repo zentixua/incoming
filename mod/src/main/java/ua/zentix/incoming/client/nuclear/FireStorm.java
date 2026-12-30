@@ -1,6 +1,6 @@
 package ua.zentix.incoming.client.nuclear;
 
-import ua.zentix.base.api.Sightline;
+import net.minecraft.Util;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -38,20 +38,15 @@ import java.util.concurrent.CompletableFuture;
  * <b>Time.</b> Seconds since cell ignition on the detonation's clock ({@code NukeClock}, {@link PallField#clockSeconds}): real
  * time through the first 20 minutes, then the world clock — the storm lives the hours of the world's day (about two minutes
  * each under a vanilla day, real hours with a day-length mod; sleep moves it on). The flash lights kindling; a building fire then grows as
- * a t-squared fire ({@link #growth}): flame and smoke ∝ (t/{@link #GROW_S})², full strength (the cell's houses fully involved)
- * at {@link #GROW_S}, which is also when the mass fire formed at Hiroshima. Before the wave a cell holds a small flame and almost
+ * a t-squared fire ({@link FireStormLaw#growth}): flame and smoke ∝ (t/{@link FireStormLaw#GROW_S})², full strength (the cell's houses fully involved)
+ * at {@link FireStormLaw#GROW_S}, which is also when the mass fire formed at Hiroshima. Before the wave a cell holds a small flame and almost
  * no smoke; the smoke of flash-heated surfaces then is {@code FlashAftermath} pyrolysis, near the ground. Full strength holds for
- * {@link #PEAK_S} s (cell-specific), then decays e-fold over {@link #DECAY_S} s to smoldering {@link #EMBERS}, which burn out
- * between {@link #OUT_FROM_S} and {@link #OUT_S}. Smoke outlives flame ({@link #SMOKE_EMBERS}). All follows the detonation's
+ * {@link FireStormLaw#PEAK_S} s (cell-specific), then decays e-fold over {@link FireStormLaw#DECAY_S} s to smoldering {@link FireStormLaw#EMBERS}, which burn out
+ * between {@link FireStormLaw#OUT_FROM_S} and {@link FireStormLaw#OUT_S}. Smoke outlives flame ({@link FireStormLaw#SMOKE_EMBERS}). All follows the detonation's
  * clock: a replay after seeking and a late joiner see the same thing.
  * <p>
- * <b>Map.</b> A grid texture for the GPU ({@link #fill}): R — flame, G — column smoke (strong cells stronger:
- * {@link #COLUMN_POWER}), B — smoke × risen fraction of the column (its head climbs from the ground at {@link #UPDRAFT_MS},
- * {@link #risen}), with mipmaps. Mipmaps are
- * source clusters: light and smoke at height h use the level whose cell width matches column or glow width at that
- * height (like light-source trees); regardless of burning cell count, one sample per ray step. Lower down, while columns are narrower than
- * cells ({@link #PILLAR}), each cell has its own column in place (four nearest cells per ray step): near ground columns
- * are separate and merge higher up. Only fuel known to the client burns ({@link #survey}).
+ * <b>Map.</b> A square of cells ({@link #fill}): per cell its flame, which the shaders draw and the smoke's lights take, and the smoke it feeds
+ * (strong cells more: {@link #COLUMN_POWER}). Only fuel known to the client burns ({@link #survey}).
  * <p>
  * <b>Whirls.</b> A few fire whirls ({@link Whirl}) at the strongest sources, rare and brief: an event rather than
  * wallpaper. All from the detonation seed.
@@ -73,68 +68,17 @@ public final class FireStorm {
     static final double IGNITE_SPREAD_S = 30;
     /** The wave blows out cell fire over this many ticks from arrival. */
     static final double BLOW_TICKS = 20;
-    /** Growth, peak, decay and burn-out of a cell on the strike clock: the shared law ({@link FireStormLaw}). */
-    static final double GROW_S = FireStormLaw.GROW_S, PEAK_S = FireStormLaw.PEAK_S, DECAY_S = FireStormLaw.DECAY_S,
-            EMBERS = FireStormLaw.EMBERS, OUT_FROM_S = FireStormLaw.OUT_FROM_S, OUT_S = FireStormLaw.OUT_S,
-            SMOKE_EMBERS = FireStormLaw.SMOKE_EMBERS;
     /** Smoke emission into columns — cell strength raised to this power: strong sources produce columns, weak ones low haze. */
     static final double COLUMN_POWER = 1.4;
-    /** Channels per map cell (RGBA). */
+    /** Numbers per map cell, as the texture of the passes takes them: flame, smoke, two unused. */
     public static final int CHANNELS = 4;
     /** Refill map every this many ticks while fire is catching anywhere, and every this many afterward. */
     static final int FILL_FAST = 4, FILL_SLOW = 20;
 
-    // ---------------------------------------------------------------- laws (shared with shader, pall.glsl)
-
-    /**
-     * Ground-level column half-width is this cell fraction, then grows by {@link #SPREAD} blocks per block of rise (air
-     * entrainment): cell columns stand separately at ground level, merging into common haze higher up.
-     */
-    static final double PILLAR = 0.3, SPREAD = 0.22;
-    /** Smoke rise speed in the column, m/s (tens in a firestorm). */
-    static final double UPDRAFT_MS = 25;
-
-    /** Column drift at height {@code h} above ground, blocks per unit wind-to-rise ratio ({@code fireBend}). */
-    static double bend(double h, double hb) {
-        double x = Math.max(h, 0);
-        return x * (1 + x / hb);
-    }
-
-    /** Column half-width at height {@code h}, blocks ({@code fireWidth}). */
-    static double width(double h, double cell) {
-        return PILLAR * cell + SPREAD * Math.max(h, 0);
-    }
-
-    /** Map level where cell width is {@code w} ({@code fireLod}). */
-    static double lod(double w, double cell) {
-        return log2(Math.max(2 * w / cell, 1));
-    }
-
-    /** Vertical column profile: from lowlands (up to 40 blocks below ground zero) to the top, spreading into haze ({@code fireColumn}). */
-    static double column(double h, double top) {
-        return smooth(-40, 0, h) * (1 - smooth(0.65 * top, top, h));
-    }
-
-    private static double log2(double x) {
-        return Math.log(x) / Math.log(2);
-    }
-
     // ---------------------------------------------------------------- time
 
-    /** {@link FireStormLaw#growth}. */
-    static double growth(double ageS) {
-        return FireStormLaw.growth(ageS);
-    }
-
-    /** {@link FireStormLaw#flame}. */
-    static double flame(double ageS, double peakS) {
-        return FireStormLaw.flame(ageS, peakS);
-    }
-
-    /** {@link FireStormLaw#smoke}. */
-    static double smoke(double ageS, double peakS) {
-        return FireStormLaw.smoke(ageS, peakS);
-    }
+    /** Smoke rise speed in the column, m/s (tens in a firestorm). */
+    static final double UPDRAFT_MS = 25;
 
     /**
      * Risen fraction of a column {@code ageS} seconds after ignition: its head climbs from the ground at {@link #UPDRAFT_MS} and
@@ -153,11 +97,11 @@ public final class FireStorm {
     public record Whirl(double x, double z, double startS, double lengthS, double radius, double height, int spin, double driftDir, double phase,
                         double fireS, double firePeakS) {
         /**
-         * The fire under the whirl at {@code clockSeconds} on the detonation's clock, 0..1 ({@link FireStorm#flame}): a whirl
+         * The fire under the whirl at {@code clockSeconds} on the detonation's clock, 0..1 ({@link FireStormLaw#flame}): a whirl
          * needs the mass fire beneath it, so one due after the fire burned down (a fast day, a sleep) does not rise.
          */
         public double fire(double clockSeconds) {
-            return flame(clockSeconds - fireS, firePeakS);
+            return FireStormLaw.flame(clockSeconds - fireS, firePeakS);
         }
 
         /** Strength 0..1 at {@code seconds} after detonation: rises over 8 s, holds, subsides over 12 s. */
@@ -180,10 +124,10 @@ public final class FireStorm {
     }
 
     /**
-     * Source grid: zone cells (map index), post- and pre-wave strength, ignition and wave arrival (ticks since
-     * detonation), decay start (s).
+     * Source grid: zone cells (map index, ascending), post- and pre-wave strength and what smoke each feeds ({@link #COLUMN_POWER}), ignition and wave
+     * arrival (ticks since detonation), decay start (s).
      */
-    public record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] start, float[] arrival, float[] peak,
+    public record Grid(int side, double cell, int[] index, float[] strength, float[] column, float[] before, float[] columnBefore, float[] start, float[] arrival, float[] peak,
                 double total, List<Whirl> whirls, double topM) {
         /** Last ignition, ticks since detonation. */
         double lastStart() {
@@ -214,7 +158,7 @@ public final class FireStorm {
     @Nullable
     private Grid grid;
     private boolean failed;
-    /** Map from latest {@link #fill}: RGBA per cell, x fastest; version increases on each fill. */
+    /** Map from latest {@link #fill}, x fastest; version increases on each fill. */
     private float[] map = new float[0];
     private int version;
     /** Burning amount in the latest fill (sum of cell flames). */
@@ -228,11 +172,9 @@ public final class FireStorm {
     /**
      * Local-chunk burning relative to the model there while fire is young ({@code NukeAfter}): 1 — matches model; 0 —
      * server does not burn, or extinguished. Lives with the storm even after replay seek: fire checked while young cannot be
-     * checked later — vanilla burns out its own way, while the storm burns its hours ({@link #OUT_S}).
+     * checked later — vanilla burns out its own way, while the storm burns its hours ({@link FireStormLaw#OUT_S}).
      */
     private double seen = 1;
-    /** Terrain top under whirls, blocks (NaN — not sampled: use ground zero); written by client tick. */
-    private double[] whirlGround = new double[0];
     /**
      * Fraction of cell with fuel, from client terrain ({@link #survey}): cured grass, dry fuel and buildings burn; green turf, forest,
      * bare ground, water, ice and snow do not; land whose blocks are unknown (terrain-map tiles) follows the fuel share of the land
@@ -276,7 +218,7 @@ public final class FireStorm {
     @Nullable
     Grid grid() {
         if (grid != null || failed) return grid;
-        if (building == null) building = CompletableFuture.supplyAsync(() -> build(d, pall.fireReach()));
+        if (building == null) building = CompletableFuture.supplyAsync(() -> build(d, pall.fireReach()), Util.backgroundExecutor());
         if (!building.isDone()) return null;
         try {
             grid = building.join();
@@ -356,37 +298,6 @@ public final class FireStorm {
 
     double gate() {
         return gate;
-    }
-
-    /**
-     * Client tick: terrain top under active or imminent whirls ({@code seconds} since detonation), at five
-     * points across the core: a whirl wanders across roofs and slopes, not at ground-zero
-     * elevation. Unknown terrain retains the previous height.
-     */
-    void track(double seconds, Sightline.Heights heights) {
-        Grid g = grid;
-        if (g == null) return;
-        if (whirlGround.length != g.whirls.size()) {
-            whirlGround = new double[g.whirls.size()];
-            Arrays.fill(whirlGround, Double.NaN);
-        }
-        for (int i = 0; i < whirlGround.length; i++) {
-            Whirl w = g.whirls.get(i);
-            if (seconds < w.startS() - 10 || seconds > w.startS() + w.lengthS()) continue;
-            double x = w.baseX(seconds), z = w.baseZ(seconds), sum = 0;
-            int n = 0;
-            for (int k = 0; k < 5; k++) {
-                double ox = k == 1 ? w.radius() : k == 2 ? -w.radius() : 0, oz = k == 3 ? w.radius() : k == 4 ? -w.radius() : 0;
-                double h = heights.at(Mth.floor(x + ox), Mth.floor(z + oz));
-                if (Double.isNaN(h)) continue;
-                sum += h;
-                n++;
-            }
-            if (n == 0) continue;
-            double h = sum / n;
-            // smoothly: the whirl does not jump from roof to street
-            whirlGround[i] = Double.isNaN(whirlGround[i]) ? h : whirlGround[i] + 0.2 * (h - whirlGround[i]);
-        }
     }
 
     /** Client knowledge of column surface. */
@@ -613,11 +524,6 @@ public final class FireStorm {
         return k < 0 ? 1 : fuel[k];
     }
 
-    /** Ground beneath whirl {@code i}, blocks (not sampled — ground zero). */
-    double whirlGround(int i) {
-        return i < whirlGround.length && !Double.isNaN(whirlGround[i]) ? whirlGround[i] : d.groundY();
-    }
-
     /** Map half-side, blocks (0 — no grid). */
     double half() {
         Grid g = grid;
@@ -667,9 +573,10 @@ public final class FireStorm {
         fill(g, pall.clockSeconds(ticks) * 20, fuel.length == g.index.length ? fuel : null, map);
         dirty = false;
         double sum = 0, peak = 0;
-        for (int i = 0; i < map.length; i += CHANNELS) {
-            sum += map[i];
-            peak = Math.max(peak, map[i]);
+        for (int c : g.index) {
+            float flame = map[c * CHANNELS];
+            sum += flame;
+            peak = Math.max(peak, flame);
         }
         burning = sum;
         peakFlame = peak;
@@ -687,23 +594,45 @@ public final class FireStorm {
         return ticks < youngUntil;
     }
 
+    private static final float TICK_S = 1 / 20f, PER_GROWTH = (float) (1 / FireStormLaw.GROW_S);
+
     /**
-     * Map at {@code ticks} on the detonation's clock, in ticks, into {@code out}: RGBA per cell, zero outside the zone; {@code fuel}
-     * is the fuel fraction per zone cell ({@link #survey}; null — all fueled).
+     * Map at {@code ticks} on the detonation's clock, in ticks, into {@code out}, a map of this grid: {@link #CHANNELS} numbers per cell of the zone, the rest is not
+     * touched; {@code fuel} is the fuel fraction per zone cell ({@link #survey}; null — all fueled). {@link FireStormLaw} in plain floats, one product a cell for the hours
+     * of its growth: tens of thousands of cells several times a second (in doubles with the law's divisions fifteen times as long).
      */
     public static void fill(Grid g, double ticks, @Nullable float[] fuel, float[] out) {
-        Arrays.fill(out, 0);
-        for (int k = 0; k < g.index.length; k++) {
-            double age = (ticks - g.start[k]) / 20.0;
-            if (age <= 0) continue;
-            double peak = g.peak[k];
-            int i = g.index[k] * CHANNELS;
-            double wet = fuel == null ? 1 : fuel[k];
-            double s = g.strengthAt(k, ticks);
-            double sm = (s == g.strength[k] ? g.column[k] : Math.pow(s, COLUMN_POWER)) * smoke(age, peak) * wet;
-            out[i] = (float) (s * flame(age, peak) * wet);
-            out[i + 1] = (float) sm;
-            out[i + 2] = (float) (sm * risen(age, g.topM));
+        int[] index = g.index;
+        float[] start = g.start, arrival = g.arrival, ends = g.peak;
+        float now = (float) ticks;
+        for (int k = 0; k < index.length; k++) {
+            int i = index[k] * CHANNELS;
+            float age = (now - start[k]) * TICK_S;
+            if (age <= 0) {
+                out[i] = out[i + 1] = 0;
+                continue;
+            }
+            float strength, column;
+            if (now >= arrival[k] + (float) BLOW_TICKS) {
+                strength = g.strength[k];
+                column = g.column[k];
+            } else if (now <= arrival[k]) {
+                strength = g.before[k];
+                column = g.columnBefore[k];
+            } else {
+                strength = (float) g.strengthAt(k, ticks);
+                column = (float) Math.pow(strength, COLUMN_POWER);
+            }
+            float fueled = fuel == null ? 1 : fuel[k], flame, smoke;
+            if (age <= ends[k]) {
+                float u = age * PER_GROWTH;
+                flame = smoke = u < 1 ? u * u : 1;
+            } else {
+                flame = (float) FireStormLaw.flame(age, ends[k]);
+                smoke = (float) FireStormLaw.smoke(age, ends[k]);
+            }
+            out[i] = strength * flame * fueled;
+            out[i + 1] = column * smoke * fueled;
         }
     }
 
@@ -759,7 +688,7 @@ public final class FireStorm {
         // districts normalized to mean 0 and spread 1 over zone cells: z ~ N(0, 1)
         double mean = sum / count, std = Math.sqrt(Math.max(1e-9, sum2 / count - mean * mean));
         int[] index = new int[count];
-        float[] strength = new float[count], column = new float[count], before = new float[count], start = new float[count], arrival = new float[count],
+        float[] strength = new float[count], column = new float[count], before = new float[count], columnBefore = new float[count], start = new float[count], arrival = new float[count],
                 peak = new float[count];
         int k = 0;
         double total = 0;
@@ -784,10 +713,11 @@ public final class FireStorm {
                 strength[k] = (float) s;
                 column[k] = (float) Math.pow(s, COLUMN_POWER);
                 before[k] = (float) lit;
+                columnBefore[k] = (float) Math.pow(before[k], COLUMN_POWER);
                 double u = unit(h >>> 17);
                 start[k] = (float) (d.flashTicks(d.fluence(p), ThermalModel.ignite(d.yieldKt())) + 20 * IGNITE_SPREAD_S * u * u);
                 arrival[k] = (float) d.arrivalTicks(Math.hypot(r, b.y - d.groundY()));
-                peak[k] = (float) (GROW_S + PEAK_S * (0.7 + 0.6 * unit(h >>> 34)));
+                peak[k] = (float) (FireStormLaw.GROW_S + FireStormLaw.PEAK_S * (0.7 + 0.6 * unit(h >>> 34)));
                 total += s;
                 k++;
             }
@@ -796,15 +726,16 @@ public final class FireStorm {
         strength = Arrays.copyOf(strength, k);
         column = Arrays.copyOf(column, k);
         before = Arrays.copyOf(before, k);
+        columnBefore = Arrays.copyOf(columnBefore, k);
         start = Arrays.copyOf(start, k);
         arrival = Arrays.copyOf(arrival, k);
         peak = Arrays.copyOf(peak, k);
-        return new Grid(side, cell, index, strength, column, before, start, arrival, peak, total,
+        return new Grid(side, cell, index, strength, column, before, columnBefore, start, arrival, peak, total,
                 whirls(d, seed, side, cell, half, reach, index, strength, start, peak, total), PallField.hazeTopM(d.yieldKt()));
     }
 
     private static Grid empty(double cell, int side) {
-        return new Grid(side, cell, new int[0], new float[0], new float[0], new float[0], new float[0], new float[0], new float[0], 0, List.of(), 1);
+        return new Grid(side, cell, new int[0], new float[0], new float[0], new float[0], new float[0], new float[0], new float[0], new float[0], 0, List.of(), 1);
     }
 
     /** Whirls per detonation: from summed strengths (three for 15 kt, one for 1 kt), capped at {@link #MAX_WHIRLS}. */
@@ -812,10 +743,10 @@ public final class FireStorm {
     /** Minimum whirl spacing in blocks. */
     static final double WHIRL_GAP = 250;
     /**
-     * First whirl this many seconds after its cell ignites, once its fire is full ({@link #GROW_S}: whirls come from a mass fire);
+     * First whirl this many seconds after its cell ignites, once its fire is full ({@link FireStormLaw#GROW_S}: whirls come from a mass fire);
      * later ones every {@link #WHIRL_EVERY_S}.
      */
-    static final double WHIRL_FIRST_S = GROW_S, WHIRL_EVERY_S = 140;
+    static final double WHIRL_FIRST_S = FireStormLaw.GROW_S, WHIRL_EVERY_S = 140;
 
     /**
      * Whirls at the strongest cells (within 0.8 of the zone, at least {@link #WHIRL_GAP} apart): one per window
