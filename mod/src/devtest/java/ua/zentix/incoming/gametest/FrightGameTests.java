@@ -32,8 +32,10 @@ import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.nuclear.fright.Fright;
 import ua.zentix.incoming.nuclear.fright.FrightGoal;
 import ua.zentix.incoming.nuclear.fright.Frights;
+import ua.zentix.incoming.nuclear.fright.Headway;
 import ua.zentix.incoming.nuclear.fright.Shelters;
 import ua.zentix.incoming.registry.ModActivities;
+import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +81,8 @@ public final class FrightGameTests {
         List<Vec3> stood = out.stream().map(Mob::position).toList();
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(out.getFirst().position().distanceTo(d.burst()));
-        boolean[] shaken = {false};
+        // game time at which the wave came to the one indoors, by the server's own mark on the body
+        long[] met = {0};
         long[] left = new long[out.size()], ran = new long[out.size()], came = new long[out.size()];
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
@@ -95,8 +98,18 @@ public final class FrightGameTests {
                 if (i == 0) h.assertTrue(home.equals(v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null)), "lost its home");
             }
             // the one who saw nothing goes on with its day until the wave shakes the house, then hides where it is
-            if (t > 5 && t < wave - 20) h.assertFalse(goal(in).covering() || goal(in).hiding(), "the one indoors is frightened before the wave");
-            if (goal(in).hiding()) shaken[0] = true;
+            if (met[0] == 0 && in.getData(ModAttachments.NUKE_SEEN).blasted(d.id())) {
+                met[0] = t;
+                h.assertTrue(goal(in).hiding() && !goal(in).cowering(), "the one indoors strolls on through the wave: " + goal(in) + " at " + h.relativePos(in.blockPosition()) + (in.isSleeping() ? ", sleeps" : ""));
+            }
+            if (met[0] == 0) h.assertFalse(goal(in).covering() || goal(in).hiding(), "the one indoors is frightened before the wave");
+            // its day may have led it out by the door, its night into the bed (a sleeper sleeps on): it is at home and awake when the wave comes
+            if (met[0] == 0 && t > wave - 5) {
+                if (in.isSleeping()) in.stopSleeping();
+                if (!inside(h, in)) in.moveTo(h.absoluteVec(Vec3.atBottomCenterOf(IN.offset(3, 0, 0))));
+                in.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                in.getNavigation().stop();
+            }
             // later they may call one as they do every day
             if (out.stream().anyMatch(v -> goal(v).hiding())) h.assertTrue(level.getEntitiesOfClass(IronGolem.class, new AABB(h.absolutePos(new BlockPos(32, 12, 32))).inflate(40)).isEmpty(), "a golem was called");
         });
@@ -122,7 +135,7 @@ public final class FrightGameTests {
                 .thenWaitUntil(() -> h.assertTrue(all.stream().noneMatch(v -> goal(v).active()), "still comes out"))
                 .thenExecuteAfter(60, () -> {
                     Incoming.LOG.info("GameTest fright: wave at {}, out after {} ticks", Math.round(wave), java.util.Arrays.toString(left));
-                    h.assertTrue(shaken[0] || !inside(h, in), "the one indoors strolls on through the wave");
+                    h.assertTrue(met[0] != 0, "the wave did not come to the one indoors");
                     for (long l : left) h.assertTrue(l >= wave + FrightGoal.AFTER - 5, "came out " + l + " ticks after the flash, the wave came at " + wave);
                     h.assertTrue(java.util.Arrays.stream(left).max().orElse(0) - java.util.Arrays.stream(left).min().orElse(0) > 40, "they come out all at once");
                     for (int i = 0; i < all.size(); i++) {
@@ -242,8 +255,8 @@ public final class FrightGameTests {
         h.startSequence()
                 .thenWaitUntil(() -> h.assertTrue(!goal(v).covering() && !v.getNavigation().isDone(), "does not run"))
                 .thenExecuteAfter(5, () -> {
-                    // as AcquirePoi does, then as a door near its way does
-                    v.getNavigation().createPath(java.util.Set.of(h.absolutePos(new BlockPos(8, 12, 60))), 1);
+                    // as AcquirePoi does, then as a door near its way does; its set too: the navigation asks it for null if the villager has not strolled yet
+                    v.getNavigation().createPath(new java.util.HashSet<>(List.of(h.absolutePos(new BlockPos(8, 12, 60)))), 1);
                     v.getNavigation().recomputePath();
                 })
                 .thenExecuteAfter(90, () -> h.assertTrue(goal(v).hiding() && inside(h, v), "led away to " + h.relativePos(v.blockPosition()) + " " + goal(v)))
@@ -437,7 +450,21 @@ public final class FrightGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_corner", skyAccess = true, manualOnly = true)
     public static void whoCannotLeaveCowersWhereItIs(GameTestHelper h) {
+        corner(h, 0);
+    }
+
+    /** The same on a machine so slow that every look at a room and every search for a way takes the whole share of its tick. */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_corner_slow", skyAccess = true, manualOnly = true)
+    public static void whoCannotLeaveCowersOnASlowServerToo(GameTestHelper h) {
+        corner(h, 2_000_000);
+    }
+
+    /** @param nanos what one search costs by the clock of the searches: the machine's own speed has no say here */
+    private static void corner(GameTestHelper h, long nanos) {
         ServerLevel level = h.getLevel();
+        long[] clock = {0};
+        Shelters.of(level).clockForTest(() -> clock[0] += nanos);
+        StrikeGameTests.afterTest(h, () -> Shelters.of(level).clockForTest(null));
         house(h);
         // four cells of 2x2 between walls three high, each with an opening to the east
         BlockPos[] cells = {new BlockPos(24, 12, 10), new BlockPos(24, 12, 20), new BlockPos(24, 12, 40), new BlockPos(24, 12, 50)};
@@ -481,7 +508,8 @@ public final class FrightGameTests {
         all.addAll(hidden);
         all.add(shulker);
         int[] hops = new int[held.size()];
-        long[] low = new long[held.size()];
+        boolean[] dropped = {false};
+        long[] low = new long[held.size()], came = new long[hidden.size()];
         double wave = d.arrivalTicks(held.getFirst().position().distanceTo(d.burst()));
         long t0 = level.getGameTime();
         // nobody strolls off before the flash
@@ -495,6 +523,12 @@ public final class FrightGameTests {
         });
         h.onEachTick(() -> {
             long t = level.getGameTime() - t0;
+            // vanilla drops a way now and then, in water too: the swimmer finds the next one from there
+            if (!dropped[0] && swimmer.isInLiquid() && !swimmer.getNavigation().isDone()) {
+                dropped[0] = true;
+                swimmer.getNavigation().stop();
+            }
+            for (int i = 0; i < came.length; i++) if (came[i] == 0 && goal(hidden.get(i)).hiding()) came[i] = t;
             for (int i = 0; i < held.size() && t < wave - 30; i++) {
                 Villager v = held.get(i);
                 if (t > 25 && !v.onGround()) hops[i]++;
@@ -508,15 +542,116 @@ public final class FrightGameTests {
                     Incoming.LOG.info("GameTest fright corner: low at {}, ticks off the ground {}, wave at {}, the free {}", java.util.Arrays.toString(low), java.util.Arrays.toString(hops), Math.round(wave), hidden.stream().map(FrightGameTests::goal).toList());
                     for (int i = 0; i < held.size(); i++) {
                         h.assertTrue(low[i] != 0, "does not cower: " + i + " " + goal(held.get(i)) + " at " + h.relativePos(held.get(i).blockPosition()) + ", ticks off the ground " + hops[i]);
-                        h.assertTrue(low[i] < 260, "cowers only after " + low[i] + " ticks: " + i);
+                        // each by its own lot covers its eyes, some stare: the time counts from when it runs
+                        double late = low[i] - runs(held.get(i), d);
+                        Incoming.LOG.info("GameTest fright corner late {} {}: {}", nanos, i, Math.round(late));
+                        // three seconds of pushing before one who fills the doorway, and its second thoughts; twice that is a second try at the same doorway
+                        h.assertTrue(late < 90, "cowers only " + Math.round(late) + " ticks after it could run: " + i);
                         // a second of trying at the most: a hop is some twelve ticks
                         h.assertTrue(hops[i] <= 24, "hops on the spot: " + i + ", ticks off the ground " + hops[i]);
                     }
-                    for (Villager v : hidden) h.assertTrue(goal(v).hiding() && inside(h, v), "a free one does not hide: " + hidden.indexOf(v) + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                })
+                // the burst's wave does not come in this test: who began late or swims still arrives
+                .thenWaitUntil(() -> {
+                    for (Villager v : hidden) h.assertTrue(goal(v).hiding(), "a free one does not hide: " + hidden.indexOf(v) + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                })
+                .thenExecute(() -> {
+                    for (int i = 0; i < came.length; i++) {
+                        Villager v = hidden.get(i);
+                        double way = came[i] - runs(v, d);
+                        h.assertTrue(dropped[0], "the swimmer did not swim");
+                        Incoming.LOG.info("GameTest fright corner way {} {}: {}", nanos, i, Math.round(way));
+                        // on land they need 60-80 ticks, the swimmer 145-170; twice held up in a jam at the door (Headway: 60 ticks each) is the most
+                        h.assertTrue(way < (v == swimmer ? 300 : 200), "hides only " + Math.round(way) + " ticks after it could run: " + i);
+                        h.assertTrue(!goal(v).cowering() && inside(h, v), "a free one hides outside the house: " + i + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
+                    }
                     for (int i = 0; i < pool.size(); i++) h.setBlock(pool.get(i), dry.get(i));
                     clean(h, all);
                     for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) h.setBlock(cells[0].offset(x, -1, z), h.getBlockState(new BlockPos(24, 11, 32)));
                 })
+                .thenSucceed();
+    }
+
+    /** Ticks after the flash at which one exposed 20 ticks later runs, by its own lot. */
+    private static double runs(Villager v, Detonation d) {
+        return Fright.of(v.getUUID(), d.id()).from(21 / 20.0).run() * 20;
+    }
+
+    /**
+     * Two wedge each other in the doorway of the only house. The one who comes free has not stood there of its own: it gets its second to go on, and
+     * the door, where another who runs still stands, is not given up for good. One who stands alone gives its way up after that second.
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_fright_wedged", skyAccess = true, manualOnly = true)
+    public static void whoWasWedgedInADoorwayGoesOn(GameTestHelper h) {
+        Villager v = villager(h, new BlockPos(28, 12, 32)), other = villager(h, new BlockPos(28, 12, 33));
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(v.onGround() && other.onGround(), "in the air"))
+                .thenExecute(() -> {
+                    v.setNoAi(true);
+                    other.setNoAi(true);
+                    v.setDeltaMovement(Vec3.ZERO);
+                    other.setDeltaMovement(Vec3.ZERO);
+                    v.moveTo(h.absoluteVec(new Vec3(28.5, 12, 32.5)));
+                    other.moveTo(h.absoluteVec(new Vec3(28.5, 12, 33.3)));
+                    for (Villager w : List.of(v, other)) h.assertTrue(w.getNavigation().moveTo(w.getNavigation().createPath(h.absolutePos(new BlockPos(40, 12, 32)), 0), 0.6), "no way");
+                    Headway headway = new Headway();
+                    headway.begin(v, 0);
+                    int now = 0;
+                    for (; now <= 25; now++) h.assertFalse(headway.none(v, now), "gives up while another wedges it, after " + now);
+                    java.util.Set<BlockPos> shut = new java.util.HashSet<>();
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.isEmpty(), "the cell another runner stands in is given up for good: " + shut);
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.size() == 1, "two push for ever at an opening neither gets into");
+                    shut.clear();
+                    headway.forget();
+                    other.discard();
+                    for (; now < 45; now++) h.assertFalse(headway.none(v, now), "gives up as soon as it is free, after " + now);
+                    h.assertTrue(headway.none(v, now), "one alone stands on without headway");
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.size() == 1, "one alone does not give up the cell it cannot get into");
+                    // its way is as new as one found again beside an opening door: it begins with the cell it stands in
+                    BlockPos own = h.absolutePos(new BlockPos(28, 12, 32));
+                    h.assertFalse(shut.contains(own), "gives up the cell it stands in, not the one before it");
+                    // a step aside, over the edge of its cell but still before the same doorway
+                    shut.clear();
+                    v.moveTo(h.absoluteVec(new Vec3(28.7, 12, 33.03)));
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.size() == 1 && !shut.contains(own), "one that has stepped aside tries the same doorway again");
+                    // a whole cell off its way it was pushed: it only has to find the way again
+                    shut.clear();
+                    v.moveTo(h.absoluteVec(new Vec3(28.5, 12, 33.5)));
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.isEmpty(), "one pushed off its way gives up a cell of it: " + shut);
+                    v.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** A swimmer's head bobs out of the water: the swim until then does not count as standing on one spot. */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_fright_bobbing", skyAccess = true, manualOnly = true)
+    public static void whoSwimsIsNotStuckWhenItsHeadComesUp(GameTestHelper h) {
+        BlockPos water = new BlockPos(28, 11, 32);
+        var dry = h.getBlockState(water);
+        h.setBlock(water, Blocks.WATER);
+        Villager v = villager(h, water);
+        v.setNoAi(true);
+        v.setNoGravity(true);
+        StrikeGameTests.afterTest(h, () -> {
+            v.discard();
+            h.setBlock(water, dry);
+        });
+        Headway headway = new Headway();
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(v.isInLiquid(), "not in the water"))
+                .thenExecute(() -> {
+                    headway.begin(v, 0);
+                    for (int now = 0; now <= 40; now++) h.assertFalse(headway.none(v, now), "a swimmer gives up after " + now);
+                    v.setDeltaMovement(Vec3.ZERO);
+                    v.moveTo(v.position().add(0, 1.5, 0));
+                })
+                .thenWaitUntil(() -> h.assertFalse(v.isInLiquid(), "still in the water"))
+                .thenExecute(() -> h.assertFalse(headway.none(v, 41), "gives up as its head comes up"))
                 .thenSucceed();
     }
 

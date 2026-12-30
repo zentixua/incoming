@@ -62,6 +62,7 @@ import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.AreaLoader;
@@ -2018,8 +2019,8 @@ public final class StrikeGameTests {
 
     /**
      * MLRS without a launcher on the real flight scale (1): the rack at the passport standoff for this scale (~19 km),
-     * exit at the real 680 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
-     * minute and a hit.
+     * exit at the real 680 m/s (±3 %) in still air with real drag and the Mach curve, flight outside the world for more than a
+     * minute and a hit. In the world's wind it leaves at what the fire solution finds for that wind: 653 to 693 m/s over sixty days of it.
      */
     @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true, manualOnly = true)
     public static void rocketFromAfarAtRealSpeed(GameTestHelper h) {
@@ -2029,6 +2030,7 @@ public final class StrikeGameTests {
         RocketEntity r = ModEntities.ROCKET.get().create(level);
         Vec3 from = point.add(0, 0, -WeaponSpec.ROCKET.standoff());
         r.launchFrom(from, new Target.Point(point), point, null);
+        double still = solved(from, point, Ballistics.Wind.CALM), solved = solved(from, point, Ballistics.Wind.of(ua.zentix.base.api.Air.of(level)));
         VirtualFlights.launch(level, r);
         java.util.UUID id = r.getUUID();
         String[] last = {""};
@@ -2042,10 +2044,16 @@ public final class StrikeGameTests {
         });
         h.succeedWhen(() -> {
             double want = WeaponSpec.ROCKET.airframe().cruiseSpeed();
-            h.assertTrue(Math.abs(exit[0] - want) < 0.03 * want, "exit " + Math.round(exit[0] * 20) + " m/s, not " + Math.round(want * 20));
+            h.assertTrue(Math.abs(still - want) < 0.03 * want, "exit in still air " + Math.round(still * 20) + " m/s, not " + Math.round(want * 20));
+            h.assertTrue(Math.abs(exit[0] - solved) < 0.01 * solved, "exit " + Math.round(exit[0] * 20) + " m/s, solved for this wind " + Math.round(solved * 20));
             h.assertTrue(VirtualFlights.get(level).flights().isEmpty() && level.getEntity(id) == null, "rocket still flying: " + last[0]);
             assertCrater(h, RUNWAY_TARGET, last[0]);
         });
+    }
+
+    /** Speed the fire solution of the rack gives, blocks/tick. */
+    private static double solved(Vec3 from, Vec3 to, Ballistics.Wind wind) {
+        return Ballistics.aim(from, to, LauncherEntity.elevation(WeaponType.ROCKET), WeaponSpec.ROCKET.airframe().drag(), wind).length();
     }
 
     /**

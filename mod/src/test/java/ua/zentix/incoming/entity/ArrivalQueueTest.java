@@ -123,6 +123,44 @@ class ArrivalQueueTest {
         assertTrue(uneven < (ticks - 80) / 50, uneven + " steps off by over a fifth");
     }
 
+    /** It turned while the line stood: where it was drawn meanwhile was wrong, and is made up little by little, not at once. */
+    @Test
+    void aTurnInAStallIsNoJump() {
+        ArrivalQueue q = new ArrivalQueue();
+        double x = 0, z = 0;
+        for (int t = 1, sent = 0; t < 90; t++) {
+            // along x till tick 40, then along z; nothing comes from 38 to 50
+            if (t < 38 || t > 50) while (sent < t) {
+                sent++;
+                q.add(new ArrivalQueue.Sample(2 * Math.min(sent, 40), 64, 2 * Math.max(0, sent - 40), 0, 0));
+            }
+            ArrivalQueue.Sample s = q.next(x, 64, z, 0, 0);
+            double step = Math.hypot(s.x() - x, s.z() - z);
+            if (t > 5) assertTrue(step < 2 * 3.5, "a step of " + step / 2 + " at " + t);
+            x = s.x();
+            z = s.z();
+        }
+        assertEquals(80, x, 0.01);
+        assertEquals(2 * (89 - 40 - 2), z, 2.5);
+    }
+
+    /** A round that stood on its launcher, sent once in 60 ticks, is no slow server when it leaves, whenever that is. */
+    @Test
+    void aRoundThatStoodIsNoSlowServer() {
+        for (int leaves = 121; leaves < 180; leaves += 3) {
+            ArrivalQueue q = new ArrivalQueue();
+            double x = 0;
+            int sent = 0;
+            for (int t = 0; t < leaves + 60; t++) {
+                if (t >= leaves) q.add(at(2 * ++sent));
+                else if (t % 60 == 0) q.add(at(0));
+                ArrivalQueue.Sample s = q.next(x, 64, 0, 0, 0);
+                x = s.x();
+                if (t > leaves + 10) assertEquals(2 * sent, x, 2 * 5, "left at " + leaves + ", " + (t - leaves) + " ticks after");
+            }
+        }
+    }
+
     @Test
     void longStallStandsAfterPrediction() {
         // the server's positions stop for good: the projectile flies on for at most MAX_PREDICT ticks, then stands

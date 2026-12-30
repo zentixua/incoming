@@ -14,6 +14,7 @@ import java.util.function.DoubleSupplier;
 import java.time.Duration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -22,11 +23,7 @@ class RecordedBurstsTest {
     @Tag("manual")
     @Test
     void coldSeekAcrossSnapshotUsesOriginalPacketPosition(@TempDir Path temp) throws IOException {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        if (net.neoforged.fml.loading.LoadingModList.get() == null)
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(),
-                    java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        net.minecraft.server.Bootstrap.bootStrap();
+        GameRegistries.start();
         // The short 3.1.0 birth packet. Detonation id and game time are the first varint and the long after geometry.
         byte[] birth = java.util.HexFormat.of().parseHex(Files.readString(
                 Path.of("src/test/resources/s2c-golden/nuke_detonation.1.hex")).replaceAll("\\s+", ""));

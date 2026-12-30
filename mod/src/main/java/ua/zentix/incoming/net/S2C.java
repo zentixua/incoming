@@ -648,11 +648,17 @@ public final class S2C {
      * drives same delayed Doppler sound as for entities, and draws distant projectile. Audible ones every
      * {@link #PERIOD} ticks (sound follows straight line between packets), visible-only every {@link #FAR_PERIOD}: distant
      * projectile moves a fraction of a screen pixel per tick, and a 40-projectile salvo means 40 records in each packet.
+     *
+     * @param tick  the server's game time all of them are of ({@link #NO_TICK}: a recording made before): the client shows them by it, however the packets come
+     * @param whole every far flight of this player is here: one that is not has ended or gone out of reach
      */
-    public record FarFlights(List<FarFlight> flights) implements CustomPacketPayload {
+    public record FarFlights(List<FarFlight> flights, long tick, boolean whole) implements CustomPacketPayload {
         public static final int PERIOD = 2, FAR_PERIOD = 4;
+        public static final long NO_TICK = -1;
         public static final Type<FarFlights> TYPE = new Type<>(Incoming.id("far_flights"));
-        public static final StreamCodec<ByteBuf, FarFlights> CODEC = FarFlight.CODEC.apply(ByteBufCodecs.list()).map(FarFlights::new, FarFlights::flights);
+        public static final StreamCodec<ByteBuf, FarFlights> CODEC = StreamCodec.composite(
+                FarFlight.CODEC.apply(ByteBufCodecs.list()), FarFlights::flights, StreamCodecs.trailing(ByteBufCodecs.VAR_LONG, NO_TICK), FarFlights::tick,
+                StreamCodecs.trailing(ByteBufCodecs.BOOL, false), FarFlights::whole, FarFlights::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -725,6 +731,11 @@ public final class S2C {
                 if (ground) b.writeFloat(f.ground);
             }
         };
+
+        /** The same flight at another moment. */
+        public FarFlight at(Vec3 pos, Vec3 velocity, float yaw, float pitch, float roll, int phase, int phaseAge, boolean ended) {
+            return new FarFlight(id, weapon, bomber, drilling, audible, pos, velocity, yaw, pitch, roll, phase, phaseAge, aim, ground, ended);
+        }
 
         /** Ticks until next packet for this projectile. */
         public int period() {

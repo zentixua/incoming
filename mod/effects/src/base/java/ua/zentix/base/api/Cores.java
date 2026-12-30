@@ -36,6 +36,24 @@ public final class Cores {
         return cores < 6 ? Math.clamp(cores / 2, 1, 2) : Math.clamp(cores / 3, 2, 8);
     }
 
+    /** Threads of the game's own pool that help one fall with its laws, and as many of Jolt's: for one alone uses a single one of {@link #laws}. */
+    public static int help() {
+        return help(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT);
+    }
+
+    static int help(int cores, boolean client) {
+        return cores < 3 ? 0 : Math.clamp(client ? cores / 2 - 1 : cores / 2, 0, 7);
+    }
+
+    /** Falls at work and their helpers are no more than this together: many falls share out the cores by themselves. Less than the game has workers, so some are always left for the world. */
+    public static int room() {
+        return room(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT);
+    }
+
+    static int room(int cores, boolean client) {
+        return cores - (client ? 2 : 1);
+    }
+
     /**
      * Threads of all pools at work at once: all cores but the server thread's, one for the game's own work beside it (chunks, garbage) and, with a client in the game, the one that
      * draws. Never fewer than the laws have, or a fall on a small machine would be late.

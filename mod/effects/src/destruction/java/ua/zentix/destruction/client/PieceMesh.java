@@ -1,5 +1,6 @@
 package ua.zentix.destruction.client;
 
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -32,12 +33,12 @@ final class PieceMesh {
     final List<Layer> layers = new ArrayList<>();
     /** Light at each block, packed; made anew now and then as the piece goes on. */
     final int[] light;
-    int lit = -1, faces;
+    int lit = -1;
 
     private static final class Open {
         final FloatArrayList corners = new FloatArrayList(), normals = new FloatArrayList();
         final IntArrayList block = new IntArrayList();
-        final List<Boolean> shade = new ArrayList<>(), glows = new ArrayList<>();
+        final BooleanArrayList shade = new BooleanArrayList(), glows = new BooleanArrayList();
     }
 
     /** {@code data}: what each block's model was told of its place while it stood there: char, a frame's filling, joined pictures. */
@@ -72,14 +73,7 @@ final class PieceMesh {
         for (var e : open.entrySet()) {
             Open o = e.getValue();
             if (o.block.isEmpty()) continue;
-            boolean[] shade = new boolean[o.shade.size()];
-            boolean[] glows = new boolean[shade.length];
-            for (int i = 0; i < shade.length; i++) {
-                shade[i] = o.shade.get(i);
-                glows[i] = o.glows.get(i);
-            }
-            layers.add(new Layer(e.getKey(), o.corners.toFloatArray(), o.normals.toFloatArray(), o.block.toIntArray(), shade, glows));
-            faces += shade.length;
+            layers.add(new Layer(e.getKey(), o.corners.toFloatArray(), o.normals.toFloatArray(), o.block.toIntArray(), o.shade.toBooleanArray(), o.glows.toBooleanArray()));
         }
     }
 

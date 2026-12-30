@@ -34,15 +34,19 @@ import ua.zentix.incoming.nuclear.world.FlashScorch;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
 import ua.zentix.base.api.WorkClock;
 import ua.zentix.incoming.registry.ModAttachments;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A trace of the light pulse on the ground: scorched grass, smoke, burnt plants and scorched biomes - in steps from the center to the
@@ -224,7 +228,7 @@ public final class ScorchGameTests {
         double scale = 0.014;
         Detonation d = NuclearGameTests.detonation(h, new BlockPos(60, 12, 60), Yield.optimalBurstHeight(15) * scale, 15, (float) scale);
         int changed = 0, biomes = 0, compared = 0;
-        double plantBreak = RuinPlanner.testPlantBreakPsi();
+        double plantBreak = RuinPlans.plantBreakPsi();
         BlockPos a = h.absolutePos(BlockPos.ZERO), b = h.absolutePos(new BlockPos(63, 0, 63));
         for (LevelChunk chunk : NuclearGameTests.chunks(h)) {
             net.minecraft.world.level.ChunkPos c = chunk.getPos();
@@ -233,7 +237,7 @@ public final class ScorchGameTests {
             double nx = Math.clamp(d.burst().x, c.getMinBlockX(), c.getMaxBlockX() + 1), nz = Math.clamp(d.burst().z, c.getMinBlockZ(), c.getMaxBlockZ() + 1);
             if (d.psi(new Vec3(nx, d.groundY() + 1, nz)) >= plantBreak) continue;
             compared++;
-            RuinPlan ruins = RuinPlanner.plan(level, d, chunk), scorch = RuinPlanner.testScorch(level, d, chunk);
+            RuinPlan ruins = RuinPlanner.plan(level, d, chunk), scorch = RuinPlans.scorch(level, d, chunk);
             String diff = scorch.differs(ruins);
             if (diff != null) h.fail("chunk " + chunk.getPos() + ": the trail without the ruins is not the same as the one with the ruins (trail | ruins; y - from the bottom of the world): " + diff);
             changed += ruins.changedBlocks();
@@ -281,12 +285,12 @@ public final class ScorchGameTests {
         for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
             for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
         }
-        RuinPlan open = RuinPlanner.planFresh(level, d, a, false);
+        RuinPlan open = RuinPlans.planFresh(level, d, a, false);
         wall(level, far, minZ, maxZ, ground, Blocks.STONE);
-        RuinPlan beyond = RuinPlanner.planFresh(level, d, a, false);
+        RuinPlan beyond = RuinPlans.planFresh(level, d, a, false);
         wall(level, far, minZ, maxZ, ground, Blocks.AIR);
         wall(level, near, minZ, maxZ, ground, Blocks.STONE);
-        RuinPlan beside = RuinPlanner.planFresh(level, d, a, false);
+        RuinPlan beside = RuinPlans.planFresh(level, d, a, false);
         wall(level, near, minZ, maxZ, ground, Blocks.AIR);
         h.assertTrue(open.changedBlocks() > 0, "no light trace in chunk A " + c + ": nothing to compare");
         String diff = open.differs(beyond);
@@ -374,19 +378,19 @@ public final class ScorchGameTests {
         // first ring) that faces A, shading the part of A whose rays cross it (the ball hangs about 23–47 blocks up at
         // this scale: an 8-high wall 16–35 blocks out hid none of it). The layer and the ruins must see it alike: with a 3×3 layer
         // window the layer burned turf the ruins keep (review of #664), so A after the wave differed from ruins alone
-        RuinPlan openA = RuinPlanner.planFresh(level, d, a, false);
+        RuinPlan openA = RuinPlans.planFresh(level, d, a, false);
         ChunkPos wall = inside.get(0).getPos();
         int wallX = g.getX() > a.getPos().getMiddleBlockX() ? wall.getMinBlockX() : wall.getMaxBlockX();
         for (int z = wall.getMinBlockZ(); z <= wall.getMaxBlockZ(); z++) {
             for (int y = g.getY(); y < g.getY() + 24; y++) level.setBlock(new BlockPos(wallX, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         // the world before the outbreak: what ruins alone would have made it (from scratch, your own ruins of an explosion)
-        RuinPlan walledA = RuinPlanner.planFresh(level, d, a, false);
+        RuinPlan walledA = RuinPlans.planFresh(level, d, a, false);
         h.assertTrue(openA.differs(walledA) != null, "the wall in A's window does not shade A: the layer and ruins check means nothing (ball "
                 + String.format(Locale.ROOT, "%.1f–%.1f blocks up, A at %.1f blocks", d.burst().y - g.getY() - d.fireballRadius(), d.burst().y - g.getY() + d.fireballRadius(),
                 Math.hypot(midA.x - d.burst().x, midA.z - d.burst().z)) + ")");
         LevelChunkSection[] expectA = walledA.testAppliedCopy(level, a);
-        LevelChunkSection[] expectB = RuinPlanner.planFresh(level, d, b, false).testAppliedCopy(level, b);
+        LevelChunkSection[] expectB = RuinPlans.planFresh(level, d, b, false).testAppliedCopy(level, b);
         RuinPlan preparedB = RuinPlanner.plan(level, d, b);
         long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
@@ -443,6 +447,40 @@ public final class ScorchGameTests {
         h.succeed();
     }
 
+    /** 3 × 3 chunks wholly on the platform, with the chunks their ruin plans look at in memory: beyond the platform's edge those load in the background. */
+    private record Field(List<LevelChunk> inside, ChunkPos mid, int ground) {
+        static Field of(GameTestHelper h) {
+            ServerLevel level = h.getLevel();
+            BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
+            int x0 = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()))[0], z0 = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()))[0];
+            for (int x = x0 - RuinPlanner.REACH; x < x0 + 3 + RuinPlanner.REACH; x++) for (int z = z0 - RuinPlanner.REACH; z < z0 + 3 + RuinPlanner.REACH; z++) level.getChunk(x, z);
+            List<LevelChunk> inside = new ArrayList<>();
+            for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
+            return new Field(inside, new ChunkPos(x0 + 1, z0 + 1), h.absolutePos(new BlockPos(0, 11, 0)).getY());
+        }
+
+        /** 15 kt at real scale, {@code east} blocks from the middle and {@code up} above the turf, with the wave of the GAME preset. */
+        Detonation burst(ServerLevel level, int east, int up, boolean surface) {
+            return new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + east + 0.5, ground + 1 + up, mid.getMiddleBlockZ() + 0.5),
+                    ground + 1, 15, surface, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) IncomingConfig.GAME_WAVE_SPEED);
+        }
+
+        long[] keys() {
+            return inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
+        }
+
+        /** All of it is in a player's view, until {@link #out}. */
+        void seen() {
+            Set<Long> view = Arrays.stream(keys()).boxed().collect(Collectors.toSet());
+            ScarQueue.seenForTest(view::contains);
+        }
+
+        void out(ServerLevel level) {
+            ScarQueue.seenForTest(null);
+            for (LevelChunk c : inside) Burning.out(level, c);
+        }
+    }
+
     /**
      * Flash layer on a busy nuclear lane (Artem 18.11: flash fires near ground zero came with the wave). 15 kt at 592 m over
      * the middle of 3 × 3 chunks at real scale, the wave of the GAME preset: light ignites at tick 2, ruins come with the wave, well after it.
@@ -460,30 +498,14 @@ public final class ScorchGameTests {
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
-        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
-        int[] sx = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()));
-        int[] sz = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()));
-        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        List<LevelChunk> inside = new ArrayList<>();
-        for (int cx = sx[0]; cx < sx[0] + 3; cx++) {
-            for (int cz = sz[0]; cz < sz[0] + 3; cz++) inside.add(level.getChunk(cx, cz));
-        }
-        // ruin windows in memory now: beyond the platform edge chunks load in the background
-        for (LevelChunk c : inside) {
-            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.getPos().x + dx, c.getPos().z + dz);
-            }
-        }
-        ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
-        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 0.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
-        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
+        Field field = Field.of(h);
+        Detonation d = field.burst(level, 0, 592, false);
+        long[] keys = field.keys();
         long first = Long.MAX_VALUE;
-        for (LevelChunk c : inside) first = Math.min(first, FlashScorch.deadline(d, c.getPos()));
-        String setup = String.format(Locale.ROOT, "ignition at ground zero %.1f ticks, earliest deadline %d", d.flashTicks(d.fluence(new Vec3(mid.getMiddleBlockX(), ground + 1,
-                mid.getMiddleBlockZ())), ThermalModel.ignite(15)), first - d.gameTime());
-        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
-        ScarQueue.seenForTest(view::contains);
+        for (LevelChunk c : field.inside) first = Math.min(first, FlashScorch.deadline(d, c.getPos()));
+        String setup = String.format(Locale.ROOT, "ignition at ground zero %.1f ticks, earliest deadline %d", d.flashTicks(d.fluence(new Vec3(field.mid.getMiddleBlockX(), field.ground + 1,
+                field.mid.getMiddleBlockZ())), ThermalModel.ignite(15)), first - d.gameTime());
+        field.seen();
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         long[] time = {0};
         WorkClock clock = WorkClock.decaying(() -> time[0], 1);
@@ -517,12 +539,11 @@ public final class ScorchGameTests {
             }
             h.assertTrue(doneAt >= 0, "by the earliest deadline only " + flash.appliedChunks() + " of " + keys.length + " chunks have the layer; " + setup);
             int lit = 0;
-            for (LevelChunk c : inside) lit += surface(h, c)[1];
+            for (LevelChunk c : field.inside) lit += surface(h, c)[1];
             h.assertTrue(lit > 0, "the layer lit no fire; " + setup);
             Incoming.LOG.info("Flash layer on a busy lane: all {} chunks by tick {} ({}), {} fires", keys.length, doneAt - d.gameTime(), setup, lit);
         } finally {
-            ScarQueue.seenForTest(null);
-            for (LevelChunk c : inside) Burning.out(level, c);
+            field.out(level);
         }
         h.succeed();
     }
@@ -589,27 +610,11 @@ public final class ScorchGameTests {
         ua.zentix.incoming.strike.StrikeRules.lightFrozenFireForTest(false);
         fillBiome(h, 0, 63, DRY_MEADOW);
         plants(h);
-        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
-        int[] sx = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()));
-        int[] sz = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()));
-        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        List<LevelChunk> inside = new ArrayList<>();
-        for (int cx = sx[0]; cx < sx[0] + 3; cx++) {
-            for (int cz = sz[0]; cz < sz[0] + 3; cz++) inside.add(level.getChunk(cx, cz));
-        }
-        for (LevelChunk c : inside) {
-            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.getPos().x + dx, c.getPos().z + dz);
-            }
-        }
-        ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
-        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 0.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED)
-                .withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
-        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
-        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
+        Field field = Field.of(h);
+        Detonation d = field.burst(level, 0, 592, false).withBlockFire(ua.zentix.incoming.strike.StrikeRules.fireBurnsOut(level));
+        long[] keys = field.keys();
         if (out) ua.zentix.fire.Fires.out(level.getServer());
-        ScarQueue.seenForTest(view::contains);
+        field.seen();
         FlashScorch flash = FlashScorch.forTest(d, keys, null);
         WorkClock clock = WorkClock.decaying(() -> 0L, 1);
         try {
@@ -620,10 +625,10 @@ public final class ScorchGameTests {
             }
             h.assertTrue(flash.appliedChunks() == keys.length, "the layer reached " + flash.appliedChunks() + " of " + keys.length + " chunks");
             int lit = 0, scorched = 0, green = 0;
-            for (LevelChunk c : inside) {
+            for (LevelChunk c : field.inside) {
                 lit += fires(h, c, 4);
                 scorched += surface(h, c)[0];
-                for (BlockPos p : BlockPos.betweenClosed(c.getPos().getMinBlockX(), ground + 1, c.getPos().getMinBlockZ(), c.getPos().getMaxBlockX(), ground + 1, c.getPos().getMaxBlockZ())) {
+                for (BlockPos p : BlockPos.betweenClosed(c.getPos().getMinBlockX(), field.ground + 1, c.getPos().getMinBlockZ(), c.getPos().getMaxBlockX(), field.ground + 1, c.getPos().getMaxBlockZ())) {
                     BlockState st = level.getBlockState(p);
                     if ((st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)) && !ua.zentix.fire.Fires.burns(level, p)) green++;
                 }
@@ -631,8 +636,7 @@ public final class ScorchGameTests {
             Incoming.LOG.info("Flash with doFireTick {}: {} fires, {} scorched cells, {} plants untouched", tick, lit, scorched, green);
             return new int[]{lit, scorched, green};
         } finally {
-            ScarQueue.seenForTest(null);
-            for (LevelChunk c : inside) Burning.out(level, c);
+            field.out(level);
             rule.set(was, level.getServer());
             IncomingConfig.SERVER.nukeMaxFires.set(cap);
             ua.zentix.incoming.strike.StrikeRules.lightFrozenFireForTest(true);
@@ -652,29 +656,14 @@ public final class ScorchGameTests {
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
         plants(h);
-        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
-        int[] sx = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()));
-        int[] sz = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()));
-        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        List<LevelChunk> inside = new ArrayList<>();
-        for (int cx = sx[0]; cx < sx[0] + 3; cx++) {
-            for (int cz = sz[0]; cz < sz[0] + 3; cz++) inside.add(level.getChunk(cx, cz));
-        }
-        for (LevelChunk c : inside) {
-            for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
-                for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.getPos().x + dx, c.getPos().z + dz);
-            }
-        }
-        ChunkPos mid = new ChunkPos(sx[0] + 1, sz[0] + 1);
-        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 200.5, ground + 1 + 592, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, false, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
+        Field field = Field.of(h);
+        Detonation d = field.burst(level, 200, 592, false);
         // earliest deadline last in the input order
-        inside.sort(Comparator.comparingLong((LevelChunk c) -> FlashScorch.deadline(d, c.getPos())).reversed());
-        long firstDeadline = FlashScorch.deadline(d, inside.get(inside.size() - 1).getPos()), lastDeadline = FlashScorch.deadline(d, inside.get(0).getPos());
+        field.inside.sort(Comparator.comparingLong((LevelChunk c) -> FlashScorch.deadline(d, c.getPos())).reversed());
+        long firstDeadline = FlashScorch.deadline(d, field.inside.getLast().getPos()), lastDeadline = FlashScorch.deadline(d, field.inside.getFirst().getPos());
         h.assertTrue(firstDeadline < lastDeadline, "deadlines do not differ: " + firstDeadline + ", " + lastDeadline);
-        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
-        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
-        ScarQueue.seenForTest(view::contains);
+        long[] keys = field.keys();
+        field.seen();
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         try {
             // regular pass before ignition: collect and submit all, write none
@@ -691,15 +680,14 @@ public final class ScorchGameTests {
             h.assertTrue(flash.appliedChunks() == 1, "urgent writes in one unit: " + flash.appliedChunks());
             // the one written chunk has the earliest deadline (several may share it)
             List<Long> written = new ArrayList<>();
-            for (LevelChunk c : inside) {
+            for (LevelChunk c : field.inside) {
                 int[] n = surface(h, c);
                 if (n[0] + n[1] > 0) written.add(FlashScorch.deadline(d, c.getPos()) - d.gameTime());
             }
             h.assertTrue(written.size() == 1 && written.get(0) == firstDeadline - d.gameTime(), "written chunks' deadlines " + written + ", earliest "
                     + (firstDeadline - d.gameTime()) + ", latest " + (lastDeadline - d.gameTime()));
         } finally {
-            ScarQueue.seenForTest(null);
-            for (LevelChunk c : inside) Burning.out(level, c);
+            field.out(level);
         }
         h.succeed();
     }
@@ -713,20 +701,12 @@ public final class ScorchGameTests {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
-        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
-        int x0 = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()))[0], z0 = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()))[0];
-        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        for (int x = x0 - RuinPlanner.REACH; x < x0 + 3 + RuinPlanner.REACH; x++) for (int z = z0 - RuinPlanner.REACH; z < z0 + 3 + RuinPlanner.REACH; z++) level.getChunk(x, z);
-        List<LevelChunk> inside = new ArrayList<>();
-        for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
-        ChunkPos mid = new ChunkPos(x0 + 1, z0 + 1);
-        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 1200.5, ground + 2, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
+        Field field = Field.of(h);
+        Detonation d = field.burst(level, 1200, 1, true);
         long now = d.gameTime() + (long) Math.ceil(d.pulseTicks());
-        for (LevelChunk c : inside) h.assertTrue(FlashScorch.deadline(d, c.getPos()) > now + 40, "the wave is far from the pulse's end");
-        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
-        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
-        ScarQueue.seenForTest(view::contains);
+        for (LevelChunk c : field.inside) h.assertTrue(FlashScorch.deadline(d, c.getPos()) > now + 40, "the wave is far from the pulse's end");
+        long[] keys = field.keys();
+        field.seen();
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         try {
             WorkClock clock = WorkClock.counting(1_000_000L);
@@ -738,8 +718,7 @@ public final class ScorchGameTests {
             }
             h.assertTrue(flash.appliedChunks() == keys.length, "marked in ten ticks: " + flash.appliedChunks() + " of " + keys.length);
         } finally {
-            ScarQueue.seenForTest(null);
-            for (LevelChunk c : inside) Burning.out(level, c);
+            field.out(level);
         }
         h.succeed();
     }
@@ -754,21 +733,13 @@ public final class ScorchGameTests {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
         fillBiome(h, 0, 63, Biomes.PLAINS);
-        BlockPos lo = h.absolutePos(BlockPos.ZERO), hi = h.absolutePos(new BlockPos(63, 0, 63));
-        int x0 = gridSide(Math.min(lo.getX(), hi.getX()), Math.max(lo.getX(), hi.getX()))[0], z0 = gridSide(Math.min(lo.getZ(), hi.getZ()), Math.max(lo.getZ(), hi.getZ()))[0];
-        int ground = h.absolutePos(new BlockPos(0, 11, 0)).getY();
-        for (int x = x0 - RuinPlanner.REACH; x < x0 + 3 + RuinPlanner.REACH; x++) for (int z = z0 - RuinPlanner.REACH; z < z0 + 3 + RuinPlanner.REACH; z++) level.getChunk(x, z);
-        List<LevelChunk> inside = new ArrayList<>();
-        for (int x = x0; x < x0 + 3; x++) for (int z = z0; z < z0 + 3; z++) inside.add(level.getChunk(x, z));
-        ChunkPos mid = new ChunkPos(x0 + 1, z0 + 1);
-        Detonation d = new Detonation(NuclearGameTests.nextId(level), new Vec3(mid.getMiddleBlockX() + 1200.5, ground + 2, mid.getMiddleBlockZ() + 0.5),
-                ground + 1, 15, true, level.getGameTime(), 0, 0, 20_000, 7, 1f, false, (float) ua.zentix.incoming.IncomingConfig.GAME_WAVE_SPEED);
+        Field field = Field.of(h);
+        Detonation d = field.burst(level, 1200, 1, true);
         long now = d.gameTime() + 1;
-        double law = d.flashTicks(d.fluence(new Vec3(mid.getMiddleBlockX(), d.groundY() + 1, mid.getMiddleBlockZ())), ThermalModel.ignite(d.yieldKt()));
+        double law = d.flashTicks(d.fluence(new Vec3(field.mid.getMiddleBlockX(), d.groundY() + 1, field.mid.getMiddleBlockZ())), ThermalModel.ignite(d.yieldKt()));
         h.assertTrue(law > 2, "the light marks this ground in the first tick anyway: " + law);
-        long[] keys = inside.stream().mapToLong(c -> c.getPos().toLong()).toArray();
-        java.util.Set<Long> view = java.util.Arrays.stream(keys).boxed().collect(java.util.stream.Collectors.toSet());
-        ScarQueue.seenForTest(view::contains);
+        long[] keys = field.keys();
+        field.seen();
         FlashScorch flash = FlashScorch.forTest(d, keys, new ColumnScar.Budget(true));
         java.util.concurrent.CountDownLatch ruins = new java.util.concurrent.CountDownLatch(1);
         try {
@@ -785,8 +756,7 @@ public final class ScorchGameTests {
         } finally {
             ruins.countDown();
             RuinWorkers.awaitForTest(RuinWorkers.Priority.SEEN, 60_000);
-            ScarQueue.seenForTest(null);
-            for (LevelChunk c : inside) Burning.out(level, c);
+            field.out(level);
         }
         h.succeed();
     }
@@ -855,9 +825,9 @@ public final class ScorchGameTests {
         LevelChunkSection[][] expect = new LevelChunkSection[n][];
         for (int i = 0; i < n; i++) {
             LevelChunk c = inside.get(i);
-            before[i] = RuinPlanner.planFresh(level, d, c, false);
+            before[i] = RuinPlans.planFresh(level, d, c, false);
             expect[i] = before[i].testAppliedCopy(level, c);
-            beforeDisk[i] = RuinPlanner.testPlanOverFlash(level, d, c, 2);
+            beforeDisk[i] = RuinPlans.planOverFlash(level, d, c, 2);
             String same = beforeDisk[i].differs(before[i]);
             if (same != null) Incoming.LOG.info("Chunk {}: plan from disk before flash is not the same as from memory (disk | memory): {}", c.getPos(), same);
         }
@@ -891,7 +861,7 @@ public final class ScorchGameTests {
             for (int i = 0; i < n; i++) {
                 LevelChunk c = inside.get(i);
                 for (int way = 0; way < 3; way++) {
-                    RuinPlan p = RuinPlanner.testPlanOverFlash(level, d, c, way);
+                    RuinPlan p = RuinPlans.planOverFlash(level, d, c, way);
                     String diff = p.differs(way == 2 ? beforeDisk[i] : before[i]);
                     if (diff != null) h.fail("chunk " + c.getPos() + ": plan on top of layer " + ways[way] + " not the one around the world before the flash (above | to; y - from the bottom of the world): "
                             + diff + "; " + roofs);

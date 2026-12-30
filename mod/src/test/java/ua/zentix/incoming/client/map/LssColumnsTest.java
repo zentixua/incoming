@@ -1,13 +1,9 @@
 package ua.zentix.incoming.client.map;
 
-import net.minecraft.server.Bootstrap;
-import net.neoforged.fml.loading.LoadingModList;
-import net.minecraft.SharedConstants;
 import com.mojang.serialization.Lifecycle;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -16,7 +12,6 @@ import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.MobSpawnSettings;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import ua.zentix.base.api.DustTop;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.compat.LodSections;
 
 import java.io.ByteArrayInputStream;
@@ -33,7 +29,6 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,9 +41,7 @@ class LssColumnsTest {
     @BeforeAll
     static void boot() {
         // like S2CGoldenTest: FML is not in the unit test - loading flags NeoForge empty list of mods
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     /** Chunk sections with one column (x, z) defined from bottom to top with {@code fromY}; the remaining columns are air. */
@@ -300,9 +293,7 @@ class LssColumnsTest {
      */
     @Test
     void ruinsOfAFarChunkReachTheColumns() {
-        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
-            for (Block block : BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
-        }
+        GameRegistries.startWithStateIds();
         MappedRegistry<Biome> r = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         r.register(Biomes.PLAINS, new Biome.BiomeBuilder().hasPrecipitation(false).temperature(.8f).downfall(.4f)
                 .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0).waterFogColor(0).skyColor(0).build())
