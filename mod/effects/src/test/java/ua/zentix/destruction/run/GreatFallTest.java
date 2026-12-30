@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
@@ -42,6 +43,29 @@ class GreatFallTest {
         Matcher m = Pattern.compile("standing blocks \\d+, at most (\\d+)").matcher(c.waits());
         assertTrue(m.find(), c.waits());
         assertTrue(Integer.parseInt(m.group(1)) < 1500, c.waits());
+        c.free();
+    }
+
+    /** Nine towers wall to wall, 300,000 blocks, with nothing left of their ground floor: the way to the land was given up after 120,000 blocks, and what has more was taken to stand. */
+    @Test
+    void towersWallToWallFallWithoutTheirFoot() {
+        Town one = Buildings.core(33, 33, 20, 11, 6, 3, false), t = new Town();
+        int all = 0;
+        for (int x = 0; x < 99; x++) for (int y = 0; y < 80; y++) for (int z = 0; z < 99; z++) {
+            Stuff s = one.at(x % 33, y, z % 33);
+            if (s.form() == Stuff.Form.VOID) continue;
+            t.set(x, y, z, s);
+            all++;
+        }
+        Collapse c = new Collapse(t, 49, 0, 49, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 99; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 99; z++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        for (int i = 0; i < 40 && c.count < all * .9; i++) {
+            c.step();
+            c.taken();
+        }
+        assertTrue(c.count >= all * .9, "of " + all + " fell " + c.count);
         c.free();
     }
 
@@ -96,5 +120,32 @@ class GreatFallTest {
     private static void assertStands(Collapse c) {
         for (int x = -10; x < 47; x++) for (int z = -10; z < 22; z++) for (int y = 1; y < 36; y++)
             if (c.at(x, y, z).solid()) assertTrue(c.at(x, y - 1, z).solid(), "hangs at " + x + " " + y + " " + z);
+    }
+
+    /** Rubble on a floating town of 131,000 blocks and more: what has no way to the land is gone through once, not for every piece that lies on it, which took minutes. */
+    @Test
+    void aFloatingTownIsSearchedOnce() {
+        Town one = Buildings.core(17, 17, 26, 5, 4, 3, false), t = new Town().box(-55, 60, -55, 55, 60, 55, Stuffs.SOIL).box(-25, 58, -25, 25, 64, 25, Stuffs.SOIL);
+        t.ground = Stuff.AIR;
+        int all = 0;
+        for (int x = 0; x < 51; x++) for (int y = 0; y < 104; y++) for (int z = 0; z < 51; z++) if (one.at(x % 17, y, z % 17).form() != Stuff.Form.VOID) {
+            t.set(x - 25, 65 + y, z - 25, one.at(x % 17, y, z % 17));
+            all++;
+        }
+        assertTrue(all > 120_000, "too small a town, " + all);
+        Collapse c = new Collapse(t, -20, 0, -20, 48, 3000, 1);
+        c.open();
+        for (int x = -25; x <= -9; x++) for (int y = 65; y < 69; y++) for (int z = -25; z <= -15; z++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        long worst = 0;
+        for (int k = 0; k < 6000 && c.active(); k++) {
+            long at = System.nanoTime();
+            c.step();
+            worst = Math.max(worst, System.nanoTime() - at);
+            c.taken();
+        }
+        assertFalse(c.active(), c.waits());
+        assertTrue(c.count < all / 2 && worst < 20e9, "fell " + c.count + " of " + all + ", longest step " + worst / 1e9 + " s");
+        c.free();
     }
 }
