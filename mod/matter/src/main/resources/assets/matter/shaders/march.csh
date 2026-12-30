@@ -91,7 +91,7 @@ const float AWAY = .4;
 // What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
 // presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
 // evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
-float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, GLEAMS = .52, RIMS = 1.1, LIFTS = .02, DIMS = .7;     // the share of light the front's face lacks: it looks away from the burst
+float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, GLEAMS = .52, RIMS = 1.3, LIFTS = .02, DIMS = .7;     // the share of light the front's face lacks: it looks away from the burst
 const vec3 BROWNS = vec3(1.25, .62, .22); const float ROUNDS = 1.7;
 const float GRAINS = .4, UNDER = .4, DEEP_ = .13, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
@@ -498,9 +498,9 @@ void main() {
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
-                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); face_ = (1. - 5.4 * back_) * roll_.y; 
+                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (.45 + .9 * back_) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); face_ = (1. - 5.4 * back_) * roll_.y; 
                         // the ball stands behind the crest: its light comes over the edge and through the thin top of the face, most where the eye looks towards the ball
-                        rim_ = (1. - back_) * roll_.y * (.6 + pow(clamp((EYE.y + d.y * s - CREST.y) / CREST.x, 0., 1.), 3.) * (.4 + .6 * smoothstep(.5, 1., dot(normalize(d.xz), normalize(ROLL.xy - EYE.xz)))));
+                        rim_ = roll_.y * (7. * back_ * (1. - back_) + (1. - back_) * (.5 + pow(clamp((EYE.y + d.y * s - CREST.y) / CREST.x, 0., 1.), 3.) * (.4 + .6 * smoothstep(.5, 1., dot(normalize(d.xz), normalize(ROLL.xy - EYE.xz))))));
                         li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);
                         // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
                         float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
