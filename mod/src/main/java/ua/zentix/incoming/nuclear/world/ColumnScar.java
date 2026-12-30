@@ -11,7 +11,7 @@ import ua.zentix.incoming.util.PoiRecords;
 
 /**
  * Shared nuclear destruction helpers: block replacement through the world (block entities, crater), detonation fire
- * counter, thermal fluence with shadows. {@link RuinPlanner} handles columns, {@link RuinPlan} applies chunks.
+ * counter. {@link RuinPlanner} handles columns, {@link RuinPlan} applies chunks.
  */
 public final class ColumnScar {
     /** No neighbor-update cascade or item drops; clients receive section-batched changes. */
