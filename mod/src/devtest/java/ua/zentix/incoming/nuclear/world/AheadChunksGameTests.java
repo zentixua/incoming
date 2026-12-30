@@ -90,13 +90,16 @@ public final class AheadChunksGameTests {
         var chunks = level.getChunkSource();
         chunks.addRegionTicket(HOLD, left, 0, left);
         chunks.addRegionTicket(HOLD, held, 0, held);
+        ua.zentix.incoming.gametest.StrikeGameTests.afterTest(h, () -> {
+            chunks.removeRegionTicket(HOLD, left, 0, left);
+            chunks.removeRegionTicket(HOLD, held, 0, held);
+        });
         h.startSequence().thenWaitUntil(() -> h.assertTrue(chunks.getChunkNow(left.x, left.z) != null && chunks.getChunkNow(held.x, held.z) != null, "not loaded yet"))
                 .thenExecute(() -> chunks.removeRegionTicket(HOLD, left, 0, left))
                 .thenWaitUntil(() -> h.assertTrue(chunks.getChunkNow(left.x, left.z) == null, "not left yet"))
                 .thenIdle(40)
                 .thenExecute(() -> {
                     LevelChunk chunk = FarAhead.standing(level, left.toLong());
-                    chunks.removeRegionTicket(HOLD, held, 0, held);
                     h.assertTrue(chunk != null && chunk.getPos().equals(left), "a chunk in memory is taken for one on the disk, or waits for ever");
                 }).thenSucceed();
     }

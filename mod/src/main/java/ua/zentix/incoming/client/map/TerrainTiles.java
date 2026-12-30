@@ -400,7 +400,9 @@ public final class TerrainTiles {
             });
             layer.source.known(current, GroundChanges::area);
         }
-        if (++ticks % PREFETCH_PERIOD == 0 || sightMoved()) {
+        ticks++;
+        // asked first: it counts the ticks the sight rests
+        if (sightMoved() || ticks % PREFETCH_PERIOD == 0) {
             boolean shown = shownAt != 0 && System.nanoTime() - shownAt < SHOWN_NS;
             prefetching = prefetchWanted(IncomingConfig.CLIENT.mapPrefetch.get(), opened,
                     () -> player.getInventory().contains(s -> s.is(ModItems.DESIGNATOR.get())));

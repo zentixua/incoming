@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -101,6 +102,22 @@ public final class Shelters {
     /** The most this level spent on searches in one tick, ns (for tests). */
     public long worst() {
         return worst;
+    }
+
+    /** Lets go of those who died or were unloaded: they have no goal left that would end their story here. */
+    void forget(long now) {
+        taken.values().removeIf(Shelters::gone);
+        rooms.values().removeIf(old -> now - old.seen > ROOM_LIFE);
+        tocsin.forget();
+    }
+
+    static boolean gone(LivingEntity e) {
+        return e.isRemoved() || !e.isAlive();
+    }
+
+    /** How many mobs are held here (for tests). */
+    int held() {
+        return taken.size() + tocsin.held();
     }
 
     void leave(BlockPos cell) {
@@ -241,7 +258,7 @@ public final class Shelters {
             rooms.put(at, room = new Room(cells(level, at, doors), doors, now));
         }
         // one who died, was unloaded or became a zombie has no goal left to give its cell back
-        taken.values().removeIf(m -> m.isRemoved() || !m.isAlive());
+        taken.values().removeIf(Shelters::gone);
         int guests = 0;
         for (BlockPos p : room.cells) if (taken.containsKey(p)) guests++;
         if (guests >= GUESTS) return null;

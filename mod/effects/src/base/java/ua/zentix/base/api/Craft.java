@@ -267,15 +267,6 @@ public final class Craft {
         }
     }
 
-    /** Exact distance to a posed voxel (rotation and scale included), rather than to a hollow craft's bounds. */
-    public static double blockRangeSqr(SubLevelAccess sub, net.minecraft.core.BlockPos cell, Vec3 source) {
-        Vec3 local = toPlot(sub, source);
-        Vec3 nearest = new Vec3(net.minecraft.util.Mth.clamp(local.x, cell.getX(), cell.getX() + 1.0),
-                net.minecraft.util.Mth.clamp(local.y, cell.getY(), cell.getY() + 1.0),
-                net.minecraft.util.Mth.clamp(local.z, cell.getZ(), cell.getZ() + 1.0));
-        return sub.logicalPose().transformPosition(nearest).distanceToSqr(source);
-    }
-
     /** Craft within a radius (by bounds). */
     public static List<SubLevelAccess> near(Level level, Vec3 at, double radius) {
         List<SubLevelAccess> out = new ArrayList<>();

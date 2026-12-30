@@ -202,9 +202,6 @@ public final class FxQuads implements SmokeTubes.Out {
     /** The frame's tubes. */
     public int tubes() { return tubeCount; }
 
-    /** The numbers of the frame's tubes ({@link TubePass#TEXELS} × 4 each, as {@code fx.vsh} reads them). */
-    float[] tubeNumbers() { return tubes; }
-
     /**
      * A piece of thin smoke ({@code tube.glsl}): the line a–b spread by a Gaussian, within the figure of four corners {@code q} (x, y, z from the eye), sorted at
      * {@code key}. Its numbers go to the shader by its own number in the vertex; {@code seed}, 0…255, names its trail ({@link #trailKey}).
