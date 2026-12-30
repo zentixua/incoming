@@ -42,6 +42,10 @@ public final class Headway {
         return now - since >= LONG || now - alone >= SECOND;
     }
 
+    private static boolean at(PathfinderMob mob, BlockPos cell) {
+        return Math.hypot(cell.getX() + 0.5 - mob.getX(), cell.getZ() + 0.5 - mob.getZ()) <= OFF;
+    }
+
     /** A new fright: what it learnt of the ways before counts no more. */
     public void forget() {
         spared = null;
@@ -60,9 +64,11 @@ public final class Headway {
         Path p = mob.getNavigation().getPath();
         if (p == null || p.isDone()) return;
         // measured, not by the cell it is in: one who steps aside before a doorway it does not fit through is over the cell's edge half the time
-        BlockPos was = p.getNodePos(Math.max(0, p.getNextNodeIndex() - 1));
-        if (Math.hypot(was.getX() + 0.5 - mob.getX(), was.getZ() + 0.5 - mob.getZ()) > OFF) return;
-        BlockPos next = p.getNextNodePos();
+        int i = p.getNextNodeIndex();
+        // a way found anew this very tick, as when a door nearby opens, begins with the cell it stands in
+        while (i < p.getNodeCount() - 1 && at(mob, p.getNodePos(i))) i++;
+        if (!at(mob, p.getNodePos(Math.max(0, i - 1)))) return;
+        BlockPos next = p.getNodePos(i);
         if (!next.equals(spared) && beside(mob).stream().anyMatch(m -> !m.getNavigation().isDone())) {
             spared = next;
             return;

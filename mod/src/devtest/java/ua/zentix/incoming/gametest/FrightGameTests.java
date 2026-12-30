@@ -610,11 +610,14 @@ public final class FrightGameTests {
                     h.assertTrue(headway.none(v, now), "one alone stands on without headway");
                     headway.stopped(v, shut);
                     h.assertTrue(shut.size() == 1, "one alone does not give up the cell it cannot get into");
+                    // its way is as new as one found again beside an opening door: it begins with the cell it stands in
+                    BlockPos own = h.absolutePos(new BlockPos(28, 12, 32));
+                    h.assertFalse(shut.contains(own), "gives up the cell it stands in, not the one before it");
                     // a step aside, over the edge of its cell but still before the same doorway
                     shut.clear();
                     v.moveTo(h.absoluteVec(new Vec3(28.7, 12, 33.03)));
                     headway.stopped(v, shut);
-                    h.assertTrue(shut.size() == 1, "one that has stepped aside tries the same doorway again");
+                    h.assertTrue(shut.size() == 1 && !shut.contains(own), "one that has stepped aside tries the same doorway again");
                     // a whole cell off its way it was pushed: it only has to find the way again
                     shut.clear();
                     v.moveTo(h.absoluteVec(new Vec3(28.5, 12, 33.5)));
