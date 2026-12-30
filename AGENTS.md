@@ -42,6 +42,8 @@ cd mod && ./gradlew --daemon build                            # no warnings, uni
 cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a loaded game: the touched area
 cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR
 ```
+- In a cloud session, once before the first build: `mkdir -p ~/.gradle && echo noRecompile=1 >> ~/.gradle/gradle.properties`. It takes one minute then, not five;
+  Minecraft's sources are not there to read.
 - What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
   a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.

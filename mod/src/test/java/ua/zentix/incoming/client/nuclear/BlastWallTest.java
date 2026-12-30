@@ -7,7 +7,6 @@ import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
-import ua.zentix.incoming.nuclear.model.MushroomModel;
 
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
