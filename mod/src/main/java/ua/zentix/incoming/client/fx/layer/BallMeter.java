@@ -63,7 +63,7 @@ final class BallMeter {
         NukePass.quad(s, false);
         s.safeGetUniform("BallDust").set(f.ballDust);
         s.safeGetUniform("BallMeter").set(0f, 0f);
-        // whole rows without gaps; the game sets each of these before a reading of its own
+        // whole rows without gaps; the game sets the alignment itself and needs the rest at 0
         GlStateManager._pixelStore(GL11C.GL_PACK_ALIGNMENT, 4);
         for (int gap : GAPS) GlStateManager._pixelStore(gap, 0);
         GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, onCard);

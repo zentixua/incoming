@@ -26,7 +26,7 @@ from OpenGL.GL.shaders import compileShader  # noqa: E402
 
 ROOT = HERE.parents[1]
 SHADERS = "mod/src/main/resources/assets/incoming/shaders/"
-# reads a pixel, mean over a view of town: 19 to 25 when this was written
+# reads a pixel, mean over a view of town: 16 to 24 when this was written, burning included
 MOST_READS = 26
 args = sys.argv[1:]
 
@@ -246,7 +246,7 @@ def projection(near=.05, far=2048.0, fov=70.0):
 
 # name, eye, yaw, pitch; the ball stands north (-z)
 VIEWS = [("street", (262.5, 66.6, 250.7), 8, 2), ("over roofs", (300.5, 101.6, 420.7), -4, 14), ("field and trees", (120.5, 81.6, 300.7), 20, 9), ("down", (262.5, 72.6, 300.7), 40, 48)]
-# age, radius, height, whites on a wall at its surface (rgb), exposure of the day, veil: a 15 kt burst 490 blocks off by day (est.)
+# age, radius, height, whites on a wall at its surface (rgb), exposure of the day, veil (0: none, and the town burns): a 15 kt burst 490 blocks off by day (est.)
 AGES = [(.3, 95, 60, (60, 47, 33), .12, 1), (.8, 135, 90, (22, 15, 8.4), .3, 1), (2, 180, 160, (7, 3.9, 1.5), .75, 1), (5, 230, 420, (1.1, .5, .13), .98, 1), (5, 230, 420, (1.1, .5, .13), 1, 0)]
 
 
@@ -281,6 +281,8 @@ def main():
     ramp = np.zeros((16, 16, 4), np.float32)
     ramp[..., :3] = np.maximum(np.linspace(.06, 1, 16)[:, None, None] ** 1.3, np.linspace(.06, 1, 16)[None, :, None] ** 1.3 * np.array([1, .85, .65]))
     game = picture(16, 16, g.GL_RGBA8, g.GL_RGBA, ramp, g.GL_LINEAR)
+    # a town alight all over (FireStorms)
+    alight = picture(1, 1, g.GL_RGBA16F, g.GL_RGBA, np.array([1, 1, 1, 1], np.float32))
     none, sees = picture(1, 1, g.GL_RGBA16F, g.GL_RGBA, np.array([0, 0, 0, 1], np.float32)), g.glGenTextures(1)
     g.glBindTexture(g.GL_TEXTURE_2D, sees)
     for i in range(4):
@@ -332,12 +334,12 @@ def main():
                       "BallCount": (1, 0, 0, 0), "BallRest": (0, 0), "BallBefore": np.eye(4), "BallMapAt": (eye[0] % 8192, eye[1], eye[2] % 8192, top.max() - eye[1]), "BallMapMid": (0, 0, 0, 0),
                       "HeatSolidsAt": (*(low - eye), 1), "HeatSolidsWrap": (low[0] % 192, low[1] % 96, low[2] % 192), "BallBodies": (0, 0, 0, 0), "PallOpenAt": (*(corner - eye), 1),
                       "PallOpenWrap": (corner[0] % 160, corner[1] % 64, corner[2] % 160), "Haze": (2e-4, 300, 2000, 1), "BallShade": (1, 1, 0, 0), "BallFilm": (0, 1), "PallOpenSky": (1, 1, 1),
-                      "PallFaceShade": (1, .5, .8, .6), "PallFlash": (day, veil, .1, 0), "PallAmber": at / np.linalg.norm(at), "FxSee": 0, "BallDust": columns(), "BallHeld": (0, 0, 0, 0)}
+                      "PallFaceShade": (1, .5, .8, .6), "PallFlash": (day, veil, .1, 0), "PallAmber": at / np.linalg.norm(at), "FxSee": 0, "PallFire0": columns() if veil else columns((400, 16, 300, 0), (0, 0, 0, .5), (.8, 0, 7, 96), (1, .5, .2, 1e6)), "PallFireAt0": (0, under, 0), "BallDust": columns(), "BallHeld": (0, 0, 0, 0)}
             raw, soft = picture(w, h, g.GL_RGBA16, g.GL_RGBA), picture(w, h, g.GL_RGBA8, g.GL_RGBA)
             g.glDisable(g.GL_BLEND)
             draw(P["fx_nuke_shadow"], target([raw]), w, h, {"Sampler0": none, "Sampler1": far, "Sampler2": heights[0], "Sampler5": heights[1], "Sampler6": heights[2], "Sampler7": shapes}, solids, common)
             draw(P["fx_nuke_soft"], target([soft]), w, h, {"Sampler1": far, "Sampler2": raw, "Sampler5": none}, solids, common)
-            given = {"Sampler0": clear, "Sampler1": far, "Sampler2": game, "Sampler3": none, "Sampler4": none, "Sampler5": soft, "Sampler6": sees, "Sampler9": frame, "FxGlass": none}
+            given = {"Sampler0": clear, "Sampler1": far, "Sampler2": game, "Sampler3": none if veil else alight, "Sampler4": none, "Sampler5": soft, "Sampler6": sees, "Sampler9": frame, "FxGlass": none}
 
             def shown(p):
                 out = picture(W, H, g.GL_RGBA8, g.GL_RGBA)
@@ -363,7 +365,7 @@ def main():
                 from PIL import Image
                 Path(SHOTS).mkdir(parents=True, exist_ok=True)
                 for name, image in (("then", before), ("now", after), ("off", np.minimum(np.repeat(off[..., None], 3, -1) * 80, 255))):
-                    Image.fromarray(image[::-1].astype(np.uint8)).save(Path(SHOTS) / f"{view.replace(' ', '_')}_{age}_{'veil' if veil else 'plain'}_{name}.png")
+                    Image.fromarray(image[::-1].astype(np.uint8)).save(Path(SHOTS) / f"{view.replace(' ', '_')}_{age}_{'veil' if veil else 'burning'}_{name}.png")
             for ok, what in ((here.mean() <= MOST_READS, "reads"), (off.max() <= 1, "picture")):
                 if not ok:
                     failed.append(f"{view} at {age} s: {what}")
