@@ -27,7 +27,7 @@ paths:
   early overhead); readiness scans are indivisible (an all-waiting window may exceed its
   allowance).
   GameTests `work_impact_*`.
-- `TickTiming` tees `ProfilerFiller` for one tick, restored at LOWEST Post; `chunk_unload` is reserved only when vanilla
+- `TickTiming` tees `ProfilerFiller` for a tick, till LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
 - Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
