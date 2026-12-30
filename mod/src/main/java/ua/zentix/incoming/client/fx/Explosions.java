@@ -9,7 +9,6 @@ import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.nuclear.model.FuelPool;
-import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * Conventional blast solids as {@link Fx} particles: burning pieces with smoky tails (if fuel was present), sparks. Crater

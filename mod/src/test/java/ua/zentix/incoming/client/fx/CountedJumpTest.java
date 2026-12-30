@@ -55,6 +55,7 @@ class CountedJumpTest {
             assertTrue(f.blocks > 0, "the fire burns two minutes before its law's end");
             SmokeClock.jump(NIGHT);
             FireSmoke.jump();
+            assertFalse(FireSmoke.all().iterator().hasNext(), "the fuel ran out during the night, the source stays");
             assertEquals(0, f.blocks, "the spent source still smokes");
             tick();
             assertFalse(FireSmoke.all().iterator().hasNext(), "the spent source is still kept");

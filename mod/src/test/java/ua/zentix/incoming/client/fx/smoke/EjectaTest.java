@@ -21,7 +21,7 @@ class EjectaTest {
     }
 
     /**
-     * The entire balance of destruction for each target: pieces near ({@link BlastTarget#clods}, particles) + grains of loose soil + dust in the air ({@link BlastTarget#dust}) = mass of the bowl or breach; in pieces - not the entire volume, but
+     * The entire balance of destruction for each target: pieces near ({@link BlastTarget#clods}, particles) + grains of loose soil + dust in the air ({@link BlastTarget.Matter#fines}) = mass of the bowl or breach; in pieces - not the entire volume, but
      *  its share (review of the front F: the lumps took the entire volume of the bowl on top of the curtain and dust).
      */
     @Test

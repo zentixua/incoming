@@ -481,7 +481,7 @@ public final class BlastEffects {
                 return true;
             }
             if (t == 1) ejecta(level, model);
-            // fuel not consumed by the fireball burns in the crater by the fires library; no secondary explosions
+            // fuel not consumed by the fireball burns in the crater by the fires library (recordings before it: {@link #fuelFire}); no secondary explosions
             crater(model, pos, t, pitch);
             return t < lasts;
         }
