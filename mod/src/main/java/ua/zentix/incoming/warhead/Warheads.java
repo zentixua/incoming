@@ -514,7 +514,7 @@ public final class Warheads {
                         Math.sqrt(pool.cells() / Math.PI)), cause);
             }
             unit(level, area, ImpactCost.Kind.DEBRIS, "Debris",
-                    l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner));
+                    l -> !happened() ? 0 : DebrisSpawner.blast(l, weapon, pos, mat, onCraft, area.rules(), owner, cause));
             FragmentModel fragments = FragmentModel.of(weapon.spec());
             // In Sable plot grid, rays would hit craft blocks: fragments do not break craft.
             if (fragments != null && !inPlots) FragmentStrike.queue(level, area, this::happened, fragments, pos, axis, seed, direct, owner,

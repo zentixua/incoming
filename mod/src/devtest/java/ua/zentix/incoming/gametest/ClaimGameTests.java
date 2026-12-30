@@ -189,10 +189,9 @@ public final class ClaimGameTests {
         Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
         Handler handler = Handler.install(h, claimed);
         handler.listsOnly = true;
-        Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 2, 12, 14))), projectile(level, ModEntities.DRONE.get()), null,
-                RoundRef.of(UUID.randomUUID(), 0, "b2list"));
+        // one strike: what refuses it says nothing of another
         Warheads.detonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 2, 12, 40))), projectile(level, ModEntities.CRUISE_MISSILE.get()), null,
-                RoundRef.of(UUID.randomUUID(), 1, "b2list"));
+                RoundRef.of(UUID.randomUUID(), 0, "b2list"));
         long start = level.getGameTime();
         h.succeedWhen(() -> {
             h.assertTrue(level.getGameTime() > start + 2 && StrikeWorld.get(level).idle(), "strikes still running");

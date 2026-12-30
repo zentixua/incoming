@@ -26,7 +26,7 @@ paths:
 - The real charge keeps its own `Start` veto (follow-ups run only if `happened()`) and posts its own `Detonate` list after our question
   (`Blasts.told`): a mod may answer only there. One refusal, of a question or of a position in that list, closes the chunk to every writer of the event
   (`base/inside/Refusals`, by `Cause.event`): each wall, pane and fire has a writer of its own. Incoming's writers beside the libraries (`StrikeClaims`)
-  look there first and then ask as the strike's explosion. A flying wreck part is an event of its own (it outlives its strike) and asks where it lands. The libraries ask by
+  look there first and then ask as the strike's explosion. A clod or a wreck part looks there too, then asks where it lands in its own name (it outlives its strike). The libraries ask by
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim
   mods let through what has no source.
