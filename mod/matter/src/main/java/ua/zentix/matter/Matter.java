@@ -943,19 +943,21 @@ public final class Matter {
     /** Whether what the matter owes comes of a time nobody saw: for {@link #LASTS} s after a hidden time or a gap steps may be as long as they take ({@link #covers}), until something bursts in sight. A burst's first seconds and all other play have ordinary steps, or its look changes. */
     static final class After {
         static final double LASTS = 10;
-        private double from = Double.NaN, burst = Double.NaN; private boolean hid;
+        private double from = Double.NaN, burst = Double.NaN, hid = Double.NaN;
+        /** Between two rounds of a hidden client, s, and a little: what burst no later after the last of them did so unseen. */
+        private static final double ROUND = .3;
 
         /** Nobody saw the matter until {@code now}. */
         void unseen(double now) { from = now; }
-        /** The matter is moved on in a frame that is {@code drawn}, or in a tick that nobody sees; {@code bursts}: when the youngest of what is met for the first time burst, NaN: nothing did. What the first frame after a hidden time meets burst in that. */
+        /** The matter is moved on in a frame that is {@code drawn}, or in a tick that nobody sees; {@code bursts}: when the youngest of what is met for the first time burst, NaN: nothing did. */
         void met(double now, boolean drawn, double bursts) {
-            if (!drawn) from = now; else if (!hid && !Double.isNaN(bursts)) { over(); burst = young(now) ? Math.max(burst, bursts) : bursts; } hid = !drawn;
+            if (!drawn) from = hid = now; else if (!Double.isNaN(bursts) && !(bursts <= hid + ROUND && now >= hid)) { over(); burst = young(now) ? Math.max(burst, bursts) : bursts; }
         }
         /** Whether something burst in sight so short a time ago that its cloud, whose event may be over, has its look still to come. */
         boolean young(double now) { return now >= burst && now < burst + LASTS; }
         void over() { from = Double.NaN; }
         /** All begins anew. */
-        void clear() { over(); burst = Double.NaN; }
+        void clear() { over(); burst = hid = Double.NaN; }
         /** The clock may have been set back, in another world. */
         boolean now(double now) { if (!(now >= from && now < from + LASTS)) over(); return !Double.isNaN(from); }
     }
@@ -1174,7 +1176,7 @@ public final class Matter {
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         if (seen && !away) pace += (Math.min(frame, .25) - pace) * .1; away = !seen; boolean single = seen && !EXACT && !past && pace < STEP; double lead = seen ? Pairs.lead(single, pace, taken) : AWAY, late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
         if (!seen && !past && !EXACT && !crosses && behind > LAG) slips = true; if (behind <= LAG || slips || !after) { least = Double.POSITIVE_INFINITY; leastAt = now; } else if (behind < least) { least = behind; leastAt = now; } else if (!past && !EXACT && !crosses && !unbegun && now - leastAt > 1) slips = true;
-        boolean eases = !slips && (!crosses || plain) && Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && !crosses && engine.busy(); if (made) through(opened);
+        boolean eases = !slips && (!crosses || plain) && Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && (!crosses || plain) && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
         int stepped = engine.steps; if (crosses) { if (plain) engine.work(1); engine.wait = true; if (across > 0 && !plain) engine.parts(() -> load.more(began)); else { engine.work(1); stepped = engine.steps; } made = false; behind = 0; }
         if (crosses ? plain || !engine.busy() && (across == 0 || load.more(began)) : (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = crosses ? across : 0; !crosses || k < over.length; k++) {
@@ -1252,11 +1254,11 @@ public final class Matter {
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        if (crosses) engine.slice = 0; else if (whole) through(opened); else {
+        if (crosses && !plain) engine.slice = 0; else if (whole) through(opened); else {
             engine.slice = single ? Math.max((blinds(now) ? blind : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (wall.getAsLong() - opened), 1_000_000) : 0; engine.work(eases ? Pairs.eased(now, frame, begunAt, taken) : single && slips ? 2 * (now + frame - begunAt) / taken : single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
-        if (single && !eases && !slips && !crosses && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
+        if (single && !eases && !slips && (!crosses || plain) && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
         if (working && !engine.busy()) { spell = now - begunAt + Math.min(frame, 1.5 * pace); working = false; }
         if (!EXACT) load.sent();
         if (seen) showed(now);

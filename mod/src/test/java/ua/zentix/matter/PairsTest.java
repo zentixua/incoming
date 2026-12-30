@@ -317,8 +317,8 @@ class PairsTest {
     void longStepsInSightAreForAWhile() {
         Matter.After a = new Matter.After(); assertFalse(a.now(5)); a.unseen(600); assertTrue(a.now(600)); assertTrue(a.now(609)); assertFalse(a.now(610)); assertFalse(a.now(605), "over is over");
         a.unseen(600); a.met(601, true, 600.9); assertFalse(a.now(601)); assertTrue(a.young(609)); assertFalse(a.young(611));
-        // a burst of the hidden time does not end it, met in the first frame after; one in the next does
-        a.clear(); assertFalse(a.young(601)); a.met(600, false, Double.NaN); a.met(601, true, 600.5); assertTrue(a.now(601)); assertFalse(a.young(601)); a.met(601.1, true, 601.05); assertFalse(a.now(601.1)); a.met(602, true, 595); assertTrue(a.young(610), "an older one told later makes it no older");
+        // a burst of the hidden time does not end it, whenever it is met; one after it does, though no frame met anything between, for the smoke was gone
+        a.clear(); assertFalse(a.young(601)); a.met(600, false, Double.NaN); a.met(601, true, 600.2); assertTrue(a.now(601)); assertFalse(a.young(601)); a.met(601.1, true, 601.05); assertFalse(a.now(601.1)); a.met(602, true, 595); assertTrue(a.young(610), "an older one told later makes it no older");
         a.clear(); a.unseen(700); assertTrue(a.now(701)); assertFalse(a.now(0), "another world"); assertFalse(a.now(701));
     }
 
