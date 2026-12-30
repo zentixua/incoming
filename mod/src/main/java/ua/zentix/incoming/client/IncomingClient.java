@@ -58,6 +58,7 @@ import ua.zentix.incoming.client.nuclear.Geiger;
 import ua.zentix.incoming.client.nuclear.NukeFlash;
 import ua.zentix.incoming.client.nuclear.NukeRenderer;
 import ua.zentix.incoming.client.nuclear.NukeSky;
+import ua.zentix.incoming.client.nuclear.NukeSounds;
 import ua.zentix.incoming.client.render.DebrisRenderer;
 import ua.zentix.incoming.client.render.FarModels;
 import ua.zentix.incoming.client.render.FixedLauncherRenderer;
@@ -68,6 +69,7 @@ import ua.zentix.incoming.client.render.ScreenProjection;
 import ua.zentix.incoming.client.render.SpentBoosterRenderer;
 import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.base.api.Running;
 import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
@@ -100,7 +102,10 @@ public final class IncomingClient {
         modBus.addListener(WeaponModels::baked);
         modBus.addListener(IncomingClient::keys);
         modBus.addListener(IncomingClient::layers);
-        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> ClientSounds.engineLoaded());
+        modBus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> {
+            ClientSounds.engineLoaded();
+            NukeSounds.engineLoaded();
+        });
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
@@ -122,6 +127,8 @@ public final class IncomingClient {
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
+        // falls and the libraries' other running events in a Flashback replay: past or live as our own
+        Running.through(told -> Replay.event(Replay.RUNNING, told));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, IncomingClient::preTick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
@@ -776,7 +783,9 @@ public final class IncomingClient {
 
         @Override
         public void replayTick(S2C.ReplayTick p) {
-            Replay.marker(p.place(), p.seeking(), ClientNuclear::seekStarted, IncomingClient::rewound);
+            Replay.marker(p.place(), p.seeking(), p.world(), ClientNuclear::seekStarted, () -> {
+                if (Minecraft.getInstance().level != null) Running.anew(Minecraft.getInstance().level);
+            }, IncomingClient::rewound);
         }
     }
 }

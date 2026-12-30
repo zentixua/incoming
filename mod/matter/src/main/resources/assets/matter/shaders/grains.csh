@@ -30,6 +30,8 @@ const float AGES = 4000.;
 #endif
 // Seconds a grain lives, by its chance: they go one by one, and the shape with them passes to the cells' own
 const vec2 LIVES = vec2(4., 8.);
+// presentation: after so many seconds a grain has done its work on the face, and the next wave may have it
+const float AGAIN = 1.;
 // presentation: whirls narrower than the cells hold, by where the grain was born, so a pattern goes with the dust and not over it: width, m, speed, m/s, turn, rad/s
 const vec3 SMALL_[3] = vec3[3](vec3(3.1, 5., 4.), vec3(1.65, 3.75, 7.), vec3(.86, 2.5, 11.));
 const int WAVES_ = 7;
@@ -61,7 +63,8 @@ bool go(uint i, bool wakes) {
     ivec3 q = ivec3(n % across, n / (across * across), n / across % across); vec3 chance = vec3(uhash(311 + LATTICE.w, q), uhash(312 + LATTICE.w, q), uhash(313 + LATTICE.w, q));
     vec2 home = (vec2(q.xz) + chance.xz) * SPACE; float period = float(across) * SPACE; uvec4 g = of[i]; vec3 p; float age = float(g.w & 0xffffu) / AGES, dt = DT, weight = float(g.w >> 16 & 0xffu);
     float up = (float(q.y) + chance.y) / float(LATTICE.y);
-    if (wakes != (age == 0.)) return false;
+    // the ring of a later wave takes those that have been awake for a while too, or it found none free for the seconds they live. Such a one is in the list already
+    bool again = age > AGAIN; if (wakes ? age > 0. && !again : age == 0.) return false;
     if (wakes) {
         vec2 at = home + period * floor((EYE.xz - home) / period + .5); bool woke = false;
         for (int k = 0; k < WAVES && !woke; k++) {
@@ -73,7 +76,7 @@ bool go(uint i, bool wakes) {
             // its lump is that of the place it will have on the crest: by its height of now all of them would lie flat at the foot
             vec2 z = lying(a, k); p = vec3(at.x, l.x + up * filled(1e6, th.z, w_), at.y); weight = clamp(64. * clump(p, z, up, th.z, WINDOW.w) * shreds(p, z, up, th.z, WINDOW.w), 1., 255.);
             p.y = l.x + up * filled((WAGE[k].y - when) * speed, th.z, w_);
-            if (weight < LIGHT_) { if (fract(5.7 * chance.x + 3.1 * chance.y + chance.z) * LIGHT_ >= weight) return false; weight = LIGHT_; } dt = clamp(WAGE[k].y - when, 1e-3, DT); woke = true;
+            if (weight < LIGHT_) { if (fract(5.7 * chance.x + 3.1 * chance.y + chance.z) * LIGHT_ >= weight) return false; weight = LIGHT_; } dt = clamp(WAGE[k].y - when, 1e-3, DT); age = 0.; woke = true;
         }
         if (!woke) return false;
     } else {
@@ -88,7 +91,7 @@ bool go(uint i, bool wakes) {
     vec3 to = p + v * dt; if (!open_(to)) to = p; age += dt;
     if (age > mix(LIVES.x, LIVES.y, chance.y) || any(greaterThan(abs(to.xz - EYE.xz), vec2(FAR)))) { of[i] = uvec4(0); return false; }
     of[i] = uvec4(floatBitsToUint(to), uint(age * AGES + .5) | uint(weight) << 16);
-    return true;
+    return !(wakes && again);
 }
 void add(uint i) {
     uvec4 g = of[i]; float age = float(g.w & 0xffffu) / AGES; if (age == 0.) return;

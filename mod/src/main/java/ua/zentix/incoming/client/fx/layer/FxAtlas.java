@@ -9,6 +9,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
+import ua.zentix.base.Base;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.scene.view.NoZeros;
 
@@ -38,13 +39,13 @@ import java.util.Optional;
 public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]> {
     public static final FxAtlas INSTANCE = new FxAtlas();
 
-    /** Atlas cell, pixels ({@code fx.fsh}: {@code SOFT_CELL}). */
+    /** Atlas cell, pixels ({@code fx_pixel.glsl}: {@code SOFT_CELL}). */
     static final int CELL = 64;
     private static final int COLS = 16, ROWS = 74;
     /** Sheet size, pixels. */
     static final int WIDTH = COLS * CELL, HEIGHT = ROWS * CELL;
     /**
-     * Fireball frames ({@code fx/particle/fireball_00…47}, 256×256): {@value #FIREBALL_BURN} burning, the remainder —
+     * Fireball frames (the blast library's, {@code textures/fireball/fireball_00…47}, 256×256): {@value #FIREBALL_BURN} burning, the remainder —
      * cooling into soot. Frames blend along motion vectors ({@code fireballv_00…47}): fire flows instead of
      * appearing doubled; 10 frames over 2–3 s of burning left the silhouette static (review #426).
      */
@@ -64,7 +65,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
             FIREBALL_FLOW_V = (float) FIREBALL_FLOW_SIZE / HEIGHT, FIREBALL_FLOW_TOP = (float) (FIREBALL_FLOW_ROW * CELL) / HEIGHT;
     /**
      * Mip levels: billow 64 → 4 pixels (all slots are multiples of 16 — neighbouring slots do not mix). Sampling near a slot edge
-     * insets by half a texel of the sampled mip (`frameInset` in {@code fx.fsh}, with {@code FRAME_LEVELS} there too).
+     * insets by half a texel of the sampled mip (`frameInset` in {@code fx_pixel.glsl}, with {@code FRAME_LEVELS} there too).
      */
     public static final int MIPS = 4;
 
@@ -135,9 +136,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         // fireball: 12 rows of four 256² frames (4 cells high each) below the other maps, followed by their 128² motion
         // vectors, 8 per row; then the flame frames and theirs
         for (int i = 0; i < FIREBALL_FRAMES; i++) {
-            FIREBALL[i] = slot(String.format(Locale.ROOT, "fx/particle/fireball_%02d", i), i % FIREBALL_COLUMNS * FIREBALL_SIZE,
+            FIREBALL[i] = slot(fireball("fireball", i), i % FIREBALL_COLUMNS * FIREBALL_SIZE,
                     FIREBALL_ROW * CELL + i / FIREBALL_COLUMNS * FIREBALL_SIZE, FIREBALL_SIZE, FIREBALL_SIZE);
-            slot(String.format(Locale.ROOT, "fx/particle/fireballv_%02d", i), i % FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE,
+            slot(fireball("fireballv", i), i % FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE,
                     FIREBALL_FLOW_ROW * CELL + i / FIREBALL_FLOW_COLUMNS * FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE, FIREBALL_FLOW_SIZE);
             Sprite s = FIREBALL[i];
             FIREBALL_MIRRORED[i] = new Sprite(s.u1, s.v0, s.u0, s.v1);
@@ -186,8 +187,16 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     private FxAtlas() {}
 
+    private static ResourceLocation fireball(String name, int i) {
+        return Base.id(String.format(Locale.ROOT, "textures/fireball/%s_%02d.png", name, i));
+    }
+
     private static Sprite slot(String path, int x, int y, int w, int h) {
-        SLOTS.add(new Slot(Incoming.id("textures/" + path + ".png"), x, y, w, h));
+        return slot(Incoming.id("textures/" + path + ".png"), x, y, w, h);
+    }
+
+    private static Sprite slot(ResourceLocation texture, int x, int y, int w, int h) {
+        SLOTS.add(new Slot(texture, x, y, w, h));
         return new Sprite((float) x / WIDTH, (float) y / HEIGHT, (float) (x + w) / WIDTH, (float) (y + h) / HEIGHT);
     }
 
@@ -314,14 +323,6 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return DISC;
     }
 
-    /** Flat white centre of {@code far/disc} (cloud veil around the eye): two pixels around its centre. */
-    public static Sprite white() {
-        return WHITE;
-    }
-
-    private static final Sprite WHITE = new Sprite((DISC.u0 + DISC.u1) / 2 - 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 - 1f / HEIGHT,
-            (DISC.u0 + DISC.u1) / 2 + 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 + 1f / HEIGHT);
-
     /** Gaussian halo without a core (glare, veil, glow; its middle row: a jet's strip). */
     public static Sprite glow() {
         return GLOW;
@@ -366,7 +367,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      * Sheet slot means for small-emitter bloom ({@code FxQuads}: a spot replacing a quad smaller than a bloom pass pixel
      * carries its energy): sums over {@value #CELL4}×{@value #CELL4}-pixel cells accumulated along rows; {@value #MEANS}
      * numbers per cell — particles and fire frames (premultiplied colour) a·lin(rgb/a), others lin(rgb), and a;
-     * lin — power 2.2, as in {@code fx.fsh}.
+     * lin — power 2.2, as in {@code fx_pixel.glsl}.
      */
     private static volatile float[] emission;
     static final int CELL4 = 4, MEANS = 7;

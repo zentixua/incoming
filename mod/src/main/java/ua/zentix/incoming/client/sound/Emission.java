@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.sound;
 
+import ua.zentix.base.api.Curves;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.entity.FlightPhase;
@@ -30,11 +31,11 @@ record Emission(double time, double x, double y, double z, double distance, doub
     private static final double AHEAD_COS = Math.cos(Math.toRadians(AHEAD_DEG)), BEHIND_COS = Math.cos(Math.toRadians(BEHIND_DEG));
 
     /**
-     * Noisy part at the ear after an open-air path: source sound power, A-level at ear, margin above background
+     * Noisy part at the ear after an open-air path: A-level at ear, margin above background
      * in the best octave ({@link Propagation#margin}) and high fraction (4 kHz octave relative to all sound).
      */
-    record Heard(double power, double level, double margin, double highs) {
-        static final Heard SILENT = new Heard(Noise.SILENT, Noise.SILENT, Double.NEGATIVE_INFINITY, 1);
+    record Heard(double level, double margin, double highs) {
+        static final Heard SILENT = new Heard(Noise.SILENT, Double.NEGATIVE_INFINITY, 1);
     }
 
     /** Audible from time te: projectile data must exist for it ({@link FlightTrack#covers}). */
@@ -67,7 +68,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
             Spectrum spectrum = noise.spectrum(part);
             double[] bands = new double[Propagation.BANDS];
             double level = Propagation.level(lw, spectrum, path(distance), bands);
-            h = new Heard(lw, level, Propagation.margin(bands, weather), highs(lw, spectrum, path(distance)));
+            h = new Heard(level, Propagation.margin(bands, weather), highs(lw, spectrum, level, bands));
         }
         parts[part.ordinal()] = h;
         return h;
@@ -80,16 +81,18 @@ record Emission(double time, double x, double y, double z, double distance, doub
      */
     double heardAt(Noise noise, Noise.Part part, boolean drilling, double distance) {
         double lw = noise.power(part, FlightPhase.byId(phase), phaseAge, velocity.length(), drilling);
-        return lw == Noise.SILENT ? 1 : highs(lw, noise.spectrum(part), Propagation.Path.over(distance, height, weather.recorded()));
+        if (lw == Noise.SILENT) return 1;
+        Spectrum spectrum = noise.spectrum(part);
+        double[] bands = new double[Propagation.BANDS];
+        double level = Propagation.level(lw, spectrum, Propagation.Path.over(distance, height, weather.recorded()), bands);
+        return highs(lw, spectrum, level, bands);
     }
 
     /**
-     * High fraction of sound power {@code lw} with {@code spectrum} after {@code path}: how much more the 4 kHz
+     * High fraction of sound power {@code lw} with {@code spectrum} that comes as {@code level} and {@code bands} ({@link Propagation#level}): how much more the 4 kHz
      * octave attenuated along the path than sound overall (EFX muffles above 5 kHz).
      */
-    static double highs(double lw, Spectrum spectrum, Propagation.Path path) {
-        double[] bands = new double[Propagation.BANDS];
-        double level = Propagation.level(lw, spectrum, path, bands);
+    static double highs(double lw, Spectrum spectrum, double level, double[] bands) {
         int hf = Propagation.BANDS - 2;
         double emitted = lw + spectrum.aWeighting(), lost4k = lw + spectrum.z(hf) + Propagation.aWeight(hf) - bands[hf];
         return Math.min(1, Math.pow(10, -(lost4k - (emitted - level)) / 20));
@@ -102,7 +105,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
      */
     double ahead() {
         double v = velocity.length();
-        return v < 1.0e-6 ? 0 : Acoustics.smoothstep(BEHIND_COS, AHEAD_COS, radial / v);
+        return v < 1.0e-6 ? 0 : Curves.smooth(BEHIND_COS, AHEAD_COS, radial / v);
     }
 
     Vec3 position() {

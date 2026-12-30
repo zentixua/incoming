@@ -42,6 +42,8 @@ cd mod && ./gradlew --daemon build                            # no warnings, uni
 cd mod && ./gradlew runGameTestServer -PgametestOnly=<regex>  # behaviour in a loaded game: the touched area
 cd mod && ./gradlew runScenarioSweep                          # flight; runScenarioRecord records a new baseline, explained in the PR
 ```
+- In a cloud session, once before the first build: `mkdir -p ~/.gradle && echo noRecompile=1 >> ~/.gradle/gradle.properties`. It takes one minute then, not five;
+  Minecraft's sources are not there to read.
 - What a player sees or hears goes into the PR as before/after frames or WAV from the running game.
 - **The mod is tested by itself,** never in a modpack: alone every day; beside Sodium, then Sodium, Iris and Photon, for speed and graphics; beside
   a supported mod when its support changed; the same sets once before a release. Another mod is looked at when someone reports a fault with it.
@@ -88,7 +90,9 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Why this pixel, spot, hole or flicker | a captured frame asked in numbers, RenderDoc: `tools/renderdoc.sh` | `deep-debug` |
 | Which pass is slow on the card and what holds it | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
 | FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
+| What each system costs the client, in every kind of scene, before and after | `tools/client_bench.sh` | header |
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
+| What each system costs the server, by scenes or in a recording of a real game | `tools/server_bench.py` | header |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.far.GroundChanges;
 import ua.zentix.incoming.nuclear.Detonation;
+import ua.zentix.incoming.nuclear.model.FireStormLaw;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 
 import java.util.Arrays;
@@ -48,7 +49,6 @@ class FireStormTest {
             assertTrue(g.side() <= FireStorm.MAX_SIDE && g.side() * g.cell() / 2 >= reach * 1.05,
                     "clipped ignition coverage at " + yield + " kt");
             assertEquals(32, FireStorm.sourceCell(g.cell()), 1e-9, "larger map cells inflated visible columns");
-            assertEquals(FireStorm.width(20, 32), FireStorm.width(20, FireStorm.sourceCell(g.cell())), 1e-9);
             if (yield == 1000) {
                 boolean[] quadrants = new boolean[4];
                 for (int c : g.index()) {
@@ -133,7 +133,7 @@ class FireStormTest {
             assertTrue(g.start()[k] >= flash - 1e-3 && g.start()[k] <= flash + 20 * FireStorm.IGNITE_SPREAD_S + 1, "arson " + g.start()[k] + ", flash " + flash);
             assertEquals(wave, g.arrival()[k], 1e-2, "wave");
             if (g.start()[k] < wave) early++;
-            assertTrue(g.peak()[k] >= FireStorm.GROW_S + 0.7 * FireStorm.PEAK_S - 1e-3 && g.peak()[k] <= FireStorm.GROW_S + 1.3 * FireStorm.PEAK_S + 1e-3);
+            assertTrue(g.peak()[k] >= FireStormLaw.GROW_S + 0.7 * FireStormLaw.PEAK_S - 1e-3 && g.peak()[k] <= FireStormLaw.GROW_S + 1.3 * FireStormLaw.PEAK_S + 1e-3);
         }
         assertTrue(early > g.index().length / 10, "cells lit up before the wave: " + early + " from " + g.index().length);
     }
@@ -154,7 +154,7 @@ class FireStormTest {
             FireStorm.fill(g, ticks, null, map);
             int c = g.index()[k];
             double age = (ticks - g.start()[k]) / 20;
-            assertEquals(g.before()[k] * FireStorm.flame(age, g.peak()[k]), map[4 * c], 1e-5);
+            assertEquals(g.before()[k] * FireStormLaw.flame(age, g.peak()[k]), map[4 * c], 1e-5);
             assertTrue(map[4 * c] > 0, "burns until the wave");
         }
         assertTrue(checked > 0, "there are cells that the wave knocks down already burning");
@@ -171,30 +171,30 @@ class FireStormTest {
 
     @Test
     void flameGrowsPeaksAndDiesDown() {
-        double peak = FireStorm.GROW_S + FireStorm.PEAK_S;
-        assertEquals(0, FireStorm.flame(0, peak), 1e-12);
+        double peak = FireStormLaw.GROW_S + FireStormLaw.PEAK_S;
+        assertEquals(0, FireStormLaw.flame(0, peak), 1e-12);
         // t-squared growth: a quarter at half the growth time, full at its end
-        assertEquals(0.25, FireStorm.flame(FireStorm.GROW_S / 2, peak), 1e-9);
-        assertEquals(1, FireStorm.flame(FireStorm.GROW_S, peak), 1e-9);
+        assertEquals(0.25, FireStormLaw.flame(FireStormLaw.GROW_S / 2, peak), 1e-9);
+        assertEquals(1, FireStormLaw.flame(FireStormLaw.GROW_S, peak), 1e-9);
         double last = 0;
         for (double t = 1; t <= peak; t += 1) {
-            double f = FireStorm.flame(t, peak);
+            double f = FireStormLaw.flame(t, peak);
             assertTrue(f >= last - 1e-12, "does not subside until the peak: " + t);
             last = f;
         }
-        for (double t = peak + 1; t < peak + 3 * FireStorm.DECAY_S; t += 10) {
-            double f = FireStorm.flame(t, peak);
-            assertTrue(f <= last + 1e-12 && f >= FireStorm.EMBERS - 1e-9, "subsides to decay: " + t);
+        for (double t = peak + 1; t < peak + 3 * FireStormLaw.DECAY_S; t += 10) {
+            double f = FireStormLaw.flame(t, peak);
+            assertTrue(f <= last + 1e-12 && f >= FireStormLaw.EMBERS - 1e-9, "subsides to decay: " + t);
             last = f;
-            assertTrue(FireStorm.smoke(t, peak) >= f, "smoke - longer than flame");
+            assertTrue(FireStormLaw.smoke(t, peak) >= f, "smoke - longer than flame");
         }
-        assertEquals(FireStorm.EMBERS + (1 - FireStorm.EMBERS) * Math.exp(-1), FireStorm.flame(peak + FireStorm.DECAY_S, peak), 1e-9);
+        assertEquals(FireStormLaw.EMBERS + (1 - FireStormLaw.EMBERS) * Math.exp(-1), FireStormLaw.flame(peak + FireStormLaw.DECAY_S, peak), 1e-9);
     }
 
     /**
      * 10.11.2026, 500 kt ground burst seen from 5.3 km: the storm smoke stood 840 m tall within seconds and hid the mushroom
      * before the wave arrived. Fires are young then: until the wave crosses a cell, its smoke is a few per mille of full
-     * (real wave speed: 10.8 s there; game speed 0.35: 40 s), and no column stands above the height its head could climb.
+     * (real wave speed: 10.8 s there; game speed 0.35: 40 s), and the haze over them has not climbed to its top.
      */
     @Test
     void noStormSmokeBeforeTheFiresGrow() {
@@ -204,21 +204,36 @@ class FireStormTest {
         for (double seconds : new double[]{10, 20, 40}) {
             double ticks = 20 * seconds;
             FireStorm.fill(g, ticks, null, map);
-            double top = d.blocks(PallField.hazeTopM(500));
             for (int k = 0; k < g.index().length; k++) {
                 int c = g.index()[k];
-                double age = (ticks - g.start()[k]) / 20;
                 double strongest = Math.pow(Math.max(g.before()[k], g.strength()[k]), FireStorm.COLUMN_POWER);
-                assertTrue(map[4 * c + 1] <= strongest * Math.pow(seconds / FireStorm.GROW_S, 2) + 1e-7, "smoke at " + seconds + " s");
-                // the column head is no higher than its updraft could carry smoke since ignition
-                double head = map[4 * c + 1] <= 0 ? 0 : top * map[4 * c + 2] / map[4 * c + 1];
-                assertTrue(head <= d.blocks(FireStorm.UPDRAFT_MS * Math.max(0, age)) + 1e-3 * top, "column head " + head + " at age " + age);
+                assertTrue(map[4 * c + 1] <= strongest * Math.pow(seconds / FireStormLaw.GROW_S, 2) + 1e-7, "smoke at " + seconds + " s");
             }
         }
         // the column reaches its top after top / updraft and stands there afterwards
         double topM = PallField.hazeTopM(500);
         assertEquals(1, FireStorm.risen(topM / FireStorm.UPDRAFT_MS, topM), 1e-9);
         assertEquals(0.5, FireStorm.risen(topM / FireStorm.UPDRAFT_MS / 2, topM), 1e-9);
+    }
+
+    /** The map's plain floats are {@link FireStormLaw}: before, in and behind the wave, while fires catch, grow, stand and die down. */
+    @Test
+    void mapInFloatsIsTheLaw() {
+        FireStorm.Grid g = grid(AIR);
+        float[] map = new float[g.side() * g.side() * FireStorm.CHANNELS], fuel = new float[g.index().length];
+        for (int k = 0; k < fuel.length; k++) fuel[k] = k % 10 / 9f;
+        for (double seconds : new double[]{.5, 2, 4, 8, 15, 40, 300, 1199, 5000, 14_000, 20_000, 40_000}) {
+            double ticks = 20 * seconds + .3;
+            FireStorm.fill(g, ticks, fuel, map);
+            for (int k = 0; k < fuel.length; k++) {
+                double age = (ticks - g.start()[k]) / 20, s = g.strengthAt(k, ticks);
+                double flame = s * FireStormLaw.flame(age, g.peak()[k]) * fuel[k], smoke = Math.pow(s, FireStorm.COLUMN_POWER) * FireStormLaw.smoke(age, g.peak()[k]) * fuel[k];
+                // a cell that has just caught fire has no digits to compare yet
+                double least = 1e-9;
+                assertEquals(flame, map[4 * g.index()[k]], 1e-4 * flame + least, "flame at " + seconds + " s");
+                assertEquals(smoke, map[4 * g.index()[k] + 1], 1e-4 * smoke + least, "smoke at " + seconds + " s");
+            }
+        }
     }
 
     @Test
@@ -232,15 +247,14 @@ class FireStormTest {
             int c = g.index()[k];
             cell[c] = true;
             double age = (ticks - g.start()[k]) / 20;
-            assertEquals(g.strength()[k] * FireStorm.flame(age, g.peak()[k]), map[4 * c], 1e-5);
-            assertEquals(g.column()[k] * FireStorm.smoke(age, g.peak()[k]), map[4 * c + 1], 1e-5);
-            assertTrue(map[4 * c + 2] <= map[4 * c + 1] + 1e-7, "rise - share presentation");
+            assertEquals(g.strength()[k] * FireStormLaw.flame(age, g.peak()[k]), map[4 * c], 1e-5);
+            assertEquals(g.column()[k] * FireStormLaw.smoke(age, g.peak()[k]), map[4 * c + 1], 1e-5);
         }
-        for (int c = 0; c < cell.length; c++) if (!cell[c]) assertEquals(0, map[4 * c] + map[4 * c + 1] + map[4 * c + 2], 0, "outside the zone is empty");
+        for (int c = 0; c < cell.length; c++) if (!cell[c]) assertEquals(0, map[4 * c] + map[4 * c + 1], 0, "outside the zone is empty");
         // before the flash - nothing; once the city has burnt out (detonation clock) - nothing
         FireStorm.fill(g, 0, null, map);
         for (float v : map) assertEquals(0, v, 0);
-        FireStorm.fill(g, 20 * FireStorm.OUT_S + 20 * 600, null, map);
+        FireStorm.fill(g, 20 * FireStormLaw.OUT_S + 20 * 600, null, map);
         for (float v : map) assertEquals(0, v, 0);
     }
 
@@ -248,7 +262,7 @@ class FireStormTest {
     private static BurstWater water(double under) {
         BurstWater w = new BurstWater();
         w.set(under, 0);
-        w.settle(NukeWater.Source.TILES);
+        w.settle();
         return w;
     }
 
@@ -272,7 +286,7 @@ class FireStormTest {
         for (int i = 0; i < sweep; i++) s.survey(unknown, w, GROUND.burst(), 0);
         assertEquals(1, s.fuelAt(GROUND.burst().x + far[0], GROUND.burst().z + far[1]), 0, "an unresolved guess decides nothing");
         w.set(0, 0);
-        w.settle(NukeWater.Source.TILES);
+        w.settle();
         for (int i = 0; i < sweep; i++) s.survey(unknown, w, GROUND.burst(), 0);
         assertTrue(s.refresh(20 * 180));
         double before = s.burning();
@@ -479,7 +493,7 @@ class FireStormTest {
         }
         assertEquals(0, west, 0, "the sea doesn't burn");
         // at 3 minutes fires have grown to (180 / GROW_S)² of full: 85 at the old threshold's scale
-        assertTrue(east > 100 * FireStorm.growth(180) && middle > 0, "the land and the unknown are burning: " + east + ", " + middle);
+        assertTrue(east > 100 * FireStormLaw.growth(180) && middle > 0, "the land and the unknown are burning: " + east + ", " + middle);
     }
 
     @Test
@@ -529,7 +543,7 @@ class FireStormTest {
                 // its own hearth on the detonation clock: full when due in real time, none once burned out (fast day, sleep)
                 assertEquals(g.start()[at] / 20.0, w.fireS(), 1e-3);
                 assertEquals(1, w.fire(w.startS()), 1e-9, "a whirl rises over a full fire");
-                assertEquals(0, w.fire(w.fireS() + FireStorm.OUT_S), 0, "no whirl over a burned-out city");
+                assertEquals(0, w.fire(w.fireS() + FireStormLaw.OUT_S), 0, "no whirl over a burned-out city");
                 for (int j = 0; j < i; j++) {
                     assertTrue(Math.hypot(w.x() - ws.get(j).x(), w.z() - ws.get(j).z()) >= FireStorm.WHIRL_GAP * Math.min(1, reach / 1000) - 1e-6, "separately");
                 }

@@ -164,6 +164,18 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
   out=$(stop 2>&1)
   [ "$out" = "dev client stopped" ] && [ -f "$tmp/saved" ] && ! running && echo "ok: dev client stop without systemd: quiet, the game first" || { echo "FAIL: dev client stop: $out"; exit 1; }
 ) || fail=1
+# `check` ends its client: the game first, so that it saves, then its display; without a game the display alone
+(
+  source "$ROOT/tools/sandbox.sh"
+  mkdir -p "$tmp/check"; printf '#!/bin/bash\ntrap "echo saved > %s; kill \\$s; exit" TERM; sleep 60 & s=$!; wait\n' "$tmp/check/saved" > "$tmp/check/java"; chmod +x "$tmp/check/java"
+  bash -c '"$1" & wait' _ "$tmp/check/java" & CHECK_PID=$!; sleep 0.5
+  ( check_stop ); sleep 0.2
+  [ -f "$tmp/check/saved" ] && ! kill -0 $CHECK_PID 2>/dev/null && echo "ok: check stops the game first, then its display" || { echo "FAIL: check_stop with a game"; exit 1; }
+  sleep 60 & CHECK_PID=$!
+  ( check_stop ); sleep 0.2
+  ! kill -0 $CHECK_PID 2>/dev/null && echo "ok: check stops a display without a game" || { echo "FAIL: check_stop without a game"; kill $CHECK_PID; exit 1; }
+) || fail=1
+
 # Idle limit: a client whose job ended without `stop` (no command for INCOMING_SANDBOX_IDLE s) stops itself, its JVM
 # first (the client JVM is a grandchild of the display wrapper), and says why; a command keeps it alive; 0 never stops
 (

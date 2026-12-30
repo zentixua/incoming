@@ -1243,11 +1243,16 @@ public final class S2C {
     /**
      * Flashback replay-server tick end ({@link ua.zentix.incoming.compat.FlashbackReplay}): recording position and whether
      * seeking. Packets before marker were read this tick; replay only, absent during gameplay.
+     *
+     * @param world whether the world was put up anew from a snapshot of the recording this tick, so that what ran before runs no more: {@link #SAME}, {@link #ANEW} (the packets before this one are
+     *              of the new world) or {@link #CUT} (they are left of the old one, those of the new come after)
      */
-    public record ReplayTick(int place, boolean seeking) implements CustomPacketPayload {
+    public record ReplayTick(int place, boolean seeking, int world) implements CustomPacketPayload {
+        public static final int SAME = 0, ANEW = 1, CUT = 2;
         public static final Type<ReplayTick> TYPE = new Type<>(Incoming.id("replay_tick"));
         public static final StreamCodec<ByteBuf, ReplayTick> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking, ReplayTick::new);
+                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking,
+                StreamCodecs.trailing(ByteBufCodecs.VAR_INT, SAME), ReplayTick::world, ReplayTick::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -1375,20 +1380,8 @@ public final class S2C {
 
     /** Of the chunks asked for ({@link C2S.ChunksAsked}) those of which nothing is on its way: they stand as the client heard last. Of the others it says nothing, they come themselves. */
     public record ChunksStand(long[] chunks) implements CustomPacketPayload {
-        private static final int MAX = C2S.ChunksAsked.MAX;
         public static final Type<ChunksStand> TYPE = new Type<>(Incoming.id("chunks_stand"));
-        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodec.of(
-                (buf, v) -> {
-                    ByteBufCodecs.VAR_INT.encode(buf, v.chunks.length);
-                    for (long c : v.chunks) buf.writeLong(c);
-                },
-                buf -> {
-                    int n = ByteBufCodecs.VAR_INT.decode(buf);
-                    if (n < 0 || n > MAX) throw new io.netty.handler.codec.DecoderException("chunks_stand: " + n + " chunks");
-                    long[] c = new long[n];
-                    for (int i = 0; i < n; i++) c[i] = buf.readLong();
-                    return new ChunksStand(c);
-                });
+        public static final StreamCodec<ByteBuf, ChunksStand> CODEC = StreamCodecs.chunks(C2S.ChunksAsked.MAX).map(ChunksStand::new, ChunksStand::chunks);
 
         @Override
         public Type<? extends CustomPacketPayload> type() { return TYPE; }

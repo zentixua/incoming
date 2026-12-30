@@ -27,7 +27,17 @@ class WavesTest {
     void roomReachesAsHighAsTheDust() throws Exception {
         String text;
         try (var in = MatterEngine.class.getResourceAsStream("/assets/matter/shaders/waves.glsl")) { text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
-        assertTrue(text.contains("const float HEAPED = " + MatterEngine.HEAPED + ";")); assertTrue(text.contains("const float TALL = " + MatterEngine.TALL + ";"));
+        assertTrue(text.contains("const float STANDS = " + MatterEngine.STANDS + ";"));
+    }
+
+    /** The bank is drawn as long as its front comes and goes by an eye; then the law lets go without a leap, and the picture has the cheap march again. For an eye the front never reaches it is drawn to the end. */
+    @Test
+    void theLawLetsGoOnceTheFrontHasGoneOverTheEye() {
+        double[] r = {0, 1000, 5000}, none = {0, 0, 0}, comes = {0, 4, 24}, blows = {1, 1, 1}; double[][] row = {blows};
+        Front law = new Front(r, comes, blows, blows, List.of(Dust.SAND), row, row, row, none, 1);
+        assertEquals(4, law.arrivalAt(1000), 1e-9); assertEquals(14, law.arrivalAt(3000), 1e-9); assertEquals(24, law.arrivalAt(9000), 1e-9);
+        assertEquals(1, Waves.holds(law, 1000, 0)); assertEquals(1, Waves.holds(law, 1000, 7), "still by the eye"); assertEquals(0, Waves.holds(law, 1000, 10)); assertEquals(1, Waves.holds(law, 6000, 23.9f));
+        float was = 1; for (double age = 7; age < 10; age += .05) { float now = Waves.holds(law, 1000, age); assertTrue(now <= was && was - now < .03, "no leap: " + age); was = now; }
     }
 
     /** On a map of another scale and over wet ground a front throws the air as fast; one that only lifts dust throws none. */
@@ -91,6 +101,16 @@ class WavesTest {
         assertEquals(MatterEngine.finest(1, 0, false), MatterEngine.finest(0, 0, false), "a veil without depth");
     }
 
+    /** The height at which the dust round the eye ends is that of its own place: it does not sink as the front runs off, does not go by a front that has not come, and lets go slowly. */
+    @Test
+    void theDustEndsByItsOwnPlacesCrest() {
+        Front law = new Front(new double[]{100, 1100, 4100, 5100}, new double[]{0, 2, 17, 22}, new double[]{0, 0, 0, 0}, new double[]{50, 40, 10, 0}, List.of(), new double[0][], new double[0][], new double[0][], new double[]{1, 1, 1, 0}, 60);
+        double comes = law.passes(1900), there = Waves.tops(law, comes, 1900); assertEquals(32, there, 1e-6);
+        assertEquals(0, Waves.tops(law, law.passes(950), 1900), "not near yet"); assertEquals(there, Waves.tops(law, comes + 7, 1900), 1e-9, "the front is far off by now, and lower");
+        double was = there; for (double t = comes + 7; t < comes + 60; t += .05) { double now = Waves.tops(law, t, 1900); assertTrue(now >= was && now < 1.02 * was + 1e-9, "lets go in one frame"); was = now; } assertTrue(was > 1e4, "never lets go");
+        assertTrue(Waves.tops(law, 20, 9000) > 0, "past its last place it has the last crest");
+    }
+
     /** The grains by the eye wake as the front comes near it and not before, nor for one that ends short of it; else they would cost their memory and passes for every far burst. */
     @Test
     void theGrainsWakeWhenTheFrontIsNear() {
@@ -99,6 +119,15 @@ class WavesTest {
         double comes = law.passes(1900); assertEquals(6, comes, 1e-6);
         assertEquals(0, Waves.crest(law, comes - 3, 1900, 350)); assertEquals(0, Waves.crest(law, comes + 3, 1900, 350)); assertEquals(0, Waves.crest(law, 17, 5000, 350), "it never comes there");
         assertEquals(25, Waves.crest(law, comes, 1900, 350), 1e-9); assertEquals(25, Waves.crest(law, comes - 1, 1900, 350), 1e-9, "from some way off on");
+        // where the wind blows long, a great burst or far off, they wake by its coming all the same: by its end the ring had passed them asleep
+        Front great = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, new double[]{4, 4, 4}, top, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertEquals(25, Waves.crest(great, 6, 1900, 350), 1e-9); assertEquals(25, Waves.crest(great, 9.9, 1900, 350), 1e-9, "till it has blown out");
+    }
+
+    /** A server that sets the game's time back holds the burst's clock for a step or more; a front of speed nothing has no drawn face. */
+    @Test
+    void aHeldClockDoesNotTakeTheFaceAway() {
+        assertEquals(1, Waves.pace(0)); assertEquals(1, Waves.pace(.01)); assertEquals(.9, Waves.pace(.9)); assertEquals(2, Waves.pace(2));
     }
 
     /** The whole lattice of grains is walked while the ring is in it and in no other step; a moment missed at either end would leave a strip of ground without grains. */
@@ -140,5 +169,54 @@ class WavesTest {
         double[] nothing = {0, 0, 0}, warm = {1, 1, 0};
         Front law = new Front(new double[]{100, 1000, 4000}, new double[]{0, 2, 17}, new double[]{.5, .5, .5}, nothing, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
         assertTrue(Waves.away(law, 1900, 4.3) < Waves.away(law, 2250, .1)); assertTrue(Waves.away(law, 1900, 12) > Waves.away(law, 2250, 7), "gone by long ago");
+    }
+
+    /** Out over the sea a front keeps the dust of its shore for a way, then is spray; a lake it crosses as earth; from the sea it comes ashore as spray and is of earth within some tens of metres. */
+    @Test
+    void theWallGoesOverIntoSprayFarFromAShoreAndBackOnLand() {
+        double[] r = {1, 6000}, none = {0, 0}, one = {1, 1}; Front dust = new Front(r, none, one, one, List.of(Dust.EARTH), new double[][]{one}, new double[][]{none}, new double[][]{none}, none, 1);
+        // to the east land to 300 m and the sea after it; to the west a lake 500 m wide in the land
+        MatterBlocks out = new MatterBlocks() {
+            @Override public float height(float x, float z) { return 64; }
+            @Override public Dust kind(float x, float z) { return x > 300 || x < -300 && x > -800 ? Dust.WATER : Dust.EARTH; }
+            @Override public boolean full(int x, int y, int z) { return y < 64; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer to) { return true; }
+        };
+        Waves.Wave w = new Waves.Wave(dust.over(new Front.Water(Dust.WATER, Dust.WATER, one, 600, false)), 0, 0, 0, 0, 0, 1, 0, 128); w.over = true; w.cross(out, 3000);
+        assertEquals(0, w.open(250, 0), 0); assertEquals(0, w.open(850, 0), .02); assertTrue(w.open(1200, 0) > .3 && w.open(1200, 0) < .7); assertEquals(1, w.open(1700, 0), .01);
+        for (int x = 0; x < 2500; x += 20) assertEquals(0, w.open(-x, 0), .01, x + " m over the lake's side");
+        MatterBlocks in = new MatterBlocks() {
+            @Override public float height(float x, float z) { return 64; }
+            @Override public Dust kind(float x, float z) { return x > 500 ? Dust.EARTH : Dust.WATER; }
+            @Override public boolean full(int x, int y, int z) { return y < 64; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer to) { return true; }
+        };
+        Waves.Wave s = new Waves.Wave(dust.over(new Front.Water(Dust.WATER, Dust.WATER, one, 600, true)), 0, 0, 0, 0, 0, 1, 0, 128); s.over = true; s.cross(in, 3000);
+        assertEquals(1, s.open(20, 0), 0); assertEquals(1, s.open(460, 0), .01); assertEquals(0, s.open(600, 0), .01);
+        assertTrue(dust.over(new Front.Water(Dust.WATER, Dust.WATER, one, 600, true)).scaled(.1, at -> at).water().keeps() < 61);
+    }
+
+    /** Ground nobody knows is neither land nor sea: a wave from the open sea stays white over it, its cells with the wall, and turns to earth on the land the player has round them. */
+    @Test
+    void overUnknownGroundTheWallGoesOnAsItWas() {
+        double[] r = {1, 6000}, none = {0, 0}, one = {1, 1}, spray = {.5, .5}; Front law = new Front(r, none, one, one, List.of(Dust.EARTH), new double[][]{one}, new double[][]{none}, new double[][]{none}, none, 1);
+        // blocks within 190 m of a player 900 m out, who stands on a coast 700 m from the burst; beyond them all is taken for earth
+        MatterBlocks b = new MatterBlocks() {
+            @Override public float height(float x, float z) { return 64; }
+            @Override public boolean known(float x, float z) { return Math.max(Math.abs(x - 900), Math.abs(z)) < 230; }
+            @Override public Dust kind(float x, float z) { return known(x, z) && x < 700 ? Dust.WATER : Dust.EARTH; }
+            @Override public boolean full(int x, int y, int z) { return y < 64; }
+            @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
+            @Override public boolean fill(int level, int bx, int by, int bz, java.nio.ByteBuffer to) { return true; }
+        };
+        for (boolean sea : new boolean[]{true, false}) {
+            Front over = law.over(new Front.Water(Dust.WATER, Dust.WATER, spray, 600, sea)); Waves.Wave w = new Waves.Wave(over, 0, 0, 0, 0, 0, 1, 0, 128); w.over = true; w.cross(b, 3000);
+            for (int x = 0; x < 650; x += 50) assertEquals(sea ? 1 : 0, w.open(x, 0), .01, x + " m");
+            for (int x = 800; x < 2500; x += 50) assertEquals(0, w.open(x, 0), .01, x + " m");
+            Waves.Patch p = Waves.patch(b, over, 0, Double.NaN, 0, null, 400, 0, 20, 400, w.open(400, 0));
+            assertEquals(sea ? Dust.WATER : Dust.EARTH, p.kind()); assertEquals(sea ? .5 : 1, p.fine(), .02);
+        }
     }
 }

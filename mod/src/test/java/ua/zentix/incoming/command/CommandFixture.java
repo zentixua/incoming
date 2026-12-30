@@ -2,20 +2,16 @@ package ua.zentix.incoming.command;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.mojang.brigadier.CommandDispatcher;
-import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.server.Bootstrap;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.GameRegistries;
 
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import static org.mockito.Mockito.mock;
 
@@ -25,9 +21,7 @@ public final class CommandFixture {
 
     /** Once per test class: vanilla registries. */
     public static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     /**

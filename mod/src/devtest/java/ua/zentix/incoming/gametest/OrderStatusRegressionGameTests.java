@@ -40,7 +40,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.OrderStatus;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.SalvoData;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.Waypoints;
@@ -85,7 +85,7 @@ public final class OrderStatusRegressionGameTests {
         NeoForge.EVENT_BUS.addListener(observe);
         StrikeGameTests.afterTest(h, () -> {
             NeoForge.EVENT_BUS.unregister(observe);
-            ServerActions.clearTag(h.getLevel().getServer(), tag, "review");
+            StandDown.clearTag(h.getLevel().getServer(), tag, "review");
         });
 
         h.assertValueEqual(run(source, "incoming salvo drone 1 0" + at(h) + " tag " + tag), 1, "admitted");
@@ -118,7 +118,7 @@ public final class OrderStatusRegressionGameTests {
         NeoForge.EVENT_BUS.addListener(observer);
         StrikeGameTests.afterTest(h, () -> {
             NeoForge.EVENT_BUS.unregister(observer);
-            ServerActions.clearTag(level.getServer(), tag, "review");
+            StandDown.clearTag(level.getServer(), tag, "review");
         });
         List<Missile> flights = List.of(returning, other);
         for (int i = 0; i < flights.size(); i++) {
@@ -152,8 +152,8 @@ public final class OrderStatusRegressionGameTests {
         StrikeGameTests.afterTest(h, () -> {
             NeoForge.EVENT_BUS.unregister(enqueue);
             NeoForge.EVENT_BUS.unregister(observe);
-            ServerActions.clearTag(h.getLevel().getServer(), outer, "review");
-            ServerActions.clearTag(h.getLevel().getServer(), inner, "review");
+            StandDown.clearTag(h.getLevel().getServer(), outer, "review");
+            StandDown.clearTag(h.getLevel().getServer(), inner, "review");
         });
 
         h.assertValueEqual(run(source, "incoming salvo drone 2 0" + at(h) + " tag " + outer), 2, "outer result");
@@ -199,7 +199,7 @@ public final class OrderStatusRegressionGameTests {
         String tag = "reviewBooster";
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         StrikeGameTests.afterTest(h, () -> {
-            ServerActions.clearTag(level.getServer(), tag, "review");
+            StandDown.clearTag(level.getServer(), tag, "review");
             StrikeWorld.projectiles(level).stream().filter(p -> operator.getUUID().equals(p.ownerId())).forEach(StrikeProjectile::discard);
             IncomingConfig.SERVER.nukeEnabled.set(enabled);
         });
@@ -221,7 +221,7 @@ public final class OrderStatusRegressionGameTests {
         BlockPos far = h.absolutePos(CENTER).offset(5000, 0, 5000);
         boolean enabled = IncomingConfig.SERVER.nukeEnabled.get();
         StrikeGameTests.afterTest(h, () -> {
-            ServerActions.clearTag(level.getServer(), tag, "review");
+            StandDown.clearTag(level.getServer(), tag, "review");
             IncomingConfig.SERVER.nukeEnabled.set(enabled);
         });
         IncomingConfig.SERVER.nukeEnabled.set(true);
@@ -310,7 +310,7 @@ public final class OrderStatusRegressionGameTests {
         NeoForge.EVENT_BUS.addListener(listener);
         StrikeGameTests.afterTest(h, () -> {
             NeoForge.EVENT_BUS.unregister(listener);
-            ServerActions.clearTag(h.getLevel().getServer(), tag, "review");
+            StandDown.clearTag(h.getLevel().getServer(), tag, "review");
         });
 
         h.assertValueEqual(run(source, "incoming salvo drone 2 0 at " + target.getX() + " " + target.getY() + " " + target.getZ() + " tag " + tag), 2, "rounds admitted");

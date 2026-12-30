@@ -32,10 +32,10 @@ class FxBloomTest {
      * — 4^g frame pixels) at (x, y) frame pixels; between centres — by shares of the neighbours, as a shift by a
      * fraction of a pixel.
      */
-    private static FxBloom.Image point(int w, int h, int g, double x, double y) {
+    private static BloomPicture.Image point(int w, int h, int g, double x, double y) {
         int gw = FxBloom.size(w, g), gh = FxBloom.size(h, g);
         double k = 1 << g, e0 = 1 / (k * k);
-        FxBloom.Image e = FxBloom.Image.of(gw, gh);
+        BloomPicture.Image e = BloomPicture.Image.of(gw, gh);
         double px = x / k, py = y / k;
         int i = (int) Math.floor(px - 0.5), j = (int) Math.floor(py - 0.5);
         double fx = px - 0.5 - i, fy = py - 0.5 - j;
@@ -74,7 +74,7 @@ class FxBloomTest {
         double law = 1 / (levels * 2 * Math.PI * Math.log(2));
         for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q);
-            FxBloom.Image b = FxBloom.halo(point(w, h, g, cx, cy), w, h, g);
+            BloomPicture.Image b = BloomPicture.halo(point(w, h, g, cx, cy), w, h, g);
             assertEquals(1, b.sum(), 0.03, q + ": halo energy — source energy");
             double previous = Double.MAX_VALUE;
             for (int r = 1; r <= 700; r += 1) {
@@ -111,15 +111,15 @@ class FxBloomTest {
             int g = FxBloom.glowLevel(h, q);
             // fireball with a radius of 30 pixels at the white point
             double energy = Math.PI * 30 * 30 * FxBloom.WHITE;
-            FxBloom.Image e = point(w, h, g, cx, cy);
+            BloomPicture.Image e = point(w, h, g, cx, cy);
             for (int i = 0; i < e.v().length; i++) e.v()[i] *= (float) energy;
-            FxBloom.Image light = FxBloom.light(FxBloom.halo(e, w, h, g), w, h, g);
+            BloomPicture.Image light = BloomPicture.light(BloomPicture.halo(e, w, h, g), w, h, g);
             assertEquals(FxBloom.SHARE * energy, light.sum(), 0.03 * FxBloom.SHARE * energy, q + ": halo light — share of energy");
             int r = 64;
             double axis = (light.at(cx + r, cy) + light.at(cx - r, cy) + light.at(cx, cy + r) + light.at(cx, cy - r)) / 4;
             assertEquals(1, axis * r * r / (FxBloom.SHARE * energy * law), 0.25, q + ": at 64 pixels — share of the law");
             double shown = Math.pow(curve.call(Map.of("x", axis)), 1 / 2.2);
-            assertEquals(Math.pow(FxBloom.curve(axis), 1 / 2.2), shown, 1e-9, q + ": on screen — the shader curve");
+            assertEquals(Math.pow(BloomPicture.curve(axis), 1 / 2.2), shown, 1e-9, q + ": on screen — the shader curve");
             assertTrue(shown > 0.05 && shown < 0.9, q + ": halo at 64 pixels from a 30-pixel ball is visible and not white: " + shown);
         }
         String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " ");
@@ -146,8 +146,8 @@ class FxBloomTest {
         double smoke = 0.8, fire = FxBloom.WHITE;
         for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q), k = 1 << g, gw = FxBloom.size(w, g), gh = FxBloom.size(h, g);
-            FxBloom.Image[] emission = {FxBloom.Image.of(gw, gh), FxBloom.Image.of(gw, gh)};
-            FxBloom.Image[] covered = {FxBloom.Image.of(gw, gh), FxBloom.Image.of(gw, gh)};
+            BloomPicture.Image[] emission = {BloomPicture.Image.of(gw, gh), BloomPicture.Image.of(gw, gh)};
+            BloomPicture.Image[] covered = {BloomPicture.Image.of(gw, gh), BloomPicture.Image.of(gw, gh)};
             for (int j = 0; j < gh; j++) {
                 for (int i = 0; i < gw; i++) {
                     double x = (i + 0.5) * k, y = (j + 0.5) * k;
@@ -168,8 +168,8 @@ class FxBloomTest {
                     }
                 }
             }
-            FxBloom.Image clear = FxBloom.light(FxBloom.halo(emission[0], w, h, g), w, h, g);
-            FxBloom.Image smoky = FxBloom.light(FxBloom.halo(emission[1], w, h, g), w, h, g);
+            BloomPicture.Image clear = BloomPicture.light(BloomPicture.halo(emission[0], w, h, g), w, h, g);
+            BloomPicture.Image smoky = BloomPicture.light(BloomPicture.halo(emission[1], w, h, g), w, h, g);
             for (int x = cx + 150; x <= cx + 180; x += 6) {
                 for (int y : new int[]{cy - 60, cy, cy + 60, cy - 220, cy + 220}) {
                     double open = shown(clear, covered[0], through, k, x, y), behind = shown(smoky, covered[1], through, k, x, y);
@@ -184,7 +184,7 @@ class FxBloomTest {
             assertEquals(0, shown(smoky, covered[1], through, k, cx + 80, cy), 1e-9, q + ": no halo on the smoke in front of the ball");
             assertEquals(0, shown(clear, covered[0], through, k, cx - 60, cy), 1e-9, q + ": no halo on the ball");
         }
-        String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " "), fsh = read("core/fx.fsh").replaceAll("\\s+", " ");
+        String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " "), fsh = read("include/fx_pixel.glsl").replaceAll("\\s+", " ");
         assertTrue(out.contains("float covered = texture(Sampler1, at * BloomCover).r;"), "output: share covered — by a sample of the pass level");
         assertTrue(out.contains("* BloomStep.z * bloomThrough(covered);"), "output: halo — by the share not covered by the layer in front of it");
         assertTrue(fsh.contains("float covers = bloomCovers(fragColor.a, max(fragColor.r, max(fragColor.g, fragColor.b)), emits);"), "pass: covers each square");
@@ -192,7 +192,7 @@ class FxBloomTest {
     }
 
     /** Halo on the frame at pixel (x, y): light before the curve × the share that passes ({@code fx_bloom.fsh}). */
-    private static double shown(FxBloom.Image light, FxBloom.Image covered, GlslFunction through, int k, int x, int y) {
+    private static double shown(BloomPicture.Image light, BloomPicture.Image covered, GlslFunction through, int k, int x, int y) {
         double c = covered.sample((x + 0.5) / k, (y + 0.5) / k);
         return light.at(x, y) * through.call(Map.of("covered", c));
     }
@@ -209,11 +209,11 @@ class FxBloomTest {
         int w = 2560, h = 1600;
         for (FxBloom.Mode q : new FxBloom.Mode[]{FxBloom.Mode.FULL, FxBloom.Mode.FAST}) {
             int g = FxBloom.glowLevel(h, q);
-            FxBloom.Image ref = FxBloom.halo(point(w, h, g, 1000, 700), w, h, g);
+            BloomPicture.Image ref = BloomPicture.halo(point(w, h, g, 1000, 700), w, h, g);
             double near = ref.at(1040, 700), far = ref.at(1300, 700);
             for (double dx = 0.5; dx < 64; dx += 3.7) {
                 double x = 1000 + dx, y = 700 + 0.37 * dx;
-                FxBloom.Image b = FxBloom.halo(point(w, h, g, x, y), w, h, g);
+                BloomPicture.Image b = BloomPicture.halo(point(w, h, g, x, y), w, h, g);
                 assertEquals(ref.sum(), b.sum(), 0.002 * ref.sum(), q + ": energy, shift " + dx);
                 assertEquals(near, b.at((int) Math.round(x + 40), (int) Math.round(y)), 0.06 * near, q + ": halo at 40 pixels, shift " + dx);
                 assertEquals(far, b.at((int) Math.round(x + 300), (int) Math.round(y)), 0.06 * far, q + ": halo at 300 pixels, shift " + dx);
@@ -230,7 +230,7 @@ class FxBloomTest {
      */
     @Test
     void spotKeepsItsEnergyWhereverItFalls() throws IOException {
-        GlslFunction glow = GlslFunction.parse(read("core/fx.fsh"), "glowAlpha");
+        GlslFunction glow = GlslFunction.parse(read("include/fx_pixel.glsl"), "glowAlpha");
         for (double r = 0; r < 1.1; r += 0.01) assertEquals(FxBloom.glowAlpha(r), glow.call(Map.of("r", r)), 1e-9, "glowAlpha in Java — as in the shader, r " + r);
         double expected = FxBloom.SPOT_COVER * Math.pow(2 * FxBloom.SPOT_HALF, 2);
         double tinyMin = Double.MAX_VALUE, tinyMax = 0;
@@ -297,8 +297,8 @@ class FxBloomTest {
     }
 
     /**
-     * The passes — the same samples and weights as the CPU pyramid ({@link FxBloom#down}, {@link FxBloom#tent}, {@link
-     * FxBloom#bspline}).
+     * The passes — the same samples and weights as the CPU pyramid ({@link BloomPicture#down}, {@link BloomPicture#tent}, {@link
+     * BloomPicture#bspline}).
      */
     @Test
     void shadersSampleLikeTheReference() throws IOException {
@@ -319,7 +319,7 @@ class FxBloomTest {
             assertTrue(gather.contains("bspline(Sampler" + i + ", at * " + (1.0 / (1 << i)) + ")"), "gather: level " + i + " — point (x + ½)/2^" + i);
         }
         assertTrue(gather.contains("fragColor = vec4(sum / BloomCount, 1.0);"), "gather: equal weights of levels");
-        double[] wsum = FxBloom.basis(0.37);
+        double[] wsum = BloomPicture.basis(0.37);
         assertEquals(1, wsum[0] + wsum[1] + wsum[2] + wsum[3], 1e-12, "B-spline conserves energy");
         String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " ");
         assertTrue(out.contains("vec2 uv = at * 0.5 * BloomStep.xy;"), "per frame: pixel — the point ((x + ½)/2, (y + ½)/2) of the half frame");
@@ -335,7 +335,7 @@ class FxBloomTest {
      */
     @Test
     void glowIsCutLikeTheColour() throws IOException {
-        String fsh = read("core/fx.fsh").replaceAll("\\s+", " "), vsh = read("core/fx.vsh").replaceAll("\\s+", " ");
+        String fsh = read("include/fx_pixel.glsl").replaceAll("\\s+", " "), vsh = read("include/fx_corner.glsl").replaceAll("\\s+", " ");
         assertTrue(fsh.contains("fragColor = color * seen * ColorModulator;"), "colour — with the visible share");
         assertTrue(fsh.contains("fragColor = vec4(glow * seen * through * ColorModulator.rgb, fragColor.a);"),
                 "emission — with the same share (and a see-through surface's transmittance) and the colour's alpha");
@@ -367,7 +367,7 @@ class FxBloomTest {
         assertEquals(FxBloom.STEPS, constant(glsl, "BLOOM_STEPS"), 1e-9);
         GlslFunction gain = GlslFunction.parse(glsl, "bloomGain"), curve = GlslFunction.parse(glsl, "bloomCurve");
         for (int c = 0; c <= FxBloom.STEPS; c++) assertEquals(FxBloom.gain(c), gain.call(Map.of("code", (double) c)), 1e-5 * FxBloom.gain(c), "code " + c);
-        for (double x = 0; x < 20; x += 0.1) assertEquals(FxBloom.curve(x), curve.call(Map.of("x", x)), 1e-12, "x " + x);
+        for (double x = 0; x < 20; x += 0.1) assertEquals(BloomPicture.curve(x), curve.call(Map.of("x", x)), 1e-12, "x " + x);
         assertEquals(FxBloom.MAG_ZERO, constant(glsl, "BLOOM_MAG_ZERO"), 0);
         assertEquals(FxBloom.MAG_STEP, constant(glsl, "BLOOM_MAG_STEP"), 0);
         assertTrue(FxBloom.EMITTER + FxBloom.STEPS < FxBloom.SPOT && FxBloom.SPOT + FxBloom.STEPS <= 255 && FxBloom.SKIP < FxBloom.EMITTER, "codes do not overlap");
@@ -382,9 +382,9 @@ class FxBloomTest {
         String pack = Files.readString(Path.of("../tools/bake_fx/pack.py"));
         assertTrue(pack.contains("x * (" + FxBloom.FA + " * x + " + FxBloom.FB + ") / (x * (" + FxBloom.FC + " * x + " + FxBloom.FD + ") + " + FxBloom.FE + ")"),
                 "bake curve — the same numbers");
-        for (double y = 0; y < 1; y += 0.001) assertEquals(y, FxBloom.film(FxBloom.filmInverse(y)), 1e-9, "y " + y);
+        for (double y = 0; y < 1; y += 0.001) assertEquals(y, BloomPicture.film(FxBloom.filmInverse(y)), 1e-9, "y " + y);
         assertEquals(7.242, FxBloom.WHITE, 0.001);
-        assertEquals(1, FxBloom.film(FxBloom.WHITE), 1e-9);
+        assertEquals(1, BloomPicture.film(FxBloom.WHITE), 1e-9);
     }
 
     /**

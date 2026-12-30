@@ -37,7 +37,7 @@ import static ua.zentix.sandbox.Sandbox.xyz;
  * effect timing from the front's arrival at the houses. The wave is the same as in client scenarios (1.0 speed of
  * sound, {@code TestScale}): at 15 kt the front reaches houses 2 km away in ~4 s of game time. Differences from the
  * scenario: oaks with even crowns of blocks, not of the random shape of {@code place feature}; flat grass, not a
- * generator plain. The site of each run is new, but the spread of block thresholds ({@code BlockResponse.jitterAt}, the
+ * generator plain. The site of each run is new, but what is rolled by a block's place (the
  * site's hash) there is the same ({@link #nearSite}), the detonation number is the same ({@link #NEAR_ID}: the
  * scenario's detonation seed), and so is the game time at the moment of detonation ({@link Sandbox#STANDARD_TIME}: the
  * world's wind): the same blocks break in the same wind; other randomness of ruins and trails is per site.

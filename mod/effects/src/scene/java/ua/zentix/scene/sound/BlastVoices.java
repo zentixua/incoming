@@ -114,7 +114,6 @@ public final class BlastVoices {
         public boolean[] took;
         /** Fades from this tick (yielded); NaN — playing. */
         public double fadeFrom = Double.NaN;
-        public Rumble.Member member;
 
         public Voice(Mix.Blast blast, List<? extends Sound> sounds, double born, double azimuth, float pitch, float gain, float highs) {
             this.blast = blast;
@@ -282,7 +281,7 @@ public final class BlastVoices {
         if (v.fading()) return;
         v.fadeFrom = now;
         v.sounds.forEach(Sound::fade);
-        v.member = rumble.add(v.blast, v.azimuth, v.pitch, v.gain, v.highs, v.took, now, FADE);
+        rumble.add(v.blast, v.azimuth, v.pitch, v.gain, v.highs, v.took, now, FADE);
         yielded++;
     }
 

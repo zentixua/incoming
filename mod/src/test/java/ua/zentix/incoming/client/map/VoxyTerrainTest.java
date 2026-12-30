@@ -1,11 +1,8 @@
 package ua.zentix.incoming.client.map;
 
 import me.cortex.voxy.common.world.WorldEngine;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,11 +11,11 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,9 +26,7 @@ class VoxyTerrainTest {
 
     @BeforeAll
     static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @BeforeEach
@@ -60,16 +55,16 @@ class VoxyTerrainTest {
         put(0, -40, 120, -3, grass);
         VoxyTerrain t = new VoxyTerrain(null, -64, 320);
         assertTrue(t.active(), "world Voxy is");
-        assertNull(t.peek(5, 7), "nothing in memory before reading");
+        assertEquals(0, t.peek(5, 7), "nothing in memory before reading");
         TerrainSource.Reader r = t.open(null, 0);
         assertNotNull(r);
-        TerrainSource.Column c = r.column(5, 7);
-        assertNotNull(c);
-        assertEquals(65, c.height());
-        assertEquals(MapColor.GRASS, c.color());
-        assertEquals(121, r.column(-40, -3).height(), "negative coordinates - your section column");
-        assertNull(r.column(6, 7), "Voxy didn't see this");
-        assertEquals(65, t.peek(5, 7).height(), "read - immediately from memory");
+        int c = r.column(5, 7);
+        assertTrue(Column.present(c));
+        assertEquals(65, Column.height(c));
+        assertEquals(MapColor.GRASS.id, Column.color(c));
+        assertEquals(121, Column.height(r.column(-40, -3)), "negative coordinates - your section column");
+        assertEquals(0, r.column(6, 7), "Voxy didn't see this");
+        assertEquals(65, Column.height(t.peek(5, 7)), "read - immediately from memory");
         assertEquals(0, engine.refs, "acquireRef and releaseRef in pairs");
         assertEquals(engine.acquired, engine.released, "each section released");
     }
@@ -87,7 +82,7 @@ class VoxyTerrainTest {
         List<int[]> got = new java.util.ArrayList<>();
         t.known(null, (x0, z0, x1, z1) -> got.add(new int[]{x0, z0, x1, z1}));
         assertTrue(got.isEmpty(), "nothing read, nothing known");
-        assertNotNull(t.open(null, 0).column(-40, -3));
+        assertTrue(Column.present(t.open(null, 0).column(-40, -3)));
         t.known(null, (x0, z0, x1, z1) -> got.add(new int[]{x0, z0, x1, z1}));
         assertEquals(1, got.size());
         int[] a = got.get(0);
@@ -106,10 +101,10 @@ class VoxyTerrainTest {
         VoxyTerrain t = new VoxyTerrain(null, -64, 320);
         assertTrue(t.active());
         // tile level 4 takes a voxel in 16 blocks, not a block one
-        assertEquals(VoxyColumns.height(4, 64), t.open(null, 4).column(100, 100).height());
-        assertEquals(VoxyColumns.height(4, 64), t.peek(100, 100).height(), "only rough is known");
+        assertEquals(VoxyColumns.height(4, 64), Column.height(t.open(null, 4).column(100, 100)));
+        assertEquals(VoxyColumns.height(4, 64), Column.height(t.peek(100, 100)), "only rough is known");
         t.open(null, 0).column(100, 100);
-        assertEquals(71, t.peek(100, 100).height(), "detailed - first");
+        assertEquals(71, Column.height(t.peek(100, 100)), "detailed - first");
     }
 
     @Test
@@ -130,7 +125,7 @@ class VoxyTerrainTest {
         assertTrue(t.active());
         TerrainSource.Reader r = t.open(null, 0);
         engine.live = false;
-        assertNull(r.column(0, 0), "world Voxy is closed under reading - we don’t know");
+        assertEquals(0, r.column(0, 0), "world Voxy is closed under reading - we don’t know");
         assertFalse(t.describe().contains("off"), "the source is not turned off: will find the world again");
     }
 
@@ -141,7 +136,7 @@ class VoxyTerrainTest {
         VoxyTerrain t = new VoxyTerrain(null, -64, 320);
         assertTrue(t.active());
         engine.broken = true;
-        assertNull(t.open(null, 0).column(0, 0));
+        assertEquals(0, t.open(null, 0).column(0, 0));
         assertTrue(t.describe().startsWith("Voxy (world open)"), "the living world is not forgotten: " + t.describe());
         assertFalse(t.describe().contains("failures 0;"), "failure counted: " + t.describe());
     }
