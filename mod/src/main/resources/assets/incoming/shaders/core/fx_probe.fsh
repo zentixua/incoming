@@ -2,7 +2,7 @@
 
 // Source share visible in frame (client/fx/layer/SourceProbes): world distance behind pixel (SceneDepth,
 // including Distant Horizons LOD) at screen source center and around its upper half-circle, versus
-// front-half distance. Outside frame: 1, caller rays decide visibility there. World depth misses volumes: a
+// front-half distance. Outside frame: 1, caller rays decide visibility there. World depth misses volumes:
 // another fireball in front of the source is taken here inside and outside the frame (nuke.glsl, as for layer quads), the
 // matter engine's clouds inside it (matter_front.glsl).
 #moj_import <incoming:pall.glsl>
@@ -27,7 +27,6 @@ uniform float Pixel;
 // fireballs of the frame (nuke.glsl)
 uniform mat4 NukeAt;
 uniform mat4 NukeLook;
-uniform mat4 NukeShell;
 
 in vec3 center;
 in float radius;
@@ -72,8 +71,8 @@ void main() {
             seen *= mix(1.0, matterFront(MatterFront, uv, max(length(center) - radius, 0.0)).a, MatterFrontOn);
         }
     }
-    // other balls and shells up to the source; its own ball hides nothing of it
+    // other balls up to the source; its own ball hides nothing of it
     float len = length(center);
-    if (len > radius) seen *= nukeThrough(NukeAt, NukeLook, NukeShell, center / len, len, true);
+    if (len > radius) seen *= nukeThrough(NukeAt, NukeLook, center / len, len, true);
     fragColor = vec4(seen, 0.0, 0.0, 1.0);
 }

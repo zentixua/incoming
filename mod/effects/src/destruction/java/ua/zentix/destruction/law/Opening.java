@@ -27,7 +27,7 @@ public final class Opening {
     private static final int COVER = 24;
     /**
      * Longest hole of a charge that touches, blocks (est.). A block of a wall is some 0.2 m of it, so the material alone ends the hole of
-     * every warhead sooner; only sheets piled solid (boards, plates of metal) would let it go on.
+     * every charge sooner; only sheets piled solid (boards, plates of metal) would let it go on.
      */
     private static final int LONGEST = 16;
     /** Half of the charge drives the wall at the speed of its products, m/s: what the broken-out mass shares (Gurney energy of TNT 2.4 km/s). */
