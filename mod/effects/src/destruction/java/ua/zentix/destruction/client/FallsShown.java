@@ -366,6 +366,8 @@ public final class FallsShown {
 
     private record Placed(PieceMesh mesh, Matrix3f turn, float x, float y, float z) {}
 
+    private record Laid(PieceMesh.Layer layer, Placed at) {}
+
     /** {@code sun}: null for the player's own view, whose turn is the game's; the kinds of drawing used. */
     private java.util.Set<RenderType> draw(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, Vec3 eye, Frustum view) {
         var mc = Minecraft.getInstance();
@@ -407,11 +409,21 @@ public final class FallsShown {
                 placed.add(new Placed(l.mesh, new Matrix3f().set(q.set(l.lies.turn()).slerp(l.end, k)), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)));
             }
         }
-        for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) used.add(l.type());
         // one kind of drawing after another: every change from one to the next is a draw call of its own
-        for (RenderType type : used) for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) if (l.type() == type) {
-            int shown = put(buffers, sun, l, p);
-            if (sun == null) faces += shown;
+        java.util.Map<RenderType, List<Laid>> kinds = new java.util.IdentityHashMap<>();
+        for (Placed p : placed) for (PieceMesh.Layer l : p.mesh.layers) {
+            used.add(l.type());
+            kinds.computeIfAbsent(l.type(), k -> new ArrayList<>()).add(new Laid(l, p));
+        }
+        for (RenderType type : used) {
+            List<Laid> its = kinds.get(type);
+            // ice lets the light through
+            if (its == null || sun != null && type == RenderType.translucentMovingBlock()) continue;
+            VertexConsumer out = buffers.getBuffer(type);
+            for (Laid l : its) {
+                int shown = put(out, sun, l.layer, l.at);
+                if (sun == null) faces += shown;
+            }
         }
         return used;
     }
@@ -430,8 +442,10 @@ public final class FallsShown {
     }
 
     private static int put(MultiBufferSource buffers, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
-        // ice lets the light through
-        if (sun != null && l.type() == RenderType.translucentMovingBlock()) return 0;
+        return sun != null && l.type() == RenderType.translucentMovingBlock() ? 0 : put(buffers.getBuffer(l.type()), sun, l, at);
+    }
+
+    private static int put(VertexConsumer out, @Nullable PoseStack.Pose sun, PieceMesh.Layer l, Placed at) {
         PieceMesh m = at.mesh;
         Matrix3f t = at.turn;
         float x = at.x, y = at.y, z = at.z;
@@ -443,8 +457,8 @@ public final class FallsShown {
             sy = to.m12();
             sz = to.m22();
         }
-        VertexConsumer out = buffers.getBuffer(l.type());
         int shown = 0;
+        boolean solid = l.type() == RenderType.solid();
         float[] c = l.corners(), n = l.normals();
         for (int f = 0; f < l.block().length; f++) {
             float ax = n[f * 3], ay = n[f * 3 + 1], az = n[f * 3 + 2];
@@ -453,7 +467,7 @@ public final class FallsShown {
             // faces turned away are half of all: they are not sent
             float mx = c[o] + c[o + 16], my = c[o + 1] + c[o + 17], mz = c[o + 2] + c[o + 18];
             float wx = (t.m00 * mx + t.m10 * my + t.m20 * mz) / 2 + x, wy = (t.m01 * mx + t.m11 * my + t.m21 * mz) / 2 + y, wz = (t.m02 * mx + t.m12 * my + t.m22 * mz) / 2 + z;
-            if (l.type() == RenderType.solid() && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
+            if (solid && (sun == null ? nx * wx + ny * wy + nz * wz > 0 : nx * sx + ny * sy + nz * sz < 0)) continue;
             // the game's shades of a block's sides, for any turn
             float shade = l.shade()[f] ? nx * nx * .6f + nz * nz * .8f + ny * ny * (ny > 0 ? 1 : .5f) : 1;
             int light = l.glows()[f] ? LightTexture.FULL_BRIGHT : m.light[l.block()[f]];
