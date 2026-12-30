@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ua.zentix.incoming.client.FlashSections;
 import ua.zentix.incoming.client.sodium.FlashUploads;
+import ua.zentix.incoming.client.sodium.SectionsAhead;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -61,6 +62,9 @@ public abstract class FlashSectionsMixin {
     /** Until then in this frame the builders are given more than Sodium's own share; 0: not now. */
     @Unique
     private long incoming$until;
+    /** Of what was built ahead goes to the card a frame, bytes: it is there all at once, and a card's own transfer has a price too (est.). */
+    @Unique
+    private static final long incoming$AT_ONCE = 6L << 20;
     @Shadow
     @Final
     private RenderRegionManager regions;
@@ -82,13 +86,13 @@ public abstract class FlashSectionsMixin {
     @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
             at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;hasBudgetRemaining()Z"))
     private boolean incoming$more(ChunkJobCollector collector, Operation<Boolean> has) {
-        return has.call(collector) || incoming$until != 0 && System.nanoTime() < incoming$until;
+        return has.call(collector) || incoming$until != 0 && SectionsAhead.taken() < incoming$AT_ONCE && System.nanoTime() < incoming$until;
     }
 
     @WrapOperation(method = "submitSectionTasks(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/executor/ChunkJobCollector;Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;Lnet/caffeinemc/mods/sodium/client/render/chunk/TaskQueueType;)V",
             at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/estimation/UploadResourceBudget;isAvailable()Z"))
     private boolean incoming$moreUploads(UploadResourceBudget budget, Operation<Boolean> has) {
-        return has.call(budget) || incoming$until != 0 && System.nanoTime() < incoming$until;
+        return has.call(budget) || incoming$until != 0 && SectionsAhead.taken() < incoming$AT_ONCE && System.nanoTime() < incoming$until;
     }
 
     @Inject(method = "scheduleRebuild", at = @At("HEAD"))

@@ -263,7 +263,7 @@ public final class SectionMarks {
     }
 
     /** Equal bits under equal palettes: an untouched section comes back as it was sent. */
-    private static <T> boolean sameBits(PalettedContainer<T> was, PalettedContainer<T> now) {
+    static <T> boolean sameBits(PalettedContainer<T> was, PalettedContainer<T> now) {
         var a = was.data.palette();
         var b = now.data.palette();
         int n = a.getSize();

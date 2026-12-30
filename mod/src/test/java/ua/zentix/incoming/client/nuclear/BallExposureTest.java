@@ -118,6 +118,17 @@ class BallExposureTest {
         assertTrue(Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/NukePass.java")).contains("float day = (float) NukeLight.day(); s.safeGetUniform(\"BallFilm\")"), "with the player's Flash setting");
     }
 
+    /** The meter's answer is read as the card holds it, into the card's own memory first: a reading that changes the numbers' kind, or a buffer mapped for each, may make the driver wait for the whole card. */
+    @Test
+    void theMeterIsReadWithoutAChangeOfKind() throws IOException {
+        String meter = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/BallMeter.java"));
+        assertTrue(meter.contains("GL30C.GL_R32F, W, H, 0, GL11C.GL_RED, GL11C.GL_FLOAT, null)"), "the picture");
+        assertTrue(meter.contains("glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 0)"), "its reading");
+        assertTrue(meter.indexOf("GL_PIXEL_PACK_BUFFER, onCard") < meter.indexOf("glReadPixels(") && meter.indexOf("glReadPixels(") < meter.indexOf("glCopyBufferSubData("), "to the card first");
+        String after = meter.substring(meter.indexOf("void arrived()"));
+        assertTrue(after.indexOf("if (b == null)") >= 0 && after.indexOf("if (b == null)") < after.indexOf("glMapBufferRange("), "mapped anew only where it is not mapped for good");
+    }
+
     /** A trunk between the eye and the ball: no light at the eye for some frames, but the land is lit as before, and the frame does not jump as the ball comes out. */
     @Test
     void aTrunkBeforeTheBallIsNotTheEndOfIt() {
