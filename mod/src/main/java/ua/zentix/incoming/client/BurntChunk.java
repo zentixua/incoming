@@ -106,6 +106,39 @@ record BurntChunk(@Nullable LevelChunk chunk, @Nullable PalettedContainer<BlockS
         return new BurntChunk(chunk, stood, own, from, colours, masks, left.toIntArray(), heights.toIntArray(), surface.toIntArray(), straight);
     }
 
+    /** Whether the blocks are, to all appearance, as they were copied; if not, a new copy costs less than putting this one right. Any thread. */
+    boolean fits(LevelChunkSection[] live) {
+        for (int i = 0; i < live.length; i++) if (stood[i] != null && !SectionMarks.sameBits(stood[i], live[i].getStates())) return false;
+        return true;
+    }
+
+    /** Whether the chunk is still as it was copied. Render thread. */
+    boolean stands(LevelChunkSection[] live) {
+        for (int i = 0; i < live.length; i++) {
+            if (live[i].getBiomes() != from[i] || stood[i] != null && SectionMarks.differ(stood[i], live[i].getStates(), c -> {}) > 0) return false;
+        }
+        return true;
+    }
+
+    /** Sections of {@code live} in which nothing burns but the ground gets other colours. Any thread. */
+    @Nullable
+    LevelChunkSection[] recoloured(LevelChunkSection[] live) {
+        LevelChunkSection[] out = new LevelChunkSection[live.length];
+        if (colours != null) for (int i = 0; i < out.length; i++) if (own[i] == null && colours[i] != null) out[i] = new LevelChunkSection(live[i].getStates(), colours[i]);
+        return out;
+    }
+
+    /** The whole chunk burnt, beside the {@code live} one: what does not change is the same section. Render thread, after {@link #stands}. */
+    LevelChunkSection[] burnt(LevelChunkSection[] live, @Nullable LevelChunkSection[] recoloured) {
+        LevelChunkSection[] out = live.clone();
+        for (int i = 0; i < out.length; i++) {
+            PalettedContainer<Holder<Biome>> to = colours == null ? null : colours[i];
+            if (own[i] == null && to == null) continue;
+            out[i] = own[i] == null ? recoloured[i] : to == null ? own[i] : dyed(own[i], to);
+        }
+        return out;
+    }
+
     /**
      * Render thread: the chunk's own sections give way to these.
      *

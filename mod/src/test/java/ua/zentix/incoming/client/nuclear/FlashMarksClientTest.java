@@ -54,6 +54,19 @@ class FlashMarksClientTest {
         }
     }
 
+    /** Marks foreseen in flight have no number and no time of their flash yet; only another picture counts, and where. */
+    @Test
+    void foreseenMarksAreTheSameWhateverTheirNumber() {
+        int street = FlashChar.mark(FlashChar.key(5, 68, 5, Direction.UP), 1, 0), roof = FlashChar.mark(FlashChar.key(0, 208, 15, Direction.UP), 1, 0), darker = FlashChar.mark(FlashChar.key(5, 68, 5, Direction.UP), 2, 0);
+        FlashMarks ahead = FlashMarks.EMPTY.withChars(-1, 0, new int[]{street, roof}), now = FlashMarks.EMPTY.withChars(12, 9000, new int[]{street, roof}), other = FlashMarks.EMPTY.withChars(12, 9000, new int[]{darker, roof});
+        assertEquals(true, now.looks(ahead));
+        assertEquals(0, java.util.Arrays.stream(FlashMarksClient.apart(ahead, now)).filter(m -> m != 0).count());
+        assertEquals(false, other.looks(ahead));
+        int[] apart = FlashMarksClient.apart(ahead, other);
+        assertEquals(SectionMarks.bit(0, 0, 0), apart[(68 >> 4) - FlashMarksClient.LOWEST]);
+        assertEquals(0, apart[(208 >> 4) - FlashMarksClient.LOWEST]);
+    }
+
     /** Hundreds of chunks are marked within a few ticks: their marks are gone through where the packet is read, and the client thread is left with the table. */
     @Test
     void marksAreGoneThroughBeforeTheClientThread() {

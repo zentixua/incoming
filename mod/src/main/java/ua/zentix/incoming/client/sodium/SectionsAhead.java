@@ -19,6 +19,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.mixin.sodium.BuiltSectionInfoAccess;
 
@@ -41,20 +42,22 @@ public final class SectionsAhead {
     public boolean building;
     /** By section: for the ruins, and for the time between the blow and the front ({@code RuinsAhead.Source#bare}). */
     private final Long2ObjectOpenHashMap<Held> held = new Long2ObjectOpenHashMap<>(), bare = new Long2ObjectOpenHashMap<>();
+    /** And as the flash will leave it ({@code BurntAhead}); {@link #burntBytes} of {@link #bytes} are theirs. */
+    private final Long2ObjectOpenHashMap<Held> burnt = new Long2ObjectOpenHashMap<>();
     private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
     private final AtomicInteger running = new AtomicInteger();
     /** Grows when all is dropped; read where a result comes in. */
     private volatile int generation;
-    private long bytes, made, shown;
+    private long bytes, burntBytes, burntMost, made, shown;
     @Nullable
     private Copies copies;
 
     @Nullable
     private static LodLight reading;
 
-    private record Done(@Nullable RuinsAhead.Source of, ChunkJobResult<ChunkBuildOutput> result) {}
+    private record Done(@Nullable RuinsAhead.Picture of, ChunkJobResult<ChunkBuildOutput> result) {}
 
-    private record Held(ChunkBuildOutput out, RuinsAhead.Source of) {}
+    private record Held(ChunkBuildOutput out, RuinsAhead.Picture of) {}
 
     private record LodLight(@Nullable DataLayer block, @Nullable DataLayer sky) {}
 
@@ -83,6 +86,7 @@ public final class SectionsAhead {
             LevelChunk ruined = RuinsAhead.blocks(x, z);
             int i = y - level.getMinSection();
             if (ruined == null || i < 0 || i >= ruined.getSectionsCount()) return world.acquire(x, y, z);
+            if (RuinsAhead.litAsNow(x, z)) return new ClonedChunkSection(level, ruined, ruined.getSection(i), SectionPos.of(x, y, z));
             var s = RuinsAhead.light(x, z, i);
             reading = s == null ? new LodLight(null, BRIGHT) : new LodLight(s.blockLight(), s.skyLight());
             try {
@@ -114,7 +118,7 @@ public final class SectionsAhead {
     }
 
     /** Takes what a task just made from {@code source} gives. */
-    public Consumer<ChunkJobResult<ChunkBuildOutput>> start(RuinsAhead.Source source) {
+    public Consumer<ChunkJobResult<ChunkBuildOutput>> start(RuinsAhead.Picture source) {
         running.incrementAndGet();
         int of = generation;
         return result -> {
@@ -138,17 +142,28 @@ public final class SectionsAhead {
     }
 
     /** Of two builds of one section the one begun later is kept, whichever ends first. */
-    void keep(long section, ChunkBuildOutput out, RuinsAhead.Source of) {
-        var all = of.bare() ? bare : held;
+    void keep(long section, ChunkBuildOutput out, RuinsAhead.Picture of) {
+        var all = of(of);
         Held old = all.get(section);
         if (old != null && old.of.order() > of.order()) {
             free(out);
             return;
         }
         bytes += out.getResultSize();
+        if (all == burnt) burntMost = Math.max(burntMost, burntBytes += out.getResultSize());
         made++;
         all.put(section, new Held(out, of));
-        if (old != null) forget(old.out);
+        if (old != null) {
+            if (all == burnt) burntBytes -= old.out.getResultSize();
+            forget(old.out);
+        }
+    }
+
+    private Long2ObjectOpenHashMap<Held> of(RuinsAhead.Picture of) {
+        return switch (of) {
+            case RuinsAhead.Source s -> s.bare() ? bare : held;
+            case BurntAhead.Source s -> burnt;
+        };
     }
 
     /** A model that fails on the copy (its block entity is not there) only costs the section: it is built when it comes. */
@@ -172,11 +187,38 @@ public final class SectionsAhead {
         if (before != null) forget(before.out);
     }
 
+    public boolean holdsBurnt(long section) {
+        return burnt.containsKey(section);
+    }
+
+    public void forgetBurnt(long section) {
+        Held old = burnt.remove(section);
+        if (old == null) return;
+        burntBytes -= old.out.getResultSize();
+        forget(old.out);
+    }
+
+    /** What was taken since the last frame, bytes: it goes to the card in this one. */
+    public static long taken;
+
     /** The finished section, if its time has come. */
     @Nullable
     public ChunkBuildOutput take(ClientLevel level, RenderSection section, int frame) {
-        if (held.isEmpty() && bare.isEmpty()) return null;
         long key = section.getPosition().asLong();
+        if (!burnt.isEmpty() && burnt.containsKey(key) && BurntAhead.due(key)) {
+            Held flash = burnt.remove(key);
+            long size = flash.out.getResultSize();
+            bytes -= size;
+            burntBytes -= size;
+            if (flash.out.render != section) {
+                free(flash.out);
+                return null;
+            }
+            taken += size;
+            BurntAhead.shown(key);
+            return now(level, section, flash.out, frame);
+        }
+        if (held.isEmpty() && bare.isEmpty()) return null;
         boolean early = bare.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), true);
         if (!early && !(held.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), false))) return null;
         Held ready = (early ? bare : held).remove(key), past = early ? null : bare.remove(key);
@@ -188,9 +230,13 @@ public final class SectionsAhead {
             free(out);
             return null;
         }
+        RuinsAhead.shown(key, (RuinsAhead.Source) ready.of);
+        return now(level, section, out, frame);
+    }
+
+    private ChunkBuildOutput now(ClientLevel level, RenderSection section, ChunkBuildOutput out, int frame) {
         blockEntities(level, section, out);
         shown++;
-        RuinsAhead.shown(key, ready.of);
         return new ChunkBuildOutput(section, frame, out.translucentData, out.info, out.meshes);
     }
 
@@ -225,10 +271,12 @@ public final class SectionsAhead {
         generation++;
         for (Held h : held.values()) free(h.out);
         for (Held h : bare.values()) free(h.out);
+        for (Held h : burnt.values()) free(h.out);
         held.clear();
         bare.clear();
+        burnt.clear();
         for (Done d; (d = done.poll()) != null; ) free(output(d.result));
-        bytes = made = shown = 0;
+        bytes = burntBytes = burntMost = made = shown = 0;
     }
 
     /** The renderer ends: what its threads finish while they stop comes in after a drop, and nobody collects it any more. */
@@ -239,6 +287,6 @@ public final class SectionsAhead {
 
     @Override
     public String toString() {
-        return made + " sections built, " + shown + " shown, " + (bytes >> 20) + " MB kept";
+        return made + " sections built, " + shown + " shown, " + (bytes >> 20) + " MB kept, of the burnt land at most " + (burntMost >> 20);
     }
 }

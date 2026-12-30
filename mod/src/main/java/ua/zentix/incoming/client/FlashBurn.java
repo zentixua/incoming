@@ -42,6 +42,8 @@ final class FlashBurn {
 
     /** Sections to be drawn anew, and chunks whose ground has other colours, since the last frame. */
     private static final LongOpenHashSet DRAWN = new LongOpenHashSet(), COLOURED = new LongOpenHashSet();
+    /** Sections that have burnt as foreseen: they are built already ({@link BurntAhead}). */
+    private static final LongOpenHashSet EXPECTED = new LongOpenHashSet();
     @Nullable
     private static ClientLevel world;
     /** What the player changes by hand is not known to the server yet: so near blocks are set the game's way, which keeps account of it. */
@@ -67,7 +69,9 @@ final class FlashBurn {
     private static BurntChunk made(ClientLevel level, S2C.FlashBurnt p) {
         try {
             LevelChunk chunk = level.getChunkSource().getChunk(ChunkPos.getX(p.chunk()), ChunkPos.getZ(p.chunk()), false);
-            return chunk == null ? null : BurntChunk.of(chunk, p, level.registryAccess().registryOrThrow(Registries.BIOME));
+            if (chunk == null) return null;
+            BurntChunk ahead = BurntAhead.ready(p);
+            return ahead != null && ahead.of(chunk) && ahead.fits(chunk.getSections()) ? ahead : BurntChunk.of(chunk, p, level.registryAccess().registryOrThrow(Registries.BIOME));
         } catch (RuntimeException e) {
             // the render thread gave a palette another entry while it was copied
             Incoming.LOG.debug("Burnt chunk {} is not made ahead", new ChunkPos(p.chunk()), e);
@@ -104,18 +108,48 @@ final class FlashBurn {
             anew++;
             if (ScorchedBiomes.write(level.registryAccess().registryOrThrow(Registries.BIOME), chunk.getSections(), chunk.getMinSection(), new ScorchedBiomes.Cells(p.levels(), p.from())) > 0) colour = BurntChunk.Colour.DONE;
         }
-        if (colour == BurntChunk.Colour.DONE) {
-            COLOURED.add(p.chunk());
-            for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
-        }
+        if (colour == BurntChunk.Colour.DONE) for (int i = 0; i < masks.length; i++) masks[i] |= SectionMarks.COLOURS;
         // its colours are known here only; the ruins, once here, brought theirs
         if (p.levels().length > 0 && !RuinsAhead.delivered(x, z)) FlashbackReplay.also(() -> List.of(ClientboundChunksBiomesPacket.forChunks(List.of(chunk))));
-        RuinsAhead.burnt(chunk, masks);
         VoxyIngest.changed(chunk, masks);
-        for (int i = 0; i < masks.length; i++) if ((masks[i] & SectionMarks.ALL) != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-            if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) DRAWN.add(SectionPos.asLong(x + dx, chunk.getMinSection() + i + dy, z + dz));
+        // what was foreseen in flight is built already, and so are the ruins of it
+        int[] off = BurntAhead.arrived(chunk, p.marks(), EXPECTED);
+        if (off == null) off = masks;
+        if (BurntAhead.any(off)) RuinsAhead.burnt(chunk, off);
+        for (int m : off) if ((m & SectionMarks.COLOURS) != 0) {
+            COLOURED.add(p.chunk());
+            break;
         }
-        marks.run((sx, sy, sz) -> DRAWN.add(SectionPos.asLong(sx, sy, sz)));
+        sections(chunk.getPos(), chunk.getMinSection(), off, DRAWN);
+        marks.run(off == masks ? (sx, sy, sz) -> DRAWN.add(SectionPos.asLong(sx, sy, sz)) : (sx, sy, sz) -> {});
+    }
+
+    /** The sections a chunk's changes touch ({@link SectionMarks#bit}). */
+    private static void sections(ChunkPos at, int lowest, int[] masks, LongOpenHashSet out) {
+        for (int i = 0; i < masks.length; i++) if ((masks[i] & SectionMarks.ALL) != 0) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            if ((masks[i] & SectionMarks.bit(dx, dy, dz)) != 0) out.add(SectionPos.asLong(at.x + dx, lowest + i + dy, at.z + dz));
+        }
+    }
+
+    /** The sections that look another way after these changes of one chunk, by its colours too ({@link SectionMarks#COLOURS}). */
+    static void reached(ClientLevel level, ChunkPos at, int lowest, int[] masks, LongOpenHashSet out) {
+        sections(at, lowest, masks, out);
+        for (int m : masks) if ((m & SectionMarks.COLOURS) != 0) {
+            LongOpenHashSet one = new LongOpenHashSet();
+            one.add(at.toLong());
+            coloured(level, one, out);
+            return;
+        }
+    }
+
+    /** The sections with something in the colours of the ground round these chunks. */
+    private static void coloured(ClientLevel level, LongOpenHashSet chunks, LongOpenHashSet out) {
+        SectionMarks.Coloured coloured = new SectionMarks.Coloured(level);
+        LongOpenHashSet round = new LongOpenHashSet();
+        for (long c : chunks) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) round.add(ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz));
+        for (long c : round) for (int y = level.getMinSection(); y < level.getMaxSection(); y++) {
+            if (coloured.redrawn(ChunkPos.getX(c), y, ChunkPos.getZ(c), chunks.contains(c))) out.add(SectionPos.asLong(ChunkPos.getX(c), y, ChunkPos.getZ(c)));
+        }
     }
 
     private static boolean near(ChunkPos at) {
@@ -143,7 +177,12 @@ final class FlashBurn {
             chunk.getOrCreateHeightmapUnprimed(h).update(c & 15, y, c >> 4 & 15, chunk.getBlockState(at));
         }
         for (int c : made.surface()) ClientGas.blockChanged(level, place(chunk, c, at));
-        if (made.straight() > 0) ground(chunk, made.surface().length == 0);
+        // the blow was sooner and took the chunk burnt from what was made in flight: what lives by its heights has not heard of it
+        if (stays != null) for (int c : p.cells()) if (RuinPlan.sectionOf(c) < masks.length) for (Heightmap.Types h : HEIGHTS) {
+            int y = place(chunk, c, at).getY();
+            chunk.getOrCreateHeightmapUnprimed(h).update(c & 15, y, c >> 4 & 15, chunk.getBlockState(at));
+        }
+        if (made.straight() > 0 || stays != null) ground(chunk, made.surface().length == 0);
         if (put.left().length > 0) blocks(level, chunk, p, put.left(), masks);
     }
 
@@ -181,6 +220,7 @@ final class FlashBurn {
         if (level == world) return;
         world = level;
         DRAWN.clear();
+        EXPECTED.clear();
         COLOURED.clear();
     }
 
@@ -206,7 +246,8 @@ final class FlashBurn {
                 slowly++;
                 continue;
             }
-            if (was == now) continue;
+            // the blow was sooner and took it burnt from what was made in flight: only what lives by the blocks has not heard of it
+            if (was == now && !ours) continue;
             boolean empty = section.hasOnlyAir();
             section.setBlockState(lx, ly, lz, now, false);
             if (empty != section.hasOnlyAir()) level.getChunkSource().getLightEngine().updateSectionStatus(at, section.hasOnlyAir());
@@ -230,35 +271,39 @@ final class FlashBurn {
 
     /** Once a frame, before the renderer asks what is to be drawn: each section once. */
     static void draw() {
-        if (DRAWN.isEmpty() && COLOURED.isEmpty()) return;
+        if (DRAWN.isEmpty() && COLOURED.isEmpty() && EXPECTED.isEmpty()) return;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || level != world) {
             DRAWN.clear();
+            EXPECTED.clear();
             COLOURED.clear();
             return;
         }
-        if (!COLOURED.isEmpty()) {
-            level.clearTintCaches();
-            SectionMarks.Coloured coloured = new SectionMarks.Coloured(level);
-            LongOpenHashSet round = new LongOpenHashSet();
-            for (long c : COLOURED) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) round.add(ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz));
-            for (long c : round) for (int y = level.getMinSection(); y < level.getMaxSection(); y++) {
-                if (coloured.redrawn(ChunkPos.getX(c), y, ChunkPos.getZ(c), COLOURED.contains(c))) DRAWN.add(SectionPos.asLong(ChunkPos.getX(c), y, ChunkPos.getZ(c)));
-            }
-            COLOURED.clear();
-        }
+        if (!COLOURED.isEmpty() || !EXPECTED.isEmpty()) level.clearTintCaches();
+        if (!COLOURED.isEmpty()) coloured(level, COLOURED, DRAWN);
+        COLOURED.clear();
         var renderer = Minecraft.getInstance().levelRenderer;
         for (long s : DRAWN) {
-            int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
-            if (RuinsAhead.hold(x, y, z)) {
-                waited++;
-                continue;
-            }
-            if (RuinsAhead.later(x, y, z, x, y, z)) continue;
-            renderer.setSectionDirty(x, y, z);
+            BurntAhead.outdated(s);
+            if (waits(s)) continue;
+            renderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
             marked++;
         }
+        for (long s : EXPECTED) {
+            if (DRAWN.contains(s)) continue;
+            if (waits(s)) BurntAhead.outdated(s);
+            else BurntAhead.show(s);
+        }
         DRAWN.clear();
+        EXPECTED.clear();
+    }
+
+    /** It is drawn with the chunk's fall, or its ruins are. */
+    private static boolean waits(long s) {
+        int x = SectionPos.x(s), y = SectionPos.y(s), z = SectionPos.z(s);
+        if (!RuinsAhead.hold(x, y, z)) return RuinsAhead.later(x, y, z, x, y, z);
+        waited++;
+        return true;
     }
 
     static String describe() {
