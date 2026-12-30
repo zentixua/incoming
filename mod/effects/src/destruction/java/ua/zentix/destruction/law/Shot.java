@@ -30,8 +30,8 @@ public final class Shot implements Cells {
         return s != null ? s : (section[c] = of.at(x, y, z));
     }
 
-    /** Whether all that was asked for is so in {@code now} too, but for the places left out: whatever was found from it holds. */
-    public boolean holds(Cells now, Without without) {
+    /** Whether all that was asked for is so in {@code now} too, or whoever found something from it is content with the change: then it is asked for as it is now. */
+    public boolean holds(Cells now, Change change) {
         for (var e : sections.long2ObjectEntrySet()) {
             long k = e.getLongKey();
             int x = (int) (k >> 42) << 4, z = (int) (k << 22 >> 42) << 4, y = (int) (k << 44 >> 44) << 4;
@@ -41,14 +41,16 @@ public final class Shot implements Cells {
                 if (was == null) continue;
                 int cx = x + (c & 15), cy = y + (c >> 8), cz = z + (c >> 4 & 15);
                 Stuff is = now.at(cx, cy, cz);
-                if (was != is && !(was.form() == Stuff.Form.VOID && is.form() == Stuff.Form.VOID) && !was.equals(is) && !without.at(cx, cy, cz)) return false;
+                if (was == is || was.form() == Stuff.Form.VOID && is.form() == Stuff.Form.VOID || was.equals(is)) continue;
+                if (!change.is(cx, cy, cz, was, is)) return false;
+                section[c] = is;
             }
         }
         return true;
     }
 
-    public interface Without {
-        boolean at(int x, int y, int z);
+    public interface Change {
+        boolean is(int x, int y, int z, Stuff was, Stuff is);
     }
 
     @Override

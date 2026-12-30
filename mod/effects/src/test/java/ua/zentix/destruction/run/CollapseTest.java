@@ -321,18 +321,19 @@ class CollapseTest {
         for (boolean again : new boolean[]{false, true}) {
             Town[] t = new Town[2];
             for (int i = 0; i < 2; i++) {
-                t[i] = new Town().box(0, 8, 0, 23, 8, 2, Stuffs.LOG).box(0, 0, 0, 0, 7, 2, Stuffs.LOG);
-                if (i == 0) t[i].box(23, 0, 0, 23, 7, 2, Stuffs.LOG);
+                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG);
+                if (i == 0) t[i].box(20, 0, 0, 20, 5, 2, Stuffs.LOG);
             }
             Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
-            for (int z = 0; z < 3; z++) c.weakened(0, 4, z, .7f);
-            run("one pier chars", c);
-            assertEquals(0, c.count, "it stands");
-            c.refresh(t[1], (x, y, z, b) -> false);
+            for (int y = 0; y < 6; y++) for (int z = 0; z < 3; z++) c.weakened(0, y, z, 0);
+            c.weakened(0, 6, 1, .74f);
+            run("one pier burns", c);
+            assertEquals(18, c.count, "the rest stands on the other");
+            c.refresh(t[1], (x, y, z, b) -> b == -1);
             if (again) c.again();
-            for (int z = 0; z < 3; z++) c.weakened(0, 4, z, 0);
-            run("it burns through, the other is gone", c);
-            assertTrue(c.count >= 60, c.count + " blocks came down, " + again);
+            else c.weakened(0, 6, 1, .73f);
+            run("the other is gone", c);
+            assertTrue(c.count >= 500, c.count + " blocks came down, " + again);
             c.free();
         }
     }
