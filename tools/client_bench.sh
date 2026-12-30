@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What the mod costs a client, by system: the same scenes every time, in a town made here, one table. Needs no prepared map, runs with a card and without one.
 #
-#   tools/client_bench.sh [--only idle,salvo,…] [--rounds 1] [--out <dir>] [--sodium | --photon | --vanilla] [--size 1920x1080] [--quality OFF|LOW|MEDIUM|HIGH] [--weak] [--no-card-passes]
+#   tools/client_bench.sh [--only idle,salvo,…] [--rounds 1] [--out <dir>] [--sodium | --photon | --vanilla] [--size 1920x1080] [--quality OFF|LOW|MEDIUM|HIGH] [--weak] [--no-card-passes] [--undrawn]
 #   tools/client_bench.sh table <dir> [<dir> …]       the tables again; several folders: side by side, as before and after
 #
 # Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, far (15 kt at 1.2 and 6 km);
@@ -12,6 +12,8 @@
 # --quality: the mod's Effects quality for the run (else MEDIUM, what a player begins with). OFF without a card is how the rest of the mod is measured there: with the smoke computed by the processor
 # a frame takes a second and holds twenty ticks' work.
 # --weak: a weak computer as far as one can be had here: 6 GB heap, four threads, OpenGL 4.1 without compute shaders (Mesa alone can be told so). --no-card-passes: without the stamps between the smoke's passes.
+# --undrawn: without a card, to read our own code's time a frame: draws and computes are counted and dropped, the picture is black and frames come by the dozen a second, as a player has them, so work done
+# a frame and work done a tick have their true shares. With --quality OFF: the smoke waits for answers of the card that never come.
 # Files: mod/run/bench/<name>/<scene>.<round>.{tsv,prof,passes,png}, the picture from the scene's end; the recordings stay beside them (.jfr).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,14 +23,14 @@ if [ "${1:-}" = table ]; then shift; exec python3 tools/client_bench.py "$@"; fi
 only=idle,map,salvo,raid,tower,fire,near,far,city,first rounds=1 out= view=--sodium size= weak= quality=MEDIUM passes=-Dmatter.passes=true
 while [ $# -gt 0 ]; do
   case "$1" in
-    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;;
+    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;; --undrawn) export GL_COUNT_UNDRAWN=1 ;;
     *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
   esac; shift
 done
 source tools/soft_gl.sh
 card=1; by_lease || xvfb_on_card || card=
 kind=${view#--}
-out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo +edits)-${kind:-vanilla}-${quality,,}${size:+-$size}${weak:+-weak}${passes:+-passes}}; mkdir -p "$out"; out=$(realpath "$out")
+out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo +edits)-${kind:-vanilla}-${quality,,}${size:+-$size}${weak:+-weak}${passes:+-passes}${GL_COUNT_UNDRAWN:+-undrawn}}; mkdir -p "$out"; out=$(realpath "$out")
 
 profiler() {
   local home=${INCOMING_PROFILER_HOME:-$HOME/.cache/incoming-async-profiler}

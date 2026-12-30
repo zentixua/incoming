@@ -5,6 +5,7 @@
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 typedef unsigned E; typedef int I; typedef intptr_t P; typedef const void *D; typedef void (*F)(void);
 enum { DRAWS, DISPATCHES, UPLOADS, BYTES, PROGRAMS, WAITS, MADE, TEXTURES, BUFFERS, ALL };
@@ -19,22 +20,25 @@ static I geti(E w) { GET(void, glGetIntegerv, E, I *); I v = 0; p(w, &v); return
 
 // one call, counted: its parameters with and without their types
 #define COUNTED(ret, name, what, types, names) static ret my_##name types { static ret (*p) types; if (!p) p = (ret (*) types) real(#name); count[what]++; return p names; }
-COUNTED(void, glDrawArrays, DRAWS, (E m, I f, I n), (m, f, n))
-COUNTED(void, glDrawElements, DRAWS, (E m, I n, E t, D i), (m, n, t, i))
-COUNTED(void, glDrawRangeElements, DRAWS, (E m, E a, E b, I n, E t, D i), (m, a, b, n, t, i))
-COUNTED(void, glDrawElementsBaseVertex, DRAWS, (E m, I n, E t, D i, I b), (m, n, t, i, b))
-COUNTED(void, glDrawArraysInstanced, DRAWS, (E m, I f, I n, I k), (m, f, n, k))
-COUNTED(void, glDrawElementsInstanced, DRAWS, (E m, I n, E t, D i, I k), (m, n, t, i, k))
-COUNTED(void, glDrawElementsInstancedBaseVertex, DRAWS, (E m, I n, E t, D i, I k, I b), (m, n, t, i, k, b))
-COUNTED(void, glDrawArraysIndirect, DRAWS, (E m, D i), (m, i))
-COUNTED(void, glDrawElementsIndirect, DRAWS, (E m, E t, D i), (m, t, i))
-COUNTED(void, glMultiDrawArrays, DRAWS, (E m, const I *f, const I *n, I k), (m, f, n, k))
-COUNTED(void, glMultiDrawElements, DRAWS, (E m, const I *n, E t, const D *i, I k), (m, n, t, i, k))
-COUNTED(void, glMultiDrawElementsBaseVertex, DRAWS, (E m, const I *n, E t, const D *i, I k, const I *b), (m, n, t, i, k, b))
-COUNTED(void, glMultiDrawElementsIndirect, DRAWS, (E m, E t, D i, I k, I s), (m, t, i, k, s))
-COUNTED(void, glMultiDrawElementsIndirectCountARB, DRAWS, (E m, E t, D i, P c, I k, I s), (m, t, i, c, k, s))
-COUNTED(void, glDispatchCompute, DISPATCHES, (E x, E y, E z), (x, y, z))
-COUNTED(void, glDispatchComputeIndirect, DISPATCHES, (P o), (o))
+// the same for what is drawn or computed: with GL_COUNT_UNDRAWN=1 it is counted and goes no further, so where the processor draws the frames come as fast as on a card and what our own code takes of each is seen
+static int undrawn(void) { static int is = -1; if (is < 0) is = getenv("GL_COUNT_UNDRAWN") != 0; return is; }
+#define DRAWN(name, what, types, names) static void my_##name types { static void (*p) types; if (!p) p = (void (*) types) real(#name); count[what]++; if (!undrawn()) p names; }
+DRAWN(glDrawArrays, DRAWS, (E m, I f, I n), (m, f, n))
+DRAWN(glDrawElements, DRAWS, (E m, I n, E t, D i), (m, n, t, i))
+DRAWN(glDrawRangeElements, DRAWS, (E m, E a, E b, I n, E t, D i), (m, a, b, n, t, i))
+DRAWN(glDrawElementsBaseVertex, DRAWS, (E m, I n, E t, D i, I b), (m, n, t, i, b))
+DRAWN(glDrawArraysInstanced, DRAWS, (E m, I f, I n, I k), (m, f, n, k))
+DRAWN(glDrawElementsInstanced, DRAWS, (E m, I n, E t, D i, I k), (m, n, t, i, k))
+DRAWN(glDrawElementsInstancedBaseVertex, DRAWS, (E m, I n, E t, D i, I k, I b), (m, n, t, i, k, b))
+DRAWN(glDrawArraysIndirect, DRAWS, (E m, D i), (m, i))
+DRAWN(glDrawElementsIndirect, DRAWS, (E m, E t, D i), (m, t, i))
+DRAWN(glMultiDrawArrays, DRAWS, (E m, const I *f, const I *n, I k), (m, f, n, k))
+DRAWN(glMultiDrawElements, DRAWS, (E m, const I *n, E t, const D *i, I k), (m, n, t, i, k))
+DRAWN(glMultiDrawElementsBaseVertex, DRAWS, (E m, const I *n, E t, const D *i, I k, const I *b), (m, n, t, i, k, b))
+DRAWN(glMultiDrawElementsIndirect, DRAWS, (E m, E t, D i, I k, I s), (m, t, i, k, s))
+DRAWN(glMultiDrawElementsIndirectCountARB, DRAWS, (E m, E t, D i, P c, I k, I s), (m, t, i, c, k, s))
+DRAWN(glDispatchCompute, DISPATCHES, (E x, E y, E z), (x, y, z))
+DRAWN(glDispatchComputeIndirect, DISPATCHES, (P o), (o))
 COUNTED(void, glLinkProgram, PROGRAMS, (E q), (q))
 COUNTED(void, glFinish, WAITS, (void), ())
 COUNTED(void, glGetBufferSubData, WAITS, (E t, P o, P n, void *d), (t, o, n, d))
