@@ -67,15 +67,6 @@ public record BlackRainModel(double yieldKt, double fireRadiusM, double windDirR
         return onset;
     }
 
-    /**
-     * Strike-clock seconds at which the rain deposit landed at the point: its rain's arrival on the motion age
-     * ({@link #startSeconds}) read on the strike clock of the moment; infinity — the rain has not reached it yet, or never will.
-     */
-    public double landedStrike(double x, double z, SmokeParcels.Clock c) {
-        double m = startSeconds(x, z);
-        return Double.isFinite(m) && m <= c.motion() ? c.strikeAt(m) : Double.POSITIVE_INFINITY;
-    }
-
     /** Length of the rain window over the fires, motion-age seconds: a point at a 24-hour day gets all of it. */
     public static double durationSeconds() {
         return END_S - START_S;
@@ -87,13 +78,12 @@ public record BlackRainModel(double yieldKt, double fireRadiusM, double windDirR
     }
 
     /**
-     * Dose rate from rain-washed ground deposits at H+1, R/h, at strike-clock {@code seconds}, once the rain has reached the
-     * point: it lands when its rain arrives on the motion age ({@link #landedStrike}); on the server it then ages on the
-     * detonation's ground clock ({@code GroundFallout}).
+     * Dose rate from rain-washed ground deposits at H+1, R/h; 0 where no rain ever comes. When it lands there ({@link #startSeconds}) and how it ages
+     * since is the ground's ({@code GroundFallout}).
      * Full near the fire zone, decaying e-fold over a third of the band downwind, Gaussian across it with half the half-width.
      */
-    public double depositH1(double x, double z, double seconds, SmokeParcels.Clock c) {
-        if (airShare <= 0 || seconds < landedStrike(x, z, c)) return 0;
+    public double depositH1(double x, double z) {
+        if (airShare <= 0 || !Double.isFinite(startSeconds(x, z))) return 0;
         double down = x * Math.cos(windDirRad) + z * Math.sin(windDirRad);
         double cross = -x * Math.sin(windDirRad) + z * Math.cos(windDirRad);
         double past = Math.max(0, down - fireRadiusM), wind = parcels().wind();

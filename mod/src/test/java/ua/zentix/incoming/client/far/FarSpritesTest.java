@@ -22,7 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FarSpritesTest {
     private static BufferedImage image(String path) throws IOException {
-        try (InputStream in = FarSpritesTest.class.getResourceAsStream("/assets/incoming/" + path)) {
+        return image("/assets/incoming/", path);
+    }
+
+    private static BufferedImage image(String assets, String path) throws IOException {
+        try (InputStream in = FarSpritesTest.class.getResourceAsStream(assets + path)) {
             assertNotNull(in, path);
             return ImageIO.read(in);
         }
@@ -91,7 +95,7 @@ class FarSpritesTest {
                     .getAsJsonObject().getAsJsonArray("half");
         }
         for (int i = 0; i < FxAtlas.FIREBALL_BURN; i++) {
-            BufferedImage img = image(String.format(Locale.ROOT, "textures/fx/particle/fireball_%02d.png", i));
+            BufferedImage img = image("/assets/zentix_effects/", String.format(Locale.ROOT, "textures/fireball/fireball_%02d.png", i));
             double radius = Math.sqrt(4 * opaque(img) / Math.PI) * half.get(i).getAsDouble();
             assertEquals(1, radius, 0.08, "frame " + i);
         }

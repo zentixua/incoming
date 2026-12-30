@@ -261,7 +261,7 @@ final class ViewFxScenario {
         light = field("ua.zentix.incoming.client.nuclear.NukeLight$ViewState", light, "its");
         outer = List.of(field(nuke, light, "prepared"), field(nuke, light, "exposure"),
                 field(nuke, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth$ViewState", depth, "its"),
-                field(layer + "FxLayer$ViewState", fx, "FOG"),
+                field(layer + "FxLayer$State", field(layer + "FxLayer$ViewState", fx, "own"), "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }
 
@@ -279,7 +279,7 @@ final class ViewFxScenario {
         String layer = "ua.zentix.incoming.client.fx.layer.";
         return List.of(field(nuclear, light, "prepared"), field(nuclear, light, "exposure"),
                 field(nuclear, light, "bodyExposure"), field("ua.zentix.scene.view.SceneDepth", null, "now"),
-                field(layer + "FxLayer", null, "FOG"),
+                field(layer + "FxLayer$State", field(layer + "FxLayer", null, "S"), "FOG"),
                 new org.joml.Matrix4f((org.joml.Matrix4f) field("ua.zentix.incoming.client.render.ScreenProjection", null, "VIEW_PROJ")));
     }
 

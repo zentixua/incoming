@@ -104,13 +104,14 @@ public final class FlightList {
             }
             g.drawString(font, name, x0, y, Ui.WHITE);
             g.drawString(font, eta, x1 - font.width(eta), y, Ui.WHITE);
-            g.fill(x0, y + 11, x1, y + 14, Ui.BLACK);
-            g.fill(x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
+            HudDraw.rect(g, x0, y + 11, x1, y + 14, Ui.BLACK);
+            HudDraw.rect(g, x0 + 1, y + 12, x1 - 1, y + 13, 0xFFC8CACD);
             for (double way : k.progress) {
                 int c = x0 + 2 + (int) Math.round((x1 - x0 - 5) * way);
-                g.fill(c - 2, y + 10, c + 3, y + 15, Ui.BLACK);
-                g.fill(c - 1, y + 11, c + 2, y + 14, Ui.YELLOW);
+                HudDraw.rect(g, c - 2, y + 10, c + 3, y + 15, Ui.BLACK);
+                HudDraw.rect(g, c - 1, y + 11, c + 2, y + 14, Ui.YELLOW);
             }
+            g.flush();
             y += LINE;
         }
     }

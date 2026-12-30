@@ -66,7 +66,7 @@ paths:
   every motor clock (rail, boost, fuel, arming, plume, sound, flash) counts `litAge` from ignition, the tick the client
   lights the flame. Minimum range lives in `SamPopUpProbeTest` and the guide.
 - The motor scales with flight scale like speed. At real speeds pure pursuit misses crossing targets by 10–40 blocks;
-  lead (`Homing.lead`) hits. `InterceptShareTest` runs scales 0, 0.5, 1; `SamCruiseGameTests` the world case.
+  lead (`Interceptor.aimPoint`) hits. `InterceptShareTest` runs scales 0, 0.5, 1; `SamCruiseGameTests` the world case.
 - Cruise missiles fly low over treetops and the radar sees them among trees and hills only close (ranges in the
   `SamCruiseGameTests` javadoc): by design, the guide advises open high ground. Late-sight cases are no regression
   tests: timing depends on sweep phase.

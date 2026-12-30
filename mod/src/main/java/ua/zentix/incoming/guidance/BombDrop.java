@@ -1,6 +1,5 @@
 package ua.zentix.incoming.guidance;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.WeaponSpec;
 
@@ -57,7 +56,7 @@ public final class BombDrop {
     public static boolean passed(Vec3 pos, Vec3 aim, float yaw) {
         double dx = aim.x - pos.x, dz = aim.z - pos.z;
         if (dx * dx + dz * dz <= 64) return false;
-        return Math.abs(Mth.wrapDegrees(FlightController.anglesTo(pos, aim)[0] - yaw)) >= 90;
+        return Math.abs(FlightController.wrapDegrees(FlightController.anglesTo(pos, aim)[0] - yaw)) >= 90;
     }
 
     /**

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.Keys;
+import ua.zentix.incoming.client.aim.Designator;
 import ua.zentix.incoming.client.hud.ClientFlights;
 import ua.zentix.incoming.client.hud.FirstUseHints;
 import ua.zentix.incoming.client.hud.FlightList;
@@ -36,7 +37,6 @@ import ua.zentix.incoming.client.ui.Ui;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.C2S;
-import ua.zentix.incoming.target.Target;
 import ua.zentix.incoming.target.TargetPicker;
 import ua.zentix.incoming.util.Local;
 
@@ -446,15 +446,7 @@ public final class ProjectileCamera {
             mc.player.displayClientMessage(Component.translatable("incoming.target_not_found").withStyle(ChatFormatting.RED), true);
             return;
         }
-        C2S.AimHint hint;
-        if (pick.entity() != null) {
-            hint = new C2S.AimHint(C2S.AimHint.ENTITY, pick.point(), pick.entity().getId(), Vec3.ZERO);
-        } else if (pick.target() instanceof Target.OfSubLevel s) {
-            hint = new C2S.AimHint(C2S.AimHint.AIRCRAFT, pick.point(), 0, s.plotPos());
-        } else {
-            hint = new C2S.AimHint(C2S.AimHint.POINT, pick.point(), 0, Vec3.ZERO);
-        }
-        PacketDistributor.sendToServer(new C2S.Retarget(p.getUUID(), hint));
+        PacketDistributor.sendToServer(new C2S.Retarget(p.getUUID(), Designator.hint(pick)));
         newTarget = pick.point();
         newTargetTicks = 40;
         mc.getSoundManager().play(SimpleSoundInstance.forUI(ua.zentix.incoming.registry.ModSounds.DESIGNATOR_LOCK.get(), 1.0f, 0.8f));
