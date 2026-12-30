@@ -381,6 +381,13 @@ class FallTest {
         assertTrue(go("floating island", t, box(t, 7, 20, 7, 8, 20, 8)).fell.size() < 5);
     }
 
+    /** Land that is not in memory or somebody's claim right beside a wall does not bear it: without its foot the wall comes down. */
+    @Test
+    void aWallBesideWhatIsNotKnownFalls() {
+        Town t = new Town().box(15, 0, 0, 15, 11, 9, Stuffs.BRICK);
+        assertEquals(100, Fall.after((x, y, z) -> x > 15 ? Stuff.UNKNOWN : t.at(x, y, z), box(t, 15, 0, 0, 15, 1, 9), 48).fell.size());
+    }
+
     @Test
     void aCutEdgeHolds() {
         // it goes on to piers of its own; on the one pier alone it would fall to its last block (JoinedTest)

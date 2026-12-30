@@ -378,7 +378,7 @@ public final class Frame {
             z1 = Math.max(z1, sz[i]);
         }
         Ground ground = new Ground(cells, cut);
-        if (seeds == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
+        if (seeds == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1, NOTHING);
         x0 -= 2 * reach;
         z0 -= 2 * reach;
         x1 += 2 * reach;
@@ -389,6 +389,7 @@ public final class Frame {
         long[] seen = new long[(w * h * d >> 6) + 1];
         Way way = new Way(), next = new Way();
         IntArrayList all = new IntArrayList();
+        LongOpenHashSet ends = new LongOpenHashSet();
         for (int i = 0; i < seeds; i++) for (int k = -1; k < 6; k++) {
             int cx = sx[i] + (k < 0 ? 0 : SIDE[k][0]) - x0, cy = sy[i] + (k < 0 ? 0 : SIDE[k][1]) - y0, cz = sz[i] + (k < 0 ? 0 : SIDE[k][2]) - z0;
             if (cx < 0 || cy < 0 || cz < 0 || cx >= w || cy >= h || cz >= d) continue;
@@ -404,7 +405,10 @@ public final class Frame {
                 boolean paved = way.paved.popInt() != 0;
                 // the ground is not looked into: it holds
                 if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
-                if ((cx < reach || cz < reach || cx >= w - reach || cz >= d - reach) && stands(cells, ground, cx + x0, cy + y0, cz + z0)) continue;
+                boolean over = cx < reach || cz < reach || cx >= w - reach || cz >= d - reach;
+                if (over && stands(cells, ground, cx + x0, cy + y0, cz + z0)) continue;
+                // the span goes on where nobody sees; nearer to the event a place that is not known, a claim, bears nothing beside it
+                for (int k = 0; over && k < 6; k++) if (SIDE[k][1] == 0 && cells.at(cx + SIDE[k][0] + x0, cy + y0, cz + SIDE[k][2] + z0) == Stuff.UNKNOWN) ends.add(Ground.key(cx + x0, cy + y0, cz + z0));
                 boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
                 if (crown && leafy >= CROWN) continue;
                 boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0);
@@ -440,7 +444,7 @@ public final class Frame {
             int id = cy + h * (cz + d * cx);
             return (seen[id >> 6] >> id & 1) != 0;
         });
-        return of(cells, ground, at);
+        return of(cells, ground, at, ends);
     }
 
     /** Built down to the ground without a gap. */
@@ -625,9 +629,9 @@ public final class Frame {
     }
 
     /** Column by column from below: a column lies together in memory, which is the way the load goes. */
-    private static Frame of(Cells cells, Ground ground, LongArrayList at) {
+    private static Frame of(Cells cells, Ground ground, LongArrayList at, LongOpenHashSet ends) {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1, t = at.size();
-        if (t == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
+        if (t == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1, NOTHING);
         for (long p : at) {
             x0 = Math.min(x0, Ground.x(p));
             y0 = Math.min(y0, Ground.y(p));
@@ -645,14 +649,14 @@ public final class Frame {
             pz[i] = q[i] / h % d + z0;
             px[i] = q[i] / h / d + x0;
         }
-        return new Frame(cells, ground, px, py, pz, x0, y0, z0, w, h, d);
+        return new Frame(cells, ground, px, py, pz, x0, y0, z0, w, h, d, ends);
     }
 
     static final int[][] SIDE = {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {-1, 0, 0}, {0, 0, -1}, {0, -1, 0}};
     /** Blocks that touch along an edge alone hold each other too: roofs in the game are such stairs. */
     static final int[][] EDGE = {{0, 1, 1}, {0, 1, -1}, {1, 1, 0}, {-1, 1, 0}, {1, 0, 1}, {1, 0, -1}, {0, -1, -1}, {0, -1, 1}, {-1, -1, 0}, {1, -1, 0}, {-1, 0, -1}, {-1, 0, 1}};
 
-    private Frame(Cells cells, Ground ground, int[] x, int[] y, int[] z, int x0, int y0, int z0, int w, int h, int d) {
+    private Frame(Cells cells, Ground ground, int[] x, int[] y, int[] z, int x0, int y0, int z0, int w, int h, int d, LongOpenHashSet ends) {
         this.x = x;
         this.y = y;
         this.z = z;
@@ -696,7 +700,7 @@ public final class Frame {
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
-            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && (holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2])) || o[1] == 0 && cells.at(x[i] + o[0], y[i], z[i] + o[2]) == Stuff.UNKNOWN)) {
+            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && (holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2])) || ends.contains(Ground.key(x[i], y[i], z[i])))) {
                 fix(i, ENDS);
                 break;
             }
