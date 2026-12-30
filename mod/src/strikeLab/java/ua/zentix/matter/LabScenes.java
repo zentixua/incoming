@@ -482,8 +482,12 @@ final class LabScenes {
     }
 
     private static double cover(MatterLab lab) {
-        lab.screen().forget(); lab.frame(new float[]{0, 8, -40, 0, 8, 0, 60}, null, 0, 0, false); float[] p = pixels(lab.screen().picture, lab.width, lab.height); double a = 0;
-        for (int i = 3; i < p.length; i += 4) a += 1 - p[i]; return a * 4 / p.length;
+        lab.screen().forget(); lab.frame(new float[]{0, 8, -40, 0, 8, 0, 60}, null, 0, 0, false); return covered(lab);
+    }
+
+    /** Share of the last frame that its matter hides, 0 to 1. */
+    static double covered(MatterLab lab) {
+        float[] p = pixels(lab.screen().picture, lab.width, lab.height); double a = 0; for (int i = 3; i < p.length; i += 4) a += 1 - p[i]; return a * 4 / p.length;
     }
 
     /** A step prepared a piece a frame gives the same matter as one prepared at once, and until it is whole the matter seen stays as it was. */

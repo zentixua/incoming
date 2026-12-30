@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix="incoming-review720-gpu-") as directory:
     root = Path(directory)
     scripts = root / "tools"
     scripts.mkdir()
-    for filename in ("client_scenario.sh", "gpu_lease.sh", "nested_kwin.sh", "laptop_job.sh"):
+    for filename in ("client_scenario.sh", "gpu_lease.sh", "nested_kwin.sh", "laptop_job.sh", "soft_gl.sh"):
         shutil.copy2(repo / "tools" / filename, scripts / filename)
     helper = scripts / "gpu_lease.sh"
     source = helper.read_text()
@@ -26,6 +26,7 @@ with tempfile.TemporaryDirectory(prefix="incoming-review720-gpu-") as directory:
     fake_dbus = root / "dbus-run-session"
     fake_dbus.write_text('#!/bin/sh\necho STARTED\n')
     fake_dbus.chmod(0o700)
+    shutil.copy2(fake_dbus, root / "kwin_wayland")  # its presence is what makes a machine one with a lease
     game = root / "game"
     lease = root / "lease"
     env = dict(os.environ, PATH=f"{root}:{os.environ['PATH']}", XDG_RUNTIME_DIR=directory,
@@ -33,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="incoming-review720-gpu-") as directory:
                INCOMING_GPU_RENEW="0.05", INCOMING_GPU_POLL="0.05",
                INCOMING_GAME_POLL="0.05", DELEGATE_LOAD_LOG=str(root / "load.tsv"),
                REVIEW_GAME=str(game))
-    for var in ("INCOMING_SOFT", "INCOMING_GPU_SHARED", "INCOMING_GPU_WAIT", "INCOMING_GPU_OWNER"):
+    for var in ("INCOMING_CPU_ONLY", "INCOMING_SOFT", "INCOMING_GPU_SHARED", "INCOMING_GPU_WAIT", "INCOMING_GPU_OWNER"):
         env.pop(var, None)
 
     def run(args, **extra):

@@ -121,6 +121,19 @@ out=$(INCOMING_SOFT_RESERVE_MB=100000000 soft_mem_ok 2>&1); rc=$?
 [ $rc = 75 ] && [[ $out == *"soft client refused"* ]] && ok "CPU client refused when memory is short" || bad "soft_mem_ok: $rc $out"
 ( soft_gl_env; [ "$__GLX_VENDOR_LIBRARY_NAME" = mesa ] && [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] && [ -n "$INCOMING_CLIENT_HEAP" ] && [ "$LP_NUM_THREADS" -ge 1 ] ) \
   && ok "CPU client env: Mesa vendor, software GL, fixed heap" || bad "soft_gl_env"
+# no KWin, `on-gpu` in the place of xvfb-run (a rented machine): the card draws, by itself, with nothing of the CPU's way; without on-gpu the CPU
+mkdir -p "$tmp/nokwin"; for t in bash env nice cat dirname basename nproc mktemp rm; do ln -s "$(command -v $t)" "$tmp/nokwin/$t"; done
+printf '#!/bin/bash\necho "libgl=${LIBGL_ALWAYS_SOFTWARE:-} readback=${VGL_READBACK:-} heap=$INCOMING_CLIENT_HEAP nice=$(nice)"\n' > "$tmp/nokwin/xvfb-run"; chmod +x "$tmp/nokwin/xvfb-run"
+drawn() { env -u LIBGL_ALWAYS_SOFTWARE -u VGL_READBACK -u INCOMING_SOFT_HEAP -u INCOMING_SOFT_NICE PATH="$tmp/nokwin" INCOMING_RENDERER_FILE="$tmp/renderer" "$@" \
+  bash -c 'source "$1/tools/soft_gl.sh"; by_lease && echo leased; vanilla_display v 64 64 true' _ "$ROOT" 2>&1; }
+base=$(nice)
+out=$(drawn); [[ $out == "renderer: CPU (llvmpipe): no nested KWin"*"libgl=1 readback= heap=3g nice=$((base + 10))" ]] && [ "$(cat "$tmp/renderer")" = soft ] \
+  && ok "no KWin, no card: the CPU by itself" || bad "display without KWin: $out"
+ln -s xvfb-run "$tmp/nokwin/on-gpu"
+out=$(drawn INCOMING_CPU_ONLY=1); [ "$out" = "renderer: GPU (on-gpu)
+libgl= readback=none heap=5g nice=$base" ] && [ "$(cat "$tmp/renderer")" = gpu ] && ok "no KWin, on-gpu: the card, no CPU limits" || bad "display on a rented card: $out"
+out=$(PATH="$tmp/nokwin" bash "$ROOT/tools/renderdoc.sh" wrap 2>&1); rc=$?
+[ $rc = 1 ] && [[ $out == "the card is drawn through VirtualGL here"* ]] && ok "renderdoc: refused in one line on a rented card" || bad "renderdoc wrap on a rented card: $rc $out"
 # gpu_lease.sh tells a CPU session by its socket: nested_kwin refuses any other name on the CPU path, before KWin
 out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 64 true 2>&1); rc=$?
 [ $rc = 2 ] && [[ $out == *"wayland-incoming-soft-"* ]] && ok "CPU session needs a soft socket name" || bad "nested_kwin soft socket: $rc $out"
@@ -144,6 +157,12 @@ out=$(INCOMING_SOFT=1 "$ROOT/tools/nested_kwin.sh" wayland-incoming-sandbox 64 6
   printf "#!/usr/bin/env bash\nexec env 'A=x y' '/opt/jbr/bin/java' '@/x/args.txt' '-cp' 'a:b' Main\n" > "$tmp/rig.sh"
   [ "$(rig_java "$tmp/rig.sh")" = /opt/jbr/bin/java ] && echo "ok: dev client java from the rig script" \
     || { echo "FAIL: rig_java: $(rig_java "$tmp/rig.sh")"; exit 1; }
+  # where systemd is not init `stop` ends the job by its pid file, the game first, and asks systemd nothing
+  no_user_manager() { true; }; systemctl() { echo "systemctl called" >&2; }; unset -f running; running() { job_pid_lead "$DEV/job.pid" >/dev/null; }
+  mkdir -p "$tmp/jvm"; printf '#!/bin/bash\ntrap "echo saved > %s; kill \\$s; exit" TERM; sleep 60 & s=$!; wait\n' "$tmp/saved" > "$tmp/jvm/java"; chmod +x "$tmp/jvm/java"
+  setsid bash -c 'set -m; "$1" & wait' _ "$tmp/jvm/java" & lead=$!; sleep 0.5; job_pid_write "$DEV/job.pid" $lead
+  out=$(stop 2>&1)
+  [ "$out" = "dev client stopped" ] && [ -f "$tmp/saved" ] && ! running && echo "ok: dev client stop without systemd: quiet, the game first" || { echo "FAIL: dev client stop: $out"; exit 1; }
 ) || fail=1
 # Idle limit: a client whose job ended without `stop` (no command for INCOMING_SANDBOX_IDLE s) stops itself, its JVM
 # first (the client JVM is a grandchild of the display wrapper), and says why; a command keeps it alive; 0 never stops
@@ -204,7 +223,7 @@ grep -q '^FAIL' "$tmp/idle.log" && fail=1
 [ "$(grep -c '^ok:' "$tmp/idle.log")" = 7 ] || { echo "FAIL: idle checks incomplete"; fail=1; }
 # A host where systemd is not init (a cloud container): laptop_job runs the command as a plain child with its exit code
 # and stops it on TERM; the sandbox and dev client find their job by its leader's pid and start time, a dead or reused pid
-# is no job, and `stop` ends the whole group (soft_gl.sh job_pid_*)
+# is no job, and `stop` ends the whole session (soft_gl.sh job_pid_*)
 (
   source "$ROOT/tools/soft_gl.sh"
   no_user_manager() { true; }
@@ -232,11 +251,17 @@ grep -q '^FAIL' "$tmp/idle.log" && fail=1
   job_pid_lead "$pf.reused" >/dev/null && echo "FAIL: a reused pid counted as the job" || echo "ok: a reused pid is no job"
   echo "999999 1" > "$pf.dead"
   job_pid_lead "$pf.dead" >/dev/null && echo "FAIL: a dead pid counted as the job" || echo "ok: a dead pid is no job"
+  # a job that ended and whose parent does not reap it (a container's process 1) is no job
+  python3 -c 'import subprocess, sys, time; p = subprocess.Popen(["sleep", "0.3"], start_new_session=True); print(p.pid, flush=True); time.sleep(8)' > "$pf.z" & z=$!
+  sleep 0.2; job_pid_write "$pf.zombie" "$(cat "$pf.z")"; job_pid_lead "$pf.zombie" >/dev/null && was=1 || was=
+  sleep 0.6; [ -n "$was" ] && [ "$(ps -o stat= -p "$(cat "$pf.z")" | cut -c1)" = Z ] && ! job_pid_lead "$pf.zombie" >/dev/null \
+    && echo "ok: a zombie is no job" || echo "FAIL: a zombie counted as the job"
+  kill $z
   job_pid_stop "$pf"
-  pgrep -g "$lead" >/dev/null && { echo "FAIL: stop left the job's group"; kill -KILL -- "-$lead"; } || echo "ok: stop ends the job's process group"
+  job_procs "$lead" >/dev/null && { echo "FAIL: stop left the job's session"; pkill -KILL -s "$lead"; } || echo "ok: stop ends the job's session"
   [ -e "$pf" ] && echo "FAIL: pid file left after stop" || echo "ok: stop removes the pid file"
 ) > "$tmp/nosd.log" 2>&1
 cat "$tmp/nosd.log"
 grep -q '^FAIL' "$tmp/nosd.log" && fail=1
-[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 7 ] || { echo "FAIL: no-systemd checks incomplete"; fail=1; }
+[ "$(grep -c '^ok:' "$tmp/nosd.log")" = 8 ] || { echo "FAIL: no-systemd checks incomplete"; fail=1; }
 exit $fail

@@ -68,7 +68,7 @@ public final class MatterLab {
     final List<BufferedImage> sheet = new ArrayList<>();
 
     MatterLab(LabWorld world, int slots, File out) throws Exception {
-        this.world = world; this.out = out; engine = new MatterEngine(slots, world); engine.wait = true;
+        this.world = world; this.out = out; engine = new MatterEngine(slots, world); engine.wait = true; Unwritten.engine = engine;
         String text = new String(MatterLab.class.getResourceAsStream("/matter/scene.csh").readAllBytes(), StandardCharsets.UTF_8);
         int s = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER); GL20C.glShaderSource(s, text); GL20C.glCompileShader(s);
         if (GL20C.glGetShaderi(s, GL20C.GL_COMPILE_STATUS) == 0) throw new IllegalStateException(GL20C.glGetShaderInfoLog(s));
@@ -104,9 +104,18 @@ public final class MatterLab {
         sheet.add(i); return i;
     }
 
+    /** Shares of its rays that a picture has, each for {@link #EACH} frames in turn, {@code -Dlab.rays=1:.7:.5:.7}: what a slow card gives up ({@code Relief.rays}). */
+    private static final double[] RAYS = Arrays.stream(System.getProperty("lab.rays", "1").split(":")).mapToDouble(Double::parseDouble).toArray(); private static final int EACH = 15;
+
     MatterPicture.Screen screen() {
-        if (screen == null) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); image = picture(GL11C.GL_RGBA8, width, height); screen = new MatterPicture.Screen(width, height); }
+        if (screen == null) { colour = picture(GL30C.GL_RGBA16F, width, height); dist = picture(GL30C.GL_R32F, width, height); image = picture(GL11C.GL_RGBA8, width, height); screen = new MatterPicture.Screen(width, height); screen.rays(RAYS[0]); }
         return screen;
+    }
+
+    /** Frames of another size from now on, 16 to 9. */
+    void size(int across) {
+        if (screen != null && across == width) return;
+        if (screen != null) { screen.close(); screen = null; GL11C.glDeleteTextures(new int[]{colour, dist, image}); } width = across; height = across * 9 / 16;
     }
 
     private Matrix4f clip(float[] c) { return new Matrix4f().perspective((float) Math.toRadians(c[6]), (float) width / height, .1f, 40000).mul(new Matrix4f().lookAlong(c[3] - c[0], c[4] - c[1], c[5] - c[2], 0, 1, 0)); }
@@ -119,7 +128,7 @@ public final class MatterLab {
 
     /** One frame of a camera (eye, target, field of view) after the camera {@code was}; the picture only if asked for. */
     BufferedImage frame(float[] c, float[] was, int n, float seconds, boolean read) {
-        screen(); float ex = c[0], ey = c[1], ez = c[2];
+        screen(); if (RAYS.length > 1) screen.rays(RAYS[n / EACH % RAYS.length]); float ex = c[0], ey = c[1], ez = c[2];
         float[] r = clip(c).invert().get(new float[16]), before = was == null ? null : clip(was).translate(c[0] - was[0], c[1] - was[1], c[2] - was[2]).get(new float[16]);
         scene(0, ex, ey, ez, SWAY == 0 ? r : new Matrix4f().translation(SWAY * (Math.floorMod(n * 5, 8) / 4f - .875f) / width, SWAY * (Math.floorMod(n * 3, 8) / 4f - .875f) / height, 0).mul(clip(c)).invert().get(new float[16]));
         if (flat > 0) { float[] d = new float[width * height]; java.util.Arrays.fill(d, flat); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, dist); GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11C.GL_RED, GL11C.GL_FLOAT, d); }
@@ -165,6 +174,7 @@ public final class MatterLab {
         long w = GLFW.glfwCreateWindow(64, 64, "matter", 0, 0); GLFW.glfwMakeContextCurrent(w); GL.createCapabilities();
         System.out.println(GL11C.glGetString(GL11C.GL_RENDERER));
         if (Boolean.getBoolean("lab.bound")) Bound.watch();
+        if (System.getProperty("lab.unwritten") != null) Unwritten.watch(System.getProperty("lab.unwritten"));
     }
 
     /** Arguments from the third on. */
