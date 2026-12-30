@@ -3,14 +3,12 @@ package ua.zentix.scene.view;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SceneDepthTelemetryTest {
     @Test
     void ordinaryLodDescriptionNeedsNoGraphicsContext() {
-        assertFalse(Boolean.getBoolean("incoming.nukeDiag"), "exercise the default timing probe");
         var view = new SceneDepth.ViewState();
         view.swap();
         try {

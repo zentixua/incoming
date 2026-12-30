@@ -16,16 +16,11 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL21;
 import org.lwjgl.opengl.GL30;
-import org.lwjgl.system.MemoryUtil;
 import ua.zentix.base.Base;
 
-import java.nio.FloatBuffer;
-import java.util.Locale;
 
 /**
  * World distance behind each frame pixel in one texture (metres along the view axis, 32-bit), from
@@ -81,10 +76,7 @@ public final class SceneDepth {
     /** 1×1 stand-in for {@code FxGlass} with nothing to read (a sampler on the frame being drawn is a feedback loop, on 0 incomplete). */
     private static int idle = -1;
     private static final int[] VIEWPORT = new int[4];
-    /** Checks: distance columns and the share of LODs, read back from the GPU into the log. */
-    public static boolean tells;
-    private static final float[] ROWS = {0.1f, 0.3f, 0.45f, 0.55f, 0.65f, 0.75f, 0.9f};
-    private static long nextDiag, made;
+    private static long made;
 
     private SceneDepth() {}
 
@@ -178,165 +170,17 @@ public final class SceneDepth {
         now.last = lod ? 2 : 1;
         made++;
         now.see = mode != SeeThrough.Mode.NONE;
-        if (tells) diag(depth, w, h, previous, Minecraft.getInstance().getMainRenderTarget().frameBufferId);
         return now.texture;
-    }
-
-    /**
-     * Log line for the frame's centre column, top to bottom: Minecraft depth and distance, LOD depth and distance,
-     * resulting distance texture. Reads back three textures (waits for GPU) — only for run diagnostics.
-     */
-    private static void diag(int worldDepth, int w, int h, int drawn, int mainFbo) {
-        long time = System.currentTimeMillis();
-        if (time < nextDiag) return;
-        nextDiag = time + 1000;
-        // actual world render target: framebuffer bound at AFTER_LEVEL and its depth versus the Minecraft framebuffer
-        int[] drawnDepth = attachment(drawn), mainDepth = attachment(mainFbo);
-        Base.LOG.info(String.format(Locale.ROOT,
-                "Effects layer depth source: main target depth texture %d, drawn framebuffer %d depth %s %d, main framebuffer %d depth %s %d",
-                worldDepth, drawn, kind(drawnDepth[0]), drawnDepth[1], mainFbo, kind(mainDepth[0]), mainDepth[1]));
-        if (drawnDepth[0] == GL11.GL_TEXTURE && drawnDepth[1] != worldDepth) {
-            float[] other = read(drawnDepth[1], GL11.GL_DEPTH_COMPONENT);
-            int ow = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
-            int oh = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-            StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "Effects layer drawn depth column %dx%d", ow, oh));
-            for (float row : ROWS) {
-                int y = Math.round((1 - row) * (oh - 1));
-                float raw = other != null && ow > 0 ? other[y * ow + ow / 2] : Float.NaN;
-                b.append(String.format(Locale.ROOT, "; %.2f: %.6f→%.1f", row, raw, along(now.inverse, 1 - 2 * row, raw * 2 - 1)));
-            }
-            Base.LOG.info(b.toString());
-        }
-        float[] scene = read(now.texture, GL11.GL_RED);
-        float[] world = read(worldDepth, GL11.GL_DEPTH_COMPONENT);
-        float[] lod = now.last == 2 ? read(now.lod.texture, GL11.GL_DEPTH_COMPONENT) : null;
-        int lodW = now.last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH) : 0;
-        int lodH = now.last == 2 ? GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT) : 0;
-        StringBuilder b = new StringBuilder(String.format(Locale.ROOT,
-                "Effects layer depth column: frame %dx%d, layer %dx%d, LOD %dx%d, inverse projection z row %.6f %.6f, w row %.6f %.6f",
-                w, h, now.width, now.height, lodW, lodH, now.inverse.m22(), now.inverse.m32(), now.inverse.m23(), now.inverse.m33()));
-        for (float row : ROWS) {
-            float ny = 1 - 2 * row;
-            int x = now.width / 2, y = Math.round((1 - row) * (now.height - 1));
-            float raw = world != null ? world[y * now.width + x] : Float.NaN;
-            b.append(String.format(Locale.ROOT, "; %.2f: world %.6f→%.1f", row, raw, along(now.inverse, ny, raw * 2 - 1)));
-            if (lod != null && lodW > 0) {
-                int lx = lodW / 2, ly = Math.round((1 - row) * (lodH - 1));
-                float l = lod[ly * lodW + lx];
-                b.append(String.format(Locale.ROOT, " lod %.6f→%.1f", l,
-                        along(now.lod.inverseProjection, ny, now.lod.negativeOneToOne ? l * 2 - 1 : l)));
-            }
-            b.append(String.format(Locale.ROOT, " scene %.1f", scene != null ? scene[y * now.width + x] : Float.NaN));
-        }
-        Base.LOG.info(b.toString());
-    }
-
-    /** Window framebuffer type in {@link #attachment}: it has no attachments; querying them is an OpenGL error. */
-    private static final int WINDOW = -1;
-
-    /**
-     * Depth of framebuffer {@code fbo}: attachment type (texture, renderbuffer, absent) and name; window framebuffer (0) — {@link #WINDOW}, with no
-     * OpenGL query: it has no {@code GL_DEPTH_ATTACHMENT} (the {@code GL_INVALID_OPERATION} error would leak to the
-     * next caller).
-     */
-    private static int[] attachment(int fbo) {
-        if (fbo == 0) return new int[]{WINDOW, 0};
-        int bound = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
-        int type = GL30.glGetFramebufferAttachmentParameteri(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
-        int name = type == GL11.GL_NONE ? 0
-                : GL30.glGetFramebufferAttachmentParameteri(GL30.GL_FRAMEBUFFER, GL30.GL_DEPTH_ATTACHMENT, GL30.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME);
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, bound);
-        return new int[]{type, name};
-    }
-
-    private static String kind(int type) {
-        return switch (type) {
-            case GL11.GL_TEXTURE -> "texture";
-            case GL30.GL_RENDERBUFFER -> "renderbuffer";
-            case GL11.GL_NONE -> "none";
-            case WINDOW -> "window";
-            default -> "0x" + Integer.toHexString(type);
-        };
-    }
-
-    /** Entire texture to memory (its own size); null — failed. */
-    private static float @Nullable [] read(int id, int format) {
-        if (id <= 0) return null;
-        GlStateManager._bindTexture(id);
-        int w = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
-        int h = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-        if (w <= 0 || h <= 0) return null;
-        FloatBuffer f = MemoryUtil.memAllocFloat(w * h);
-        try {
-            texImage(format, f);
-            float[] out = new float[w * h];
-            f.get(out);
-            return out;
-        } finally {
-            MemoryUtil.memFree(f);
-        }
-    }
-
-    /**
-     * Bound texture (level 0) into {@code out} as numbers. If other code left {@code GL_PIXEL_PACK_BUFFER} bound,
-     * OpenGL would write there (treating {@code out} as an offset), rather than to memory: unbind it during readback,
-     * then restore it.
-     */
-    private static void texImage(int format, FloatBuffer out) {
-        int pack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
-        if (pack != 0) GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
-        try {
-            GlStateManager._pixelStore(GL11.GL_PACK_ALIGNMENT, 4);
-            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, format, GL11.GL_FLOAT, out);
-        } finally {
-            if (pack != 0) GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, pack);
-        }
-    }
-
-    /** View-axis distance at horizontal frame centre, height ny (NDC) — like {@code along} in {@code scene_depth}. */
-    private static float along(Matrix4f inverse, float ny, float z) {
-        Vector4f v = inverse.transform(new Vector4f(0, ny, z, 1));
-        return -v.z / v.w;
     }
 
     /** Last frame's layer occlusion. Ordinary timing probes must not synchronize with the GPU. */
     public static String describe() {
         String occlusion = switch (now.last) {
-            case 2 -> "world and LOD (" + now.lod.describe() + (tells ? lodShare() : "") + ")";
+            case 2 -> "world and LOD (" + now.lod.describe() + ")";
             case 1 -> "world";
             default -> "none";
         };
         return occlusion + ", see-through " + (now.see ? SeeThrough.describe() : "off");
-    }
-
-    /**
-     * Frame fraction with LOD beyond Minecraft render distance behind the pixel, and their nearest distance — from the read-back
-     * distance texture (waits for GPU: only for explicit readback diagnostics).
-     */
-    private static String lodShare() {
-        if (now.texture < 0 || now.width <= 0) return "";
-        int n = now.width * now.height;
-        FloatBuffer b = MemoryUtil.memAllocFloat(n);
-        try {
-            GlStateManager._bindTexture(now.texture);
-            texImage(GL11.GL_RED, b);
-            float beyond = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
-            int lod = 0;
-            float nearest = Float.MAX_VALUE;
-            for (int i = 0; i < n; i++) {
-                float d = b.get(i);
-                if (d > beyond && d < 1e8f) {
-                    lod++;
-                    nearest = Math.min(nearest, d);
-                }
-            }
-            if (lod == 0) return ", no LOD beyond the render distance";
-            return String.format(Locale.ROOT, ", LOD beyond the render distance in %.1f%% of the frame, nearest %.0f blocks",
-                    100.0 * lod / n, nearest);
-        } finally {
-            MemoryUtil.memFree(b);
-        }
     }
 
     /** Distance to the world behind this frame's flames; the ordinary one with none, or in a view they were not kept for. */
