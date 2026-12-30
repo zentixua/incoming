@@ -116,7 +116,7 @@ public final class SoakProbe {
             }
             idle &= StrikeWorld.get(level).idle();
         }
-        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types) + " came=" + packed(came);
+        return out + " chunks=" + chunks + " holders=" + holders + " tickets=" + all + " entities=" + entities + " idle=" + idle + " sent=" + sent.sumThenReset() + " playerTicks=" + seen + " ticketTypes=" + packed(tickets) + " types=" + packed(types) + " came=" + packed(came) + " held=" + packed(HeldSizes.of(server));
     }
 
     private static String packed(Map<String, Integer> m) {

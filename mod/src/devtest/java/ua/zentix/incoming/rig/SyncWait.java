@@ -1,6 +1,7 @@
 package ua.zentix.incoming.rig;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.Util;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.DistanceManager;
 import net.minecraft.server.level.FullChunkStatus;
@@ -41,10 +42,15 @@ public final class SyncWait {
     public static void around(ServerLevel level, int x, int z, Runnable wait) {
         BlockEntity who = ticking;
         if (who == null || who.getLevel() != level || Terrain.ready(level, x, z)) {
+            java.util.concurrent.ForkJoinPool pool = Util.backgroundExecutor() instanceof java.util.concurrent.ForkJoinPool p ? p : null;
+            long queued = pool == null ? 0 : pool.getQueuedTaskCount() + pool.getQueuedSubmissionCount();
             long t = System.nanoTime();
+            Busy busy = new Busy();
             wait.run();
+            busy.over = true;
             double ms = (System.nanoTime() - t) / 1e6;
-            if (ms > TOLD) Incoming.LOG.warn("SYNC WAIT {} ms for {}, no block entity\n{}", ms, new ChunkPos(x, z), stack());
+            if (ms > 500) Incoming.LOG.warn("SYNC WAIT's pool meanwhile, share of samples: {}", busy.told());
+            if (ms > TOLD) Incoming.LOG.warn("SYNC WAIT {} ms for {} of {}, no block entity, {} tasks before it in the game's pool\n{}", ms, new ChunkPos(x, z), level.dimension().location(), queued, stack());
             return;
         }
         ChunkPos at = new ChunkPos(who.getBlockPos());
@@ -53,6 +59,46 @@ public final class SyncWait {
         wait.run();
         double ms = (System.nanoTime() - t) / 1e6;
         if (ms > TOLD) Incoming.LOG.warn("SYNC WAIT {} ms for {}, asked by {} at {} in {}; {}\n{}", ms, new ChunkPos(x, z), BlockEntityType.getKey(who.getType()), who.getBlockPos().toShortString(), at, tickets, stack());
+    }
+
+    /** What the game's shared pool did during one wait: every 20 ms the step of each worker (a dev game renames them by their work), from the second tenth of a second on. */
+    private static final class Busy {
+        private static final java.util.concurrent.ScheduledExecutorService WATCH = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sync-wait-watch");
+            t.setDaemon(true);
+            return t;
+        });
+        volatile boolean over;
+        private final java.util.Map<String, Integer> seen = new java.util.TreeMap<>();
+        private int samples;
+
+        Busy() {
+            WATCH.schedule(this::look, 100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+
+        private synchronized void look() {
+            if (over) return;
+            ThreadGroup all = Thread.currentThread().getThreadGroup();
+            while (all.getParent() != null) all = all.getParent();
+            Thread[] threads = new Thread[all.activeCount() + 64];
+            int n = all.enumerate(threads);
+            for (int i = 0; i < n; i++) if (threads[i] instanceof java.util.concurrent.ForkJoinWorkerThread) seen.merge(step(threads[i].getStackTrace()), 1, Integer::sum);
+            samples++;
+            WATCH.schedule(this::look, 20, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+
+        private static String step(StackTraceElement[] stack) {
+            for (int i = stack.length - 1; i >= 0; i--) {
+                StackTraceElement f = stack[i];
+                String c = f.getClassName();
+                if (c.startsWith("ua.zentix") || c.endsWith("ChunkStatusTasks") || c.endsWith("ThreadedLevelLightEngine") || c.endsWith("ChunkGenerator")) return c.substring(c.lastIndexOf('.') + 1) + "." + f.getMethodName().replaceAll("lambda\\$|\\$\\d+", "");
+            }
+            return stack.length == 0 ? "gone" : stack[0].getMethodName().equals("park") ? "idle" : stack[0].getClassName() + "." + stack[0].getMethodName();
+        }
+
+        synchronized String told() {
+            return samples + " samples " + seen;
+        }
     }
 
     /** Tickets that let blocks of a chunk tick: of the ticking tracker, then of the loading one (both must reach level 32). */

@@ -361,7 +361,7 @@ class Soak:
         data = {f.name: f.stat().st_size for d in world.rglob("data") for f in d.glob("*.dat") if f.name.startswith(("incoming", "zentix"))}
         row = {"n": self.n, "hour": hour, "at": name, "time": time.strftime("%H:%M:%S"), "fired": self.fired, "heap_mb": round(int(total[2]) / 2**20, 1) if total else None,
                "ours_kb": ours // 1024, "rss_mb": int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024, "threads": int(re.search(r"Threads:\s+(\d+)", status)[1]),
-               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"],
+               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"], "held": now["held"],
                "play": {k: first[k] for k in ("ticks", "avg", "p95", "p99", "worst", "over50", "sent", "playerTicks")} if first else None, "rest": {k: now[k] for k in ("ticks", "avg", "p95", "worst")},
                "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
                "sent_kbs": first and round(int(first["sent"]) / 1024 / max(1, int(first["playerTicks"]) / 20), 1)}

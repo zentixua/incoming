@@ -3,6 +3,6 @@
   "minVersion": "0.8.5",
   "package": "ua.zentix.incoming.rig.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ServerChunkCacheMixin", "TickingBlockEntityMixin"],
+  "mixins": ["SaveAttachmentsMixin", "SaveChunksMixin", "SaveDataMixin", "SaveEntitiesMixin", "SavePlayersMixin", "SaveServerMixin", "ServerChunkCacheMixin", "TickingBlockEntityMixin"],
   "injectors": { "defaultRequire": 1 }
 }
