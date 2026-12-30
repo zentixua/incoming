@@ -25,15 +25,15 @@ class EyeShieldBodyTest {
         return new Matrix4f().translate(x, y, z).rotateZYX(roll, yaw, pitch);
     }
 
-    /** Points of the arm's box from {@code from} px below the shoulder to the hand that lie inside the head's box grown by {@code grown}. */
-    private static double inside(EyeShieldBody.Pose p, int side, float from, float grown) {
+    /** How deep the arm's box, from {@code from} px below the shoulder to the hand, goes into the head's box; negative: how far off it stays. Each px the box is grown by adds one. */
+    private static double inside(EyeShieldBody.Pose p, int side, float from) {
         Matrix4f arm = place(p.arm.x, p.arm.y, p.arm.z, p.arm.pitch, p.arm.yaw, p.arm.roll);
-        Matrix4f head = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).invert();
-        double deepest = 0;
+        Matrix4f onHead = place(p.headX, p.headY, p.headZ, p.headPitch, p.headYaw, p.headRoll).invert().mul(arm);
+        double deepest = Double.NEGATIVE_INFINITY;
+        Vector3f v = new Vector3f();
         for (float y = from; y <= 10; y += 0.5f) for (float x = -1; x <= 3; x += 0.5f) for (float z = -2; z <= 2; z += 0.5f) {
-            Vector3f v = head.transformPosition(arm.transformPosition(new Vector3f(x * side, y, z)));
-            double d = Math.min(Math.min(4 + grown - Math.abs(v.x), 4 + grown - Math.abs(v.z)), Math.min(v.y + 8 + grown, grown - v.y));
-            deepest = Math.max(deepest, d);
+            onHead.transformPosition(x * side, y, z, v);
+            deepest = Math.max(deepest, Math.min(Math.min(4 - Math.abs(v.x), 4 - Math.abs(v.z)), Math.min(v.y + 8, -v.y)));
         }
         return deepest;
     }
@@ -46,12 +46,10 @@ class EyeShieldBodyTest {
                     EyeShieldBody.Pose p = standing(yaw, pitch, 0.3, side);
                     EyeShieldTest.Now a = EyeShieldTest.at(take, t, 13, 15, s, ua.zentix.incoming.Atmosphere.Length.LONG, take.left() != side > 0);
                     EyeShieldBody.apply(p, a.pose(), a.much(), side, 1);
-                    String when = "side " + side + ", head " + yaw + "/" + pitch + ", strength " + s + " at " + t + " s: ";
                     // the skin's hat is half a pixel off the head, a helmet a whole one: at the worst turn of the head the arm grazes the
                     // head by half a pixel for a moment on its way up
-                    double hat = inside(p, side, 3, 0.5f), helmet = inside(p, side, 3, 1);
-                    assertTrue(hat < 1, when + hat + " px in the hat");
-                    assertTrue(helmet < 1.5, when + helmet + " px in the helmet");
+                    double head = inside(p, side, 3), hat = head + 0.5, helmet = head + 1;
+                    if (!(hat < 1 && helmet < 1.5)) fail("side " + side + ", head " + yaw + "/" + pitch + ", strength " + s + " at " + t + " s: " + hat + " px in the hat, " + helmet + " px in the helmet");
                 }
             }
         }

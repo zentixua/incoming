@@ -265,7 +265,7 @@ public final class Fragments {
     }
 
     /** Whether a craft may be within reach of a piece at (x, y, z) this tick. */
-    private static boolean craftNear(ClientLevel level, double x, double y, double z) {
+    static boolean craftNear(ClientLevel level, double x, double y, double z) {
         int cx = Mth.floor(x / CRAFT_CELL), cy = Mth.floor(y / CRAFT_CELL), cz = Mth.floor(z / CRAFT_CELL);
         long key = BlockPos.asLong(cx, cy, cz);
         if (CRAFT.containsKey(key)) return CRAFT.get(key);
@@ -361,11 +361,8 @@ public final class Fragments {
     private static final class Fragment extends Particle {
         /** Body face axes: normal, first and second face axes (body axis index), normal sign; a × b = normal. */
         private static final int[][] FACES = {{0, 1, 2, 1}, {0, 2, 1, -1}, {1, 2, 0, 1}, {1, 0, 2, -1}, {2, 0, 1, 1}, {2, 1, 0, -1}};
-        /** Its longest line, blocks. */
-        private double across() {
-            return 2 * Math.sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-        }
-
+        /** A face is left out from this far behind its own plane, blocks: the card drops it anyway, and the eye of a walking player sways about the camera by less. */
+        private static final float BEHIND = 0.2f;
         private static final Quaternionf TURN = new Quaternionf();
         private static final Vector3f[] AXES = {new Vector3f(), new Vector3f(), new Vector3f()};
         private static final double[] AIR_NOW = new double[3], VEL = new double[3];
@@ -376,6 +373,8 @@ public final class Fragments {
         private final float[] half = new float[3];
         private final float lift, u0, v0, u1, v1;
         private final float ax, ay, az;
+        /** Its longest line, blocks. */
+        private final double across;
         /** Drag g/v_t², 1/block. */
         private final double drag;
         private final Wind wind;
@@ -390,6 +389,9 @@ public final class Fragments {
         private boolean landed;
         /** Hit a block other than from above (ceiling, canopy above): vanilla no longer moves it, but does not set onGround. */
         private boolean stuck;
+        /** Light of the world at the piece, and the {@link Fragments#tick} it was read in: once a tick, not in every frame. */
+        private int light;
+        private long lit = Long.MIN_VALUE;
         /** {@link Fragments#tick} tick when the piece last ticked (stops when the engine discards it). */
         private long ticked = Fragments.tick;
 
@@ -418,6 +420,7 @@ public final class Fragments {
                 case PANE -> 0.01f;
                 case LEAF -> 0.01f;
             };
+            across = 2 * Math.sqrt(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
             // particle position is the bottom of its bounds; bounds use the largest half-size (body tumbles)
             float box = 2 * Math.max(half[0], Math.max(half[1], half[2]));
             setPos(x, y - 0.5 * box, z);
@@ -557,22 +560,26 @@ public final class Fragments {
             float box = bbHeight * 0.5f;
             float px = (float) (Mth.lerp(partial, xo, x) - cam.x), py = (float) (Mth.lerp(partial, yo, y) - cam.y + box),
                     pz = (float) (Mth.lerp(partial, zo, z) - cam.z);
-            double away = Math.sqrt(px * px + py * py + pz * pz), across = across();
+            double away = Math.sqrt(px * px + py * py + pz * pz);
             float clear = (float) before(away, across);
             shrink *= rest == 0 ? clear : Mth.lerp(Math.min(1, (rest - 1 + partial) / LIES), clear, (float) lying(away, across));
             if (shrink <= 0 && !unseen) return;
             TURN.identity().rotateAxis(Mth.lerp(partial, angleO, angle), ax, ay, az);
             for (int i = 0; i < 3; i++) TURN.transform(AXES[i].set(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0));
-            int light = getLightColor(partial);
+            if (lit != Fragments.tick) {
+                lit = Fragments.tick;
+                light = getLightColor(partial);
+            }
             for (int[] f : FACES) {
                 Vector3f n = AXES[f[0]], a = AXES[f[1]], b = AXES[f[2]];
                 float hn = half[f[0]] * shrink, ha = half[f[1]] * shrink, hb = half[f[2]] * shrink;
                 float s = f[3];
                 float nx = n.x * s, ny = n.y * s, nz = n.z * s;
+                float cx = px + nx * hn, cy = py + ny * hn, cz = pz + nz * hn;
+                if (nx * cx + ny * cy + nz * cz > BEHIND) continue;
                 // face shading like blocks: lighter top, darker bottom, sides between
                 float shade = nx * nx * 0.6f + nz * nz * 0.8f + ny * ny * (ny > 0 ? 1 : 0.5f);
-                float r = rCol * shade, g = gCol * shade, bl = bCol * shade;
-                float cx = px + nx * hn, cy = py + ny * hn, cz = pz + nz * hn;
+                int r = (int) (rCol * shade * 255), g = (int) (gCol * shade * 255), bl = (int) (bCol * shade * 255);
                 float ax = a.x * ha, ay = a.y * ha, az = a.z * ha, bx = b.x * hb, by = b.y * hb, bz = b.z * hb;
                 vertex(buffer, cx - ax - bx, cy - ay - by, cz - az - bz, u0, v1, r, g, bl, light);
                 vertex(buffer, cx + ax - bx, cy + ay - by, cz + az - bz, u1, v1, r, g, bl, light);
@@ -581,8 +588,8 @@ public final class Fragments {
             }
         }
 
-        private static void vertex(VertexConsumer buffer, float x, float y, float z, float u, float v, float r, float g, float b, int light) {
-            buffer.addVertex(x, y, z).setUv(u, v).setColor(r, g, b, 1).setLight(light);
+        private static void vertex(VertexConsumer buffer, float x, float y, float z, float u, float v, int r, int g, int b, int light) {
+            buffer.addVertex(x, y, z).setUv(u, v).setColor(r, g, b, 255).setLight(light);
         }
 
         @Override

@@ -62,15 +62,15 @@ public final class HiddenLaunchGameTests {
         Vec3 site = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(24, 3, 40)));
         UUID owner = UUID.randomUUID();
         LaunchOrigin from = new LaunchOrigin.Place(site);
-        h.assertTrue(StrikeService.launchIcbm(level, new Target.Ground(site.add(0, 0, 160)), site.add(0, 0, 160),
-                Loadout.Nuke.DEFAULT, null, owner, from, NuclearKeys.MIN_WARNING).ok(), "ordered launch failed");
+        h.assertTrue(StrikeService.launchIcbm(level, new StrikeService.Shot(WeaponType.NUKE, new Target.Ground(site.add(0, 0, 160)), site.add(0, 0, 160), 0,
+                owner, true, Loadout.Nuke.DEFAULT, Waypoints.NONE, from, null), null, NuclearKeys.MIN_WARNING), "ordered launch failed");
         NuclearEvents.ScheduledStrike s = NuclearEvents.get(level).scheduled().stream().filter(x -> x.owner().filter(owner::equals).isPresent()).findFirst().orElseThrow();
         h.assertTrue(s.launchPos().subtract(site).horizontalDistance() < 1, "ICBM used player/console origin");
         IcbmEntity icbm = (IcbmEntity) StrikeWorld.projectiles(level).stream().filter(p -> owner.equals(p.ownerId())).findFirst().orElseThrow();
         h.assertTrue(icbm.position().subtract(s.launchPos().add(0, 9, 0)).length() < 0.001, "boost did not begin above pad");
         h.assertTrue(LaunchPlaces.holds(level, from, icbm.getUUID()), "launch area is not held");
         UUID nearbyOwner = UUID.randomUUID();
-        h.assertTrue(NuclearStrikes.launchFrom(level, site.add(0, 0, 160), 1, true, site, 0, nearbyOwner), "default origin launch failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, site.add(0, 0, 160), false, 1, true, site, 0, nearbyOwner, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "default origin launch failed");
         NuclearEvents.ScheduledStrike nearby = NuclearEvents.get(level).scheduled().stream().filter(x -> x.owner().filter(nearbyOwner::equals).isPresent()).findFirst().orElseThrow();
         h.assertTrue(nearby.launchPos().subtract(site.add(0, 0, -30)).horizontalDistance() < 1, "no-site launch changed its 30-block offset");
         double y = icbm.getY();
@@ -127,7 +127,7 @@ public final class HiddenLaunchGameTests {
         StrikeService.siren(level, WeaponType.MISSILE, at);
         h.assertTrue(other.has(S2C.Siren.class) == enabled, "conventional siren policy");
         h.assertFalse(far.has(S2C.Siren.class), "conventional siren escaped radius");
-        h.assertTrue(NuclearStrikes.launch(level, at, 1, true, owner.player), "ICBM failed");
+        h.assertTrue(NuclearStrikes.launch(level, at, false, 1, true, owner.player, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "ICBM failed");
         h.assertTrue(other.has(S2C.NukeWarning.class) == enabled, "non-owner learned of ICBM launch");
         h.assertTrue(far.has(S2C.NukeWarning.class) == enabled, "distant non-owner learned of launch");
         S2C.NukeWarning mine = owner.got.stream().filter(S2C.NukeWarning.class::isInstance).map(S2C.NukeWarning.class::cast).findFirst().orElseThrow();

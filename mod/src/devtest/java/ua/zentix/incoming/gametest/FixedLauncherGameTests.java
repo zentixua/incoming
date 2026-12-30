@@ -46,6 +46,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Munitions;
 import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.VirtualFlights;
@@ -258,7 +259,7 @@ public final class FixedLauncherGameTests {
                 .thenExecute(() -> {
                     // in stock there is still a started package “Grad”: Shahed - separately
                     h.assertTrue(shaheds(be) == 3, "after the first Shahed in stock " + shaheds(be));
-                    ServerActions.recall(level.getServer(), owner, "check");
+                    StandDown.recall(level.getServer(), owner, "check");
                     h.assertTrue(!SalvoData.busy(level, origin) && SalvoData.get(level).remaining(owner) == 0, "the all-clear did not cancel the salvo");
                     h.assertTrue(shaheds(be) == 3, "the lights out touched the stock: " + shaheds(be));
                 })
