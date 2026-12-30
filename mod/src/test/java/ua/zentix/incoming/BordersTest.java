@@ -40,7 +40,7 @@ class BordersTest {
     void theInsideOfAPartIsItsOwn() throws IOException {
         TreeSet<String> found = new TreeSet<>();
         for (Path root : Stream.concat(Stream.of("src/main", "explosions/src/main", "fires/src/main").map(Path::of), PARTS.stream().map(BordersTest::part)).toList())
-            found.addAll(finds(root, f -> true, "\\bua\\.zentix\\.(?:" + String.join("|", PARTS) + ")\\.(?:inside|run|game|jolt)\\.\\w+"));
+            found.addAll(finds(root, f -> f.endsWith(".java"), "\\bua\\.zentix\\.(?:" + String.join("|", PARTS) + ")\\.(?:inside|run|game|jolt)\\.(?:\\w+|\\*)"));
         // a part's own
         found.removeIf(line -> line.contains(": ua.zentix." + line.substring(0, line.indexOf('/')) + "."));
         assertEquals(Set.of("blast/run/Matter.java: ua.zentix.destruction.game.Materials", "blast/run/Sections.java: ua.zentix.destruction.game.Materials",
@@ -60,9 +60,11 @@ class BordersTest {
     @Test
     void onlyTheClientHalfNamesTheClient() throws IOException {
         TreeSet<String> found = new TreeSet<>();
-        Predicate<String> server = f -> f.endsWith(".java") && !f.contains("/client/") && !f.contains("/mixin/");
-        for (String part : PARTS) if (!part.equals("scene")) found.addAll(finds(part(part), server, "\\b(?:ua\\.zentix\\.(?:scene|matter)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.\\w+"));
-        found.addAll(finds(Path.of("src/main"), server, "\\b(?:ua\\.zentix\\.(?:scene|matter|\\w+\\.client)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.\\w+"));
+        Predicate<String> server = f -> f.endsWith(".java") && !f.contains("/client/");
+        for (String part : PARTS) if (!part.equals("scene")) found.addAll(finds(part(part), server, "\\b(?:ua\\.zentix\\.(?:scene|matter)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.(?:\\w+|\\*)"));
+        // mixins of the client's list (incoming.mixins.json) that no package `client` holds
+        Predicate<String> ours = server.and(f -> !f.matches(".*/mixin/(?:sodium|voxy|xaero)/.*|.*/mixin/level/ClientBlockChangeMixin\\.java"));
+        found.addAll(finds(Path.of("src/main"), ours, "\\b(?:ua\\.zentix\\.(?:scene|matter|\\w+\\.client)|net\\.minecraft\\.client|com\\.mojang\\.blaze3d)\\.(?:\\w+|\\*)"));
         assertEquals(Set.of(), found, "a package `client` may use it");
     }
 

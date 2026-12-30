@@ -8,6 +8,7 @@ paths:
   - "mod/explosions/**"
   - "mod/fires/**"
   - "tools/clean_install.py"
+  - "mod/src/test/java/ua/zentix/incoming/BordersTest.java"
 ---
 
 # Libraries (`mod/matter`, `mod/effects`)
