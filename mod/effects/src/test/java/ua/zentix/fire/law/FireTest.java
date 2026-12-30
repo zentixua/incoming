@@ -291,9 +291,21 @@ class FireTest {
         assertTrue(wood(.9) < .02);
     }
 
-    /** Share of a wood that is gone, lit by a heap of boards. */
+    /** What the flames reach grows by the climate of its place, as what was lit does. */
+    @Test
+    void theClimateOfThePlaceCounts() {
+        Yard wet = new Yard();
+        wet.damp = .9;
+        assertTrue(wood(wet, 0) < .02);
+    }
+
     private static double wood(double damp) {
-        Yard y = new Yard().wood(40);
+        return wood(new Yard(), damp);
+    }
+
+    /** Share of a wood that is gone, lit by a heap of boards. */
+    private static double wood(Yard y, double damp) {
+        y.wood(40);
         int all = y.fuel();
         y.start(7);
         y.fire.damp = damp;

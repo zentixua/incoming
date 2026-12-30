@@ -124,12 +124,6 @@ public final class Acoustics {
         return SPEED / gap;
     }
 
-    /** Smooth 0→1 step between a and b. */
-    public static double smoothstep(double a, double b, double x) {
-        double t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-        return t * t * (3 - 2 * t);
-    }
-
     private static double sq(double x) {
         return x * x;
     }

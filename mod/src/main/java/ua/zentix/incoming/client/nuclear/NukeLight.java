@@ -19,7 +19,6 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.base.api.BlackBody;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.FlashLight;
-import ua.zentix.incoming.nuclear.model.MushroomModel;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.util.Terrain;
 
@@ -286,13 +285,10 @@ public final class NukeLight {
 
     /** The ball's light at {@code eye} with nothing before it. */
     private static double unhidden(ClientNuclear.Active a, Vec3 eye, float partial) {
-        MushroomModel.Shape shape = NukeBall.shape(a, partial);
-        if (shape == null) return 0;
-        double[] centre = new double[3], rgb = new double[4];
-        NukeBall.centre(a, shape, centre);
-        FlashLight.world(shape, a.d.yieldKt(), a.d.surface(), rgb);
-        double distance = a.d.metres(new Vec3(centre[0], centre[1], centre[2]).distanceTo(eye));
-        return rgb[3] * FlashLight.dilution(shape.capR(), distance) * ThermalModel.transmittance(distance, a.d.visibility());
+        NukeBall.Now now = NukeBall.now(a, partial);
+        if (now == null) return 0;
+        double distance = a.d.metres(now.centre().distanceTo(eye));
+        return now.light()[3] * FlashLight.dilution(now.shape().capR(), distance) * ThermalModel.transmittance(distance, a.d.visibility());
     }
 
     /** Pre-flash state, before the first live source starts to brighten the frame. */
@@ -401,24 +397,17 @@ public final class NukeLight {
     /** Same light law for the player's eye at pulse acquisition and the frame camera at render time. */
     static FlashLight.Eye sample(ClientLevel level, ClientNuclear.Active a, Vec3 eye, float partial) {
         Detonation d = a.d;
-        MushroomModel.Shape shape = NukeBall.shape(a, partial);
-        if (shape == null && a.seconds(partial) > 0) return FlashLight.Eye.DARK;
+        NukeBall.Now now = NukeBall.now(a, partial);
+        if (now == null && a.seconds(partial) > 0) return FlashLight.Eye.DARK;
         double radius = FireballModel.maxRadius(d.yieldKt(), d.surface());
-        Vec3 source = d.burst();
-        double light = 0;
-        if (shape != null) {
-            double[] centre = new double[3], rgb = new double[4];
-            NukeBall.centre(a, shape, centre);
-            source = new Vec3(centre[0], centre[1], centre[2]);
-            FlashLight.world(shape, d.yieldKt(), d.surface(), rgb);
-            light = rgb[3] * FlashLight.dilution(shape.capR(), d.metres(source.distanceTo(eye)));
-        }
+        Vec3 source = now == null ? d.burst() : now.centre();
         double distance = d.metres(source.distanceTo(eye));
+        double light = now == null ? 0 : now.light()[3] * FlashLight.dilution(now.shape().capR(), distance);
         double total = ThermalModel.transmittance(distance, d.visibility());
         // Use the same uniform-air path for beam and total, as world relight; subtracting an altitude-thinned
         // beam from a sea-level total would erase scattered light at an elevated burst.
         double beam = Math.exp(-Sight.KOSCHMIEDER * distance / d.visibility());
-        double ballRadius = shape != null ? d.blocks(shape.capR()) : d.blocks(radius);
+        double ballRadius = d.blocks(now == null ? radius : now.shape().capR());
         double share = visible(level, eye, source, d.groundY(), ballRadius);
         // glare and dazzle keep a yes/no source: seen while most of the disc is
         boolean seen = share >= 0.5;

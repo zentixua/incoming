@@ -52,19 +52,6 @@ public final class DynamicLights {
         }
     }
 
-    /** Debug: light sources the mod tracks, −1 without it. */
-    public static int sources() {
-        if (!looked) find();
-        MethodHandle c = count;
-        if (c == null) return -1;
-        try {
-            return (int) c.invoke(get.invoke());
-        } catch (Throwable t) {
-            off(t);
-            return -1;
-        }
-    }
-
     private static void find() {
         looked = true;
         if (!ModList.get().isLoaded(MOD)) return;

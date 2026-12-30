@@ -112,6 +112,14 @@ class GateTest(unittest.TestCase):
         self.assertNotIn("test_x", found)
         self.assertNotIn("tools/x.py", found)
 
+    def test_a_named_member_exists(self):
+        self.repo.write("src/a/Ball.java", "/** The class of { all. */\nclass Ball extends Cup {\n    record Inner(int own) {}\n}\n")
+        self.repo.write("src/a/Cup.java", "class Cup extends Outside {\n    int inherited;\n}\n")
+        self.repo.write("src/a/Dish.java", "class Dish {\n    int here;\n}\n")
+        self.repo.write(".claude/rules/area.md", RULE + "`Ball.Inner`, `Ball.own`, `Ball.inherited`, `Ball.fromOutside`, `Dish.here`, `Dish.HE*`, `Level.gone`, `Dish.java`\n`Dish.gone`, `x.Dish.gone2`\n")
+        self.repo.commit("members")
+        self.assertEqual([p for p in self.problems() if "does not have" in p], [".claude/rules/area.md: names `Dish.gone`, which Dish does not have"])
+
     def test_skills_stay_out_of_the_plugin(self):
         # the plugin loads in every project of the claude.ai account; skills belong to this repository only
         self.repo.write(str(check_knowledge.PLUGIN / "skills/look/SKILL.md"), "x")

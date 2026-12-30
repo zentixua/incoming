@@ -1,7 +1,6 @@
 package ua.zentix.blast.run;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
-import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -19,16 +18,14 @@ final class World implements BlockWindow {
     private static final Object EMPTY = new Object(), ABSENT = new Object();
 
     private final ServerLevel level;
-    private final Function<BlockState, Stuff> facts;
     /** Taken by a blast before, though the world still shows them. */
     private final Long2LongOpenHashMap gone;
     private final int low, high;
     private final Object[] near = new Object[SIDE * SIDE * SIDE];
     private final int ox, oy, oz;
 
-    World(ServerLevel level, Function<BlockState, Stuff> facts, Long2LongOpenHashMap gone, int x, int y, int z) {
+    World(ServerLevel level, Long2LongOpenHashMap gone, int x, int y, int z) {
         this.level = level;
-        this.facts = facts;
         this.gone = gone;
         low = level.getMinBuildHeight();
         high = level.getMaxBuildHeight();
@@ -40,7 +37,7 @@ final class World implements BlockWindow {
     /** As the laws read it. */
     Stuff stuff(int x, int y, int z) {
         BlockState s = state(x, y, z);
-        return s == null ? Stuff.UNKNOWN : s == AIR ? Stuff.AIR : facts.apply(s);
+        return s == null ? Stuff.UNKNOWN : s == AIR ? Stuff.AIR : Matter.of(s);
     }
 
     @Override
