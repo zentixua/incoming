@@ -30,7 +30,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
     private static final double AHEAD_COS = Math.cos(Math.toRadians(AHEAD_DEG)), BEHIND_COS = Math.cos(Math.toRadians(BEHIND_DEG));
 
     /**
-     * Noisy part at the ear after an open-air path: source sound power, A-level at ear, margin above background
+     * Noisy part at the ear after an open-air path: A-level at ear, margin above background
      * in the best octave ({@link Propagation#margin}) and high fraction (4 kHz octave relative to all sound).
      */
     record Heard(double level, double margin, double highs) {
