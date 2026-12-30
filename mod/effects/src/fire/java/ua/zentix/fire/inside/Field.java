@@ -1,15 +1,15 @@
 package ua.zentix.fire.inside;
 
-import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -42,6 +42,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Became;
 import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Consequences;
@@ -53,6 +54,7 @@ import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorldRules;
 import ua.zentix.fire.law.Cell;
 import ua.zentix.fire.law.Fire;
+import ua.zentix.fire.law.Marks;
 import ua.zentix.fire.law.Place;
 import ua.zentix.fire.law.Stuff;
 
@@ -89,7 +91,7 @@ public final class Field implements Place, Fire.Told {
     // ---- written down in a step ----
     private final Long2ObjectLinkedOpenHashMap<Cell> gone = new Long2ObjectLinkedOpenHashMap<>();
     /** A bit for the hash of each place in {@link #gone}: the law asks some hundred thousand times a step, and nearly none is there. */
-    private final long[] marks = new long[64];
+    private final Marks marks = new Marks(1 << 12);
     private final LongOpenHashSet looks = new LongOpenHashSet();
     private final List<Cell> news = new ArrayList<>();
     /** What was told of a block's strength and char, in tenths. */
@@ -102,6 +104,8 @@ public final class Field implements Place, Fire.Told {
     private final List<PutOut.Tally> outs = new ArrayList<>(), answered = new ArrayList<>();
     /** Burnt through and not yet out of the world: a step goes on when all of it is. */
     private final ArrayDeque<Cell> due = new ArrayDeque<>();
+    /** What burnt through and is being taken out of the world just now. */
+    private LongSet taken = LongSets.EMPTY_SET;
     /** Blocks taken out in one unit of work. */
     private static final int PORTION = 64;
 
@@ -133,6 +137,10 @@ public final class Field implements Place, Fire.Told {
         ATTACHMENTS.register(bus);
         Stuffs.register();
         WorkBudget.lane(Base.id("fire"), 100, .25, Field::work);
+        Became.listen((l, at, was, is) -> {
+            Field f = there(l);
+            if (f != null) f.became(at, was, is);
+        });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (!(e.getLevel() instanceof ServerLevel l) || !(e.getChunk() instanceof LevelChunk c)) return;
             if (c.hasData(Burnt.TYPE)) of(l).loaded(c);
@@ -166,6 +174,7 @@ public final class Field implements Place, Fire.Told {
     }
 
     public void gust(LevelChunk in, Predicate<BlockPos> stays) {
+        fire.changed(in.getPos().x, in.getPos().z);
         if (!in.hasData(Burnt.TYPE)) return;
         fresh();
         for (Cell c : List.copyOf(in.getData(Burnt.TYPE).cells.values())) {
@@ -489,8 +498,7 @@ public final class Field implements Place, Fire.Told {
         Stuff s = Stuffs.of(c.getBlockState(spot.set(x, y, z)));
         if (!s.fuel() && s != Stuff.GLASS) return s;
         long key = BlockPos.asLong(x, y, z);
-        long mark = HashCommon.mix(key);
-        return (marks[(int) (mark >>> 6 & 63)] >>> mark & 1) != 0 && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
+        return marks.may(key) && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
     }
 
     /** Rain and heat of the biome: a savanna is dry, a jungle wet (game numbers). */
@@ -510,14 +518,20 @@ public final class Field implements Place, Fire.Told {
     public void gone(Cell c) {
         long key = BlockPos.asLong(c.x, c.y, c.z);
         gone.put(key, c);
-        mark(key);
+        marks.add(key);
         LevelChunk in = chunk(c.x, c.z);
         if (in != null) in.getData(Burnt.TYPE).cells.put(key, c);
     }
 
-    private void mark(long key) {
-        long mark = HashCommon.mix(key);
-        marks[(int) (mark >>> 6 & 63)] |= 1L << mark;
+    private void refuse(BlockPos at) {
+        refused.add(at.asLong());
+        fire.changed(at.getX(), at.getY(), at.getZ());
+    }
+
+    private void became(BlockPos at, BlockState was, BlockState is) {
+        Stuff now = Stuffs.of(is);
+        // the law itself burnt that through
+        if (Stuffs.of(was) != now && !(now == Stuff.AIR && taken.contains(at.asLong()))) fire.changed(at.getX(), at.getY(), at.getZ());
     }
 
     /** Another block stands there than the one that burnt: it is new. */
@@ -579,6 +593,8 @@ public final class Field implements Place, Fire.Told {
 
     private void unloaded(LevelChunk c) {
         fresh();
+        // those beside it cannot be changed now
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) fire.changed(c.getPos().x + x, c.getPos().z + z);
         if (!c.hasData(Burnt.TYPE)) return;
         fire.unread();
         leaving = true;
@@ -626,7 +642,7 @@ public final class Field implements Place, Fire.Told {
             writers.clear();
             if (!toldFar.isEmpty()) far(List.of());
             toldFar.clear();
-            fire.unread();
+            fire.rest();
             return false;
         }
         fire.off = !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);
@@ -638,8 +654,8 @@ public final class Field implements Place, Fire.Told {
     }
 
     private void begin(double dt) {
-        Arrays.fill(marks, 0);
-        gone.keySet().forEach(this::mark);
+        marks.clear();
+        for (long key : gone.keySet()) marks.add(key);
         Wind wind = Wind.at(level).low();
         fire.windX = wind.x() * wind.speed();
         fire.windZ = wind.z() * wind.speed();
@@ -671,7 +687,7 @@ public final class Field implements Place, Fire.Told {
                     caught(p, e.getIntKey());
                     continue;
                 }
-                refused.add(p.asLong());
+                refuse(p);
                 fire.take(p.getX(), p.getY(), p.getZ());
             }
         });
@@ -756,8 +772,11 @@ public final class Field implements Place, Fire.Told {
                 if (now.hasBlockEntity()) Unopened.falls(level, p);
                 portion.add(p, now, now.getFluidState().createLegacyBlock(), held);
             }
-            for (BlockPos p : all) if (!good.contains(p.asLong())) refused.add(p.asLong());
-            writer.wake(writer.set(portion));
+            for (BlockPos p : all) if (!good.contains(p.asLong())) refuse(p);
+            taken = good;
+            List<BlockPos> went = writer.set(portion);
+            taken = LongSets.EMPTY_SET;
+            writer.wake(went);
         });
         show();
     }
