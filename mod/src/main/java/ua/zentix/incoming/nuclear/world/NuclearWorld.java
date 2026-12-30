@@ -537,6 +537,11 @@ public final class NuclearWorld {
         return scars.coming(chunk);
     }
 
+    /** This chunk is written down with its ruins, which come within seconds ({@link ScarQueue#savedWithRuins}). */
+    public boolean savedWithRuins(ServerLevel level, long chunk) {
+        return scars.savedWithRuins(chunk, level.getGameTime());
+    }
+
     /**
      * Whether players far away were already given this chunk's ruins, which the world is yet to apply: a copy of it as it still stands, only scorched or with its lamps out, would put the
      * houses up again in their far picture. It goes with the ruins.
