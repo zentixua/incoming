@@ -11,6 +11,7 @@ would eat its cores. `during` is the scene, `after` the --after seconds that fol
 which few samples are told is a guess. Everything lands in mod/run/bench/<label>/<scene>: result.json, the recordings, server.log. About 5 GB of memory, no card.
 """
 import argparse
+import datetime
 import json
 import os
 import pathlib
@@ -165,6 +166,12 @@ def cost(jfr, marks=(), cores=0):
     return [json.loads(row) for row in out.stdout.splitlines() if row.startswith("{")]
 
 
+def chunk_waits(log, mark):
+    """ms the server's thread stood for a chunk being made, each over 50 (devtest SyncWait). It naps for them by tenths of a millisecond, which no event of the recording tells."""
+    rows = re.findall(r"^\[(\S+ [\d:.]+)\].*SYNC WAIT ([\d.]+) ms", log.read_text(errors="replace"), re.M) if log.exists() else []
+    return [float(ms) for at, ms in rows if mark["from"] <= datetime.datetime.strptime(at, "%d%b%Y %H:%M:%S.%f").timestamp() * 1000 <= mark["to"]]
+
+
 def sent(out, mark):
     """MB a player was sent in a window, his worst second, the packets that weigh most."""
     all_ = {}
@@ -183,6 +190,7 @@ def sent(out, mark):
 def write(out, result, marks):
     rows = cost(out / "bench.jfr", marks, result["cores"])
     for row, mark in zip(rows, marks):
+        mark["chunkWaits"] = chunk_waits(out / "server.log", mark)
         row |= {"scene": result["scene"], "mark": mark, "sent": sent(out, mark)}
     (out / "result.json").write_text(json.dumps(result | {"windows": rows}, indent=1))
     return rows
@@ -207,10 +215,10 @@ def run(scene, args, label):
         soak.started.clear()
         # it holds the signals off for good, and there are scenes to come
         signals()
+    shutil.copy(soak.SERVER / "logs/latest.log", soak.RUN / "server.log")
     commit = subprocess.check_output(["git", "-C", str(soak.ROOT), "rev-parse", "--short", "HEAD"], text=True).strip()
     r = {"scene": scene, "commit": commit, "cores": args.cores or os.cpu_count(), "after": args.after}
     rows = write(soak.RUN, r, b.marks)
-    shutil.copy(soak.SERVER / "logs/latest.log", soak.RUN / "server.log")
     shutil.rmtree(soak.SERVER / "world")
     detail(rows)
 
@@ -218,7 +226,9 @@ def run(scene, args, label):
 # --- tables
 
 def waited(r):
-    return f", {r['mark']['queued']:.2f} no free core" if "queued" in r.get("mark", {}) else ""
+    m = r.get("mark", {})
+    return (f"; ready but without a free core {m['queued']:.2f} ms for every tick, its naps between ticks counted too" if "queued" in m else "") + (
+        f"; {len(m['chunkWaits'])} waits for a chunk over 50 ms, {sum(m['chunkWaits']):.0f} ms together" if m.get("chunkWaits") else "")
 
 
 def detail(rows, least=.02):
@@ -226,8 +236,9 @@ def detail(rows, least=.02):
         if not r["ticks"]:
             print(f"\n{r['name']}: no zentix.Tick in it (a recording of an older build, or not of a server)")
             continue
+        chunks = r["mark"]["chunks"] + " chunks loaded at the end; " if "mark" in r else ""
         print(f"\n**{r.get('scene', '')} {r['name']}**: {r['ticks']:.0f} ticks in {r['seconds']:.0f} s; {r['avg']:.2f} ms a tick ({r['cpu']:.2f} of them work, {r['collectedInTick']:.2f} memory collected{waited(r)}), 95 % {r['p95']:.1f}, 99 % {r['p99']:.1f}, worst {r['worst']:.0f}, "
-              f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {r['mark']['chunks'] + " chunks loaded at the end; " if "mark" in r else ""} {r['samples']:.0f} samples"
+              f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {chunks} {r['samples']:.0f} samples"
               + (f"; {100 * r['cut']:.0f} % of the stacks are cut short and may stand in a wrong line (-XX:FlightRecorderOptions=stackdepth=200)" if r["cut"] > .05 else ""))
         print("| system | ms a tick | stands and waits | between ticks | on other threads, % | allocated, MB/s | what holds it |\n|---|---|---|---|---|---|---|")
         by = {k: {p["system"]: p for p in r[k]} for k in ("systems", "waits", "between", "background", "allocation")}
@@ -258,12 +269,14 @@ def load(d):
     for x in runs(d):
         for f in x.glob("*/result.json"):
             r = json.loads(f.read_text())
+            if "waits" not in r["windows"][0]:
+                sys.exit(f"{f} is of an older bench: table --reread")
             found.setdefault(r["scene"], []).append(r)
     return {s: sorted(rs, key=lambda r: r["windows"][0]["avg"])[(len(rs) - 1) // 2] for s, rs in found.items()}
 
 
-def matrix(a, least=.3):
-    """Every system in every scene, ms a tick, `during / after`; dearest first by its worst place."""
+def matrix(label, a, least=.3):
+    """Every system in every scene, ms a tick, `during / after`; dearest first by its worst place. Work, waits and what goes on between ticks together."""
     scenes = [s for s in SCENES if s in a]
     cost_ = {}
     for s in scenes:
@@ -272,7 +285,7 @@ def matrix(a, least=.3):
                 for p in w[k]:
                     cell = cost_.setdefault(p["system"], {}).setdefault(s, [0, 0])
                     cell[i] += p["cost"]
-    print("\n| ms a tick, during / after | " + " | ".join(scenes) + " |\n|---|" + "---|" * len(scenes))
+    print(f"\n| {label}: ms a tick, during / after, between ticks too | " + " | ".join(scenes) + " |\n|---|" + "---|" * len(scenes))
     for name, of in sorted(cost_.items(), key=lambda c: -max(map(max, c[1].values()))):
         if max(map(max, of.values())) >= least:
             print(f"| {name} | " + " | ".join(" / ".join(f"{v:.1f}" for v in of.get(s, [0, 0])[:len(a[s]["windows"])]) for s in scenes) + " |")
@@ -302,8 +315,8 @@ def table(dirs, details):
                 cells.append(f"{w['avg']:.1f} / {w['p95']:.1f} / {w['worst']:.0f} | {w['over50']:.0f} | {w['allocatedMb'] / max(1, w['seconds']):.0f} | {w['longestPause']:.0f} | {back:.2f} | " + ", ".join(f"{p['system']} {p['cost']:.2f}" for p in top))
             if any(c.strip(" |") for c in cells):
                 print(f"| {s} {when} | " + " | ".join(cells) + " |")
-    for a in all_:
-        matrix(a)
+    for d, a in zip(dirs, all_):
+        matrix(pathlib.Path(d).name, a)
 
 
 def main():
@@ -314,13 +327,13 @@ def main():
     a.add_argument("--after", type=int, default=600, help="seconds measured after the scene")
     a.add_argument("--settle", type=int, default=45)
     a.add_argument("--runs", type=int, default=1)
-    a.add_argument("--cores", type=int, default=0, help="processors the server may use (0: all)")
+    a.add_argument("--cores", type=int, default=0, help="processors the server may use, or had when it was recorded (0: all)")
     a.add_argument("--heap", default="4g")
     a.add_argument("--details", action="store_true", help="table: every scene by system")
     a.add_argument("--reread", action="store_true", help="table: count the recordings anew")
     args = a.parse_args()
     if args.what == "cost":
-        return detail(cost(args.of[0]))
+        return detail(cost(args.of[0], cores=args.cores))
     if args.what == "table":
         for f in [f for d in (args.of if args.reread else []) for x in runs(d) for f in x.glob("*/result.json")]:
             r = json.loads(f.read_text())
