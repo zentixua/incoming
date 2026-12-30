@@ -84,6 +84,12 @@ class DevTake {
         }
     }
 
+    /** Lengths of the server's ticks that ended between two moments ({@link System#nanoTime}), ms, the shortest first. */
+    final double[] serverTicks(long from, long to) {
+        int n = Math.min(ticks, tickEnd.length);
+        return java.util.stream.IntStream.range(0, n).filter(i -> tickEnd[i] >= from && tickEnd[i] < to).mapToDouble(i -> tickNanos[i] / 1e6).sorted().toArray();
+    }
+
     /** After every rendered frame; true once the try is over (its answer is given). */
     boolean frame(Minecraft mc) {
         long now = System.nanoTime();

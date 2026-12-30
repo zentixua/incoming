@@ -381,6 +381,7 @@ case "$c" in
   variants) need_running; [ $# -ge 1 ] || { echo "variants '<command>'" >&2; exit 2; }; variants "$@" ;;
   way) need_running; hand "way ${1:-shipped}" ;;
   gap) need_running; [ $# -eq 1 ] || { echo "gap '<way> <seconds> <name> <command>' (tools/ball_gap.sh does it whole)" >&2; exit 2; }; hand "gap $1" 900 ;;
+  bench) need_running; [ $# -eq 1 ] || { echo "bench '<name> now|flash <from s> <seconds> <commands>' (tools/client_bench.sh does it whole)" >&2; exit 2; }; hand "bench $1" 1800 ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
   ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;
