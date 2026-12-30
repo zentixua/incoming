@@ -5,7 +5,7 @@
 #   tools/client_bench.sh table <dir> [<dir> …]       the tables again; several folders: side by side, as before and after
 #
 # Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, far (15 kt at 1.2 and 6 km);
-# city (1 Mt beside the town, 4.5 km); first (near again, in a game started anew). Each begins in the untouched world; one burst that is not counted goes before all. With a card about 25 minutes, without one two hours.
+# city (1 Mt beside the town, 4.5 km); first (near again, in a game started anew). Each begins in the untouched world; one burst that is not counted goes before all. One round: about 40 minutes without a card, by the length of the scenes some 20 with one.
 # Of each: frames; the render thread's and the tick's processor time by system, garbage and who makes it, all threads (async-profiler); the frame cut into pieces, each with its time on the card and
 # on the processor, its calls of the driver and the bytes given to the card (devtest DevBench, tools/gl_count); the smoke's passes on the card (-Dmatter.passes); collections; memory of the card.
 # Without a card the processor draws: the pieces' card column and every "driver" number mean nothing, the smoke is coarser (-Dmatter.bricks=192), frames are few: read our own code's time, garbage and calls there.
