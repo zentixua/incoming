@@ -15,6 +15,8 @@ public final class LabCells {
     private final ShapeTable table = new ShapeTable();
     private final CellPyramid pyramid = new CellPyramid();
     private final Map<Long, GasUnit> units = new HashMap<>();
+    /** Units all of air, and all of earth: by themselves, for the key of the section at -1, -1, -1 is below zero too. */
+    private final Map<Integer, GasUnit> even = new HashMap<>();
 
     public LabCells(Full full) {
         this.full = full;
@@ -44,7 +46,7 @@ public final class LabCells {
         if (blocks != null && sx >= in[0] && sx < in[2] && sz >= in[1] && sz < in[3]) full = blocks;
         else if (top != null) {      // most of it is all air or all earth
             int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE; for (int i = 0; i < 16; i++) { int h = top.applyAsInt(sx * 16 + (i & 3) * 4 + 2, sz * 16 + (i >> 2) * 4 + 2); low = Math.min(low, h); high = Math.max(high, h); }
-            boolean air = high <= sy * 16; if (air || low >= sy * 16 + 16) return units.computeIfAbsent(-1L - kind - (air ? 0 : 5), k -> { short[] ids = new short[4096]; java.util.Arrays.fill(ids, air ? ShapeTable.OPEN : ShapeTable.CLOSED); return pyramid.section(ids, table, kind); });
+            boolean air = high <= sy * 16; if (air || low >= sy * 16 + 16) return even.computeIfAbsent(kind + (air ? 0 : 5), k -> { short[] ids = new short[4096]; java.util.Arrays.fill(ids, air ? ShapeTable.OPEN : ShapeTable.CLOSED); return pyramid.section(ids, table, kind); });
         }
         long key = GasBricks.key(sx, sy, sz) * 5 + kind;
         GasUnit known = units.get(key);

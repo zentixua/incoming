@@ -34,7 +34,7 @@ final class LabMushroom {
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
-            "strikes", "burst", "end", "state", "states", "where", "since", "cost",
+            "strikes", "burst", "end", "state", "states", "where", "ages", "slice", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
             "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "second");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
@@ -98,7 +98,14 @@ final class LabMushroom {
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
             if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
-            if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
+            if (LabScenes.f(set, "where", 0) > 1 && n % 5 == 0) bricks(e, X, Z, base);
+            // the dust by its age since the front, on the way to the eye: the front's place and pace there are the wave's own
+            // slice=metres: the dust cut open along the wave's way, so far beside the eye: 500 m behind the front, 80 m high, white where a metre has half a depth and more
+            if (set.containsKey("slice") && n % 5 == 0 && play.matter.engine.running() instanceof double[] f) slice(e, X, Z, east, south, base, f[0], LabScenes.f(set, "slice", 0), new File(out, String.format(Locale.ROOT, "slice-%.2f.png", t)));
+            // what stands round the eye, by height: extinction, 1/m
+            if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0) round(e, base);
+            if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0 && play.matter.engine.running() instanceof double[] f) { System.out.printf(Locale.ROOT, "front %.0f m out at %.2f s, %.0f m/s%n", f[0], t, f[1]); LabScenes.ages(e, X, Z, Math.atan2(east, south), base, f[1], f[0] / f[1]); relief(e, X, Z, east, south, base, f[0]); }
+            if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f, %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             // air=: so many seconds apart the air and the dust round the eye go to a file (LabAir), told apart by dye=
             if (set.containsKey("air") && Math.floor((t + 1e-3) / LabScenes.f(set, "air", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "air", 1))) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
@@ -129,8 +136,71 @@ final class LabMushroom {
         return new float[]{(float) (X + dx - dx * c + dz * s), (float) (Z + dz - dz * c - dx * s)};
     }
 
+    private static void slice(MatterEngine e, float X, float Z, float east, float south, int base, double front, float beside, File to) throws java.io.IOException {
+        var m = volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD; BufferedImage i = new BufferedImage(1100, 160, BufferedImage.TYPE_INT_RGB);
+        for (int a = 0; a < 1100; a++) for (int c = 0; c < 160; c++) { double r = front + 50 - .5 * a, y = 80 - .5 * c, x = X + r * east + beside * south, z = Z + r * south - beside * east;
+            for (int l = 0; l < e.grid.deep; l++) { double g = MatterGrid.ACROSS[l], h = MatterGrid.UP[l]; int bx = (int) Math.floor(x / g / 16), by = (int) Math.floor((y + base) / h / 16), bz = (int) Math.floor(z / g / 16); Brick b = e.grid.get(l, bx, by, bz); if (b == null) continue;
+                int q = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + (int) Math.floor(z / g) - 16 * bz + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + (int) Math.floor((y + base) / h) - 16 * by + 1) * W + b.slot % e.ax * MatterEngine.PAD + (int) Math.floor(x / g) - 16 * bx + 1);
+                int v = (int) Math.min(510 * (m.get(q + 1) + m.get(q + 2)), 255); i.setRGB(a, c, v << 16 | v << 8 | (l % 2 == 0 ? v : v / 2)); break; } }
+        System.out.printf(Locale.ROOT, "SLICE front %.0f", front);
+        for (int l = 0; l < e.grid.deep; l++) for (int k = 0; k < 40; k++) { double r = front + 50 - 2 * k, x = X + r * east + beside * south, z = Z + r * south - beside * east, y = 1.; double g = MatterGrid.ACROSS[l], h = MatterGrid.UP[l]; int bx = (int) Math.floor(x / g / 16), by = (int) Math.floor((y + base) / h / 16), bz = (int) Math.floor(z / g / 16); Brick b = e.grid.get(l, bx, by, bz);
+            if (k == 0) System.out.printf("%n L%d:", l); if (b == null) { System.out.print(" -"); continue; }
+            int q = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + (int) Math.floor(z / g) - 16 * bz + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + (int) Math.floor((y + base) / h) - 16 * by + 1) * W + b.slot % e.ax * MatterEngine.PAD + (int) Math.floor(x / g) - 16 * bx + 1);
+            System.out.printf(Locale.ROOT, " %.2f", m.get(q + 1) + m.get(q + 2)); }
+        System.out.println(); javax.imageio.ImageIO.write(i, "png", to);
+    }
+
+    private static Map<Long, double[]> before = Map.of();
+    /** The front's in the default world, m/s. */
+    private static final double SPEED = 206;
+
+    /** How uneven the top of the dust is behind the front, on the way to the eye: columns 8 m wide, the height with half a depth of dust over it, by how far behind the front. */
+    private static void relief(MatterEngine e, float X, float Z, float east, float south, int base, double front) {
+        var m = volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD; Map<Long, java.util.TreeMap<Double, Double>> columns = new java.util.HashMap<>();
+        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 8) continue;
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, 2 * b.y + y / 8, 2 * b.z + z / 8) != null) continue;
+                double px = (b.x * 16 + x + .5) * g, pz = (b.z * 16 + z + .5) * g, Y = (b.y * 16 + y + .5) * h - base, r = Math.hypot(px - X, pz - Z); if (Y < 0 || Y > 80 || r > front || r < front - 400 || Math.abs((px - X) * south - (pz - Z) * east) > 200) continue;
+                int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double d = (m.get(i + 1) + m.get(i + 2)) * g * g * h / 64;
+                if (d > 0) columns.computeIfAbsent(((long) Math.floor(px / 8) << 32) ^ ((long) Math.floor(pz / 8) & 0xffffffffL), k -> new java.util.TreeMap<>(java.util.Comparator.reverseOrder())).merge(Y, d, Double::sum); } }
+        List<List<Double>> tops = new ArrayList<>(); for (int i = 0; i < 8; i++) tops.add(new ArrayList<>()); double depth = 0; int n = 0; Map<Long, double[]> now = new java.util.HashMap<>();
+        for (var c : columns.entrySet()) { double px = ((int) (c.getKey() >> 32) + .5) * 8, pz = (c.getKey().intValue() + .5) * 8, sum = 0, top = 0, last = 0, over = 0;
+            // between the cells the depth goes evenly
+            for (var y : c.getValue().entrySet()) { over = sum; sum += y.getValue(); if (top == 0 && sum > .5) { top = y.getKey() + (last > 0 ? (last - y.getKey()) * (.5 - (.5 - over) / y.getValue()) : 0); } last = y.getKey(); }
+            depth += sum; n++; now.put(c.getKey(), new double[]{top, front - Math.hypot(px - X, pz - Z)}); tops.get(Math.clamp((int) ((front - Math.hypot(px - X, pz - Z)) / 50), 0, 7)).add(top); }
+        StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "relief, m (P10 P50 P90), depth %.1f:", depth / Math.max(n, 1))); for (int i = 0; i < 8; i++) { var l = tops.get(i); if (l.size() < 9) continue; l.sort(null); s.append(String.format(Locale.ROOT, " %d m %.0f %.0f %.0f |", i * 50 + 25, l.get(l.size() / 10), l.get(l.size() / 2), l.get(l.size() * 9 / 10))); } System.out.println(s);
+        // the mass .3 to 1.6 s behind the front, as the reference's was measured: how many places rose and sank by over 1 m since the last time, a quarter of a second ago, and how deep the hollows are within 20 m
+        double rose = 0, sank = 0; List<Double> hollows = new ArrayList<>(); int seen = 0;
+        for (var c : now.entrySet()) { double[] v = c.getValue(), old = before.get(c.getKey()); if (v[1] < .3 * SPEED || v[1] > 1.6 * SPEED) continue;
+            if (old != null && old[1] > 0) { seen++; if (v[0] - old[0] > 1) rose++; if (v[0] - old[0] < -1) sank++; }
+            double low = v[0], high = v[0]; int round = 0; for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { double[] o = now.get(((c.getKey() >> 32) + i << 32) ^ ((long) (c.getKey().intValue() + j) & 0xffffffffL)); if (o != null) { round++; low = Math.min(low, o[0]); high = Math.max(high, o[0]); } } if (round == 9) hollows.add(high - low); }
+        hollows.sort(null); if (seen > 20 && hollows.size() > 20) System.out.printf(Locale.ROOT, "ALIVE .3 to 1.6 s behind: rose %.0f %%, sank %.0f %%, crest to hollow within 20 m %.1f m (half of places), %.1f (a tenth), of %d places%n", 100 * rose / seen, 100 * sank / seen, hollows.get(hollows.size() / 2), hollows.get(hollows.size() * 9 / 10), seen);
+        before = now;
+    }
+
+    /** The dust within 25 m of the eye by height over the ground: its mean extinction, 1/m, and the share of places with next to none. */
+    private static void round(MatterEngine e, int base) {
+        var m = volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD; float[] eye = new float[3]; e.eyeAt(eye); double[] ends = {0, 1, 2, 4, 8, 12, 16, 20, 25, 30, 40}, d = new double[10], v = new double[10], none = new double[10];
+        for (Brick b : e.grid.at) if (b != null) { float g = MatterGrid.ACROSS[b.level], h = MatterGrid.UP[b.level]; if (g > 8) continue;
+            for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (b.level > 0 && e.grid.get(b.level - 1, 2 * b.x + x / 8, 2 * b.y + y / 8, 2 * b.z + z / 8) != null) continue;
+                double Y = (b.y * 16 + y + .5) * h - base; if (Math.hypot((b.x * 16 + x + .5) * g - eye[0], (b.z * 16 + z + .5) * g - eye[2]) > 25 || Y < 0) continue; int k = 0; while (k < 10 && Y >= ends[k + 1]) if (++k == 10) break; if (k == 10) continue;
+                int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double a = m.get(i + 1) + m.get(i + 2), w = g * g * h; d[k] += a * w; v[k] += w; if (a < .02) none[k] += w; } }
+        StringBuilder s = new StringBuilder("round the eye, 1/m (clear, %):"); for (int k = 0; k < 10; k++) s.append(String.format(Locale.ROOT, " %.0f m %.2f (%.0f)", ends[k], d[k] / Math.max(v[k], 1e-9), 100 * none[k] / Math.max(v[k], 1e-9))); System.out.println(s);
+    }
+
+    /** Where the bricks are: by level, how far from the burst and from the eye, how high. */
+    private static void bricks(MatterEngine e, float X, float Z, int base) {
+        java.util.TreeMap<String, Integer> many = new java.util.TreeMap<>(); float[] eye = new float[3]; e.eyeAt(eye);
+        for (Brick b : e.grid.at) if (b != null) {
+            float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16, x = (b.x + .5f) * s - X, z = (b.z + .5f) * s - Z, y = b.y * t - base; double r = Math.hypot(x, z), d = Math.hypot(x + X - eye[0], z + Z - eye[2]);
+            many.merge(String.format(Locale.ROOT, "cells %3.0f m, %s, %4.0f m out, %4.0f m off%s", MatterGrid.ACROSS[b.level], y > 100 ? "aloft" : "low  ", Math.floor(r / 500) * 500, Math.floor(d / 500) * 500, b.empty ? ", empty" : ""), 1, Integer::sum);
+        }
+        many.forEach((k, v) -> { if (v > 3) System.out.println("  " + v + ": " + k); });
+    }
+
     /** A quarter of a city of real blocks in the land: {@code x:z:side:tall:seed}, its low corner at the world's x and z, houses with rooms, windows, doors, holes in their roofs, yards. */
-    private static LabWorld quarter(LabWorld land, String words, int ox, int oz, int base) {
+    static LabWorld quarter(LabWorld land, String words, int ox, int oz, int base) {
         String[] q = words.split(":"); int x0 = Integer.parseInt(q[0]) - ox, z0 = Integer.parseInt(q[1]) - oz, side = Integer.parseInt(q[2]), tall = Integer.parseInt(q[3]); java.util.Random r = new java.util.Random(Long.parseLong(q[4]));
         LabWorld w = new LabWorld(x0, z0, side, side, base - 16, base + tall + 8); w.ground = land.ground; w.game = true; w.view = land.view; w.hills = land.hills; w.box(x0, base - 16, z0, x0 + side, base, z0 + side, 1); w.box(x0, base, z0, x0 + side, base + tall + 8, z0 + side, 0);
         for (int x = x0 + 3; x < x0 + side - 24; x += 22 + r.nextInt(5)) for (int z = z0 + 3 + r.nextInt(4); z < z0 + side - 22; z += 19 + r.nextInt(5)) {
@@ -280,7 +350,7 @@ final class LabMushroom {
     }
 
     /** An island of hills up to {@code relief} m high in a sea at the world's height 62, with houses up to {@code town} m high round its middle. */
-    private static int land(int x, int z, int base, double relief, double town) {
+    static int land(int x, int z, int base, double relief, double town) {
         double h = relief * (Math.sin(x / 170.) * Math.cos(z / 130.) + .3 * Math.sin(x / 23. + z / 31.)), r = Math.hypot(x, z); int g = base + (int) Math.round(h);
         int a = Math.floorDiv(x, 24), b = Math.floorDiv(z, 24); long q = (a * 73856093L ^ b * 19349663L) * 0x9E3779B97F4A7C15L >>> 40;
         if (r < 1200 && Math.floorMod(x, 24) < 16 && Math.floorMod(z, 24) < 14 && q % 3 > 0) g += (int) (town * (.2 + .8 * (q >> 4 & 255) / 255.));

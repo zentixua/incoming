@@ -18,6 +18,7 @@
         { "name": "BallHeld", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] },
         { "name": "BallDust", "type": "matrix4x4", "count": 16, "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] },
         { "name": "BallGround", "type": "float", "count": 1, "values": [0.0] },
+        { "name": "BallFilm", "type": "float", "count": 2, "values": [0.0, 0.0] },
         { "name": "BallShade", "type": "float", "count": 4, "values": [0.0, 0.0, 0.0, 0.0] }
     ]
 }

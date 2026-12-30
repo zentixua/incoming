@@ -47,6 +47,8 @@ public final class MatterLab {
                 LOW = make("low", .93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
                 // an evening whose light comes from behind the burst, as in the reference of the nuclear wave (docs/design/wave-passport.md)
                 GLOW = make("glow", -.5f, .2f, .85f, new float[]{1.5f, .68f, .2f}, new float[]{.2f, .17f, .14f}, new float[]{.45f, .33f, .2f}, 1),
+                // the game's own evening at 12700 ticks, the sun a degree and a half high behind the burst (Daylight.part): its films of the wave are taken by it
+                DUSK = make("dusk", -.3f, .024f, .95f, new float[]{.63f, .25f, .024f}, new float[]{.217f, .218f, .236f}, new float[]{.6f, .25f, .09f}, 0),
                 // the sun of the film of Fizeau: from the right, behind the cloud
                 FIZEAU = make("fizeau", .75f, .33f, .57f, new float[]{3.4f, 2.8f, 2.1f}, new float[]{.30f, .42f, .66f}, new float[]{.36f, .46f, .62f}, 1.05f),
                 // as the game has it by day at 3000 ticks

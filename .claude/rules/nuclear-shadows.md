@@ -11,7 +11,8 @@ paths:
 # Shadows of a nuclear ball, and its light on the world
 
 - Light on the world, bodies, the hand and into the eye is one function, `FlashLight.world` (held with the seen fire); `FlashLight.source` is
-  the skin itself. The two differ only below 3000 K. By day the frame's exposure holds the lit side near white (`NukeLight.BLINDING`), else no shade shows.
+  the skin itself. The two differ only below 3000 K. By day the frame's exposure holds the lit side near white (`NukeLight.BLINDING`), else no shade shows;
+  how far, says the meter of what the land on the picture gives back (`BallMeter`): no number of its own for a place. Under a shader pack the light goes through the pack's film curve (`packLit`).
 - Shadows (`fx/layer/BallShadow`; how: `docs/design/fireball-light.md` 4.5) are rays through maps that stand in the world: heights `BallGround`, blocks `Solids`. Never
   from the frame's depth: they came and went with the turn of the head. After a change of `ball_shadow.glsl`: `uv run tools/ball_shadow_gl.py`.
   - Only the beam is held back; what is scattered and bounced stays. Outside the block window a column is solid to its top; seams are spread over the rays (`u`).

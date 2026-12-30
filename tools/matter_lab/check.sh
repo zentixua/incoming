@@ -16,6 +16,8 @@ lab walls opened size=15 rock=2 end=3 tnt=1 coarse=64 opens=.5:1 limit=.01      
 lab walls full place=house size=5 rock=1 end=1 coarse=64 eye=50 crowd=200 slots=48 keeps=.97   # no brick is left: the smoke of a shut house waits inside
 lab swept swept                         # what lies on a street once: a blast in a shut yard leaves it there, a second one finds the rest, a joiner told newest first sees no more of it
 lab unheard unheard                     # walls fall, and the coarse bricks hear of it after the fine ones: the air is as fast as with all told at once (1.5 times at most; 9 times without its law)
+lab raid ground end=5.5 mixed=600 hearths=6 watts=3e5 every=0 side=60 near=60 wind=5 windz=4 angle=.08 late=1 chunky=1 cx=-120 cz=880 seed=3 relief=40 city=60    # fires in a hilly town, half of the bricks still guessed: no smoke is made (17 % without one openness for a face)
+lab raid unread end=6.5 mixed=100 hearths=5 watts=3e5 every=0 side=60 near=60 wind=6 windz=5 angle=.12 late=1 chunky=1 cx=-90 cz=930 seed=6 relief=60 city=90 slots=300 most=30    # the same, read within ten seconds: the air stays as fast as over known ground (25 m/s; 41 without, and 67 later)
 lab hills hills                         # wind and fires over hills in coarse cells: air does not leak away
 lab draught draught                     # a burning quarter: draughts between houses do not gain speed for ever (4.6 m/s)
 lab sides sides                         # one push moves the air alike where finer cells begin and end (.01 apart)
@@ -32,7 +34,7 @@ lab calm calm                           # lumps of a great cloud at rest smooth 
 lab sunny sunny                         # the sun in the zenith is on all of a cloud's upper half (.8 of the top's light at least)
 lab brink brink                         # no line in smoke before the edge of the drawn land (steps by .2 of 255, 1.6 where rays are not joined over it)
 lab eaves eaves                         # under a roof no air comes from nowhere beside a great burst (a leak of 1.8 1/s)
-lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead, then up
+lab surge surge check=1 trees=0 finest=2 slots=320 from=1.5                           # a great front throws its dust ahead and up at once, and it stays behind
 lab surge crowd crowd=1 trees=0 finest=0 vast=1 dist=700 v=600 from=1.1 dt=.9         # a late first step has bricks for all it asks
 lab surge streets town=1 check=1 law=1 vast=1 trees=0 finest=2 from=.7 dist=700 v=620 lasts=.5 ahead=89 up=89     # calm air in streets
 lab surge foot blinks=20 law=1 vast=1 trees=0 finest=2 angle=.03 from=2.6 dist=1900 v=220 lasts=.94 top=19.5 ahead=36 up=36 stand=33     # the foot of far dust does not blink

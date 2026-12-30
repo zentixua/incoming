@@ -141,6 +141,11 @@ public final class TerrainTiles {
             return Arrays.equals(height, o.height) && Arrays.equals(color, o.color) && Arrays.equals(depth, o.depth);
         }
 
+        /** {@link TerrainSource.Column#ground}. */
+        double ground(int i) {
+            return new TerrainSource.Column(height[i], MapColor.byId(color[i] & 0x3F), depth[i], canopy[i]).ground();
+        }
+
         void set(int i, TerrainSource.Column c) {
             height[i] = (short) Mth.clamp(c.height(), Short.MIN_VALUE + 1, Short.MAX_VALUE);
             color[i] = (byte) c.color().id;
@@ -397,7 +402,7 @@ public final class TerrainTiles {
             });
             layer.source.known(current, GroundChanges::area);
         }
-        if (++ticks % PREFETCH_PERIOD == 0) {
+        if (++ticks % PREFETCH_PERIOD == 0 || sightMoved()) {
             boolean shown = shownAt != 0 && System.nanoTime() - shownAt < SHOWN_NS;
             prefetching = prefetchWanted(IncomingConfig.CLIENT.mapPrefetch.get(), opened,
                     () -> player.getInventory().contains(s -> s.is(ModItems.DESIGNATOR.get())));
@@ -409,7 +414,7 @@ public final class TerrainTiles {
                     dropPartial(layer);
                     continue;
                 }
-                List<Key> keys = withSight(around(player.getX(), player.getZ()), layer.far ? rested() : null);
+                List<Key> keys = withSight(around(player.getX(), player.getZ()), layer.far ? rests : null);
                 // Chunk layer only where the client has chunks.
                 if (!layer.source.offThread()) keys.removeIf(k -> !nearPlayer(k));
                 layer.prefetch = new HashSet<>(keys);
@@ -420,6 +425,9 @@ public final class TerrainTiles {
                 if (layer.source.offThread() && !shown) request(current, layer, keys, true);
             }
         }
+        // the player waits for the zone in the sight: its tiles are asked for each tick, as many at once as the source reads. Two in ten ticks made it wait 6-12 s
+        // beside those round the player: Distant Horizons may never answer these, and with every place taken the sight's own were not even asked for
+        if (prefetching && far != null && !far.broken && far.source.offThread() && rests != null) request(current, far, sightKeys(rests), true, PREFETCH_JOBS + jobLimit(false, far.source.parallelism()));
         // Chunk layer is game-thread-only: partial reads each tick under a clock deadline; no remote or map means no work.
         if (!prefetching) return;
         long deadline = System.nanoTime() + PREFETCH_TICK_NS;
@@ -601,8 +609,7 @@ public final class TerrainTiles {
                 int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
                 int j = pz * SIZE + px;
                 if (!t.columns.has(j)) continue;
-                return new TerrainSource.Column(t.columns.height[j], MapColor.byId(t.columns.color[j] & 0x3F), t.columns.depth[j],
-                        t.columns.canopy[j]).ground();
+                return t.columns.ground(j);
             }
         }
         return Double.NaN;
@@ -715,6 +722,8 @@ public final class TerrainTiles {
         opened = false;
         shownAt = 0;
         prefetching = false;
+        looking = rests = null;
+        rest = new SightRest();
         // DH event queue would retain wrappers of the world we left.
         if (distantHorizons) DistantHorizonsTerrain.clearChanges();
         // LSS data to disk: next login receives only changes.
@@ -800,10 +809,12 @@ public final class TerrainTiles {
     /** Place the binoculars look at with the zone's radius, and the tick it was last told ({@link #sight}). */
     private record Looked(double x, double z, double radius, long tick) {}
 
+    /** The place last told, and the same while the sight rests, null otherwise. */
     @Nullable
-    private static Looked looked, looking;
+    private static Looked looking, rests;
+    private static SightRest rest = new SightRest();
     /** Round the zone's edge, blocks: crowns before it are looked through to their ground. */
-    private static final int SIGHT_ROUND = 32;
+    public static final int SIGHT_ROUND = 32;
     /** Tiles to each side of the sight's own at most. */
     static final int SIGHT_RADIUS = 3;
 
@@ -812,13 +823,55 @@ public final class TerrainTiles {
         looking = new Looked(x, z, radius, ticks);
     }
 
-    /** Where the sight has stayed on one tile since the last look at the prefetch: a sweep over the land reads nothing. */
-    @Nullable
-    private static Looked rested() {
-        Looked was = looked, now = looking != null && ticks - looking.tick <= 2 ? looking : null;
-        looked = now;
-        return was != null && now != null && Math.floorDiv(Mth.floor(was.x), SIZE) == Math.floorDiv(Mth.floor(now.x), SIZE)
-                && Math.floorDiv(Mth.floor(was.z), SIZE) == Math.floorDiv(Mth.floor(now.z), SIZE) ? now : null;
+    /** Once a tick: whether the sight rests where other tiles are wanted than before. */
+    private static boolean sightMoved() {
+        Looked was = rests, now = looking != null && ticks - looking.tick <= 2 ? looking : null;
+        rest.tick(now != null, now == null ? 0 : now.x, now == null ? 0 : now.z, now != null && far != null && sightLacks(far, now));
+        rests = rest.resting() ? now : null;
+        return rests != null && (was == null || tile(was.x) != tile(now.x) || tile(was.z) != tile(now.z) || sightRadius(was.radius) != sightRadius(now.radius));
+    }
+
+    private static boolean sightLacks(Layer from, Looked at) {
+        int cx = tile(at.x), cz = tile(at.z), r = sightRadius(at.radius);
+        for (int tz = cz - r; tz <= cz + r; tz++) for (int tx = cx - r; tx <= cx + r; tx++) if (!read(from, tx, tz)) return true;
+        return false;
+    }
+
+    private static int tile(double at) {
+        return Math.floorDiv(Mth.floor(at), SIZE);
+    }
+
+    private static List<Key> sightKeys(Looked at) {
+        return around(at.x, at.z, sightRadius(at.radius));
+    }
+
+    private static int sightRadius(double radius) {
+        return Math.min(SIGHT_RADIUS, Mth.ceil((radius + SIGHT_ROUND) / SIZE));
+    }
+
+    /**
+     * Whether what {@link #sightGround} says of a chunk is all that will be said: false while the far land's source still has to read it. Where nothing is read for the sight
+     * ({@code map_prefetch} off), or the source has not given it for too long ({@link SightRest#PATIENCE}), that is not waited for.
+     */
+    public static boolean sightRead(int chunkX, int chunkZ) {
+        return far == null || far.broken || !prefetching || rest.givenUp() || read(far, chunkX >> 2, chunkZ >> 2);
+    }
+
+    /** The tile of single blocks has been built, with land or without. */
+    static boolean read(Layer from, int tx, int tz) {
+        Tile t = from.peek(0, tx, tz);
+        return t != null && t.builtAt != 0;
+    }
+
+    /** Ground of a column out of the loaded chunks for the zone in the sight, as {@link #dustGround}, but of far land only what was read block by block: a coarse summary is off by half its cell. Where nothing is read for the sight, what there is. */
+    public static double sightGround(int x, int z) {
+        return far == null || !prefetching ? dustGround(x, z) : ground(far, x, z);
+    }
+
+    static double ground(Layer from, int x, int z) {
+        Tile t = from.peek(0, Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE));
+        int j = Math.floorMod(z, SIZE) * SIZE + Math.floorMod(x, SIZE);
+        return t == null || t.columns == null || !t.columns.has(j) ? Double.NaN : t.columns.ground(j);
     }
 
     private static List<Key> withSight(List<Key> keys, @Nullable Looked at) {
@@ -827,7 +880,7 @@ public final class TerrainTiles {
 
     /** The sight's tiles first, then the others, each once. */
     static List<Key> withSight(List<Key> keys, double x, double z, double radius) {
-        java.util.LinkedHashSet<Key> all = new java.util.LinkedHashSet<>(around(x, z, Math.min(SIGHT_RADIUS, Mth.ceil((radius + SIGHT_ROUND) / SIZE))));
+        java.util.LinkedHashSet<Key> all = new java.util.LinkedHashSet<>(around(x, z, sightRadius(radius)));
         all.addAll(keys);
         return new ArrayList<>(all);
     }
@@ -931,10 +984,15 @@ public final class TerrainTiles {
      * reread on source event or when viewed).
      */
     private static void request(ClientLevel current, Layer layer, List<Key> keys, boolean prefetch) {
+        request(current, layer, keys, prefetch, jobLimit(prefetch, layer.source.parallelism()));
+    }
+
+    /** @param jobs most reads at once of a source that is read in the background */
+    private static void request(ClientLevel current, Layer layer, List<Key> keys, boolean prefetch, int jobs) {
         TerrainSource src = layer.source;
         long now = System.nanoTime();
         long deadline = now + FRAME_BUDGET_NS;
-        int limit = src.offThread() ? jobLimit(prefetch, src.parallelism()) : 0;
+        int limit = src.offThread() ? jobs : 0;
         List<Tile> todo = new ArrayList<>();
         List<Tile> later = new ArrayList<>();
         for (Key key : keys) {

@@ -16,7 +16,7 @@ uniform vec4 KIND[16];     // by ground: red, blue of its dust; share that is mi
 float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - exp(-2. * x) * (y * y / 2. - y / 2. + .25)) / .216166; } // DustModel.lifted
 // presentation: dust that is thrown is born from the ground up to this part of its crest, between the tongues and in them, once this part of the time its wind blows has gone
 // by, lower before: the film's wall is opaque to two thirds of its crest .12 s after its edge has come, a face of 45 degrees no thrown grain could climb so soon
-const float BORN = .85, STEEP = .16, WARM = .25; // the ground's heat goes into the lowest quarter
+const float WARM = .25; // the ground's heat goes into the lowest quarter
 // presentation: a place has the more dust the higher it stands, SPREAD (near by) or SPREADFAR (in heaps) of its height in crests, but no less than THIN and no more than THICK of what the ground gives, or a high ridge was a veil and a low place black. Over all places it is some .9 of that near by and once in heaps (est.)
 const float THIN = .88, THICK = 1.3, SPREAD = .8, SPREADFAR = .5;
 // The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
