@@ -58,18 +58,18 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
 - `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and its hole appear in one frame.
-- The load of a large building is worked out in portions (`Frame.step` with `work`): pieces in the air do not wait for it. What changes the building in between starts it anew, a press waits for the next one.
+- The load of a large building is worked out in portions (`Frame.step` with `work`): what is in the air does not wait. What changes the building meanwhile starts it anew, a press waits.
   `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   a write of `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
   One for speed alone keeps every fall to the last bit: the digest of `LookBench` (`Collapse.WORK` is none). What moves the last bit of a load is judged over seeds (`-Dseed`).
   A load's working arrays (`Frame.fill`) follow from the bonds and go in quiet: keep nothing in them alone.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
-- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide says only whether anything gives (`Collapse.stands`), then the wide one decides from the building as it stood:
-  a near look widened later counts what it let go as how the building always was, and a glazed tower came down whole. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
+- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide (`Collapse.stands`), one for each fire, says whether all stands; kept (`nearby`) while the cells it read are as they were; then a wide one decides by how it stood before:
+  one widened later took what it let go for how the building always was. Never for a blast: it misses one fall in a hundred. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Several large falls share the laws' threads (`Cores.laws`), one alone has help of idle cores (`law/Split`, `Cores.help`): the game's threads for our loops, Jolt's own for its step. Work is cut by its own size and put together in order: how many help changes only
   how late a fall is (`aFallIsTheSameWithAnyNumberOfThreads`), while Jolt's buffers hold; a part changes only its own and reads no cells: `Seen` is one thread's.
-- The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box).
-- An error in the laws lays the rest down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
+- The physics holds standing blocks only by a piece (`Solids.near`: a box).
+- An error lays all down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
 - What the front knocks out is told before the long look at what stood on it (`Collapse.due`, `wait`): a look at a big house takes ticks, and the blocks would hang in the blast.
 - Later events join a fall, so the world is looked at anew for them (`Wreck.refresh`, `Collapse.refresh`): a cell the fall has changed keeps the fall's answer only while the change waits to be written (`owed`) or the world shows the same.
 - A fall keeps the chunks round it that are in memory (`Falls.hold`, one level-33 ticket each): it loads nothing and makes nothing tick, or a ticking block beside a chunk still being made would stall the server.

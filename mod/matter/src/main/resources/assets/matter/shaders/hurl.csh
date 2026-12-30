@@ -46,7 +46,7 @@ void main() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 th = thrown(k, r), cs = course(k, r); if (th.y <= 0.) continue;
         float since = WAGE[k].y - cs.x; if (since < -.01 * h.x || since > LADEN.y) continue;
-        int n; float y = over(x.y, ground(k, q, n).x), at = y / th.z; if (at > 4. || y < -h.y) continue;
+        int n; float surface = ground(k, q, n).x, level_ = min(land(k, q), surface + 4. * th.z); if (x.y < LOW - h.y) continue; float y = x.y - level_, at = y / th.z; if (surface > level_ + th.z) { y = x.y - surface; at = y / (VEIL * th.z); } if (at > 4.) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
         float old = 1. - smoothstep(LADEN.x, LADEN.y, since), away = smoothstep(OFF.x, OFF.y, r / th.z), DTY = DT / cs.y;
         if (laden > .001 && open.y > 0.) u.y -= DT * laden * old * away * (1. - smoothstep(3., 4., at));

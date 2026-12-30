@@ -244,6 +244,10 @@ public final class Frame {
         private static final int THICK = 4;
         /** Land that goes down only beside itself, a cave's roof or an overhang, is so broad at its own height, blocks, where built things touch it: stone in a wall beside a pillar of stone is not (est.). */
         private static final int BROAD = 256;
+        /** Of {@link #own}: it goes on over that breadth; so does whatever is joined to it at its height or from below. */
+        private static final byte AMPLE = 2;
+        /** For tests: blocks gone over for that. */
+        long walked;
         /** Built things touch it if there is one from below or a side for so many blocks of its breadth: the trees of a hill are fewer (est.). */
         private static final int TOUCHED = 4;
         /** What stands is held by more than the least its bonds bear, up to so many times (est.): a stone roof on the corners of its house bears down with once that, an island on a ledge with ten times and more. */
@@ -306,20 +310,26 @@ public final class Frame {
             LongOpenHashSet columns = new LongOpenHashSet();
             columns.add(key(x, 0, z));
             int built = 0;
-            for (int k = 0; k < q.size() && columns.size() < BROAD && q.size() < LARGE; k++) {
+            boolean broad = false;
+            for (int k = 0; k < q.size() && !broad && q.size() < LARGE; k++) {
                 int cx = x(q.getLong(k)), cy = y(q.getLong(k)), cz = z(q.getLong(k));
                 // its lowest layers are natural and no land by themselves
                 if (cy == y && !deep(cx, cy, cz) && built(cx, runs.get(key(cx, 0, cz))[1] - 1, cz)) built++;
                 for (int[] o : SIDE) {
                     int nx = cx + o[0], ny = cy + o[1], nz = cz + o[2];
                     if (o[1] == 0 && cy == y && built(nx, ny, nz)) built++;
-                    if (ny >= y && land(c, nx, ny, nz) && seen.add(key(nx, ny, nz))) {
-                        q.add(key(nx, ny, nz));
-                        columns.add(key(nx, 0, nz));
+                    if (ny < y) continue;
+                    long n = key(nx, ny, nz);
+                    // all that goes on from there does from here
+                    broad |= wide.get(n) == AMPLE;
+                    if (!broad && land(c, nx, ny, nz) && seen.add(n)) {
+                        q.add(n);
+                        broad = columns.add(key(nx, 0, nz)) && columns.size() >= BROAD;
                     }
                 }
             }
-            byte is = (byte) (columns.size() < BROAD && built * TOUCHED >= columns.size() ? 0 : 1);
+            walked += q.size();
+            byte is = broad ? AMPLE : (byte) (built * TOUCHED >= columns.size() ? 0 : 1);
             // those higher up may have less round them
             for (int k = 0; k < q.size(); k++) if (y(q.getLong(k)) == y) wide.put(q.getLong(k), is);
             return is != 0;

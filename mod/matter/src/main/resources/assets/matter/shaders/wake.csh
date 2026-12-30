@@ -27,7 +27,7 @@ bool swept(int b0, vec3 lo, vec3 hi) {
         vec4 th = course(k, .5 * (r0 + r1), 1);
         for (int i = 0; i < 5; i++) {
             int n; vec2 q = i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y); vec4 g = ground(k, q, n); if (LOW >= hi.y) continue;
-            float top = max(g.w, .5), up = lo.y - g.x; if (top * (th.y > 0. ? STANDS : 1.) > up) return true;
+            float top = max(g.w, .5), up = lo.y - (th.y > 0. ? max(g.x, land(k, q)) : g.x); if (top * (th.y > 0. ? STANDS : 1.) > up) return true;
         }
     }
     return false;
