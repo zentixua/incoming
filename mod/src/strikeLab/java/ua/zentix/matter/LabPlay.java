@@ -91,10 +91,15 @@ final class LabPlay {
         return new int[]{most, n, moved};
     }
 
+    /** Length of a frame, s, where the clock goes by frames and not one in the middle of each tick ({@link #step}); 0: that. */
+    double every;
+    private long framed;
+
     /** Frames until one has taken a step; its length, s, 0 when all has thinned away and nothing is to come. */
     float step() {
         double was = lab.engine.time(); long most = tick + 20;
         while (lab.engine.time() == was) {
+            if (every > 0) { to(++framed * every); if (!Boolean.getBoolean("matter.exact")) { org.lwjgl.opengl.GL11C.glFinish(); if (matter.due()) lab.shine(List.of()); matter.show(); } continue; }
             if (matter.events().isEmpty() && to.isEmpty() && tick > most) { System.out.printf("nothing is left in the air at %.2f s%n", air.now); return 0; }
             if (!to.isEmpty()) most = tick + 20; else if (tick > most) throw new IllegalStateException("no step at " + air.now);
             double at = (tick + PART) / 20; if (at > air.now + 1e-9) to(at); else to(at + .05); }

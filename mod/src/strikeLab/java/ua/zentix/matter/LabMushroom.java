@@ -33,7 +33,7 @@ final class LabMushroom {
     /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
-            "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
+            "slots", "angle", "rolls", "stable", "hold", "rate", "shape",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
             "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat");                                                                                                                             // a quarter of real blocks in the land
@@ -65,10 +65,11 @@ final class LabMushroom {
         LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone(); if (set.containsKey("opens")) { world.solid(); world.quarter(); }
         int apart = (int) LabScenes.f(set, "apart", 0), each = (int) LabScenes.f(set, "last", 0); if (apart + each > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> each * Math.max(b.get(0) - 2, 0) + late.nextInt(apart + 1); }
         MatterLab lab = new MatterLab(world, (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
-        e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
+        e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle", "hold"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));
         if (set.containsKey("state")) LabState.load(e, new File(set.get("state")));
         LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
         Aged aged = new Aged(); play.ticks = aged::tick; java.util.function.DoubleSupplier age = () -> aged.at(play.part()); air.stirred = ago -> Detonated.stirred(d, age.getAsDouble() - ago); air.wind(new Wind(d.windDir(), d.windSpeed()));
+        matter.held = LabScenes.f(set, "hold", 0); if (LabScenes.f(set, "rate", 0) > 0) play.every = 1 / (double) LabScenes.f(set, "rate", 0); else if (matter.held > 0) play.every = Math.min(matter.held, .05); matter.load.free = true; String[] shapes = set.getOrDefault("shape", "").split(":"); int shaped = 0;
         // the burst is at 0 of the clock
         String[] dye = set.containsKey("dye") ? set.get("dye").split("/") : null; Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(dye == null ? s : LabAir.dyed(s, dye), at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); if (LabScenes.f(set, "burst", 1) <= 0) { given.wave().stop(); given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } if (LabScenes.f(set, "alone", 0) > 0) { given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } play.begin(ox, oz, burst);
         // strikes=second/weapon/dx/dz,...: they come that far from the burst, and the pictures look at the last of them from the eye
@@ -111,6 +112,7 @@ final class LabMushroom {
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             // air=: so many seconds apart the air and the dust round the eye go to a file (LabAir), told apart by dye=
             if (set.containsKey("air") && Math.floor((t + 1e-3) / LabScenes.f(set, "air", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "air", 1))) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
+            if (shaped < shapes.length && !shapes[shaped].isEmpty() && t >= Float.parseFloat(shapes[shaped]) - 1e-3) { LabShape.of(e, t, X, Z, base).write(new File(out, "shape-" + shapes[shaped++] + ".bin")); }
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
