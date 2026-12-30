@@ -87,13 +87,9 @@ public final class WorldLight {
      * (may be same vector as map). Clouds without light (zero brightness) — map unchanged.
      */
     public static Vector3f open(Vector3f map, double r, double g, double b, Vector3f into) {
-        double luma = luma(map.x(), map.y(), map.z()), cloud = luma(r, g, b);
+        double luma = FarAir.luma(map.x(), map.y(), map.z()), cloud = FarAir.luma(r, g, b);
         if (cloud <= 1e-6) return into.set(map);
         double k = luma / cloud;
         return into.set((float) Math.min(1, r * k), (float) Math.min(1, g * k), (float) Math.min(1, b * k));
-    }
-
-    private static double luma(double r, double g, double b) {
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
 }
