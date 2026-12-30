@@ -249,4 +249,4 @@ for since in (0., .3, .7):
             shots.mkdir(parents=True, exist_ok=True)
             for tag, i in (("was", a), ("now", b)):
                 Image.fromarray((i * 255 + .5).astype(np.uint8)).save(shots / f"{name.replace(' ', '-')}-{since}-{tag}.png")
-sys.exit(differs)
+sys.exit(bool(differs))
