@@ -55,7 +55,6 @@ class TaggedSalvoHudTest {
         when(server.getAllLevels()).thenReturn(List.of(level));
         when(server.overworld()).thenReturn(level);
         when(level.getServer()).thenReturn(server);
-        when(level.getAllEntities()).thenReturn(List.of());
 
         SalvoData salvos = new SalvoData();
         Vec3 point = new Vec3(0, 64, 0);

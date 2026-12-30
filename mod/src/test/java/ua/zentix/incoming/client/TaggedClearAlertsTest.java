@@ -42,6 +42,7 @@ class TaggedClearAlertsTest {
         client.player = mock(LocalPlayer.class);
         when(client.player.getUUID()).thenReturn(owner);
         MinecraftServer server = mock(MinecraftServer.class);
+        when(server.getPlayerList()).thenReturn(mock(net.minecraft.server.players.PlayerList.class));
         when(server.getAllLevels()).thenReturn(List.of());
 
         try (var minecraft = mockStatic(Minecraft.class); var packets = mockStatic(PacketDistributor.class)) {
