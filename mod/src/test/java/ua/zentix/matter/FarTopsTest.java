@@ -3,8 +3,10 @@ package ua.zentix.matter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.world.level.ChunkPos;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** What the smoke knows of the far land at a flash it still knows a frame later. */
@@ -73,6 +75,45 @@ class FarTopsTest {
         FarTops far = known(10);
         far.changed(Integer.MIN_VALUE / 2, Integer.MIN_VALUE / 2, Integer.MAX_VALUE / 2, Integer.MAX_VALUE / 2, 0);
         assertEquals(0, far.size());
+    }
+
+    /** Every column a great burst at {@code ox} asks for: its wide bricks and the land round it. */
+    private static java.util.Set<Long> burst(int ox) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (int l = MatterGrid.LEVELS - 1; l >= 5; l--) {
+            int r = l >= 8 ? 1 : 4, bx = (int) Math.floor(ox / (MatterGrid.ACROSS[l] * 16));
+            for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) GameBlocks.Columns.each(l, bx + i, j, (x, z) -> out.add(ChunkPos.asLong(x >> 4, z >> 4)));
+        }
+        for (int x = -64; x <= 64; x++) for (int z = -64; z <= 64; z++) out.add(ChunkPos.asLong((ox >> 4) + x, z));
+        return out;
+    }
+
+    /**
+     * Over land that is known nothing was ever let go: each burst of a war left some 13 MB for the rest of the session. A burst that still asks loses nothing, or all its ground were read anew in one
+     * frame, nor does one in flight, whose land was asked for once.
+     */
+    @Tag("regression")
+    @Test
+    void aWarKeepsTheLandOfItsLastBurstsAlone() {
+        FarTops far = new FarTops();
+        java.util.Set<Long> living = burst(0);
+        assertTrue(living.size() < FarTops.TURN, "one burst's land alone is never let go: " + living.size());
+        long now = -5_000_000_000_000L;
+        far.frame(now);
+        for (long c : living) far.add(c);
+        for (int k = 1; k <= 6; k++) {
+            java.util.Set<Long> other = burst(20_000 * k);
+            for (long c : other) if (far.get(c) == null) far.add(c);
+            far.frame(now += 90_000 * MS);
+            assertEquals(0, other.stream().filter(c -> far.get(c) == null).count(), "made ready for a missile in flight");
+            assertEquals(0, living.stream().filter(c -> far.get(c) == null).count(), "of the burst that still asks");
+            far.frame(now += 90_000 * MS);
+            assertTrue(far.size() < 5 * living.size(), "kept " + far.size() + " after " + k);
+        }
+        java.util.Set<Long> first = burst(20_000);
+        assertTrue(first.stream().filter(c -> far.get(c) == null).count() > first.size() / 2, "nobody asks for that land any more, but for what the others share");
+        far.changed(0, 0, 15, 15, now);
+        assertNull(far.get(ChunkPos.asLong(0, 0)), "of both turns");
     }
 
     /** What is asked ahead of a burst are the very places its wide bricks ask for as they come: a metre off, and all of it is read in the frames of the flash. */

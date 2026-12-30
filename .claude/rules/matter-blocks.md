@@ -75,6 +75,7 @@ every frame.
 - Published bytes are shared and never written.
 - While a great burst is on its way every surface round it is asked, 1 km all of them and farther the points of the wide bricks (`GameBlocks.await`, `Spiral`), and holds until its ground changes.
 - Surfaces of absent chunks (`FarTops`) go with the change that names them; only those borrowed from a chunk held are asked anew, 2 s after a change. All of them went at the first change after a quiet time, the flash.
+  Of much land what nobody has asked for in two minutes goes too (`LATELY`), longer than a missile flies.
 - Nothing is asked of the world twice: surfaces of loaded chunks are kept until a block of their column changes (a chunk sent again: `Land.surface`, ours `SectionMarks.surface`, says which columns; a flash sends a whole town again with the same heights), kinds and solidity of blocks
   until the tags do (`ClientGas`). Asked anew at every step they were most of what the engine took of the render thread over a town.
 - `GameBlocks` answers at once: a brick not read yet stands on the first surface of each column, and `reread` names it when
