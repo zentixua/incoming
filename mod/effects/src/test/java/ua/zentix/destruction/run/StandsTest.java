@@ -273,6 +273,42 @@ class StandsTest {
         }
     }
 
+    /**
+     * A bridge of one arch, 66 clear, loses its foot at one pier. The look at it ended 48 blocks on, in the middle of the span, and what lay past that end was a hold whatever happened: 14 blocks of the
+     * deck stuck out from the far pier. It goes on to that pier now: the deck falls as it does to a look without an end.
+     */
+    @Test
+    void aLookDoesNotEndInTheMiddleOfASpan() {
+        for (int second : new int[]{-1, 60}) {
+            Town t = new Town().box(0, 0, 0, 2, 19, 4, Stuffs.MASONRY).box(69, 0, 0, 71, 19, 4, Stuffs.MASONRY).box(-14, 0, 0, -12, 20, 4, Stuffs.MASONRY).box(83, 0, 0, 85, 20, 4, Stuffs.MASONRY);
+            t.box(-12, 20, 0, 83, 20, 4, Stuffs.CONCRETE);
+            for (int x = 3; x < 69; x++) {
+                double q = (x - 35.5) / 33.5;
+                int y = (int) Math.round(8 + 9 * (1 - q * q));
+                t.box(x, y - 1, 0, x, y, 4, Stuffs.MASONRY);
+                if ((x - 3) % 4 == 0) t.box(x, y + 1, 2, x, 19, 2, Stuffs.MASONRY);
+            }
+            Collapse c = new Collapse(t, 1, 0, 2, 48, 3000, 1);
+            c.open();
+            for (int x = 0; x < 12; x++) for (int y = 0; y < 14; y++) for (int z = 0; z < 5; z++) if (t.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, true);
+            c.close();
+            for (int k = 0; k < second; k++) {
+                c.step();
+                c.taken();
+            }
+            if (second > 0) {
+                c.open();
+                for (int z = 0; z < 5; z++) c.remove(69, 0, z, 0, 0, 0, true);
+                c.close();
+            }
+            run(c);
+            int far = 0;
+            for (int x = 40; x < 69; x++) for (int z = 0; z < 5; z++) if (c.at(x, 20, z) == Stuffs.CONCRETE) far = Math.max(far, 69 - x);
+            assertTrue(far <= 7, "the deck sticks out " + far + " from the far pier, second charge at step " + second);
+            c.free();
+        }
+    }
+
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {

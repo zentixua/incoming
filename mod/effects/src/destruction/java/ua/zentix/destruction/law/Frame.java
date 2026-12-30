@@ -358,7 +358,8 @@ public final class Frame {
     }
 
     /**
-     * What is joined to the given places as they stand before the event, up to {@code reach} blocks away sideways, and farther only what nothing beyond holds.
+     * What is joined to the given places as they stand before the event, up to {@code reach} blocks away sideways, and farther only what nothing beyond holds, or what reaches over it
+     * to the next thing that stands on its own foot, no more than as far again: a span is looked at whole, or its far half would hold whatever becomes of the near one.
      * The way goes over whole columns first: if there is too much, the streets round a tower are left out and not its top.
      */
     public static Frame around(Cells cells, int[] sx, int[] sy, int[] sz, int seeds, int reach) {
@@ -378,10 +379,10 @@ public final class Frame {
         }
         Ground ground = new Ground(cells, cut);
         if (seeds == 0) return new Frame(cells, ground, new int[0], new int[0], new int[0], 0, 0, 0, 1, 1, 1);
-        x0 -= reach;
-        z0 -= reach;
-        x1 += reach;
-        z1 += reach;
+        x0 -= 2 * reach;
+        z0 -= 2 * reach;
+        x1 += 2 * reach;
+        z1 += 2 * reach;
         y0 -= UNDER;
         y1 += OVER;
         int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
@@ -403,6 +404,7 @@ public final class Frame {
                 boolean paved = way.paved.popInt() != 0;
                 // the ground is not looked into: it holds
                 if (ground.is(cx + x0, cy + y0, cz + z0)) continue;
+                if ((cx < reach || cz < reach || cx >= w - reach || cz >= d - reach) && stands(cells, ground, cx + x0, cy + y0, cz + z0)) continue;
                 boolean crown = cells.at(cx + x0, cy + y0, cz + z0).form() == Stuff.Form.CROWN;
                 if (crown && leafy >= CROWN) continue;
                 boolean rests = ground.is(cx + x0, cy + y0 - 1, cz + z0);
@@ -439,6 +441,15 @@ public final class Frame {
             return (seen[id >> 6] >> id & 1) != 0;
         });
         return of(cells, ground, at);
+    }
+
+    /** Built down to the ground without a gap. */
+    private static boolean stands(Cells cells, Ground ground, int x, int y, int z) {
+        for (int down = 1; down <= UNDER + OVER; down++) {
+            if (ground.is(x, y - down, z)) return true;
+            if (!holds(cells.at(x, y - down, z))) return false;
+        }
+        return false;
     }
 
     /** Blocks on a look's way, with the steps through a crown since the last wood, and whether the last step went along the ground. */
@@ -685,7 +696,7 @@ public final class Frame {
         }
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
-            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2]))) {
+            if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && (holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2])) || o[1] == 0 && cells.at(x[i] + o[0], y[i], z[i] + o[2]) == Stuff.UNKNOWN)) {
                 fix(i, ENDS);
                 break;
             }
