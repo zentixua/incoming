@@ -1,7 +1,7 @@
 package ua.zentix.incoming.client;
 
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.hud.Countdown;
+import ua.zentix.incoming.client.ui.Countdown;
 
 import java.io.IOException;
 import java.nio.file.Files;

@@ -77,9 +77,9 @@ Effects layer and particles: `client-fx.md`; models: `client-models.md`; sound: 
   checks it as a map site. Map launch-site picks are operator/host only (`Order.mayPickLaunchSite`);
   `Order.launchFrom` alone decides whether a strike uses it. Map players are filtered by the server
   (`ServerActions.mapPlayers`; GameTest `mapPlayersShowsOnlyWhomItShould`).
-- Map tiles (`TerrainTiles`): a coarse tile is built from four fresh fine tiles (`kids`: a building or stale fine tile
-  means wait, never reread DH); prebuild runs while the remote is in the inventory (`map_prefetch`), client-chunk tiles
-  in partial ticks capped at 2 ms (`Partial`), a tile with holes rereads when its chunk arrives (`arrived`).
+- Map tiles (`TerrainTiles`; a column is a packed `int`, `Column`): a coarse one is made of four fresh fine ones (wait for them, never reread DH);
+  prebuilt while the remote is in the inventory (`map_prefetch`), client chunks within 2 ms a tick; one with holes rereads when its chunk
+  arrives. Painted when drawn, not when built; pictures (`TilePages`) go 20 s later.
 - Screen flash (`FlashFalloff`): by day the screen barely brightens and the sphere lights the surroundings by a few
   percent of sunlight (`daylight`); caves, houses and night get the flash (eye adapted to its surroundings,
   `FarView.adaptation`). Only explosions in view dazzle.

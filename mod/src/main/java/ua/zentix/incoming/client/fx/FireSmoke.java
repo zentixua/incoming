@@ -116,10 +116,7 @@ public final class FireSmoke {
 
     /** Once per client tick: sources every {@link #PERIOD} ticks of a running level ({@code runs}); a new world clears them. */
     public static void tick(ClientLevel level, boolean runs) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         if (!runs || ++clock % PERIOD != 0) return;
         double now = SmokeClock.seconds(0);
         OIL_FIRES.long2ObjectEntrySet().removeIf(e -> {
@@ -160,10 +157,7 @@ public final class FireSmoke {
      * already ({@code S2C.SubstationFire}; a recording without it starts the fire where a nearby block's random tick meets it).
      */
     public static void substation(ClientLevel level, BlockPos pos, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         long key = pos.asLong();
         if (OIL_FIRES.containsKey(key)) return;
         double now = SmokeClock.seconds(0);
@@ -181,10 +175,7 @@ public final class FireSmoke {
      */
     public static @Nullable FuelBurn fuel(ClientLevel level, int id, FuelPool law, List<BlockPos> cells,
                                 long smothered, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         FireSmoke known = POOL_IDS.get(id);
         if (known != null) {
             known.burn.update(cells, smothered);
@@ -205,10 +196,7 @@ public final class FireSmoke {
      * above the burning cells' centroid; flame lights smoke and world. Cell fire is the blocks themselves.
      */
     static FireSmoke pool(ClientLevel level, FuelBurn burn, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         Vec3 c = burn.centre();
         double now = SmokeClock.seconds(0);
         var law = burn.law;
@@ -221,7 +209,14 @@ public final class FireSmoke {
         return f;
     }
 
-    /** World change/replay seek: no sources . */
+    /** Sources belong to one world: another one begins with none. */
+    private static void enter(ClientLevel level) {
+        if (level == world) return;
+        reset();
+        world = level;
+    }
+
+    /** World change/replay seek: no sources. */
     public static void reset() {
         OIL_FIRES.clear();
         POOLS.clear();
