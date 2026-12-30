@@ -72,13 +72,15 @@ final class LabWorld implements WorldBlocks {
     /** What the ground is, and what stands on it. */
     Dust walls = Dust.GREY;
     Dust ground = Dust.EARTH;
+    /** Ground of another kind by its place; null: {@link #ground}. And a lake as the picture shows it: low corner, high corner, x and z. */
+    java.util.function.@org.jetbrains.annotations.Nullable BiFunction<Integer, Integer, Dust> kinds; float[] lake = new float[4];
 
     @Override
     public float height(float x, float z) { if (hills != null && !inside(x, z)) return hills.applyAsInt((int) Math.floor(x), (int) Math.floor(z)); int y = floor + ny; while (y > floor && !full((int) Math.floor(x), y - 1, (int) Math.floor(z))) y--; return y; }
 
     @Override
     public Dust kind(float x, float z) {
-        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) height(x, z) - 1;
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z), y = (int) height(x, z) - 1; if (kinds != null) return kinds.apply(bx, bz);
         return hills != null || bx < x0 || bx >= x0 + nx || bz < z0 || bz >= z0 + nz || block[bx - x0 + nx * (bz - z0 + nz * (y - floor))] == 1 ? ground : walls;
     }
 

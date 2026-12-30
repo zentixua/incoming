@@ -32,7 +32,7 @@ final class LabMushroom {
 
     /** What the scene understands. Another word is an error: one that is silently without effect was taken for a result. */
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
-            "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
+            "relief", "town", "lake", "paved", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
@@ -62,7 +62,12 @@ final class LabMushroom {
         float X = (float) (x - ox), Z = (float) (z - oz);
 
         for (String k : new String[]{"opens", "breaks", "apart", "last"}) if (set.containsKey(k) && !set.containsKey("quarter")) throw new IllegalArgumentException(k + "= is of a quarter=");
-        LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone(); if (set.containsKey("opens")) { world.solid(); world.quarter(); }
+        LabWorld world = land(set, X, Z, ox, oz, base, kt, size, earth); if (set.containsKey("quarter")) world = quarter(world, set.get("quarter"), ox, oz, base); byte[] open = world.block.clone();
+        // lake=x0:z0:x1:z1: water there, in the world's blocks; paved=1: the ground of a quarter= is a town's
+        if (set.containsKey("lake") || LabScenes.f(set, "paved", 0) > 0) {
+            String[] l = set.getOrDefault("lake", "0:0:0:0").split(":"); LabWorld w = world; for (int i = 0; i < 4; i++) w.lake[i] = Integer.parseInt(l[i]) - (i % 2 == 0 ? ox : oz); boolean paved = LabScenes.f(set, "paved", 0) > 0;
+            w.kinds = (a, b) -> a >= w.lake[0] && a < w.lake[2] && b >= w.lake[1] && b < w.lake[3] ? Ground.WATER.dust : paved && a >= w.x0 && a < w.x0 + w.nx && b >= w.z0 && b < w.z0 + w.nz ? Ground.TOWN.dust : earth.dust;
+        } if (set.containsKey("opens")) { world.solid(); world.quarter(); }
         int apart = (int) LabScenes.f(set, "apart", 0), each = (int) LabScenes.f(set, "last", 0); if (apart + each > 0) { java.util.Random late = new java.util.Random(5); world.hears = b -> each * Math.max(b.get(0) - 2, 0) + late.nextInt(apart + 1); }
         MatterLab lab = new MatterLab(world, (int) LabScenes.f(set, "slots", MatterSettings.MEDIUM.bricks()), out); MatterEngine e = lab.engine; lab.ends = LabScenes.f(set, "ends", 0); lab.blind = LabScenes.f(set, "blind", 0) > 0;
         e.law.stable = LabScenes.f(set, "stable", e.law.stable); e.law.rolls = LabScenes.f(set, "rolls", e.law.rolls); for (String k : new String[]{"stable", "rolls", "angle"}) if (set.containsKey(k)) System.out.println("NOT THE GAME'S: " + k + "=" + set.get(k));

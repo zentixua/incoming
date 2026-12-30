@@ -13,7 +13,7 @@ public final class StrikeLab {
 
     /** The game's own light and display at noon, evening (10 degrees) and by the moon ({@link Daylight}). */
     private static void light(String name, float x, float y, float z, float beam) {
-        float[] to = MatterLab.norm(x, y, z), sun = new float[3], sky = new float[3]; float open = name.equals("dusk") ? .18f : beam > 0 ? 1 : .02f;
+        float[] to = MatterLab.norm(x, y, z), sun = new float[3], sky = new float[3]; float open = name.equals("dusk") || name.equals("side") ? .18f : beam > 0 ? 1 : .02f;
         // a clear midnight: the light map under open sky with the tint of clouds (WorldLight.open), linear
         float[] light = beam > 0 ? new float[]{open, open, open} : new float[]{.078f, .078f, .19f};
         Daylight.part(to[1], beam, light, sun, sky); for (int c = 0; c < 3; c++) sun[c] *= 1.6f;
@@ -23,7 +23,7 @@ public final class StrikeLab {
     public static void main(String[] args) throws Exception {
         if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms") || args[0].equals("hour") || args[0].equals("puff")) { MatterLab.main(args); return; }
         MatterLab.window(); com.mojang.blaze3d.systems.RenderSystem.initRenderThread(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
-        light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0); light("behind", -.49f, .208f, -.85f, 1); light("setting", -.49f, .08f, -.85f, 1); light("dusk", -.49f, .0247f, -.85f, 1);
+        light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0); light("behind", -.49f, .208f, -.85f, 1); light("setting", -.49f, .08f, -.85f, 1); light("dusk", -.49f, .0247f, -.85f, 1); light("side", -1, .0247f, .02f, 1);      // dusk: the sun of 12700 ticks, behind the burst; side: the same beside it, as in the films from the north and the south
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
         // switches of the march and the light to compare: define=PLAIN,...
         if (set.containsKey("define")) MatterPicture.defines = Stream.concat(Arrays.stream(MatterPicture.defines), Arrays.stream(set.get("define").split(","))).toArray(String[]::new);

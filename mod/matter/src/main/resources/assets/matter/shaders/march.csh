@@ -272,6 +272,9 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
 #if defined(VAST) && !defined(FRONT)
+uniform float SPRAY;      // 1: the front runs over open sea, and its wall is white spray
+// How far this is the front's own: by its colour, brown dust or white spray
+float waved(vec4 a) { return max(brown(a), SPRAY * step(.7 * a.w, a.b)); }
 // How far a place is on a front's bank: from its edge to where its dust stands for itself, by the ages at which the drawn roll ends; not by the stem
 float banked(vec2 x) { float a = afar(x), r = distance(x, ROLL.xy), s = (ROLL.z - r) / ROLL.w; return step(-1., s) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, r / ROLL.z + .3 * a); }
 #endif
@@ -424,7 +427,7 @@ void main() {
                 if (as_ && up_ >= 0) { int more = br[up_].par; if (more >= 0) up_ = more; }
                 if (up_ >= 0) { a = mix(a, cellAt(up_, cellsOf(up_, held - fl.xyz * age), high, far_), g); READ(1); } }
 #if defined(VAST) && !defined(FRONT)
-            if (by_) a = vec4(.054, .0446, .0352, .2);      // the wave's dust over turf, dense enough for THICKS
+            if (by_) a = mix(vec4(.054, .0446, .0352, .2), vec4(.17, .171, .174, .2), SPRAY);      // the wave's dust over turf, or its spray over open sea, dense enough for THICKS
 #endif
             float e = a.w;
 #ifdef VAST
@@ -472,16 +475,16 @@ void main() {
                 // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
                 face_ = 0.; wave_ = 0.; rim_ = 0.; vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a);
                 // Or pale: a strike's cloud is half earth. The wave's dust in a town takes pale dust of walls in, so that counts only ahead of the front and high over its crest; and not in the great cloud itself
-                bool other_ = a.b > (.8 + .12 * j) * a.r || a.r > (.32 + .04 * j) * a.w && a.b > .6 * a.r && vast_ < .5 && (EYE.y + d.y * s > CREST.y + 2. * CREST.x || distance(EYE.xz + d.xz * s, ROLL.xy) > ROLL.z);
+                bool other_ = a.b > (.8 + .12 * j) * a.r + SPRAY * a.w || a.r > (.32 + .04 * j) * a.w && a.b > .6 * a.r && vast_ < .5 && (EYE.y + d.y * s > CREST.y + 2. * CREST.x || distance(EYE.xz + d.xz * s, ROLL.xy) > ROLL.z);
                 // another's smoke, a fire's or a missile's trail, keeps its place in the sky and its colour: it is grey or black, the wave's dust is brown even with soot in it (blue over red .65). By the ray's own chance: a share kept costs a card a block of registers
                 if (roll_.x <= 0. && other_) roll_.y = 0.;
                 roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s);
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
-                if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), brown(a) * (1. - roll_.y) * (1. - TROD));
+                if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), waved(a) * (1. - roll_.y) * (1. - TROD));
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
                 // whose light is the bank's: the roll's, and by a chance that of the wave's own dust on it (one light, below). On the face it is read over the crest: a dense wall's own cells keep little of the sky, and it stood beside the roll as a black one
                 // Behind the crest it is so only far off: round an eye that the front has passed the murk keeps its own light, or it was slate black there
-                bool on_ = roll_.y > .5, top_ = on_; if (!on_ && CREST.x > 0.) { float behind_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK), front_ = 1. - smoothstep(.9, 1.6, behind_), luck_ = fract(j + float(i) * .32471) / max(brown(a) * (1. - vast_) * banked(EYE.xz + d.xz * s) * smoothstep(10., 40., s), 1e-4);
+                bool on_ = roll_.y > .5, top_ = on_; if (!on_ && CREST.x > 0.) { float behind_ = (ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy)) / (ROLL.w * PEAK), front_ = 1. - smoothstep(.9, 1.6, behind_), luck_ = fract(j + float(i) * .32471) / max(waved(a) * (1. - vast_) * banked(EYE.xz + d.xz * s) * smoothstep(10., 40., s), 1e-4);
                     on_ = luck_ < max(front_, smoothstep(120., 260., s)); top_ = luck_ < front_; }
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
                 if (top_ && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
@@ -572,7 +575,11 @@ void main() {
 #endif
             float laid = 0.;
 #ifdef VAST
+#ifndef FRONT
+            laid = (1. - vast_) * waved(a);
+#else
             laid = (1. - vast_) * brown(a);
+#endif
 #endif
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
@@ -619,13 +626,13 @@ void main() {
             { float seen_ = dot(sc, vec3(.2126, .7152, .0722)), day_ = smoothstep(.05, .5, SUN.y); seen_ = mix(seen_, sqrt(seen_ * seen_ + LIFTS * LIFTS * seen_ / (seen_ + .01)) * (1. - DARKS * max(face_, 0.)) * (1. + rim_) * mix(DIMS, 1., day_), min(max(laid, wave_), 1.));
               seen_ = mix(seen_ * inversesqrt(1. + seen_ * seen_ * 12.), seen_, max(day_, 1. - min(max(laid, wave_), 1.)));      // a ball in the night lights it past white, and the rust of it went cream
               float far_ = smoothstep(120., 350., s) * (1. - day_);      // far off, near the ball, all of it is rustier
-              vec3 hue_ = mix(mix(mix(vec3(1.37, .945, .47), vec3(1.7, .86, .32), smoothstep(.008, .03, seen_)), vec3(1.92, .8, .26), .8 * far_), mix(mix(vec3(2.19, .73, .19), vec3(2.42, .66, .17), far_), vec3(1.5, .92, .42), day_), smoothstep(.03, .09, seen_)); sc = mix(sc, seen_ * hue_, .97 * max(laid, smoothstep(.1, .5, wave_))); }
+              vec3 hue_ = mix(mix(mix(vec3(1.37, .945, .47), vec3(1.7, .86, .32), smoothstep(.008, .03, seen_)), vec3(1.92, .8, .26), .8 * far_), mix(mix(vec3(2.19, .73, .19), vec3(2.42, .66, .17), far_), vec3(1.5, .92, .42), day_), smoothstep(.03, .09, seen_)); hue_ = mix(hue_, mix(mix(vec3(.97, 1., 1.08), vec3(1.4, .93, .58), smoothstep(.1, .5, seen_)), vec3(.98, 1., 1.05), day_), SPRAY); sc = mix(sc, seen_ * hue_, .97 * max(laid, smoothstep(.1, .5, wave_))); }
 #endif
             float air = exp(-s * (AIR.x * along(d.y * s * AIR.w) + AIR.y + AIR.z)); vec3 veil = mix(AIRC.rgb + round_(d * s), NEARC.rgb, air);     // by the place, not by d: what is the same along a ray is kept for all of it, and the day's march with VAST took 110 registers, not 96
             
 #ifdef VAST
             // the haze before the wave far off takes its rust: with the violet of an evening's air the crest was cream and the face slate
-            veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), (1. - .25 * smoothstep(.05, .5, SUN.y)) * min(wave_, 1.));
+            veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), (1. - SPRAY) * (1. - .25 * smoothstep(.05, .5, SUN.y)) * min(wave_, 1.));
             // presentation: what lies before a wave a kilometre off and more hides it sooner than clean air: each row of its hills stands paler than the one before it, and its edges go into the air
             air *= exp(-min(wave_, 1.) * (1. - smoothstep(4., 6., (EYE.y + d.y * s - CREST.y) / max(CREST.x, 1.))) * max(s - 700., 0.) / (3000. + .7 * s));
 #endif
