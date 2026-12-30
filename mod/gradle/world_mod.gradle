@@ -57,7 +57,7 @@ neoForge {
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.lab)
-tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { doFirst { project.delete(new File(gameDirectory.get().asFile, 'world')) } }
+tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { task -> doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() } }
 
 dependencies {
     // in the jar the effects library carries it; class folders do not

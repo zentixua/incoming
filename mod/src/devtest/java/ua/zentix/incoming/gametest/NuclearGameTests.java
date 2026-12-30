@@ -49,7 +49,9 @@ import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.grid.GridLights;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
+import ua.zentix.incoming.nuclear.world.RuinWrite;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
@@ -187,7 +189,7 @@ public final class NuclearGameTests {
         }
         // trunks that fell into a neighboring chunk - after the ruins of all chunks (as in a queue)
         for (RuinPlan plan : plans) {
-            for (int k = 0; k < plan.outsideCount(); k++) RuinPlan.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
+            for (int k = 0; k < plan.outsideCount(); k++) RuinWrite.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
         }
         return plans;
     }
@@ -241,7 +243,7 @@ public final class NuclearGameTests {
         // a plank whose position sends its rubble nowhere: on the ground, own rubble lands back on its cell
         for (int dx = 0; dx < 7 && planks == null; dx++) {
             BlockPos p = CENTER.south(18).east(dx % 2 == 0 ? dx / 2 : -(dx + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
         }
         h.assertTrue(planks != null, "every plank position on the row leaves its own rubble");
         h.setBlock(glass, Blocks.GLASS);
@@ -1568,12 +1570,12 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
+        // a plank whose own rubble does not land back on its cell (RuinPlans.leavesRubble): there the
         // plank is not in the plan at all
         BlockPos plank = null;
         for (int dz = 0; dz < 7 && plank == null; dz++) {
             BlockPos p = CENTER.west(8).south(dz % 2 == 0 ? dz / 2 : -(dz + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
         }
         h.assertTrue(plank != null, "every plank position on the row leaves its own rubble");
         h.setBlock(plank, Blocks.OAK_PLANKS);
@@ -1674,7 +1676,7 @@ public final class NuclearGameTests {
         h.onEachTick(() -> {
             String failure = null;
             if (!events.scheduled().isEmpty()) {
-                plannedBefore[0] = w.plannedChunks();
+                plannedBefore[0] = w.prep().plannedChunks();
                 if (plannedBefore[0] > 0) {
                     // it started to rain during the flight: the explosion was still with the visibility that was used to prepare the ruins
                     Detonation f = NuclearWarhead.geometry(level, target, 15, true, IncomingConfig.SERVER.nukeEffectsScale.get().floatValue());
@@ -1697,9 +1699,9 @@ public final class NuclearGameTests {
                 double slant = Math.sqrt((x - d.burst().x) * (x - d.burst().x) + (z - d.burst().z) * (z - d.burst().z) + Math.pow(d.burst().y - d.groundY(), 2));
                 long due = d.gameTime() + (long) d.arrivalTicks(slant);
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
-                else if (w.ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
+                else if (w.scars().ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (left(h, w, d) > 0 || w.prepTiles() > 0) {
+                else if (left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1715,8 +1717,8 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
-                String state = "ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.plannedChunks()
-                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
+                String state = "ready " + plannedBefore[0] + ", according to plan " + w.scars().ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.prep().plannedChunks()
+                        + ", squares " + w.prep().heldTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
@@ -2070,7 +2072,7 @@ public final class NuclearGameTests {
         chunk.setBlockEntity(be);
         try {
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "placing the dispenser loaded the west neighbour: the check would prove nothing");
-            RuinPlan.changed(level, be);
+            RuinWrite.changed(level, be);
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "marking the landed container changed loaded the west neighbour chunk");
         } finally {
             chunk.removeBlockEntity(at);
@@ -2180,12 +2182,12 @@ public final class NuclearGameTests {
         RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
         h.onEachTick(() -> {
             RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
-            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scarInspectedLastTick());
+            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scars().inspectedLastTick());
         });
         NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), 1, false, null, 0.1f);
         int budgetMs = IncomingConfig.SERVER.workBudgetMs.get();
         h.runAfterDelay(200, () -> {
-            h.assertTrue(w.queuedChunks() > 2 * budgetMs, "in line " + w.queuedChunks() + " chunks - no more than two budgets, checking for nothing");
+            h.assertTrue(w.scars().size() > 2 * budgetMs, "in line " + w.scars().size() + " chunks - no more than two budgets, checking for nothing");
             h.assertTrue(maxInspected[0] > 0, "the line of ruins did not inspect anything - the inspection was about nothing");
             h.assertTrue(maxInspected[0] <= budgetMs + 1, "inspected by tick " + maxInspected[0] + " work on a budget " + budgetMs + " ms");
             h.succeed();

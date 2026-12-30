@@ -26,11 +26,6 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 neoForge.addModdingDependenciesTo(sourceSets.test)
-test {
-    // long tests, by hand: -PallTests
-    useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
-    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
-}
 
 modMetadata(library_version: version)
 

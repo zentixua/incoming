@@ -35,6 +35,7 @@ import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -190,7 +191,7 @@ public final class DhGameTests {
                         level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.getBlockAt(x, 0, z)), detector, 2);
                     }
                 }
-                RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+                RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
                 ProtoChunk before = FarLods.testCopy(level, chunk, null);
                 ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
@@ -251,7 +252,7 @@ public final class DhGameTests {
             for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
         }
         LevelChunk chunk = level.getChunk(c.x, c.z);
-        RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+        RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing in " + c);
         ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
         h.assertTrue(copy instanceof ua.zentix.incoming.compat.LodSections.DiskCopy, "the copy of " + c + " is not a disk copy");
@@ -784,7 +785,7 @@ public final class DhGameTests {
                 }
                 case 1 -> {
                     det[0] = events.detonations().stream().filter(x -> x.burst().distanceTo(target) < 20).findFirst().orElse(null);
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (det[0] != null) {
                         h.assertTrue(IncomingConfig.SERVER.nukeEffectsScale.get() == 0.25, "the settings changed under the test (the file reread after an earlier one): effects scale "
                                 + IncomingConfig.SERVER.nukeEffectsScale.get());
@@ -796,7 +797,7 @@ public final class DhGameTests {
                     // This tests publication timing, not disk throughput. Arm the fixture only after its
                     // asynchronous prerequisite completes; the ensuing front advances strictly by game ticks.
                     if (prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0 && since[0] >= 0) {
-                        h.assertTrue(w.useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
+                        h.assertTrue(w.prep().useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
                         var scheduled = events.scheduled().stream().filter(x -> x.id() == strike[0]).findFirst().orElseThrow();
                         events.unschedule(scheduled);
                         events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false,
@@ -805,7 +806,7 @@ public final class DhGameTests {
                     }
                 }
                 case 2 -> {
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (s != null) stats[0] = s;
                     if (now < det[0].gameTime() + 200) return;
                     check(h, det[0], copies, stats[0], exhaustedBudget);

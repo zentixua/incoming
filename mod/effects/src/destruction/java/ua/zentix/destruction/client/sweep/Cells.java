@@ -70,10 +70,6 @@ public final class Cells {
         gone.set(at(i, j, k));
     }
 
-    public boolean empty() {
-        return gone.isEmpty();
-    }
-
     /** By side and cell, where these cells are larger than what they looked like was read in: the colour of what was seen of them from there; 0: nothing. */
     int @Nullable [][] mean;
 
