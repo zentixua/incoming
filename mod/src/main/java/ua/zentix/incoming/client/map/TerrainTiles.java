@@ -27,7 +27,6 @@ import ua.zentix.incoming.registry.ModItems;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -74,6 +73,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class TerrainTiles {
     static final int SIZE = 64;
+    private static final int SIZE_BITS = 6;
     /** Largest tile: 1024 blocks (16 blocks per pixel). */
     public static final int MAX_LEVEL = 4;
     /** At least this many tiles per layer, however small the map ({@link #capacity}). */
@@ -119,55 +119,25 @@ public final class TerrainTiles {
         }
     }
 
-    /**
-     * Tile column tops: height, vanilla map colour ({@link MapColor#id}) and water depth; inputs to pixel painting
-     * ({@link #paint}) and larger tile composition, with the canopy for the dust's ground. 20 KB per tile.
-     */
+    /** The tile's columns ({@link Column}): inputs to pixel painting ({@link #paint}) and larger tile composition, and the ground for the dust. 16 KB per tile. */
     static final class Columns {
-        static final short NONE = Short.MIN_VALUE;
-        final short[] height = new short[SIZE * SIZE];
-        final byte[] color = new byte[SIZE * SIZE];
-        final byte[] depth = new byte[SIZE * SIZE];
-        /** Canopy over the ground ({@link TerrainSource.Column#canopy}), −1 unknown. */
-        final byte[] canopy = new byte[SIZE * SIZE];
+        final int[] at = new int[SIZE * SIZE];
         /** Columns with data. */
         int filled;
 
-        Columns() {
-            Arrays.fill(height, NONE);
-            Arrays.fill(canopy, (byte) -1);
-        }
-
         boolean has(int i) {
-            return height[i] != NONE;
+            return at[i] != 0;
         }
 
         /** Same height, colour and water in every column (what ground surveys read). */
         boolean sameAs(Columns o) {
-            return Arrays.equals(height, o.height) && Arrays.equals(color, o.color) && Arrays.equals(depth, o.depth);
+            for (int i = 0; i < at.length; i++) if (!Column.same(at[i], o.at[i])) return false;
+            return true;
         }
 
-        /** {@link TerrainSource.Column#ground}. */
-        double ground(int i) {
-            return new TerrainSource.Column(height[i], MapColor.byId(color[i] & 0x3F), depth[i], canopy[i]).ground();
-        }
-
-        void set(int i, TerrainSource.Column c) {
-            height[i] = (short) Mth.clamp(c.height(), Short.MIN_VALUE + 1, Short.MAX_VALUE);
-            color[i] = (byte) c.color().id;
-            depth[i] = (byte) Math.min(c.waterDepth(), Byte.MAX_VALUE);
-            canopy[i] = (byte) (c.canopy() > LssColumns.MAX_CANOPY ? -1 : c.canopy());
-            filled++;
-        }
-
-        /** Cell {@code i} copies cell {@code j} of tile {@code from}; no data there means no data here. */
-        void copy(int i, Columns from, int j) {
-            if (has(i)) filled--;
-            height[i] = from.height[j];
-            color[i] = from.color[j];
-            depth[i] = from.depth[j];
-            canopy[i] = from.canopy[j];
-            if (has(i)) filled++;
+        void set(int i, int column) {
+            filled += (column != 0 ? 1 : 0) - (has(i) ? 1 : 0);
+            at[i] = column;
         }
 
         /**
@@ -177,7 +147,7 @@ public final class TerrainTiles {
         void putQuarter(int q, Columns kid) {
             int half = SIZE / 2, x0 = (q & 1) * half, z0 = (q >> 1) * half;
             for (int z = 0; z < half; z++) {
-                for (int x = 0; x < half; x++) copy((z0 + z) * SIZE + x0 + x, kid, (2 * z + 1) * SIZE + 2 * x + 1);
+                for (int x = 0; x < half; x++) set((z0 + z) * SIZE + x0 + x, kid.at[(2 * z + 1) * SIZE + 2 * x + 1]);
             }
         }
 
@@ -237,8 +207,7 @@ public final class TerrainTiles {
         /** Access order: least recently displayed first. Add tiles through {@link #create}, which keeps {@link #index}. */
         final Map<Key, Tile> tiles = new LinkedHashMap<>(256, 0.75f, true);
         /**
-         * The same tiles by {@link #pack packed key}: column queries ({@link #height}, {@link #dustGround}, {@link #wet},
-         * {@link #color}) read it thousands of times a tick for the nuclear dust and firestorm surveys, without allocating a
+         * The same tiles by {@link #pack packed key}: column queries ({@link #column}) read it thousands of times a tick for the nuclear dust and firestorm surveys, without allocating a
          * {@link Key} or moving the tile in the display order of {@link #tiles} (an access-ordered get relinks it).
          */
         final Long2ObjectOpenHashMap<Tile> index = new Long2ObjectOpenHashMap<>();
@@ -509,8 +478,7 @@ public final class TerrainTiles {
                         break;
                     }
                     int x = p.next % SIZE, z = p.next / SIZE;
-                    TerrainSource.Column col = reader.column(x0 + x, z0 + z);
-                    if (col != null) p.columns.set(p.next, col);
+                    p.columns.set(p.next, reader.column(x0 + x, z0 + z));
                     p.next++;
                 }
                 long now = clock.getAsLong();
@@ -597,106 +565,53 @@ public final class TerrainTiles {
         return !layer.far || layer == far;
     }
 
-    /** Ground height in a column: most detailed ready tile, client chunks first. */
+    /** Ground height in a column ({@link #column}). */
     public static OptionalInt height(int x, int z) {
-        return column(x, z, false);
+        int c = column(x, z);
+        return c == 0 ? OptionalInt.empty() : OptionalInt.of(Column.height(c));
     }
 
     /** Water depth above bottom in a column (0 land, capped at 16), as {@link #height}. */
     public static OptionalInt waterDepth(int x, int z) {
-        return column(x, z, true);
+        int c = column(x, z);
+        return c == 0 ? OptionalInt.empty() : OptionalInt.of(Column.waterDepth(c));
     }
 
     /**
-     * Where nuclear dust lies in column (x, z) ({@link TerrainSource.Column#ground}: the ground under a canopy, as the
-     * client chunks give it), from the most detailed ready tile; {@link Double#NaN} unknown, also under leaves whose ground
-     * the source did not measure.
+     * Where nuclear dust lies in column (x, z) ({@link Column#ground}: the ground under a canopy, as the client chunks give it); {@link Double#NaN} unknown, also under leaves
+     * whose ground the source did not measure.
      */
     public static double dustGround(int x, int z) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return now.ground();
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return t.columns.ground(j);
-            }
-        }
-        return Double.NaN;
+        return Column.ground(column(x, z));
     }
 
-    private static OptionalInt column(int x, int z, boolean water) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return OptionalInt.of(water ? now.waterDepth() : now.height());
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (t.columns.has(j)) return OptionalInt.of(water ? t.columns.depth[j] : t.columns.height[j]);
-            }
-        }
-        return OptionalInt.empty();
-    }
-
-    /**
-     * Whether column surface cannot burn (nuclear firestorm): most detailed ready tile, client chunks first;
-     * −1 unknown, 1 water, ice or snow, 0 other.
-     */
+    /** Whether column surface cannot burn (nuclear firestorm): −1 unknown, 1 water, ice or snow, 0 other. */
     public static int wet(int x, int z) {
-        for (int i = layers.size() - 1; i >= 0; i--) {
-            Layer layer = layers.get(i);
-            if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return wetness(now.color().id, now.waterDepth());
-            for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
-                if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return wetness(t.columns.color[j] & 0x3F, t.columns.depth[j]);
-            }
-        }
-        return -1;
+        int color = color(x, z);
+        return color < 0 ? -1 : color == MapColor.WATER.id || color == MapColor.ICE.id || color == MapColor.SNOW.id ? 1 : 0;
     }
 
-    /**
-     * Map color of the column surface ({@code MapColor} id), as {@link #height}: most detailed ready tile, client chunks first;
-     * −1 unknown, {@code MapColor.WATER} where water lies on top.
-     */
+    /** Map color of the column surface ({@code MapColor} id): −1 unknown, {@code MapColor.WATER} where water lies on top. */
     public static int color(int x, int z) {
+        int c = column(x, z);
+        return c == 0 ? -1 : Column.waterDepth(c) > 0 ? MapColor.WATER.id : Column.color(c);
+    }
+
+    /** The {@link Column} (x, z): client chunks first, from the source's memory, else from the most detailed ready tile; 0 unknown. */
+    private static int column(int x, int z) {
         for (int i = layers.size() - 1; i >= 0; i--) {
             Layer layer = layers.get(i);
             if (!live(layer)) continue;
-            TerrainSource.Column now = layer.source.peek(x, z);
-            if (now != null) return now.waterDepth() > 0 ? MapColor.WATER.id : now.color().id;
+            int now = layer.source.peek(x, z);
+            if (now != 0) return now;
             for (int l = 0; l <= MAX_LEVEL; l++) {
-                int span = SIZE << l;
-                Tile t = layer.peek(l, Math.floorDiv(x, span), Math.floorDiv(z, span));
+                Tile t = layer.peek(l, x >> l + SIZE_BITS, z >> l + SIZE_BITS);
                 if (t == null || t.columns == null) continue;
-                int px = Math.floorMod(x, span) >> l, pz = Math.floorMod(z, span) >> l;
-                int j = pz * SIZE + px;
-                if (!t.columns.has(j)) continue;
-                return t.columns.depth[j] > 0 ? MapColor.WATER.id : t.columns.color[j] & 0x3F;
+                now = t.columns.at[(z >> l & SIZE - 1) * SIZE + (x >> l & SIZE - 1)];
+                if (now != 0) return now;
             }
         }
-        return -1;
-    }
-
-    private static int wetness(int color, int waterDepth) {
-        return waterDepth > 0 || color == MapColor.WATER.id || color == MapColor.ICE.id || color == MapColor.SNOW.id ? 1 : 0;
+        return 0;
     }
 
     /** For logs and scenarios: per layer, ready tiles, tiles with terrain, builds in progress, source output. */
@@ -887,8 +802,7 @@ public final class TerrainTiles {
 
     static double ground(Layer from, int x, int z) {
         Tile t = from.peek(0, Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE));
-        int j = Math.floorMod(z, SIZE) * SIZE + Math.floorMod(x, SIZE);
-        return t == null || t.columns == null || !t.columns.has(j) ? Double.NaN : t.columns.ground(j);
+        return t == null || t.columns == null ? Double.NaN : Column.ground(t.columns.at[Math.floorMod(z, SIZE) * SIZE + Math.floorMod(x, SIZE)]);
     }
 
     private static List<Key> withSight(List<Key> keys, @Nullable Looked at) {
@@ -1154,8 +1068,7 @@ public final class TerrainTiles {
     /** Source reported a changed chunk: rebuild overlying tiles at every level when needed. */
     static void changed(Layer layer, int chunkX, int chunkZ) {
         for (int l = 0; l <= MAX_LEVEL; l++) {
-            int span = SIZE << l;
-            Tile t = layer.tiles.get(new Key(l, Math.floorDiv(chunkX * 16, span), Math.floorDiv(chunkZ * 16, span)));
+            Tile t = layer.peek(l, chunkX * 16 >> l + SIZE_BITS, chunkZ * 16 >> l + SIZE_BITS);
             if (t != null) t.stale = true;
         }
     }
@@ -1167,8 +1080,7 @@ public final class TerrainTiles {
      */
     static void arrived(Layer layer, int chunkX, int chunkZ) {
         for (int l = 0; l <= MAX_LEVEL; l++) {
-            int span = SIZE << l;
-            Tile t = layer.tiles.get(new Key(l, Math.floorDiv(chunkX * 16, span), Math.floorDiv(chunkZ * 16, span)));
+            Tile t = layer.peek(l, chunkX * 16 >> l + SIZE_BITS, chunkZ * 16 >> l + SIZE_BITS);
             if (t == null) continue;
             if (t.buildingSince != 0 || t.builtAt != 0 && (t.columns == null || !t.columns.complete())) t.stale = true;
         }
@@ -1292,8 +1204,7 @@ public final class TerrainTiles {
         for (int z = 0; z < SIZE; z++) {
             for (int x = 0; x < SIZE; x++) {
                 if (cancelled.getAsBoolean()) return Built.failed(key, gen);
-                TerrainSource.Column col = reader.column(x0 + x * step, z0 + z * step);
-                if (col != null) c.set(z * SIZE + x, col);
+                c.set(z * SIZE + x, reader.column(x0 + x * step, z0 + z * step));
             }
         }
         return new Built(key, gen, c, System.nanoTime() - start);
@@ -1312,11 +1223,11 @@ public final class TerrainTiles {
             for (int x = 0; x < SIZE; x++) {
                 int i = z * SIZE + x;
                 if (!c.has(i)) continue;
-                int h = c.height[i], northH;
-                if (z > 0) northH = c.has(i - SIZE) ? c.height[i - SIZE] : NO_HEIGHT;
-                else if (north != null && north.has(i + (SIZE - 1) * SIZE)) northH = north.height[i + (SIZE - 1) * SIZE];
-                else northH = c.has(i + SIZE) ? 2 * h - c.height[i + SIZE] : NO_HEIGHT;
-                pixels[i] = MapColor.byId(c.color[i] & 0x3F).calculateRGBColor(shade(h, c.depth[i], northH, step, x + z));
+                int h = Column.height(c.at[i]), northH;
+                if (z > 0) northH = c.has(i - SIZE) ? Column.height(c.at[i - SIZE]) : NO_HEIGHT;
+                else if (north != null && north.has(i + (SIZE - 1) * SIZE)) northH = Column.height(north.at[i + (SIZE - 1) * SIZE]);
+                else northH = c.has(i + SIZE) ? 2 * h - Column.height(c.at[i + SIZE]) : NO_HEIGHT;
+                pixels[i] = MapColor.byId(Column.color(c.at[i])).calculateRGBColor(shade(h, Column.waterDepth(c.at[i]), northH, step, x + z));
             }
         }
         return pixels;
