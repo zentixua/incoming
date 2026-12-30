@@ -16,13 +16,17 @@ import java.nio.ByteBuffer;
  */
 final class Grains {
     static final int LEVELS = 4, ACROSS = 192, UP = 96;
+    /** Levels of the grains' density: itself and its means over 2 to 32 cells. */
+    private static final int MEANS = 6;
+    /** The widest mean gather.csh asks for, m: a coarse window needs fewer levels. */
+    private static final float ASKED = 6;
     /** Of each level: grains across and up its lattice; the cell of its window, m; metres between grains, by that cell. */
     private static final int[] WIDE = {208, 176, 176, 176}, TALL = {56, 32, 18, 10}; private static final float CELL = .3f, APART = 1.3f;
     /** Seconds after the last throw for which some live yet ({@code LIVES}). */
     private static final double LAST = 8;
     /** The windows are kept for the two solutions the picture lies between and the one in the making. */
     private static final int SLOTS = 3;
-    private final MatterEngine e; private final MatterGl.Program grains = MatterGl.program("grains"), gather = MatterGl.program("gather"), told = MatterGl.program("gather", "TOLD_1");
+    private final MatterEngine e; private final MatterGl.Program grains = MatterGl.program("grains"), gather = MatterGl.program("gather"), told = MatterGl.program("gather", "TOLD_1"), mean = MatterGl.program("gather", "MEAN_1");
     private final int[] first = new int[LEVELS + 1]; private int of, sums, density, window;       // of: 0: not made yet
     /** The card has no room for them: the wave is the cells' alone. */
     private boolean none;
@@ -44,13 +48,13 @@ final class Grains {
         if (of != 0 || none) return; MatterGl.forgetErrors();
         of = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16L * first[LEVELS], GL15C.GL_DYNAMIC_COPY); sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 4L * ACROSS * UP * ACROSS, GL15C.GL_DYNAMIC_COPY);
         window = MatterGl.volume(GL30C.GL_RG8, ACROSS * SLOTS, UP, ACROSS * LEVELS, true);
-        density = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R16F, ACROSS * UP * ACROSS * 8L / 7); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, density); GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, 6, GL30C.GL_R16F, ACROSS, UP, ACROSS);
+        density = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R16F, ACROSS * UP * ACROSS * 8L / 7); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, density); GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, MEANS, GL30C.GL_R16F, ACROSS, UP, ACROSS);
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR_MIPMAP_LINEAR); GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
         if (GL11C.glGetError() != 0) { close(); none = true; }
     }
 
-    void constants() { e.pictured(grains); e.pictured(gather); e.pictured(told); }
+    void constants() { e.pictured(grains); e.pictured(gather); e.pictured(told); e.pictured(mean); }
     void close() { if (of != 0) { MatterGl.free(density, window); MatterGl.freeBuffers(of, sums); of = window = 0; } }
 
     private static float cell(int l) { return CELL * (1 << l); }
@@ -85,7 +89,12 @@ final class Grains {
         grains.use(); grains.i("WHAT", 1); grains.i("FIRST", 0); lattice(l); grains.f4("WINDOW", w[0], w[1], w[2], c); GL20C.glUniform3i(grains.at("SIDE"), ACROSS, UP, ACROSS); MatterGl.run((first[l + 1] - first[l]) / 64, 1, 1);
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); MatterGl.mark("splat");
         float s = APART * c; gather.use(); GL20C.glUniform3i(gather.at("SIDE"), ACROSS, UP, ACROSS); gather.f("NORM", s * s * .8f * crest / TALL[l] / (c * c * c) / 256);
-        GL42C.glBindImageTexture(0, density, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F); MatterGl.run(ACROSS / 8, UP / 8, ACROSS / 8); MatterGl.barrier(); MatterGl.read(0, density); GL30C.glGenerateMipmap(GL12C.GL_TEXTURE_3D);
+        GL42C.glBindImageTexture(0, density, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F); MatterGl.run(ACROSS / 8, UP / 8, ACROSS / 8); MatterGl.barrier(); MatterGl.mark("density"); MatterGl.read(0, density);
+        mean.use(); for (int n = 1; n < MEANS && c * (1 << n - 1) < ASKED; n++) {
+            int x = ACROSS >> n, y = UP >> n; mean.i("LEVEL", n); GL20C.glUniform3i(mean.at("SIDE"), x, y, x); GL42C.glBindImageTexture(0, density, n, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F);
+            MatterGl.run((x + 7) / 8, (y + 7) / 8, (x + 7) / 8); MatterGl.barrier();
+        }
+        MatterGl.mark("means");
         told.use(); pages(told); GL20C.glUniform3i(told.at("SIDE"), ACROSS, UP, ACROSS); told.f4("WINDOW", w[0], w[1], w[2], c); told.i("LAYER", l); told.i("SLOT", made);
         GL42C.glBindImageTexture(0, window, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_RG8); MatterGl.run(ACROSS / 8, high, ACROSS / 8); MatterGl.barrier(); MatterGl.mark("gather");
     }

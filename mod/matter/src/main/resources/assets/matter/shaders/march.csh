@@ -246,16 +246,16 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #define ENDS_ 5.
 #endif
 #ifndef TONED
-#define TONED .46
+#define TONED .65
 #endif
 #ifndef FACED
-#define FACED .42
+#define FACED .4
 #endif
 #ifndef SHUTS
-#define SHUTS .45
+#define SHUTS .4
 #endif
 #ifndef OPENS
-#define OPENS .42
+#define OPENS .45
 #endif
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
@@ -436,9 +436,7 @@ void main() {
 #endif
 #if defined(VAST) && !defined(FRONT)
                 // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
-                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
-                // an eye that stands in the dust sees no clear way out of it: what the grains take from thin old dust above it was a hole to the sky
-                e0 = max(e0, e * INMURK * (.5 - .5 * smoothstep(20., 80., s)));
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), e * INMURK * (.4 - .4 * smoothstep(20., 80., s))) * GAIN, told_.y); nz *= 1. - told_.y;
                 // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
                 vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a); roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s); told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
@@ -495,7 +493,7 @@ void main() {
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
-                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y);
+                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y);
                         // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
                         float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
 #endif

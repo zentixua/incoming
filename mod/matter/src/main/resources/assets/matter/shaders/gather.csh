@@ -9,12 +9,15 @@ layout(r16f, binding = 0) uniform writeonly image3D O;
 #endif
 layout(std430, binding = 7) readonly buffer Counts { uint sum[]; };
 layout(binding = 0) uniform sampler3D G;                            // the grains' density, 1 as they lie in the ground; its levels are their means over 2, 4, ... cells
-uniform int LAYER, SLOT; uniform ivec3 SIDE; uniform vec4 WINDOW; uniform float NORM;
+uniform int LAYER, SLOT, LEVEL; uniform ivec3 SIDE; uniform vec4 WINDOW; uniform float NORM;
 const float WIDEST = 4.;                                          // m: in wider cells their own mean would show them as squares
 const float FAINT = .015;                                           // density at which a grain more or less says nothing
 void main() {
     ivec3 c = ivec3(gl_GlobalInvocationID); if (any(greaterThanEqual(c, SIDE))) return;
-#if !defined(TOLD)
+#if defined(MEAN)
+    // its next level, the mean of eight cells of the one before: a driver may make the levels of a volume on the processor, and the frame waits for it
+    imageStore(O, c, vec4(textureLod(G, (vec3(c) + .5) / vec3(SIDE), float(LEVEL - 1)).r));
+#elif !defined(TOLD)
     imageStore(O, c, vec4(float(sum[(c.z * SIDE.y + c.y) * SIDE.x + c.x]) * NORM));
 #else
     vec3 uv = (vec3(c) + .5) / vec3(SIDE); float g = 0.; for (int n = 0; n < 8; n++) g += .125 * textureLod(G, uv + (vec3(oct(n)) - .5) / vec3(SIDE), 0.).r;

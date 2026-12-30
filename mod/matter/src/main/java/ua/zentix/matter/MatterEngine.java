@@ -238,7 +238,7 @@ public final class MatterEngine {
         else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
         else if (prepared == PROGRAMS.length + AMONG.length) MatterGl.program("adv_m", SLOW);
         else if (prepared == PROGRAMS.length + AMONG.length + 1) MatterGl.program("adv_m", SOLID, SLOW);
-        else if (prepared == PROGRAMS.length + AMONG.length + 2) { Bodies.warm(); MatterGl.program("gather", "TOLD_1"); }
+        else if (prepared == PROGRAMS.length + AMONG.length + 2) { Bodies.warm(); MatterGl.program("gather", "TOLD_1"); MatterGl.program("gather", "MEAN_1"); }
         else if (!MatterPicture.prepare(prepared - PROGRAMS.length - AMONG.length - 3)) return false;
         prepared++;
         return true;
