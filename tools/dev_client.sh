@@ -71,27 +71,14 @@ TREE_ID=$(tree_id "$ROOT")
 UNIT="incoming-job-devclient-$TREE_ID"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta}"
 
-# where systemd is not init (a cloud container) the job is a plain session, its leader in dev/job.pid (soft_gl.sh)
-running() {
-  if no_user_manager; then job_pid_lead "$DEV/job.pid" >/dev/null 2>&1
-  else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
-}
-since() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
+running() { job_running "$UNIT" "$DEV/job.pid"; }
 need_running() { running || { echo "dev client is not running (tools/dev_client.sh start)" >&2; exit 1; }; }
 
 # One line to the dev client (DevHands: cmd, ui, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
 hand() {
-  local id done t=0 res limit=${2:-300}
-  id=$(date +%s%N); mkdir -p "$DEV/inbox"; touch "$DEV/active"
-  printf '%s\n' "$1" > "$DEV/inbox/$id.tmp" && mv "$DEV/inbox/$id.tmp" "$DEV/inbox/$id.cmd"
-  done="$DEV/inbox/$id.done"
-  while [ ! -f "$done" ]; do
-    running || { echo "dev client stopped" >&2; return 1; }
-    sleep 0.1; t=$((t + 1)); [ $((t % 100)) = 0 ] && touch "$DEV/active"; [ $t -gt $((limit * 10)) ] && { echo "no answer to '$1' within $limit s" >&2; return 1; }
-  done
-  res=$(cat "$done"); rm -f "$done"
-  echo "$1 → $res"
-  [[ $res == ok* ]]
+  ask_game "$DEV" "$1" "${2:-300}"; local rc=$?
+  [ $rc != 2 ] || { echo "dev client stopped" >&2; return 1; }
+  return $rc
 }
 
 reload() {
@@ -329,27 +316,7 @@ queued() { local p; p=$(cat "$DEV/queued" 2>/dev/null) && [ -n "$p" ] && grep -q
 stop() {
   local waits
   running || { waits=$(queued) && kill -TERM "$waits" && echo "the start waiting for the card is cancelled" || echo "dev client is not running"; return 0; }
-  # the client JVM first, alone (its shutdown saves the world and writes the JFR ring), then the unit with KWin and
-  # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
-  local u cg p own java=() alive
-  if no_user_manager; then java=($(job_procs "$(job_pid_lead "$DEV/job.pid")" -x java))
-  else for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
-    cg=$(systemctl --user show "$u" -p ControlGroup --value)
-    [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
-    for p in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
-      own=$(sed -n 's/^0:://p' "/proc/$p/cgroup" 2>/dev/null)
-      [ "$(cat /proc/"$p"/comm 2>/dev/null)" = java ] && { [ "$own" = "$cg" ] || [[ $own == "$cg"/* ]]; } && java+=("$p")
-    done
-  done; fi
-  if [ ${#java[@]} -gt 0 ]; then
-    kill -TERM "${java[@]}" 2>/dev/null
-    for _ in $(seq 600); do
-      alive=0; for p in "${java[@]}"; do [ -d /proc/"$p" ] && [ "$(awk '{print $3}' /proc/"$p"/stat 2>/dev/null)" != Z ] && alive=1; done
-      [ $alive = 0 ] && break; sleep 0.1
-    done
-  fi
-  if no_user_manager; then job_pid_stop "$DEV/job.pid"
-  else systemctl --user stop "$UNIT-*"; fi
+  stop_job "$UNIT" "$DEV/job.pid" 60
   [ -z "$(cat "$DEV/lease" 2>/dev/null)" ] || { "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1; rm -f "$DEV/lease"; }
   echo "dev client stopped"
 }
