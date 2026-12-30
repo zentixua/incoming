@@ -86,7 +86,7 @@ class TaggedSalvoHudTest {
             });
             hooks.salvoStatus(new S2C.SalvoStatus(WeaponType.DRONE.id(), 1, 4));
             assertEquals(400, countdown.getInt(null), "the one displayed salvo is at 1/4");
-            assertEquals(4, ServerActions.clearTag(server, tag, "review"), "all four rounds were recalled");
+            assertEquals(4, StandDown.clearTag(server, tag, "review"), "all four rounds were recalled");
             assertEquals(0, salvos.remaining(owner));
             assertEquals(0, countdown.getInt(null), "the cancelled salvo should be off the HUD");
         } finally {

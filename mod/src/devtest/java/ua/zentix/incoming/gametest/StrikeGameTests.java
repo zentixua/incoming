@@ -73,6 +73,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.PickHints;
 import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.FlightLog;
 import ua.zentix.incoming.strike.LaunchOrigin;
 import ua.zentix.incoming.strike.LaunchPlaces;
@@ -1261,7 +1262,7 @@ public final class StrikeGameTests {
         List<StrikeProjectile> onRail = level.getEntitiesOfClass(StrikeProjectile.class, h.getBounds().inflate(64), launcher::serves);
         h.assertTrue(onRail.size() == 1 && op.getUUID().equals(onRail.getFirst().ownerId()), "not the operator's Shahed on the launcher: " + onRail.size());
 
-        ServerActions.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
+        StandDown.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
         h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64), LauncherEntity::isAlive).isEmpty(), "“Stand down” did not remove the launch-site launcher");
         h.succeed();
     }

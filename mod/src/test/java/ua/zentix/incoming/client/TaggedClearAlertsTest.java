@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 import java.util.List;
 import java.util.Map;
@@ -52,7 +52,7 @@ class TaggedClearAlertsTest {
             });
             hooks.salvoStatus(new S2C.SalvoStatus(0, 1, 4));
             int remaining = progress.getInt(null);
-            assertEquals(0, ServerActions.recall(server, owner, "missing", "review").rounds());
+            assertEquals(0, StandDown.recall(server, owner, "missing", "review").rounds());
             assertEquals(remaining, progress.getInt(null), "a different salvo is still launching");
         } finally {
             Alerts.reset();
