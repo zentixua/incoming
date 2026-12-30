@@ -10,11 +10,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -51,6 +54,8 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 /**
  * Nuclear strike sound (DESIGN-nuke §5). Light arrives immediately, sound with the shock front: each client tick
@@ -76,7 +81,30 @@ public final class NukeSounds {
     private static ClientLevel sirenLevel;
     private static int sirenWait;
 
+    /**
+     * What sounds after a flash, the soonest first: decoded in turn, one a tick, from the first word of a strike (its order as a rule, a minute ahead). Half a
+     * minute of sound is 3 MB: kept from every start of the game, all of it was 30 MB for a player who never sees a nuke. The blow of the flash itself is
+     * decoded at the start.
+     */
+    private static final List<Supplier<SoundEvent>> COMING = List.of(ModSounds.NUKE_FRONT_NEAR, ModSounds.NUKE_FRONT_FAR, ModSounds.NUKE_FRONT_DULL,
+            ModSounds.NUKE_PUSH, ModSounds.NUKE_PUSH_OVER, ModSounds.NUKE_TREMBLE, ModSounds.NUKE_TREMBLE_LOW, ModSounds.NUKE_WIND, ModSounds.NUKE_HUM,
+            ModSounds.NUKE_ROAR, ModSounds.NUKE_MELT, ModSounds.NUKE_THUNDER, ModSounds.NUKE_RATTLE, ModSounds.NUKE_CRUMBS);
+    /** Asked for since the engine started: it forgets what it has decoded with every restart. */
+    private static int asked;
+
     private NukeSounds() {}
+
+    public static void engineLoaded() {
+        asked = 0;
+    }
+
+    private static void decode(SoundManager sounds) {
+        if (asked == COMING.size() || !ClientNuclear.warnings().iterator().hasNext() && ClientNuclear.detonations().stream().noneMatch(a -> a.live)) return;
+        WeighedSoundEvents event = sounds.getSoundEvent(COMING.get(asked++).get().getLocation());
+        if (event == null) return;
+        int takes = event.getWeight();
+        sounds.soundEngine.soundBuffers.preload(IntStream.range(0, takes).mapToObj(i -> event.getSound(RandomSource.create(Quarters.seed(takes, i)))).toList());
+    }
 
     /** ICBM launch: engine roar from the pad for the launcher player. Civil-defense siren: {@link #sirens}. */
     static void warning(S2C.NukeWarning w) {
@@ -104,6 +132,7 @@ public final class NukeSounds {
             rainLoop = new RainLoop();
             mc.getSoundManager().play(rainLoop);
         }
+        decode(mc.getSoundManager());
         sirens();
         WaveCrowd.tick();
     }
