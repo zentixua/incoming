@@ -63,7 +63,7 @@ final class GameBlocks implements WorldBlocks {
     private void forget() {
         long now = ClientGas.land().changes(), t = System.nanoTime(); int r = ClientGas.land().round();
         if (farAt != now && !ClientGas.land().since(farAt, (x0, z0, x1, z1) -> { if (x0 <= x1) far.changed(x0 - r, z0 - r, x1 + r, z1 + r, t); })) far.drop();
-        farAt = now; far.frame(t); if (datums != ClientGas.datums()) { datums = ClientGas.datums(); far.back(); }
+        farAt = now; far.frame(t); if (datums != ClientGas.datums()) { datums = ClientGas.datums(); far.datum(); }
     }
 
     /** Reads for what the frame asked. */
@@ -92,7 +92,7 @@ final class GameBlocks implements WorldBlocks {
         Held h = held(x >> 4, z >> 4);
         if (h.chunk != null) { if (h.tops == null) h.tops = ClientGas.tops(h.x, h.z); return ClientGas.top(h.chunk, h.tops, x, z); }
         if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) h.tops = far.add(at); }
-        boolean own = h.tops[16] == ClientGas.UNREAD; int y = ClientGas.ground(level, x, z, h.tops); if (own && h.tops[16] != ClientGas.UNREAD) far.lent(ChunkPos.asLong(h.x, h.z));
+        boolean own = h.tops[16] == ClientGas.UNREAD; int y = ClientGas.ground(level, x, z, h.tops); if (own && h.tops[16] != ClientGas.UNREAD) { long at = ChunkPos.asLong(h.x, h.z); far.lent(at); if (h.tops[17] != ClientGas.UNREAD) far.dated(at); }
         return y;
     }
 
@@ -263,7 +263,8 @@ final class GameBlocks implements WorldBlocks {
             float s = MatterGrid.ACROSS[l] * 16; int bx = (int) Math.floor(x / s), bz = (int) Math.floor(z / s);
             for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;
         }
-        round.go((int) Math.floor(x) + originX >> 4, (int) Math.floor(z) + originZ >> 4, far.drops(), enough, (cx, cz) -> {
+        int px = (int) Math.floor(x) + originX >> 4, pz = (int) Math.floor(z) + originZ >> 4; if (round.size() > 8) round.clear();
+        round.computeIfAbsent(ChunkPos.asLong(px, pz), k -> new Spiral(ROUND_BURST)).go(px, pz, far.drops(), enough, (cx, cz) -> {
             // one height to 4 x 4 blocks where no chunk is held ({@link ClientGas#ground})
             int step = chunk(cx, cz) == null ? 4 : 1; for (int i = step / 2; i < 16; i += step) for (int j = step / 2; j < 16; j += step) top((cx << 4) + i, (cz << 4) + j);
         });
@@ -271,7 +272,8 @@ final class GameBlocks implements WorldBlocks {
 
     /** So far round a great burst to come the land is asked ahead, chunks: its wave comes there in two seconds or so (est.). */
     private static final int ROUND_BURST = 64;
-    private final Spiral round = new Spiral(ROUND_BURST);
+    /** By the chunk it comes to: several may be on their way. */
+    private final Long2ObjectOpenHashMap<Spiral> round = new Long2ObjectOpenHashMap<>();
 
     private boolean indoors(int l, int bx, int bz) {
         if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;

@@ -16,7 +16,7 @@ final class FarTops {
     static final long LENT = 2_000_000_000L;
 
     private Long2ObjectOpenHashMap<int[]> tops = new Long2ObjectOpenHashMap<>();
-    private final LongArrayList lent = new LongArrayList();
+    private final LongArrayList lent = new LongArrayList(), dated = new LongArrayList();
     /** The change after which borrowed heights are out of date, ns; only {@code stale}. */
     private long since;
     private boolean stale;
@@ -29,10 +29,16 @@ final class FarTops {
     /** This one's height was just borrowed. */
     void lent(long chunk) { lent.add(chunk); }
 
+    /** This one has the last event's ground, for no chunk is held on the way to it. */
+    void dated(long chunk) { dated.add(chunk); }
+
+    /** Another event tells another ground: what stands on the one before is asked anew, and nothing else, or a burst dropped the land made ready for it. */
+    void datum() { back(dated); }
+
     int size() { return tops.size(); }
 
     /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
-    void drop() { if (!tops.isEmpty()) tops = new Long2ObjectOpenHashMap<>(); lent.clear(); stale = false; drops++; }
+    void drop() { if (!tops.isEmpty()) tops = new Long2ObjectOpenHashMap<>(); lent.clear(); dated.clear(); stale = false; drops++; }
 
     private int drops;
     /** How often all was dropped. */
@@ -42,19 +48,20 @@ final class FarTops {
     void changed(int x0, int z0, int x1, int z1, long now) {
         if (x1 < x0) return;
         if (!stale) { stale = true; since = now; }
-        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > tops.size()) { drop(); return; }
+        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > tops.size()) { if (!tops.isEmpty()) drop(); return; }
         for (int x = x0 >> 4; x <= x1 >> 4; x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) tops.remove(ChunkPos.asLong(x, z));
     }
 
     /** Once a frame. */
     void frame(long now) {
-        if (stale && now - since > LENT) back();
+        if (!stale || now - since <= LENT) return;
+        stale = false; back(lent);
     }
 
-    /** What is borrowed is asked anew now. */
-    void back() {
-        if (2 * lent.size() > tops.size()) { drop(); return; }
-        for (int i = 0; i < lent.size(); i++) tops.remove(lent.getLong(i));
-        lent.clear(); stale = false;
+    private void back(LongArrayList these) {
+        if (these.isEmpty()) return;
+        if (2 * these.size() > tops.size()) { drop(); return; }
+        for (int i = 0; i < these.size(); i++) tops.remove(these.getLong(i));
+        these.clear();
     }
 }

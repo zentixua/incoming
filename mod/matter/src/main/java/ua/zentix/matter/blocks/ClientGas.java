@@ -156,9 +156,9 @@ public final class ClientGas {
     /** A height not asked for yet. */
     public static final int UNREAD = Integer.MIN_VALUE;
 
-    /** Heights of a chunk column the client does not hold, for {@link #ground}: none read yet. */
+    /** Heights of a chunk column the client does not hold, for {@link #ground}: none read yet; the last two what its places share, borrowed from a chunk held, and whether it is no chunk's but the last event's ground ({@link #datum}). */
     public static int[] unread() {
-        int[] known = new int[17];
+        int[] known = new int[18];
         java.util.Arrays.fill(known, UNREAD);
         return known;
     }

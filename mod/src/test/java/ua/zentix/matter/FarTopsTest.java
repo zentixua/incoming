@@ -54,6 +54,19 @@ class FarTopsTest {
         assertEquals(0, all.size());
     }
 
+    /** Heights borrowed from a chunk held have nothing to do with the ground an event tells: a burst keeps the land made ready for it. */
+    @Test
+    void anotherEventsGroundTakesOnlyWhatStoodOnTheLast() {
+        FarTops far = known(2500);
+        far.datum();
+        assertEquals(2500, far.size());
+        for (int z = 0; z < 7; z++) far.dated(ChunkPos.asLong(4, z));
+        far.datum();
+        assertEquals(2493, far.size());
+        far.datum();
+        assertEquals(2493, far.size());
+    }
+
     /** More land than is known: all of it goes, without a look at every chunk. */
     @Test
     void aChangeOfEverythingDropsAll() {
