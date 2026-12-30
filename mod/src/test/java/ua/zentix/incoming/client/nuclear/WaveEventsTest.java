@@ -71,6 +71,43 @@ class WaveEventsTest {
         assertTrue(taken.getFirst() < 100, "a busy tick takes a share: " + taken);
     }
 
+    /** A town tears off tens of thousands of pieces within a second: each is two numbers in its packet's batch, and no object. */
+    @Test
+    void aPieceCostsNoObject() {
+        var pieces = new ArrayList<S2C.NukeDebris.Piece>();
+        for (int i = 0; i < 64; i++) pieces.add(new S2C.NukeDebris.Piece(new BlockPos(100 + i * 7 % 16, i, 0), Blocks.STONE.defaultBlockState()));
+        var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+        var events = new WaveEvents();
+        int packets = 200;
+        long bytes = 0;
+        for (int k = 0; k < 2 * packets; k++) {
+            var packet = new S2C.NukeDebris(7, pieces, k);
+            int tick = 1000 + k;
+            long before = threads.getCurrentThreadAllocatedBytes();
+            events.receive(packet, tick, 5, p -> tick + p.pos().getX() - 100);
+            // the second half: classes and lambdas are there
+            if (k >= packets) bytes += threads.getCurrentThreadAllocatedBytes() - before;
+        }
+        // 12 bytes a piece and the batch's own; an object each took over 40
+        assertTrue(bytes / packets < 64 * 12 + 300, "bytes a packet: " + bytes / packets);
+    }
+
+    /** The front reaches them in this order, whatever their order in the packet; what came late goes no further. */
+    @Test
+    void piecesCrossByTheirTimeAcrossPackets() {
+        var events = new WaveEvents();
+        var stone = Blocks.STONE.defaultBlockState();
+        for (int[] at : new int[][]{{108, 101, 105}, {103, 100, 109}}) {
+            var pieces = new ArrayList<S2C.NukeDebris.Piece>();
+            for (int x : at) pieces.add(new S2C.NukeDebris.Piece(new BlockPos(x, 0, 0), stone));
+            events.receive(new S2C.NukeDebris(7, pieces, 3), 100, 5, p -> p.pos().getX());
+        }
+        var crossed = new ArrayList<Integer>();
+        for (int t = 99; t < 112; t++) events.drain(t, () -> false, (batch, pieces) -> pieces.forEach(p -> crossed.add(p.pos().getX())), null);
+        assertEquals(List.of(100, 101, 103, 105, 108, 109), crossed);
+        assertFalse(events.pending());
+    }
+
     @Tag("manual")
     @Test
     @SuppressWarnings("try")
