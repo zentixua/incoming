@@ -1,0 +1,37 @@
+package ua.zentix.destruction.law;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
+/** Cells as they were when first asked for: a look asks for each some twenty times, and who answers goes through what a fall has changed every time. */
+final class Shot implements Cells {
+    private final Cells of;
+    private final Long2ObjectOpenHashMap<Stuff[]> sections = new Long2ObjectOpenHashMap<>();
+    /** Those asked for last, by their lowest bits: a block and its neighbours lie in eight at most. */
+    private final long[] keys = new long[8];
+    private final Stuff[][] last = new Stuff[8][];
+
+    Shot(Cells of) {
+        this.of = of;
+    }
+
+    @Override
+    public Stuff at(int x, int y, int z) {
+        int sx = x >> 4, sy = y >> 4, sz = z >> 4, slot = (sx & 1) << 2 | (sz & 1) << 1 | sy & 1;
+        long k = (long) (sx & 0x3FFFFF) << 42 | (long) (sz & 0x3FFFFF) << 20 | sy & 0xFFFFF;
+        Stuff[] section = last[slot];
+        if (section == null || keys[slot] != k) {
+            section = sections.get(k);
+            if (section == null) sections.put(k, section = new Stuff[4096]);
+            keys[slot] = k;
+            last[slot] = section;
+        }
+        int c = (y & 15) << 8 | (z & 15) << 4 | x & 15;
+        Stuff s = section[c];
+        return s != null ? s : (section[c] = of.at(x, y, z));
+    }
+
+    @Override
+    public boolean loosened(int x, int y, int z) {
+        return of.loosened(x, y, z);
+    }
+}
