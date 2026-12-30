@@ -110,4 +110,26 @@ class VoxyHoldTest {
         VoxyHold.blow(SQUARE, null, Runnable::run);
         assertEquals(List.of("bare", "whole"), voxy.shown);
     }
+
+    /** A chunk that comes late, for the player has moved, is seen with the first picture, and a recording is told so: neither while it waits nor only when the front has passed. */
+    @Test
+    void aLateChunkIsToldOfAsItIsSeen() {
+        mesh(0, 2, 0, "bare");
+        VoxyHold.second(SQUARE);
+        int usual = VoxyHold.picture(4, 0), before = VoxyHold.picture(1, 0);
+        VoxyHold.late(1, 0);
+        int late = VoxyHold.picture(1, 0);
+        mesh(0, 0, 0, "late");
+        mesh(0, 2, 0, "whole");
+        assertEquals(List.of(), voxy.shown);
+        assertTrue(VoxyHold.hides(1, 0, late) && VoxyHold.hides(1, 0, before) && VoxyHold.hides(4, 0, usual));
+
+        VoxyHold.blow(SQUARE, null, Runnable::run);
+        assertEquals(List.of("bare", "late"), voxy.shown.stream().sorted().toList());
+        assertFalse(VoxyHold.hides(1, 0, late) || VoxyHold.hides(1, 0, before), "it is on the screen");
+        assertTrue(VoxyHold.hides(4, 0, usual), "its whole ruins wait for the front");
+        mesh(0, 0, 0, "later");
+        assertEquals("later", voxy.shown.getLast());
+        assertFalse(VoxyHold.hides(1, 0, VoxyHold.picture(1, 0)));
+    }
 }

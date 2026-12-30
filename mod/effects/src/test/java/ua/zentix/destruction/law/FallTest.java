@@ -10,8 +10,12 @@ import org.junit.jupiter.api.Test;
 
 class FallTest {
     static Removals box(Town t, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return box(t, x0, y0, z0, x1, y1, z1, false);
+    }
+
+    private static Removals box(Town t, int x0, int y0, int z0, int x1, int y1, int z1, boolean loose) {
         Removals r = new Removals();
-        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (t.at(x, y, z).solid()) r.add(x, y, z, 0, 0, 0, false, false);
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (t.at(x, y, z).solid() || loose && t.at(x, y, z).form() == Stuff.Form.LOOSE) r.add(x, y, z, 0, 0, 0, false, false);
         return r;
     }
 
@@ -148,13 +152,151 @@ class FallTest {
         assertTrue(go("flats, one window wall", t, box(t, 13, 16, 0, 17, 18, 0)).fell.size() < 130, "the wall above it at most, not the house");
     }
 
+    /**
+     * A blast at the foot of a tower breaks its panes and a few blocks of the floor over it: the storeys together hold the front that ends over the broken glass, and the load
+     * goes round the hole. Without what does bear it, it comes down whole.
+     */
+    @Test
+    void aTowerThatLosesTheGlassOfItsFootStands() {
+        Town t = Buildings.lobby(38, Stuffs.CONCRETE);
+        Removals glass = new Removals();
+        for (int x = 0; x < 27; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 37; z++) if (t.at(x, y, z) == Stuffs.GLASS) glass.add(x, y, z, 0, 0, 0, false, false);
+        assertTrue(go("tower, panes of its foot", t, glass).fell.size() < 5);
+        for (int x = 12; x < 15; x++) for (int z = 29; z < 32; z++) glass.add(x, 3, z, 0, 0, 0, false, false);
+        assertTrue(go("tower, panes and a hole over a charge", t, glass).fell.size() < 60);
+        Fall foot = go("tower, its foot", t, box(t, 0, 0, 0, 26, 2, 36));
+        assertTrue(foot.fell.size() > 38 * 27 * 37);
+        assertTrue(go("tower, half its foot", t, box(t, 0, 0, 0, 26, 2, 18)).fell.size() > 38 * 27 * 37);
+    }
+
+    /** A wave from afar breaks the panes of one front and nothing else: a pane over the edge of a floor made it no deeper a beam, so without it the floor reaches as far. */
+    @Test
+    void aTowerThatLosesTheGlassOfAFrontStands() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY, Stuffs.BRICK}) {
+            Town t = Buildings.lobby(16, of);
+            Removals glass = new Removals();
+            for (int y = 16; y < 32; y++) for (int x = 6; x < 20; x++) if (t.at(x, y, 36) == Stuffs.GLASS) glass.add(x, y, 36, 0, 0, 0, false, false);
+            assertTrue(glass.size > 100 && go("tower of " + of.name() + ", panes of a front", t, glass).fell.size() < 5);
+        }
+    }
+
+    /** A post on a carpet: the hall stood by its walls, however wide, and stands without the carpet; without a post that did bear it, it does not. */
+    @Test
+    void aCarpetHoldsNothingUp() {
+        for (Stuff under : new Stuff[]{Stuffs.TRIFLE, Stuffs.MASONRY}) {
+            Town t = new Town().box(0, 0, 0, 16, 5, 16, Stuffs.MASONRY).box(1, 0, 1, 15, 4, 15, Stuff.AIR).box(8, 0, 8, 8, 4, 8, Stuffs.MASONRY).set(8, 0, 8, under);
+            int fell = go("hall, " + under.name() + " under its post", t, box(t, 7, 0, 7, 9, 0, 9, true)).fell.size();
+            assertTrue(under == Stuffs.TRIFLE ? fell < 6 : fell > 50, under.name() + ": " + fell);
+        }
+    }
+
+    /** A shelf before a window hangs on the long floor it is joined to, not on the glass, and without it takes nobody along; with its far wall the floor comes down as one. */
+    @Test
+    void aShelfAtAWindowTakesNoFloorAlong() {
+        Town t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 4, 4, 19, 4, 4, Stuffs.MASONRY).box(17, 0, 4, 19, 3, 4, Stuffs.GLASS);
+        int shelf = go("shelf on a window", t, box(t, 17, 0, 4, 19, 3, 4)).fell.size();
+        assertTrue(shelf < 5, "fell " + shelf);
+        t = new Town().box(0, 0, 0, 0, 8, 8, Stuffs.MASONRY).box(1, 4, 0, 16, 4, 8, Stuffs.MASONRY).box(17, 0, 0, 17, 8, 8, Stuffs.MASONRY);
+        int floor = go("floor without its far wall", t, box(t, 17, 0, 0, 17, 3, 8)).fell.size();
+        assertTrue(floor > 16 * 9, "fell " + floor);
+    }
+
+    /** One post out of a tower of nothing but posts and floors costs the bays round it, not the tower. */
+    @Test
+    void aLostPostTakesItsBaysAlone() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int storeys : new int[]{10, 20}) {
+            int bay = storeys == 10 ? 6 : 7, end = 5 * bay;
+            Town t = new Town();
+            for (int s = 0; s < storeys; s++) {
+                for (int x = 0; x <= end; x += bay) for (int z = 0; z <= end; z += bay) t.box(x, 4 * s, z, x, 4 * s + 2, z, of);
+                t.box(0, 4 * s + 3, 0, end, 4 * s + 3, end, of);
+            }
+            for (int[] at : new int[][]{{0, 0}, {2, 0}, {2, 2}}) {
+                int fell = go("posts of " + of.name() + ", " + storeys + " storeys, without " + at[0] + " " + at[1], t, box(t, at[0] * bay, 0, at[1] * bay, at[0] * bay, 2, at[1] * bay)).fell.size();
+                assertTrue(fell < 4 * bay * bay * storeys * 1.2, "fell " + fell);
+            }
+        }
+    }
+
+    /** Glass walls did hold a wide roof, whatever single post stands beside: with all of them gone it comes down. */
+    @Test
+    void aWideRoofOnGlassGoesWithItsGlass() {
+        for (Stuff of : new Stuff[]{Stuffs.BRICK, Stuffs.BOARDS}) {
+            Town t = new Town().box(0, 0, 0, 30, 4, 30, Stuffs.GLASS).box(1, 0, 1, 29, 4, 29, Stuff.AIR).box(0, 5, 0, 30, 5, 30, of).box(0, 0, 0, 0, 4, 0, of);
+            Removals glass = new Removals();
+            for (int x = 0; x < 31; x++) for (int y = 0; y < 5; y++) for (int z = 0; z < 31; z++) if (t.at(x, y, z) == Stuffs.GLASS) glass.add(x, y, z, 0, 0, 0, false, false);
+            assertTrue(go("roof of " + of.name() + " on glass and a post", t, glass).fell.size() > 900);
+        }
+    }
+
+    /** A damaged house at rest is looked at again, as when a second blast comes or a fall beside it ends: nothing was taken, nothing falls. */
+    @Test
+    void aHouseAtRestStaysAtRestWhenAskedAgain() {
+        Town t = Buildings.lobby(16, Stuffs.MASONRY);
+        java.util.Random r = new java.util.Random(7);
+        for (int k = 0; k < 10; k++) {
+            int cx = r.nextInt(27), cz = r.nextInt(37), cy = r.nextInt(k % 2 == 0 ? 5 : 63);
+            double wide = 2 + r.nextInt(5);
+            Removals hole = new Removals();
+            for (int x = 0; x < 27; x++) for (int y = 0; y < 64; y++) for (int z = 0; z < 37; z++)
+                if (Math.hypot(Math.hypot(x - cx, y - cy), z - cz) < wide && t.at(x, y, z).solid() && r.nextInt(5) > 0) hole.add(x, y, z, 0, 0, 0, false, false);
+            Frame f = Frame.around(t, hole.x, hole.y, hole.z, hole.size, 48);
+            for (int i = 0; i < hole.size; i++) f.remove(hole.x[i], hole.y[i], hole.z[i]);
+            Set<Long> gone = new HashSet<>();
+            for (int i = 0; i < hole.size; i++) gone.add(Town.key(hole.x[i], hole.y[i], hole.z[i]));
+            rest(f, gone);
+            int[] x = new int[f.n], y = new int[f.n], z = new int[f.n];
+            int s = 0;
+            for (int i = 0; i < f.n; i++) if (f.touched(i)) {
+                x[s] = f.x[i];
+                y[s] = f.y[i];
+                z[s++] = f.z[i];
+            }
+            Set<Long> before = Set.copyOf(gone);
+            Frame again = Frame.around((px, py, pz) -> before.contains(Town.key(px, py, pz)) ? Stuff.AIR : t.at(px, py, pz), x, y, z, s, 48);
+            again.inherit(f);
+            again.stood();
+            rest(again, gone);
+            assertEquals(before.size(), gone.size(), "fell of itself, hole " + k);
+        }
+    }
+
+    /** Between two looks something else took the walls under one end: that is no load worked out twice, the end comes down. */
+    @Test
+    void whatWasTakenBetweenTwoLooksIsNotForgiven() {
+        Town t = Buildings.flats();
+        Frame f = Frame.around(t, new int[]{20}, new int[]{3}, new int[]{4}, 1, 48);
+        f.remove(20, 3, 4);
+        Set<Long> gone = new HashSet<>(Set.of(Town.key(20, 3, 4)));
+        rest(f, gone);
+        for (int x = 0; x <= 12; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 5; z++) if (t.at(x, y, z).solid()) gone.add(Town.key(x, y, z));
+        Set<Long> before = Set.copyOf(gone);
+        Frame again = Frame.around((x, y, z) -> before.contains(Town.key(x, y, z)) ? Stuff.AIR : t.at(x, y, z), f.x, f.y, f.z, f.n, 48);
+        again.inherit(f);
+        again.stood();
+        rest(again, gone);
+        assertTrue(gone.size() - before.size() > 500, "fell " + (gone.size() - before.size()));
+    }
+
+    /** Steps the frame until it is still. */
+    private static void rest(Frame f, Set<Long> gone) {
+        for (int k = 0; k < 4000 && !f.quiet(); k++) {
+            f.step(.05);
+            for (int i : f.crushed) gone.add(Town.key(f.x[i], f.y[i], f.z[i]));
+            for (Frame.Loose l : f.loose) for (int i : l.nodes()) gone.add(Town.key(f.x[i], f.y[i], f.z[i]));
+            f.crushed.clear();
+            f.loose.clear();
+        }
+        assertTrue(f.quiet(), "still at last");
+    }
+
     @Tag("manual")
     @Test
     void aWiderHoleTakesMore() {
         Town t = Buildings.flats();
         int before = 0;
         for (int w = 1; w <= 9; w += 4) {
-            int fell = go("flats, first floor wall gone, " + w, t, box(t, 13, 0, 0, 12 + w, 2, 0)).fell.size();
+            int fell = go("flats, first floor walls gone to the middle one, " + w, t, box(t, 13, 0, 0, 12 + w, 2, 6)).fell.size();
             assertTrue(fell >= before);
             before = fell;
         }
