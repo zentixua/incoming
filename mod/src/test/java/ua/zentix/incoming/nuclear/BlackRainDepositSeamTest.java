@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The black-rain deposit must land with its rain, never before it and never where no rain
- * ever fell (time.md §3.1 item 7, §8.3 rule 4: "the same holds for black-rain deposit").
+ * ever fell (time.md §8.3 rule 4: "the same holds for black-rain deposit").
  */
 class BlackRainDepositSeamTest {
     /** Hiroshima-like 15 kt airburst (600 m), wind 2.5 m/s toward +x, scale 1, fallout on, fires and rain on. */

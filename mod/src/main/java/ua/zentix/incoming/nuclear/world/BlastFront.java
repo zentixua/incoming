@@ -36,11 +36,7 @@ import ua.zentix.incoming.warhead.Warheads;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntPredicate;
 
@@ -83,23 +79,27 @@ final class BlastFront {
     /** Craft explosion: nearest point to epicenter when front catches craft. */
     private record AircraftHit(Detonation d, Vec3 at, float power) {}
 
-    /**
-     * Radius already processed for entities, blocks: direct front and reverse wind. Unsaved: restart
-     * (or new {@code BlastFront}) during wave starts from previous tick's front; those already inside
-     * are not hit again.
-     */
-    private final Map<Integer, double[]> reached = new HashMap<>();
-    /** Launcher by detonation ID while front travels. Unknown after restart: damage without owner. */
-    private final Map<Integer, UUID> owners = new HashMap<>();
-    /** Bodies' window and wall (detonation ID then entity ID) as front found them: before chunk ruins. */
-    private final Map<Integer, Int2ObjectMap<BlastBody.Before>> before = new HashMap<>();
-    /** Entities reached by this detonation's wind (IDs): only these receive reverse wind. */
-    private final Map<Integer, IntSet> windy = new HashMap<>();
-    /**
-     * Entities already caught by this detonation's front (IDs): never hit twice; thrown body can overtake
-     * slow front and end up ahead again.
-     */
-    private final Map<Integer, IntSet> struck = new HashMap<>();
+    /** A travelling front. Unsaved: after a restart (or in a new {@code BlastFront}) during the wave it starts from the previous tick's front, and those already inside are not hit again. */
+    private static final class Wave {
+        /** Launcher, credited for damage; null: unknown, as after a restart. */
+        @Nullable
+        final UUID owner;
+        /** Radii already processed: direct front and reverse wind. NaN until the first tick. */
+        double front = Double.NaN, back;
+        /** Bodies' window and wall (by entity ID) as the front finds them: before chunk ruins. */
+        final Int2ObjectMap<BlastBody.Before> before = new Int2ObjectOpenHashMap<>();
+        /** Entities reached by the wind (IDs): only these receive reverse wind. */
+        final IntSet windy = new IntOpenHashSet();
+        /** Entities already caught (IDs), never hit twice: a thrown body can overtake the slow front and end up ahead again. */
+        final IntSet struck = new IntOpenHashSet();
+
+        Wave(@Nullable UUID owner) {
+            this.owner = owner;
+        }
+    }
+
+    /** Travelling fronts by detonation ID. */
+    private final Int2ObjectMap<Wave> waves = new Int2ObjectOpenHashMap<>();
     /** Queued front hits: detonation and entity ID ({@link #key}). */
     private final LongOpenHashSet queued = new LongOpenHashSet();
     /** Entities caught by front awaiting hit: by arrival tick, nearest first within tick. */
@@ -123,7 +123,7 @@ final class BlastFront {
 
     /** {@code detonation}'s front still travels or its hits wait. */
     boolean pending(int detonation) {
-        if (reached.containsKey(detonation)) return true;
+        if (waves.containsKey(detonation)) return true;
         for (Hit h : hits) if (h.d().id() == detonation) return true;
         for (AircraftHit a : aircraft) if (a.d().id() == detonation) return true;
         return false;
@@ -139,17 +139,17 @@ final class BlastFront {
 
     /** Front traveling or hits queued (common-budget NUCLEAR lane). */
     boolean busy() {
-        return !reached.isEmpty() || !hits.isEmpty() || !aircraft.isEmpty();
+        return !waves.isEmpty() || !hits.isEmpty() || !aircraft.isEmpty();
     }
 
     /** Detonation: remember launcher. */
     void onDetonation(Detonation d, @Nullable UUID owner) {
-        if (owner != null) owners.put(d.id(), owner);
+        waves.put(d.id(), new Wave(owner));
     }
 
     /** This tick's front: queue caught entities/craft, apply reverse wind immediately (cheap). */
     void advance(ServerLevel level, List<Detonation> detonations, long now) {
-        Set<Integer> active = new HashSet<>();
+        IntSet active = new IntOpenHashSet();
         for (Detonation d : detonations) {
             long since = now - d.gameTime();
             if (since >= 0 && now <= frontEnd(d)) {
@@ -157,50 +157,53 @@ final class BlastFront {
                 active.add(d.id());
             }
         }
-        reached.keySet().retainAll(active);
-        owners.keySet().retainAll(active);
-        before.keySet().retainAll(active);
-        windy.keySet().retainAll(active);
-        struck.keySet().retainAll(active);
+        waves.keySet().retainAll(active);
     }
 
     private void advance(ServerLevel level, Detonation d, long since) {
-        double[] done = reached.computeIfAbsent(d.id(), k -> new double[]{d.frontRadius(since - 1), d.phaseEndRadius(since - 1)});
+        Wave w = waves.computeIfAbsent(d.id(), k -> new Wave(null));
+        if (Double.isNaN(w.front)) {
+            w.front = d.frontRadius(since - 1);
+            w.back = d.phaseEndRadius(since - 1);
+        }
         double r = d.frontRadius(since);
         double back = d.phaseEndRadius(since);
-        if (r <= done[0] && back <= done[1]) return;
-        // snapshot list: hit can kill mob and add loot; never mutate live entity map during iteration
-        double reach = Math.max(r, back);
+        if (r <= w.front && back <= w.back) return;
+        // snapshot list: hit can kill mob and add loot; never mutate live entity map during iteration. The wave travels for minutes and almost every body is ahead of its two
+        // rings or behind them: one look at the distance lets it go
+        Vec3 centre = d.burst();
+        List<Entity> met = new ArrayList<>();
+        for (Entity e : level.getAllEntities()) {
+            double dist = e.position().distanceTo(centre);
+            if (dist >= w.front && dist < r || dist >= w.back && dist < back) met.add(e);
+        }
         List<LivingEntity> ring = new ArrayList<>();
         boolean ruins = ua.zentix.incoming.nuclear.NuclearEvents.breaks(level, d);
-        IntSet hitBy = struck.computeIfAbsent(d.id(), k -> new IntOpenHashSet());
-        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(d.burst(), reach * 2, reach * 2, reach * 2))) {
-            if (!living.isAlive() || living.isSpectator() || living.isPassenger() || !ruins && ua.zentix.base.api.Furnishing.is(living)) continue;
-            double dist = living.position().distanceTo(d.burst());
-            if (dist >= done[0] && dist < r) {
-                if (hitBy.add(living.getId())) ring.add(living);
-            } else if (dist >= done[1] && dist < back) suck(level, d, living);
-        }
-        // objects (items, boats, minecarts, mod vehicles): wind only, no injury, so no queue
-        for (Entity e : level.getEntities((Entity) null, AABB.ofSize(d.burst(), reach * 2, reach * 2, reach * 2), BlastBody::object)) {
-            double dist = e.position().distanceTo(d.burst());
-            // once per object and detonation: blown faster than the slowed front, it would be caught and blown again
-            if (dist >= done[0] && dist < r) {
-                if (hitBy.add(e.getId())) BlastBody.blow(level, d, e);
+        // once per body and detonation: blown faster than the slowed front, it would be caught and blown again
+        for (Entity e : met) {
+            double dist = e.position().distanceTo(centre);
+            boolean direct = dist >= w.front && dist < r;
+            if (e instanceof LivingEntity living) {
+                if (!living.isAlive() || living.isSpectator() || living.isPassenger() || !ruins && ua.zentix.base.api.Furnishing.is(living)) continue;
+                if (!direct) suck(level, d, w, living);
+                else if (w.struck.add(living.getId())) ring.add(living);
+            } else if (BlastBody.object(e)) {
+                // objects (items, boats, minecarts, mod vehicles): wind only, no injury, so no queue
+                if (!direct) {
+                    if (BlastBody.windAt(level, e.position())) pull(d, e);
+                } else if (w.struck.add(e.getId())) BlastBody.blow(level, d, e);
             }
-            else if (dist >= done[1] && dist < back && BlastBody.windAt(level, e.position())) pull(d, e);
         }
         ring.sort(Comparator.comparingDouble(e -> e.distanceToSqr(d.burst())));
-        Int2ObjectMap<BlastBody.Before> seen = before.get(d.id());
         for (LivingEntity e : ring) {
             // body movement from remembered window/wall position is measured at front arrival, not hit: hit awaits pulse and budget
-            BlastBody.Before b = seen == null ? null : seen.remove(e.getId());
-            hits.add(new Hit(d, e, owners.get(d.id()), false, b == null ? null : b.drifted(e.position())));
+            BlastBody.Before b = w.before.remove(e.getId());
+            hits.add(new Hit(d, e, w.owner, false, b == null ? null : b.drifted(e.position())));
             queued.add(key(d, e));
         }
-        sweepAircraft(level, d, done[0], r);
-        done[0] = Math.max(done[0], r);
-        done[1] = Math.max(done[1], back);
+        sweepAircraft(level, d, w.front, r);
+        w.front = Math.max(w.front, r);
+        w.back = Math.max(w.back, back);
     }
 
     /**
@@ -229,10 +232,10 @@ final class BlastFront {
                 // crosses it and caught up first (LateExposure) is not hit again
                 e.setData(ModAttachments.NUKE_SEEN, e.getData(ModAttachments.NUKE_SEEN).withBlast(h.d().id()));
                 // ruins appeared while hit waited: remembered after front arrival
-                Int2ObjectMap<BlastBody.Before> seen = before.get(h.d().id());
-                BlastBody.Before late = h.before() != null || seen == null ? null : seen.remove(e.getId());
+                Wave w = waves.get(h.d().id());
+                BlastBody.Before late = h.before() != null || w == null ? null : w.before.remove(e.getId());
                 BlastBody.Before b = h.before() != null ? h.before() : late == null ? null : late.drifted(e.position());
-                if (BlastBody.hit(level, h.d(), e, owner, b)) windy.computeIfAbsent(h.d().id(), k -> new IntOpenHashSet()).add(e.getId());
+                if (BlastBody.hit(level, h.d(), e, owner, b) && w != null) w.windy.add(e.getId());
                 if (e instanceof ServerPlayer p) Progress.blasted(level, h.d(), p);
             }
             clock.end(t0);
@@ -245,30 +248,29 @@ final class BlastFront {
      * is least disturbed.
      */
     void remember(ServerLevel level, Detonation d, LevelChunk chunk) {
-        double[] done = reached.get(d.id());
-        if (done == null) return;
-        Int2ObjectMap<BlastBody.Before> seen = before.computeIfAbsent(d.id(), k -> new Int2ObjectOpenHashMap<>());
+        Wave w = waves.get(d.id());
+        if (w == null || Double.isNaN(w.front)) return;
         int x = chunk.getPos().getMinBlockX(), z = chunk.getPos().getMinBlockZ();
         double r = BlastBody.GLASS_REACH + 1;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(x - r, level.getMinBuildHeight(), z - r, x + 16 + r, level.getMaxBuildHeight(), z + 16 + r))) {
-            if (!e.isAlive() || e.isSpectator() || e.isPassenger() || seen.containsKey(e.getId())) continue;
+            if (!e.isAlive() || e.isSpectator() || e.isPassenger() || w.before.containsKey(e.getId())) continue;
             // front already passed: hit applied or queued with old world; remembering it now is needed then
-            if (e.position().distanceTo(d.burst()) < done[0] && !queued.contains(key(d, e))) continue;
+            if (e.position().distanceTo(d.burst()) < w.front && !queued.contains(key(d, e))) continue;
             if (d.overpressureKpa(e.position()) < Detonation.HIT_KPA) continue;
-            seen.put(e.getId(), BlastBody.before(level, d, e));
+            w.before.put(e.getId(), BlastBody.before(level, d, e));
         }
     }
 
     /** Ruins buried body: queue burial injury after this tick's front hits. */
     void bury(Detonation d, LivingEntity e) {
-        hits.add(new Hit(d, e, owners.get(d.id()), true, null));
+        Wave w = waves.get(d.id());
+        hits.add(new Hit(d, e, w == null ? null : w.owner, true, null));
     }
 
     /** Cancel: the fronts stop and their queued hits are dropped (server stop). */
     void clear() {
         stopFronts();
-        before.clear();
         dropHits();
     }
 
@@ -279,10 +281,7 @@ final class BlastFront {
      * as when a front ends: a late hit reads the current world.
      */
     void stopFronts() {
-        reached.clear();
-        owners.clear();
-        windy.clear();
-        struck.clear();
+        waves.clear();
     }
 
     /** Clear queued hits; keep front reach (otherwise everyone inside would be hit again). */
@@ -300,11 +299,10 @@ final class BlastFront {
      * Reverse wind: air returns toward epicenter, drawing bodies reached by direct wind. Hit still
      * queued (awaiting pulse and budget): wind based on sky above body.
      */
-    private void suck(ServerLevel level, Detonation d, LivingEntity e) {
+    private void suck(ServerLevel level, Detonation d, Wave w, LivingEntity e) {
         double psi = d.psi(e.position());
         if (psi < 1) return;
-        IntSet blown = windy.get(d.id());
-        boolean wind = blown != null && blown.contains(e.getId())
+        boolean wind = w.windy.contains(e.getId())
                 || queued.contains(key(d, e)) && BlastBody.windAt(level, e.getEyePosition());
         if (wind) pull(d, e);
     }

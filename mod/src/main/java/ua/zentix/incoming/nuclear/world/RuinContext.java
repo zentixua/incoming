@@ -458,14 +458,14 @@ final class RuinContext {
 
     /**
      * What this context holds, by term (settlement report, probes): snapshots and their count, shadow heightmaps,
-     * applied plans still kept for neighbors and their count, flash-layer plans, windows waiting (assembling or for a
+     * applied plans still kept for neighbors and their count, windows waiting (assembling or for a
      * worker), background tasks, neighbor reads in flight and read results not yet taken.
      */
-    record Memory(long shots, int shotCount, long heights, long plans, int plansKept, long flashed, int windows, int tasks,
+    record Memory(long shots, int shotCount, long heights, long plans, int plansKept, int windows, int tasks,
                   int reading, int queued) {}
 
     Memory memory() {
-        return new Memory(shotBytes, shots.size(), heights.size() * 1100L, appliedBytes, kept.size(), flashedBytes,
+        return new Memory(shotBytes, shots.size(), heights.size() * 1100L, appliedBytes, kept.size(),
                 pendingWindows.size(), tasks.size(), reading.size(), reads.size());
     }
 
