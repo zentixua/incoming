@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.particle;
 
-import ua.zentix.blast.law.Thermal;
 import ua.zentix.incoming.client.fx.ClientAir;
 import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.OpenBox;
@@ -23,43 +22,21 @@ import ua.zentix.incoming.client.fx.layer.FxQuads;
 import java.util.List;
 
 /**
- * Effects particle configured by {@link Fx.Spec}: growth slows, air drag brakes it, hot matter rises or settles,
- * wind carries it, it rotates; colour and opacity change over life, incandescence (internal fire glow) fades.
- * Incandescent smoke is emissive and orange-lit — the fireball thus “cools” into black smoke. A spark is a luminous
- * streak along velocity, optionally leaving a smoky tail; the shock ring lies on the ground.
+ * One particle of a {@link Fx.Spec}: growth slows, air drag brakes it, it rises or settles, the wind carries it, it turns; colour and opacity change over its life. A spark is a
+ * luminous streak along its velocity, some with a trail of smoke; the shock ring lies on the ground.
  * <p>
- * Object lives in a pool ({@link FxPool}) and is reused: {@link #init} copies configuration (snapshot — template may be
- * changed and spawned again); flight state has its own fields. Moves and collides like a vanilla particle
+ * The object lives in the pool ({@link FxPool}) and is born again with another spec. It moves and collides like a vanilla particle
  * ({@code Particle.move}: 0.2-block bounds, stops on vertical collision).
  */
 public final class FxParticle {
     private static final double MAX_COLLISION_SPEED_SQR = 100 * 100;
     private static final double HALF = 0.1, HEIGHT = 0.2;
 
-    // ---------------------------------------------------------------- configuration (Spec snapshot)
-    Fx.Kind kind;
-    FxBudget budget;
-    private float size0, size1;
-    private boolean growFast;
+    /** What it is like, its own since its birth ({@link Fx.Spec#spawn}). */
+    Fx.Spec s;
     private int life;
-    private float r0, g0, b0, r1, g1, b1, colorCurve, alpha;
-    private int fadeIn, fadeAfter;
-    private float fadeFrom, glow, glowTicks, drag, rise, gravity, wind, driftX, driftZ;
-    private Fx.@org.jetbrains.annotations.Nullable Thermal thermal;
-    private boolean paper, prelit;
-    /** Emissive overexposure ({@link Fx.Spec#hdr}). */
-    private float hdr;
-    private boolean collide, spent, smooth;
-    /** Billow chain ({@link Fx.Spec#chain}): path direction and billow spacing; step 0 — no chain. */
-    private float chainX, chainY, chainZ, chainGap;
-    private float streak;
-    /** Smoke the particle sheds ({@link Fx.Spec#smoke}): its source and trail in it, soot, kg/s, heat, W, until share of life. */
-    private double smokeSoot, smokeHeat;
-    private float smokeUntil;
-    @org.jetbrains.annotations.Nullable
-    private ua.zentix.incoming.client.fx.smoke.Puffs smoke;
+    /** Trail number within the source it sheds smoke into ({@link Fx.Spec#smoke}). */
     private int smokeChain;
-    /** Trail numbers within a shared source ({@link Fx.Spec#smoke}). */
     private static int chains;
 
     // ---------------------------------------------------------------- state
@@ -81,48 +58,9 @@ public final class FxParticle {
     // ---------------------------------------------------------------- frame appearance
     private float quadSize, rCol, gCol, bCol, aCol;
 
-    void init(Fx.Spec s, double px, double py, double pz, float sizeScale0, float sizeScale1, RandomSource random, ClientLevel level) {
-        kind = s.kind;
-        budget = s.budget;
-        size0 = s.size0 * sizeScale0;
-        size1 = s.size1 * sizeScale1;
-        growFast = s.growFast;
+    void init(Fx.Spec spec, double px, double py, double pz, RandomSource random, ClientLevel level) {
+        s = spec;
         life = Math.max(1, s.life);
-        r0 = s.r0;
-        g0 = s.g0;
-        b0 = s.b0;
-        r1 = s.r1;
-        g1 = s.g1;
-        b1 = s.b1;
-        colorCurve = s.colorCurve;
-        alpha = s.alpha;
-        fadeIn = s.fadeIn;
-        fadeAfter = s.fadeAfter;
-        fadeFrom = s.fadeFrom;
-        glow = s.glow;
-        glowTicks = s.glowTicks;
-        drag = s.drag;
-        rise = s.rise;
-        gravity = s.gravity;
-        wind = s.wind;
-        driftX = s.driftX;
-        driftZ = s.driftZ;
-        thermal = s.thermal;
-        paper = s.paper;
-        prelit = s.prelit;
-        hdr = s.hdr;
-        collide = s.collide;
-        spent = s.spent;
-        smooth = s.smooth;
-        chainX = s.chainX;
-        chainY = s.chainY;
-        chainZ = s.chainZ;
-        chainGap = s.chainGap;
-        streak = s.streak;
-        smokeSoot = s.smokeSoot;
-        smokeHeat = s.smokeHeat;
-        smokeUntil = s.smokeUntil;
-        smoke = s.smokeTrail;
         smokeChain = chains++;
         x = xo = px;
         y = yo = py;
@@ -134,14 +72,14 @@ public final class FxParticle {
         // flames start at a random frame of their loop; the fireball's variety is its mirror image
         // a flame starts where its whole life fits before the loop's end: the baked frames are consecutive simulation frames, and
         // the loop's last frame does not lead into its first (a cut, not a step)
-        variant = random.nextInt(kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
+        variant = random.nextInt(s.kind == Fx.Kind.FIRE ? flameStarts(life) : 8);
         // baked fire frames keep their top up (flames rise, the fireball's soot climbs): no roll
-        boolean upright = kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL || kind == Fx.Kind.VEIL;
+        boolean upright = s.kind == Fx.Kind.FIRE || s.kind == Fx.Kind.FIREBALL || s.kind == Fx.Kind.VEIL;
         roll = oRoll = upright ? 0 : random.nextFloat() * Mth.TWO_PI;
         spin = upright ? 0 : s.spin * (random.nextFloat() - 0.5f) * 2;
         onGround = stopped = dead = false;
         worldLight = light(level);
-        quadSize = size0;
+        quadSize = s.size0;
     }
 
     /** How far this tick has got: {@link #WAITS} nothing of it yet, {@link #MEETS} all but its way past blocks and what comes after that, {@link #DONE}. */
@@ -154,7 +92,7 @@ public final class FxParticle {
      */
     void ahead(ClientLevel level, Air air) {
         got = WAITS;
-        if (smoke != null) return;
+        if (s.smokeTrail != null) return;
         lead(air);
         if (dead) got = DONE;
         else if (!open(level)) got = MEETS;
@@ -186,13 +124,12 @@ public final class FxParticle {
             return;
         }
         // hot matter rises quickly, cooled matter barely rises
-        if (thermal != null) yd = thermal.lift(age) - thermal.lift(age - 1);
-        else yd += rise * (0.15 + 0.85 * Math.exp(-age / 40.0)) - gravity;
+        yd += (s.rise == 0 ? 0 : s.rise * (0.15 + 0.85 * Math.exp(-age / 40.0))) - s.gravity;
         // world wind: air pulls the particle toward its velocity (steady state — wind speed × windage)
-        double push = wind == 0 ? 0 : air.speed(y) / 20 * wind * (1 - drag) / drag;
-        xd += air.wind().x() * push + driftX;
-        zd += air.wind().z() * push + driftZ;
-        if (kind == Fx.Kind.FLAKE && !onGround) {
+        double push = s.wind == 0 ? 0 : air.speed(y) / 20 * s.wind * (1 - s.drag) / s.drag;
+        xd += air.wind().x() * push + s.driftX;
+        zd += air.wind().z() * push + s.driftZ;
+        if (s.kind == Fx.Kind.FLAKE && !onGround) {
             // flakes swirl while falling
             xd += 0.003 * Mth.sin(age * 0.21f + variant);
             zd += 0.003 * Mth.cos(age * 0.17f + variant * 1.3f);
@@ -200,20 +137,20 @@ public final class FxParticle {
     }
 
     private void after(ClientLevel level) {
-        if (spent && onGround) {
+        if (s.spent && onGround) {
             // the smoke it drew ends where it lies
-            if (smoke != null && smokeSoot > 0 && (float) age / life <= smokeUntil) smoke();
+            if (s.smokeTrail != null && s.smokeSoot > 0 && (float) age / life <= s.smokeUntil) smoke();
             dead = true;
             return;
         }
-        xd *= drag;
-        yd *= drag;
-        zd *= drag;
+        xd *= s.drag;
+        yd *= s.drag;
+        zd *= s.drag;
         roll += spin;
         // flakes tumble until settled
-        if (kind != Fx.Kind.FLAKE) spin *= 0.985f;
+        if (s.kind != Fx.Kind.FLAKE) spin *= 0.985f;
         else if (onGround) spin = 0;
-        if (onGround && collide) {
+        if (onGround && s.collide) {
             xd *= 0.7;
             zd *= 0.7;
         }
@@ -223,7 +160,7 @@ public final class FxParticle {
         long cell = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
         // in the open the next block is as light: what flies there changes block every tick, and asks only as often as what lies
         if (cell != lightCell && worldLight != LightTexture.FULL_SKY || (age + variant) % LIGHT_TICKS == 0) worldLight = light(level);
-        if (smoke != null && smokeSoot > 0 && age % SMOKE_EVERY == 0 && (float) age / life <= smokeUntil) smoke();
+        if (s.smokeTrail != null && s.smokeSoot > 0 && age % SMOKE_EVERY == 0 && (float) age / life <= s.smokeUntil) smoke();
     }
 
     /**
@@ -234,7 +171,7 @@ public final class FxParticle {
         double now = ua.zentix.incoming.client.fx.smoke.SmokeClock.seconds(0), dt = SMOKE_EVERY / 20.0;
         // what was shed lies along the way flown; a billow of it holds the heat of a piece as long as it is wide, not of all of the way
         double way = Math.sqrt(xd * xd + yd * yd + zd * zd) * SMOKE_EVERY;
-        smoke.add(smokeChain, x, y, z, now, smokeHeat * dt * threadShare(way), SMOKE_KELVIN, SMOKE_R, smokeSoot * dt, 0, 0, Double.NaN);
+        s.smokeTrail.add(smokeChain, x, y, z, now, s.smokeHeat * dt * threadShare(way), SMOKE_KELVIN, SMOKE_R, s.smokeSoot * dt, 0, 0, Double.NaN);
     }
 
     /**
@@ -277,7 +214,7 @@ public final class FxParticle {
 
     /** Nothing is in the way of this tick's motion: in open air the sweep returns it unchanged, so it is skipped (thousands of flakes and debris a tick). */
     private boolean open(ClientLevel level) {
-        return stopped || !collide || xd == 0 && yd == 0 && zd == 0 || xd * xd + yd * yd + zd * zd >= MAX_COLLISION_SPEED_SQR
+        return stopped || !s.collide || xd == 0 && yd == 0 && zd == 0 || xd * xd + yd * yd + zd * zd >= MAX_COLLISION_SPEED_SQR
                 || OpenBox.clear(level, x - HALF, y, z - HALF, x + HALF, y + HEIGHT, z + HALF, xd, yd, zd);
     }
 
@@ -291,84 +228,29 @@ public final class FxParticle {
     private int light(ClientLevel level) {
         int bx = Mth.floor(x), by = Mth.floor(y), bz = Mth.floor(z);
         lightCell = BlockPos.asLong(bx, by, bz);
-        if (!kind.lit) return LightTexture.FULL_BRIGHT;
+        if (!s.kind.lit) return LightTexture.FULL_BRIGHT;
         // no client chunk (beyond render distance: salvo smoke the viewer moved away from) — open sky, like the trail
         // trail ({@code FarFlightView}); vanilla particles are dark there, making billows black beads on a light trail
         return level.getChunkSource().hasChunk(SectionPos.blockToSectionCoord(bx), SectionPos.blockToSectionCoord(bz))
                 ? LevelRenderer.getLightColor(level, new BlockPos(bx, by, bz)) : LightTexture.FULL_SKY;
     }
 
-    /** Incandescence 0..1: exponential decay over {@code glowTicks}. */
-    private float heat(float partial) {
-        if (glow <= 0) return 0;
-        return glow * (float) Math.exp(-(age + partial) / Math.max(1f, glowTicks));
-    }
-
     /** Size, colour and opacity at {@code age + partial}. */
     private void update(float partial) {
         float f = Mth.clamp((age + partial) / life, 0, 1);
-        float grow = 1 - (1 - f) * (1 - f) * (1 - f) * (growFast ? (1 - f) : 1);
-        quadSize = size0 + (size1 - size0) * grow;
-        float cf = (float) Math.pow(f, colorCurve);
-        float r = Mth.lerp(cf, r0, r1), g = Mth.lerp(cf, g0, g1), b = Mth.lerp(cf, b0, b1);
-        float heat = heat(partial);
-        if (heat > 0 && kind.lit) {
-            // internal fire lighting
-            r = Math.min(1, r + heat * 1.0f);
-            g = Math.min(1, g + heat * 0.45f);
-            b = Math.min(1, b + heat * 0.12f);
-        }
-        if (prelit) {
-            float k = openSky();
-            r *= k;
-            g *= k;
-            b *= k;
-        }
-        rCol = r;
-        gCol = g;
-        bCol = b;
-        float since = age + partial - fadeAfter;
-        float in = since < 0 ? 0 : fadeIn <= 0 ? 1 : Mth.clamp(since / fadeIn, 0, 1);
-        float out = f < fadeFrom ? 1 : 1 - (f - fadeFrom) / (1 - fadeFrom);
-        aCol = alpha * in * Math.max(0, out);
-    }
-
-    /**
-     * Local particle light relative to open sky 0..1 ({@link Fx.Spec#prelit}: colour already sky-lit): under a roof —
-     * by skylight and block light, using vanilla brightness curve (level f → f / (4 − 3f)).
-     */
-    private float openSky() {
-        float f = Math.max(LightTexture.sky(worldLight), LightTexture.block(worldLight)) / 15f;
-        return f / (4 - 3 * f);
-    }
-
-    /** Lightmap input: world light, incandescent smoke no darker than fire glow; prelit matter bypasses it. */
-    private int lightColor(float partial) {
-        if (!kind.lit || prelit) return LightTexture.FULL_BRIGHT;
-        int block = Math.max(LightTexture.block(worldLight), (int) (heat(partial) * 15));
-        return LightTexture.pack(block, LightTexture.sky(worldLight));
+        quadSize = s.size0 + (s.size1 - s.size0) * (1 - (1 - f) * (1 - f) * (1 - f));
+        rCol = Mth.lerp(f, s.r0, s.r1);
+        gCol = Mth.lerp(f, s.g0, s.g1);
+        bCol = Mth.lerp(f, s.b0, s.b1);
+        float in = s.fadeIn <= 0 ? 1 : Mth.clamp((age + partial) / s.fadeIn, 0, 1);
+        float out = f < s.fadeFrom ? 1 : 1 - (f - s.fadeFrom) / (1 - s.fadeFrom);
+        aCol = s.alpha * in * Math.max(0, out);
     }
 
     /** Maximum particle radius (frame culling): entire quad, including a spark's streak. */
     double reach() {
         double v = Math.sqrt(xd * xd + yd * yd + zd * zd);
-        return Math.max(size0, size1) + v * (1 + streak);
-    }
-
-    /** Dense billow region — about 0.7 of its quad (soft smoke texture). */
-    static final float DENSE = 0.7f;
-
-    /**
-     * Opacity share of a chain billow ({@link Fx.Spec#chain}). Screen neighbour spacing — {@code gap · sin θ}
-     * (θ — path/view-ray angle; eye distance cancels), dense billow width — {@code width}.
-     * Gap between billows (width at most spacing) — no billow: a chain of dots; at two-step width, where every point
-     * is covered by two billows, fully visible.
-     */
-    static float chainShare(float width, float gap, float sin) {
-        float step = gap * sin;
-        if (step <= 1e-6f) return 1;
-        float t = Mth.clamp(width / step - 1, 0, 1);
-        return t * t * (3 - 2 * t);
+        return Math.max(s.size0, s.size1) + v * (1 + s.streak);
     }
 
     /** Add custom quad to the frame (camera-relative coordinates); skip transparent quads. */
@@ -380,33 +262,28 @@ public final class FxParticle {
         // same air haze as distant visuals; toward the render boundary distant visuals replace the particle
         float a = aCol * frame.haze(d, py) * frame.near(d);
         if (a <= 0.004f) return;
-        if (chainGap > 0) {
-            double cos = d < 1e-6 ? 1 : (px * chainX + py * chainY + pz * chainZ) / d;
-            a *= chainShare(2 * DENSE * quadSize, chainGap, (float) Math.sqrt(Math.max(0, 1 - cos * cos)));
-            if (a <= 0.004f) return;
-        }
-        int light = lightColor(partial);
+        int light = LightTexture.pack(LightTexture.block(worldLight), LightTexture.sky(worldLight));
         float fog = frame.fog(px, py, pz);
         // light already opacity-premultiplied; sparks and flashes only emit (additive light)
-        float r = rCol * a, g = gCol * a, b = bCol * a, cover = kind.additive ? 0 : a;
+        float r = rCol * a, g = gCol * a, b = bCol * a, cover = s.kind.additive ? 0 : a;
         FxAtlas.Sprite sprite = sprite(partial);
         // layer part (GPU timing by part): smoky debris tails, fire and ball, other particles
-        FxQuads.Part was = out.part(budget == FxBudget.DEBRIS ? FxQuads.Part.DEBRIS
-                : kind == Fx.Kind.FIRE || kind == Fx.Kind.FIREBALL ? FxQuads.Part.FIRE : FxQuads.Part.PARTICLES);
-        texels(out, kind, smooth);
+        FxQuads.Part was = out.part(s.budget == FxBudget.DEBRIS ? FxQuads.Part.DEBRIS
+                : s.kind == Fx.Kind.FIRE || s.kind == Fx.Kind.FIREBALL ? FxQuads.Part.FIRE : FxQuads.Part.PARTICLES);
+        texels(out, s.kind, s.smooth);
         out.opacity(a);
         // baked fire frames: the shader blends this frame into the next along their motion vectors
-        if (kind == Fx.Kind.FIRE) out.flameMix(FxAtlas.flameMix(flameFrame(partial)));
-        else if (kind == Fx.Kind.FIREBALL) out.fireballMix(FxAtlas.fireballMix(ballFrame(partial)));
+        if (s.kind == Fx.Kind.FIRE) out.flameMix(FxAtlas.flameMix(flameFrame(partial)));
+        else if (s.kind == Fx.Kind.FIREBALL) out.fireballMix(FxAtlas.fireballMix(ballFrame(partial)));
         // emissive matter blooms (FxBloom): fire, sparks, flash, ball; smoke, dust, ring and ash do not
-        out.emission(kind.lit ? 0 : hdr);
-        switch (kind) {
+        out.emission(s.kind.lit ? 0 : 1);
+        switch (s.kind) {
             case SPARK, DROP -> streak(out, sprite, (float) px, (float) py, (float) pz, (float) d, r, g, b, cover, light, fog);
             case FLAKE -> {
                 // tumbling: one quad axis alternates between full width and edge-on
                 float turn = Mth.lerp(partial, oRoll, roll);
                 float edge = Math.max(0.12f, Math.abs(Mth.cos(turn * 2.3f + variant)));
-                out.billboard((float) px, (float) py, (float) pz, (float) d, quadSize, quadSize * edge * (paper ? 0.7f : 1), turn, sprite, r, g, b, cover,
+                out.billboard((float) px, (float) py, (float) pz, (float) d, quadSize, quadSize * edge * (s.paper ? 0.7f : 1), turn, sprite, r, g, b, cover,
                         0, 1, light, fog);
             }
             // drawn out along its fall
@@ -415,13 +292,13 @@ public final class FxParticle {
             case RING -> ring(out, sprite, (float) px, (float) py, (float) pz, (float) d, r, g, b, cover, light, fog);
             default -> {
                 // fireball is a volume: quad at the front half, as at distance (FarSprites.BALL_FRONT)
-                float k = kind == Fx.Kind.FIREBALL ? (float) FarSprites.front(d, FarSprites.BALL_FRONT * quadSize / FarSprites.FIREBALL) : 1;
+                float k = s.kind == Fx.Kind.FIREBALL ? (float) FarSprites.front(d, FarSprites.BALL_FRONT * quadSize / FarSprites.FIREBALL) : 1;
                 out.billboard((float) px * k, (float) py * k, (float) pz * k, (float) d, quadSize * k, Mth.lerp(partial, oRoll, roll), sprite, r, g, b, cover,
                         quadSize * FxQuads.SOFT, 1, light, fog);
             }
         }
-        if (kind == Fx.Kind.FIRE) out.flameMix(-1);
-        else if (kind == Fx.Kind.FIREBALL) out.fireballMix(-1);
+        if (s.kind == Fx.Kind.FIRE) out.flameMix(-1);
+        else if (s.kind == Fx.Kind.FIREBALL) out.fireballMix(-1);
         out.emission(0);
         out.part(was);
     }
@@ -458,22 +335,24 @@ public final class FxParticle {
     }
 
     private FxAtlas.Sprite sprite(float partial) {
-        return switch (kind) {
+        return switch (s.kind) {
             case FIRE -> FxAtlas.flame(flameFrame(partial));
             case SPARK, DROP -> FxAtlas.spark();
             case FLASH -> FxAtlas.flash();
             case VEIL -> FxAtlas.veil();
             case RING -> FxAtlas.ring();
             case FIREBALL -> FxAtlas.fireballAt(ballFrame(partial), (variant & 1) == 1);
-            case FLAKE -> paper ? FxAtlas.paper() : FxAtlas.flake();
+            case FLAKE -> s.paper ? FxAtlas.paper() : FxAtlas.flake();
         };
     }
 
-    /** Spark: backward streak over {@code streak} ticks' path, fading tail; short streak — normal quad. */
-    /** Spark or drop streak; {@code cover} — opacity of the head (0: a spark only glows; a drop covers). */
+    /**
+     * Spark or drop: backward streak over {@code streak} ticks' path, fading tail; short streak — normal quad. {@code cover} — opacity of the head (0: a
+     * spark only glows; a drop covers).
+     */
     private void streak(FxQuads out, FxAtlas.Sprite sprite, float px, float py, float pz, float d, float r, float g, float b, float cover,
                         int light, float fog) {
-        Vector3f dir = new Vector3f((float) xd, (float) yd, (float) zd).mul(-streak);
+        Vector3f dir = new Vector3f((float) xd, (float) yd, (float) zd).mul(-s.streak);
         float len = dir.length(), w = quadSize;
         if (len < w * 1.5f) {
             out.billboard(px, py, pz, d, w, 0, sprite, r, g, b, cover, w, 1, light, fog);
