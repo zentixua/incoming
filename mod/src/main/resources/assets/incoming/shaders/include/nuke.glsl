@@ -38,8 +38,8 @@ float nukeBallFalloff(float d2, float r2) {
 // minus direct, from sky around ball, face share (1 + nv)/2 (est.: forward scatter comes from ball side); plus
 // ball light reflected from ground of albedo albedo onto horizontal, face ground share (1 − ny)/2. Under
 // pall: direct/air-scattered ball light passes through it (through, e^(−τ/μ)); pall downward-scattered horizontal light diffuse per
-// overhead light unit, face sky share (1 + ny)/2. vy is sine of ball elevation above point horizon. No terrain/building
-// shadows. Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution.
+// overhead light unit, face sky share (1 + ny)/2. vy is sine of ball elevation above point horizon. What stands in the
+// beam's way takes only the beam (ball_light.glsl). Closer than ~0.05 V, Glasstone formula below direct gives no diffuse contribution.
 float nukeBallFace(float nv, float vy, float ny, float sd, float albedo, float through, float diffuse) {
     float direct = exp(-sd);
     float scattered = max(exp(-pow(max(sd, 0.0) / 3.912, 0.544)) - direct, 0.0);
@@ -47,6 +47,31 @@ float nukeBallFace(float nv, float vy, float ny, float sd, float albedo, float t
     float ground = direct * max(vy, 0.0) + scattered * 0.5 * (1.0 + vy);
     float sky = (direct + scattered) * diffuse;
     return beam * through + sky * 0.5 * (1.0 + ny) + albedo * (ground * through + sky) * 0.5 * (1.0 - ny);
+}
+
+// Mean cosine of a face to the part of the ball's disc that stands over the face's own horizon, nv the cosine to its middle, wide = R/d: a ball low over
+// a plain lights the ground by its upper half, and no edge of a round body turns dark at a line (a half disc on the horizon: 4/(3π)·wide over half the disc)
+float nukeBallCosine(float nv, float wide) {
+    float low = 0.4244 * wide;
+    return 0.5 * (nv + sqrt(nv * nv + low * low));
+}
+
+// presentation: ground is no smooth plane. Blades of grass, clods and stones stand up to a low light, and on film of a burst over a field the grass is as bright
+// as what faces the ball; a flat cosine left it by day in the sun's light alone. Added to the cosine c of a face turned up (ny)
+float nukeBallRough(float c, float ny) {
+    return 0.3 * (1.0 - c) * smoothstep(0.0, 0.05, c) * max(ny, 0.0);
+}
+
+// The part of the air-scattered light of nukeBallFace that comes from close round the ball, and goes with it behind whatever hides it: haze throws light
+// mostly forward, half of it within some widths of the ball (est.)
+float nukeBallNear(float nv, float sd) {
+    return 0.25 * (1.0 + nv) * max(exp(-pow(max(sd, 0.0) / 3.912, 0.544)) - exp(-sd), 0.0);
+}
+
+// Light that lit walls, trunks and slopes throw on whatever stands among them, any way it faces, as a share of the ball's light on a facing white wall.
+// (est.) Land of albedo .2 seen lit over about a fifth of all directions; on film of a burst over a field skin turned away has 1/25 of skin turned to it
+float nukeBallBounce(float sd) {
+    return 0.04 * exp(-sd);
 }
 
 // Ball exposure reduction relative to frame when core emits key (linear, white wall = 1, eye-adapted

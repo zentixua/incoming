@@ -107,6 +107,7 @@ public final class IncomingClient {
         modBus.addListener(ua.zentix.incoming.client.aim.SpreadZone::registerShaders);
         modBus.addListener(FarModels::registerShaders);
         modBus.addListener(NukeRenderer::registerShaders);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterShadersEvent e) -> WaveFalls.load());
         modBus.addListener(IncomingClient::reloadListeners);
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);

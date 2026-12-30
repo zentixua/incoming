@@ -1447,6 +1447,7 @@ public final class ScarQueue {
             if (plan.apply(level, chunk, d, budget)) {
                 long took = System.nanoTime() - t0;
                 buried(level, d, free);
+                Hung.fall(level, chunk.getPos());
                 thrown(level, d, chunk, debris);
                 diagSource = "prepared";
                 appliedPrepared++;
@@ -1506,7 +1507,10 @@ public final class ScarQueue {
         if (plan != RuinPlan.EMPTY) NuclearWorld.get(level).beforeRuins(level, d, chunk);
         RuinPlan.Debris debris = debris(level, chunk, plan);
         boolean applied = plan.apply(level, chunk, d, budget);
-        if (applied) buried(level, d, free);
+        if (applied) {
+            buried(level, d, free);
+            Hung.fall(level, chunk.getPos());
+        }
         if (!applied && !server && NukeDiag.ON) Incoming.LOG.info("DIAG stale {} plan {}: {}", diagSource, chunk.getPos(), plan.staleCells(chunk, d));
         if (!applied && !server) {
             // background-build positions changed: rebuild from current chunk

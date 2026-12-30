@@ -41,13 +41,14 @@ Each player has their own, stored in `config/incoming-client.toml`.
 | Setting | Default | What it does |
 |---|---|---|
 | Camera shake | 1 | how hard blast waves jolt and lean the view; 0: no shake; also scaled by the vanilla Distortion Effects |
-| Flash brightness | 1 | 0: no on-screen flash from explosions; with the vanilla Hide Lightning Flashes on, the flash stays dim |
+| Flash brightness | 1 | 0: no on-screen flash from explosions, and the light of a nuclear fireball rises over half a second and turns neither land nor smoke and dust white; the fireball itself stays bright; with the vanilla Hide Lightning Flashes on, the flash stays dim |
 | Concussion on screen | 1 | how strongly a blast wave that stuns you blurs, greys and darkens the picture for one to three seconds; 0: off; also scaled by the vanilla Distortion Effects; hidden with F1, like the game's own screen overlays |
 | Show strikes in flight | on | list of your projectiles and marks in the world |
 | Projectile camera on launch | off | the camera shows every launch by itself |
 | Binocular zoom | 4 | from 1.5 to 10 |
 | Quality | MEDIUM | detail of the smoke and dust of every strike, the nuclear fireball and mushroom cloud with the water column of a burst on water, the dust wave of a nuclear blast (the dust it tears from the ground, and the spray over water), the firestorm over a burning town, all drawn as volumes, and, while Glow is AUTO, the glow around fire, fireballs, flashes and rocket flames; lower is lighter on a weak graphics card, HIGH also gives a finer glow close to small flames; every setting lowers its own detail when the card falls behind (not while Flashback exports a video); OFF hides the smoke and dust of strikes, the dust wave, the smoke of a burning town and the glow at AUTO; falling ash, fireballs and thin trails stay, and the nuclear fireball and mushroom cloud stay at LOW |
 | Glow | AUTO | the glow around fire, fireballs, flashes and rocket flames: AUTO follows Quality (none at OFF, finer close to small flames at HIGH); OFF, FAST and FULL set it on its own, FAST lighter on a weak graphics card, FULL finer close to small flames |
+| Fireball shadows | on | the light of a nuclear fireball casts shadows of the land, houses, trees, mobs and players; costs a little while a nuclear missile is on its way and its fireball shines, nothing at any other time |
 | Hearing damage | on | muffled hearing and a short, faint ringing after a blast wave that hurts the ears; torn eardrums from 5 psi |
 | Mobs shield their eyes | on | villagers, witches, illagers and piglins who see a nuclear flash throw their arms before their faces, animals start, hidden villagers sit low |
 | Frightened voices | on | villagers and other mobs gasp and call out at a nuclear flash; the Friendly Creatures volume slider applies; the style sets it: off in Gentle |

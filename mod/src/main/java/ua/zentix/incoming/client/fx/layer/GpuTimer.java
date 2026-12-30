@@ -11,7 +11,7 @@ import java.util.Arrays;
  * GPU pass time: timestamps (glQueryCounter) before and after, in a ring of {@link #RING} pairs — read after
  * a few frames once ready, without waiting (OpenGL has one shared GL_TIME_ELAPSED query, and
  * Minecraft holds it over the entire frame while F3 GPU load is displayed). One-second summary ({@link #second}).
- * Measures only while the layer probe is active ({@link LayerTimes#on}): no timestamps otherwise.
+ * Measures only while a probe is active ({@link LayerTimes#on}, {@link BallTimes}): no timestamps otherwise.
  */
 final class GpuTimer {
     private static final int RING = 4;
@@ -46,7 +46,7 @@ final class GpuTimer {
 
     /** Timestamp before the pass; −1 — unmeasured frame (probe inactive, {@link LayerTimes}; unsupported timestamps or all pairs still pending). */
     int begin() {
-        if (!LayerTimes.on() || !available()) return -1;
+        if (!LayerTimes.on() && !BallTimes.on() || !available()) return -1;
         poll();
         if (issued[ring]) return -1;
         GL33.glQueryCounter(queries[2 * ring], GL33.GL_TIMESTAMP);

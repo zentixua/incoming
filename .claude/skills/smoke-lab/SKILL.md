@@ -23,6 +23,7 @@ game. What a take shows here is a hint; the game proves it (skill `look`). Every
 | whether old smoke leaves the air and the store after an hour of play | `run.sh hour`, short: `run.sh hour <out> minutes=0 haze=20 dt=8 finest=5`; CI has the laws alone (`HourTest`) |
 | how fast one cloud spreads in the wind and when it is out of sight | `run.sh puff <out>` |
 | what the march and the step cost on a card | `tools/matter_lab/bench.sh`, `run.sh bench` |
+| which part of a battle's smoke a weak card pays for, by screen, bricks and share of the view | `tools/matter_lab/weak.sh` (five minutes on such a card) |
 
 `run.sh` is `tools/matter_lab/run.sh`; `NOBUILD=1` skips Gradle. `lab.py`, `strike.py`, `house.py` there are a separate prototype of the solver, not the engine:
 nothing is judged by them.

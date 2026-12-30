@@ -26,12 +26,14 @@ paths:
   block is under some three pixels a side has one colour and alike ones are joined, so it costs no more faces than coarse cells did. Which law, says who drew it before (`Cells.far`): the game (its light, dark corners,
   leaves and panes with their holes) or Voxy (`voxy.md`). Coarse cells lost windows and put a white parapet over a whole roof. Only a city too large for the card gets them.
   What one sees through (stained glass, a pane far away) is blended in a call of its own, the far ones before anything near, and writes no depth: `Hides` would drop what is behind it (`Cut.SHEER`). A shader pack draws it with the rest, less what is mostly holes (plain far panes). More of it than a frame has room for (`Sweep.SHEER`): the smallest on the screen go, by the count of the frame before, so the choice is the same from frame to frame.
+- Paintings and frames go with their wall (`Hung`).
 - **Thin glass** is drawn by a program of our own without a pack (`pieces.fsh`): Sodium leaves out what is less than .1 opaque, the game's own program what is less than half, and in the smaller textures
   every pane was; panes were gone from a house the moment its pieces stood for it. What the game reads without smaller textures (`cutout`: full glass) is read so here too (`Cut.SHARP`).
 - **Leaves keep the world's colour:** near pieces cut before the flash get the new biome colours when it has changed them (`WaveFalls.dye`), or a scorched crown was green again as it fell.
 - **A tower has weight** (`Cut.TALL`, `piece.csh` `HEAVY`): over 24 blocks of height, in full from 80, a house breaks into larger sections that shed piece after piece as they come down, with
   no throw upward and faster than free fall (presentation). Cut and dropped like a low house it hung in the air for seconds as a swarm of blocks.
-- **The rim of what the client holds** (a chunk with a neighbour missing, `WaveFalls.rim`) is drawn by Voxy though the chunk is here: it changes both ways, else half a house stood a second too long. What comes for it meanwhile (the flash scorches it) waits for the wave (`WaveFalls.foretold`).
+- **Who draws a chunk at its blow gets its ruins, wherever the player has gone meanwhile.** With a neighbour missing (`rim`) and behind a player who left, that is Voxy (`edge`). A chunk that came too late becomes at the blow
+  the ruins its pieces were cut for (`take`), and the server is asked. Pieces in the air are never replaced. What the flash does to a rim chunk waits for the wave (`foretold`). Check: `falls whole` before and after a strike with a jump of 300 blocks: 0 chunks.
 - **With the front, at any distance:** the law's blow comes .3 s before it (`WaveFalls.AHEAD`), as long as a wall needs to be seen moving. Under .2 s the dust covers near houses still whole;
   by a second far ones break by themselves long before the wave.
 - **What is new comes with the front** (`Bare`). Pieces cover what goes; felled trunks, heaps, torn turf are new, and nothing covers them. So a chunk changes twice: with the blow it loses what the
@@ -53,8 +55,11 @@ paths:
   ruins as given and skips the same bytes later, so what the client could not use it reports back (`LOST`, `C2S.VoxyStale`). Squares are held by strike: one that ends lets go only of its own.
   A respawn sends the whole state again (`synced`): strikes go on, near ruins come anew and the same ones are not cut twice (`prints`).
 - **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
+- **Nothing is made at the blow.** What depends on no wave is one list (`Sweep.make`), made while the game loads (`load`): a driver may take 200 ms over a new program. `rehearse` draws nothing once with each program of the world, the game's own before
+  a world is seen, a pack's in it; `warm` makes anew what a change of pack or a city took. It stays (50 MB); the list of corners (85 MB, 138 with a pack) waits for the first sign of a strike in this world (`expect`).
+  Off: `-Dzentix.sweep.ahead=false`. A long first use on llvmpipe says nothing of a card.
 - **Shaders.** NVIDIA takes no int among the floats of `mix` and `clamp`: float literals only. llvmpipe reads one level for all lanes in a `texelFetch` whose level differs: constant levels (`farAt`).
-- **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 INCOMING_CPU_ONLY=1 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
+- **Voxy runs in the cloud too,** on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 tools/sandbox.sh start voxy`. Its picture beside the pieces in its place, same camera: `falls keep`, `street 70`,
   `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
 - **Lab** (`StreetPart`): `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `falls info|voxy|all|keep|far|blue|glass|late|sheer <n>|city|shake` (`far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has stained windows; `glass`: four kinds, house by house; `city [share with a house] [blocks from the burst]`: a city of 8 600 chunks falls before the camera again and again, no strike needed, its share of the card and its worst frame in the log; with `voxy`, or fog hides it; `fallsplay <s> 0`, `city off`; `shake`: holes in the stores packed; `-Dzentix.sweep.faces=<n>`: a smaller card), `fallsplay <s> [pace]` (pace 0 holds the moment). Off: `-Dincoming.falls.off=true`; faces drawn:
   `-Dincoming.falls.count=true`.
