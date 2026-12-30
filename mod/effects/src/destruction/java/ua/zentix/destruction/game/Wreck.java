@@ -322,6 +322,16 @@ public final class Wreck {
         return ticks - told > LONGEST && job == null && changes.isEmpty();
     }
 
+    /** One that does not end is laid down as after an error, off the server thread. False: that did not end it either. */
+    boolean laysDown() {
+        if (settles || run == null) return false;
+        settles = true;
+        told = ticks;
+        idle = 0;
+        shown.end();
+        return true;
+    }
+
     /** From its first block to its last, s. */
     double lasted() {
         return (ticks - idle) / 20.;
@@ -993,6 +1003,9 @@ public final class Wreck {
             if (last(until) == null) return;
             ends();
         }
+        while (write()) {}
+        // laid down after an error, and that failed as well
+        if (run != null) strays(Map.of());
         while (write()) {}
         over();
         free();

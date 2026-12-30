@@ -90,7 +90,7 @@ frame's contrast and saturation.
 | No glow around the ball once the frame settles, by day | ring at 2 radii / sky beside it: 1.0–1.07 (Priscilla 1.6–1.9); glare 0.007 of white | `NukeRenderer.fireballs` → `FarSprites.glare`: glare and veil sized by the ball's film-curve value and capped by it (`min(HALO, SCATTER·seen)`, veil radius ≤ 10°); the nuclear ball is not in `FxBloom` |
 | No lit air: the frame keeps its full daylight contrast | contrast 6.5–8.5 at 0.64–1.5 s against 9.8 in the same scene unflashed | the ball's light is added only to faces, at the flash exposure, over the unchanged daylight; no lit air, no wide eye veil |
 | The ball itself is a mid-bright disc | white for ~2 s, then yellow and orange with its pattern readable | `NukeExposure`: the ball on the film curve K·L^β, by design, to keep its pattern |
-| A darker ring around the ball by day | Wilson shell visibly darker than the sky beside it (0.75–1.5 s), as a blue-grey dome under the shader pack | the shell's ball light is capped to the ball's on-screen value (`mushBallCap`) while its sun and sky light and the sky behind it keep the daylight exposure |
+| A darker ring around the ball by day | Wilson shell visibly darker than the sky beside it (0.75–1.5 s), as a blue-grey dome under the shader pack | the shell's ball light is capped to the ball's on-screen value while its sun and sky light and the sky behind it keep the daylight exposure |
 | The world not lit like by a second sun | the ground gets at most about one noon from the ball | `fx_nuke` `relit`: world × kept + albedo × F × exposure; the daylight never passes through the flash exposure |
 | No shadows from the ball | — | `ballLight`: "no terrain/building shadows" by design |
 | Sky: white, amber ~1 s, blue again by ~2 s | — | vanilla sky flash, `NukeSky.amber` |
@@ -330,7 +330,7 @@ minute"). Nothing is added to it.
 ### 4.8 Conditions
 - **Yields:** 1 kt flashes and fades within about half a second. 1 Mt's pulse lasts ~9 s (10·t_max), so its day
   stays lit and glowing about that long, which is what that yield does. The 250 kt rollup case
-  (`NukeExposureTest.bigCapsDoNotBlowTheFrameAgainAtRollup`) is re-checked under the new glow.
+  is re-checked under the new glow.
 - **Shader pack:** the relit path's neon foliage under the pack gets more weight under 4.1. The acceptance runs under
   the pack in Artem's instance: Photon at the time of this proposal.
 - **Multiplayer and server:** nothing changes on the server, and no packet or protocol changes. Each player's light,

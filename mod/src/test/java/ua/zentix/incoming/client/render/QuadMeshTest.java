@@ -16,13 +16,21 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 import ua.zentix.incoming.client.sodium.BulkQuads;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -131,6 +139,16 @@ class QuadMeshTest {
             MemoryUtil.nmemFree(at);
         }
         assertFalse(BulkQuads.draw(mesh, pose, new VertexConsumerStub(), COLOR, LIGHT, OVERLAY), "one that takes only single vertices is told so");
+    }
+
+    /** Sodium 0.8.14 renamed the writer's own methods; its static ones have the same names before and after. */
+    @Test
+    void asksSodiumOnlyWhatEveryVersionHas() throws IOException {
+        ClassNode c = new ClassNode();
+        new ClassReader(BulkQuads.class.getName()).accept(c, 0);
+        Set<String> asked = new TreeSet<>();
+        for (MethodNode m : c.methods) for (AbstractInsnNode i : m.instructions) if (i instanceof MethodInsnNode call && call.owner.startsWith("net/caffeinemc/")) asked.add(call.name);
+        assertEquals(Set.of("copyInto", "tryOf"), asked);
     }
 
     /** Takes single vertices and forgets them. */

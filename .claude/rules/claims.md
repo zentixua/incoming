@@ -49,7 +49,7 @@ paths:
   Generators reads fluid within 2 blocks, no load check, and removes fuel there as if exploded). Nuclear queries centre
   in the asked chunk's middle, in air (`NuclearClaims.query`); `ClaimQuery.at` moves others into their first ready
   chunk (GameTest `claim_review_centre`).
-- Ask a portion at once (`Writes`, `BlockGate.filter`): each event runs every listener. A library's writer keeps what it was allowed for the same tick
+- Ask a portion at once (`BlockGate.filter`): each event runs every listener. A library's writer keeps what it was allowed for the same tick
   and no longer: a claim made in flight holds from the next tick on.
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
 - Our own `Detonate` listeners must skip `OwnExplosions.question` (`Blackouts.onExplosion`).

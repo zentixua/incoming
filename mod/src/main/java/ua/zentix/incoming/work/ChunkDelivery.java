@@ -131,7 +131,9 @@ public final class ChunkDelivery {
     /** Chunks that went to the others while a player's line was full ({@link ChunkLine}), by player. */
     private final Map<UUID, Debt> owed = new HashMap<>();
     /** What was owed to players who left the server: their far pictures still show it as it was ({@link #settleAway}). */
-    private final Map<UUID, LongLinkedOpenHashSet> away = new HashMap<>();
+    private final java.util.LinkedHashMap<UUID, LongLinkedOpenHashSet> away = new java.util.LinkedHashMap<>();
+    /** Of so many players that is kept, those who left last: most who left long ago never come back. */
+    static final int AWAY_MOST = 64;
     /** Chunks each viewer has had since the last tick's sending ({@link #sendFlash}). */
     private Object2IntOpenHashMap<ServerPlayer> early = new Object2IntOpenHashMap<>();
     /** Lines that carry chunks of this tick. */
@@ -331,7 +333,7 @@ public final class ChunkDelivery {
             LongLinkedOpenHashSet chunks = debt.getValue().chunks();
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(debt.getKey());
             if (p == null || p.connection != debt.getValue().connection()) {
-                away.computeIfAbsent(debt.getKey(), id -> new LongLinkedOpenHashSet()).addAll(chunks);
+                left(debt.getKey(), chunks);
                 it.remove();
                 continue;
             }
@@ -362,6 +364,20 @@ public final class ChunkDelivery {
             // by the world they are in: another one's debt must not say for it that nothing waits
             if (line != null) line.owes(get(p.serverLevel()).owed.containsKey(p.getUUID()));
         }
+    }
+
+    /** Keeps what was owed to a player who has left. */
+    void left(UUID player, LongLinkedOpenHashSet chunks) {
+        LongLinkedOpenHashSet all = away.remove(player);
+        if (all == null) all = chunks;
+        else all.addAll(chunks);
+        away.put(player, all);
+        if (away.size() > AWAY_MOST) away.pollFirstEntry();
+    }
+
+    /** Whether something is kept for a player who has left (for tests). */
+    boolean keeps(UUID player) {
+        return away.containsKey(player);
     }
 
     /**

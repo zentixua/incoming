@@ -37,7 +37,7 @@ class BallGroundPiecesTest {
     /** Of a changed chunk each map reads again the texels in it, and no other: 256, 16 and one; before, 256 of each map. */
     @Test
     void aChangedChunkIsReadAloneInEveryMap() {
-        for (int map = 0; map < BallGround.MAPS; map++) {
+        for (int map = 0; map < BallGround.CELL.length; map++) {
             int cell = BallGround.CELL[map], tile = cell * BallGround.TILE, reads = 0;
             for (int cx = -9; cx < 9; cx++) {
                 byte[] part = new byte[4];
