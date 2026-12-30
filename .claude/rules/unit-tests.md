@@ -5,7 +5,7 @@ paths:
 
 # Unit tests
 
-- A test that takes over half a second (a sweep of a physical law, a measurement of cost) is marked `@Tag("manual")`: only `./gradlew test -PallTests` runs it, by whoever changes that part.
+- A test that takes over half a second (a sweep of a law, a cost) is marked `@Tag("manual")`: only `./gradlew test -PallTests` runs it, by whoever changes that part.
 - In a sweep of thousands of moments write `if (!(…)) fail("…" + x)`: `assertTrue(…, "…" + x)` builds its message for every check that passes.
 - Unit tests share one JVM: a test calling `Bootstrap.bootStrap()` first stubs the mod list as `PackDocsTest` does (`if
   (LoadingModList.get() == null) LoadingModList.of(…)`), else `Blocks` fails and dozens of tests with it
