@@ -23,7 +23,7 @@ import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -1299,7 +1299,7 @@ public final class RuinBackgroundGameTests {
                 h.assertFalse(scarred, "ruins came while the workers were held");
                 if (level.getGameTime() < ScarQueue.due(d, chunk)) h.fail("waiting for the wave");
                 digging[0] = w.craterDigging(d);
-                ServerActions.clearAll(level.getServer(), true, "check: clear with queued ruins");
+                StandDown.clearAll(level.getServer(), true, "check: clear with queued ruins");
                 clearedAt[0] = level.getGameTime();
                 h.assertTrue(NuclearEvents.get(level).detonations().isEmpty(), "the clear did not end the detonation");
                 h.assertTrue(w.craterDigging(d) == digging[0], "the clear stopped the crater");

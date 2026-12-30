@@ -61,7 +61,7 @@ import ua.zentix.incoming.nuclear.world.ThermalShadow;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Loadout;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
@@ -2897,7 +2897,7 @@ public final class NuclearGameTests {
         StrikeGameTests.afterTest(h, unwatch);
         int icbmId = NuclearEvents.get(level).scheduled().getFirst().id();
 
-        ServerActions.clearAll(level.getServer(), false, "check");
+        StandDown.clearAll(level.getServer(), false, "check");
         // numbers are not exact: the shutdown removes everything in the world, and it contains shells and the launcher of the previous batch
         h.assertTrue(lines.size() == 1 && lines.getFirst().startsWith("Clear — check: projectiles ") && lines.getFirst().contains(", launchers ")
                 && !lines.getFirst().contains("ICBM"), "normal hang up line: " + lines);
@@ -2909,7 +2909,7 @@ public final class NuclearGameTests {
         h.assertTrue(conventionalOnRail.isRemoved() && conventionalVirtual.isRemoved()
                 && !VirtualFlights.get(level).flights().contains(conventionalVirtual), "a regular release did not remove conventional missiles");
 
-        ServerActions.clearAll(level.getServer(), true, "check");
+        StandDown.clearAll(level.getServer(), true, "check");
         h.assertTrue(lines.size() == 2 && lines.get(1).startsWith("Clear with nukes — check: projectiles ")
                 && lines.get(1).contains("ICBM #" + icbmId + " (15 kt at "), "nuclear clear line: " + lines);
         h.assertTrue(icbm.isRemoved() && NuclearEvents.get(level).scheduled().isEmpty(), "nuclear shutdown did not cancel ICBM");
