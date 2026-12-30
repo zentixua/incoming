@@ -55,6 +55,7 @@ import ua.zentix.incoming.strike.NuclearKeys;
 import ua.zentix.incoming.strike.Order;
 import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.strike.WeaponSpec;
@@ -127,12 +128,12 @@ public final class IncomingCommand {
             boolean trusted = s.hasPermission(2) || s.getEntity() instanceof ServerPlayer p && NuclearKeys.trusted(p);
             if (!trusted && s.getEntity() instanceof ServerPlayer p) {
                 // cancel before producing the message: without sendCommandFeedback, sendSuccess does not call the message supplier
-                Component done = ServerActions.recall(p);
+                Component done = StandDown.recall(p);
                 s.sendSuccess(() -> done, false);
                 return 1;
             }
-            int n = ServerActions.clearAll(s.getServer(), trusted, s.getTextName());
-            s.sendSuccess(() -> ServerActions.clearedMessage(s.getServer(), n, trusted), true);
+            int n = StandDown.clearAll(s.getServer(), trusted, s.getTextName());
+            s.sendSuccess(() -> StandDown.clearedMessage(s.getServer(), n, trusted), true);
             return n;
         }).then(StatusCommand.clearTag()));
         root.then(StatusCommand.status());
