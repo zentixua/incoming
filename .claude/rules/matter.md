@@ -93,7 +93,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   the wrong texture without a word (the carried detail once read the waves' ground).
 - `barrier()` orders a group's shared variables only. A buffer one call writes before it and others use after it is a race that the CPU renderer never shows and
   a card may lose: blocks that `wake.csh` leaves asleep are emptied, so one lost word costs a brick its matter. Work together in shared variables, one call writes (`MatterShaderTest`).
-- A program finds at each binding always the same buffer, bound by whoever runs it; `LAB_OPTS=-Dlab.bound=true` on any scene tells where not (`Bound`). Buffers have fixed storage (`MatterGl.buffer`); a larger one is another (`larger`).
+- A program finds at each binding a buffer of the same role (`lists` and `spare` count as one), bound by whoever runs it; `LAB_OPTS=-Dlab.bound=true` on any scene tells where the role changes (`Bound`), not where it is wrong every time. Buffers have fixed storage (`MatterGl.buffer`); a larger one is another (`larger`).
 - Every texture and buffer on the card is made through `MatterGl` (the computer's memory of `MatterStream`, up to about 20 MB, is not counted), which counts the bytes (`held` in the log line) and frees them after clean air, in
   another world and when the engine goes off. The bytes per setting are in `picture.md`: change them there with the volumes.
 

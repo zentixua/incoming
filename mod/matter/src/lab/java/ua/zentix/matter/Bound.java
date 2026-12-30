@@ -19,7 +19,7 @@ import java.util.TreeSet;
 
 /**
  * Whether the engine writes only into what is its own ({@code LAB_OPTS=-Dlab.bound=true}, any scene): before every dispatch each storage buffer and image its program declares has to be one of {@link MatterGl}'s, for what another mod left
- * bound there would be written instead, and always the same one of them. Foreign buffers with a pattern stand at every binding a program does not declare and at the ones for commands and copies: at the end they are as they were.
+ * bound there would be written instead, and always one of the same role. Foreign buffers with a pattern stand at every binding a program does not declare and at the ones for commands and copies: at the end they are as they were.
  * The driver's own word on errors, a write past a buffer's end by a copy among them, is told too.
  */
 final class Bound {

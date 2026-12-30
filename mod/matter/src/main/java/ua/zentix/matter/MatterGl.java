@@ -227,12 +227,12 @@ final class MatterGl {
 
     /**
      * A buffer of the programs, all of it 0: it would hold whatever was in its memory. The first bricks are lit before a frame has counted its fires,
-     * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109). Its storage is fixed, as the volumes' is, and the thread never touches it
-     * (that is {@link MatterStream}'s): one that may be given anew ({@code glBufferData}) the driver may keep in a copy of its own, move between the card and the computer, and bring back without what the card wrote.
+     * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109). Its storage is fixed, as the volumes' is, and in the game the thread never touches it
+     * (that is {@link MatterStream}'s): one that may be given anew ({@code glBufferData}) the driver is free to move and rename. Suspected, not proven: on NVIDIA after frames of 10 s and more such buffers held other memory, and the smoke was gone.
      */
     static int buffer(String what, long bytes) {
         int target = GL43C.GL_SHADER_STORAGE_BUFFER, b = GL15C.glGenBuffers(); MatterCalls.first("buffer"); GL15C.glBindBuffer(target, b);
-        if (org.lwjgl.opengl.GL.getCapabilities().glBufferStorage != 0) org.lwjgl.opengl.ARBBufferStorage.glBufferStorage(target, bytes, 0); else GL15C.glBufferData(target, bytes, GL15C.GL_DYNAMIC_COPY);
+        if (org.lwjgl.opengl.GL.getCapabilities().glBufferStorage != 0 && !Boolean.getBoolean("matter.unmapped")) org.lwjgl.opengl.ARBBufferStorage.glBufferStorage(target, bytes, 0); else GL15C.glBufferData(target, bytes, GL15C.GL_DYNAMIC_COPY);
         BUFFERS.put(b, bytes); WHAT.put(b, what); GL43C.glClearBufferData(target, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null); return b;
     }
 
