@@ -99,6 +99,15 @@ class WavesTest {
         double comes = law.passes(1900); assertEquals(6, comes, 1e-6);
         assertEquals(0, Waves.crest(law, comes - 3, 1900, 350)); assertEquals(0, Waves.crest(law, comes + 3, 1900, 350)); assertEquals(0, Waves.crest(law, 17, 5000, 350), "it never comes there");
         assertEquals(25, Waves.crest(law, comes, 1900, 350), 1e-9); assertEquals(25, Waves.crest(law, comes - 1, 1900, 350), 1e-9, "from some way off on");
+        // where the wind blows long, a great burst or far off, they wake by its coming all the same: by its end the ring had passed them asleep
+        Front great = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, new double[]{4, 4, 4}, top, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        assertEquals(25, Waves.crest(great, 6, 1900, 350), 1e-9); assertEquals(25, Waves.crest(great, 9.9, 1900, 350), 1e-9, "till it has blown out");
+    }
+
+    /** A server that sets the game's time back holds the burst's clock for a step or more; a front of speed nothing has no drawn face. */
+    @Test
+    void aHeldClockDoesNotTakeTheFaceAway() {
+        assertEquals(1, Waves.pace(0)); assertEquals(1, Waves.pace(.01)); assertEquals(.9, Waves.pace(.9)); assertEquals(2, Waves.pace(2));
     }
 
     /** The whole lattice of grains is walked while the ring is in it and in no other step; a moment missed at either end would leave a strip of ground without grains. */
