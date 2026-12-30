@@ -1,4 +1,4 @@
-package ua.zentix.incoming.client.hud;
+package ua.zentix.incoming.client.ui;
 
 import org.junit.jupiter.api.Test;
 

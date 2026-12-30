@@ -28,7 +28,7 @@ import java.util.Optional;
  * the ball emits the model power). Brightness and color are a black body at the {@code MushroomModel} temperature; the pattern only sets where
  * the surface is hotter or colder. Frames follow the ball's rise distance in ball radii ({@code FireballModel.surfaceRise}).
  * Uploaded as a 3D R16 texture (u, v, frame): linear between frames. Drawn by the pall pass
- * ({@code fx_nuke_ball}); if not loaded, the ball has no pattern, as before ({@link #ready}).
+ * ({@code fx_nuke_ball}); if not loaded, the ball has no pattern.
  */
 public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBallSurface.Data> {
     public static final NukeBallSurface INSTANCE = new NukeBallSurface();
@@ -46,7 +46,8 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         }
     }
 
-    private static volatile Data data;
+    /** Of the loaded pattern; the pattern itself is on the card. Null: not loaded. */
+    private static volatile float[] rises;
     private static int texture = -1;
 
     private NukeBallSurface() {
@@ -83,7 +84,7 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
     @Override
     protected void apply(Data d, ResourceManager resources, ProfilerFiller profiler) {
         if (d == null) {
-            data = null;
+            rises = null;
             return;
         }
         if (texture < 0) texture = GlStateManager._genTexture();
@@ -111,23 +112,13 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
         }
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
         GlStateManager._activeTexture(unit);
-        data = d;
-    }
-
-    /** Pattern loaded and in video memory: the ball uses it, otherwise it is even. */
-    public static boolean ready() {
-        return data != null;
+        rises = d.rises;
     }
 
     /**
      * Frame position for rise distance {@code rise} (ball radii): index plus fraction along the frame distance (linear between frames,
      * clamped at the ends).
      */
-    public static double frame(double rise) {
-        Data d = data;
-        return d == null ? 0 : frame(d.rises, rise);
-    }
-
     public static double frame(float[] rises, double rise) {
         if (rise <= rises[0]) return 0;
         for (int i = 0; i < rises.length - 1; i++) {
@@ -138,21 +129,14 @@ public final class NukeBallSurface extends SimplePreparableReloadListener<NukeBa
 
     /** Frame rise distance in ball radii; null — pattern not loaded. */
     public static float[] rises() {
-        Data d = data;
-        return d == null ? null : d.rises;
-    }
-
-    /** Frames in the texture (0 — not loaded). */
-    public static int frames() {
-        Data d = data;
-        return d == null ? 0 : d.rises.length;
+        return rises;
     }
 
     /** Bind for {@code fx_nuke_ball}: unit {@link #UNIT}, sampler {@code PallBall}. */
     public static void bind() {
         int unit = GlStateManager._getActiveTexture();
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
-        GL11.glBindTexture(GL12.GL_TEXTURE_3D, data != null ? texture : Empty3D.texture());
+        GL11.glBindTexture(GL12.GL_TEXTURE_3D, rises != null ? texture : Empty3D.texture());
         GlStateManager._activeTexture(unit);
     }
 

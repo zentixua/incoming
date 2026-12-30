@@ -1,6 +1,7 @@
 package ua.zentix.blast.law;
 
 import ua.zentix.base.api.SiteAir;
+import ua.zentix.base.api.Stability;
 
 /**
  * Warm cloud as one Morton–Taylor–Turner thermal (Proc. R. Soc. A 234, 1956; equations in Bhamidipati &amp; Woods,
@@ -24,10 +25,6 @@ public final class Thermal {
     static final double DT = 0.05;
 
     public final SiteAir air;
-    /** Buoyancy of total heat B = g·Q/(ρ·c_p·T), m⁴/s². */
-    public final double buoyancy;
-    /** Initial radius, m. */
-    public final double r0;
     /** Wind at 10 m, m/s ({@link #after}: asked for each puff twice a frame). */
     private final double wind;
     private final Rise rise;
@@ -47,7 +44,6 @@ public final class Thermal {
     public Thermal(double buoyancy, double g0, double rMin, SiteAir air) {
         this.air = air;
         this.wind = Math.hypot(air.windX(), air.windZ());
-        this.buoyancy = buoyancy;
         Key key = new Key(buoyancy, g0, rMin, air.n());
         Rise rise;
         synchronized (RISES) { rise = RISES.get(key); }
@@ -58,7 +54,6 @@ public final class Thermal {
             if (rise.n <= 16_384) synchronized (RISES) { RISES.put(key, rise); }
         }
         this.rise = rise;
-        r0 = rise.r0;
         dx = new double[rise.n];
         dz = new double[rise.n];
     }
@@ -109,7 +104,6 @@ public final class Thermal {
      */
     private static final class Rise {
         final int n;
-        final double r0;
         final double[] z, r, w, gp;
         private final double frequency;
         private double u, m, f, h;
@@ -125,7 +119,7 @@ public final class Thermal {
             double volume = buoyancy > 0 && g0 > 0 ? buoyancy / g0 : 0;
             if (buoyancy <= 0) g0 = 0;
             this.frequency = frequency;
-            r0 = Math.max(rMin, Math.cbrt(3 * volume / (4 * Math.PI)));
+            double r0 = Math.max(rMin, Math.cbrt(3 * volume / (4 * Math.PI)));
             n = (int) Math.ceil(Math.PI / frequency / DT) + 1;
             z = new double[n];
             r = new double[n];
@@ -252,19 +246,18 @@ public final class Thermal {
 
     /**
      * Horizontal cloud σ at age t, m: thermal (sphere R — σ = R/√5) and air turbulence from first second, in
-     * quadrature (air vortices and thermal entrainment mix independently). Previously air acted only after
-     * apex (minutes), keeping the cloud a smooth growing sphere throughout.
+     * quadrature (air vortices and thermal entrainment mix independently).
      * ⚠ Briggs is for a plume (with meanders; a single-puff cloud grows slower initially) — approximation.
      */
     public double sigmaH(double t) {
         double s0 = radius(t) / Math.sqrt(5);
-        double s = Fireball.spreadH(air.spread(), after(t));
+        double s = Stability.sigmaY(air.spread(), after(t));
         return Math.sqrt(s0 * s0 + s * s);
     }
 
     public double sigmaV(double t) {
         double s0 = radius(t) / Math.sqrt(5);
-        double s = Fireball.spreadV(air.spread(), after(t));
+        double s = Stability.sigmaZ(air.spread(), after(t));
         return Math.sqrt(s0 * s0 + s * s);
     }
 
