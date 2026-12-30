@@ -7,17 +7,19 @@ behind; behind it lies an uneven, restless mass with a sharp top under a clear s
 arrival) stays `GroundWave`'s: 15 kt at 1.9 km has a crest of 20 m thrown at 36 m/s; in the default world its front runs at 206 m/s there, the reference's at 204.
 
 ## The law
-An effects artist's shockwave: a ring that runs out gives everything once, and one ordinary solve does the rest.
+A hump runs along under the front, as a cable under earth: the dust is cloth over it.
 
 | Step | Where |
 |---|---|
-| The ring is over a place for a tenth of the wind's time (`LASTS`). It stamps the dust there to its full height, uneven by lumps under a crest wide on swells of three and a half | `stands()`, `late()` (`thrown.glsl`), `wave.csh` |
-| It sets the air of that layer going ahead and whirling, once: no lift, no hold to a height, no wind afterwards. What it gives is a share of a speed for the part of the step it is there, so a longer step gives the same | `hurl.csh` |
-| Then the dust's weight and its drag on the ground. The layer rolls, tears and settles by the solved air | `hurl.csh` (`HEAVY`, `DRAG`), the engine |
-| Light: the burst's own goes through this dust far more easily than the eye does, with a short shade toward it, so crests are lit and the side turned away is dark; of other light in its own shade it keeps little | `light.csh`, `march.csh` |
+| Dust is cut from the ground at the front's edge and stands to about half a crest at once, uneven by lumps under a crest wide on swells of three and a half | `stands()`, `late()` (`thrown.glsl`), `wave.csh` |
+| The hump lifts it up the front's face, fast at the foot and slow at the crest, and lets it down a little behind; it goes ahead no more than some ten metres and stays there while the front runs on. The air is given that motion and exactly the room it needs | `hump()` (`thrown.glsl`), `rides()` (`hurl.csh`) |
+| Behind it whirls go on for a while, and the dust's weight and its drag on the ground bring it to rest | `hurl.csh` |
+| Light: the burst's own goes through this dust far more easily than the eye does, with a shade by the dust nearest on its way, so crests are lit and the side turned away is dark; of other light in its own shade it keeps little | `light.csh`, `march.csh` |
 
-**Why no push up:** the layer is a hundred times wider than high, and the pressure takes an even push up away again; of 32 m/s four to eight are left. So the height is stamped. **Why no steady whirls:** pushed for as long as they are
-seen, they carry the dust over an eye 31 m up within three seconds, soonest in the small cells by the eye, where nothing slows them.
+**Why dust is born low:** a column stamped at once to its full height never climbs. What the front then shows is standing dust that is uncovered, and nothing in it goes over the crest. **Why the hump gives room and does not push:** the layer is a hundred
+times wider than high, and the pressure takes an even push up away again; of 32 m/s four to eight are left.
+
+**Whether it rolls** is measured on a film: lumps followed in the picture that rides with the front climb the reference's far face at 43 m/s, 9 and 6 m under the crest, at 21 three metres under it and at 1 on it. Dust that stands and is only uncovered gives 9, 6 and 3.
 
 ## Cost
 No new pass, texture or value in the march (96 registers). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.
