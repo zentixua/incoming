@@ -49,7 +49,9 @@ import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.grid.GridLights;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
+import ua.zentix.incoming.nuclear.world.RuinWrite;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
@@ -60,7 +62,7 @@ import ua.zentix.incoming.nuclear.world.ThermalShadow;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.strike.Loadout;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.VirtualFlights;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
@@ -187,7 +189,7 @@ public final class NuclearGameTests {
         }
         // trunks that fell into a neighboring chunk - after the ruins of all chunks (as in a queue)
         for (RuinPlan plan : plans) {
-            for (int k = 0; k < plan.outsideCount(); k++) RuinPlan.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
+            for (int k = 0; k < plan.outsideCount(); k++) RuinWrite.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
         }
         return plans;
     }
@@ -241,7 +243,7 @@ public final class NuclearGameTests {
         // a plank whose position sends its rubble nowhere: on the ground, own rubble lands back on its cell
         for (int dx = 0; dx < 7 && planks == null; dx++) {
             BlockPos p = CENTER.south(18).east(dx % 2 == 0 ? dx / 2 : -(dx + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
         }
         h.assertTrue(planks != null, "every plank position on the row leaves its own rubble");
         h.setBlock(glass, Blocks.GLASS);
@@ -1568,12 +1570,12 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
+        // a plank whose own rubble does not land back on its cell (RuinPlans.leavesRubble): there the
         // plank is not in the plan at all
         BlockPos plank = null;
         for (int dz = 0; dz < 7 && plank == null; dz++) {
             BlockPos p = CENTER.west(8).south(dz % 2 == 0 ? dz / 2 : -(dz + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
         }
         h.assertTrue(plank != null, "every plank position on the row leaves its own rubble");
         h.setBlock(plank, Blocks.OAK_PLANKS);
@@ -1674,7 +1676,7 @@ public final class NuclearGameTests {
         h.onEachTick(() -> {
             String failure = null;
             if (!events.scheduled().isEmpty()) {
-                plannedBefore[0] = w.plannedChunks();
+                plannedBefore[0] = w.prep().plannedChunks();
                 if (plannedBefore[0] > 0) {
                     // it started to rain during the flight: the explosion was still with the visibility that was used to prepare the ruins
                     Detonation f = NuclearWarhead.geometry(level, target, 15, true, IncomingConfig.SERVER.nukeEffectsScale.get().floatValue());
@@ -1697,9 +1699,9 @@ public final class NuclearGameTests {
                 double slant = Math.sqrt((x - d.burst().x) * (x - d.burst().x) + (z - d.burst().z) * (z - d.burst().z) + Math.pow(d.burst().y - d.groundY(), 2));
                 long due = d.gameTime() + (long) d.arrivalTicks(slant);
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
-                else if (w.ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
+                else if (w.scars().ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (left(h, w, d) > 0 || w.prepTiles() > 0) {
+                else if (left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1715,8 +1717,8 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
-                String state = "ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.plannedChunks()
-                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
+                String state = "ready " + plannedBefore[0] + ", according to plan " + w.scars().ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.prep().plannedChunks()
+                        + ", squares " + w.prep().heldTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
@@ -2070,7 +2072,7 @@ public final class NuclearGameTests {
         chunk.setBlockEntity(be);
         try {
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "placing the dispenser loaded the west neighbour: the check would prove nothing");
-            RuinPlan.changed(level, be);
+            RuinWrite.changed(level, be);
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "marking the landed container changed loaded the west neighbour chunk");
         } finally {
             chunk.removeBlockEntity(at);
@@ -2180,12 +2182,12 @@ public final class NuclearGameTests {
         RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
         h.onEachTick(() -> {
             RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
-            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scarInspectedLastTick());
+            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scars().inspectedLastTick());
         });
         NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), 1, false, null, 0.1f);
         int budgetMs = IncomingConfig.SERVER.workBudgetMs.get();
         h.runAfterDelay(200, () -> {
-            h.assertTrue(w.queuedChunks() > 2 * budgetMs, "in line " + w.queuedChunks() + " chunks - no more than two budgets, checking for nothing");
+            h.assertTrue(w.scars().size() > 2 * budgetMs, "in line " + w.scars().size() + " chunks - no more than two budgets, checking for nothing");
             h.assertTrue(maxInspected[0] > 0, "the line of ruins did not inspect anything - the inspection was about nothing");
             h.assertTrue(maxInspected[0] <= budgetMs + 1, "inspected by tick " + maxInspected[0] + " work on a budget " + budgetMs + " ms");
             h.succeed();
@@ -2674,7 +2676,7 @@ public final class NuclearGameTests {
     public static void scheduledStrikeSavesAndClears(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
-        h.assertTrue(NuclearStrikes.launch(level, target, true, Loadout.Nuke.DEFAULT.yieldKt(), Loadout.Nuke.DEFAULT.airBurst(), null), "remote launch failed");
+        h.assertTrue(NuclearStrikes.launch(level, target, true, Loadout.Nuke.DEFAULT.yieldKt(), Loadout.Nuke.DEFAULT.airBurst(), null, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "remote launch failed");
         List<NuclearEvents.ScheduledStrike> scheduled = NuclearEvents.get(level).scheduled();
         h.assertTrue(scheduled.size() == 1, "scheduled strikes: " + scheduled.size());
         NuclearEvents.ScheduledStrike s = scheduled.getFirst();
@@ -2717,7 +2719,7 @@ public final class NuclearGameTests {
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER).offset(1500, 0, -1500));
         ChunkPos ground = new ChunkPos(BlockPos.containing(target));
         h.assertFalse(ua.zentix.incoming.util.Terrain.ready(level, ground.x, ground.z), "the explosion site is not fresh");
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, null, 0, null), "launch failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, null, 0, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch failed");
         long detonate = NuclearEvents.get(level).scheduled().getFirst().detonateTime();
         java.util.UUID groundKey = new java.util.UUID(0L, NuclearEvents.get(level).scheduled().getFirst().id());
         int[] tick = {0}, readyAt = {-1}, aroundAt = {-1};
@@ -2849,7 +2851,7 @@ public final class NuclearGameTests {
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));
         Vec3 target = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)).west(500));
         // looks west (yaw 90), towards the target - the missile launches in 30 blocks behind, to the east, on the site
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, launcher, 90, null), "launch failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, launcher, 90, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch failed");
         h.assertTrue(NuclearEvents.get(level).scheduled().size() == 1, "hit not recorded");
         // the timer can be canceled immediately: a complete explosion is not needed in the test world, the rocket flies on its own
         NuclearStrikes.resetForTest(level);
@@ -2875,7 +2877,7 @@ public final class NuclearGameTests {
         ServerLevel level = h.getLevel();
         Vec3 launcher = Vec3.atBottomCenterOf(h.absolutePos(CENTER.west(28)));
         Vec3 target = launcher.add(-500, 0, 0);
-        h.assertTrue(NuclearStrikes.launchFrom(level, target, 15, true, launcher, 90, null), "launch ICBM failed");
+        h.assertTrue(NuclearStrikes.launchFrom(level, target, false, 15, true, launcher, 90, null, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null), "launch ICBM failed");
         IcbmEntity icbm = level.getEntitiesOfClass(IcbmEntity.class, new net.minecraft.world.phys.AABB(launcher, launcher).inflate(64)).getFirst();
         Loadout.Nuke warhead = new Loadout.Nuke(15, true, true);
         Vec3 rail = Vec3.atCenterOf(h.absolutePos(CENTER)).add(0, 1, 0);
@@ -2896,7 +2898,7 @@ public final class NuclearGameTests {
         StrikeGameTests.afterTest(h, unwatch);
         int icbmId = NuclearEvents.get(level).scheduled().getFirst().id();
 
-        ServerActions.clearAll(level.getServer(), false, "check");
+        StandDown.clearAll(level.getServer(), false, "check");
         // numbers are not exact: the shutdown removes everything in the world, and it contains shells and the launcher of the previous batch
         h.assertTrue(lines.size() == 1 && lines.getFirst().startsWith("Clear — check: projectiles ") && lines.getFirst().contains(", launchers ")
                 && !lines.getFirst().contains("ICBM"), "normal hang up line: " + lines);
@@ -2908,7 +2910,7 @@ public final class NuclearGameTests {
         h.assertTrue(conventionalOnRail.isRemoved() && conventionalVirtual.isRemoved()
                 && !VirtualFlights.get(level).flights().contains(conventionalVirtual), "a regular release did not remove conventional missiles");
 
-        ServerActions.clearAll(level.getServer(), true, "check");
+        StandDown.clearAll(level.getServer(), true, "check");
         h.assertTrue(lines.size() == 2 && lines.get(1).startsWith("Clear with nukes — check: projectiles ")
                 && lines.get(1).contains("ICBM #" + icbmId + " (15 kt at "), "nuclear clear line: " + lines);
         h.assertTrue(icbm.isRemoved() && NuclearEvents.get(level).scheduled().isEmpty(), "nuclear shutdown did not cancel ICBM");

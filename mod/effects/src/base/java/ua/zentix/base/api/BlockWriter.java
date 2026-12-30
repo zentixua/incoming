@@ -143,6 +143,19 @@ public final class BlockWriter {
         claims.filter(at);
     }
 
+    /**
+     * The place was refused not to a question but in the event's own explosion: no other writer of the event would learn of it, so its chunk is closed to them all.
+     * Only for an event that has its id for itself; one that shares it with later ones would find the chunk closed until the server stops.
+     */
+    public void close(BlockPos at) {
+        claims.close(at);
+    }
+
+    /** Whether the place's chunk was {@link #close}d to the event. Asks nobody. */
+    public boolean closed(BlockPos at) {
+        return claims.closed(at);
+    }
+
     /** Takes out of the list the bodies claims protect from such an event. */
     public void spare(List<? extends Entity> bodies) {
         claims.spare(bodies);

@@ -43,7 +43,7 @@ import java.util.Locale;
  * An explosion packet is one event, the same up close and far away: its smoke and dust go to the matter engine ({@code MatterGame}),
  * its fire is the explosion model ({@link CloudModel}: charge, fuel and air) and drawn here
  * (fuel in the crater burns as fire on the server's blocks, one fire among the client's fires, {@code FireSmoke.pool}).
- * The fireball — frames of {@code fx/particle/fireball} (a combustion
+ * The fireball — frames of {@code textures/fireball} (a combustion
  * simulation in Blender, colour — black body of the temperature field), sized and timed by the model's ball (the fuel ball by CCPS,
  * or the ball of detonation products, then cooling as air is drawn in), brightness — black body at its temperature ({@link BlackBody}): by day
  * the fuel ball (~1500 K) is on the order of a white wall, the detonation-product flash (~3000 K) is hundreds of times that.
@@ -361,23 +361,9 @@ public final class FarBlasts {
     }
 
     /**
-     * The fire {@code model} of explosion {@code source} at {@code at}: an event — its ball and light, the rumble far away. Returns the
-     * model.
+     * The fire {@code model} of explosion {@code source} at {@code at}: an event with its ball and light, and far away the rumble of {@code voice} ({@link Event#voice}): the
+     * explosion's own, or of whatever gave a cloud without a charge. {@code resent}: a strike resent at its age ({@link Resent}); null, a live one. Returns the model.
      */
-    public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed) {
-        return cloud(level, source, model, at, ground, seed, source);
-    }
-
-    /**
-     * As {@link #cloud(ClientLevel, BlastSource, CloudModel, Vec3, GroundMaterial, long)}, but the rumble at a distance — from
-     * {@code voice} ({@link Event#voice}): for a cloud without a charge of its own, the event's sound is the voice's own.
-     */
-    public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed,
-                                   BlastSource voice) {
-        return cloud(level, source, model, at, ground, seed, voice, null);
-    }
-
-    /** Same for a strike resent at its age ({@link Resent}), or a live one ({@code resent} null). */
     public static CloudModel cloud(ClientLevel level, BlastSource source, CloudModel model, Vec3 at, GroundMaterial ground, long seed,
                                    BlastSource voice, @Nullable Resent resent) {
         Event e = new Event(level, source, model, at.x, at.y, at.z, ground, seed, near(at), voice, resent);
@@ -443,16 +429,9 @@ public final class FarBlasts {
     }
 
     /**
-     * An airburst ({@code S2C.Intercept}: an air-defence missile's warhead, charge {@code source}) — the same as a ground explosion, at
-     * its own height above the terrain ({@link #heightAbove}): no crater, no fuel; flash, product ball, a small soot cloud, rumble
-     * at a distance. The model — for whoever draws the burst up close (null — no world).
+     * An airburst ({@code S2C.Intercept}: an air-defence missile's warhead, charge {@code source}): the same as a ground explosion at its own height over the terrain
+     * ({@link #heightAbove}), without crater and fuel; {@code resent} as in {@link #cloud}. Returns the model for whoever draws it up close; null, no world.
      */
-    @Nullable
-    public static CloudModel airburst(Vec3 pos, BlastSource source, long seed) {
-        return airburst(pos, source, seed, null);
-    }
-
-    /** Same for a burst resent at its age ({@link Resent}), or a live one ({@code resent} null). */
     @Nullable
     public static CloudModel airburst(Vec3 pos, BlastSource source, long seed, @Nullable Resent resent) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -1080,8 +1059,6 @@ public final class FarBlasts {
 
         private static final class Optics {
             double hidden, path;
-        /** Something is over the burst: a crown, a roof, a mine's rock ({@link #body}). No light of the sky reaches it: nor does its own reach the sky. */
-        boolean covered, shut;
             float open = 1;
             boolean glows = true;
             long traced = -RETRACE;

@@ -88,8 +88,10 @@ def joltData = tasks.register('joltData', Sync) {
     doLast {
         def sum = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
         def dir = folder.get().asFile
+        def unpacked = []
+        dir.eachFileRecurse(groovy.io.FileType.FILES) { if (it.name != 'SHA256SUMS.txt') unpacked << it }
         def lines = ['# https://repo1.maven.org/maven2/com/github/stephengold/'] + originals.files.collect { "${sum(it)}  ${it.name}" }.toSorted { it.substring(66) }
-        lines += ['# in this folder'] + project.fileTree(dir).matching { exclude 'SHA256SUMS.txt' }.files.collect { "${sum(it)}  ${dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')}" }.toSorted { it.substring(66) }
+        lines += ['# in this folder'] + unpacked.collect { "${sum(it)}  ${dir.toPath().relativize(it.toPath()).toString().replace('\\', '/')}" }.toSorted { it.substring(66) }
         new File(dir, 'SHA256SUMS.txt').text = lines.join('\n') + '\n'
     }
 }
@@ -179,6 +181,7 @@ configurations { partsTestMods { transitive = false } }
 }
 // not a Sync task: with nothing to copy Gradle skips one, and the jar of the last run with a mod would stay
 tasks.register('partsTestMods') {
+    notCompatibleWithConfigurationCache('syncs by the project as it runs')
     dependsOn configurations.partsTestMods
     doLast {
         project.sync {
@@ -193,9 +196,10 @@ tasks.register('partsTestMods') {
 }
 tasks.matching { it.name in ['runPartsTest', 'runPartsServer'] }.configureEach { dependsOn 'partsTestMods' }
 // a new world each time, as in mod/build.gradle
-tasks.matching { it.name == 'runPartsTest' }.configureEach { doFirst { project.delete(project.file('run/gametest/world')) } }
+tasks.matching { it.name == 'runPartsTest' }.configureEach { task -> doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() } }
 // the bench builds near the bottom of the world: in an ordinary one that is inside rock, where a charge never reaches the house
 if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('LAB_CITY') || System.getenv('LAB_BURNT')) tasks.matching { it.name == 'runPartsServer' }.configureEach {
+    notCompatibleWithConfigurationCache('a bench by hand')
     doFirst {
         project.delete(project.file('run/server/world'))
         project.file('run/server').mkdirs()
@@ -203,21 +207,9 @@ if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('L
     }
 }
 
-// Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
-tasks.named('processSceneResources') {
-    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
-        include 'blast_rumble_*.ogg'
-        rename 'blast_(.*)', '$1'
-        into 'assets/zentix_effects/sounds'
-    }
-}
+// The credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets
 tasks.named('processBlastResources') {
-    def assets = rootProject.file('src/main/resources/assets/incoming')
-    from("$assets/textures/fx/particle") {
-        include 'fireball_*.png', 'fireballv_*.png'
-        into 'assets/zentix_effects/textures/fireball'
-    }
-    from("$assets/sounds") {
+    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
         include 'credits.txt'
         into 'assets/zentix_effects/sounds/explosion'
     }

@@ -8,7 +8,7 @@
 #
 # A try takes a couple of minutes and the game stays open: `start city --sodium`, then `again`, `probe`, the cure, `stop`, `start` (half a minute), `probe` …
 #
-#   tools/dev_client.sh start <save> [--from <world dir>] [--sodium | --photon | --voxy] [--debug] [--size 1280x720] [--sound]
+#   tools/dev_client.sh start <save> [--from <world dir>] [--sodium | --photon | --voxy | --beside <mods>] [--debug] [--size 1280x720] [--sound]
 #                         copy <world dir> into mod/run/client/saves/<save> once (reflink on btrfs: no extra disk),
 #                         build, launch straight into it (-PquickPlay, -PhotSwap; JDWP on a free loopback port), confirm
 #                         vanilla's one-time warning for a world with experimental settings; returns when the player is in
@@ -17,6 +17,9 @@
 #                         Sodium, Iris and Photon, or with Voxy, without Create and Sable, 2560x1600: for speed and the look
 #                         beside them; the card alone (on Artem's laptop through its queue, ending by itself after 30 min without a command), at rest 30 FPS. Without a debugger, so the numbers are a
 #                         player's; --debug: with one, for hot swap there too
+#                         --beside distanthorizons,sodium: those mods (mod/build.gradle, otherMods, or Modrinth project:version), without Create
+#                         and Sable; `none`: no other mod but spark. INCOMING_SHADERPACK=<file>: with iris, that pack
+#   tools/dev_client.sh tell '<words>'…   any word of the hands (DevHands): leave, open <save>, join <address>, replay <…> (Flashback), land <x> <z> <r>, falls, lod
 #   tools/dev_client.sh keep  save the world as it stands now (scene built, chunks made, the eye in place) as its kept copy
 #   tools/dev_client.sh again leave, put the kept copy back, open it: an untouched world in the same running game
 #   tools/dev_client.sh probe '<command>' [--from flash|now] [--seconds 12] [--warm 5] [--profile [--until <ms>]]
@@ -71,27 +74,14 @@ TREE_ID=$(tree_id "$ROOT")
 UNIT="incoming-job-devclient-$TREE_ID"
 export JAVA_HOME="${JAVA_HOME:-$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/java/java-runtime-delta}"
 
-# where systemd is not init (a cloud container) the job is a plain session, its leader in dev/job.pid (soft_gl.sh)
-running() {
-  if no_user_manager; then job_pid_lead "$DEV/job.pid" >/dev/null 2>&1
-  else [ -n "$(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain)" ]; fi
-}
-since() { awk -v a="$1" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
+running() { job_running "$UNIT" "$DEV/job.pid"; }
 need_running() { running || { echo "dev client is not running (tools/dev_client.sh start)" >&2; exit 1; }; }
 
 # One line to the dev client (DevHands: cmd, ui, reload, shot, hud, press, diag, age, skip, watch, smoke), waits for its answer; prints it, code 1 on "error"
 hand() {
-  local id done t=0 res limit=${2:-300}
-  id=$(date +%s%N); mkdir -p "$DEV/inbox"; touch "$DEV/active"
-  printf '%s\n' "$1" > "$DEV/inbox/$id.tmp" && mv "$DEV/inbox/$id.tmp" "$DEV/inbox/$id.cmd"
-  done="$DEV/inbox/$id.done"
-  while [ ! -f "$done" ]; do
-    running || { echo "dev client stopped" >&2; return 1; }
-    sleep 0.1; t=$((t + 1)); [ $((t % 100)) = 0 ] && touch "$DEV/active"; [ $t -gt $((limit * 10)) ] && { echo "no answer to '$1' within $limit s" >&2; return 1; }
-  done
-  res=$(cat "$done"); rm -f "$done"
-  echo "$1 → $res"
-  [[ $res == ok* ]]
+  ask_game "$DEV" "$1" "${2:-300}"; local rc=$?
+  [ $rc != 2 ] || { echo "dev client stopped" >&2; return 1; }
+  return $rc
 }
 
 reload() {
@@ -137,7 +127,7 @@ shot() {
 copy_world() { local new="${2:?}.new$$"; mkdir -p "$(dirname "$2")" && cp -a --reflink=auto "$1" "$new" && rm -f "$new/session.lock" && rm -rf "$2" && mv -T "$new" "$2"; }
 
 # Voxy holds its database in the world's folder open for as long as the game runs: a copy taken or put back meanwhile is corrupt
-world_free() { [ "$(cat "$DEV/asked" 2>/dev/null)" != voxy ] || { echo "with Voxy the world is copied only while the game is off: $1" >&2; return 1; }; }
+world_free() { [[ "$(cat "$DEV/asked" 2>/dev/null)" != *voxy* ]] || { echo "with Voxy the world is copied only while the game is off: $1" >&2; return 1; }; }
 
 keep() {
   world_free "stop, start <save> without --voxy, keep" || return 1
@@ -211,13 +201,14 @@ film() {
 set_option() { grep -v "^$1:" "$RUN/options.txt" > "$RUN/options.new"; echo "$1:$2" >> "$RUN/options.new"; mv "$RUN/options.new" "$RUN/options.txt"; }
 
 start() {
-  local save=$1 from= size= sound= view= debug= port= t0 gpu= card=; shift
+  local save=$1 from= size= sound= view= mods= debug= port= t0 gpu= card=; shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --from) from=$2; shift ;;
       --size) size=$2; shift ;;
       --sound) sound=1 ;;
       --sodium|--photon|--voxy) view=${1#--} ;;
+      --beside) mods=$2; view="beside $2"; shift ;;
       --debug) debug=1 ;;
       *) echo "unknown parameter: $1" >&2; exit 2 ;;
     esac
@@ -258,6 +249,7 @@ start() {
     sodium) export INCOMING_BESIDE=sodium ;;
     photon) export INCOMING_BESIDE=sodium,iris ;;
     voxy) export INCOMING_BESIDE=sodium,voxy,roxy,forgified-fabric-api ;;
+    beside*) export INCOMING_BESIDE=$mods; [ "$mods" != none ] || export INCOMING_BESIDE=spark ;;
     *) unset INCOMING_BESIDE ;;
   esac
   echo "$view" > "$DEV/asked"
@@ -268,7 +260,9 @@ start() {
     for o in renderDistance:12 maxFps:30 enableVsync:false particles:0 fullscreen:false "renderClouds:$clouds"; do set_option "${o%%:*}" "${o#*:}"; done
     mkdir -p "$RUN/config"
     # (Photon.zip comes from Gradle with the mods)
-    printf 'enableShaders=%s\nshaderPack=Photon.zip\ndisableUpdateMessage=true\n' "$([ "$view" = photon ] && echo true || echo false)" > "$RUN/config/iris.properties"
+    local pack=; [ "$view" = photon ] && pack=Photon.zip
+    [ -z "${INCOMING_SHADERPACK:-}" ] || { mkdir -p "$RUN/shaderpacks" && cp -r "$INCOMING_SHADERPACK" "$RUN/shaderpacks/" && pack=$(basename "$INCOMING_SHADERPACK"); } || exit 2
+    printf 'enableShaders=%s\nshaderPack=%s\ndisableUpdateMessage=true\n' "$([ -n "$pack" ] && echo true || echo false)" "$pack" > "$RUN/config/iris.properties"
     [ -e /dev/nvidia0 ] && by_lease && gpu=1
     if [ -n "$gpu" ] || xvfb_on_card; then card=1; fi
   fi
@@ -329,27 +323,7 @@ queued() { local p; p=$(cat "$DEV/queued" 2>/dev/null) && [ -n "$p" ] && grep -q
 stop() {
   local waits
   running || { waits=$(queued) && kill -TERM "$waits" && echo "the start waiting for the card is cancelled" || echo "dev client is not running"; return 0; }
-  # the client JVM first, alone (its shutdown saves the world and writes the JFR ring), then the unit with KWin and
-  # Xwayland; JVMs of the unit's own cgroup subtree only (tools/sandbox.sh stop)
-  local u cg p own java=() alive
-  if no_user_manager; then java=($(job_procs "$(job_pid_lead "$DEV/job.pid")" -x java))
-  else for u in $(systemctl --user list-units "$UNIT-*" --state=active --no-legend --plain | awk '{print $1}'); do
-    cg=$(systemctl --user show "$u" -p ControlGroup --value)
-    [[ $cg == */"$u" ]] && [ -d "/sys/fs/cgroup$cg" ] || continue
-    for p in $(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + 2>/dev/null); do
-      own=$(sed -n 's/^0:://p' "/proc/$p/cgroup" 2>/dev/null)
-      [ "$(cat /proc/"$p"/comm 2>/dev/null)" = java ] && { [ "$own" = "$cg" ] || [[ $own == "$cg"/* ]]; } && java+=("$p")
-    done
-  done; fi
-  if [ ${#java[@]} -gt 0 ]; then
-    kill -TERM "${java[@]}" 2>/dev/null
-    for _ in $(seq 600); do
-      alive=0; for p in "${java[@]}"; do [ -d /proc/"$p" ] && [ "$(awk '{print $3}' /proc/"$p"/stat 2>/dev/null)" != Z ] && alive=1; done
-      [ $alive = 0 ] && break; sleep 0.1
-    done
-  fi
-  if no_user_manager; then job_pid_stop "$DEV/job.pid"
-  else systemctl --user stop "$UNIT-*"; fi
+  stop_job "$UNIT" "$DEV/job.pid" 60
   [ -z "$(cat "$DEV/lease" 2>/dev/null)" ] || { "$ROOT/tools/gpu_lease.sh" release >/dev/null 2>&1; rm -f "$DEV/lease"; }
   echo "dev client stopped"
 }
@@ -381,6 +355,7 @@ case "$c" in
   variants) need_running; [ $# -ge 1 ] || { echo "variants '<command>'" >&2; exit 2; }; variants "$@" ;;
   way) need_running; hand "way ${1:-shipped}" ;;
   gap) need_running; [ $# -eq 1 ] || { echo "gap '<way> <seconds> <name> <command>' (tools/ball_gap.sh does it whole)" >&2; exit 2; }; hand "gap $1" 900 ;;
+  bench) need_running; [ $# -eq 1 ] || { echo "bench '<name> now|flash <from s> <seconds> <commands>' (tools/client_bench.sh does it whole)" >&2; exit 2; }; hand "bench $1" 1800 ;;
   film) need_running; [ $# -ge 3 ] || { echo "film <name> '<command>' <seconds>" >&2; exit 2; }; film "$@" ;;
   ui) need_running; for a in "$@"; do hand "ui $a" || exit 1; done ;;
   hud) need_running; hand "hud ${1:-off}" ;;
@@ -391,6 +366,7 @@ case "$c" in
   watch) need_running; hand "watch ${1:-on}" ;;
   smoke) need_running; hand "smoke ${1:-on}" ;;
   describe) need_running; hand describe ;;
+  tell) need_running; for a in "$@"; do hand "$a" 600 || exit 1; done ;;
   diag) need_running; for a in "$@"; do hand "diag $a" || exit 1; done ;;
   shot) need_running; [ $# -ge 1 ] || { echo "shot <name> [--settle s]" >&2; exit 2; }; shot "$@" ;;
   stop) stop ;;

@@ -62,6 +62,7 @@ import ua.zentix.incoming.guidance.BombDrop;
 import ua.zentix.incoming.guidance.Mission;
 import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.net.C2S;
+import ua.zentix.incoming.guidance.Ballistics;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.AreaLoader;
@@ -73,6 +74,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.PickHints;
 import ua.zentix.incoming.strike.SalvoData;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.FlightLog;
 import ua.zentix.incoming.strike.LaunchOrigin;
 import ua.zentix.incoming.strike.LaunchPlaces;
@@ -1083,10 +1085,10 @@ public final class StrikeGameTests {
         h.assertTrue(flat(far.position(), entry) < 1e-6 && far.route().points().equals(via.points()),
                 "approach from afar not before the first point: " + far.position() + " versus " + entry + ", route " + far.route().points());
         h.assertTrue(far.position().y > point.y, "approach from afar below the target: " + far.position().y);
-        StrikeService.Result loiter = StrikeService.launch(level, WeaponType.LOITER, new Target.Point(point), point, 0, null, false, Loadout.Nuke.DEFAULT, via, null);
+        boolean loiter = StrikeService.launch(level, new StrikeService.Shot(WeaponType.LOITER, new Target.Point(point), point, 0, null, false, Loadout.Nuke.DEFAULT, via, null, null));
         StrikeProjectile lancet = VirtualFlights.get(level).flights().stream().filter(f -> f.weapon() == WeaponType.LOITER && f.aimPoint().distanceTo(point) < 1)
                 .findFirst().orElse(null);
-        h.assertTrue(loiter.ok() && lancet != null && lancet.route() != null && lancet.route().points().equals(via.points()), "“Lancet” without a route: " + lancet);
+        h.assertTrue(loiter && lancet != null && lancet.route() != null && lancet.route().points().equals(via.points()), "“Lancet” without a route: " + lancet);
         Vec3 lancetEntry = via.afar(point, WeaponType.LOITER.spec().standoff());
         h.assertTrue(flat(lancet.position(), lancetEntry) < 1e-6, "“Lancet” approaches not before the first point: " + lancet.position() + " versus " + lancetEntry);
         // retarget from the camera: straight at the new target after that
@@ -1261,7 +1263,7 @@ public final class StrikeGameTests {
         List<StrikeProjectile> onRail = level.getEntitiesOfClass(StrikeProjectile.class, h.getBounds().inflate(64), launcher::serves);
         h.assertTrue(onRail.size() == 1 && op.getUUID().equals(onRail.getFirst().ownerId()), "not the operator's Shahed on the launcher: " + onRail.size());
 
-        ServerActions.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
+        StandDown.recall(level.getServer(), op.getUUID(), op.getGameProfile().getName());
         h.assertTrue(level.getEntitiesOfClass(LauncherEntity.class, h.getBounds().inflate(64), LauncherEntity::isAlive).isEmpty(), "“Stand down” did not remove the launch-site launcher");
         h.succeed();
     }
@@ -2017,8 +2019,8 @@ public final class StrikeGameTests {
 
     /**
      * MLRS without a launcher on the real flight scale (1): the rack at the passport standoff for this scale (~19 km),
-     * exit at the real 680 m/s (±3 %) with real drag and the Mach curve, flight outside the world for more than a
-     * minute and a hit.
+     * exit at the real 680 m/s (±3 %) in still air with real drag and the Mach curve, flight outside the world for more than a
+     * minute and a hit. In the world's wind it leaves at what the fire solution finds for that wind: 653 to 693 m/s over sixty days of it.
      */
     @GameTest(template = "runway", timeoutTicks = 2400, batch = "flight_scale_rocket", skyAccess = true, manualOnly = true)
     public static void rocketFromAfarAtRealSpeed(GameTestHelper h) {
@@ -2028,6 +2030,7 @@ public final class StrikeGameTests {
         RocketEntity r = ModEntities.ROCKET.get().create(level);
         Vec3 from = point.add(0, 0, -WeaponSpec.ROCKET.standoff());
         r.launchFrom(from, new Target.Point(point), point, null);
+        double still = solved(from, point, Ballistics.Wind.CALM), solved = solved(from, point, Ballistics.Wind.of(ua.zentix.base.api.Air.of(level)));
         VirtualFlights.launch(level, r);
         java.util.UUID id = r.getUUID();
         String[] last = {""};
@@ -2041,10 +2044,16 @@ public final class StrikeGameTests {
         });
         h.succeedWhen(() -> {
             double want = WeaponSpec.ROCKET.airframe().cruiseSpeed();
-            h.assertTrue(Math.abs(exit[0] - want) < 0.03 * want, "exit " + Math.round(exit[0] * 20) + " m/s, not " + Math.round(want * 20));
+            h.assertTrue(Math.abs(still - want) < 0.03 * want, "exit in still air " + Math.round(still * 20) + " m/s, not " + Math.round(want * 20));
+            h.assertTrue(Math.abs(exit[0] - solved) < 0.01 * solved, "exit " + Math.round(exit[0] * 20) + " m/s, solved for this wind " + Math.round(solved * 20));
             h.assertTrue(VirtualFlights.get(level).flights().isEmpty() && level.getEntity(id) == null, "rocket still flying: " + last[0]);
             assertCrater(h, RUNWAY_TARGET, last[0]);
         });
+    }
+
+    /** Speed the fire solution of the rack gives, blocks/tick. */
+    private static double solved(Vec3 from, Vec3 to, Ballistics.Wind wind) {
+        return Ballistics.aim(from, to, LauncherEntity.elevation(WeaponType.ROCKET), WeaponSpec.ROCKET.airframe().drag(), wind).length();
     }
 
     /**
@@ -3476,8 +3485,8 @@ public final class StrikeGameTests {
         ServerLevel level = h.getLevel();
         Vec3 point = top(h, RUNWAY_TARGET);
         UUID owner = UUID.randomUUID();
-        h.assertTrue(StrikeService.launch(level, WeaponType.DRONE, new Target.Point(point), point, 0, owner, false, Loadout.Nuke.DEFAULT,
-                Waypoints.NONE, null).ok(), "launch not accepted");
+        h.assertTrue(StrikeService.launch(level, new StrikeService.Shot(WeaponType.DRONE, new Target.Point(point), point, 0, owner, false, Loadout.Nuke.DEFAULT,
+                Waypoints.NONE, null, null)), "launch not accepted");
         String[] last = {""};
         boolean[] high = {false};
         Vec3[] aim = {null};

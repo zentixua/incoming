@@ -1,5 +1,7 @@
 package ua.zentix.base.api.sound;
 
+import ua.zentix.base.api.Curves;
+
 /**
  * Outdoor engine sound propagation and audibility: ISO 9613-2:1996, octave bands from 63 Hz to 8 kHz.
  * The caller supplies weather; the same calculation serves server flight selection and client sound levels.
@@ -135,7 +137,7 @@ public final class Propagation {
 
     /** Current daylight for background: sun elevation sine — 0 at/below horizon, 1 by 30°. */
     public static double day(double sunSine) {
-        return smoothstep(0, 0.5, sunSine);
+        return Curves.smooth(0, 0.5, sunSine);
     }
 
     /** Background, dBA. */
@@ -161,7 +163,7 @@ public final class Propagation {
     /** How deep in the shadow, 0..1: from its onset to {@link #SHADOW_DEEP} of it, by the day's refraction. */
     private static double deep(double d, double hs, double hr, double day) {
         double from = shadowFrom(hs, hr);
-        return day * smoothstep(from, SHADOW_DEEP * from, d);
+        return day * Curves.smooth(from, SHADOW_DEEP * from, d);
     }
 
     private static double depth(double f) {
@@ -259,12 +261,6 @@ public final class Propagation {
     /** Octave b A-weighting, dB. */
     public static double aWeight(int b) {
         return A_WEIGHT[b];
-    }
-
-    /** Smooth 0→1 step between a and b. */
-    public static double smoothstep(double a, double b, double x) {
-        double t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-        return t * t * (3 - 2 * t);
     }
 
     private static double sq(double x) {

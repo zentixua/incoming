@@ -21,15 +21,15 @@ paths:
 - `UnitQueue` cancels after `GIVE_UP_TICKS` without a unit, not by age; `ready`/`blocked` are cached per window and a
   future started in a continuation must invalidate them (`UnitQueueTest`).
 - Early impact window = `min(2/3 cap, nextTickTime − now − reserve)` (`TickReserve`, unknown cost or overdue → late
-  fallback); it cannot foresee new vanilla or GC stalls. Both windows share one clock (`WorkClock.resume`): an overrun
-  forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. State is an unsaved
-  overworld attachment. The lanes' window after the worlds is a LOW listener: it takes up what NORMAL ones queued this tick. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
+  fallback). Both windows share one clock (`WorkClock.resume`): an overrun
+  forbids Post's last unit; Post is always bounded by the next-tick deadline; freeze stops both. The lanes' window after the worlds is a LOW listener: it takes up what NORMAL ones queued this tick. `WorkClock.accountWindow` charges readiness checks, bookkeeping and releases (else Post refunds
   early overhead); readiness scans are indivisible (an all-waiting window may exceed its
   allowance).
   GameTests `work_impact_*`.
 - `TickTiming` tees `ProfilerFiller` for a tick, till LOWEST Post; `chunk_unload` is reserved only when vanilla
   must work with `hasTime=false` (`toDrop` holders or > 2000 unload callbacks). `tickTimesNanos` is written before Post:
   subtracting both windows understates the reserve.
+- Threads: a new pool is made by `Cores.pool`: together they leave the game its cores.
 - Vanilla's autosave fills ticks: it leaves strikes at work their part of the tick (`AutosavePaceMixin`). Lanes are not
   cut at the tick's end: that doubled the ruins' lag (city, 99 % in 30 ticks for 15) and no tick got shorter.
 - Shutdown (`finish`) drains all runnable work and never cuts started work (jobs are not saved, half-applied edits would
@@ -38,7 +38,7 @@ paths:
   thread between ticks, up to 50 ms past tick end: the tick looks short but starts late. A load is charged its 3×3
   square's chunks not in memory; the gap is measured at the end of the last Post listener; decode cost is server-thread
   CPU, not wall time (disk waits); the minimum gap is too tight (`ChunkLoadPaceTest`).
-- `ChunkDelivery` sends our in-place writes (`RuinPlan.write`, `ChunkLights.applyInPlace`) to players holding the
+- `ChunkDelivery` sends our in-place writes (`RuinWrite`, `ChunkLights.applyInPlace`) to players holding the
   chunk (AT): few positions as section deltas this tick, more (`WHOLE_FROM`; lamps per chunk) as one whole chunk after
   its light: each delta costs the client a `setBlock` (Voxy re-snapshot) plus light.
   Only the latest revision's light fence builds the packet (built at write time it shows new blocks in old light);

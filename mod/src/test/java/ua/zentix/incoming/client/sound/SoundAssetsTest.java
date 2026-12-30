@@ -65,6 +65,15 @@ class SoundAssetsTest {
         }
     }
 
+    /** A nuke's recordings are decoded ahead take by take ({@code NukeSounds.COMING}): each take has a seed that picks it. */
+    @Test
+    void everyTakeHasItsSeed() throws IOException {
+        for (String event : List.of("nuke.front_near", "nuke.tremble_low", "nuke.crumbs")) {
+            int n = files(event).size();
+            for (int q = 0; q < n; q++) assertEquals(q, net.minecraft.util.RandomSource.create(Quarters.seed(n, q)).nextInt(n), event);
+        }
+    }
+
     /**
      * Loops of the roar of fires ({@link Quarters}) add up in power in the ear only if their sounds are incoherent for any
      *  difference in starts: each quarter has its own version of {@code blast.fire} - its own piece of the recording 483323, and not a shift of one record
@@ -165,7 +174,7 @@ class SoundAssetsTest {
         List<String> out = new java.util.ArrayList<>();
         for (JsonElement s : json.getAsJsonObject(event).getAsJsonArray("sounds")) {
             String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
-            out.add(ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg");
+            out.add("/assets/" + name.replace(":", "/sounds/") + ".ogg");
         }
         return out;
     }
@@ -248,7 +257,7 @@ class SoundAssetsTest {
                 String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
                 // the game's own file by reference: not in our jar
                 if (name.startsWith("minecraft:")) continue;
-                String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
+                String file = "/assets/" + name.replace(":", "/sounds/") + ".ogg";
                 try (InputStream in = open(file)) {
                     assertEquals(1, vorbisChannels(in.readNBytes(4096)), file + ": channels");
                 }
@@ -321,7 +330,7 @@ class SoundAssetsTest {
             double want = motor.contains(ev) ? ev.equals("rocket.launch") ? EngineSound.ROCKET_LAUNCH_LUFS : Loudness.MOTOR_LUFS : Loudness.ENGINE_LUFS;
             for (JsonElement s : json.getAsJsonObject(ev).getAsJsonArray("sounds")) {
                 String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
-                String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
+                String file = "/assets/" + name.replace(":", "/sounds/") + ".ogg";
                 double got = momentaryMax(file, !oneShots.contains(ev));
                 assertEquals(want, got, 0.5, file + ": volume, LUFS");
             }
@@ -353,7 +362,7 @@ class SoundAssetsTest {
         assertEquals(Rumble.QUADRANTS, variants(json, "blast.rumble"));
         for (JsonElement s : json.getAsJsonObject("blast.rumble").getAsJsonArray("sounds")) {
             String name = s.isJsonObject() ? s.getAsJsonObject().get("name").getAsString() : s.getAsString();
-            String file = ASSETS + "sounds/" + name.substring("incoming:".length()) + ".ogg";
+            String file = "/assets/" + name.replace(":", "/sounds/") + ".ogg";
             assertEquals(Ear.RUMBLE_LUFS, momentaryMax(file, true), 0.5, file + ": volume, LUFS");
         }
     }

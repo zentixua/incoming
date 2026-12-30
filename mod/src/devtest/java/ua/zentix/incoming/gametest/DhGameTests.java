@@ -35,6 +35,7 @@ import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -190,7 +191,7 @@ public final class DhGameTests {
                         level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.getBlockAt(x, 0, z)), detector, 2);
                     }
                 }
-                RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+                RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
                 ProtoChunk before = FarLods.testCopy(level, chunk, null);
                 ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
@@ -251,7 +252,7 @@ public final class DhGameTests {
             for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
         }
         LevelChunk chunk = level.getChunk(c.x, c.z);
-        RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+        RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing in " + c);
         ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
         h.assertTrue(copy instanceof ua.zentix.incoming.compat.LodSections.DiskCopy, "the copy of " + c + " is not a disk copy");
@@ -282,6 +283,41 @@ public final class DhGameTests {
         h.assertTrue(data.length < whole && wire < data.length, "whole " + whole + " bytes, trimmed " + data.length + ", on the wire " + wire);
         Incoming.LOG.info("Voxy LOD copy of a ruined chunk: {} bytes whole, {} from section {}, {} on the wire", whole, data.length, from, wire);
         h.succeed();
+    }
+
+    /**
+     * A loaded chunk goes to Voxy players from the section under the lowest one that can be seen into: on a plateau from under its top, whatever is sealed in the rock,
+     * and from its foot once a shaft in the neighbour chunk bares its side.
+     */
+    @GameTest(template = "range", timeoutTicks = 400, batch = "dh_seen_voxy", skyAccess = true)
+    public static void loadedChunkForVoxyStartsWhereAnEyeReaches(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos floor = h.absolutePos(new BlockPos(CENTER.getX(), 0, CENTER.getZ()));
+        ChunkPos c = new ChunkPos(floor);
+        int ground = floor.getY(), top = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(ground) + 3) + 8;
+        for (ChunkPos p : List.of(c, new ChunkPos(c.x - 1, c.z), new ChunkPos(c.x + 1, c.z), new ChunkPos(c.x, c.z - 1), new ChunkPos(c.x, c.z + 1)))
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = ground; y < top; y++) level.setBlock(p.getBlockAt(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+        // a room nobody sees
+        for (int y = ground + 2; y < ground + 5; y++) level.setBlock(c.getBlockAt(8, y, 8), Blocks.AIR.defaultBlockState(), 2);
+        int surface = SectionPos.blockToSectionCoord(top - 1);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(lowestSent(level, c) == surface - 1, "from section " + lowestSent(level, c) + ", the surface is in " + surface))
+                .thenExecute(() -> {
+                    ChunkPos beside = new ChunkPos(c.x + 1, c.z);
+                    for (int y = ground; y < top; y++) level.setBlock(beside.getBlockAt(0, y, 8), Blocks.AIR.defaultBlockState(), 2);
+                })
+                .thenWaitUntil(() -> h.assertTrue(lowestSent(level, c) <= SectionPos.blockToSectionCoord(ground), "from section " + lowestSent(level, c) + " beside a shaft down to " + ground))
+                .thenSucceed();
+    }
+
+    private static int lowestSent(ServerLevel level, ChunkPos c) {
+        LevelChunk chunk = level.getChunk(c.x, c.z);
+        var sent = ua.zentix.incoming.compat.LodSections.read(ua.zentix.incoming.compat.LodSections.ofLoaded(level, chunk), level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME));
+        for (var s : sent) for (int k = 0; k < 4096; k++) {
+            BlockState now = chunk.getSection(chunk.getSectionIndexFromSectionY(s.y())).getBlockState(k & 15, k >> 8, k >> 4 & 15);
+            if (s.blocks().getBlockState(k & 15, k >> 8, k >> 4 & 15) != now) throw new net.minecraft.gametest.framework.GameTestAssertException("section " + s.y() + " differs from the world");
+        }
+        return sent.getFirst().y();
     }
 
     /** The lowest block of {@code copy} that differs from {@code disk}, or the lowest section whose biomes differ. */
@@ -493,8 +529,7 @@ public final class DhGameTests {
 
     /**
      * An under-generated chunk without blocks on the disk (at the edge of the explored world there are thousands of such: the beginnings of structures, biomes) -
-     *  is the same as there is no chunk: its square is still generated and released. Chunk - the beginning of structures in memory, unloaded by
-     *  vanilla onto the disk itself. The server moves at the pace of the game.
+     *  is the same as there is no chunk: its square is still generated and released. Chunk - the beginning of structures in memory, put on the disk by the test. The server moves at the pace of the game.
      */
     @GameTest(template = "range", timeoutTicks = 2400, batch = "dh_far_zone_proto", skyAccess = true, manualOnly = true)
     public static void farZoneTakesProtoWithoutBlocks(GameTestHelper h) {
@@ -505,6 +540,8 @@ public final class DhGameTests {
         ChunkAccess proto = level.getChunk(c.x, c.z, ChunkStatus.STRUCTURE_STARTS, true);
         h.assertTrue(proto.getPersistedStatus() == ChunkStatus.STRUCTURE_STARTS, "chunk already " + proto.getPersistedStatus());
         for (LevelChunkSection s : proto.getSections()) h.assertTrue(s.hasOnlyAir(), "the beginnings of structures have blocks");
+        // written here: the server of the tests leaves half-made chunks off the disk (mixin/ChunkMapMixin)
+        ua.zentix.incoming.util.RegionFiles.write(level, c, net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, proto)).join();
         long[] lods0 = FarLods.get(level).stats(), zone0 = FarLods.get(level).zoneStats();
         DhUpdates.testSink(level, (l, chunk) -> {});
         FarLods.testViewer(level, c);
@@ -516,8 +553,9 @@ public final class DhGameTests {
         boolean[] requested = {false}, full = {false};
         h.onEachTick(() -> {
             if (!requested[0]) {
-                // wait for vanilla to unload it (and write it to disk)
+                // wait for vanilla to unload it
                 if (level.getChunkSource().chunkMap.getVisibleChunkIfPresent(c.toLong()) != null) return;
+                h.assertTrue(level.getChunkSource().chunkMap.read(c).join().map(t -> t.getString("Status").endsWith("structure_starts")).orElse(false), "no half-made chunk on the disk");
                 FarLods.request(level, c.toLong(), true);
                 requested[0] = true;
             }
@@ -747,7 +785,7 @@ public final class DhGameTests {
                 }
                 case 1 -> {
                     det[0] = events.detonations().stream().filter(x -> x.burst().distanceTo(target) < 20).findFirst().orElse(null);
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (det[0] != null) {
                         h.assertTrue(IncomingConfig.SERVER.nukeEffectsScale.get() == 0.25, "the settings changed under the test (the file reread after an earlier one): effects scale "
                                 + IncomingConfig.SERVER.nukeEffectsScale.get());
@@ -759,7 +797,7 @@ public final class DhGameTests {
                     // This tests publication timing, not disk throughput. Arm the fixture only after its
                     // asynchronous prerequisite completes; the ensuing front advances strictly by game ticks.
                     if (prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0 && since[0] >= 0) {
-                        h.assertTrue(w.useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
+                        h.assertTrue(w.prep().useFrontClockForTest(strike[0], () -> sendNanos[0]), "prepared front clock was not installed");
                         var scheduled = events.scheduled().stream().filter(x -> x.id() == strike[0]).findFirst().orElseThrow();
                         events.unschedule(scheduled);
                         events.schedule(new NuclearEvents.ScheduledStrike(strike[0], target, 1, false,
@@ -768,7 +806,7 @@ public final class DhGameTests {
                     }
                 }
                 case 2 -> {
-                    long[] s = w.frontLodStats(strike[0]);
+                    long[] s = w.prep().frontStats(strike[0]);
                     if (s != null) stats[0] = s;
                     if (now < det[0].gameTime() + 200) return;
                     check(h, det[0], copies, stats[0], exhaustedBudget);

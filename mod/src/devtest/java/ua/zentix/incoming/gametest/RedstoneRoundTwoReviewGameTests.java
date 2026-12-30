@@ -257,6 +257,6 @@ public final class RedstoneRoundTwoReviewGameTests {
     }
 
     private static void quietRemove(ServerLevel level, BlockPos pos) {
-        ColumnScar.replaceKeeping(level, pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState());
+        ColumnScar.replace(level, pos, level.getBlockState(pos), Blocks.AIR.defaultBlockState());
     }
 }

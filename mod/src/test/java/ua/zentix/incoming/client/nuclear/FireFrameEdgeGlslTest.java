@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FireFrameEdgeGlslTest {
     @Test
     void fireSamplesNeverReachTheNeighbouringFrame() throws IOException {
-        try (var in = getClass().getResourceAsStream("/assets/incoming/shaders/core/fx.fsh")) {
+        try (var in = getClass().getResourceAsStream("/assets/incoming/shaders/include/fx_pixel.glsl")) {
             assertNotNull(in);
             String source = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("//[^\n]*", "");
             Matcher levels = Pattern.compile("const float FRAME_LEVELS = ([\\d.]+);").matcher(source);

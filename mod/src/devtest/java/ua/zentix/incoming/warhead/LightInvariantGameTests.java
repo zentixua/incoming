@@ -25,7 +25,7 @@ import ua.zentix.incoming.grid.GridLights;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
-import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 
@@ -97,7 +97,7 @@ public final class LightInvariantGameTests {
                     if (path.equals("packets")) packets[0] = ua.zentix.incoming.gametest.LightPacketProbe.attach(h, center);
                     if (path.startsWith("ruins")) {
                         if (path.startsWith("ruins_") ) for (BlockPos p : lamps) raw(chunk, p, GridLights.unlit(Blocks.GLOWSTONE.defaultBlockState()));
-                        plan[0] = RuinPlanner.planFresh(level, d, chunk, false);
+                        plan[0] = RuinPlans.planFresh(level, d, chunk, false);
                         if (path.equals("ruins_dark_snapshot")) for (BlockPos p : lamps) raw(chunk, p, Blocks.GLOWSTONE.defaultBlockState());
                         h.assertTrue(plan[0].changedBlocks() > 0, "ruin fixture has no changes");
                         h.assertTrue(plan[0].apply(level, chunk, d, new ColumnScar.Budget(false)), "ruin plan rejected");

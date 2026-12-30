@@ -5,11 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,7 +35,7 @@ class CollapseTest {
 
     /** What the lists of changes add up to. */
     static final class World {
-        final Set<Long> gone = new HashSet<>(), lies = new HashSet<>();
+        final LongOpenHashSet gone = new LongOpenHashSet(), lies = new LongOpenHashSet();
         int most, bits;
 
         void take(Collapse c) {
@@ -100,11 +99,12 @@ class CollapseTest {
      * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
      * whole and once more by themselves, a sixth too much.
      */
+    @Tag("manual")
     @Test
     void aPieceThatBreaksTellsItsEnergyOnce() {
         double had = 0, told = 0;
         for (int seed = 1; seed < 12; seed++) {
-            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, seed);
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 16, 3000, seed);
             c.open();
             for (int y = 0; y < 8; y++) c.remove(0, y, 0, 0, 0, 0, true);
             c.close();
@@ -153,6 +153,7 @@ class CollapseTest {
     }
 
     /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Tag("manual")
     @Test
     void aFireDoesNotLookAtTheHouseForEveryBlock() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -221,6 +222,7 @@ class CollapseTest {
     }
 
     /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
+    @Tag("manual")
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
         int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};

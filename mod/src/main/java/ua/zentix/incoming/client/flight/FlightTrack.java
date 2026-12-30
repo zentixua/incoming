@@ -1,11 +1,13 @@
 package ua.zentix.incoming.client.flight;
 
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.ClientWeaponSpec;
 import ua.zentix.incoming.client.sound.Acoustics;
 import ua.zentix.incoming.defense.InterceptorSpec;
+import ua.zentix.incoming.entity.ArrivalQueue;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.entity.FlightPhase;
 import ua.zentix.incoming.entity.InterceptorEntity;
@@ -21,8 +23,8 @@ import java.util.UUID;
  * position and velocity; far view ({@code client.far.FarFlightView}) takes current position, model rotation and
  * trail path. Velocity is server-reported ({@link StrikeProjectile#velocity()}), not position difference by
  * client ticks: one server tick's packets arrive in the same or neighbouring client ticks, making that
- * difference alternate between zero and double. Recorded from entity while client has it, otherwise server
- * packets ({@link S2C.FarFlights}; intermediate ticks linearly between). Outlives entity: after explosion distant
+ * difference alternate between zero and double. A point a client tick: from the entity while client has it, otherwise from the
+ * server's packets as played out ({@link FarPath}). Outlives entity: after explosion distant
  * listeners still hear engine for a while, and trail persists.
  */
 public final class FlightTrack implements Acoustics.Path {
@@ -66,31 +68,19 @@ public final class FlightTrack implements Acoustics.Path {
     private boolean confirmedEnd;
     /** Maximum speed in entire history, blocks/tick: from velocity and between-tick displacement. */
     private double maxSpeed;
-    /**
-     * Ticks after last sample for which sound may extrapolate: entity sampled every tick, so 1; packets until
-     * next packet (plus a tick for uneven delivery). Beyond, no data (exploded or left hearing range): layer silent.
-     */
-    private int slack = 1;
+    /** Ticks after the last point for which it may be extrapolated: there is one every tick. Beyond, no data (left hearing range or view): layer silent. */
+    private static final int SLACK = 1;
     /** Last sample from entity. */
     private boolean fromEntity;
-    /**
-     * Its packets go by the clock of the entity it was till now ({@link #inStep}): from the first packet after the entity until what is drawn has come up to them.
-     */
-    private boolean inStep;
-    /** Ticks of flight a tick past the last sample: 1, but for a flight that comes up to its packets ({@link #inStep}). */
-    private double pace = 1;
-    /** The entity's last tick, at which it passed to packets; −1: not since. */
-    private long passed = -1;
-    /** Entity the last sample was taken from; null: none, or a path without one (tests, SAM missiles). */
+    /** Entity the last sample was taken from, and its clock; null: none, or a path without one (tests). */
     @Nullable
-    private StrikeProjectile entity;
+    private Entity entity;
+    @Nullable
+    private ArrivalQueue arrivals;
     /** The far view had a tile for the whole body in the last frame of the player's own view: an entity whose body is the far view's leaves it out. */
     private boolean tiled;
     /** Bomb is drilling. */
     private boolean drilling;
-    /** Bank the last packet told, °, and the ticks over which the drawn bank comes to it ({@link #bank}). */
-    private float bankTo;
-    private int bankOver = 1;
     /** Launch ground under projectile from server chunk (last packet containing it, {@link S2C.FarFlight#ground}); NaN — none. */
     private double launchGround = Double.NaN;
 
@@ -117,85 +107,52 @@ public final class FlightTrack implements Acoustics.Path {
         boolean boost = age >= 0 && age <= InterceptorSpec.SAM.boostTicks();
         entity(tick, new Sample(e.position(), v, e.getYRot(), e.getXRot(), 0, (age < 0 ? FlightPhase.READY : boost ? FlightPhase.BOOST : FlightPhase.CRUISE).ordinal(),
                 age < 0 ? e.age() : boost ? age : age - InterceptorSpec.SAM.boostTicks(), e.position().add(v.scale(Hearing.MAX_DELAY)), false));
+        entity = e;
+        arrivals = e.arrivals();
     }
 
-    /** Sample from an entity drawn at {@code pos}. */
-    public void drawn(long tick, Vec3 pos, Vec3 velocity, float yaw, float pitch, float roll, int phase, int phaseAge, Vec3 aim) {
+    /** Sample from an entity drawn at {@code pos} by the clock of {@code arrivals}. */
+    public void drawn(long tick, Vec3 pos, Vec3 velocity, float yaw, float pitch, float roll, int phase, int phaseAge, Vec3 aim, @Nullable ArrivalQueue arrivals) {
         entity(tick, new Sample(pos, velocity, yaw, pitch, roll, phase, phaseAge, aim, false));
+        this.arrivals = arrivals;
     }
 
     private void entity(long tick, Sample s) {
         append(tick, s);
         fromEntity = true;
-        inStep = false;
-        pace = 1;
-        passed = -1;
-        slack = 1;
     }
 
     /** Sample from client entity. */
     public void record(long tick, StrikeProjectile p) {
-        drawn(tick, p.position(), p.velocity(), p.getYRot(), p.getXRot(), p.roll(1), p.flightPhase().ordinal(), p.phaseAge(), p.aimPoint());
+        drawn(tick, p.position(), p.velocity(), p.getYRot(), p.getXRot(), p.roll(1), p.flightPhase().ordinal(), p.phaseAge(), p.aimPoint(), p.arrivals());
         drilling = p instanceof BunkerBusterEntity b && b.isDrilling();
         entity = p;
     }
 
-    /**
-     * Sample from server packet. Two packets in one tick (network batch): latest wins. The server sends one only to who has no entity
-     * (any more): in the tick recorded from the entity it says that the flight goes on, and where the entity was drawn then stays.
-     */
+    /** Sample from the server's packets: where the flight is shown at that tick ({@link FarPath}). Two of one tick: the latest wins. */
     public void record(long tick, S2C.FarFlight f) {
         if (tick < last) return;
-        if (fromEntity) {
-            inStep = true;
-            passed = last;
-        }
-        // the last one says where it ended: the path ends there
-        Vec3 at = inStep && !f.ended() ? inStep(tick, f) : f.pos();
-        if (tick > passed) {
-            // where it is drawn now; a path that begins here has the packet's own
-            float bank = last < 0 ? f.roll() : bank(tick);
-            append(tick, new Sample(at, f.velocity(), f.yaw(), f.pitch(), bank, f.phase(), f.phaseAge(), f.aim(), true));
-            if (first == tick) rolls[(int) (tick % CAPACITY)] = f.roll();
-        }
+        append(tick, new Sample(f.pos(), f.velocity(), f.yaw(), f.pitch(), f.roll(), f.phase(), f.phaseAge(), f.aim(), true));
         entity = null;
-        bankTo = f.roll();
-        bankOver = f.period();
+        arrivals = null;
         fromEntity = false;
-        slack = f.period() + 2;
         drilling = f.drilling();
         if (Float.isFinite(f.ground())) launchGround = f.ground();
     }
 
-    /** Share of the flight's speed by which it is drawn faster (or slower) while it comes up to its packets, as the entity's own clock at most ({@code ArrivalQueue}). */
-    static final double PULL = 0.05;
-    /** Ticks it may be drawn ahead of its packets: they come unevenly by one, and the entity runs ahead by as much on a last dive. */
-    private static final double MOST_AHEAD = 2;
+    /** Clock of the entity it is drawn by; null: by none. */
+    @Nullable
+    ArrivalQueue arrivals() {
+        return arrivals;
+    }
 
-    /**
-     * Where a packet's flight is drawn after the entity's: an entity is shown some ticks behind the server (three as a rule), a packet says where the server has it now, and
-     * drawn there the body, its smoke and its sound jumped by those ticks at every launch one watches. So it goes on from where it was drawn, and comes up to the packets
-     * by {@link #PULL}, within some three seconds. The unevenness of the packets themselves goes the same way meanwhile.
-     */
-    private Vec3 inStep(long tick, S2C.FarFlight f) {
-        long from = tick > last || tick == passed ? last : previous;
-        Vec3 v = f.velocity();
-        double dt = tick - from, v2 = v.lengthSqr();
-        inStep = false;
-        double went = pace * dt;
-        pace = 1;
-        if (from < first || dt > MAX_GAP || v2 < 1e-6) return f.pos();
-        int i = (int) (from % CAPACITY);
-        // where it is drawn now; at constant acceleration exactly
-        double x = xs[i] + (vxs[i] + v.x) / 2 * went, y = ys[i] + (vys[i] + v.y) / 2 * went, z = zs[i] + (vzs[i] + v.z) / 2 * went;
-        double behind = f.pos().subtract(x, y, z).dot(v) / v2;
-        // no lag of a clock: the connection or the server stood
-        if (behind < -MOST_AHEAD || behind > MAX_GAP) return f.pos();
-        if (Math.abs(behind) < PULL) return f.pos();
-        inStep = true;
-        // little by little, never at the packet itself
-        pace = 1 + PULL * Math.clamp(4 * behind, -1, 1);
-        return f.pos().subtract(v.scale(behind));
+    /** Flight {@code f} as drawn at the end of tick {@code tick}: its last point, or a tick past it. */
+    S2C.FarFlight drawn(S2C.FarFlight f, long tick) {
+        double[] at = new double[3];
+        float[] angles = new float[3];
+        at(tick, at);
+        angles(last, angles);
+        return f.at(new Vec3(at[0], at[1], at[2]), velocity(last), angles[0], angles[1], angles[2], phase(last), (int) phaseAge(last), false);
     }
 
     /**
@@ -274,17 +231,16 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * Sound at time t still has data to drive it: data arrived at most {@link #slack} ticks earlier; ended
+     * Sound at time t still has data to drive it: data arrived at most {@link #SLACK} ticks earlier; ended
      * flight up to its end ({@link #impact}).
      */
     public boolean covers(double t) {
-        return t <= (isDead() ? Math.min(death, last + MAX_GAP) : last + slack);
+        return t <= (isDead() ? Math.min(death, last + MAX_GAP) : last + SLACK);
     }
 
     /**
-     * Projectile exploded: blast packet arrived at {@code tick}, flight ended then too. Distant projectile
-     * packets arrive every 2–4 ticks, unevenly, so last sample can precede explosion by several ticks: until
-     * explosion, extrapolate path from it ({@link #at}); engine fades when blast front itself reaches ear,
+     * Projectile exploded: blast packet arrived at {@code tick}, flight ended then too. The last sample
+     * can precede the explosion by several ticks: until explosion, extrapolate path from it ({@link #at}); engine fades when blast front itself reaches ear,
      * not earlier with a silent gap before it.
      */
     public void impact(long tick) {
@@ -294,7 +250,7 @@ public final class FlightTrack implements Acoustics.Path {
     /**
      * {@link #impact(long)} at the blast's point: the path ends there on the impact tick, so the trail and the body (drawn from
      * the path once the entity is gone) reach the block the strike landed on. The client may show its entity some ticks behind the server ({@code ArrivalQueue}: none left
-     * at the end of a dive of a few seconds, two in other flight; packets come every 2–4 ticks) and the server sends no position for the tick it detonated: the
+     * at the end of a dive of a few seconds, two in other flight) and the server sends no position for the tick it detonated: the
      * path's last point lies up to 2–3 ticks of flight short (20–30 blocks for a missile at 10 blocks/tick). A point the
      * flight does not explain (farther than the fastest speed seen covers in those ticks and the lag) is not joined.
      */
@@ -323,7 +279,7 @@ public final class FlightTrack implements Acoustics.Path {
 
     /**
      * Ticks of flight the path's last point may lie behind the blast ({@link #impact(long, Vec3)}): the playout lag, the tick the
-     * server sends no position for, and a packet period; and blocks besides (the fuze's stand-off, a craft's step).
+     * server sends no position for, and what the line is uneven by; and blocks besides (the fuze's stand-off, a craft's step).
      */
     static final int REACH_TICKS = 6;
     static final double REACH_BLOCKS = 4;
@@ -424,10 +380,10 @@ public final class FlightTrack implements Acoustics.Path {
         return true;
     }
 
-    /** Last sample extrapolated by its velocity and {@link #pace} for dt ticks (at most {@link #MAX_GAP}), never past target. */
+    /** Last sample extrapolated by its velocity for dt ticks (at most {@link #MAX_GAP}), never past target. */
     private void ahead(double dt, double[] out) {
         int i = (int) (last % CAPACITY);
-        double vx = vxs[i], vy = vys[i], vz = vzs[i], ahead = Math.min(dt, MAX_GAP) * pace;
+        double vx = vxs[i], vy = vys[i], vz = vzs[i], ahead = Math.min(dt, MAX_GAP);
         double v2 = vx * vx + vy * vy + vz * vz;
         if (v2 > 1e-9) {
             // closest target approach on this line occurs after dot(aim − p, v)/|v|² ticks: do not extrapolate farther
@@ -474,8 +430,7 @@ public final class FlightTrack implements Acoustics.Path {
     }
 
     /**
-     * Yaw, pitch and roll at t (degrees, into out): shortest turn between ticks, last values beyond last sample; the roll goes on to what the last
-     * packet told ({@link #bank}).
+     * Yaw, pitch and roll at t (degrees, into out): shortest turn between ticks, last values beyond last sample.
      */
     public void angles(double t, float[] out) {
         double s = Math.max(start(), Math.min(last, t));
@@ -485,16 +440,7 @@ public final class FlightTrack implements Acoustics.Path {
         int ia = (int) (a % CAPACITY), ib = (int) (b % CAPACITY);
         out[0] = Mth.rotLerp(f, yaws[ia], yaws[ib]);
         out[1] = Mth.lerp(f, pitches[ia], pitches[ib]);
-        out[2] = t > last ? bank(t) : Mth.rotLerp(f, rolls[ia], rolls[ib]);
-    }
-
-    /**
-     * Bank drawn at t past the last sample: from where it was drawn as that packet came to the packet's own, over the time to the next one. A
-     * packet comes every 2–4 ticks: held at its value till then, the wings of a large aircraft near the camera went over in jerks of several degrees.
-     */
-    private float bank(double t) {
-        float held = rolls[(int) (last % CAPACITY)];
-        return fromEntity ? held : Mth.rotLerp((float) Math.clamp((t - last) / bankOver, 0, 1), held, bankTo);
+        out[2] = Mth.rotLerp(f, rolls[ia], rolls[ib]);
     }
 
     /** Emission time and value of the last lagged engine RPM ({@code EngineSound.spooled}): every layer reads it once a tick. */

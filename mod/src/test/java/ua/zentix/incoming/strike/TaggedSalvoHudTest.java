@@ -1,17 +1,15 @@
 package ua.zentix.incoming.strike;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.client.hud.Alerts;
 import ua.zentix.incoming.entity.StrikeProjectile;
 import ua.zentix.incoming.net.ClientHooks;
@@ -20,7 +18,6 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.target.Target;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,9 +31,7 @@ class TaggedSalvoHudTest {
     @Tag("manual")
     @Test
     void clearingTheDisplayedTaggedSalvoEndsItsProgress() throws Exception {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
         var constructor = Class.forName("ua.zentix.incoming.client.IncomingClient$Hooks").getDeclaredConstructor();
         constructor.setAccessible(true);
         ClientHooks hooks = (ClientHooks) constructor.newInstance();
@@ -55,7 +50,6 @@ class TaggedSalvoHudTest {
         when(server.getAllLevels()).thenReturn(List.of(level));
         when(server.overworld()).thenReturn(level);
         when(level.getServer()).thenReturn(server);
-        when(level.getAllEntities()).thenReturn(List.of());
 
         SalvoData salvos = new SalvoData();
         Vec3 point = new Vec3(0, 64, 0);
@@ -86,7 +80,7 @@ class TaggedSalvoHudTest {
             });
             hooks.salvoStatus(new S2C.SalvoStatus(WeaponType.DRONE.id(), 1, 4));
             assertEquals(400, countdown.getInt(null), "the one displayed salvo is at 1/4");
-            assertEquals(4, ServerActions.clearTag(server, tag, "review"), "all four rounds were recalled");
+            assertEquals(4, StandDown.clearTag(server, tag, "review"), "all four rounds were recalled");
             assertEquals(0, salvos.remaining(owner));
             assertEquals(0, countdown.getInt(null), "the cancelled salvo should be off the HUD");
         } finally {

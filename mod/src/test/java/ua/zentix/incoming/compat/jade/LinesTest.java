@@ -14,6 +14,7 @@ import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.WailaPlugin;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.defense.SamBlock;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -45,12 +46,7 @@ class LinesTest {
 
     @BeforeAll
     static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        // as PackDocsTest: NeoForge's feature flags read the mod list while blocks initialize
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @Test

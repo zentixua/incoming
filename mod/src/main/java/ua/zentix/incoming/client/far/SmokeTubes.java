@@ -81,8 +81,9 @@ public final class SmokeTubes {
     static final double FULL = 16, MOST = 24;
     /** From this share of {@link #FINE} on the clumps go, so none leaves at once. */
     private static final double FADE = .8;
-    /** Each piece's screens and visible cover. */
-    private static float[] fills = new float[256], shown = new float[256];
+    /** Each piece's screens and depth. */
+    private static float[] fills = new float[256];
+    private static double[] depths = new double[256];
     private static long[] order = new long[256];
 
     static void begin() {
@@ -93,7 +94,7 @@ public final class SmokeTubes {
     /** After the frame's last piece: which are drawn plain ({@link #FINE}), and which not at all ({@link #MOST}). */
     static void finish(Out out) {
         if (fill <= FADE * FINE) return;
-        for (int k = 0; k < pieces; k++) order[k] = (long) Float.floatToIntBits(2 - shown[k]) << 32 | k;
+        for (int k = 0; k < pieces; k++) order[k] = (long) Float.floatToIntBits(2 - (float) -Math.expm1(-depths[k])) << 32 | k;
         java.util.Arrays.sort(order, 0, pieces);
         double sum = 0;
         for (int n = 0; n < pieces; n++) {
@@ -219,11 +220,11 @@ public final class SmokeTubes {
         if (!(area > 0)) return;
         if (pieces == fills.length) {
             fills = java.util.Arrays.copyOf(fills, 2 * pieces);
-            shown = java.util.Arrays.copyOf(shown, 2 * pieces);
+            depths = java.util.Arrays.copyOf(depths, 2 * pieces);
             order = new long[2 * pieces];
         }
         fills[pieces] = (float) area;
-        shown[pieces++] = (float) -Math.expm1(-tau);
+        depths[pieces++] = tau;
         fill += area;
         // sorted by its middle, a short one by its far end: a flame at the end of its smoke stands before it
         out.tube((float) (.5 * (la + lb) + Math.min(.5 * Math.abs(la - lb), 2 * sigma)), seed, a, b, q);
@@ -236,8 +237,8 @@ public final class SmokeTubes {
 
     /** {@link #square}'s corners, x y z from the eye. */
     private static final double[] CORNERS = new double[12];
-    /** A square that reaches past this angle from its middle ray is the whole screen instead: tangent 3. */
-    private static final double WIDEST = Math.atan(3);
+    /** A square that reaches past this tangent from its middle ray is the whole screen instead. */
+    private static final double WIDEST = 3;
 
     /**
      * A flat figure of four corners before the piece that covers it on the screen: the piece's two ends are balls of radii ra and rb, and the figure is
@@ -249,12 +250,14 @@ public final class SmokeTubes {
         if (near > 1.02 * r && da > ra && db > rb) {
             double wx = a.x / da + b.x / db, wy = a.y / da + b.y / db, wz = a.z / da + b.z / db, w = Math.sqrt(wx * wx + wy * wy + wz * wz);
             wx /= w; wy /= w; wz /= w;
-            double ca = (a.x * wx + a.y * wy + a.z * wz) / da, cb = (b.x * wx + b.y * wy + b.z * wz) / db;
-            double ta = Math.acos(Math.clamp(ca, -1, 1)), tb = Math.acos(Math.clamp(cb, -1, 1)), aa = Math.asin(ra / da), ab = Math.asin(rb / db);
-            if (w > .2 && ta + aa < WIDEST && tb + ab < WIDEST) {
+            double ux = b.x / db - a.x / da, uy = b.y / db - a.y / da, uz = b.z / db - a.z / da, u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+            // tangents: of the ends from the middle ray, the same for both, and of the balls' radii from their ends
+            double t = u / w, aa = ra / Math.sqrt(da * da - ra * ra), ab = rb / Math.sqrt(db * db - rb * rb);
+            // of both together, over what they are apart
+            double ta = 1 - t * aa, tb = 1 - t * ab;
+            if (w > .2 && t + aa < WIDEST * ta && t + ab < WIDEST * tb) {
                 // on the plane square to the middle ray, at distance 1: the ends stand on one line through the middle, on either side
-                double pa = -Math.tan(ta), pb = Math.tan(tb), oa = Math.tan(ta + aa) + pa, ob = Math.tan(tb + ab) - pb, l = pb - pa;
-                double ux = b.x / (db * cb) - a.x / (da * ca), uy = b.y / (db * cb) - a.y / (da * ca), uz = b.z / (db * cb) - a.z / (da * ca), u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+                double pa = -t, pb = t, oa = (t + aa) / ta + pa, ob = (t + ab) / tb - pb, l = pb - pa;
                 if (u > 1e-7) {
                     ux /= u; uy /= u; uz /= u;
                 } else {

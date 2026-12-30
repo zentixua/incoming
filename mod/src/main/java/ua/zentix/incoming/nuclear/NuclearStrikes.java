@@ -53,31 +53,15 @@ public final class NuclearStrikes {
     private NuclearStrikes() {}
 
     /**
-     * Launch. With a launching player, the missile is visible: starts 30 blocks behind them; otherwise (console, command
-     * block), launch “from afar” — timer immediately.
-     */
-    public static boolean launch(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner) {
-        return launch(level, target, false, yieldKt, airBurst, owner);
-    }
-
-    /** @param surface target is a ground position (from the map): surface detonation, {@code target} height is only an estimate */
-    public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner) {
-        return launch(level, target, surface, yieldKt, airBurst, owner, IncomingConfig.SERVER.nukeFlightTime.get());
-    }
-
-    /**
+     * Launch. With a launching player the missile is visible: it starts 30 blocks behind them; without (console, command block) it comes
+     * “from afar”, the timer alone.
+     *
+     * @param surface     target is a ground position (from the map): surface detonation, {@code target} height is only an estimate
+     * @param ownerId     whose strike it is when {@code owner} is not in this dimension to launch it from beside them
      * @param flightTicks flight from launch to detonation: world setting; a non-operator strike gives at least 90 s warning
      *                    ({@code strike.NuclearKeys})
-     */
-    public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
-                                 int flightTicks) {
-        return launch(level, target, surface, yieldKt, airBurst, owner, null, flightTicks, 0, null);
-    }
-
-    /**
-     * Same as order round {@code round}: the scheduled strike carries it ({@link #schedule}); lift-off after
-     * {@code prepTicks} of preparation ({@code strike.LaunchPreparation}). {@code ownerId}: whose strike it is when
-     * {@code owner} is not in this dimension to launch it from beside them.
+     * @param prepTicks   preparation before lift-off ({@code strike.LaunchPreparation})
+     * @param round       the order round the scheduled strike carries ({@link #schedule})
      */
     public static boolean launch(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable ServerPlayer owner,
                                  @Nullable UUID ownerId, int flightTicks, int prepTicks, @Nullable RoundRef round) {
@@ -89,13 +73,8 @@ public final class NuclearStrikes {
      * @param launcher launching player's position (missile starts 30 blocks behind them along {@code yaw}),
      *                 null — launch “from afar”, timer immediately
      */
-    public static boolean launchFrom(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable Vec3 launcher, float yaw,
-                                     @Nullable UUID owner) {
-        return launchFrom(level, target, false, yieldKt, airBurst, launcher, yaw, owner, IncomingConfig.SERVER.nukeFlightTime.get(), 0, null);
-    }
-
-    private static boolean launchFrom(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable Vec3 launcher,
-                                      float yaw, @Nullable UUID owner, int flightTicks, int prepTicks, @Nullable RoundRef round) {
+    public static boolean launchFrom(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst, @Nullable Vec3 launcher,
+                                     float yaw, @Nullable UUID owner, int flightTicks, int prepTicks, @Nullable RoundRef round) {
         if (!IncomingConfig.SERVER.nukeEnabled.get()) return false;
         yieldKt = Math.min(yieldKt, IncomingConfig.SERVER.nukeMaxYield.get());
         if (launcher == null) {
@@ -117,13 +96,7 @@ public final class NuclearStrikes {
         return true;
     }
 
-    /** Ordered ground pad: the order has already waited for LaunchPlaces, with the usual virtual timeout fallback. */
-    public static boolean launchAt(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst,
-                                   ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks) {
-        return launchAt(level, target, surface, yieldKt, airBurst, from, owner, flightTicks, 0, null);
-    }
-
-    /** Same as order round {@code round}, after {@code prepTicks} of preparation. */
+    /** The same from an ordered ground pad: the order has already waited for LaunchPlaces, with the usual virtual timeout fallback. */
     public static boolean launchAt(ServerLevel level, Vec3 target, boolean surface, double yieldKt, boolean airBurst,
                                    ua.zentix.incoming.strike.LaunchOrigin from, @Nullable UUID owner, int flightTicks, int prepTicks,
                                    @Nullable RoundRef round) {
@@ -345,16 +318,8 @@ public final class NuclearStrikes {
 
     /**
      * Detonation without flight (“nuke now” command). If the position is unloaded, schedule it for now and detonate as soon
-     * as the chunk finishes loading (no server stall for generation), returning null in that case.
-     */
-    @Nullable
-    public static Detonation detonateNow(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner) {
-        return detonateNow(level, target, yieldKt, airBurst, owner, null);
-    }
-
-    /**
-     * Same as order round {@code round}: released now at the burst point; it ends at the burst, now or when the chunk is
-     * ready.
+     * as the chunk finishes loading (no server stall for generation), returning null in that case. Order round {@code round} is released now at the
+     * burst point; it ends at the burst.
      */
     @Nullable
     public static Detonation detonateNow(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner,
@@ -640,19 +605,13 @@ public final class NuclearStrikes {
     /** Login and dimension change: this dimension's active detonations and missiles in flight. */
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
+            enter(p);
             ua.zentix.incoming.nuclear.radiation.Ears.sync(p);
         }
     }
 
     public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
-        }
+        if (e.getEntity() instanceof ServerPlayer p) enter(p);
     }
 
     /**
@@ -661,11 +620,14 @@ public final class NuclearStrikes {
      * detonations and ICBMs in flight too.
      */
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) {
-            sync(p);
-            RadiationTicker.sync(p);
-            FlashEyes.sync(p);
-        }
+        if (e.getEntity() instanceof ServerPlayer p) enter(p);
+    }
+
+    /** A player comes into a dimension: its detonations and missiles, and the state of their own body. */
+    private static void enter(ServerPlayer p) {
+        sync(p);
+        RadiationTicker.sync(p);
+        FlashEyes.sync(p);
     }
 
     private static void sync(ServerPlayer p) {
@@ -708,8 +670,6 @@ public final class NuclearStrikes {
     private static void sync(ServerLevel level) {
         for (ServerPlayer p : level.players()) sync(p);
     }
-
-    /** Surface point at the target position, above or below the estimate (map target); chunk not ready — estimate. */
 
     /** Ground point beneath the target (for a player or entity strike — at their position). */
     public static Vec3 ground(ServerLevel level, Vec3 at) {
