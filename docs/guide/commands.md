@@ -39,7 +39,7 @@ another mod's check of an order is carried out on the next tick: it returns 0 an
 | `/incoming nuke [kt [air\|ground]]` | ICBM where you are looking |
 | `/incoming nuke at <x y z> [kt [air\|ground]]` | ICBM at a point |
 | `/incoming nuke [at <x y z>] [kt [air\|ground]] from <x z>` | ICBM from a chosen ground pad (operator only); no waypoints |
-| `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses fall later than the wave passes |
+| `/incoming nuke now [at <x y z>] [kt [air\|ground]]` | detonation at once, without a flight (operators only); the ruins of a city were not prepared during a flight, so houses near the burst can turn into ruins after the wave has passed |
 | `… tag <name>` | at the end of any `nuke` command: name a group of orders |
 | `… prep <seconds>` | after the yield: [preparation](nuke.md#how-to-launch) before the ICBM lifts off, 0–3600 s; without it, by yield |
 

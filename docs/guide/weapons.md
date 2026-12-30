@@ -137,8 +137,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   columns, a floating platform) stands until it is hit and then loses what the blast broke and what
   that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
   What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
-  where they strike. The heap that is left is rubble of the building's own blocks. The blocks that went to bits leave their items in a few piles: a house
-  leaves all of them, a very large collapse ever fewer of each kind past the first 512. What was in chests is all there. The same laws bring down the houses in a nuclear wave.
+  where they strike. The heap that is left is rubble of the building's own blocks. About one in four of the blocks that went to bits leaves its
+  item (ore always does), gathered in a few piles; in a very large collapse the share is smaller. What was in chests is all there. The same laws bring down the houses in a nuclear wave.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as

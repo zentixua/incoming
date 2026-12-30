@@ -24,7 +24,7 @@ English · [Русский](ru/faq.md)
 ## Troubleshooting
 
 **Updating from 3.15.2 to 4.0.0.** The world opens with everything in place. Back it up first all the same: if you go
-back to 3.15.2, it still opens, but loses the scorch marks, the cracks and the fires still burning.
+back to 3.15.2, it still opens, but loses the Shahed-238 and Kh-101 items, the scorch marks, the cracks and the fires still burning.
 
 **A server will not let you in: different mod versions.** Download the same jar the server has from the
 [Releases](https://github.com/zentixua/incoming/releases) list: choose the exact version used by the server.

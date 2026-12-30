@@ -180,7 +180,7 @@ burst shines for many seconds: your eyes adjust to it, so the land and dust it l
 while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange, with the same shadows.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
 With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
-It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.
+It takes some preparation, usually during the missile's flight: after a burst without warning mostly the farther houses break into pieces, and the near ones turn into ruins at once, as all of them do without Sodium.
 Fires and thick dust can make the area hard to see through long after the strike. The air shimmers above the parts of
 the town that burn; over ground that does not burn it stays still. Torches, lanterns and other light
 sources light the dust around them and keep lighting the ground under the dust's shadow; with LambDynamicLights, so does
@@ -220,7 +220,7 @@ over ground the flash has heated, drifts with the wind, spreads, thins and settl
 air and adds up; at most eight waves lift dust at once.
 In moist air the wave leaves thin rings of mist at several heights round the ball and the stem: behind the front the air expands and cools
 below its dew point. They open from the middle, spread and melt within about ten seconds, longer for large yields; how many there are and
-how high they stand differs by place and day. In rain a dome of mist joins them.
+how high they stand differ by place and day. In rain a dome of mist joins them.
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
