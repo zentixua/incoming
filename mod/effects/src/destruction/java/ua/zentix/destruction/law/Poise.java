@@ -1,5 +1,6 @@
 package ua.zentix.destruction.law;
 
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,7 +56,7 @@ final class Poise {
 
     private final Frame f;
     private final int least;
-    private final Part[] of;
+    final Part[] of;
     private final List<List<Part>> due = new ArrayList<>();
     private final int[] root;
 
@@ -181,7 +182,7 @@ final class Poise {
         }
         int[] many = new int[parts];
         int[] number = new int[c];
-        it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap known = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+        Int2IntOpenHashMap known = new Int2IntOpenHashMap();
         known.defaultReturnValue(-1);
         for (int k = 0; k < c; k++) {
             int g = find(p.nodes[k]), n = known.get(g);

@@ -161,10 +161,10 @@ public final class Frame {
 
     /** What {@link #balance} and {@link #sag} know, null: to be begun anew; and the blocks that lost a bond or strength since either was asked. */
     private @Nullable Poise poise;
-    private @Nullable Reach ways, glassy;
-    private final IntArrayList moved = new IntArrayList(), frayed = new IntArrayList();
+    @Nullable Reach ways, glassy;
+    final IntArrayList moved = new IntArrayList(), frayed = new IntArrayList();
     /** Which part of its reach a step over each block takes. */
-    private double[] share;
+    double[] share;
     private final Coarse coarse;
     /** For {@link #coarse}: bonds as they are now, and the hold of the ground. */
     private final double[] tight, ground;
@@ -1576,14 +1576,18 @@ public final class Frame {
         return i;
     }
 
+    void shares() {
+        share = new double[n];
+        for (int i = 0; i < n; ) i = share(i, null);
+    }
+
     /**
      * How far every block is from what holds it, in {@link #WAY}s: over what bears, or over glass where that is all there is. {@link #glassy}: with glass as a hold for all.
      * Were glass one hold among others, a wide floor would count as held by its windows and fall with a few of them.
      */
-    private void ways() {
+    void ways() {
         if (ways == null || glassy == null) {
-            share = new double[n];
-            for (int i = 0; i < n; ) i = share(i, null);
+            shares();
             ways = new Reach(this, false, share);
             glassy = new Reach(this, true, share);
             ways.all();

@@ -25,6 +25,8 @@ final class Reach {
     // blocks in buckets by the length of the way: steps are whole numbers and none is longer than STEP
     private final int[] bucket = new int[2 * STEP], next, prev;
     private int waiting;
+    /** Blocks whose way was looked for by the last call, and those it was looked for from. */
+    int asked;
     private final boolean[] lost, seen;
 
     Reach(Frame f, boolean glass, double[] share) {
@@ -50,6 +52,7 @@ final class Reach {
             way[i] = 0;
             put(i, 0);
         }
+        asked = f.n;
         go(0, new long[0]);
     }
 
@@ -105,6 +108,7 @@ final class Reach {
         }
         for (int c = 0; c < out.size(); c++) lost[out.getInt(c)] = false;
         Arrays.sort(start);
+        asked = out.size() + start.length;
         go(start.length == 0 ? 0 : (int) (start[0] >> 32), start);
     }
 
