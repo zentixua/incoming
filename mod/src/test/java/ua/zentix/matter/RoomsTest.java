@@ -115,6 +115,21 @@ class RoomsTest {
         }
     }
 
+    /** In a burning town every room is asked in its turn, the far ones too, and once the burst is over all walls count again. */
+    @Test
+    void everyRoomHasItsTurn() {
+        MatterBlocks town = blocks(0, (x, y, z) -> y < 0 || house(0, 1, false).full(Math.floorMod(x, 20), y, z)); Rooms rooms = new Rooms(); for (int i = 0; i < Rooms.KNOWN; i++) rooms.add(town, 20 * i + 3.5, .5, 3.5, 0, false);
+        java.util.Set<Rooms.Room> asked = new java.util.HashSet<>(); for (int k = 1; k <= 8; k++) rooms.now(town, r -> true, (r, born) -> { asked.add(r); return 0; }, .1 * k, 0, 0, 0, 1024);
+        assertEquals(Rooms.KNOWN, asked.size()); assertEquals(0, rooms.now(town, r -> true, (r, born) -> 0, .9, 0, 0, 0, 1024).size()); assertEquals(Rooms.MOST, rooms.now(town, r -> true, null, 1, 0, 0, 0, 1024).size());
+    }
+
+    /** The rock round a cave is no air: smoke in it counts against the dust its own air would hold. */
+    @Test
+    void aBrickKnowsItsAir() {
+        Brick b = new Brick(0, 3, 0, 0, 0, 0); ByteBuffer of = ByteBuffer.allocate(18 * 18 * 18 * 4); for (int x = 1; x <= 2; x++) of.put(4 * (x + 18 * (1 + 18)) + 3, (byte) 255);
+        b.air(of); assertEquals(2 * 64, b.airy(), 1e-3); b.child[0] = b; assertEquals(0, b.airy(), 1e-3);
+    }
+
     /** In clean air a wall counts whatever stands behind it, thick or thin; in dust only for smoke over that, seen through what lies before it. */
     @Test
     void onlyDustOutsideMakesAWallNothing() {

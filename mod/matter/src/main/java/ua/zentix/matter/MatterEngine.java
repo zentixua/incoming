@@ -669,8 +669,8 @@ public final class MatterEngine {
      * How plainly an eye tells what a room's walls hold back from a great burst's dust outside, 0 to 1 ({@link #told}). Without such dust every wall counts. {@code born}: smoke and dust given in it of late, m²; what its own cells hold over the air outside counts where that is more.
      */
     double shows(Rooms.Room r, double born) {
-        if (!vast) return 1; double out = outside(r), held = 0, waits = 0;
-        for (Brick b : grid.at) if (b != null && !b.empty && own(b, r)) { double s = MatterGrid.ACROSS[b.level] * 16.; held += Math.max(b.soot + b.dust - out * s * s * MatterGrid.UP[b.level] * 16 * Math.max(8 - b.kids, 1) / 8, 0); }
+        double out = outside(r), held = 0, waits = 0;
+        for (Brick b : grid.at) if (b != null && !b.empty && own(b, r)) held += Math.max(b.soot + b.dust - out * b.airy(), 0);        // the rock round a cave holds no dust: its smoke is thinned by the brick's air alone
         for (Release w : shut) if (!Double.isNaN(within(r, w))) waits += w.amounts().soot() + w.amounts().fine();        // what waits for its cells is in no brick
         double before = before(eyeX, eyeY, eyeZ, r); for (float[] o : others) before = Math.min(before, before(o[0], o[1], o[2], r));
         return told(Math.max(born - out * r.many(), held) + waits, out * r.many(), before);
@@ -1454,7 +1454,7 @@ public final class MatterEngine {
     void open(Brick b) {
         boolean first = !b.opened; b.opened = true;
         open.clear(); boolean known = blocks.fill(b.level, b.x, b.y, b.z, open); open.clear(); MatterCalls.mark(known ? "known" : "estimate");
-        boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); open.clear(); MatterCalls.mark("scan");
+        boolean walls = walls(open), under = under(open); MatterGrid.read(b, known, open); b.clear = clear(b, open); if (b.level < MatterGrid.SHALLOW / 2) b.air(open); open.clear(); MatterCalls.mark("scan");       // no room has wider cells
         if (first && shown[b.slot]) { ByteBuffer c = spares.poll(); if (c == null) c = BufferUtils.createByteBuffer(open.capacity()); b.cells = c.put(0, open, 0, open.capacity()); }
         else cells(b, open);
         bodies.opened(b); if (walls == b.walls && under == b.under) return;

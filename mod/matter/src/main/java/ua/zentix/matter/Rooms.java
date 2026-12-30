@@ -86,10 +86,14 @@ final class Rooms {
         for (Known k : all) { k.born *= Math.exp(-dt / KEPT); for (Release r : now) if (MatterEngine.bornIn(k.room, r)) k.born += r.amounts().soot() + r.amounts().fine() + r.amounts().coarse() + r.amounts().mist(); }
     }
 
-    /** Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
-    List<Room> now(MatterBlocks blocks, Predicate<Room> holds, java.util.function.ToDoubleBiFunction<Room, Double> shows, double now, double eyeX, double eyeY, double eyeZ, int slots) {
+    /** {@code shows}: how plainly an eye tells a room's smoke from a great burst's dust, by the room and what was born in it; null: there is none, and every wall counts.
+     * Lets go of those without matter ({@code holds} answers) and looks at the walls of one more. The nearest that have their share of the {@code slots}, for {@link MatterEngine#rooms}. */
+    List<Room> now(MatterBlocks blocks, Predicate<Room> holds, java.util.function.@Nullable ToDoubleBiFunction<Room, Double> shows, double now, double eyeX, double eyeY, double eyeZ, int slots) {
         if (all.isEmpty()) { beyond = List.of(); return List.of(); }
-        int asks = 0; for (Known k : all) { if (holds.test(k.room)) k.held = now; if (now - k.asked < AGAIN || asks++ >= ASKS) continue; k.asked = now; double c = shows.applyAsDouble(k.room, k.born); if (c < UNSEEN) k.shows = false; else if (c > SEEN) k.shows = true; }
+        for (Known k : all) if (holds.test(k.room)) k.held = now;
+        if (shows == null) for (Known k : all) { k.shows = true; k.asked = -1e9; }
+        // who waited longest first: by the distance the far ones of a burning town never had their turn
+        else all.stream().filter(k -> now - k.asked >= AGAIN).sorted(java.util.Comparator.comparingDouble(k -> k.asked)).limit(ASKS).forEach(k -> { k.asked = now; double c = shows.applyAsDouble(k.room, k.born); if (c < UNSEEN) k.shows = false; else if (c > SEEN) k.shows = true; });
         all.removeIf(k -> now - k.held > KEPT || now - k.fed > LONG && k.off(eyeX, eyeY, eyeZ) > OFF);
         Known old = null; for (Known k : all) if (now - k.looked > ANEW && (old == null || k.looked < old.looked)) old = k;
         if (old != null && !again(old, blocks, now)) all.remove(old);

@@ -821,7 +821,7 @@ public final class Matter {
             double age = s.age(t, now); if (Double.isNaN(s.given) || age > s.source.end() || s.roomed > (s.sudden && age >= 1 ? 1 : 0)) continue;
             if (!EXACT && !past && System.nanoTime() - began > SLICE / 2) break; room(s, age, t);
         }
-        rooms.given(in, dt); engine.rooms = rooms.now(blocks, r -> engine.holds(r) || engine.waits(r), engine::shows, t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); engine.beyond = rooms.beyond; MatterCalls.mark("rooms");
+        rooms.given(in, dt); engine.rooms = rooms.now(blocks, r -> engine.holds(r) || engine.waits(r), engine.vast ? engine::shows : null, t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); engine.beyond = rooms.beyond; MatterCalls.mark("rooms");
     }
 
     /** It stands in a building. */
