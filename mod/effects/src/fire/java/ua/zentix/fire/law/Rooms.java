@@ -64,6 +64,24 @@ final class Rooms {
         }
     }
 
+    /** The rooms with smoke as one search left them; never changed, nor are the places of an air once it is read. */
+    private record Smoke(Air[] airs, Room[] rooms) {
+        static final Smoke NONE = new Smoke(new Air[0], new Room[0]);
+
+        static Smoke of(List<Air> smoky) {
+            return smoky.isEmpty() ? NONE : new Smoke(smoky.toArray(Air[]::new), smoky.stream().map(a -> a.room).toArray(Room[]::new));
+        }
+
+        double at(int x, int y, int z, double height) {
+            for (int i = 0; i < airs.length; i++) {
+                Air a = airs[i];
+                if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1 || y < a.y0 || y > a.y1 || height < rooms[i].from || !a.places.contains(Place.key(x, y, z))) continue;
+                return rooms[i].heat;
+            }
+            return 0;
+        }
+    }
+
     /** Places of air looked at for one room: a hall beyond it counts as open, its smoke never comes down to a head. */
     private static final int MOST = 6000;
     /** A place with nothing over it for this many blocks is under the sky. */
@@ -83,6 +101,8 @@ final class Rooms {
     private final List<Air> kept = new ArrayList<>();
     /** Those with smoke in them. */
     private List<Air> smoky = List.of();
+    /** What {@link #at} answers by, made anew with each search: whoever asks may be on another thread than the law. */
+    private volatile Smoke smoke = Smoke.NONE;
     /** The number of the search under way or last done, and of the last one done. */
     private long search, done;
 
@@ -104,10 +124,9 @@ final class Rooms {
         this.pools = pools;
     }
 
-    /** Heat of the smoke at a point: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
+    /** Heat of the smoke at a point, on any thread: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
     double at(double x, double y, double z) {
-        Room r = gas(Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
-        return r == null || y < r.from ? 0 : r.heat;
+        return smoke.at((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), y);
     }
 
     /** The room whose gas is in a place; null: none is. */
@@ -135,6 +154,7 @@ final class Rooms {
         airs.clear();
         kept.clear();
         smoky = List.of();
+        smoke = Smoke.NONE;
     }
 
     static boolean covered(Place place, int x, int y, int z) {
@@ -228,6 +248,7 @@ final class Rooms {
     void end() {
         done = search;
         smoky = now;
+        smoke = Smoke.of(now);
         under = new Long2LongOpenHashMap();
         bare = new LongOpenHashSet();
         int[] left = {LEAVE};

@@ -319,6 +319,35 @@ public final class FireGameTests {
         t.succeed();
     }
 
+    /** On a thread of the laws, where it works, or in the tick, where no thread is free. */
+    @GameTest(template = "pad", batch = "fires_hurried")
+    public static void aHouseBurnsTheSameBesideTheTickAndInIt(GameTestHelper t) {
+        ServerLevel level = t.getLevel();
+        BlockPos o = t.absolutePos(new BlockPos(0, 1, 0));
+        List<List<String>> ways = new ArrayList<>();
+        for (boolean aside : new boolean[]{false, true}) {
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) {
+                boolean wall = p.getX() == o.getX() || p.getZ() == o.getZ() || p.getX() == o.getX() + 4 || p.getZ() == o.getZ() + 4 || p.getY() == o.getY() + 4;
+                level.setBlockAndUpdate(p, (p.getY() == o.getY() + 5 || !wall ? Blocks.AIR : p.getY() == o.getY() + 2 ? Blocks.GLASS : Blocks.OAK_PLANKS).defaultBlockState());
+            }
+            Fires.light(level, o.offset(0, 1, 2), cause(true));
+            List<String> seen = new ArrayList<>();
+            // looks at rooms and glow come every sixth step: both begin at the same one
+            for (int i = 0; i < 50; i++) {
+                Field.of(level).hurry(6, aside);
+                StringBuilder all = new StringBuilder();
+                for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) all.append(level.getBlockState(p).isAir() ? ' ' : Fires.burns(level, p) ? '*' : '#');
+                seen.add(all.toString());
+            }
+            ways.add(seen);
+            for (BlockPos p : BlockPos.betweenClosed(o, o.offset(4, 5, 4))) level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            Field.of(level).hurry(6, aside);
+        }
+        t.assertTrue(ways.get(0).stream().distinct().count() > 10, "it burns");
+        for (int i = 0; i < ways.get(0).size(); i++) t.assertTrue(ways.get(0).get(i).equals(ways.get(1).get(i)), "after " + 6 * (i + 1) + " s it is another beside the tick");
+        t.succeed();
+    }
+
     @GameTest(template = "pad", batch = "fires_hurried")
     public static void aNewBlockInABurntPlaceIsNew(GameTestHelper t) {
         ServerLevel level = t.getLevel();

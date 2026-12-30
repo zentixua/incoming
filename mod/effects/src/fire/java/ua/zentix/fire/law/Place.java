@@ -23,6 +23,9 @@ public interface Place {
         return common;
     }
 
+    /** What was read of the cube of 16 round a place is let go of for its age: from now on the world is asked again. */
+    default void anew(int x, int y, int z) {}
+
     /** One number for a place, as {@code BlockPos.asLong}. */
     static long key(int x, int y, int z) {
         return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL;

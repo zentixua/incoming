@@ -172,6 +172,11 @@ public final class Fire {
         return all;
     }
 
+    /** Those a step looks at, in no step or as one begins; some may be gone. */
+    public List<Cell> active() {
+        return Collections.unmodifiableList(active);
+    }
+
     /** The numbers something is still going on by, between two steps: whatever can light or burn through next. */
     public void acting(IntConsumer by) {
         for (Cell c : active) if (!c.dead) by.accept(c.by);
@@ -191,7 +196,7 @@ public final class Fire {
         return false;
     }
 
-    /** Heat of the smoke a head at this point is in; 0: the air is good. */
+    /** Heat of the smoke a head at this point is in; 0: the air is good. Any thread, a step under way or not. */
     public double smoke(double x, double y, double z) {
         return rooms.at(x, y, z);
     }

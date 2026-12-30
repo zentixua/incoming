@@ -34,6 +34,8 @@ public final class Burnt {
     final Long2ObjectLinkedOpenHashMap<Cell> cells = new Long2ObjectLinkedOpenHashMap<>();
     /** Who is behind them: the numbers of the field. */
     List<Cause> causes = List.of();
+    /** Whose cells they are: a save must not read them while the law is at work on them. */
+    @Nullable Field field;
     /** Read from the save and not yet given to the law. */
     @Nullable Read read;
 
@@ -65,6 +67,7 @@ public final class Burnt {
 
         @Override
         public @Nullable CompoundTag write(Burnt b, HolderLookup.Provider provider) {
+            if (b.field != null) b.field.mine();
             DynamicOps<Tag> ops = provider.createSerializationContext(NbtOps.INSTANCE);
             List<Cell.Saved> cells = b.read != null ? b.read.cells : b.cells.values().stream()
                     // fuel put out where the chunk could not be changed just then
