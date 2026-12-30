@@ -284,6 +284,19 @@ class BurntChunkTest {
         assertSame(later, BurntAhead.first(later, true, first, next), "a burst keeps its land till it is over");
     }
 
+    /** Two bursts of one tick are over in one frame: the word of the second, let go by the first, came back as land that never burns and kept every later missile's out. */
+    @Test
+    void aWordOfABurstLongOverIsNotTaken() {
+        BurntAhead.PAST.add(3);
+        try {
+            // it does not get so far as to ask the world for the chunk
+            assertEquals(true, BurntAhead.put(null, new S2C.BurnAhead(3, net.minecraft.resources.ResourceLocation.withDefaultNamespace("overworld"), packet())));
+            assertEquals(false, BurntAhead.any());
+        } finally {
+            BurntAhead.PAST.clear();
+        }
+    }
+
     /** What an earlier flash has shown is no picture of a later one over the same land, and one with land of its own still to burn waits for it. */
     @Tag("regression")
     @Test

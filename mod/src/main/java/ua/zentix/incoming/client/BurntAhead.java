@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client;
 
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -109,6 +110,8 @@ public final class BurntAhead {
     private static final Long2IntOpenHashMap SHOWN = new Long2IntOpenHashMap(), BUILT = new Long2IntOpenHashMap(), WAITS = new Long2IntOpenHashMap();
     /** By strike when it burst, ns; its land is kept so long as {@link #OVER}. */
     private static final Int2LongOpenHashMap BURSTS = new Int2LongOpenHashMap();
+    /** Strikes that are over: a word of theirs that waited, or came late over a slow line, would lie here for good and keep the next missile's out. */
+    static final IntOpenHashSet PAST = new IntOpenHashSet();
     /** Chunks still to be looked through for sections to build, the nearest at the end. */
     private static final LongArrayList ROUND = new LongArrayList();
     private static int making;
@@ -164,6 +167,7 @@ public final class BurntAhead {
         BUILT.clear();
         WAITS.clear();
         BURSTS.clear();
+        PAST.clear();
         ROUND.clear();
         making = 0;
         looked = 0;
@@ -289,7 +293,7 @@ public final class BurntAhead {
             if (now - e.getLongValue() <= OVER) continue;
             Incoming.LOG.info("Burnt land built ahead of the flash: {}", describe());
             it.remove();
-            NEXT.values().removeIf(p -> p.strike() == strike);
+            PAST.add(strike);
             letGo(l -> l.strike == strike);
         }
         if (ROUND.isEmpty() && now - looked > LOOK) {
@@ -367,12 +371,13 @@ public final class BurntAhead {
     }
 
     /** False: its chunk is not here. */
-    private static boolean put(ClientLevel level, S2C.BurnAhead p) {
+    static boolean put(ClientLevel level, S2C.BurnAhead p) {
+        if (PAST.contains(p.strike())) return true;
         long key = p.land().chunk();
         LevelChunk live = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
         Land has = LAND.get(key);
         if (live != null && has != null && has.live == live && first(new S2C.BurnAhead(has.strike, p.dimension(), has.told), over(has), p, NEXT) != p) return true;
-        drop(l -> l == has);
+        if (has != null) drop(l -> l == has);
         if (live == null) return false;
         LAND.put(key, new Land(p.land(), p.strike(), live));
         return true;
