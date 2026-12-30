@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -751,13 +752,20 @@ public final class Frame {
      * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each.
      */
     public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, int[] more, @Nullable Consumer<String> tells) {
-        IntArrayList at = new IntArrayList(more);
-        gone(at);
-        return beside(now, was, kept, rubble, at.toIntArray(), tells);
+        int[] at = Arrays.copyOf(more, more.length + 3 * emptied());
+        gone(IntArrayList.wrap(at, more.length));
+        return beside(now, was, kept, rubble, at, tells);
+    }
+
+    private int emptied() {
+        int many = 0;
+        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) many++;
+        return many;
     }
 
     /** Adds the places this look has emptied, x, y, z of each. Leaves held nothing: what stands beside those that went has lost no hold. */
     public void gone(IntArrayList to) {
+        to.ensureCapacity(to.size() + 3 * emptied());
         for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
             to.add(x[i]);
             to.add(y[i]);
@@ -928,10 +936,16 @@ public final class Frame {
         }
         int[] tree = trees();
         for (int i = 0; i < n; i++) if (tree[i] == OUTSIDE && !fixed[i]) fix(i, ENDS);
-        int[] ta = new int[n * 9], tb = new int[n * 9];
-        byte[] tk = new byte[n * 9];
+        // a wall or a floor has some two bonds a block; the nine there may be would be megabytes for each look
+        int[] ta = new int[2 * n + 64], tb = ta.clone();
+        byte[] tk = new byte[ta.length];
         int c = 0;
         for (int i = 0; i < n; i++) {
+            if (c + 9 > ta.length) {
+                ta = Arrays.copyOf(ta, ta.length + ta.length / 2);
+                tb = Arrays.copyOf(tb, ta.length);
+                tk = Arrays.copyOf(tk, ta.length);
+            }
             for (int k = 0; k < 3; k++) {
                 int j = at(x[i] + SIDE[k][0], y[i] + SIDE[k][1], z[i] + SIDE[k][2]);
                 if (j < 0 || fixed[i] && fixed[j] || k < 2 && torn[i] != torn[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
@@ -1078,20 +1092,20 @@ public final class Frame {
     /** What had no way to the ground before the event: an island is its own ground, all else hangs where it hung ({@link #hold}). */
     private void hang(Cells cells, LongOpenHashSet cut) {
         boolean[] seen = new boolean[n];
-        int[] q = new int[n];
-        int t = 0;
+        IntArrayList q = new IntArrayList(n);
         for (int i = 0; i < n; i++) if (fixed[i]) {
             seen[i] = true;
-            q[t++] = i;
+            q.add(i);
         }
-        flood(q, t, seen);
+        flood(q, seen);
         for (int i = 0; i < n; i++) if (!seen[i]) {
             seen[i] = true;
-            q[0] = i;
-            t = flood(q, 1, seen);
+            q.clear();
+            q.add(i);
+            flood(q, seen);
+            int[] part = q.toIntArray();
             // it hung in the air before, however far that is
-            for (int k = 0; k < t; k++) far[q[k]] = glazed[q[k]] = Float.POSITIVE_INFINITY;
-            int[] part = Arrays.copyOf(q, t);
+            for (int k : part) far[k] = glazed[k] = Float.POSITIVE_INFINITY;
             if (!cut.isEmpty() && cut.contains(Ground.key(x[i], y[i], z[i]))) continue;
             hung.add(part);
             if (island(cells, part)) continue;
@@ -1419,10 +1433,9 @@ public final class Frame {
      */
     public void stood() {
         boolean[] held = fixed.clone(), seen = fixed.clone();
-        int[] q = new int[n];
-        int t = 0;
-        for (int i = 0; i < n; i++) if (fixed[i]) q[t++] = i;
-        flood(q, t, seen);
+        IntArrayList q = new IntArrayList(n);
+        for (int i = 0; i < n; i++) if (fixed[i]) q.add(i);
+        flood(q, seen);
         for (int i = 0; i < n; i++) fixed[i] |= !seen[i];
         stale = true;
         solve(LAST, 1e-7);
@@ -1616,27 +1629,33 @@ public final class Frame {
         return all;
     }
 
-    private int flood(int[] q, int t, boolean[] seen) {
-        for (int k = 0; k < t; k++) for (int c = first[q[k]]; c < first[q[k] + 1]; c++) {
-            int e = bonds[c];
-            if (!on[e]) continue;
-            int j = a[e] == q[k] ? b[e] : a[e];
-            if (!seen[j]) {
-                seen[j] = true;
-                q[t++] = j;
+    /** Adds all that is joined to what is in the list. */
+    private void flood(IntArrayList q, boolean[] seen) {
+        for (int k = 0; k < q.size(); k++) {
+            int i = q.getInt(k);
+            for (int c = first[i]; c < first[i + 1]; c++) {
+                int e = bonds[c];
+                if (!on[e]) continue;
+                int j = a[e] == i ? b[e] : a[e];
+                if (!seen[j]) {
+                    seen[j] = true;
+                    q.add(j);
+                }
             }
         }
-        return t;
     }
 
     private void release(double[] tip) {
         if (!parted) return;
-        int[] none = adrift(), q = none.length == 0 ? none : new int[n];
+        int[] none = adrift();
+        IntArrayList q = new IntArrayList();
         boolean[] seen = none.length == 0 ? null : new boolean[n];
         for (int i : none) if (!seen[i]) {
             seen[i] = true;
-            q[0] = i;
-            int[] part = Arrays.copyOf(q, flood(q, 1, seen));
+            q.clear();
+            q.add(i);
+            flood(q, seen);
+            int[] part = q.toIntArray();
             boolean tips = false;
             String why = why(part);
             for (int v : part) {
@@ -2315,6 +2334,17 @@ public final class Frame {
         return changed = cut = true;
     }
 
+    /** Room for the sums of {@link #breaks}, of each thread its own: a tower that falls asks for megabytes in every step, and such large things make the collector stop the game. It goes when memory is short. */
+    private static final ThreadLocal<SoftReference<double[]>> SUMS = new ThreadLocal<>();
+
+    private static double[] sums(int size) {
+        SoftReference<double[]> last = SUMS.get();
+        double[] room = last == null ? null : last.get();
+        if (room == null || room.length < size) SUMS.set(new SoftReference<>(room = new double[size]));
+        else Arrays.fill(room, 0, size, 0);
+        return room;
+    }
+
     /**
      * Where a span with a part too far out breaks: at the block nearest its hold over which most of what reaches out, by weight times way, has come to be further than it stood.
      * So a floor that lost the wall under its other end breaks where it is held, and whole; a shelf that hung on a window falls alone, the floor it reached over lost nothing.
@@ -2322,30 +2352,31 @@ public final class Frame {
     private void breaks(int[] way, int[] near, boolean @Nullable [] lonely, int[] from, boolean[] lost, boolean[] starts, boolean[] goes) {
         int[] order = inwards(from);
         // weight and weight times way of all that is held over each block, and of what is further than it stood
-        double[] w = new double[n], arm = new double[n], fw = new double[n], farm = new double[n];
+        double[] sum = sums(4 * n);
+        final int w = 0, arm = 1, fw = 2, farm = 3;
         for (int i : order) {
             int p = from[i];
             if (here[i] && way[i] != Integer.MAX_VALUE) {
-                w[i] += weighs[i];
-                arm[i] += weighs[i] * way[i];
+                sum[4 * i + w] += weighs[i];
+                sum[4 * i + arm] += weighs[i] * way[i];
                 if (lost[i] || way[i] > (far[i] + FARTHER / 2) * WAY || bared(i, near, BARED / 2) || overhangs(i, lonely, FARTHER / 2)) {
-                    fw[i] += weighs[i];
-                    farm[i] += weighs[i] * way[i];
+                    sum[4 * i + fw] += weighs[i];
+                    sum[4 * i + farm] += weighs[i] * way[i];
                 }
             }
             if (p < 0) continue;
             // a hold counts what reaches out from it there, not from the wall over it
             if (way[i] > 0) {
-                w[p] += w[i];
-                arm[p] += arm[i];
-                fw[p] += fw[i];
-                farm[p] += farm[i];
+                sum[4 * p + w] += sum[4 * i + w];
+                sum[4 * p + arm] += sum[4 * i + arm];
+                sum[4 * p + fw] += sum[4 * i + fw];
+                sum[4 * p + farm] += sum[4 * i + farm];
             }
         }
         boolean[] cut = new boolean[n];
         for (int i = 0; i < n; i++) if (starts[i]) {
             int at = lost[i] ? i : -1;
-            for (int k = from[i]; k >= 0 && farm[k] - way[k] * fw[k] > (way[k] == 0 ? CLEAR : .5) * (arm[k] - way[k] * w[k]); k = from[k]) {
+            for (int k = from[i]; k >= 0 && sum[4 * k + farm] - way[k] * sum[4 * k + fw] > (way[k] == 0 ? CLEAR : .5) * (sum[4 * k + arm] - way[k] * sum[4 * k + w]); k = from[k]) {
                 at = k;
                 if (way[k] == 0) break;
             }
