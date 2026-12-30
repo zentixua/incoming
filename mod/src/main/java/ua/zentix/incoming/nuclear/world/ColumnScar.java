@@ -81,6 +81,7 @@ public final class ColumnScar {
         }
         if (!old.is(with.getBlock())) PoiRecords.recordIfMissing(level, pos, old);
         ua.zentix.incoming.work.BlockLighting.changed(level, pos);
+        ua.zentix.base.api.Hung.changed(level, pos);
         level.setBlock(pos, with, flags);
     }
 
@@ -97,6 +98,7 @@ public final class ColumnScar {
         }
         if (!old.is(with.getBlock())) PoiRecords.recordIfMissing(level, pos, old);
         ua.zentix.incoming.work.BlockLighting.changed(level, pos);
+        ua.zentix.base.api.Hung.changed(level, pos);
         level.setBlock(pos, with, FLAGS);
     }
 

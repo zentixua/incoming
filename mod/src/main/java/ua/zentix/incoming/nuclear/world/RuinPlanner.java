@@ -90,7 +90,6 @@ public final class RuinPlanner {
     /** Ground marked “snowy” beneath snow ({@code snowy}): no snow above means no snow appearance. */
     private static final BlockState[] SNOWY_GROUND = {Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.PODZOL.defaultBlockState(),
             Blocks.MYCELIUM.defaultBlockState()};
-    private static final Direction[] DIRECTIONS = Direction.values();
     /** Property-table reset after which own states already present (server thread). */
     private static int ownStates = -1;
 
@@ -926,8 +925,7 @@ public final class RuinPlanner {
                 while (y >= minY && get(lx, y, lz).isAir()) y--;
                 newTop[column] = y;
             }
-            int[] heights = heights(topChanged);
-            LongArrayList lightAt = new LongArrayList();
+            short[] heights = heights(topChanged);
             Object2IntOpenHashMap<BlockState> palette = new Object2IntOpenHashMap<>();
             List<BlockState> states = new ArrayList<>();
             BlockState[] olds = new BlockState[n];
@@ -950,7 +948,6 @@ public final class RuinPlanner {
                         || covered && relights(pw, pn);
                 // a landed container gets its block entity through the world too
                 boolean slow = pw.is(Blast.Props.SLOW) || pn.is(Blast.Props.SLOW);
-                if (light && !slow) lightAt.add(BlockPos.asLong((chunkX << 4) + lx, y, (chunkZ << 4) + lz));
                 olds[kept] = was;
                 cells[kept++] = c | idx << RuinPlan.STATE_SHIFT | (light ? RuinPlan.LIGHT : 0) | (slow ? RuinPlan.SLOW : 0);
             }
@@ -958,8 +955,8 @@ public final class RuinPlanner {
             int at = 0;
             for (var e : burning.int2IntEntrySet()) fireOut[at++] = e.getIntKey() | e.getIntValue();
             if (kept == 0 && fireOut.length == 0 && outside.isEmpty() && fluidTicks.length == 0) return RuinPlan.nothing(ctx, biomes);
-            RuinPlan plan = new RuinPlan(java.util.Arrays.copyOf(cells, kept), hashes, states.toArray(new BlockState[0]), java.util.Arrays.copyOf(olds, kept), fireOut,
-                    heights, lightAt.toLongArray(), shot.prints.clone(), shot.normalPrints(view),
+            RuinPlan plan = new RuinPlan(java.util.Arrays.copyOf(cells, kept), hashes, states.toArray(new BlockState[0]), RuinPlan.Olds.of(olds, kept), fireOut,
+                    heights, shot.prints.clone(), shot.normalPrints(view),
                     outside.isEmpty() ? null : outside, outside.isEmpty() ? null : outsideState, ctx, fluidTicks, biomes);
             if (!moves.isEmpty()) plan.moves(moves.toLongArray());
             return plan;
@@ -971,8 +968,8 @@ public final class RuinPlanner {
          * Above highest changed block column unchanged, so search starts there downward. “Before” values from snapshot (for
          * disk snapshot sky source computed here from blocks).
          */
-        private int[] heights(int[] topChanged) {
-            IntArrayList out = new IntArrayList();
+        private short[] heights(int[] topChanged) {
+            var out = new it.unimi.dsi.fastutil.shorts.ShortArrayList();
             int skyMin = minY - 1;
             for (int column = 0; column < 256; column++) {
                 int top = topChanged[column];
@@ -999,7 +996,7 @@ public final class RuinPlanner {
                 }
                 if (source != old) triple(out, column << 3 | RuinPlan.SKY, old, source);
             }
-            return out.toIntArray();
+            return out.toShortArray();
         }
 
         /** Column lower sky source from original snapshot blocks ({@code ChunkSkyLightSources.findLowestSourceY}). */
@@ -1018,10 +1015,10 @@ public final class RuinPlanner {
             return was.lightBlock() != now.lightBlock() || was.is(Blast.Props.SHAPE_LIGHT) || now.is(Blast.Props.SHAPE_LIGHT);
         }
 
-        private static void triple(IntArrayList out, int key, int old, int now) {
-            out.add(key);
-            out.add(old);
-            out.add(now);
+        private static void triple(it.unimi.dsi.fastutil.shorts.ShortArrayList out, int key, int old, int now) {
+            out.add((short) key);
+            out.add((short) old);
+            out.add((short) now);
         }
 
         /** Like {@code ChunkSkyLightSources.isEdgeOccluded}: skylight blocked downward through face between blocks. */

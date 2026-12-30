@@ -31,9 +31,8 @@ smoke thinner than an engine's cell, the `FarBlasts` event, strikes the client d
   the engine's, never a new thin source.
 - Never a second drawer for the engine's matter: with Effects OFF, without GL 4.3 or after the GPU watch stops the volumes, strikes
   have fire, light, clods and sound but no smoke or dust.
-- `Wisps`: short wisps a thing throws, moving like effect particles (per tick push, move, drag; closed form `Wisps.moved`),
-  half-size two σ, opacity the Gaussian's centre depth (`WispsTest`); one shared source per use (`Wisps.shared`, new after a
-  world change).
+- `Wisps`: a vapour collar round a thing, drops that condense and go where they are, so no matter of the engine: half-size two σ, opacity the
+  Gaussian's centre depth (`WispsTest`); one shared source per use (`Wisps.shared`, new after a world change).
 - `LaunchJet`: how far a motor's jet reaches as a jet (Morton length), the share of its products the ground takes
   (`groundShare`, a ramp, never a switch) and the column between nozzle and ground. The ground's share goes to the engine each tick
   (`FarFlightView.launch` → `MatterGame.jet`), the rest is the trail's.

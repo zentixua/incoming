@@ -1,13 +1,13 @@
 package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.HobBlast;
 import ua.zentix.incoming.nuclear.model.WaterModel;
-import ua.zentix.base.api.Air;
 
 /**
  * Head of the shock-wave dust layer (DESIGN-nuke §6): youngest, lowest and densest part of the same layer that later remains
@@ -27,10 +27,8 @@ import ua.zentix.base.api.Air;
  * edge density vanishes and the head fades, separating from the front — dust remains in place (MET: "stopped moving along the ground at
  * 945 m").
  * <p>
- * The head's laws ({@link #slot}, {@link #sigma}, {@link #tau}) serve the camera: dust at the eye, sound muffling and the camera's dust
- * ({@code NukePall}); the ground dust on screen is the matter engine's ({@code matter/source/GroundWave}); mist behind the front: {@link CondensationRings}. Layer eddies — noise in dust coordinates ({@link #carried}): billows form where the front tore dust from the ground and
- * stay there, shifted by wind behind the front by its phase displacement (tens of meters), while the front moves on. Relative to the front,
- * edge dust moves up and backward — the roller rolls this way. Model meters and seconds; world conversion through {@link Detonation#blocks}.
+ * The head ({@link #head}) serves the camera: dust at the eye, sound muffling ({@code NukePall}); the ground dust on screen is the matter engine's
+ * ({@code matter/source/GroundWave}); mist behind the front: {@link CondensationRings}. Model meters and seconds; world conversion through {@link Detonation#blocks}.
  */
 public final class BlastWall {
     /**
@@ -41,18 +39,6 @@ public final class BlastWall {
         static final Wall NONE = new Wall(0, 0, 0);
     }
 
-    /**
-     * Head-billow noise tile is a fraction of the layer top at wave phase end ({@link DustModel.Column#first}, maximum over
-     * distance): billows (quarter tile) are about a fifth of it; layer eddies match layer thickness (Kuhl §3). One tile per detonation
-     * for its lifetime: noise uses dust coordinates, and a tile growing with the head would move billows along the ground.
-     */
-    static final double TILE = 0.9;
-    /**
-     * Air displacement behind the front over the local positive phase, fraction of U·t₊ (U — wind immediately behind the front): particle speed
-     * follows Friedlander u(t) = U(1 − t/t₊)e^(−t/t₊), ∫₀^t₊ = U·t₊/e (Glasstone &amp; Dolan §3.57: decay shape; decay
-     * coefficient 1 for weak distant waves; closer to ground zero decay is steeper and displacement smaller — upper estimate).
-     */
-    static final double CARRY = Math.exp(-1);
     /** Deepest negative phase of a nuclear blast wave, kPa: never more than about 4 psi below ambient (Glasstone &amp; Dolan 1977, §3.05). */
     static final double UNDER_MAX_KPA = BlastModel.kpa(4);
     /** Head hands over to pall from the wedge end (fraction of its length) to this fraction ({@link #handoff}). */
@@ -61,12 +47,10 @@ public final class BlastWall {
     static final double GONE = 1e-3;
     /** Layer-table nodes by distance. */
     private static final int NODES = 256;
-    /** Wall slot parameters ({@link #slot}): the head. */
-    public static final int SLOT = 16;
 
     private final Detonation d;
-    /** Burst height above ground, m; yield as cube-root ratio to 15 kt (shape scale). */
-    private final double hob, ys;
+    /** Burst height above ground, m. */
+    private final double hob;
     /** Ground reach of the layer table, m. */
     private final double tableM;
     /**
@@ -83,15 +67,14 @@ public final class BlastWall {
     private final double[] paved = new double[NODES], prompt = new double[NODES];
     /** Positive phase at the table end, model s: beyond the table, wedge end follows front travel over this phase. */
     private final double lastPositive;
-    /** Head-billow noise tile, m ({@link #TILE}). */
-    private final double tileM;
+    /** The moment asked for last: several ask in a tick, all of the same one. */
+    private Moment last = new Moment(Double.NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
     public BlastWall(Detonation d) {
         this.d = d;
         hob = Math.max(0, d.hobMetres());
-        ys = Math.cbrt(d.yieldKt() / 15);
         tableM = Math.max(1, HobBlast.rangeFor(0.2, hob, d.yieldKt()));
-        double positive = 0, first = 0;
+        double positive = 0;
         for (int i = 0; i < NODES; i++) {
             double g = tableM * i / (NODES - 1);
             DustModel.Place at = new DustModel.Place(g, hob, d.yieldKt(), d.surface(), d.visibility());
@@ -99,12 +82,10 @@ public final class BlastWall {
             paved[i] = at.lifted(DustModel.Surface.PAVED);
             prompt[i] = at.prompt(DustModel.Surface.REFERENCE);
             positive = at.positive();
-            first = Math.max(first, at.first());
             phaseEnd[i] = arrival(g) + positive;
             if (i > 0) phaseEnd[i] = Math.max(phaseEnd[i], phaseEnd[i - 1]);
         }
         lastPositive = positive;
-        tileM = TILE * first;
     }
 
     /** Layer table at {@code groundM} m from ground zero (linear between nodes; no dust beyond the table). */
@@ -134,28 +115,60 @@ public final class BlastWall {
         return d.arrivalTicks(d.slantOf(d.blocks(groundM))) / (20 * d.scale());
     }
 
-    /** Ground front at time t (model seconds), m: game-front slant range converted to ground distance. */
+    /**
+     * The head at time {@code t}, model metres and seconds ({@link #at}).
+     *
+     * @param edge  dust leading edge on the ground: the game front itself, its slant range as ground distance; dust rises right behind it
+     * @param ball  ground reach of the fireball ({@link #underBall})
+     * @param length of the wedge: from the edge to where the local positive phase has ended ({@link #tail}); until it has anywhere, the whole way of the front. With the
+     *              transition to pall ({@link #HANDOFF_TO} lengths) it stays outside the ball, where there is no dust, so there the wedge is shorter
+     * @param back  end of the wedge
+     * @param share of the local positive phase that has passed there, 0..1: 1 where the wedge reaches its end, less before that and near the ball. Such dust is lower and
+     *              optically thinner: the boundary layer behind a fresh front starts at zero thickness
+     * @param grown seconds of that phase
+     * @param top   of the wedge at its end: dusty boundary layer from the front's way along its own normal past the place ({@link DustModel#waveTop}; at phase end — {@link DustModel.Column#first})
+     * @param atEdge extinction of the ground dust at wave phase end, 1/m, at the edge (dust being lofted now); 0, as the next two, while the edge is inside the ball
+     * @param atBack the same at the wedge's end
+     * @param spray  extinction of spray over water, 1/m
+     */
+    private record Moment(double t, double edge, double ball, double length, double back, double share, double grown, double top, double atEdge, double atBack, double spray) {
+        /** The densest of the head. */
+        double most() {
+            return Math.max(atEdge, Math.max(atBack, spray));
+        }
+    }
+
+    private Moment at(double t) {
+        Moment m = last;
+        if (m.t == t) return m;
+        double edge = shock(t), ball = underBall(t), length = edge - tail(t);
+        if (ball > 0) length = Math.min(length, (edge - ball) / HANDOFF_TO);
+        length = Math.max(1e-3, length);
+        double back = Math.max(0, edge - length), positive = HobBlast.positivePhaseSeconds(back, hob, d.yieldKt()), since = t - arrival(back);
+        double share = Mth.clamp(since / Math.max(1e-9, positive), 0, 1);
+        // at least a millimetre: it divides
+        double top = Math.max(1e-3, DustModel.waveTop(back, hob, d.yieldKt(), Mth.clamp(since, 0, positive)));
+        double atEdge = 0, atBack = 0, spray = 0;
+        if (edge > ball) {
+            // a wedge shorter than the phase (near the ball, or no phase has ended yet): the dust at its end holds a part of what the phase lofts (DustModel.lifted) under a
+            // lower top; the same share at the edge, where what is lofted grows linearly with age
+            atEdge = share * sigma(edge, top);
+            atBack = DustModel.lifted(share) * sigma(back, top);
+            spray = PallField.SIGMA_SPRAY * WaterModel.spray(wind(edge - 0.5 * length));
+        }
+        return last = new Moment(t, edge, ball, length, back, share, share * positive, top, atEdge, atBack, spray);
+    }
+
+    /** Dust leading edge on the ground at time t (model seconds), m: the game front, its slant range as ground distance. */
     double shock(double t) {
         if (t <= 0) return 0;
         double front = d.metres(d.frontRadius(t * 20 * d.scale()));
         return Math.sqrt(Math.max(0, front * front - hob * hob));
     }
 
-    /** Dust leading edge on ground at time t (model seconds), m: the game front itself — dust rises right behind it. */
-    double head(double t) {
-        return shock(t);
-    }
-
-    /**
-     * Wedge length at time t, m: from the game front to where the local positive phase has ended ({@link #tail});
-     * dust behind the edge is younger than its phase and lifted by wave wind; until phase end anywhere, the entire front travel.
-     * The head plus pall transition ({@link #HANDOFF_TO} lengths) stays outside the ground fireball ({@link #underBall}): there is ball,
-     * not dust, so the wedge is shorter — ending where dust is still younger than its phase ({@link #backAge}).
-     */
+    /** Wedge length at time t, m. */
     double length(double t) {
-        double shock = shock(t), len = shock - tail(t), ball = underBall(t);
-        if (ball > 0) len = Math.min(len, (shock - ball) / HANDOFF_TO);
-        return Math.max(1e-3, len);
+        return at(t).length;
     }
 
     /**
@@ -168,29 +181,9 @@ public final class BlastWall {
         return FireballModel.groundRadius(t, hob, d.yieldKt(), d.surface());
     }
 
-    /** Wedge end on ground at time t (model seconds), m. */
-    private double back(double t) {
-        return Math.max(0, shock(t) - length(t));
-    }
-
-    /**
-     * Dust age at wedge end at time t, model seconds: since game-front arrival, capped at the local positive phase
-     * (from the model).
-     */
-    private double backSeconds(double t) {
-        double back = back(t);
-        return Mth.clamp(t - arrival(back), 0, HobBlast.positivePhaseSeconds(back, hob, d.yieldKt()));
-    }
-
-    /**
-     * Fraction of local positive phase elapsed by t where the wedge ends, 0..1: 1 — wedge reaches phase end
-     * ({@link #tail}). Until phase end anywhere, the wedge spans all front travel, and dust at its end (ground zero) is younger than its
-     * phase; likewise for the shorter wedge near the fireball. Such dust is lower and optically thinner: the boundary layer behind a fresh front starts
-     * at zero thickness.
-     */
+    /** Share of the local positive phase that has passed at the wedge's end, 0..1. */
     double backAge(double t) {
-        double back = back(t);
-        return Mth.clamp((t - arrival(back)) / Math.max(1e-9, HobBlast.positivePhaseSeconds(back, hob, d.yieldKt())), 0, 1);
+        return at(t).share;
     }
 
     /**
@@ -210,15 +203,6 @@ public final class BlastWall {
         return tableM * (lo + Mth.clamp(f, 0, 1)) / (NODES - 1);
     }
 
-    /**
-     * Wedge top at time t, m: layer top at wedge end at the dust age there — dusty boundary layer from front travel along
-     * its own normal past the location ({@link DustModel#waveTop}; at phase end — {@link DustModel.Column#first}).
-     */
-    double height(double t) {
-        // at least a millimeter, like wedge length: shader divisors (smoothstep over top) stay nondegenerate
-        return Math.max(1e-3, DustModel.waveTop(back(t), hob, d.yieldKt(), backSeconds(t)));
-    }
-
     /** Ground extinction at wave phase end where dust was lofted at {@code groundM}, with top {@code top} (1/m). */
     private double sigma(double groundM, double top) {
         return at(lifted, groundM) / (PallField.column(0) * Math.max(top, 1e-3));
@@ -229,98 +213,33 @@ public final class BlastWall {
         return d.groundWind(d.blocks(Math.max(0, groundM)));
     }
 
-    /**
-     * Dust displacement with wind behind the front at time t (model seconds), m: air displacement over the entire positive phase ({@link #CARRY})
-     * where the wedge middle is now. At its own location dust covers this distance over the phase, u·e^(1 − u) of it by phase fraction u; during the
-     * negative phase, wind reverses, weaker and longer (Glasstone and Dolan 1977, §3.05: pressure no more than
-     * ~4 psi below atmospheric, phase longer than positive) — same Friedlander, returning dust toward ground zero.
-     */
-    double carried(double t) {
-        double mid = Math.max(0, head(t) - 0.5 * length(t));
-        return CARRY * wind(mid) * HobBlast.positivePhaseSeconds(mid, hob, d.yieldKt());
-    }
-
-    /**
-     * Ground dust extinction at wave phase end at time t (1/m): at the leading edge (dust being lofted now)
-     * and wedge end, into {@code into}; spray extinction over water is third. Returns the maximum; while the front is inside the fireball
-     * ({@link #underBall}), all zero: no head yet.
-     */
-    double sigmas(double t, double[] into) {
-        double edge = head(t), len = length(t), top = height(t);
-        if (edge <= underBall(t)) {
-            java.util.Arrays.fill(into, 0, 3, 0);
-            return 0;
-        }
-        // wedge shorter than phase (near the ball, or no phase has ended yet): end dust contains only a fraction of phase-total lofted material
-        // (DustModel.lifted), and its top is lower — layer at this dust age (height); same phase fraction at the edge: lofted material at the front
-        // grows linearly with age
-        double age = backAge(t);
-        into[0] = age * sigma(edge, top);
-        into[1] = DustModel.lifted(age) * sigma(Math.max(0, edge - len), top);
-        into[2] = PallField.SIGMA_SPRAY * WaterModel.spray(wind(Math.max(0, edge - 0.5 * len)));
-        return Math.max(into[0], Math.max(into[1], into[2]));
-    }
-
     /** Head at time t (model seconds): blocks and density relative to the former densest pall dust. */
     public Wall wall(double t) {
-        double[] s = new double[3];
-        if (t <= 0 || sigmas(t, s) < GONE) return Wall.NONE;
-        return new Wall(d.blocks(head(t)), d.blocks(height(t)), Math.min(1, Math.max(s[0], s[1]) / PallField.SIGMA_DENSE));
-    }
-
-    /**
-     * Wall slot parameters at time t (model seconds), blocks and 1/block; false — no head ({@code into} zeroed). Head is column-major mat4 ({@link #sigma}, {@link #tau}):
-     * <ul>
-     *     <li>[0..3] — dust leading edge from ground zero, wedge length, top at its end; extinction scale (1/block; 0 — no
-     *     head);</li>
-     *     <li>[4..7] — dust displacement with wind behind the front ({@link #carried(double)}); spray over water: lag behind dust
-     *     edge, top fraction, extinction (1/block);</li>
-     *     <li>[8..11] — phase fraction elapsed at wedge end ({@link #backAge}: wedge fraction u means phase fraction u × this);
-     *     saltation e-folds over the wedge length (dust age at its end over {@link DustModel#SALTATION_S}) and the share of dust
-     *     rising at once ({@link #develop}); billow noise tile ({@link #TILE});</li>
-     *     <li>[12..15] — dust over hard ground relative to soil ({@link #pavedShare}) at leading edge and wedge end; ground dust
-     *     extinction at wave phase end, at leading edge and wedge end — fractions of scale.</li>
-     * </ul>
-     */
-    public boolean slot(double t, float[] into) {
-        java.util.Arrays.fill(into, 0, SLOT, 0f);
-        boolean any = false;
-        double[] s = new double[3];
-        double ref = t > 0 ? sigmas(t, s) : 0;
-        if (ref >= GONE) {
-            any = true;
-            double head = head(t), len = length(t), top = height(t);
-            into[0] = (float) d.blocks(head);
-            into[1] = (float) d.blocks(len);
-            into[2] = (float) d.blocks(top);
-            into[3] = (float) (ref / d.scale());
-            into[4] = (float) d.blocks(carried(t));
-            // over water, spray: lower than dust (crest stripping height), behind dust edge by front travel over SPRAY_LAG, but also
-            // outside the ground fireball: closer to the front there
-            double u = wind(Math.max(0, head - 0.5 * len)), ball = underBall(t);
-            double lag = Math.max(0, head - head(Math.max(0, t - WaterModel.SPRAY_LAG)));
-            if (ball > 0) lag = Math.min(lag, Math.max(0, head - ball - HANDOFF_TO * len));
-            into[5] = (float) d.blocks(lag);
-            into[6] = (float) Mth.clamp(WaterModel.sprayHeight(u) / Math.max(1, top), 0.15, 1);
-            into[7] = (float) (s[2] / d.scale());
-            double age = backAge(t), back = Math.max(0, head - len);
-            into[8] = (float) age;
-            into[9] = (float) (age * HobBlast.positivePhaseSeconds(back, hob, d.yieldKt()) / DustModel.SALTATION_S);
-            into[10] = (float) clamped(prompt, Math.max(0, head - 0.5 * len));
-            into[12] = (float) pavedShare(head);
-            into[13] = (float) pavedShare(back);
-            // shader tile at least one block
-            into[11] = (float) Math.max(1, d.blocks(tileM));
-            into[14] = (float) (s[0] / ref);
-            into[15] = (float) (s[1] / ref);
-        }
-        return any;
+        if (t <= 0) return Wall.NONE;
+        Moment m = at(t);
+        return m.most() < GONE ? Wall.NONE : new Wall(d.blocks(m.edge), d.blocks(m.top), Math.min(1, Math.max(m.atEdge, m.atBack) / PallField.SIGMA_DENSE));
     }
 
     /** Maximum ground distance from ground zero (without drift) for the head at time t, blocks; 0 — no head. */
     public double reach(double t) {
-        double[] s = new double[3];
-        return t > 0 && sigmas(t, s) >= GONE ? d.blocks(head(t)) : 0;
+        if (t <= 0) return 0;
+        Moment m = at(t);
+        return m.most() < GONE ? 0 : d.blocks(m.edge);
+    }
+
+    /** The mean head at time t (model seconds) as the camera meets it; null — no head. */
+    @Nullable
+    public Head head(double t) {
+        if (t <= 0) return null;
+        Moment m = at(t);
+        double most = m.most();
+        if (most < GONE) return null;
+        double middle = Math.max(0, m.edge - 0.5 * m.length);
+        // spray is lower than dust (crest stripping height) and behind its edge by the front's way over SPRAY_LAG, but also outside the ground fireball: closer to the front there
+        double lag = Math.max(0, m.edge - shock(Math.max(0, t - WaterModel.SPRAY_LAG)));
+        if (m.ball > 0) lag = Math.min(lag, Math.max(0, m.edge - m.ball - HANDOFF_TO * m.length));
+        return new Head(d.blocks(m.edge), d.blocks(m.length), d.blocks(m.top), most / d.scale(), m.atEdge / most, m.atBack / most, m.grown / DustModel.SALTATION_S, clamped(prompt, middle),
+                pavedShare(m.edge), pavedShare(m.back), d.blocks(lag), Mth.clamp(WaterModel.sprayHeight(wind(middle)) / Math.max(1, m.top), 0.15, 1), m.spray / d.scale());
     }
 
     // ---------------------------------------------------------------- wedge laws
@@ -373,69 +292,60 @@ public final class BlastWall {
     }
 
     /**
-     * Mean-head extinction (without billows) at a point, 1/block (the shape of {@link #mean}): {@code slot}
-     * contains {@link #slot} parameters; {@code relX}, {@code relZ} — point relative to ground zero (blocks); {@code up} — above its terrain;
-     * {@code wet} — water fraction below it (over water the head is spray: lower and behind the dust edge).
+     * The mean head at one moment, blocks and 1/block: {@link #sigma} and {@link #tau} are what the camera asks of it.
+     *
+     * @param edge   dust leading edge from ground zero
+     * @param length of the wedge, {@code top} at its end
+     * @param dense  extinction where the head is densest; {@code atEdge} and {@code atEnd}: that of ground dust at wave phase end at the edge and the wedge's end, shares of it
+     * @param grows  saltation e-folds over the wedge length (dust age at its end over {@link DustModel#SALTATION_S}), {@code prompt}: share of dust rising at once ({@link #develop})
+     * @param pavedEdge dust over hard ground relative to soil ({@link #pavedShare}) at the edge, {@code pavedEnd} at the wedge's end
+     * @param lag    of spray over water behind the dust's edge, {@code crest}: its top as a share of the wedge's, {@code spray}: its extinction
      */
-    static double sigma(float[] slot, double relX, double relZ, double up, double wet) {
-        return sigma(slot, relX, relZ, up, wet, 0);
-    }
+    public record Head(double edge, double length, double top, double dense, double atEdge, double atEnd, double grows, double prompt, double pavedEdge, double pavedEnd,
+                       double lag, double crest, double spray) {
+        /**
+         * Extinction at a point (the shape of {@link #mean}): {@code relX}, {@code relZ} — relative to ground zero; {@code up} — above its terrain;
+         * {@code wet} — water fraction below it (over water the head is spray: lower and behind the dust edge); {@code hard} — hard share of the ground ({@link PallGround#hard}).
+         */
+        double sigma(double relX, double relZ, double up, double wet, double hard) {
+            double s = edge - Math.hypot(relX, relZ);
+            if (s < -1 || s > HANDOFF_TO * length + lag || up > top || up < -0.5 * top) return 0;
+            double at = s - lag * wet;
+            return density(at, wet, hard) * mean(at, up, length, top * (1 + (crest - 1) * wet));
+        }
 
-    /** The same over ground with hard share {@code hard} ({@link PallGround#hard}). */
-    static double sigma(float[] slot, double relX, double relZ, double up, double wet, double hard) {
-        if (slot[3] <= 0) return 0;
-        double s = slot[0] - Math.hypot(relX, relZ), len = slot[1], top = slot[2];
-        if (s < -1 || s > HANDOFF_TO * len + slot[5] || up > top || up < -0.5 * top) return 0;
-        double back = slot[5] * wet, at = s - back;
-        double k = density(slot, at, wet, hard);
-        return k * mean(at, up, len, top * (1 + (slot[6] - 1) * wet));
-    }
+        /** Extinction scale {@code s} behind the edge (including spray lag): dust from edge to wedge end, developing and thinner over hard ground; spray has its own. */
+        private double density(double s, double wet, double hard) {
+            double v = s / Math.max(length, 0.001), u = Mth.clamp(v, 0, 1);
+            double soil = 1 + hard * (paved(s) - 1);
+            double dust = dense * (atEdge + (atEnd - atEdge) * u) * develop(v, grows, prompt) * soil;
+            return dust + (spray - dust) * wet;
+        }
 
-    /**
-     * Head extinction multiplier {@code s} blocks behind the edge (including spray lag): dust from edge to wedge end, developing
-     * ({@link #develop}) and thinner over hard ground ({@code hard} share, {@link #pavedShare}); spray has its own.
-     */
-    static double density(float[] slot, double s, double wet, double hard) {
-        double v = s / Math.max(slot[1], 0.001), u = Mth.clamp(v, 0, 1);
-        double soil = 1 + hard * (paved(slot, s) - 1);
-        double dust = slot[3] * (slot[14] + (slot[15] - slot[14]) * u) * develop(v, slot[9], slot[10]) * soil;
-        return dust + (slot[7] - dust) * wet;
-    }
+        /** Debris dust over hard ground relative to soil at {@code s} behind the dust edge: from the leading edge's ratio to the wedge end's. */
+        double paved(double s) {
+            return pavedEdge + (pavedEnd - pavedEdge) * Mth.clamp(s / Math.max(length, 0.001), 0, 1);
+        }
 
-    /**
-     * Debris dust over hard ground relative to soil at {@code s} blocks behind the dust edge: from the leading edge's ratio to the wedge end's
-     * by wedge share ({@link #pavedShare} at both, slot 12 and 13), as {@link #density}.
-     */
-    static double paved(float[] slot, double s) {
-        double u = Mth.clamp(s / Math.max(slot[1], 0.001), 0, 1);
-        return slot[12] + (slot[13] - slot[12]) * u;
-    }
+        /**
+         * Vertical optical depth above a point from {@code from} to {@code to} (above local terrain; {@code to} may be
+         * infinite): height integral of {@link #sigma}, using Simpson separately below and above terrain (a kink there), up to the
+         * local wedge top. Head dust above and below the eye determines pall-ray reach ({@link NukePall}).
+         */
+        double tau(double relX, double relZ, double from, double to, double wet, double hard) {
+            double s = edge - Math.hypot(relX, relZ), full = top * (1 + (crest - 1) * wet);
+            double here = full * BlastWall.top((s - lag * wet) / Math.max(length, 0.001));
+            return simpson(relX, relZ, Math.max(from, -0.5 * full), Math.min(to, 0), wet, hard)
+                    + simpson(relX, relZ, Math.max(from, 0), Math.min(to, here), wet, hard);
+        }
 
-    /**
-     * Mean-head vertical optical depth above a point from {@code from} to {@code to} (blocks above local terrain; {@code to} may be
-     * infinite): height integral of {@link #sigma}, using Simpson separately below and above terrain (a kink there), up to the
-     * local wedge top. Head dust above and below the eye determines pall-ray reach ({@link NukePall}).
-     */
-    static double tau(float[] slot, double relX, double relZ, double from, double to, double wet) {
-        return tau(slot, relX, relZ, from, to, wet, 0);
-    }
-
-    /** The same over ground with hard share {@code hard}. */
-    static double tau(float[] slot, double relX, double relZ, double from, double to, double wet, double hard) {
-        if (slot[3] <= 0) return 0;
-        double s = slot[0] - Math.hypot(relX, relZ), len = slot[1];
-        double full = slot[2] * (1 + (slot[6] - 1) * wet), back = slot[5] * wet;
-        double here = full * top((s - back) / Math.max(len, 0.001));
-        return simpson(slot, relX, relZ, Math.max(from, -0.5 * full), Math.min(to, 0), wet, hard)
-                + simpson(slot, relX, relZ, Math.max(from, 0), Math.min(to, here), wet, hard);
-    }
-
-    private static double simpson(float[] slot, double relX, double relZ, double a, double b, double wet, double hard) {
-        if (!(b > a)) return 0;
-        int n = 16;
-        double h = (b - a) / n, sum = sigma(slot, relX, relZ, a, wet, hard) + sigma(slot, relX, relZ, b, wet, hard);
-        for (int k = 1; k < n; k++) sum += (k % 2 == 1 ? 4 : 2) * sigma(slot, relX, relZ, a + k * h, wet, hard);
-        return sum * h / 3;
+        private double simpson(double relX, double relZ, double a, double b, double wet, double hard) {
+            if (!(b > a)) return 0;
+            int n = 16;
+            double h = (b - a) / n, sum = sigma(relX, relZ, a, wet, hard) + sigma(relX, relZ, b, wet, hard);
+            for (int k = 1; k < n; k++) sum += (k % 2 == 1 ? 4 : 2) * sigma(relX, relZ, a + k * h, wet, hard);
+            return sum * h / 3;
+        }
     }
 
     static double smooth(double e0, double e1, double x) {

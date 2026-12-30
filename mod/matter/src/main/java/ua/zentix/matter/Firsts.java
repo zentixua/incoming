@@ -36,6 +36,9 @@ final class Firsts {
 
     boolean stuck() { return frames - all > STUCK; }
 
+    /** This program will not run here: nothing waits for it. */
+    void without(String program) { met.add(program); }
+
     boolean met(String program) { return met.contains(program); }
 
     /** A frame of the rehearsal begins; {@code last}: how long the game's frame before it was, ms. */
