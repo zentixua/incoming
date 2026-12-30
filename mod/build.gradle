@@ -439,6 +439,8 @@ dependencies {
     testImplementation 'org.apache.groovy:groovy:4.0.33'
 }
 
+// The commit in the version (buildVersion) is no reason to run every test anew: none reads the mod's metadata
+normalization { runtimeClasspath { ignore 'META-INF/neoforge.mods.toml' } }
 test {
     // long tests, by hand: -PallTests
     useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
@@ -446,11 +448,10 @@ test {
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit a machine of 16 GB.
     maxHeapSize = '1g'
-    // files outside the source sets that fixture tests compare, and the switch that rewrites them: without these Gradle calls the task up to date
-    inputs.files('../tools/fixtures').withPropertyName('fixtures')
-    // BirthsTest reads the sources of every mod and library
-    inputs.files(fileTree('.') { include '*/src/**/*.java' }).withPropertyName('sources')
-    inputs.property('record', System.getenv('INCOMING_RECORD') ?: '')
+    // What the tests read as files, not from the class path: Gradle takes a result from its cache when none of the inputs has changed, so a test that opens
+    // another file needs it here
+    inputs.files(fileTree('.') { include 'src/main/**', 'src/test/resources/**', '*/src/**' }, fileTree('../docs/guide') { include '**/*.md' }, '../tools/build_sounds.py', '../tools/bake_fx/pack.py')
+            .withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Mod load order for runs from Gradle. simulated, offroad and aeronautics (all of Create Aeronautics) in their own

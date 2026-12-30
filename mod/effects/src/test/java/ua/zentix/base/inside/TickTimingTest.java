@@ -1,9 +1,7 @@
 package ua.zentix.base.inside;
 
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import org.junit.jupiter.api.Test;
 import java.util.Collections;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,7 +11,7 @@ class TickTimingTest {
     @Test void optionalSavingIsNotMandatorySimulation() {
         long[] now = {0};
         TickTiming timing = new TickTiming(() -> now[0]);
-        timing.begin(() -> true);
+        timing.begin();
         now[0] += 40 * MS;
         timing.push("chunk_unload");
         now[0] += 7 * MS;
@@ -31,10 +29,13 @@ class TickTimingTest {
     @Test void unloadDebtStaysInReserveAndSuppliersStayLazy() {
         long[] now = {0};
         TickTiming timing = new TickTiming(() -> now[0]);
-        timing.begin(() -> false);
+        int[] drops = {3};
+        timing.level(waiting(drops, 0));
+        timing.begin();
         timing.push(() -> { throw new AssertionError("evaluated section supplier"); });
         timing.push("chunk_unload");
         now[0] += 47 * MS;
+        drops[0] = 2;
         timing.popPush("entities");
         now[0] += 3 * MS;
         timing.pop();
@@ -43,23 +44,42 @@ class TickTimingTest {
         assertEquals(50 * MS, timing.mandatoryNanos(0));
         assertEquals(1, timing.chunkUnloadSections());
         assertTrue(timing.hasUnloadDebt());
-        timing.begin(() -> true);
+        timing.begin();
         assertEquals(0, timing.chunkUnloadSections());
         assertFalse(timing.hasUnloadDebt(), "debt is a per-tick observation, not sticky state");
     }
 
+    private static TickTiming.Unloads waiting(int[] drops, int callbacks) {
+        return new TickTiming.Unloads() {
+            @Override public int drops() { return drops[0]; }
+            @Override public boolean overdue() { return TickTiming.overdue(Collections.nCopies(callbacks, 0)); }
+        };
+    }
+
+    /** A chunk_unload section that finds so much waiting and leaves so many chunks: whether vanilla did what it does without time as well. */
+    private static boolean debt(int drops, int left, int callbacks) {
+        int[] waits = {drops};
+        TickTiming timing = new TickTiming(() -> 0);
+        timing.level(waiting(waits, callbacks));
+        timing.begin();
+        timing.push("chunk_unload");
+        waits[0] = left;
+        timing.pop();
+        return timing.hasUnloadDebt();
+    }
+
     @Test void unloadDebtMatchesWorkVanillaDoesWithoutHasTime() {
-        var drops = new LongOpenHashSet(new long[]{42});
-        assertFalse(TickTiming.hasMandatoryUnloads(drops, pos -> 1, List.of()), "generation-held holder is skipped");
-        assertTrue(TickTiming.hasMandatoryUnloads(drops, pos -> 0, List.of()), "releasable holder or stale ID is removed");
-        assertFalse(TickTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2000, 0)), "callbacks wait for hasTime");
-        assertTrue(TickTiming.hasMandatoryUnloads(drops, pos -> 1, Collections.nCopies(2001, 0)), "excess callbacks run even without hasTime");
+        assertFalse(debt(0, 0, 0));
+        assertFalse(debt(1, 1, 0), "generation-held holder is skipped");
+        assertTrue(debt(2, 1, 0), "releasable holder or stale ID is removed");
+        assertFalse(debt(1, 1, 2000), "callbacks wait for hasTime");
+        assertTrue(debt(1, 1, 2001), "excess callbacks run even without hasTime");
     }
 
     @Test void lateMandatoryWorkAndAnOuterProfilerPopAreNotOptionalSaving() {
         long[] now = {0};
         TickTiming timing = new TickTiming(() -> now[0]);
-        timing.begin(() -> true);
+        timing.begin();
         now[0] += 30 * MS;
         timing.push("chunk_unload");
         now[0] += 5 * MS;

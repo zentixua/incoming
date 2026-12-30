@@ -41,7 +41,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   piecewise sRGB curve (the product of conversions must be the conversion of the product).
 - Airlight before the ball is vanilla's sky without sun, moon and stars; never sample the frame for it (it carries the
   sun and nearby blocks). Far clip is `renderDistance × 4`.
-- Sun by height above sea level (`WaterDecal.SEA_LEVEL` for every detonation), air path `Sight.sunThroughAir`; a cloud
+- Sun by height above sea level (`Sea.of(level)` for every detonation), air path `Sight.sunThroughAir`; a cloud
   aloft keeps the sun after ground sunset (`SightTest.capAloftKeepsTheSunAfterGroundSunset`).
 
 ## What the camera meets: `PallField`
@@ -53,7 +53,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - Wind carries matter from the moment it is lofted (`PallField.share`, `drift`), not whole-pall travel since burst (that
   puts the edge 100–200 blocks ahead of the server front). `PallField.extent` grows with drift; the terrain map stays at
   `sourceExtent` (else camera cells coarsen to 500 m).
-- The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (`GroundWave.AT_SEA`: a wave's kind of ground is all dust or all white, `Dust.white`): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
+- The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (from land: the shore's dust for `GroundWave.KEEPS` metres, then spray): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
   (`PallField.surge`) at the camera; the engine draws the spray and the column, not the surge.
 - Matter follows its source (position − drift; `PallField.Water`): dust over water stays dust, spray ashore stays spray;
   haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.nearest`),
@@ -123,7 +123,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   while from `Active.age` (`NukeWater.settles`; packet arrival, else late joiners freeze before the chunk), then fixed;
   `BurstWater` survives seek. Surface block is `NukeWater.surfaceBlock` (`ceil − 1`), not `floor − 1` (shallow water
   reads as land: no column or surge). Land `groundY` is the first air above ground; sight, binoculars, missile and B-2
-  (fluid ray) use the surface itself. `Level.getSeaLevel` is deprecated: use `WaterDecal.SEA_LEVEL`.
+  (fluid ray) use the surface itself. `Level.getSeaLevel` is deprecated: use `Sea.of(level)`.
 - Flash traces render in `AddSectionGeometryEvent`: snapshot everything read in the event (`FlashMarksMesh.Section`;
   builders run off-thread). `QuadLighter.process` multiplies vertex colour: darken via copied quad colours. Scorch at
   model vertices with `LEQUAL`, no offset (flicker, seams); silhouette strips 1/256 block ahead (strips at model

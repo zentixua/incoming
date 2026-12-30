@@ -6,10 +6,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -21,8 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * having data at once ({@link #onSave}): its write may still be queued in the I/O worker, which then answers the read.
  */
 public final class RegionFiles {
-    /** Region files seen with data: they never lose it, so only absent answers are checked again. */
-    private static final java.util.Set<Path> WITH_DATA = ConcurrentHashMap.newKeySet();
+    /** Regions seen with data, by their folder: they never lose it, so only absent answers are checked again. */
+    private static final Map<Path, Set<Long>> WITH_DATA = new ConcurrentHashMap<>();
 
     private RegionFiles() {}
 
@@ -31,13 +31,19 @@ public final class RegionFiles {
         return DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("region");
     }
 
-    /** Region file of the chunk holds data (file size; a positive answer is remembered). */
+    /** Region file of the chunk holds data (an empty one is what a read of a never-saved region leaves); a positive answer is remembered. */
     public static boolean present(Path folder, int chunkX, int chunkZ) {
-        Path file = folder.resolve("r." + (chunkX >> 5) + "." + (chunkZ >> 5) + ".mca");
-        if (WITH_DATA.contains(file)) return true;
-        if (!hasData(file)) return false;
-        WITH_DATA.add(file);
+        Set<Long> known = known(folder);
+        long region = ChunkPos.asLong(chunkX >> 5, chunkZ >> 5);
+        if (known.contains(region)) return true;
+        // File.length: 0 for a file that is not there. Files.size throws for it, and a raid over new land asks hundreds of times a second
+        if (folder.resolve("r." + (chunkX >> 5) + "." + (chunkZ >> 5) + ".mca").toFile().length() == 0) return false;
+        known.add(region);
         return true;
+    }
+
+    private static Set<Long> known(Path folder) {
+        return WITH_DATA.computeIfAbsent(folder, f -> ConcurrentHashMap.newKeySet());
     }
 
     /** A chunk saved into a region (queued for writing or written): reads of that region go to the I/O worker. */
@@ -47,22 +53,13 @@ public final class RegionFiles {
 
     /** Chunk data queued for writing into its region: reads of that region go to the I/O worker from now on. */
     public static void written(ServerLevel level, ChunkPos pos) {
-        WITH_DATA.add(folder(level).resolve("r." + (pos.x >> 5) + "." + (pos.z >> 5) + ".mca"));
+        known(folder(level)).add(ChunkPos.asLong(pos.x >> 5, pos.z >> 5));
     }
 
     /** Direct chunk write past {@code ChunkMap.save} (which fires the save event), e.g. a test fixture written to disk. */
     public static CompletableFuture<Void> write(ServerLevel level, ChunkPos pos, CompoundTag data) {
         written(level, pos);
         return level.getChunkSource().chunkMap.write(pos, data);
-    }
-
-    /** Region file exists and is not empty (an empty one is what a read of a never-saved region leaves). */
-    static boolean hasData(Path file) {
-        try {
-            return Files.size(file) > 0;
-        } catch (IOException e) {
-            return false;
-        }
     }
 
     /** {@code ChunkMap.read} without creating a region file for a chunk that was never saved. */

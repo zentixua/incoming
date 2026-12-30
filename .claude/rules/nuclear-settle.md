@@ -33,8 +33,7 @@ Ruins in general: `nuclear-world.md`. Without `NuclearStrikes.resetForTest` a re
   (the rest is for player windows); plan memory limits roots (held work drains when it falls). Count live pool threads,
   not cores (idle threads expire after 30 s; a per-core estimate stops a 48-core server forever).
 - Under low headroom evict cold re-readable snapshots LRU (active and awaiting windows protected), keeping changed-block
-  deltas and pre-wave shadow heights (`nuke_settle_cache`). Editor maps prime missing-heightmap snapshots per request
-  in whole batches (partial ones livelock: `nuke_settle_window`). Preparation gating is separate from headroom: a launch
+  deltas and pre-wave shadow heights (`nuke_settle_cache`); a window read only in part is protected too, or it is read for ever (`nuke_settle_window`). Preparation gating is separate from headroom: a launch
   must not evict a healthy cache. An idle context is evicted normally; a long pass resumes. Held and reading entries
   advance before the trim, which visits ≤ `TRIM_VISITS` snapshots a tick across contexts in rotation (visiting all
   takes the lane and held chunks outstay the hold limit).

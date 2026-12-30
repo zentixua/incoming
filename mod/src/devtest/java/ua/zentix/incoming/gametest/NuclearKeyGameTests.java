@@ -24,6 +24,7 @@ import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Munitions;
 import ua.zentix.incoming.strike.NuclearKeys;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.VirtualFlights;
@@ -181,9 +182,9 @@ public final class NuclearKeyGameTests {
         h.assertTrue(StrikeWorld.projectiles(level).stream().noneMatch(p -> a.getUUID().equals(p.ownerId())), "the carrier started until the end of the alarm");
 
         h.assertFalse(NuclearKeys.trusted(a), "not an operator - “one of our own” for nuclear shutdown");
-        ServerActions.clearAll(level.getServer(), false, "check: non-operator hang up");
+        StandDown.clearAll(level.getServer(), false, "check: non-operator hang up");
         h.assertValueEqual(NuclearKeys.get(level).pending(), 1, "normal all-clear lifted nuclear launch");
-        ServerActions.clearAll(level.getServer(), true, "check: nuclear shutdown");
+        StandDown.clearAll(level.getServer(), true, "check: nuclear shutdown");
         h.assertValueEqual(NuclearKeys.get(level).pending(), 0, "nuclear shutdown did not lift launch");
         h.assertTrue(held(a, missile) == 1 && held(a, warhead) == 1, "the missile and warhead did not return: " + held(a, missile) + ", " + held(a, warhead));
         h.assertTrue(a.last("incoming.nuke.key.cancelled") != null, "the launcher is not told about the hang up");
