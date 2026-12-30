@@ -36,6 +36,8 @@ uniform vec4 Haze;
 uniform sampler2D Sampler5;
 uniform sampler2D Sampler6;
 uniform vec4 BallShade;
+// the light meter's draw (BallMeter): pixels of the frame between two of its places; 0: the frame itself
+uniform vec2 BallMeter;
 // light of the open sky on a white block, on screen, and Minecraft's shade of the faces
 uniform vec3 PallOpenSky;
 uniform vec4 PallFaceShade;
@@ -122,14 +124,20 @@ vec3 faceLight(vec3 p, vec3 n) {
     return textureLod(Sampler2, (sum.yx / weight * 15.0 + 0.5) / 16.0, 0.0).rgb;
 }
 
-// World pixel at full (p from the eye) in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
-// above white toward white (PALL_CROSS; far above it washed white, pallOverWhite), no brighter
-// than 1 with the same hue
-vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
+// Light a white block's face at p would show in the pixel, on screen, so that world / it is the block's colour
+vec3 blockLight(vec3 p, vec3 n, vec3 world) {
     // what the pixel's own light was, so that the ball lights the block's colour: planks of a dim room by the open sky's light were almost black, and the light through a
     // window lay on them as a dull stain. Without shadows it stays so: there the room's dimness itself holds the ball's light back
-    vec3 under = mix(PallOpenSky, max(faceLight(p, n), vec3(0.1)), BallShade.x * BallShade.y);
-    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = under * faceShade(PallFaceShade, n);
+    vec3 under = mix(PallOpenSky, max(faceLight(p, n), vec3(0.1)), BallShade.x * BallShade.y), open = under * faceShade(PallFaceShade, n);
+    // brighter than that light allows (a shader pack's room, a lamp in the hand): the colour's hue is kept, not turned white
+    vec3 over = world / max(open, vec3(1e-3));
+    return open * mix(1.0, max(max(max(over.r, over.g), over.b), 1.0), BallShade.x * BallShade.y);
+}
+
+// World pixel at full (p from the eye) in the fireball light added on normal n, display share kept under the pall shadow: per channel relit,
+// to the screen by ballShown, or by the film curve of the shader pack that drew it (packLit)
+vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
+    vec3 world = texelFetch(Sampler9, full, 0).rgb;
     // a see-through surface in front of the lit world: its own light X stays, the world behind it W = (frame − X) / T is
     // relit and seen through it (see.glsl)
     vec4 glass = vec4(0.0, 0.0, 0.0, 1.0);
@@ -137,19 +145,18 @@ vec3 ballLitWorld(ivec2 full, vec3 p, vec3 n, float kept, vec3 added) {
         glass = texelFetch(FxGlass, full, 0);
         world = clamp((world - glass.rgb) / max(glass.a, 1.0 / 255.0), 0.0, 1.0);
     }
-    // brighter than that light allows (a shader pack's room, a lamp in the hand): the colour's hue is kept, not turned white
-    vec3 over = world / max(open, vec3(1e-3));
-    open *= mix(1.0, max(max(max(over.r, over.g), over.b), 1.0), BallShade.x * BallShade.y);
+    vec3 open = blockLight(p, n, world);
     // the world's own (daylight) light at the frame's one exposure; the ball's added light already is (§4.1)
     kept = pallDisplay(pallLinear(kept) * PallFlash.x);
     added.r *= ballGold(pallLinear3(world));
-    vec3 lit = vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g),
-            relit(world.b, kept, open.b, added.b));
-    lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
-    lit = pallWashWhite(lit);
+    vec3 lit = ballShown(vec3(relit(world.r, kept, open.r, added.r), relit(world.g, kept, open.g, added.g), relit(world.b, kept, open.b, added.b)));
+    if (BallFilm.x > 0.0) {
+        vec3 lin = pallLinear3(world), block = min(lin / max(pallLinear3(open), vec3(1e-4)), vec3(1.0));
+        lit = mix(lit, vec3(packLit(lin.r, PallFlash.x, block.r, added.r), packLit(lin.g, PallFlash.x, block.g, added.g), packLit(lin.b, PallFlash.x, block.b, added.b)), BallFilm.x);
+    }
     vec3 shown = vec3(pallDisplay(lit.r), pallDisplay(lit.g), pallDisplay(lit.b));
     // the pane's own light at the frame's flash exposure too, as on the unlit path (where the whole destination takes it)
-    return glass.rgb * pallDisplay(PallFlash.x) + glass.a * (shown / max(max(max(shown.r, shown.g), shown.b), 1.0));
+    return glass.rgb * pallDisplay(PallFlash.x) + glass.a * shown;
 }
 
 // The amber dome's light in this direction (NukeRenderer.drawSkyGlow, same colour and falloff toward the burst), screen
@@ -194,8 +201,27 @@ vec3 flashVeil(vec3 dir, float behind, float dist) {
 }
 
 
+// The light meter: the balls' light that the land in this place of the frame gives back, in whites of a wall that faces them; below 0: no land here. Without the dust and
+// the haze before it, which give back themselves what they take
+float ballMetered(ivec2 full, vec3 p, vec3 n, vec3 added) {
+    float whole = 0.0;
+    for (int i = 0; i < 4; i++) {
+        float r2 = PallBalls[i].w * PallBalls[i].w, d2 = dot(PallBalls[i].xyz, PallBalls[i].xyz);
+        if (r2 > 0.0) whole += dot(PallBallLight[i].rgb, PALL_LUMA) * nukeBallFalloff(d2, r2) * exp(-PallBallLight[i].w * sqrt(d2));
+    }
+    vec3 world = texelFetch(Sampler9, full, 0).rgb, open = blockLight(p, n, world);
+    added.r *= ballGold(pallLinear3(world));
+    vec3 back = vec3(relit(world.r, 0.0, open.r, added.r), relit(world.g, 0.0, open.g, added.g), relit(world.b, 0.0, open.b, added.b));
+    return dot(back, PALL_LUMA) / max(whole, 1e-6);
+}
+
 void main() {
     ivec2 size = textureSize(Sampler1, 0), full = ivec2(gl_FragCoord.xy);
+    bool meter = BallMeter.x > 0.0;
+    if (meter) {
+        full = ivec2(gl_FragCoord.xy * BallMeter);
+        fragColor = vec4(-1.0);
+    }
     vec4 point = InvViewProj * vec4((vec2(full) + 0.5) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
     vec3 dir = normalize(point.xyz / point.w);
     vec2 behindPixel = texelFetch(Sampler1, clamp(full, ivec2(0), size - 1), 0).rg;
@@ -236,11 +262,17 @@ void main() {
             seen = 1.0;
             air = vec3(0.0);
         }
+        // far land in the haze: the haze shows itself instead of what it takes
+        if (meter) seen = 1.0;
         // OpenAir carries raw skylight separately from lamps; torches cannot admit ball light through rock
         vec4 shades = vec4(1.0);
         if (hand) shades = ballEye();
         else shades = ballShades(full, size, p, n);
         vec3 added = ballLight(p, n, shades, flashOpening(nukeOpen(air)), BallShade.x * BallShade.y) * seen;
+        if (meter) {
+            if (!hand) fragColor = vec4(ballMetered(full, p, n, added));
+            return;
+        }
         if (dot(added, PALL_LUMA) > 1e-6) {
             ballLit = ballLitWorld(full, hand ? vec3(0.0) : p, n, 1.0, added);
             whole = true;
@@ -256,6 +288,7 @@ void main() {
             }
         }
     }
+    if (meter) return;
     if (hand) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
         if (whole) fragColor = vec4(ballLit, 0.0);

@@ -8,6 +8,8 @@ uniform vec4 BallHeld;
 // the dust of each one's wave (UnderDust): how far its edge is from ground zero, length behind it where the wind still lifts, optical depth from above, top; height of the ground at the eye from it
 uniform mat4 BallDust;
 uniform float BallGround;
+// how the lit frame is brought to the screen, of the sky's daylight: x, by the film curve of a shader pack that drew it (packLit); y, its bright end drawn together (ballShown). 0 by night
+uniform vec2 BallFilm;
 // outdoor air near the eye (scene/view/OpenAir)
 uniform sampler3D PallOpen;
 uniform vec4 PallOpenAt;
@@ -99,4 +101,22 @@ vec3 ballGlitter(vec3 p, vec4 seen, float open, float traced) {
         sum += ballGentle(PallBallLight[i].rgb * (ballDust(BallDust[i], length(l.xz), p.y - BallGround) * nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * mix(open, seen[i], traced) * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up)), BallHeld[i]);
     }
     return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
+}
+
+// Light on the lit world to the screen, linear: washed toward white far over it (PALL_CROSS, pallWashWhite); by day the bright end is drawn together under white (pallPeak), by night cut off
+// there, hue kept both ways
+vec3 ballShown(vec3 lit) {
+    lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
+    lit = pallWashWhite(lit);
+    return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), BallFilm.y);
+}
+
+// A shader pack's finished frame has been through its film curve: what it shows as f stands for more light than f, and more of the light does not make it so many times as bright. So the light
+// is taken back through the curve, added there and shown through it again; multiplied as a plain colour, sunlit land was one flat orange at white. The curve is x / (1 + x) (Reinhard et al.
+// 2002, eq. 3): t times the light then shows t f / (1 + (t - 1) f), Photon's own curve (Lottes 2016) within .04 from a third of white on, .1 in
+// darker land (BallExposureTest).
+// lin: the frame's channel; kept: share of its light that stays; block: what the frame would show under one white; added: the ball's light, whites. All linear
+float packLit(float lin, float kept, float block, float added) {
+    float light = kept * lin / max(1.0 - lin, 0.02) + added * block / max(1.0 - block, 0.25);
+    return light / (1.0 + light);
 }

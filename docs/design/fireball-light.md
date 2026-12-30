@@ -178,6 +178,21 @@ The two reviews measured each round. Their findings are why the proposal reads a
   on the world (a few whites at most) keeps the hue-kept ceiling. Full adaptation turns the
   day black (mock round 2), none shows nothing (`main`). Its weight follows the sky's ambient light (`FarView.ambient`),
   1 by day and 0 at night.
+- **The frame is held by what the land on it gives back** (`NukeLight.metered`, `fx/layer/BallMeter`). By the square root alone what faces the ball stands at 25-60 whites and even its shade is white, so far over
+  white the frame follows further (`BLINDING`). How far is metered as cameras and games do it, by the logarithmic mean of the picture
+  ([Reinhard et al. 2002](https://users.cs.utah.edu/docs/techreports/2002/pdf/UUCS-02-001.pdf), eq. 1): `fx_nuke` answers in 32 by 18 places what share of the ball's light the land there gives back, read some frames
+  later without waiting. An open field is the measure (`FIELD`: .052 of a wall that faces the ball, as measured at 1000 m). Held by that wall alone, a street 490 m from 15 kt, whose walls stand along the light and
+  in shade and give back a quarter of what a field does, was nearly black under a ball that fills half the sky. The haze and the wave's dust before the land are left out: they show themselves instead of it.
+
+  | 15 kt on the ground, noon | whites on a wall that faces the ball: by the square root | held as a field | held as metered |
+  |---|---|---|---|
+  | field, 1000 m, .5 / 1 / 2 s | 42 / 13 / 9 | 5.9 / 2.9 / 2.9 | the same |
+  | street, 490 m, .5 / .6 / .75 s | 87 / 57 / 37 | 6.7 / 4.6 / 3.5 | 16 / 15 / 14 |
+- **To the screen.** By day the bright end is drawn together under white by one share for all channels (`pallPeak`, the curve of the
+  [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) tone mapper with an earlier knee): cut off at white, lit land lost its blocks. By night it is cut off as before.
+- **Under a shader pack** the frame has been through the pack's film curve, so what it shows is no plain colour: the light is taken back through the curve, the ball's added, and both shown through it again
+  (`packLit`; x / (1 + x), Reinhard's eq. 3, which is within .04 of Photon's own curve from a third of white on). Multiplied as a colour, Photon's sunlit dirt (.36 of white against .24 of Minecraft's own) was a flat orange
+  at the limit of red in a third of its pixels a second after the flash.
 - **Earlier complaint (18.10):** "in the first seconds the second sun gives sharp shadows across the entire map". The
   fix gave faces turned away scattered and ground-reflected light, so the world is white at the peak and a face toward
   the ball is 5–6 times a side face by 2 s (`NukeGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
@@ -280,7 +295,7 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   scattered light, the lit ground's and that of lit walls (`nukeBallBounce`) stay: a shade is dark and warm, never black.
 - **Presentation:** the ground takes a low light better than a plane would (`nukeBallRough`); green things turn golden in it (`ballGold`); the
   light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
-  falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`), or the shade itself was white for the first two seconds.
+  falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`, 4.1), or the shade itself was white for the first two seconds.
 - **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
 - **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter. It is held under its peak as a whole, hue
   kept (`ballHeld`): held channel by channel, the orange light turned white, then green, in rings round the ball. Over what stands close before the eye it is a

@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.nuclear.NukeBallSurface;
+import ua.zentix.incoming.client.nuclear.NukeLight;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.OpenAir;
 import ua.zentix.scene.view.SceneDepth;
@@ -247,7 +248,12 @@ public final class NukePass {
         c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight); c.safeGetUniform("BallDust").set(f.ballDust); c.safeGetUniform("BallGround").set(f.ballGround); c.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
-        BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
+        film(c); BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
+        if (lit && !FxViews.secondary() && NukeLight.day() > 0) {
+            CardNames.open("light meter");
+            BallMeter.ask(c, f, targets.w, targets.h);
+            CardNames.close();
+        }
         CardNames.open("composite");
         quad(c, false);
         CardNames.close();
@@ -276,7 +282,7 @@ public final class NukePass {
         new Matrix4f(projection).mul(modelView).invert(INVERSE);
         RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend();
         RenderSystem.setShaderTexture(1, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId()); RenderSystem.setShaderTexture(9, targets.copy);
-        BallShadow.bind(s, blank());
+        film(s); BallShadow.bind(s, blank());
         s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallBalls").set(f.balls); s.safeGetUniform("PallBallLight").set(f.ballLight); s.safeGetUniform("BallDust").set(f.ballDust); s.safeGetUniform("BallGround").set(f.ballGround); s.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
         // the light Minecraft drew the hand in: the eye's own cell
         Minecraft mc = Minecraft.getInstance();
@@ -298,6 +304,9 @@ public final class NukePass {
         BallTimes.HAND.end(timed);
         FrameChain.mark("light: hand");
     }
+
+    /** How the lit world is brought to the screen: a pack's frame has its film curve on it. By night both as they were. */
+    private static void film(ShaderInstance s) { float day = (float) NukeLight.daySky(); s.safeGetUniform("BallFilm").set(ShaderPack.on() ? day : 0, day); }
 
     private static void rays(ShaderInstance s) { s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z); }
 
