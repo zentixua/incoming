@@ -34,7 +34,7 @@ import ua.zentix.base.inside.Shots;
 
 /**
  * The only way a part changes the world. It asks claim protection as an explosion of the event's cause, never touches a chunk that is not ready, and
- * leaves alone a block that is no longer the one the law decided about. A chunk that refused an event once refuses it to the end, to every writer of it.
+ * leaves alone a block that is no longer the one the law decided about. One writer for one event: a chunk that refused it once refuses it to the end.
  * What {@link WorldRules} forbid is for the part to know. Server thread.
  */
 public final class BlockWriter {
@@ -144,12 +144,15 @@ public final class BlockWriter {
         claims.filter(at);
     }
 
-    /** The place was refused to this event by a way beside this writer, an explosion's own list or a mod's own question: its chunk is closed as if the writer had been refused. */
-    public void refused(BlockPos at) {
-        claims.refused(at);
+    /**
+     * The place was refused not to a question but in the event's own explosion: no other writer of the event would learn of it, so its chunk is closed to them all.
+     * Only for an event that has its id for itself; one that shares it with later ones would find the chunk closed until the server stops.
+     */
+    public void close(BlockPos at) {
+        claims.close(at);
     }
 
-    /** Whether the place's chunk has refused this event already, this writer or another. Asks nobody. */
+    /** Whether the place's chunk was {@link #close}d to the event. Asks nobody. */
     public boolean closed(BlockPos at) {
         return claims.closed(at);
     }

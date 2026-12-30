@@ -410,7 +410,7 @@ public final class Blasts {
         if (!list.equals(blocks)) {
             Set<BlockPos> left = new HashSet<>(list);
             BlockWriter writer = BlockWriter.of(level, w.cause);
-            for (BlockPos p : blocks) if (!left.contains(p)) writer.refused(p);
+            for (BlockPos p : blocks) if (!left.contains(p)) writer.close(p);
             // a refusal goes by chunk: what the listener left beside the block it took stays too
             list.removeIf(writer::closed);
         }

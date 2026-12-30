@@ -13,8 +13,8 @@ import java.util.function.Function;
 
 /**
  * One conventional strike's questions to claim protection from Incoming's own writers (fragments, fires its flash lights), held by its blast area. The
- * charge and what follows from it ask through the libraries ({@code warhead.StrikeWiring}) in the same name. A chunk that refused the strike there, or
- * that a listener took a block of from the charge's own list, is closed here too ({@link BlockWriter#closed}).
+ * charge and what follows from it ask through the libraries ({@code warhead.StrikeWiring}) in the same name. A chunk that a listener took a
+ * block of from the charge's own list is closed here too ({@link BlockWriter#closed}).
  */
 public final class StrikeClaims implements BlockGate {
     private final Function<ServerLevel, ClaimQuery> query;

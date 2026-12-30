@@ -24,8 +24,9 @@ paths:
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.
 - The real charge keeps its own `Start` veto (follow-ups run only if `happened()`) and posts its own `Detonate` list after our question
-  (`Blasts.told`): a mod may answer only there. One refusal, of a question or of a position in that list, closes the chunk to every writer of the event
-  (`base/inside/Refusals`, by `Cause.event`): each wall, pane and fire has a writer of its own. Incoming's writers beside the libraries (`StrikeClaims`)
+  (`Blasts.told`): a mod may answer only there. A position it takes out closes the chunk to every writer of the event
+  (`base/inside/Refusals`, by `Cause.event`): each wall, pane and fire has a writer of its own. A refused question stays with the writer that asked: an ordinary fire has one
+  id for good, and closed by it a chunk would stay shut until the server stops. Known limit: a round whose rubble joins a running fall of another (`Wreck.takes`) writes in that one's name. Incoming's writers beside the libraries (`StrikeClaims`)
   look there first and then ask as the strike's explosion. A clod or a wreck part looks there too, then asks where it lands in its own name (it outlives its strike). The libraries ask by
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim

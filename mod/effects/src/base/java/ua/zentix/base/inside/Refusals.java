@@ -13,8 +13,8 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import ua.zentix.base.Base;
 
 /**
- * Chunks closed to an event, whichever of its writers was refused: a wall, a pane and a fire of one blast have a writer each. Not saved: what outlives a
- * restart asks anew.
+ * Chunks closed to all writers of an event: a wall, a pane and a fire of one blast have a writer each. What a question is refused stays with the writer that
+ * asked: the others ask too, and an ordinary fire has one id for good. Not saved: what outlives a restart asks anew.
  */
 public final class Refusals {
     /** Events remembered, those asked about last; one that no claim refuses takes no place. */
