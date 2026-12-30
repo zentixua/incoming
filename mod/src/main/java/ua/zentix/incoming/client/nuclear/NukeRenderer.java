@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.client.TickTime;
@@ -51,10 +54,8 @@ import java.util.List;
  */
 public final class NukeRenderer {
     private static final ResourceLocation RAIN = Incoming.id("textures/nuke/rain.png");
-    private static final float[][] ICOSPHERE = Icosphere.build(3);
-    /** Frame ball light ({@link BlackBody#light}), world-space cap center, glare parameters ({@link Sight#light}). */
-    private static final double[] BALL = new double[4], CENTRE = new double[3], GLARE = new double[5], WORLD = new double[4];
-    private static final double[] PICTURE = new double[4];
+    /** Frame ball light ({@link BlackBody#light}), the same as the picture shows it, glare parameters ({@link Sight#light}). */
+    private static final double[] BALL = new double[4], PICTURE = new double[4], GLARE = new double[5];
 
     /** Analytic circular glow ({@code nuke_flare}): flash afterimage. */
     @Nullable
@@ -158,29 +159,29 @@ public final class NukeRenderer {
         if (all.isEmpty()) return;
         Vec3 cam = view.camera();
         for (ClientNuclear.Active a : all) {
-            MushroomModel.Shape s = NukeBall.shape(a, view.partial());
-            if (s == null) continue;
+            NukeBall.Now now = NukeBall.now(a, view.partial());
+            if (now == null) continue;
             Detonation d = a.d;
+            MushroomModel.Shape s = now.shape();
             FlashLight.source(s, d.yieldKt(), d.surface(), BALL);
             double adapt = NukeLight.bodyExposure(), exposure = NukeLight.exposure(), surface = BALL[3] * exposure;
             // the ball as it stands on the picture ({@link NukeBall#shown}), its glare is of it: on film of Grable a wide white halo stays round it to about 5 s; as it rolls up, more and more of its skin alone
             BlackBody.light(NukeBall.shown(s, d.yieldKt(), d.surface()), PICTURE); double left = 1 - MushroomModel.rollUp(s.t(), d.yieldKt(), d.surface());
             for (int c = 0; c < 4; c++) PICTURE[c] = BALL[c] + (PICTURE[c] - BALL[c]) * left;
             if (PICTURE[3] * exposure < 1e-3) continue;
-            NukeBall.centre(a, s, CENTRE);
-            double dx = CENTRE[0] - cam.x, dy = CENTRE[1] - cam.y, dz = CENTRE[2] - cam.z, r = d.blocks(s.capR());
+            double dx = now.centre().x - cam.x, dy = now.centre().y - cam.y, dz = now.centre().z - cam.z, r = d.blocks(s.capR());
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
-            FlashLight.world(s, d.yieldKt(), d.surface(), WORLD);
-            double bright = Math.max(WORLD[3], 1e-12); float lr = (float) (WORLD[0] / bright), lg = (float) (WORLD[1] / bright), lb = (float) (WORLD[2] / bright);
+            double[] world = now.light();
+            double bright = Math.max(world[3], 1e-12); float lr = (float) (world[0] / bright), lg = (float) (world[1] / bright), lb = (float) (world[2] / bright);
             double top = Math.max(PICTURE[0], Math.max(PICTURE[1], PICTURE[2]));
             float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
             // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
             double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt) * NukeLight.rise(a, view.partial());
             // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall; in a mine none comes to them
-            double framed = WORLD[3] * NukeLight.frameExposure() * NukeLight.rise(a, view.partial()) * NukeLight.reached();
-            if (WORLD[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
+            double framed = world[3] * NukeLight.frameExposure() * NukeLight.rise(a, view.partial()) * NukeLight.reached();
+            if (world[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = PICTURE[3] * adapt * air;
             double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);
@@ -201,17 +202,55 @@ public final class NukeRenderer {
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             float amber = NukeSky.amber(a, cam, partial);
             if (amber <= 0.004f) continue;
-            Vec3 dir = a.d.burst().subtract(cam).normalize();
+            Vector3f dir = a.d.burst().subtract(cam).normalize().toVector3f();
+            if (dome == null) dome = dome();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.setShaderColor(1, 1, 1, amber * DOME_MOST);
             FarDraw.blend(false);
-            BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            for (float[] v : ICOSPHERE) {
-                double toward = Math.max(0, v[0] * dir.x + v[1] * dir.y + v[2] * dir.z);
-                float alpha = amber * (0.2f + 0.5f * (float) (toward * toward * toward));
-                b.addVertex(v[0] * far, v[1] * far, v[2] * far).setColor(1f, 0.55f, 0.22f, alpha);
-            }
-            FarDraw.draw(b);
+            dome.bind();
+            dome.drawWithShader(new Matrix4f(RenderSystem.getModelViewMatrix()).rotate(new Quaternionf().rotationTo(0, 1, 0, dir.x, dir.y, dir.z)).scale(far), RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            VertexBuffer.unbind();
+            RenderSystem.setShaderColor(1, 1, 1, 1);
         }
+    }
+
+    /** Share of the amber the dome has right toward the detonation, its most. */
+    private static final float DOME_MOST = 0.7f;
+    /** The dome on the card, kept for good: a unit sphere, its glow strongest straight up, turned to the detonation as it is drawn. */
+    @Nullable
+    private static VertexBuffer dome;
+
+    private static VertexBuffer dome() {
+        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        for (Vector3f v : icosphere(3)) {
+            float toward = Math.max(0, v.y);
+            b.addVertex(v.x, v.y, v.z).setColor(1f, 0.55f, 0.22f, (0.2f + 0.5f * toward * toward * toward) / DOME_MOST);
+        }
+        VertexBuffer made = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        made.bind();
+        made.upload(b.buildOrThrow());
+        return made;
+    }
+
+    /** A unit sphere of triangles: an icosahedron, each triangle parted in four so many times. */
+    private static List<Vector3f> icosphere(int parted) {
+        float p = (1 + Mth.sqrt(5)) / 2;
+        float[][] v = {{-1, p, 0}, {1, p, 0}, {-1, -p, 0}, {1, -p, 0}, {0, -1, p}, {0, 1, p}, {0, -1, -p}, {0, 1, -p},
+                {p, 0, -1}, {p, 0, 1}, {-p, 0, -1}, {-p, 0, 1}};
+        int[][] f = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6},
+                {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
+        List<Vector3f> tris = new ArrayList<>();
+        for (int[] t : f) for (int k : t) tris.add(new Vector3f(v[k]).normalize());
+        for (int s = 0; s < parted; s++) {
+            List<Vector3f> next = new ArrayList<>(tris.size() * 4);
+            for (int i = 0; i < tris.size(); i += 3) {
+                Vector3f a = tris.get(i), b = tris.get(i + 1), c = tris.get(i + 2);
+                Vector3f ab = new Vector3f(a).add(b).normalize(), bc = new Vector3f(b).add(c).normalize(), ca = new Vector3f(c).add(a).normalize();
+                next.addAll(List.of(a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca));
+            }
+            tris = next;
+        }
+        return tris;
     }
 
     // ---------------------------------------------------------------- warhead reentry
@@ -297,50 +336,5 @@ public final class NukeRenderer {
             }
         }
         FarDraw.draw(b);
-    }
-
-    // ---------------------------------------------------------------- shared
-
-    /** Icosphere: triangle vertex list {x, y, z, u, v} on a unit sphere, UV seam without stretching. */
-    static final class Icosphere {
-        private Icosphere() {}
-
-        static float[][] build(int subdivisions) {
-            float p = (1 + Mth.sqrt(5)) / 2;
-            List<Vector3f> tris = new ArrayList<>();
-            float[][] v = {{-1, p, 0}, {1, p, 0}, {-1, -p, 0}, {1, -p, 0}, {0, -1, p}, {0, 1, p}, {0, -1, -p}, {0, 1, -p},
-                    {p, 0, -1}, {p, 0, 1}, {-p, 0, -1}, {-p, 0, 1}};
-            int[][] f = {{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6},
-                    {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}};
-            for (int[] t : f) {
-                tris.add(new Vector3f(v[t[0]]).normalize());
-                tris.add(new Vector3f(v[t[1]]).normalize());
-                tris.add(new Vector3f(v[t[2]]).normalize());
-            }
-            for (int s = 0; s < subdivisions; s++) {
-                List<Vector3f> next = new ArrayList<>(tris.size() * 4);
-                for (int i = 0; i < tris.size(); i += 3) {
-                    Vector3f a = tris.get(i), b = tris.get(i + 1), c = tris.get(i + 2);
-                    Vector3f ab = new Vector3f(a).add(b).normalize(), bc = new Vector3f(b).add(c).normalize(), ca = new Vector3f(c).add(a).normalize();
-                    next.addAll(List.of(a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca));
-                }
-                tris = next;
-            }
-            float[][] out = new float[tris.size()][];
-            for (int i = 0; i < tris.size(); i += 3) {
-                float[] u = new float[3];
-                for (int j = 0; j < 3; j++) {
-                    Vector3f n = tris.get(i + j);
-                    u[j] = (float) (Math.atan2(n.z, n.x) / (2 * Math.PI) + 0.5);
-                }
-                float max = Math.max(u[0], Math.max(u[1], u[2]));
-                for (int j = 0; j < 3; j++) {
-                    if (max - u[j] > 0.5f) u[j] += 1; // triangle at the seam: UVs do not jump across the whole texture
-                    Vector3f n = tris.get(i + j);
-                    out[i + j] = new float[]{n.x, n.y, n.z, u[j] * 2, (float) (Math.acos(Mth.clamp(n.y, -1, 1)) / Math.PI)};
-                }
-            }
-            return out;
-        }
     }
 }
