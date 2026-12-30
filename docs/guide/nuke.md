@@ -211,17 +211,22 @@ while after sunset on the ground.
 
 Several bursts share one air: their clouds lean with the same wind, meet and merge.
 
-A ground burst leaves a crater and radioactive fallout downwind. Over water the same wave tears up white spray instead of
-dust. The dust rises where the wave passes, and only from ground under the open sky: none is torn up inside a closed
-house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
-roofs and rubble give much less. The layer rolls on in ridges and hollows; caught inside on open ground, you see only
-some ten metres at first. The dust then moves with the air around it: it flows around hills and buildings, rises
+A ground burst leaves a crater and radioactive fallout downwind. A burst over open water raises white spray instead of
+dust; a wave that comes off the land carries its dust out over the water. The dust rises where the wave passes, and only
+from ground under the open sky: none is torn up inside a closed house, but it blows in through doors and broken walls. Bare earth, sand, fields and forests throw up thick dust; roads,
+roofs and rubble give much less.
+
+From afar the wave is one even wall of dark dust along the whole horizon: at 15 kt about
+20 m high at 1.9 km from the burst, higher closer in and with a larger yield. Its face is dark, its crest is lit by the fireball. Billows climb the
+face, pass over the crest and stay behind, where an uneven, restless layer of dust lies. The wave goes over hills and round houses, and houses
+it is strong enough to break come down as it reaches them. Then it closes over you: on a meadow you see some 10 to 30 metres for about the
+first half minute. Most of that dust falls within a minute; the finest hangs on as a haze. The dust moves with the air around it: it rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
 air and adds up; at most eight waves lift dust at once.
 In moist air the wave leaves thin rings of mist at several heights round the ball and the stem: behind the front the air expands and cools
 below its dew point. They open from the middle, spread and melt within about ten seconds, longer for large yields; how many there are and
 how high they stand differ by place and day. In rain a dome of mist joins them.
-The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
+The wave's dust is dark brown over fields, woods and towns alike, paler over sand and white over snow. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.
 All of them need a graphics card with OpenGL 4.3: without it (macOS has none), and on an NVIDIA card run by the open Linux driver nouveau, they are not drawn at any setting, nor is the dust of breaking buildings, and houses turn into ruins without breaking into pieces. Fires after the strike still show: below OpenGL 4.4, and with nouveau, as the game's own fire on the burning blocks nearest to you.
