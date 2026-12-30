@@ -83,6 +83,7 @@ const float FOLD = 1.2;                    // presentation: deepest shade of a f
 const float AWAY = .4;
 // presentation: the dust a wave throws up is dark within: of what lights it in its own shade it has only so much, light from grain to grain (GRAINS, other matter .78), of the sky's (UNDER) and of what is left deep inside (DEEP_).
 // So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
+// Close to an eye that stands in it (3 to 14 m) it has all of that last light: there it is brown, not black
 const float GRAINS = .4, UNDER = .4, DEEP_ = .25;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
@@ -463,7 +464,7 @@ void main() {
 #ifdef VAST
             last *= mix(1., 6. - 5. * hard(), vast_); up *= mix(1., .55, vast_);      // kilometres up less of the ground is lit and near
             // the wave's dust is known by its colour, dark and brown: smoke and the pale dust of walls keep their light
-            last = mix(last, DEEP_ * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
+            last = mix(last, mix(1., DEEP_, smoothstep(3., 14., s)) * LUMPS * mix(min(pow(fold, 9.), 6.), .28 * min(pow(fold, 5.), 4.), smoothstep(.03, .2, li.y)), (1. - vast_) * brown(vec4(al, 1.)));
 #endif
             vec3 open = 1.35 * (sky + (SUNC * max(SUN.y, 0.) / 1.6 + SKYC) * (up * li.w + last * AIRC.w)); vec3 plain = ms * mix(1., UNDER, laid);
 #ifdef NIGHT
