@@ -60,7 +60,7 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
   never an average.
 
 ## Wave head at the camera and condensation rings
-- `BlastWall` holds the head's laws for the camera (`head`); the last moment is kept. The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
+- `BlastWall` holds the head's laws for the camera (`head`); one moment kept. The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
 - Head = youngest pall dust, a wedge from the front to local phase end (`tail` solves arrival + phase = t), ring on the
   actual epicentre (drift 0 at front). No ground dust inside the fireball (`underBall`, `FireballModel.groundRadius`);
   wedge, handoff (`HANDOFF_TO`) and spray stop at its edge. A wedge back younger than its phase (`backAge`) uses that
