@@ -126,9 +126,13 @@ public final class Falls {
             List<Left> of = left.stream().filter(m -> m.level == l.level && Aloft.centre(m.chunk).equals(centre) && Aloft.rules(m.chunk).equals(rules)).toList();
             int now = l.level.getServer().getTickCount();
             if (now - l.tick < LATE && of.stream().anyMatch(m -> now - m.tick < SOON || !seen(l.level, m.chunk.getPos()))) continue;
-            Wreck w = at(l.level, centre, Cause.of(Base.id("fall"), null, null, rules));
+            Cause on = Cause.of(Base.id("fall"), null, null, rules);
+            // one under way takes it only if it sees all of it: beyond its window everything holds
+            Wreck runs = all.stream().filter(w -> w.takes(l.level, centre, on) && of.stream().allMatch(m -> w.sees(m.chunk.getPos()))).findFirst().orElse(null);
             // the next time then
-            if (w.works()) return;
+            if (runs != null && runs.works()) continue;
+            Wreck w = runs != null ? runs : begin(l.level, centre, on);
+            w.places.add(centre);
             Long2ObjectOpenHashMap<BlockState> holes = new Long2ObjectOpenHashMap<>();
             List<Aloft.One> flown = new ArrayList<>();
             for (Left m : of) {
@@ -188,6 +192,10 @@ public final class Falls {
             w.places.add(at.immutable());
             return w;
         }
+        return begin(level, at, cause);
+    }
+
+    private Wreck begin(ServerLevel level, BlockPos at, Cause cause) {
         Wreck w = new Wreck(this, ++ids, level, at.immutable(), cause);
         all.add(w);
         if (Trace.on()) Trace.write("fall", Vec3.atCenterOf(at), w.id, all.size(), "its number, falls under way: %s", cause.brief(level));
