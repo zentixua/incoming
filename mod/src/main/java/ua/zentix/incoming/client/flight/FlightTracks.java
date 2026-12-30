@@ -46,7 +46,7 @@ public final class FlightTracks {
      * projectile vanishes sooner, as soon as required time lacks data ({@link FlightTrack#covers}); this timeout
      * prevents a server pausing a second from cutting distant sound.
      */
-    private static final int STALE = 40;
+    static final int STALE = 40;
     /**
      * Ended flight retained this long: sound travels no longer to ear ({@link Hearing#MAX_DELAY}), distant trail
      * fades in that time.
@@ -135,6 +135,8 @@ public final class FlightTracks {
                     FAR.put(f.id(), drawn ? FarPath.of(at, f, t.arrivals(), t.drawn(f, tick), tick - t.lastTick()) : FarPath.of(at, f, beside(f.pos())));
             }
         }
+        // a recording made before does not tell who is gone
+        if (packet.tick() == S2C.FarFlights.NO_TICK) for (S2C.FarFlight f : packet.flights()) if (FAR.get(f.id()) != null) FAR.get(f.id()).untold();
         if (!packet.whole()) return;
         Set<UUID> here = packet.flights().stream().map(S2C.FarFlight::id).collect(Collectors.toSet());
         FAR.forEach((id, p) -> {
@@ -168,7 +170,7 @@ public final class FlightTracks {
             FarPath p = e.getValue();
             boolean stands = !runs && p.drawn() != null;
             // no word of anything for so long: the connection is gone
-            S2C.FarFlight f = stands ? p.drawn() : p.quiet() > STALE ? null : p.next();
+            S2C.FarFlight f = stands ? p.drawn() : p.quiet() > p.patience() ? null : p.next();
             if (f == null) return true;
             receive(f, tick);
             return f.ended();

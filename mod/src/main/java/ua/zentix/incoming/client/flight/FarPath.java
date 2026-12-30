@@ -50,6 +50,7 @@ final class FarPath {
     private boolean news;
     /** Client ticks since its last packet. */
     private int quiet;
+    private int patience = FlightTracks.STALE;
     /** From its path to where it is drawn: blocks and degrees. */
     private Vec3 off = Vec3.ZERO;
     private float yawOff, pitchOff, rollOff;
@@ -199,6 +200,16 @@ final class FarPath {
     /** Its known end is at {@code at}. */
     boolean endsAt(Vec3 at) {
         return end < Double.POSITIVE_INFINITY && last().f.pos().distanceToSqr(at) < 1;
+    }
+
+    /** Its packets do not say when it is gone: it is, soon after the last one. */
+    void untold() {
+        patience = last().f.period() + 2;
+    }
+
+    /** Client ticks without a packet after which it is gone. */
+    int patience() {
+        return patience;
     }
 
     /** Client ticks since its last packet. */

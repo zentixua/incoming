@@ -38,7 +38,7 @@ public final class Playout {
 
     /** The server tick shown, fractional; NaN: not started. */
     double shown = Double.NaN;
-    /** Server ticks per client tick, as they were heard of ({@link #RATE_TICKS}; 1 until a quarter of them have passed, and within {@link #UNEVEN}). */
+    /** Server ticks per client tick, as they were heard of ({@link #RATE_TICKS}), at the last word of the server; 1 within {@link #UNEVEN}. */
     private double rate = 1;
     /** Client ticks counted, up to {@link #RATE_TICKS}. */
     private int ticks;
@@ -110,16 +110,18 @@ public final class Playout {
     /** A client tick in which {@code came} server ticks were heard of, the last one {@code newest}; {@code word}: from the server, not as those a packet stands for till the next. */
     public void count(double came, double newest, boolean word) {
         quiet = came > 0 ? 0 : quiet + 1;
-        if (quiet > 0) steady = 0;
+        // server ticks missed: a slow server is quiet between two of its ticks
+        double missed = quiet * rate();
+        if (missed >= 1) steady = 0;
         else if (word) steady++;
-        stall = quiet >= 2 || (stalled && steady < 2 && !Double.isNaN(shown) && newest < shown);
+        stall = missed >= 2 || (stalled && steady < 2 && !Double.isNaN(shown) && newest < shown);
         // the server's rate: what came per client tick over the last RATE_TICKS (a stall's burst makes up its quiet ticks)
         counted += came - counts[countAt];
         counts[countAt] = came;
         countAt = (countAt + 1) % RATE_TICKS;
         if (ticks < RATE_TICKS) ticks++;
-        if (ticks >= RATE_TICKS / 4) rate = Math.abs(counted - ticks) <= UNEVEN ? 1 : counted / ticks;
-        if (!stalled) pace = rate;
+        if (word) rate = Math.abs(counted - ticks) <= UNEVEN ? 1 : counted / ticks;
+        if (!stalled || word) pace = rate;
     }
 
     /** Goes on by that client tick: {@code keeps} ticks behind {@code newest} (by the tick shown), {@code ahead} ticks nearer to the limit of its prediction than it says. */

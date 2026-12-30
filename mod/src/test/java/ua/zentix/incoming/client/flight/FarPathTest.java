@@ -153,6 +153,34 @@ class FarPathTest {
         }
     }
 
+    /** On a slow server a flight goes at that server's pace, behind it, not on ahead by the client's; and it does not stand and jump. */
+    @Test
+    void aSlowServerIsNotRunAheadOf() {
+        for (int tps : new int[]{5, 7, 10, 12, 15}) for (int period : new int[]{2, 4}) try (FlightPlay play = new FlightPlay()) {
+            UUID id = new UUID(8, tps);
+            int sent = 0;
+            double was = 0, rate = tps / 20.0, most = -99;
+            for (int c = 1; c < 600; c++) {
+                double server = c * rate;
+                for (; sent + 1 <= server; ) if (++sent % period == 0) play.hear(sent, sent % 4 == 0, packet(id, period, place(sent), FlightPhase.CRUISE, sent));
+                play.tick(c);
+                play.far();
+                Vec3 at = FlightPlay.drawn(id, c);
+                if (at == null) continue;
+                double shown = at.x / 12;
+                String name = tps + " a second, packets every " + period + ", tick " + c + ": shown " + shown + ", server " + server + ", step " + (shown - was);
+                most = Math.max(most, shown - server);
+                assertTrue(shown - server < 13, name);
+                if (c > (tps < 10 ? 450 : 250)) {
+                    assertTrue(shown < server + 1.5 && shown > server - 6, name);
+                    assertEquals(rate, shown - was, 0.35 * rate, name);
+                }
+                was = shown;
+            }
+            System.out.println("slow " + tps + "/" + period + ": most ahead " + most);
+        }
+    }
+
     /** The end the server tells of is the last of it: a late packet does not bring it back. */
     @Test
     void nothingComesAfterTheEnd() {

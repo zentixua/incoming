@@ -104,7 +104,10 @@ public final class FarFlights {
                 }
                 if (sent.isEmpty() && !(silent && told.contains(player.getUUID()))) continue;
                 PacketDistributor.sendToPlayer(player, new S2C.FarFlights(sent, level.getGameTime(), silent));
-                if (sent.isEmpty()) told.remove(player.getUUID());
+                // in a frozen world time stands, and the client cannot tell this packet from the one before
+                if (sent.isEmpty()) {
+                    if (level.tickRateManager().runsNormally()) told.remove(player.getUUID());
+                }
                 else level.getData(ModAttachments.LOST_FLIGHTS).told.add(player.getUUID());
             }
         }

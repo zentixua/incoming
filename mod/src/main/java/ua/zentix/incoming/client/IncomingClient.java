@@ -449,9 +449,10 @@ public final class IncomingClient {
         public void blast(S2C.Blast p) {
             Replay.event("blast", live -> {
                 if (!live) return;
+                // known at once, or the server's list, which comes with it, would build its cloud a second time
+                ClientStrikeClouds.live(p);
                 Runnable show = () -> {
                     if (ownBlasts()) BlastEffects.blast(p);
-                    ClientStrikeClouds.live(p);
                 };
                 p.projectile().ifPresentOrElse(id -> FlightTracks.landed(id, p.pos(), show), show);
             });
@@ -740,10 +741,8 @@ public final class IncomingClient {
         public void intercept(S2C.Intercept p) {
             Replay.event("intercept", live -> {
                 if (!live) return;
-                FlightTracks.intercepted(p.target().orElse(null), p.pos(), () -> {
-                    BlastEffects.intercept(p);
-                    ClientStrikeClouds.live(p);
-                });
+                ClientStrikeClouds.live(p);
+                FlightTracks.intercepted(p.target().orElse(null), p.pos(), () -> BlastEffects.intercept(p));
             });
         }
 
