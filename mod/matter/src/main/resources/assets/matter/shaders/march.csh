@@ -89,6 +89,9 @@ const float AWAY = .4;
 // So its face turned away is dark and its crests alone are lit; by the light of other smoke face and crest were of one tone
 // Close to an eye that stands in it (3 to 14 m) it has all of that last light, and by the reference that is a rust brown: there it is brown, not black. LUMPS and DEEP_ go together: their product is the shade of the mass seen from outside
 // What looks at the open sky keeps it (TOPS), and a lump turned to the burst up to so much more of its light (LIT_): the crests alone are lit
+// presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
+// evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
+const vec3 BROWNS = vec3(.8, .59, .32); const float ROUNDS = 1.7;
 const float GRAINS = .4, UNDER = .4, DEEP_ = .13, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
@@ -524,9 +527,12 @@ void main() {
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
 #ifdef VAST
-                * min(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, .55)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
 #else
                 * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
+#endif
+#ifdef VAST
+                gl *= mix(vec3(1), BROWNS, laid);
 #endif
                 READ(1); }
             vec4 ph = whole(phases);
