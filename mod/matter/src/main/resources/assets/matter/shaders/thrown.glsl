@@ -22,9 +22,9 @@ float stands(vec2 q, float top) {
     float n = .67 * unoise(94, vec3(q / (.72 * top), 0)) + .33 * unoise(95, vec3(q / (.35 * top), 0)), swell = unoise(96, vec3(q / (3.6 * top), 0));
     float s = max(1. + 2.4 * (n - .5), LOW_) * mix(.6, 1.36, smoothstep(.25, .8, swell)); return s / (1. + max(s - 1., 0.) * .35);   // the highest lean back, or one alone stood up as a tower
 }
-// The roll: dust is cut from the ground at the foot of the front and rides up over a hump that runs along under it, slows, tips over the crest and stays behind. So it is born FOOT of a crest high and not in its whole
-// height, or no lump would ever be low on the face and later high; the hump lifts it to RISES of a crest within CLIMBS of the time the wind blows. Cells too wide to tell a face stamp it whole
-const float FOOT = .3, RISES = .66, CLIMBS = .5;
+// The roll: dust is cut from the ground at the foot of the front and rides up over a hump that runs along under it, slows, tips over the crest and stays behind. So it is born FOOT of a crest high: at once in its whole
+// height, and no lump would ever be low on the face and later high; much lower, and the front is a ramp; the hump lifts it to RISES of a crest within CLIMBS of the time the wind blows. Cells too wide to tell a face stamp it whole
+const float FOOT = .45, RISES = .76, CLIMBS = .58;
 float whole_(vec4 th, float cell) { return smoothstep(.3, .6, cell / th.z); }
 // How high the hump lifts the dust at a place, in crests: more even than the stamp, or it makes mountains
 float humps(vec2 q, float top) { return RISES * mix(1., stands(q, top), .45); }

@@ -9,12 +9,12 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
 // presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
-// The motion the hump gives the layer over it, at an age and height (crests): ahead in parts of the throw, and up in crests in the time the wind blows. Up it grows from the ground to the dust's top and is spent at twice that height.
+// The motion the hump gives the layer over it, at an age and height (crests): ahead in parts of the throw, and up in crests in the time the wind blows. Up it is one from WHOLE of a crest to the dust's top, so little air has to come in, and is spent at twice that height.
 // The air gets it as its place on the way changes, and with it as much room as that motion needs (u.w below): by a push alone the pressure undid it, by room alone it ran out behind and blew the dust back from the foot
 // presentation: LIFTS: the few sweeps of the pressure leave about half of the way up (est., by the lab); RUNS, SPENT_: how fast ahead and till when
-const float LIFTS = 2.3, RUNS = .55, SPENT_ = .95;
+const float WHOLE = .3, LIFTS = 1.3, RUNS = .55, SPENT_ = .95;
 vec2 rides(float s, float y, float high) {
-    if (s <= 0. || s >= CLIMBS + SETTLES) return vec2(0); vec2 h_ = hump(s, high); float n = max(y, 0.) / h_.x, up = n < 1. ? n : max(2. - n, 0.);
+    if (s <= 0. || s >= CLIMBS + SETTLES) return vec2(0); vec2 h_ = hump(s, high); float n = max(y, 0.) / h_.x, up = n < 1. ? min(max(y, 0.) / WHOLE, 1.) : max(2. - n, 0.);
     return vec2(RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n), LIFTS * h_.y * up);
 }
 const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = 1.3, WILD = 90.;
@@ -29,10 +29,12 @@ vec3 slope(int seed, vec3 p) {
 }
 // Whirls about 1 strong, a half and a quarter of a crest wide: wider ones do not turn over while one looks, they only lift a hill. Without a source of their own, or the pressure would undo them. No place has more
 // than 2: the product of two slopes has a long tail, and what stood in it rose as a tower.
-vec3 eddies(vec3 x, float top, float cell) {
+vec3 eddies(vec3 x, float top, float cell, int seed) {
     vec3 p = x / (.5 * top), o = x / (.26 * top); vec2 told = 1. - smoothstep(.25, .55, cell / (vec2(.5, .26) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
-    vec3 e = 3. * told.x * cross(slope(97, p), slope(98, p)) + 2. * told.y * cross(slope(99, o), slope(100, o)); return e / sqrt(1. + .25 * dot(e, e));
+    vec3 e = 3. * told.x * cross(slope(97 + seed, p), slope(98 + seed, p)) + 2. * told.y * cross(slope(99 + seed, o), slope(100 + seed, o)); return e / sqrt(1. + .25 * dot(e, e));
 }
+// presentation: the murk behind the front does not calm: whirls go on pushing the air of its dust, TURNS sets in turn in the time the wind blows, by STIRS throws in that time; from FROM on, they die at TO
+const float TURNS = 2., STIRS = 1.5, FROM = .35, TO = 6.;
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;
     vec4 s0 = texelFetch(S, t, 0); float dust = s0.y + s0.z, laden = 0.;
@@ -65,6 +67,14 @@ void main() {
                 }
             }
         }
+        float age = since / cs.y;
+        if (age > FROM && age < TO && dust > .001 && at < 1.2) {
+            float turn = age * TURNS, much = DTY * STIRS * min(dust * 20., 1.) * smoothstep(FROM, 2. * FROM, age) * (1. - smoothstep(.5 * TO, TO, age)) * (1. - smoothstep(.7, 1.2, at)); int n_ = 4 * int(turn);
+            if (much > 0.) {
+                vec3 e = min(th.x, WILD) * mix(eddies(x, th.z, h.x, n_), eddies(x, th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn))); 
+                for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += much * e[a];
+            }
+        }
         // each level side of the cell by its own place: taken from the middle the wave stood half a cell too near on one side of the burst and too far on the other
         for (int a = 0; a < 3; a++) {
             if (open[a] <= 0. || (only >= 0 && a != only)) continue;
@@ -74,7 +84,7 @@ void main() {
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * min(th.x, WILD) * eddies(p, th.z, h.x)[a];
+            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * min(th.x, WILD) * eddies(p, th.z, h.x, 0)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }

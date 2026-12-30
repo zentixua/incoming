@@ -126,9 +126,9 @@ vec3 lamps(vec3 p, int L) {
     return pow(mix(w, 1. - dark * dark, .5), vec3(2.2)) * .5 * near * exp(-.42 * way);
 }
 const float ROUND_ = .3, BY_DAY = .2;                     // presentation: of a great burst's light, what comes to matter from the lit ground and air round it, on the side away from the ball too. By count it is a third (ground of albedo .3 over half of what a wall sees, and the glowing air), and so it is by day; by that the wave stood by night as a black slab on the bright ground
-// presentation: that light goes through the dust round the burst far more easily than the eye does: CLEAR of what other light loses on its way there, and NARROW of it once more over the last NEARBY m. So the crest of a wave and all that stands out behind it is lit, its face turned
-// away is dark by the dust behind it, foot most, and every billow has a side of its own. So much is lost that way as .03 to .05 a metre of a wave's dust, which is 1 to 2 thick to the eye. By the full loss a wave was lit in its uppermost metre alone, and face and mass were of one tone
-const float CLEAR = .04, NARROW = .5, NEARBY = 10., KEY = 1.5;
+// presentation: that light goes through the dust round the burst far more easily than the eye does: CLEAR of what other light loses on its way there, and NARROW of it once more over the last NEARBY m, which is what darkens the face. So the crest of a wave and all that stands out behind it is lit, its face turned
+// away is dark by the dust behind it, foot most, and every billow has a side of its own. So much is lost far off as .03 to .06 a metre of a wave's dust, which is 1 to 2 thick to the eye. By the full loss a wave was lit in its uppermost metre alone, and face and mass were of one tone
+const float CLEAR = .07, NARROW = 1.6, NEARBY = 16., KEY = 1.8;
 const float BALLLIT = 1.6;                 // presentation: the same of what matter gives back by a great burst, held back less: light and shade of the billows stay apart
 const float PASSED = .7;                    // presentation: what a node by great cells takes of its neighbours' fire light: it spreads over a node or two
 // presentation: the light of a core within a rolled cap falls to the eye evenly, from NEAR to none at SPENT of its radii, after it is held back. Held back to its fourth root and cut off where the cloud's own smoke ends it lay
