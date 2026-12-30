@@ -5,8 +5,8 @@
 // SLOW: this pass has the laws too slow for every step too (Shifts): the fall of fine dust, what is laid down and passes into the haze, the eddies' mixing, over the time LONG since they last went along this axis.
 #ifdef SLOW
 #include leaving
-#endif
 #include account
+#endif
 // Matter and heat: one axis of a conservative flux-form semi-Lagrangian step (Lin and Rood 1996) with van Leer slopes;
 // each axis divides by the air left in the cell by the axes before it, so even matter stays even. What falls is carried by the air's
 // speed less its own fall, so it too is never less than nothing.
@@ -246,9 +246,6 @@ void main() {
     }
     uvec4 f = pack(f0, f1); F[id] = f; if (i == 0 || i == 16) edge[edgeAt(bi, i >> 4, c)] = f;
     barrier();
-    // what went over the side where no brick is beside, of this level or a coarser one
-    vec2 over = vec2(0); float v = CELL[L].x * CELL[L].y * CELL[L].z; bool ends = br[bi].par < 0 && (n0 < 0 || n1 < 0);
-    if (ends && id == 0) for (int n = 0; n < 272; n += 17) over += (n0 < 0 ? max(-unpackHalf2x16(F[n].x), 0.) : vec2(0)) + (n1 < 0 ? max(unpackHalf2x16(F[n + 16].x), 0.) : vec2(0));
 #ifdef SLOW
     vec4 gone = vec4(0);
 #endif
@@ -277,14 +274,13 @@ void main() {
             imageStore(O, base + c, grain(q1, 0, c)); imageStore(O2, base + c, grain(q2, 3, c));
         }
     }
-    uvec3 at = uvec3(SEED * 31, gl_WorkGroupID.x, AX);
-    if (ends && id == 0) { tell(6, over.x * v, at + 2u); tell(12, over.y * v, at + 5u); }
 #ifdef SLOW
     if (AX != 1 || lays == 0u && br[bi].thin == 0) return;     // nothing leaves here; the whole group knows it
     barrier();                                              // the others have read what is written over now
     F[id] = floatBitsToUint(gone); barrier();
     if (i == 0) { vec4 s = vec4(0); for (int n = 0; n < 16; n++) s += uintBitsToFloat(F[id + n]); F[id] = floatBitsToUint(s); }
     barrier();
+    uvec3 at = uvec3(SEED * 31, gl_WorkGroupID.x, AX); float v = CELL[L].x * CELL[L].y * CELL[L].z;
     if (id == 0) { vec4 s = vec4(0); for (int n = 0; n < 272; n += 17) s += uintBitsToFloat(F[n]); tell(2, s.x * v, at); tell(4, s.z * v, at + 1u); tell(8, s.y * v, at + 3u); tell(10, s.w * v, at + 4u); }
 #endif
 }

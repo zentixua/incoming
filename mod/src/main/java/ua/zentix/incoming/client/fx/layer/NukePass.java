@@ -65,6 +65,9 @@ public final class NukePass {
         public final Vector4f ballUnder = new Vector4f();
         /** Ceiling of each one's light on the world, 0: none. */
         public final Vector4f ballHeld = new Vector4f();
+        /** The dust each one's light comes through ({@code UnderDust}), and the height of the ground at the eye from it. */
+        public final Matrix4f ballDust = new Matrix4f().zero();
+        public float ballGround;
         public boolean ballsLit;
         public final Fire fire0 = new Fire(), fire1 = new Fire();
         /** Exposure of the frame, and of a glowing body in it. */
@@ -83,7 +86,7 @@ public final class NukePass {
         public final Vector4f faceShade = new Vector4f(1, .5f, .8f, .6f);
 
         /** Nothing of detonations: what the pass is prepared with. */
-        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballUnder.zero(); ballHeld.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
+        public void clear() { drawn = 0; at.zero(); look.zero(); shell.zero(); glow.zero(); balls.zero(); ballLight.zero(); ballUnder.zero(); ballHeld.zero(); ballDust.zero(); ballsLit = false; fire0.clear(); fire1.clear(); flash.set(1, 0, 0, 0); }
     }
 
     static final Frame NONE = new Frame();
@@ -241,7 +244,7 @@ public final class NukePass {
         c.safeGetUniform("PallFire0").set(fire0 >= 0 ? f.fire0.params : ZERO); c.safeGetUniform("PallFire1").set(fire1 >= 0 ? f.fire1.params : ZERO);
         c.safeGetUniform("PallFireAt0").set(f.fire0.at.x, f.fire0.at.y, f.fire0.at.z); c.safeGetUniform("PallFireAt1").set(f.fire1.at.x, f.fire1.at.y, f.fire1.at.z);
         c.safeGetUniform("Haze").set(haze.x, haze.y, haze.z, haze.w);
-        c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight); c.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
+        c.safeGetUniform("PallBalls").set(lit ? f.balls : ZERO); c.safeGetUniform("PallBallLight").set(f.ballLight); c.safeGetUniform("BallDust").set(f.ballDust); c.safeGetUniform("BallGround").set(f.ballGround); c.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
         c.safeGetUniform("PallOpenSky").set(f.openSky.x, f.openSky.y, f.openSky.z); c.safeGetUniform("PallFaceShade").set(f.faceShade.x, f.faceShade.y, f.faceShade.z, f.faceShade.w);
         c.safeGetUniform("PallFlash").set(f.flash.x, f.flash.y, f.flash.z, f.flash.w); c.safeGetUniform("PallAmber").set(f.amber.x, f.amber.y, f.amber.z);
         BallShadow.bind(c, none); PallAir.bind(c, open && BallTimes.way != BallTimes.Way.OPEN); SceneDepth.bindSee(c);
@@ -274,7 +277,7 @@ public final class NukePass {
         RenderSystem.disableDepthTest(); RenderSystem.depthMask(false); RenderSystem.disableBlend();
         RenderSystem.setShaderTexture(1, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId()); RenderSystem.setShaderTexture(9, targets.copy);
         BallShadow.bind(s, blank());
-        s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallBalls").set(f.balls); s.safeGetUniform("PallBallLight").set(f.ballLight); s.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
+        s.safeGetUniform("InvViewProj").set(INVERSE); s.safeGetUniform("PallBalls").set(f.balls); s.safeGetUniform("PallBallLight").set(f.ballLight); s.safeGetUniform("BallDust").set(f.ballDust); s.safeGetUniform("BallGround").set(f.ballGround); s.safeGetUniform("BallHeld").set(f.ballHeld.x, f.ballHeld.y, f.ballHeld.z, f.ballHeld.w);
         // the light Minecraft drew the hand in: the eye's own cell
         Minecraft mc = Minecraft.getInstance();
         BlockPos eye = BlockPos.containing(mc.gameRenderer.getMainCamera().getPosition());
