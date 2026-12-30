@@ -174,10 +174,12 @@ public final class ClientGas {
      * its blocks are opened, and without its ground a far launch stood in the air 130 m over the sea level of a flat world and lost all it gave the ground.
      */
     public static void datum(@Nullable ClientLevel of, double y) {
-        if (!Double.isNaN(y)) { datum = (int) Math.round(y); told = new java.lang.ref.WeakReference<>(of); }
+        if (!Double.isNaN(y)) { if (datum != (int) Math.round(y)) datums++; datum = (int) Math.round(y); told = new java.lang.ref.WeakReference<>(of); }
     }
 
-    private static int datum;
+    private static int datum, datums;
+    /** Grows with each other ground told of: what stood on the one before is asked anew. */
+    public static int datums() { return datums; }
     /** The level it was told of. */
     private static java.lang.ref.WeakReference<ClientLevel> told = new java.lang.ref.WeakReference<>(null);
 

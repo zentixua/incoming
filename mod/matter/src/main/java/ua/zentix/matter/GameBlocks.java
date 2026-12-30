@@ -35,11 +35,9 @@ final class GameBlocks implements WorldBlocks {
     private Vec3 eye = Vec3.ZERO;
     private final Set<GasBricks.Brick> read = new LinkedHashSet<>();
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-    /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
-    private Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
-    private long farAt = -1, farSince;
-    /** What borrows its height from a chunk that changed is not dropped with it: some time later all are read anew. */
-    private boolean stale;
+    /** Surfaces of absent chunk columns, as known at {@link #farAt}. */
+    private final FarTops far = new FarTops();
+    private long farAt = -1; private int datums;
 
     /** Surfaces under the bricks not read yet, by level and place: a cloud opens many bricks one above another, and those under the coarsest lie in thousands of chunks. */
     private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
@@ -61,21 +59,11 @@ final class GameBlocks implements WorldBlocks {
         while (exact && bricks.pending() > 0) await();
     }
 
-    /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
-    private void drop() { if (!far.isEmpty()) far = new Long2ObjectOpenHashMap<>(); }
-
-    /** Events change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
+    /** Events change blocks every frame: only the chunks they name are asked again. */
     private void forget() {
-        long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now && !(stale && t - farSince > 2e9)) return;
-        stale = farAt != now;
-        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { drop(); farSince = t; stale = false; }
-        farAt = now;
-    }
-
-    private void changed(int x0, int z0, int x1, int z1) {
-        if (x1 < x0) return;
-        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > far.size()) { drop(); return; }
-        for (int x = x0 >> 4; x <= x1 >> 4; x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) far.remove(ChunkPos.asLong(x, z));
+        long now = ClientGas.land().changes(), t = System.nanoTime();
+        if (farAt != now && !ClientGas.land().since(farAt, (x0, z0, x1, z1) -> far.changed(x0, z0, x1, z1, t))) far.drop();
+        farAt = now; far.frame(t); if (datums != ClientGas.datums()) { datums = ClientGas.datums(); far.back(); }
     }
 
     /** Reads for what the frame asked. */
@@ -103,8 +91,9 @@ final class GameBlocks implements WorldBlocks {
     private int top(int x, int z) {
         Held h = held(x >> 4, z >> 4);
         if (h.chunk != null) { if (h.tops == null) h.tops = ClientGas.tops(h.x, h.z); return ClientGas.top(h.chunk, h.tops, x, z); }
-        if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) far.put(at, h.tops = ClientGas.unread()); }
-        return ClientGas.ground(level, x, z, h.tops);
+        if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) h.tops = far.add(at); }
+        boolean own = h.tops[16] == ClientGas.UNREAD; int y = ClientGas.ground(level, x, z, h.tops); if (own && h.tops[16] != ClientGas.UNREAD) far.lent(ChunkPos.asLong(h.x, h.z));
+        return y;
     }
 
     /** The same where points lie so far apart that no other asks for their chunk's: nothing is kept. */
