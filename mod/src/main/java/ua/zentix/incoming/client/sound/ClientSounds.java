@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.sound;
 
 import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.OwnSources;
-import ua.zentix.base.api.sound.Outdoor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;

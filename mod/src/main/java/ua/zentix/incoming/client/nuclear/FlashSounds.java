@@ -504,8 +504,6 @@ public final class FlashSounds {
             volume = 0.001f;
         }
 
-
-
         /** {@code loud}: by the cloud's size in the sky and the breath. */
         void lead(Vec3 ear, Vec3 way, double loud) {
             Vec3 at = ear.add(way.yRot((float) (side == 0 ? WIDE : -WIDE)).scale(3));
