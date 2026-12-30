@@ -55,6 +55,7 @@ public final class StrikeLab {
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
+            case "raid" -> LabRaid.run(out, set);
             case "mushroom" -> LabMushroom.run(out, set);
             case "swept" -> LabSwept.run(out, set);
             case "joined" -> LabMushroom.joined(set);
