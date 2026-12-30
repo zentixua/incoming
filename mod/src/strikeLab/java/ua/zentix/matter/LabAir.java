@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Whose dust is where, and which way the air goes. The dust of one giver is told from all other by its colour, which the solver carries along and the flow does not know of: a run dyed is the same run.
+ * Whose dust is where, and which way the air goes. The dust of one giver is told from all other by its colour, which the solver carries along and the flow does not know of: but for the rounding of the last bit a run dyed is the same run.
  */
 final class LabAir {
     private LabAir() {}
