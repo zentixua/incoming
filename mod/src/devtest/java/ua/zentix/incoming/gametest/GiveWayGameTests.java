@@ -2,10 +2,12 @@ package ua.zentix.incoming.gametest;
 
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
@@ -53,7 +55,8 @@ public final class GiveWayGameTests {
         StrikeGameTests.afterTest(h, () -> areas.release(level, area));
         areas.hold(level, area);
         level.getChunkSource().runDistanceManagerUpdates();
-        h.runAfterDelay(2, () -> {
+        // Until its read from disk is over, which ends on the server's thread, a chunk has no step to hold back: how many ticks that takes is the disk's matter
+        h.startSequence().thenWaitUntil(() -> h.assertTrue(inTheMaking(level, at), "nothing of the area is read yet")).thenExecute(() -> {
             h.assertFalse(Terrain.ready(level, at.x, at.z), "the area is made already: the test checks nothing");
             h.assertFalse(GiveWay.waiting(level), "nobody waits yet");
             GiveWay way = GiveWay.of(level);
@@ -63,9 +66,20 @@ public final class GiveWayGameTests {
             for (int k = 0; k < 40 && way.steps() == before; k++) waited.getChunk(at.x + 200 + 20 * k, 200 + 100 * place);
             h.assertTrue(way.steps() > before, "no step of ours was held back while the server waited");
             h.assertFalse(GiveWay.waiting(level), "the wait is over");
-        });
-        h.runAfterDelay(3, () -> h.succeedWhen(() -> {
+        }).thenWaitUntil(() -> {
             for (int x = at.x - 6; x <= at.x + 6; x++) for (int z = at.z - 6; z <= at.z + 6; z++) h.assertTrue(Terrain.ready(level, x, z), "chunk " + x + " " + z + " is not made");
-        }));
+        }).thenSucceed();
+    }
+
+    /** Whether a chunk of the area is past its read from disk: its steps are under way. */
+    private static boolean inTheMaking(ServerLevel level, ChunkPos at) {
+        for (int x = at.x - 6; x <= at.x + 6; x++) {
+            for (int z = at.z - 6; z <= at.z + 6; z++) {
+                ChunkHolder holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
+                ChunkStatus made = holder == null ? null : holder.getPersistedStatus();
+                if (made != null && made.isAfter(ChunkStatus.EMPTY)) return true;
+            }
+        }
+        return false;
     }
 }
