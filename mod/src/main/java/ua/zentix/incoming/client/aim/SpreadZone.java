@@ -41,7 +41,7 @@ public final class SpreadZone {
     private static final float[] TINT = {0xE2 / 255f, 0x32 / 255f, 0x20 / 255f, 0.36f}, EDGE = {1, 0x5A / 255f, 0x48 / 255f, 1};
     /** Reading the ground takes no longer a frame, ns; before the zone is first seen it may take more. */
     private static final long NANOS = 1_000_000, FIRST = 2_000_000;
-    /** The zone comes up in this time once all its ground is read, ns: laid over a half-read wood it would lie on the crowns first and jump off them. */
+    /** The zone comes up in this time once all its ground is read, ns, and is not drawn on ground that is not: over a half-read wood it would lie on the crowns first and jump off them. */
     private static final long FADE = 150_000_000;
     /** The map goes to the card no oftener, ns. */
     private static final long APART = 50_000_000;
@@ -59,7 +59,7 @@ public final class SpreadZone {
     /** Spent since the start, for whoever measures: reading, laying, ns, and how often it was laid. Render thread. */
     static final long[] SPENT = new long[3];
     private static boolean due;
-    /** When the ground was read whole for the first time since the sight went up; 0: not yet, and the zone is not drawn. */
+    /** Since when the ground under the zone is known; 0: it is not, and the zone is not drawn. */
     private static long whole;
     private static final Matrix4f INVERSE = new Matrix4f();
 
@@ -145,6 +145,8 @@ public final class SpreadZone {
         due |= GROUND.read(zone.centre().x, zone.centre().z, zone.radius(), level.getGameTime(), whole == 0 ? FIRST : NANOS, (x, z, out) -> tops(level, x, z, out));
         long read = System.nanoTime(), now = clock.getAsLong();
         SPENT[0] += read - start;
+        // once up it stays while the ground under the circle itself is known: what is read ahead round it may lag
+        if (whole != 0 && !GROUND.known(zone.centre().x, zone.centre().z, zone.radius())) whole = 0;
         if (whole == 0) {
             if (!GROUND.complete()) return;
             whole = now;
@@ -170,13 +172,14 @@ public final class SpreadZone {
         SPENT[2]++;
     }
 
-    private static void tops(ClientLevel level, int cx, int cz, short[] out) {
+    private static boolean tops(ClientLevel level, int cx, int cz, short[] out) {
         LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
         for (int i = 0; i < 256; i++) {
             int x = cx * 16 + (i & 15), z = cz * 16 + (i >> 4);
-            double top = chunk == null ? TerrainTiles.dustGround(x, z) : DustTop.top(chunk, x, z) + 1;
+            double top = chunk == null ? TerrainTiles.sightGround(x, z) : DustTop.top(chunk, x, z) + 1;
             out[i] = (short) (Double.isNaN(top) ? SpreadGround.UNKNOWN : Math.round(top));
         }
+        return chunk != null || TerrainTiles.sightRead(cx, cz);
     }
 
     private static int upload(int texture, int side, FloatBuffer from) {

@@ -28,10 +28,13 @@ final class SpreadGround {
     /** Chunks kept: more than the widest map holds. */
     private static final int KEPT = 3 * (2 * MOST + 1) * (2 * MOST + 1) / 2;
 
-    /** The tops of one chunk's columns into {@code out}, x fastest: first air over what is firm, or {@link #UNKNOWN}. */
+    /**
+     * The tops of one chunk's columns into {@code out}, x fastest: first air over what is firm, or {@link #UNKNOWN}. False: the answer is still on its way
+     * (far land is read off the thread), so {@link #UNKNOWN} says nothing of the land yet and the chunk is asked for again at the next tick.
+     */
     @FunctionalInterface
     interface Source {
-        void read(int chunkX, int chunkZ, short[] out);
+        boolean read(int chunkX, int chunkZ, short[] out);
     }
 
     private static final class Tile {
@@ -39,6 +42,8 @@ final class SpreadGround {
         long read;
         /** {@link #firm} is of an older {@link #top}, its own or a neighbour's. */
         boolean stale;
+        /** The source has answered. */
+        boolean settled;
     }
 
     private final Long2ObjectOpenHashMap<Tile> tiles = new Long2ObjectOpenHashMap<>();
@@ -87,27 +92,43 @@ final class SpreadGround {
                 }
         complete = true;
         // what is old, for a quarter of the time: on from where the last call stopped, or the far ones would never have their turn
+        // or for all of it while some of the land is still on its way
+        long most = complete() ? nanos / 4 : nanos;
         int wide = 2 * reach + 1;
         for (int n = 0; n < wide * wide; n++) {
             again = (again + 1) % (wide * wide);
             int tx = cx - reach + again % wide, tz = cz - reach + again / wide;
             Tile t = tiles.get(ChunkPos.asLong(tx, tz));
-            if (Math.abs(now - t.read) <= FRESH) continue;
+            if (Math.abs(now - t.read) <= (t.settled ? FRESH : 0)) continue;
             tile(t, tx, tz, now, source);
-            if (System.nanoTime() - start >= nanos / 4) break;
+            if (System.nanoTime() - start >= most) break;
         }
         return changed;
     }
 
-    /** Every chunk of the map has been read once. */
+    /** Every chunk of the map has been read and answered for. */
     boolean complete() {
-        return complete;
+        return complete && settled(cx - reach, cz - reach, cx + reach, cz + reach);
+    }
+
+    /** The same of the chunks under a circle alone. */
+    boolean known(double x, double z, double radius) {
+        return settled((int) Math.floor((x - radius) / 16), (int) Math.floor((z - radius) / 16), (int) Math.floor((x + radius) / 16), (int) Math.floor((z + radius) / 16));
+    }
+
+    private boolean settled(int x0, int z0, int x1, int z1) {
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++) {
+                Tile t = tiles.get(ChunkPos.asLong(x, z));
+                if (t == null || !t.settled) return false;
+            }
+        return true;
     }
 
     private void tile(Tile t, int x, int z, long now, Source source) {
         boolean first = t.read == 0 && !t.stale;
         t.read = now;
-        source.read(x, z, fresh);
+        t.settled = source.read(x, z, fresh);
         if (!first && Arrays.equals(fresh, t.top)) return;
         System.arraycopy(fresh, 0, t.top, 0, 256);
         changed = true;
