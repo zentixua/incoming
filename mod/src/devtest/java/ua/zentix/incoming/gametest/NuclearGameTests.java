@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.RetryOptions;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -379,13 +382,30 @@ public final class NuclearGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower_floating", skyAccess = true, manualOnly = true)
     public static void concreteTowerOnFloatingPadFalls(GameTestHelper h) {
+        floatingTowerFalls(h);
+        h.succeed();
+    }
+
+    /**
+     * The same on the one site found where neighbouring chunks took different ground for the same pier (one place in 87): one chunk's window lay within the platform,
+     * the next one's reached the land below it; one felled the pier, the other left hanging what had leaned on it ({@code Collapse.surface}).
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_tower_floating_ground", skyAccess = true, manualOnly = true)
+    public static void chunksAgreeOnTheGroundUnderAFloatingPad(GameTestHelper h) {
+        var site = new GameTestInfo(h.testInfo.getTestFunction(), Rotation.NONE, h.getLevel(), RetryOptions.noRetries());
+        site.setNorthWestCorner(new BlockPos(-6970444, h.absolutePos(BlockPos.ZERO).getY() + 1, -13478972));
+        site.prepareTestStructure();
+        floatingTowerFalls(new GameTestHelper(site));
+        h.succeed();
+    }
+
+    private static void floatingTowerFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f, false);
         h.assertTrue(h.getBlockState(BlockPos.ZERO.offset(5, 0, 5)).isAir(), "there is no air under the platform: the test does not check anything");
         int built = tower(h, c, true);
         scarAll(h, d, new ColumnScar.Budget(false));
         towerFell(h, d, c, built, "concrete without backfill");
-        h.succeed();
     }
 
     private static int tower(GameTestHelper h, BlockPos c) {
