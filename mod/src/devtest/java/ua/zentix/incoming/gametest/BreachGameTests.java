@@ -106,21 +106,22 @@ public final class BreachGameTests {
         double hole = breaks ? Math.sqrt(r * r - thickness * thickness) : 0;
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
-            int gone = 0, missed = 0, far = 0, bottomGone = 0;
+            int gone = 0, missed = 0, far = 0, bottomGone = 0, later = 0;
             for (int dx = -HALF; dx <= HALF; dx++) {
                 for (int dz = -HALF; dz <= HALF; dz++) {
                     // the closest point of the block to the impact axis in plan
                     double near = Math.hypot(Math.max(Math.abs(dx) - 0.5, 0), Math.max(Math.abs(dz) - 0.5, 0));
                     for (int y = bottom; y <= top.getY(); y++) {
                         BlockPos p = new BlockPos(top.getX() + dx, y, top.getZ() + dz);
-                        if (!level.getBlockState(p).isAir()) {
+                        if (!taken.contains(p)) {
+                            if (level.getBlockState(p).isAir()) later++;
                             // on the lower edge inside the breach circle - must be demolished; half block reserve: 1352 beam at the edge
                             //  holes lie through ~0,3 m, and in the corner of the block, which extends tens of centimeters into the circle,
                             //  the beam may not reach
                             if (breaks && y == bottom && near <= hole - 0.5) missed++;
                             continue;
                         }
-                        if (!taken.contains(p)) continue;
+                        h.assertTrue(level.getBlockState(p).isAir(), "taken by the charge and still there: " + p.toShortString());
                         gone++;
                         if (y == bottom) bottomGone++;
                         // beyond the radius of the breach (and the crater in the stone) nothing was demolished: the span stands
@@ -129,10 +130,12 @@ public final class BreachGameTests {
                 }
             }
             String got = String.format(Locale.ROOT, "%s (%.0f kg) on the slab %d m: R %.2f m, hole at the bottom r %.2f m; demolished %d, on the lower edge of %d, "
-                    + "not demolished in circle %d, demolished behind it %d", weapon, tnt, thickness, r, hole, gone, bottomGone, missed, far);
+                    + "not demolished in circle %d, demolished behind it %d, by falling stones %d", weapon, tnt, thickness, r, hole, gone, bottomGone, missed, far, later);
             Incoming.LOG.info("BLASTBENCH breach {}", got);
             h.assertTrue(gone > 0, "the charge took nothing: " + got);
             h.assertTrue(far == 0, got);
+            // a stone the charge threw up knocks out one block at the most: more would be a fall of the slab itself
+            h.assertTrue(later <= gone, got);
             if (breaks) {
                 h.assertTrue(missed == 0, got);
             } else {
