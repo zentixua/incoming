@@ -19,12 +19,11 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 - `TerrainSurvey` (disk heightmaps, then generator): answers publish only at world-tick end, else neighbouring corridor
   columns see different data and flight depends on disk speed. Orders live while asked: requesters re-ask within
   `RENEW_TICKS`; unasked orders expire after `LEASE_TICKS` (without the lease the `cpu-raid` scenario fills the queue and
-  keeps generating long after the last impact). Within the queue caps admission drops nothing.
-- Keep the heightmap sent to disk on `ChunkEvent.Unload` (else the chunk is unknown for a run-varying tick or two);
+  keeps generating after the last impact). Within the queue caps admission drops nothing.
+- Keep the heightmap sent to disk on `ChunkEvent.Unload` (else it is unknown for a tick or two);
   cancel a chunk's orders on load/unload; keep only full or primed maps (a partial chunk's `getHeight` primes and writes
-  an empty map). Pre-1.18 or wrong-length maps are unknown terrain; `below_zero_retrogen` alone is fine. A failure is
-  `UNKNOWN` for `RETRY_TICKS`, no WARN per tick; an I/O error is not an absent chunk. A disk read creates an empty region
-  file, as vanilla does.
+  an empty map). Pre-1.18 or wrong-length maps are unknown. A failure is
+  `UNKNOWN` for `RETRY_TICKS`; an I/O error is not an absent chunk.
 - Sea level is `Sea.of(level)` (base library; client: the server's word, resent for mid-session Flashback recordings); every height
   above sea starts there. `Air.SEA` only for level-free laws (`SeaLevelTest` counts its uses).
 - World wind changes on game ticks (`Wind.DAY`), not the world's day (not physical, guide `not-physical.md`): a sleep or
@@ -34,8 +33,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
 ## Tickets (`strike/AreaLoader`, `strike/ArrivalTickets`)
 - A region ticket ticks by level, not neighbour readiness: an edge beehive or trial spawner then reads a generating
   neighbour synchronously. `AreaLoader` places a load-only ticket at once and grows the region ticket over
-  ready squares only. Rejected on the rig: capping loading chunks, waiting for the whole area, level-33 rings,
-  lower priority: projectiles or a nuclear site wait in vain.
+  ready squares only. Rejected: capping loading chunks, waiting for the whole area, level-33 rings,
+  lower priority: projectiles wait in vain.
 - Tickets apply at once (`DistanceManager.runAllUpdates`), not `runDistanceManagerUpdates` (copies the chunk map per new
   holder).
 - `ArrivalTickets` load below any area centre, run only while the dimension has area requests, and drop once players'
@@ -49,6 +48,8 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
   null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
   refMap, Mojang names).
+- All worlds make chunks on one small pool in turn; levels order only within a world. While the server thread waits for a chunk, our loads and the
+  survey give way (`work/GiveWay`; `tools/portal.py`).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
   tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout.
@@ -83,5 +84,5 @@ Never reading unloaded chunks from tick: AGENTS.md. This rule holds the pitfalls
   (`LateLightGameTests`, `light_late_*`). Sable plot chunks skip vanilla light leases.
 
 ## Diagnostics
-- "Can't keep up … N ms behind" is cumulative lag since the previous line, not one pause. Disk chunk parsing and FULL
-  promotion run on the server thread: a dense-city teleport takes seconds without the mod too.
+- "Can't keep up … N ms behind" is lag since the previous line, not one pause. Disk chunk parsing and FULL
+  promotion run on the server thread: a dense-city teleport takes seconds in vanilla too.
