@@ -8,6 +8,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
@@ -687,8 +688,8 @@ public final class ClientNuclear {
             }
             return;
         }
-        var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> a.d.arrivalTicks(
-                Vec3.atCenterOf(piece.pos()).distanceTo(a.d.burst())));
+        var front = a.d.front();
+        var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> front.arrivalTicks(Math.sqrt(piece.pos().distToCenterSqr(a.d.burst()))));
         if (receipt == null) {
             if (DIAG) {
                 var repeated = new WaveEvents.Receipt(a.clock.confirmed(), a.events.ordinal(p), p, a.age());
@@ -752,6 +753,7 @@ public final class ClientNuclear {
             GroundTremble.warm(d);
             new FireField(d).secondaries();
             NuclearHaze.wave(d, false);
+            Breach.of(Ground.TOWN, 1, 1, 1, 1, 1, 0, i);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
         }
