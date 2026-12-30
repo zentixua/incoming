@@ -276,7 +276,7 @@ class FireballLightTest {
         assertTrue(NukeLight.fresh(true, 10, 10.25), "an exported frame, no frame event");
         assertFalse(NukeLight.fresh(true, 10.25, 10.25), "the same frame's later fog calls");
         String light = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeLight.java"));
-        assertTrue(light.contains("if (!fresh(prepared, preparedAt, at)) return;"), "the fog-colour hook samples by game time");
+        assertTrue(light.contains("if (!fresh(view.prepared, view.preparedAt, at)) return;"), "the fog-colour hook samples by game time");
     }
 
     private static String body(String source, String head) {
