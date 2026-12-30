@@ -24,7 +24,7 @@ class InterceptorTrackTest {
             FlightTrack t = FlightTrack.interceptor(UUID.randomUUID());
             Vec3 v = new Vec3(0, 0, -14);
             // the entity three ticks behind the server
-            for (int n = 30; n < 100; n++) t.drawn(n, new Vec3(0, 150, -(n - 2) * 14), v, 180, 0, 0, FlightPhase.CRUISE.ordinal(), n, new Vec3(0, 150, -10000));
+            for (int n = 30; n < 100; n++) t.drawn(n, new Vec3(0, 150, -(n - 2) * 14), v, 180, 0, 0, FlightPhase.CRUISE.ordinal(), n, new Vec3(0, 150, -10000), null);
             for (int n = 100; n < 100 + after; n += 4) t.record(n - 1, sample(t.id, n, false));
             int end = 100 + after;
             FlightTracks.interceptorForTest(t);

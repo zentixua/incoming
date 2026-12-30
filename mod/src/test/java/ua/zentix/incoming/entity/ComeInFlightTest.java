@@ -2,15 +2,12 @@ package ua.zentix.incoming.entity;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.flight.FlightTrack;
-import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.client.flight.FlightPlay;
 
 import java.util.Locale;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A projectile as drawn while it passes from a far flight to an entity of the client ({@link ArrivalQueue#join}), over the game's own order. A server
@@ -23,48 +20,36 @@ class ComeInFlightTest {
     /** Steps in ticks of flight, one a client tick, from two before the projectile comes on. */
     private static double[] steps(double speed, int period, boolean intoTheWorld, boolean joins) {
         UUID id = UUID.randomUUID();
-        FlightTrack track = new FlightTrack(id, WeaponType.MISSILE, false);
         ArrivalQueue queue = new ArrivalQueue();
-        Vec3 step = new Vec3(speed, 0, 0);
-        double is = 0, was;
+        Vec3 step = new Vec3(speed, 0, 0), aim = new Vec3(1e6, 80, 0);
+        double is = 0;
         boolean entity = false;
-        double[] steps = new double[TICKS - COMES + 2], p = new double[3];
-        for (int n = 1; n < TICKS; n++) {
-            // client tick n handles the packets of server tick n before it counts itself
-            long now = n - 1;
-            boolean comes = n == COMES;
-            if (n > COMES) queue.add(sample(speed * (n - 1)));
-            else if (comes) {
-                entity = true;
-                double at = speed * (intoTheWorld ? n : n - 1);
-                assertTrue(track.predict(now, p));
-                if (joins) {
-                    queue.join(sample(at), step, (p[0] - at) / speed);
-                    is = at + (p[0] - at);
-                } else is = at;
-                if (!intoTheWorld) queue.add(sample(at));
+        double[] steps = new double[TICKS - COMES + 2];
+        try (FlightPlay play = new FlightPlay()) {
+            for (int n = 1; n < TICKS; n++) {
+                // client tick n handles the packets of server tick n before it counts itself; what the frames of the tick before ended at
+                double was = is;
+                if (n > COMES) queue.add(sample(speed * (n - 1)));
+                else if (n == COMES) {
+                    entity = true;
+                    Vec3 at = new Vec3(speed * (intoTheWorld ? n : n - 1), 80, 0);
+                    is = joins ? queue.comeInFlight(at, 0, 0, step, FlightPlay.drawn(id, n - 1)).x : at.x;
+                    if (!intoTheWorld) queue.add(sample(at.x));
+                }
+                if (!entity && n % period == 0) play.hear(n, n % 4 == 0, FlightPlay.packet(id, period, new Vec3(speed * n, 80, 0), step, FlightPhase.CRUISE, n, aim));
+                play.tick(n);
+                if (entity) {
+                    ArrivalQueue.Sample s = queue.next(is, 80, 0, 0, 0);
+                    if (s != null) is = s.x() + queue.cameOff().x;
+                    play.entity(id, new Vec3(is, 80, 0), step, FlightPhase.CRUISE, n, aim, queue);
+                }
+                play.far();
+                Vec3 drawn = FlightPlay.drawn(id, n);
+                if (drawn != null) is = drawn.x;
+                if (n >= COMES - 2) steps[n - COMES + 2] = (is - was) / speed;
             }
-            if (!entity && n % period == 0) track.record(now, new S2C.FarFlight(id, WeaponType.MISSILE.id(), false, false, period == 2, new Vec3(speed * n, 80, 0), step, 0, 0, 0,
-                    FlightPhase.CRUISE.ordinal(), n, new Vec3(1e6, 80, 0)));
-            if (n < COMES - 2) continue;
-            if (entity) {
-                // what the frames of the tick before ended at
-                was = n == COMES ? predicted(track, now) : is;
-                ArrivalQueue.Sample s = queue.next(is, 80, 0, 0, 0);
-                if (s != null) is = s.x();
-            } else {
-                was = predicted(track, now);
-                is = predicted(track, now + 1);
-            }
-            steps[n - COMES + 2] = (is - was) / speed;
         }
         return steps;
-    }
-
-    private static double predicted(FlightTrack track, double t) {
-        double[] p = new double[3];
-        assertTrue(track.predict(t, p));
-        return p[0];
     }
 
     private static ArrivalQueue.Sample sample(double x) {

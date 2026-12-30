@@ -153,9 +153,9 @@ public final class DefenseWorld {
         if (Trace.on()) Trace.write("defense.burst", at, 20 * f.speed(), f.age() / 20., "m/s, s of flight: SAM %s at %.8s, %s", f.launcher(), f.target(), end);
         if (kill) target.intercepted(level, "SAM " + f.launcher(), f.site(), f.owner());
         Incoming.LOG.debug("Interceptor from SAM {} against {}: {} at {}", f.launcher(), f.target(), end, BlockPos.containing(at));
+        ua.zentix.incoming.strike.FarFlights.endInterceptor(level, f, at);
         ua.zentix.incoming.strike.StrikeClouds.send(level, at, IncomingConfig.SERVER.farRange.get(),
                 new S2C.Intercept(at, kill, kill ? Optional.of(target.getUUID()) : Optional.empty(), level.random.nextLong()));
-        ua.zentix.incoming.strike.FarFlights.endInterceptor(level, f, at);
         end(f, end);
     }
 

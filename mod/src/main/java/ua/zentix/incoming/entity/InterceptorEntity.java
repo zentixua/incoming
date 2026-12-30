@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import ua.zentix.incoming.defense.DefenseWorld;
 import ua.zentix.incoming.defense.Interceptor;
+import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.registry.ModEntities;
 
 /**
@@ -105,7 +106,10 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         super.tick();
         if (level().isClientSide) {
             ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
-            if (s != null) lerpPositionAndRotationStep(1, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
+            if (s != null) {
+                Vec3 off = arrivals.cameOff();
+                lerpPositionAndRotationStep(1, s.x() + off.x, s.y() + off.y, s.z() + off.z, s.yRot(), s.xRot());
+            }
             // a jet shows when the drawn missile reaches the server tick it fired at (before any position: at once)
             double shown = arrivals.shown();
             while (!jets.isEmpty() && (Double.isNaN(shown) || jets.peek().tick() <= shown)) jet = jets.poll().jet();
@@ -114,6 +118,11 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
         }
         // Flight ended or continues without this visual (outside ticking chunks, new visual).
         if (flight == null || flight.done() || flight.view() != this) discard();
+    }
+
+    /** Client: server positions played out ({@link ArrivalQueue}). */
+    public ArrivalQueue arrivals() {
+        return arrivals;
     }
 
     @Override
@@ -169,6 +178,8 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
     @Override
     public void writeSpawnData(RegistryFriendlyByteBuf buf) {
         buf.writeVarInt(age);
+        // the game's own packet cuts a speed at 3.9 blocks a tick
+        buf.writeVector3f(getDeltaMovement().toVector3f());
     }
 
     @Override
@@ -183,6 +194,22 @@ public class InterceptorEntity extends Entity implements IEntityWithComplexSpawn
     @Override
     public void readSpawnData(RegistryFriendlyByteBuf buf) {
         age = buf.readVarInt();
+        // a recording made before has none
+        if (buf.isReadable(12)) comeInFlight(new Vec3(buf.readVector3f()));
+    }
+
+    /**
+     * Client: it was a far flight till now, and goes on from where that was drawn ({@link ArrivalQueue#comeInFlight}). One that leaves its rail beside the player was
+     * drawn nowhere and starts where it is.
+     */
+    private void comeInFlight(Vec3 step) {
+        Vec3 seen = ClientHooks.get().drawnFlight(getUUID());
+        if (seen == null || step.lengthSqr() < 1e-6) return;
+        Vec3 is = arrivals.comeInFlight(position(), getYRot(), getXRot(), step, seen);
+        setPos(is);
+        xo = xOld = is.x;
+        yo = yOld = is.y;
+        zo = zOld = is.z;
     }
 
     @Override

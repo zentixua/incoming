@@ -2,9 +2,8 @@ package ua.zentix.incoming.entity;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import ua.zentix.incoming.client.flight.FlightTrack;
+import ua.zentix.incoming.client.flight.FlightPlay;
 import ua.zentix.incoming.net.S2C;
-import ua.zentix.incoming.strike.WeaponType;
 
 import java.util.Locale;
 import java.util.UUID;
@@ -12,54 +11,56 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The other way than {@link ComeInFlightTest}: a projectile as drawn while it passes from an entity of the client to a far flight ({@link FlightTrack}), and back.
+ * The other way than {@link ComeInFlightTest}: a projectile as drawn while it passes from an entity of the client to a far flight ({@code FarPath}), and back.
  * The server's order: positions of the tick before, the move, the entity's end, and in the same tick the first packet ({@code FarFlights.onStopTracking}).
  */
 class LeaveFlightTest {
     private static final int LEAVES = 60, TICKS = 200;
 
-    /** {@code gone}: ticks with nothing drawn; {@code behind}: at the end, ticks behind the server (a far flight runs one ahead: the packet of a tick is its start). */
+    /** {@code gone}: ticks with nothing drawn; {@code behind}: at the end, ticks behind the server. */
     private record Drawn(double[] steps, int gone, double behind) {}
 
     /** Steps in ticks of flight, one a client tick, from two before it leaves; {@code told}: the server sends in the tick it leaves; {@code back}: ticks after which it comes into view again (0: never). */
     private static Drawn fly(double speed, double gain, int period, int phase, boolean told, int back, int late) {
         UUID id = UUID.randomUUID();
-        FlightTrack track = new FlightTrack(id, WeaponType.MISSILE, false);
         ArrivalQueue queue = new ArrivalQueue();
-        double[] steps = new double[TICKS - LEAVES + 2], p = new double[3];
+        double[] steps = new double[TICKS - LEAVES + 2];
         double is = 0;
         int gone = 0;
         boolean entity = true;
         S2C.FarFlight waits = null;
-        for (int n = 1; n < TICKS; n++) {
-            long now = n - 1; // the client handles the packets of server tick n before it counts itself
-            if (n == LEAVES) entity = false;
-            Vec3 v = new Vec3(speed + gain * n, 0, 0);
-            double was = is; // where the frames of the tick before ended, whatever has come since
-            if (back > 0 && n == LEAVES + back) {
-                entity = true;
-                queue = new ArrivalQueue();
-                double at = place(speed, gain, n - 1);
-                track.predict(now, p);
-                queue.join(sample(at), v, (p[0] - at) / v.x);
-                is = p[0];
-                queue.add(sample(at));
-            } else if (entity) queue.add(sample(place(speed, gain, n - 1)));
-            if (waits != null) track.record(now, waits);
-            waits = null;
-            if (!entity && ((n + phase) % period == 0 || told && n == LEAVES)) {
-                var packet = new S2C.FarFlight(id, WeaponType.MISSILE.id(), false, false, period == 2, new Vec3(place(speed, gain, n), 80, 0), v, 0, 0, 0,
-                        FlightPhase.CRUISE.ordinal(), n, new Vec3(1e6, 80, 0));
-                if (late > 0 && n % late == 0) waits = packet;
-                else track.record(now, packet);
+        try (FlightPlay play = new FlightPlay()) {
+            for (int n = 1; n < TICKS; n++) {
+                long now = n - 1; // the client handles the packets of server tick n before it counts itself
+                if (n == LEAVES) entity = false;
+                Vec3 v = new Vec3(speed + gain * n, 0, 0), aim = new Vec3(1e6, 80, 0);
+                double was = is; // where the frames of the tick before ended, whatever has come since
+                if (back > 0 && n == LEAVES + back) {
+                    entity = true;
+                    queue = new ArrivalQueue();
+                    double at = place(speed, gain, n - 1);
+                    is = queue.comeInFlight(new Vec3(at, 80, 0), 0, 0, v, FlightPlay.drawn(id, now)).x;
+                    queue.add(sample(at));
+                } else if (entity) queue.add(sample(place(speed, gain, n - 1)));
+                if (waits != null) play.hear(n - 1, false, waits);
+                waits = null;
+                if (!entity && ((n + phase) % period == 0 || told && n == LEAVES)) {
+                    var packet = FlightPlay.packet(id, period, new Vec3(place(speed, gain, n), 80, 0), v, FlightPhase.CRUISE, n, aim);
+                    if (late > 0 && n % late == 0) waits = packet;
+                    else play.hear(n, false, packet);
+                }
+                play.tick(n);
+                if (entity) {
+                    ArrivalQueue.Sample s = queue.next(is, 80, 0, 0, 0);
+                    if (s != null) is = s.x() + queue.cameOff().x;
+                    play.entity(id, new Vec3(is, 80, 0), v, FlightPhase.CRUISE, n, aim, queue);
+                }
+                play.far();
+                Vec3 drawn = FlightPlay.drawn(id, n);
+                if (drawn != null) is = drawn.x;
+                if (n >= LEAVES && (drawn == null || drawn.x == was)) gone++;
+                if (n >= LEAVES - 2) steps[n - LEAVES + 2] = (is - was) / v.x;
             }
-            if (entity) {
-                ArrivalQueue.Sample s = queue.next(is, 80, 0, 0, 0);
-                if (s != null) is = s.x();
-                track.drawn(n, new Vec3(is, 80, 0), v, 0, 0, 0, FlightPhase.CRUISE.ordinal(), n, new Vec3(1e6, 80, 0));
-            } else if (track.predict(n, p)) is = p[0];
-            else gone++;
-            if (n >= LEAVES - 2) steps[n - LEAVES + 2] = (is - was) / v.x;
         }
         return new Drawn(steps, gone, (place(speed, gain, TICKS - 1) - is) / (speed + gain * TICKS));
     }
@@ -89,9 +90,10 @@ class LeaveFlightTest {
         for (double speed : new double[]{1.5, 4, 10, 17}) for (double gain : new double[]{0, 0.02}) for (int period : new int[]{2, 4}) for (int phase = 0; phase < period; phase++) {
             String name = speed + " blocks a tick, gains " + gain + ", packets every " + period + " from " + phase;
             Drawn d = fly(speed, gain, period, phase, true, 0, 0);
-            // between packets a far flight goes on at the last one's speed: what it gained meanwhile comes with the next
-            even(d, 0.06 + gain * period * period / 2 / speed, name);
-            assertEquals(-1, d.behind, 0.2, name + ": not where a far flight is drawn");
+            // what it gains in the ticks of the lag, by its own speed then
+            even(d, 0.06 + 4 * gain / speed, name);
+            // as far behind the server as an entity
+            assertEquals(ArrivalQueue.LAG, d.behind, 0.2, name + ": not where a far flight is drawn");
         }
     }
 

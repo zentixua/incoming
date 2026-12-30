@@ -49,9 +49,11 @@ public final class FarFlights {
 
     private FarFlights() {}
 
-    /** World attachment ({@link ModAttachments#LOST_FLIGHTS}): which flights left which players' view in this tick. */
+    /** World attachment ({@link ModAttachments#LOST_FLIGHTS}): which flights left which players' view in this tick, and who was sent any. */
     public static final class Lost {
         private final Map<UUID, Set<UUID>> byPlayer = new HashMap<>();
+        /** Players whose last whole packet had flights in it, or who were told of one since: the next is sent even if it is empty. */
+        private final Set<UUID> told = new HashSet<>();
     }
 
     /**
@@ -69,17 +71,20 @@ public final class FarFlights {
         boolean due = tick % S2C.FarFlights.PERIOD == 0, silent = tick % S2C.FarFlights.FAR_PERIOD == 0;
         for (ServerLevel level : e.getServer().getAllLevels()) {
             Map<UUID, Set<UUID>> lost = Map.of();
+            Set<UUID> told = Set.of();
             if (level.hasData(ModAttachments.LOST_FLIGHTS)) {
                 Map<UUID, Set<UUID>> kept = level.getData(ModAttachments.LOST_FLIGHTS).byPlayer;
                 if (!kept.isEmpty()) {
                     lost = Map.copyOf(kept);
                     kept.clear();
                 }
+                told = level.getData(ModAttachments.LOST_FLIGHTS).told;
+                if (silent && !told.isEmpty()) told.removeIf(id -> level.getPlayerByUUID(id) == null);
             }
             if (!due && lost.isEmpty() || level.players().isEmpty()) continue;
             List<StrikeProjectile> flights = flights(level);
             List<Interceptor> interceptors = DefenseWorld.get(level).flights();
-            if (flights.isEmpty() && interceptors.isEmpty()) continue;
+            if (flights.isEmpty() && interceptors.isEmpty() && told.isEmpty()) continue;
             for (ServerPlayer player : level.players()) {
                 List<S2C.FarFlight> sent = new ArrayList<>();
                 if (due) {
@@ -97,7 +102,10 @@ public final class FarFlights {
                     sent.sort(Comparator.comparingDouble(f -> f.pos().subtract(eye).horizontalDistanceSqr()));
                     sent.subList(LIMIT, sent.size()).clear();
                 }
-                if (!sent.isEmpty()) PacketDistributor.sendToPlayer(player, new S2C.FarFlights(sent));
+                if (sent.isEmpty() && !(silent && told.contains(player.getUUID()))) continue;
+                PacketDistributor.sendToPlayer(player, new S2C.FarFlights(sent, level.getGameTime(), silent));
+                if (sent.isEmpty()) told.remove(player.getUUID());
+                else level.getData(ModAttachments.LOST_FLIGHTS).told.add(player.getUUID());
             }
         }
     }
@@ -165,7 +173,7 @@ public final class FarFlights {
 
     /** Final path position before burst message: trail end is not extrapolated past the intercept point. */
     public static void endInterceptor(ServerLevel level, Interceptor f, Vec3 at) {
-        S2C.FarFlights packet = new S2C.FarFlights(List.of(interceptor(level, f, at, true)));
+        S2C.FarFlights packet = new S2C.FarFlights(List.of(interceptor(level, f, at, true)), level.getGameTime(), false);
         double reach2 = range() * range();
         for (ServerPlayer p : level.players()) {
             if (p.position().subtract(at).horizontalDistanceSqr() <= reach2) PacketDistributor.sendToPlayer(p, packet);

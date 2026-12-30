@@ -11,8 +11,8 @@ import java.util.ArrayDeque;
  * numbered as they come, whenever they come. They come unevenly: in either of two adjacent client ticks (the server falls
  * behind and catches up; Flashback recordings store them by client tick too), or after a stall of 0.5–0.8 s all at once
  * (a full TCP window, a server pause). The projectile shows the server tick the playout clock is at (between two
- * received positions, the line between them), and the clock moves at the server's rate whatever arrived this tick
- * ({@link #rate}): even steps, so the trail laid from its positions is even (a projectile moved as positions arrive
+ * received positions, the line between them), and the clock ({@link Playout}) moves at the server's rate whatever
+ * arrived this tick: even steps, so the trail laid from its positions is even (a projectile moved as positions arrive
  * stands through a stall and then jumps, and its trail lays the still ticks' matter in one bead and a gap).
  * <p>
  * Past the last received position the clock runs on by its last step (prediction): within {@link #MAX_DEBT} ticks while
@@ -30,26 +30,14 @@ import java.util.ArrayDeque;
  * carrier's clock and passes to its own ({@link #release}).
  */
 public final class ArrivalQueue {
-    static final int MAX_QUEUE = 40, MAX_DEBT = 4, MAX_PREDICT = 20;
+    static final int MAX_QUEUE = Playout.MAX_QUEUE, MAX_DEBT = Playout.MAX_DEBT, MAX_PREDICT = Playout.MAX_PREDICT;
     static final double JUMP = 64;
-    /** Ticks behind the place it came at from which a projectile may go on ({@link #join}): one that was an entity a moment ago is drawn by that one's clock still. */
-    static final int BACK = 4;
-    /** Server ticks the clock keeps behind the last received position: arrival jitter over the internet (60–250 ms). */
-    static final double LAG = 2;
     /**
-     * On the last dive none, counted before the tick's step, so a tick goes by prediction past that position: the server sends none for the tick it detonates in, and the blast is
-     * shown as it comes. With a lag the body flew into its own fireball. The dive is straight enough for a tick of prediction to err by less than a block.
+     * Ticks behind the place it came at from which a projectile may go on ({@link #join}): what is drawn by the clock is behind it by the lag, and on an uneven line by
+     * as much more as that came early.
      */
-    static final double DIVE_LAG = 0;
-    /** Share of the server rate by which the clock speeds up or slows down per tick of distance from {@link #LAG} or {@link #DIVE_LAG}. */
-    static final double PULL = 0.05;
-    /** Least and most of the server rate the clock runs at while it pulls. */
-    static final double SLOWEST = 0.95, FASTEST = 1.5;
-    /**
-     * Client ticks over which the server's rate is counted ({@link #rate}): long against a tick's jitter and a stall (a tick
-     * without a position counted over a few ticks slows the projectile by a fifth for them).
-     */
-    static final int RATE_TICKS = 200;
+    static final int BACK = 8;
+    static final double LAG = Playout.LAG;
 
     /** Position and rotation: x, y, z, yaw, pitch. */
     public record Sample(double x, double y, double z, float yRot, float xRot) {}
@@ -60,10 +48,8 @@ public final class ArrivalQueue {
     private long first;
     /** Server ticks received (the next position's number). */
     private long received;
-    /** The playout clock: server tick shown, fractional; NaN — not started. */
-    private double shown = Double.NaN;
-    /** Server ticks per client tick, as positions arrived ({@link #RATE_TICKS}; 1 until a quarter of them have passed). */
-    private double rate = 1;
+    /** The playout clock, in server ticks (the count of positions). */
+    private final Playout clock = new Playout();
     /** Ticks behind the last received position that the clock keeps now. */
     private double lag = LAG;
     /** Released from a carrier: ticks behind the last received position that keep it on the carrier's clock; NaN — not released. */
@@ -82,20 +68,8 @@ public final class ArrivalQueue {
     private long left;
     /** Released in a replay, whose positions are those a client drew ({@link #recorded}). */
     private boolean recorded;
-    /** Client ticks counted, up to {@link #RATE_TICKS}. */
-    private int ticks;
-    /**
-     * The clock is predicting through a stall: from the second tick running without a position until the late positions
-     * pass it (they may come over several ticks).
-     */
-    private boolean stalled;
-    /** The server's rate when the stall began: the quiet ticks are no measure of it (the late burst makes them up). */
-    private double pace = 1;
-    /** Positions that arrived in each of the last {@link #RATE_TICKS} client ticks, and their sum. */
-    private final int[] counts = new int[RATE_TICKS];
-    private int counted, countAt;
-    /** Positions arrived since the last client tick; client ticks running with none; client ticks running with some. */
-    private int arrived, quiet, steady;
+    /** Positions arrived since the last client tick. */
+    private int arrived;
     /** The positions before the quiet spell stood still: its prediction stood. */
     private boolean still;
     /** Last received position and the one before it: their difference is the prediction step. */
@@ -104,7 +78,7 @@ public final class ArrivalQueue {
 
     /** Whether it is on its last leg, down to where it bursts: over some two seconds the clock then gains its lag. */
     public void diving(boolean yes) {
-        lag = yes ? DIVE_LAG : LAG;
+        lag = Playout.lag(yes);
     }
 
     /**
@@ -119,8 +93,34 @@ public final class ArrivalQueue {
         queue.add(last);
         first = -BACK;
         received = 1;
-        shown = Math.clamp(ahead, -BACK, MAX_DEBT);
+        clock.shown = Math.clamp(ahead, -BACK, MAX_DEBT);
         joined = at;
+    }
+
+    /** From its path to where the far view drew it as it came, and its clock then ({@link #comeInFlight}). */
+    private Vec3 cameOff = Vec3.ZERO;
+    private double cameAt;
+
+    /** What the far view drew farther than this, blocks, from the nearest place the clock may start at is not made up, but jumped over: the server has moved it. */
+    private static final double SEEN_OFF = 8;
+
+    /**
+     * It came flying to {@code at}, {@code step} blocks a tick, from a far flight as a rule, {@code seen} where the far view draws it now (null: it does not). It goes on
+     * from there, without a stop ({@link #join}); what the far view was off its path is made up over {@link Release#SEAT_TICKS}. Where it is shown now.
+     */
+    Vec3 comeInFlight(Vec3 at, float yRot, float xRot, Vec3 step, @Nullable Vec3 seen) {
+        double ahead = seen == null ? 0 : Math.clamp(seen.subtract(at).dot(step) / step.lengthSqr(), -BACK, MAX_DEBT);
+        join(new Sample(at.x, at.y, at.z, yRot, xRot), step, ahead);
+        Vec3 on = at.add(step.scale(ahead));
+        Vec3 off = seen == null ? Vec3.ZERO : seen.subtract(on);
+        cameOff = off.lengthSqr() > SEEN_OFF * SEEN_OFF ? Vec3.ZERO : off;
+        cameAt = ahead;
+        return on.add(cameOff);
+    }
+
+    /** What is left of where it came off its path. */
+    Vec3 cameOff() {
+        return Release.offset(cameOff, clock.shown - cameAt);
     }
 
     /**
@@ -132,7 +132,7 @@ public final class ArrivalQueue {
      */
     boolean release(Sample at, Vec3 step, ArrivalQueue carrier, double now) {
         if (!(Math.abs(now) <= MAX_QUEUE)) return false;
-        boolean come = Double.isNaN(carrier.shown);
+        boolean come = Double.isNaN(carrier.clock.shown);
         queue.clear();
         before = new Sample(at.x() - 2 * step.x, at.y() - 2 * step.y, at.z() - 2 * step.z, at.yRot(), at.xRot());
         last = new Sample(at.x() - step.x, at.y() - step.y, at.z() - step.z, at.yRot(), at.xRot());
@@ -140,20 +140,12 @@ public final class ArrivalQueue {
         queue.add(last);
         first = -2;
         received = 0;
-        shown = Math.min(0, now);
+        clock.shown = Math.min(0, now);
         late = Math.max(0, now);
         // as far behind its own last position as the carrier is behind the carrier's, wherever each one's packets stand
-        carried = carrier.lag + (newest() - shown) - (come ? 0 : carrier.newest() - carrier.shown);
-        rate = carrier.rate;
-        pace = carrier.pace;
-        ticks = carrier.ticks;
-        System.arraycopy(carrier.counts, 0, counts, 0, RATE_TICKS);
-        counted = carrier.counted;
-        countAt = carrier.countAt;
+        carried = carrier.lag + (newest() - clock.shown) - (come ? 0 : carrier.newest() - carrier.clock.shown);
+        clock.share(carrier.clock);
         arrived = carrier.arrived;
-        quiet = carrier.quiet;
-        steady = carrier.steady;
-        stalled = carrier.stalled;
         still = false;
         this.carrier = carrier;
         left = carrier.newest();
@@ -222,9 +214,9 @@ public final class ArrivalQueue {
             queue.clear();
             carrier = null;
             first = received;
-            shown = Double.NaN;
+            clock.shown = Double.NaN;
             carried = Double.NaN;
-            stalled = false;
+            clock.settle();
             before = null;
             last = null;
         }
@@ -251,53 +243,33 @@ public final class ArrivalQueue {
         long newest = received - 1;
         int came = arrived;
         arrived = 0;
-        if (came > 0 && quiet > MAX_PREDICT) restart();
-        quiet = came > 0 ? 0 : quiet + 1;
+        if (came > 0 && clock.lost()) restart();
         if (came == 0) still = before == null || (before.x() == last.x() && before.y() == last.y() && before.z() == last.z());
-        steady = came > 0 ? steady + 1 : 0;
-        boolean stall = quiet >= 2 || (stalled && steady < 2 && !Double.isNaN(shown) && newest < shown);
-        // the server's rate: positions per client tick over the last RATE_TICKS (a stall's burst makes up its quiet ticks)
-        counted += came - counts[countAt];
-        counts[countAt] = came;
-        countAt = (countAt + 1) % RATE_TICKS;
-        if (ticks < RATE_TICKS) ticks++;
-        if (ticks >= RATE_TICKS / 4) rate = (double) counted / ticks;
-        if (!stalled) pace = rate;
-        if (Double.isNaN(shown)) {
+        clock.count(came, newest, came > 0);
+        if (Double.isNaN(clock.shown)) {
             // the first position, or the first after a jump: shown as it comes
-            shown = newest;
+            clock.shown = newest;
         } else if (release != null && carrier != null && carrier.before == null) {
             // the carrier, with one position, stands and its clock runs: so does this one, on that clock
-            if (!Double.isNaN(carrier.shown)) shown = carrier.shown - left;
-            stalled = stall;
+            if (!Double.isNaN(carrier.clock.shown)) clock.shown = carrier.clock.shown - left;
+            clock.ticked();
             return at(0, newest);
         } else if (recorded && carrier != null) {
             // recorded in the same ticks as the carrier's: shown as far behind the last one as the carrier is, which has ticked already
             // (one that has gone before its first tick has no clock: the last one)
-            shown = Double.isNaN(carrier.shown) ? newest : newest - (carrier.newest() - carrier.shown);
+            clock.shown = Double.isNaN(carrier.clock.shown) ? newest : newest - (carrier.newest() - carrier.clock.shown);
             carried = carrier.lag;
             carrier = null;
         } else {
-            double behind = newest - shown, was = shown;
-            if (behind > MAX_QUEUE) shown = newest - lag;
-            // through a stall the server's projectile flies on at its rate: no pull toward positions that have not come
-            else {
-                double keeps = lag(shown);
-                shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + PULL * (behind - keeps), SLOWEST, FASTEST);
-                // the lag a released entity gives up on its way to its own clock
-                shown += Math.max(0, keeps - lag(shown));
-            }
-            // else the clock runs no more than MAX_DEBT past the last position (a slower server); a clock already past that
-            // holds where it is (a hitch without a burst): never backward
             // released, it stands where its carrier does, held back as far past the carrier's own last position
-            shown = Math.min(shown, Math.max(newest + (stall ? MAX_PREDICT : MAX_DEBT) - ahead(was), was));
+            clock.go(newest, this::lag, ahead(clock.shown));
         }
-        stalled = stall;
-        while (queue.size() > 2 && first + 1 < Math.floor(shown)) {
+        clock.ticked();
+        while (queue.size() > 2 && first + 1 < Math.floor(clock.shown)) {
             queue.poll();
             first++;
         }
-        return at(shown, newest);
+        return at(clock.shown, newest);
     }
 
     /**
@@ -311,13 +283,9 @@ public final class ArrivalQueue {
                 queue.poll();
                 first++;
             }
-            shown = Double.NaN;
+            clock.shown = Double.NaN;
         }
-        stalled = false;
-        rate = pace = 1;
-        ticks = 0;
-        counted = 0;
-        java.util.Arrays.fill(counts, 0);
+        clock.restart();
     }
 
     /** The projectile at server tick t: between received positions, or past the last one by its last step. */
@@ -362,7 +330,16 @@ public final class ArrivalQueue {
 
     /** The playout clock: the server tick shown, fractional; NaN before the first position. */
     public double shown() {
-        return shown;
+        return clock.shown;
+    }
+
+    public Playout clock() {
+        return clock;
+    }
+
+    /** Positions that came since the last client tick. */
+    public int arrived() {
+        return arrived;
     }
 
     /** Last received position (where the projectile is heading); null if none arrived. */

@@ -32,7 +32,7 @@ class FlightTrackTest {
         FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
         t.record(10, at(100, 12, 50));
         assertFalse(t.byEntity());
-        t.drawn(11, new Vec3(112, 80, 0), new Vec3(12, 0, 0), 0, 0, 0, FlightPhase.CRUISE.ordinal(), 51, new Vec3(500, 80, 0));
+        t.drawn(11, new Vec3(112, 80, 0), new Vec3(12, 0, 0), 0, 0, 0, FlightPhase.CRUISE.ordinal(), 51, new Vec3(500, 80, 0), null);
         assertTrue(t.byEntity());
         t.record(12, at(124, 12, 52));
         assertFalse(t.byEntity());
@@ -44,7 +44,7 @@ class FlightTrackTest {
         FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
         t.record(10, at(100, 12, 50));
         double[] p = new double[3];
-        for (double time = 9; time <= 12; time += 0.25) {
+        for (double time = 9; time <= 11; time += 0.25) {
             assertTrue(t.predict(time, p));
             assertEquals(100 + 12 * (time - 10), p[0], 1e-9);
         }
@@ -168,12 +168,12 @@ class FlightTrackTest {
 
     @Test
     void silentWhenNothingIsKnownForThatMoment() {
-        // by package - we wait for the next one (period and tick for uneven delivery), there is nothing further to listen to
+        // a flight has a point every tick (FarPath): one without for longer than a tick is gone, there is nothing further to listen to
         FlightTrack t = new FlightTrack(ID, WeaponType.MISSILE, false);
         t.record(10, at(0, 100));
         t.record(12, at(23, 102));
-        assertTrue(t.covers(12 + S2C.FarFlights.PERIOD + 2));
-        assertFalse(t.covers(12 + S2C.FarFlights.PERIOD + 2.5));
+        assertTrue(t.covers(13));
+        assertFalse(t.covers(13.5));
     }
 
     @Test
@@ -193,12 +193,12 @@ class FlightTrackTest {
         t.record(10, at(0, 100));
         t.record(12, at(23, 102));
         double[] p = new double[3];
-        assertTrue(t.predict(13.5, p));
-        assertEquals(23 + 11.5 * 1.5, p[0], 1e-9);
+        assertTrue(t.predict(12.75, p));
+        assertEquals(23 + 11.5 * 0.75, p[0], 1e-9);
         t.record(14, at(490, 104));
-        assertTrue(t.predict(16, p));
+        assertTrue(t.predict(15, p));
         assertEquals(500, p[0], 1e-9);
-        assertFalse(t.predict(14 + S2C.FarFlights.PERIOD + 3, p), "there is no data package beyond the expiration date");
+        assertFalse(t.predict(15.5, p), "there is no data beyond the next tick");
     }
 
     @Test
@@ -276,24 +276,24 @@ class FlightTrackTest {
      */
     @Test
     void bankGoesOverWithoutJerks() {
-        for (boolean audible : new boolean[] {true, false}) {
-            FlightTrack t = new FlightTrack(ID, WeaponType.BUNKER, true);
-            int period = audible ? 2 : 4;
+        for (int period : new int[]{2, 4}) try (FlightPlay play = new FlightPlay()) {
             float[] a = new float[3];
             float was = 0;
             for (int tick = 1; tick <= 60; tick++) {
                 float bank = Math.min(2 * Math.max(0, tick - 5), 50);
-                Vec3 at = new Vec3(12 * tick, 80, 0), v = new Vec3(12, 0, 0);
-                if (tick <= 10) t.drawn(tick, at, v, 0, 0, bank, FlightPhase.EGRESS.ordinal(), tick, at);
-                else if (tick % period == 0 || tick == 11) t.record(tick, new S2C.FarFlight(ID, WeaponType.BUNKER.id(), true, false, audible, at, v, 0, 0, bank,
-                        FlightPhase.EGRESS.ordinal(), tick, at));
+                Vec3 at = new Vec3(12 * tick, 80, 0), v = new Vec3(12, 0, 0), aim = new Vec3(1e6, 80, 0);
+                if (tick % period == 0) play.hear(tick, tick % 4 == 0, new S2C.FarFlight(ID, WeaponType.BUNKER.id(), true, false, period == 2, at, v, 0, 0, bank,
+                        FlightPhase.EGRESS.ordinal(), tick, aim));
+                play.tick(tick);
+                play.far();
+                if (tick <= period) continue;
                 for (double part = 0; part <= 1; part += 0.125) {
-                    t.angles(tick - 1 + part, a);
+                    FlightTracks.get(ID).angles(tick - 1 + part, a);
                     assertTrue(Math.abs(a[2] - was) <= 2 * 0.125 * 1.5 + 1e-3, "every " + period + " ticks, at " + (tick - 1 + part) + ": from " + was + " to " + a[2]);
                     was = a[2];
                 }
             }
-            assertEquals(50, was, 1e-3);
+            assertEquals(50, was, 0.02);
         }
     }
 

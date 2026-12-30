@@ -687,7 +687,7 @@ public final class FarFlightView {
      * ({@link #collect}: path, not latest packet); false — no path or no data for this instant.
      */
     public static boolean drawnAt(java.util.UUID id, float partial, double[] out) {
-        FlightTrack track = FlightTracks.get(id);
+        FlightTrack track = FlightTracks.any(id);
         if (track == null) return false;
         double t = frameTime(partial);
         return !(track.isDead() && t >= track.deathTick()) && track.predict(t, out);
@@ -695,7 +695,7 @@ public final class FarFlightView {
 
     /** The far view draws this projectile's body in this frame, whole and alone: its entity, if there is one, does not. */
     public static boolean draws(java.util.UUID id, float partial) {
-        FlightTrack track = FlightTracks.get(id);
+        FlightTrack track = FlightTracks.any(id);
         return track != null && !track.byEntity() && drawnAt(id, partial, AT);
     }
 
@@ -705,7 +705,7 @@ public final class FarFlightView {
     public static float drawnBank(java.util.UUID id, float partial) {
         if (!drawnAt(id, partial, new double[3])) return Float.NaN;
         float[] angles = new float[3];
-        FlightTracks.get(id).angles(frameTime(partial), angles);
+        FlightTracks.any(id).angles(frameTime(partial), angles);
         return angles[2];
     }
 
