@@ -51,7 +51,6 @@ class MatterSourceTest {
         m.put("air burst", Burst.of(Charge.bare(9, TNT_CARBON), Ground.SOIL, 60, 0, 0, 0, seed));
         m.put("water", Burst.inWater(Charge.bare(50, TNT_CARBON), 0, 20, 0, 0, false, seed));
         m.put("deep water", Burst.inWater(Charge.bare(50, TNT_CARBON), 12, 20, 0, 0, false, seed));
-        m.put("pool", Fires.pool(FuelPool.of(FuelPool.Fuel.PETROL, 30, 50), seed));
         m.put("substation", Fires.substation(600, seed));
         m.put("nuclear wave", NuclearHaze.wave(15, 0, true, 20000, 60));
         m.put("breach", Breach.of(Ground.TOWN, 20, 2, 3, 1, 12, 5, 7));

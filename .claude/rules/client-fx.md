@@ -44,7 +44,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   ball's glare and veil use the same probe (`FarSprites.eyeLight`). Glare quads are not cut at corners by matter
   (`fx.vsh`: light comes from the source). The probe runs after `NukePass` and the engine.
 - Under Iris the layer runs after the pack's passes: the pack neither lights nor fogs it. Light is the Minecraft light
-  map (except `Fx.Spec.prelit`); where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
+  map; where the client has no chunk, open sky (vanilla is dark there: salvo smoke turned to
   black beads). Plus the frame's fireballs (`FxLights`: up to 4, (r/d)² against eye light, never brighter than day; else
   night dust by a yellow ball came out lilac), capped by the fire's own frame brightness (`FxAtlas.fireLightAt`,
   `fireball.json` from `tools/bake_fx/pack.py`; else soot under a night ball rings orange).
@@ -68,7 +68,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
-  births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
+  births. Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
   read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`); the one exception is a pinch of it off a crack (`Fx.veil`, `ground-tremor.md`), too small for the engine's cells.
