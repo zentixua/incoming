@@ -160,6 +160,12 @@ final class TrailPoints {
         for (long s = first; s < next; s++) birth[index(s)] -= ticks;
     }
 
+    /** No volume carries a part of any trail any more: each point is whole, and its law is worked out anew. */
+    void whole() {
+        Arrays.fill(engine, 0);
+        Arrays.fill(knotAge, -1);
+    }
+
     /** Projectile trail vanishes immediately (all-clear: flight ended without explosion). */
     void kill(int owner) {
         for (long s = first; s < next; s++) {

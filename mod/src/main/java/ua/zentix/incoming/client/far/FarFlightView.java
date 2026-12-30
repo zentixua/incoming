@@ -269,7 +269,7 @@ public final class FarFlightView {
         double was = cell;
         cell = MatterGame.trailCell();
         // the volume is gone (effects off, the engine stopped): the trail carries what it had
-        if (cell == Double.POSITIVE_INFINITY && was != cell) Arrays.fill(POINTS.engine, 0);
+        if (cell == Double.POSITIVE_INFINITY && was != cell) POINTS.whole();
         double world = mc.options.getEffectiveRenderDistance() * 16.0;
         // world frozen: projectiles stand still, trails neither grow nor age (same-place points unnecessary)
         boolean frozen = frozen();
@@ -1342,7 +1342,7 @@ public final class FarFlightView {
         return trail.knotAge[i] = k0;
     }
 
-    /** The bend's knot after age k ticks ({@link #bend}): an eighth of the age on, one tick at least, a second at most. */
+    /** The bend's knot after age k ticks ({@link #knots}): an eighth of the age on, one tick at least, a second at most. */
     static int knotAfter(int k) {
         return k + Math.clamp(k / 8, 1, 20);
     }
