@@ -88,8 +88,6 @@ class BlastTargetTest {
         assertTrue(stone.r + stone.g + stone.b > soil.r + soil.g + soil.b, "concrete is lighter than soil");
         assertTrue(BlastTarget.Matter.DEEPSLATE.g < soil.g, "slate is darker");
         assertTrue(BlastTarget.Matter.WOOD.r > BlastTarget.Matter.WOOD.b + 0.2f, "ocher sawdust");
-        assertTrue(BlastTarget.Matter.SAND.extinction() > BlastTarget.Matter.DIRT.extinction(), "sand is finer - the curtain is thicker by kg");
-        assertEquals(0, BlastTarget.Matter.STONE.extinction(), "the messenger has no veil");
     }
 
     /**

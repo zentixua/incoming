@@ -53,6 +53,7 @@ public final class StrikeLab {
             case "unheard" -> LabScenes.unheard(set);
             case "hills" -> LabScenes.hills();
             case "gap" -> LabScenes.gap(out, set);
+            case "slow" -> LabSlow.run(out, set);
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);

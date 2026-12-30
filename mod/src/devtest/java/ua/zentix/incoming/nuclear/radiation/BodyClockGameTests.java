@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * A body's recovery clock on a live server ({@code docs/design/time.md} §8.3 rule 8, §10 mismatches 5 and 7): real rate
+ * A body's recovery clock on a live server ({@code docs/design/time.md} §8.3 rule 8): real rate
  * while a detonation that acted on it is in its show, the world's rate after it; it moves only while the body is stepped
  * (in the world); old saves keep their exposure times; the ear a client told the server survives a relog. The GameTest
  * server's day is stopped at the vanilla pace: the world clock moves one tick a tick.

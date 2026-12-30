@@ -31,8 +31,7 @@ paths:
 - `NuclearClaims` (saved): denied chunks per detonation, never lifted. Any refusal at any position a chunk's ruin write
   changes (`RuinPlan.writes`) denies the whole chunk (its ruins are one result). A chunk not in memory gets only its
   stored answer.
-- `BlockGate` is a writer's view; `CraterJob.digColumn` keeps a refused block with the column under it (no floor
-  glazing, no partial-depth mark).
+- `BlockGate` is a writer's view. The crater asks about all it changes in a chunk at once, as ruins do.
 
 ## Writers (covered unless excluded)
 - Conventional: all the libraries write (`BlockWriter`: wave, crater, glass, falls and landings), `Craters.light`,

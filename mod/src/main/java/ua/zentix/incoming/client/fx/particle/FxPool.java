@@ -31,7 +31,6 @@ public final class FxPool {
     /** Live count after previous tick: later births wait for the next tick, like the vanilla engine. */
     private int settled;
     private final int[] live = new int[FxBudget.values().length];
-    private final long[] refused = new long[FxBudget.values().length];
     /** Particle world: changes (another dimension) remove old particles, like the vanilla engine. */
     private ClientLevel level;
 
@@ -41,7 +40,7 @@ public final class FxPool {
 
     private FxPool() {}
 
-    /** New particle of {@code spec}, its own from now on, at (x, y, z). Full group — no spawn (counted). */
+    /** New particle of {@code spec}, its own from now on, at (x, y, z). Full group — no spawn. */
     void spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z) {
         // what is born after a clearing or a change of world, before the next tick, is of this one
         if (level != this.level) {
@@ -49,10 +48,7 @@ public final class FxPool {
             this.level = level;
         }
         int g = spec.budget.ordinal();
-        if (live[g] >= spec.budget.limit) {
-            refused[g]++;
-            return;
-        }
+        if (live[g] >= spec.budget.limit) return;
         FxParticle p = parts[count];
         if (p == null) parts[count] = p = new FxParticle();
         p.init(spec, x, y, z, random, level);
@@ -139,28 +135,8 @@ public final class FxPool {
         Arrays.fill(live, 0);
     }
 
-    public int count() {
-        return count;
-    }
-
     /** Live particles per group. */
     public int live(FxBudget b) {
         return live[b.ordinal()];
-    }
-
-    /** Particles denied group slots since game launch. */
-    public long refused(FxBudget b) {
-        return refused[b.ordinal()];
-    }
-
-    /** Live particle count within {@code radius} of a point and cone {@code cos} around a direction (for scenarios). */
-    public int near(double ex, double ey, double ez, double lx, double ly, double lz, double radius, double cos) {
-        int n = 0;
-        for (int i = 0; i < count; i++) {
-            FxParticle p = parts[i];
-            double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (len < radius && dx * lx + dy * ly + dz * lz > len * cos) n++;
-        }
-        return n;
     }
 }
