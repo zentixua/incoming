@@ -37,15 +37,51 @@ final class MatterDraw {
 
     private boolean ready;
 
-    /** Client tick: compiles one more of its programs until all are there, so that no event waits for them. */
+    private final Handing handing = new Handing();
+
+    /** Client tick, and a frame of an event that is there before them: goes on with what the loading left undone. */
     void prepare() {
-        if (ready || failed || !GL.getCapabilities().OpenGL43 || !MatterWarm.anew()) return;
-        MatterWarm.begin();
+        if (failed || !GL.getCapabilities().OpenGL43) return;
+        if (refused != null) { off(String.valueOf(refused.getMessage()), Surroundings.Failure.BROKEN, refused); return; }
+        MatterWarm.begin(); if (!ready && MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
+    }
+
+    /** What was refused while the game loaded: the player is told in the first tick, for no language is there yet. */
+    private @Nullable Throwable refused;
+    private java.util.concurrent.@Nullable CompletableFuture<Void> loaded;
+    /** When the loading began to wait for them, ns; 0: it does not. */
+    private long awaited;
+    /** Between two turns while the game loads, ms: its bar and its window go on; how long it waits for them at most, ns. */
+    private static final long PAUSE = 20, MOST = 60_000_000_000L;
+
+    /** Begins with them while the game loads. A driver may hold the thread for seconds in a call, whatever it says of threads of its own, and a second context with it (NVIDIA): only behind the loading bar nobody sees that. */
+    void load() { if (loaded == null) { loaded = new java.util.concurrent.CompletableFuture<>(); go(); } }
+
+    /** Done once all are there, or {@link #MOST} from now. */
+    java.util.concurrent.CompletableFuture<Void> loaded() { load(); if (awaited == 0) awaited = System.nanoTime(); return loaded; }
+
+    private void go() {
+        if (!GL.getCapabilities().OpenGL43 || failed || loaded.isDone()) { loaded.complete(null); return; }
+        try { ready = ready || hand(); } catch (Throwable x) { refused = x; }       // the loading must end
+        boolean late = !ready && refused == null && awaited != 0 && System.nanoTime() - awaited > MOST; if (late) Matter.LOG.warn("[matter] the programs are not all there after a minute: the game goes on, the rest is made in its ticks");
+        if (ready || refused != null || late) { loaded.complete(null); return; }
+        java.util.concurrent.CompletableFuture.delayedExecutor(PAUSE, java.util.concurrent.TimeUnit.MILLISECONDS, net.minecraft.client.Minecraft.getInstance()).execute(this::go);
+    }
+
+    /** Gives the driver more of the programs, as many at once as {@link Handing} lets; true: all are there. */
+    private boolean hand() {
+        long from = System.nanoTime(); if (first == 0) first = from;
         int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         try {
-            if (!MatterEngine.prepare()) { MatterLay.prepare(); ready = true; }
-        } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); } finally { GL20.glUseProgram(program); }
+            // it is waited for: nothing may stand before it at the driver's
+            if (MatterGl.drawer(MatterLay.NAME) == 0) { MatterLay.prepare(); if (!MatterGl.apart()) return false; }
+            boolean all = handing.on(MatterEngine::prepare, MatterGl::coming, MatterGl.apart(), () -> System.nanoTime() - from);
+            if (all) Matter.LOG.info("[matter] {}; all there {} s after the first, {} ms of {}", MatterGl.compiled(), Math.round((System.nanoTime() - first) / 1e8) / 10., Math.round((held + System.nanoTime() - from) / 1e6), "the game's thread");
+            return all;
+        } finally { GL20.glUseProgram(program); held += System.nanoTime() - from; }
     }
+    /** When the first was given, and what that took of the thread, ns. */
+    private long first, held;
 
     boolean failed() { return failed; }
 
