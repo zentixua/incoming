@@ -286,6 +286,22 @@ class BlastTest {
         }
     }
 
+    /** A charge that goes off inside rock, behind boards: what is behind the rock is never looked for, where nothing is known there is no end to it. */
+    @Test
+    void chargeInRockEnds() {
+        for (int side = -1; side <= 1; side += 2) {
+            int out = side;
+            long[] asked = {0};
+            Cells c = (x, y, z) -> {
+                if (++asked[0] > 5_000_000) fail("it looks on and on: " + x + " " + y + " " + z);
+                return x * out > 1 ? Stuff.AIR : x * out == 1 ? Stuffs.BOARDS : Stuffs.ROCK;
+            };
+            Blast b = new Blast();
+            b.run(c, .5, 1.5, .5, TNT, 0, 0, 0, Blast.CRATER);
+            assertTrue(b.size > 0, "the boards stand");
+        }
+    }
+
     /** What it costs where it costs most, for a look: a warm machine, the wave and all. Ordinary TNT is counted in the tick. */
     @Tag("manual")
     @Test

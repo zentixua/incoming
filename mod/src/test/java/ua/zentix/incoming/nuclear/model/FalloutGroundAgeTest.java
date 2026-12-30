@@ -119,7 +119,7 @@ class FalloutGroundAgeTest {
     }
 
     /**
-     * Black-rain dust lands when its rain reaches the point, on the motion age like the plume (time.md §9 change 4): 15 km
+     * Black-rain dust lands when its rain reaches the point, on the motion age like the plume (time.md §8.3 rule 4): 15 km
      * downwind of a 2 km fire zone the rain arrives at M = 52.5 min, so on a vanilla day the dust lands 52.5 real minutes after
      * the burst with ground age 0.875 h. Read on the strike clock, which a vanilla day passes about a minute after the show,
      * it would land 21 real minutes after the burst, half an hour ahead of its rain, at 1.96 times the rate (review probe
