@@ -1,15 +1,13 @@
 package ua.zentix.incoming.nuclear.world;
 
 import ua.zentix.base.api.WorkClock;
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
@@ -20,7 +18,6 @@ import ua.zentix.base.api.WorldClock;
 import ua.zentix.incoming.work.WorkScheduler;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,9 +40,7 @@ class CraterImpactTest {
     @Test
     @SuppressWarnings("try")
     void aDroppedCraterDoesNotKeepItsRoundOpenUntilRestart() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
         ServerLevel level = mock(ServerLevel.class);
         NuclearWorld world = new NuclearWorld();
         NuclearEvents events = new NuclearEvents();

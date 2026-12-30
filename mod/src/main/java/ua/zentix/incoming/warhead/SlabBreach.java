@@ -39,16 +39,6 @@ final class SlabBreach {
 
     private SlabBreach() {}
 
-    /** Charge placement against obstacle. */
-    enum Placement {
-        /** No contact (airburst, escaped charge share, tests): no breach, wave only. */
-        NONE,
-        /** On warhead impact face, untamped ({@link BreachModel#UNTAMPED}). */
-        SURFACE,
-        /** Buried (ground-penetrating bomb), tamped ({@link BreachModel#TAMPED}). */
-        BURIED
-    }
-
     /** Block role along breach ray. */
     enum Cell {
         /** Void beyond obstacle: air, fluid, no collision shape (grass, torch). */
@@ -62,8 +52,8 @@ final class SlabBreach {
     /**
      * Breach ray origin.
      *
-     * @param at charge point on face (or buried charge center)
-     * @param open outward from obstacle, warhead arrival side: the breach's own direction is against it; null when buried or
+     * @param at charge point on face
+     * @param open outward from obstacle, warhead arrival side: the breach's own direction is against it; null when
      * the slab is open both sides
      * @param tolerance void distance allowed before obstacle while still in contact, blocks
      * @param radius breach radii per material group ({@link BreachModel.Material#ordinal}), m
@@ -110,7 +100,7 @@ final class SlabBreach {
 
     /**
      * Where {@code tnt} kg TNT centered at {@code centre} contacts obstacle; null if not (air center beyond
-     * charge radius from all faces, unready chunk, impenetrable). Surface placement ({@link Placement#SURFACE}):
+     * charge radius from all faces, unready chunk, impenetrable). The charge lies on the surface, untamped ({@link BreachModel#UNTAMPED}):
      * center in solid (aim half-block into ground) rests on open face (void neighbor) through which warhead
      * arrived ({@code axis}, impact heading). One-block deck has both faces open, full thickness from impact face
      * rather than half from center; rays inward from face, FM surface thickness (external charge R is full
@@ -118,17 +108,14 @@ final class SlabBreach {
      * void near face (nose impact): from same point inward.
      */
     @Nullable
-    static Origin locate(ServerLevel level, Vec3 centre, double tnt, Placement placement, @Nullable Vec3 axis, Explosion e,
+    static Origin locate(ServerLevel level, Vec3 centre, double tnt, @Nullable Vec3 axis, Explosion e,
                          ExplosionDamageCalculator damage) {
-        if (placement == Placement.NONE || !(tnt > 0)) return null;
-        double c = placement == Placement.BURIED ? BreachModel.TAMPED : BreachModel.UNTAMPED;
+        if (!(tnt > 0)) return null;
         double[] radius = new double[BreachModel.Material.values().length];
-        for (BreachModel.Material m : BreachModel.Material.values()) radius[m.ordinal()] = m.radius(tnt, c);
+        for (BreachModel.Material m : BreachModel.Material.values()) radius[m.ordinal()] = m.radius(tnt, BreachModel.UNTAMPED);
         double rc = BreachModel.chargeRadius(tnt);
         BlockPos cell = BlockPos.containing(centre);
         if (!Terrain.ready(level, cell)) return null;
-        // Buried: charge/bore (bomb channel) are void inside charge block, then rock.
-        if (placement == Placement.BURIED) return new Origin(centre, null, rc + 1, radius);
         Cell here = cell(level, cell, level.getBlockState(cell), e, damage);
         if (here == Cell.STOP) return null;
         double x = 0, y = 0, z = 0, gap = Double.MAX_VALUE;
@@ -235,23 +222,15 @@ final class SlabBreach {
     }
 
     /**
-     * Breach ray from {@code o} along {@code (dx, dy, dz)}: obstacle blocks in {@code path}. Result distance from
-     * {@code o.at()} to void exit beyond obstacle (breach); −1 if no breach (path sum >1, impenetrable, excess
-     * pre-contact void, unready chunk, world edge); {@code liquid[0]} marks fluid exit (wave stops).
+     * Breach ray from {@code o} along {@code (dx, dy, dz)}: obstacle blocks in {@code path}; {@code used}: the sum of their paths
+     * divided by the breach radius of each, and the geometric shape path, world metres, until exit or stop. Result: distance from
+     * {@code o.at()} to the void beyond the obstacle (breach); −1 if no breach (path sum over 1, impenetrable, excess
+     * pre-contact void, unready chunk, world edge).
      */
-    static double march(ServerLevel level, Origin o, double dx, double dy, double dz, Explosion e, ExplosionDamageCalculator damage,
-                        LongArrayList path, boolean[] liquid) {
-        return march(level, o, dx, dy, dz, e, damage, path, liquid, null);
-    }
-
-    /**
-     * Same; non-null {@code used} gives sum of obstacle paths divided by respective breach radius ({@code
-     * used[0]}) and geometric shape path ({@code used[1]}, world metres) until exit/stop.
-     */
-    static double march(ServerLevel level, Origin o, double dx, double dy, double dz, Explosion e, ExplosionDamageCalculator damage,
-                        LongArrayList path, boolean[] liquid, @Nullable double[] used) {
+    private static double march(ServerLevel level, Origin o, double dx, double dy, double dz, Explosion e, ExplosionDamageCalculator damage,
+                                LongArrayList path, double[] used) {
         path.clear();
-        if (used != null) used[0] = used[1] = 0;
+        used[0] = used[1] = 0;
         double sum = 0, distance = 0;
         Vec3 direction = new Vec3(dx, dy, dz).normalize();
         BlockPos anchor = BlockPos.containing(o.at());
@@ -281,15 +260,12 @@ final class SlabBreach {
                 double radius = o.radius()[material(state).ordinal()];
                 if (!(radius > 0)) return -1;
                 sum += matter * ModDataMaps.Penetrability.of(state).thickness() / radius;
-                if (used != null) {
-                    used[0] = sum;
-                    used[1] += matter;
-                }
+                used[0] = sum;
+                used[1] += matter;
                 if (sum > 1 + 1e-9) return -1;
             } else if (!path.isEmpty()) {
                 // Open-sky exits belong to excavation, as before; roof/cave/deck exits permit breach.
                 if (!covered(level, pos)) return -1;
-                liquid[0] = state.getBlock() instanceof LiquidBlock;
                 return distance;
             } else if (distance + length > o.tolerance()) {
                 return -1;
@@ -301,7 +277,7 @@ final class SlabBreach {
 
     /**
      * Impact-face support for client visuals ({@link S2C.Blast.Support}): {@code tnt} kg TNT at {@code centre},
-     * surface contact ({@link Placement#SURFACE}), same {@link #locate}/{@link #march} as breach rays, one inward
+     * surface contact, same {@link #locate}/{@link #march} as breach rays, one inward
      * face-normal ray (both sides open uses {@code axis}, absent uses down). Not heading: shortest slab path is
      * normal, breached first by near-normal rays; oblique heading crosses t/cos θ and “failed” a slab that rays
      * remove (45° missile onto 2 m stone deck: 2.8 m heading path at R 2.7 m, hole ~1.8 m). Normal is hole axis
@@ -312,12 +288,12 @@ final class SlabBreach {
      */
     static Optional<S2C.Blast.Support> support(ServerLevel level, Vec3 centre, double tnt, @Nullable Vec3 axis, Explosion e,
                                                ExplosionDamageCalculator damage) {
-        Origin o = locate(level, centre, tnt, Placement.SURFACE, axis, e, damage);
+        Origin o = locate(level, centre, tnt, axis, e, damage);
         if (o == null) return Optional.empty();
         Vec3 n = o.open() != null ? o.open().scale(-1) : axis != null && axis.lengthSqr() > 1e-9 ? axis.normalize() : S2C.Blast.DOWN;
         LongArrayList path = new LongArrayList();
         double[] used = new double[2];
-        double out = march(level, o, n.x, n.y, n.z, e, damage, path, new boolean[1], used);
+        double out = march(level, o, n.x, n.y, n.z, e, damage, path, used);
         // Struck material is first obstacle block along normal; absent (impenetrable at face) means cohesive.
         boolean loose = !path.isEmpty() && material(level.getBlockState(BlockPos.of(path.getLong(0)))) == BreachModel.Material.EARTH;
         float lift = (float) centre.subtract(o.at()).dot(n);
