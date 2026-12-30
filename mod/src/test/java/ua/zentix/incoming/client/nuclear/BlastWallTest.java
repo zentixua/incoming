@@ -2,7 +2,6 @@ package ua.zentix.incoming.client.nuclear;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.DustModel;
@@ -30,7 +29,6 @@ class BlastWallTest {
         double scale = 20 * GROUND.scale(), firstEnd = GROUND.arrivalTicks(0) / scale + column(0).positive();
         int ends = 0, inBall = 0;
         for (double t = 0.05; t <= 20; t += 0.05) {
-            assertEquals(w.shock(t), w.head(t), 1e-9, t + " s");
             double tail = w.tail(t), ball = w.underBall(t);
             double r = FireballModel.radius(t, GROUND.yieldKt(), true), y = FireballModel.centreHeight(t, 0, GROUND.yieldKt(), true);
             assertEquals(Math.sqrt(Math.max(0, r * r - y * y)), ball, 1e-9, t + " s: edge of the ball on the ground");
@@ -40,7 +38,7 @@ class BlastWallTest {
             if (w.wall(t) != BlastWall.Wall.NONE) {
                 // top - the layer where the wedge ends (at the edge of the ball - meters, and not the layer at the epicenter at 18 km)
                 assertTrue(GROUND.metres(w.wall(t).height()) < 120, t + " s: top of wedge " + GROUND.metres(w.wall(t).height()) + " m");
-                assertTrue(w.head(t) - BlastWall.HANDOFF_TO * w.length(t) >= ball - 1e-6, t + " s: transition of the head to pall - in the ball");
+                assertTrue(w.shock(t) - BlastWall.HANDOFF_TO * w.length(t) >= ball - 1e-6, t + " s: transition of the head to pall - in the ball");
                 if (ball > 0 && w.backAge(t) < 1) inBall++;
             }
             if (t < firstEnd) {
@@ -61,15 +59,14 @@ class BlastWallTest {
         assertEquals(0, w.underBall(6), "the ball floated up but did not touch the ground");
         // dense (at least as opaque as the densest pall dust) up to ~1 psi: margin at 1.5 psi, thinner at 0.6;
         // fades out between 0.6 and 0.3 psi
-        double[] s = new double[3];
         double t = 0.3;
         t = until(w, t, BlastModel.kpa(1.5));
-        double dense = w.sigmas(t, s) / PallField.SIGMA_DENSE;
+        double dense = GROUND.scale() * w.head(t).dense() / PallField.SIGMA_DENSE;
         assertTrue(dense > 1.5, "1,5 psi has only a head " + dense + " density pall");
         assertEquals(1, w.wall(t).density(), 1e-9);
         double thin = t;
         while (w.wall(thin).density() >= 1) thin += 0.01;
-        double atThin = BlastModel.psi(GROUND.groundOverpressureKpa(GROUND.blocks(w.head(thin))));
+        double atThin = BlastModel.psi(GROUND.groundOverpressureKpa(GROUND.blocks(w.shock(thin))));
         assertTrue(atThin < 1.5 && atThin > 0.6, "thick to " + atThin + " psi");
         t = until(w, thin, BlastModel.kpa(0.6));
         assertTrue(w.wall(t).density() > 0 && w.wall(t).density() < 1, "0,6 psi head " + w.wall(t).density());
@@ -81,7 +78,7 @@ class BlastWallTest {
     /** The first moment with {@code from} (step 0,01 s), when the head reached the pressure of {@code kpa} on the ground. */
     private static double until(BlastWall w, double from, double kpa) {
         double range = GROUND.metres(GROUND.groundRange(kpa)), t = from;
-        while (w.head(t) < range) t += 0.01;
+        while (w.shock(t) < range) t += 0.01;
         return t;
     }
 
@@ -116,7 +113,7 @@ class BlastWallTest {
                 tops[k] = Double.NaN;
                 ball[k] = w.underBall(t) > 0;
                 if (wall == BlastWall.Wall.NONE) continue;
-                double top = d.metres(wall.height()), back = Math.max(0, w.head(t) - w.length(t));
+                double top = d.metres(wall.height()), back = Math.max(0, w.shock(t) - w.length(t));
                 double positive = HobBlast.positivePhaseSeconds(back, hob, yield);
                 // age of dust at the end of the wedge: from the arrival of the model front and from the arrival of the front in the game (by slant distance)
                 double model = Math.min(t - HobBlast.arrivalSeconds(back, hob, yield), positive);
@@ -174,17 +171,17 @@ class BlastWallTest {
     @Test
     void noHeadInTheFireball() {
         BlastWall w = new BlastWall(GROUND);
-        float[] s = new float[BlastWall.SLOT];
         int checked = 0;
         for (double t = 0.1; t <= 6; t += 0.02) {
             double ball = GROUND.blocks(w.underBall(t));
-            if (ball <= 0 || !w.slot(t, s) || s[3] <= 0) continue;
-            assertTrue(s[0] - BlastWall.HANDOFF_TO * s[1] - s[5] >= ball - 0.01, t + " s: head or splash in the ball");
-            // to the very edge - without it: there is the end of the transition to pall, and float of the slot gives 1e-10
+            BlastWall.Head s = w.head(t);
+            if (ball <= 0 || s == null) continue;
+            assertTrue(s.edge() - BlastWall.HANDOFF_TO * s.length() - s.lag() >= ball - 0.01, t + " s: head or splash in the ball");
+            // to the very edge - without it: there is the end of the transition to pall, and the last digits give 1e-10
             for (double r = 0; r < 0.999 * ball; r += 0.05 * ball) {
                 for (double wet : new double[]{0, 0.5, 1}) {
                     for (double up : new double[]{-0.3, 0.05, 0.5})
-                        assertEquals(0, BlastWall.sigma(s, r, 0, up * s[2], wet), t + " s: head inside the sphere at " + r + " blocks from the epicenter");
+                        assertEquals(0, s.sigma(r, 0, up * s.top(), wet, 0), t + " s: head inside the sphere at " + r + " blocks from the epicenter");
                 }
             }
             checked++;
@@ -225,64 +222,52 @@ class BlastWallTest {
         return DustModel.column(groundM, GROUND.hobMetres(), GROUND.yieldKt(), GROUND.surface(), GROUND.visibility(), DustModel.Surface.REFERENCE);
     }
 
-    /** The air path per phase at 15 kt at 592 m is tens of meters (wind 43 m/s behind the front at 1,4 km, phase 0,83 s - 13 m). */
+    /** The head the camera meets is the wave's now: edge, wedge and top of {@link BlastWall#wall}, shares of the densest of its three extinctions. */
     @Test
-    void airRunIsTensOfMetres() {
-        Detonation air = new Detonation(1, new Vec3(0, 64 + 592, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f);
-        BlastWall w = new BlastWall(air);
-        float[] slot = new float[BlastWall.SLOT];
-        for (double t = 1; t < 10; t += 1) {
-            if (!w.slot(t, slot) || slot[3] <= 0) continue;
-            assertTrue(slot[4] > 1 && slot[4] < 60, t + " s: air path " + slot[4]);
+    void headIsTheWaveNow() {
+        BlastWall wedge = new BlastWall(GROUND);
+        BlastWall.Head s = wedge.head(3);
+        BlastWall.Wall wall = wedge.wall(3);
+        assertEquals(wall.head(), s.edge(), 0);
+        assertEquals(wall.height(), s.top(), 0);
+        assertEquals(GROUND.blocks(wedge.length(3)), s.length(), 0);
+        assertEquals(wall.density(), Math.min(1, Math.max(s.atEdge(), s.atEnd()) * s.dense() * GROUND.scale() / PallField.SIGMA_DENSE), 1e-9);
+        assertEquals(1, Math.max(Math.max(s.atEdge(), s.atEnd()), s.spray() / s.dense()), 1e-9, "scale - largest");
+        // the top of the wedge is tens of meters, like the dust layer at the end of the wave phase (Kuhl, GRABLE)
+        assertTrue(GROUND.metres(s.top()) > 25 && GROUND.metres(s.top()) < 80, "top of the wedge " + GROUND.metres(s.top()) + " m");
+    }
+
+    /** Whoever asks, in whatever order, gets the moment asked for, though the last one is kept. */
+    @Test
+    void anotherMomentIsNotTheLastOne() {
+        BlastWall kept = new BlastWall(GROUND);
+        for (double t : new double[]{3, 3, 1, 6, 0.05, 3, 0, 2}) {
+            BlastWall fresh = new BlastWall(GROUND);
+            assertEquals(fresh.head(t), kept.head(t), t + " s");
+            assertEquals(fresh.wall(t), kept.wall(t));
+            assertEquals(fresh.reach(t), kept.reach(t), 0);
+            assertEquals(fresh.length(t), kept.length(t), 0);
         }
     }
 
     /**
-     * The slot numbers are those that the shader calculates: edge, length and top of the wedge, attenuation-scale and dust fractions at the edge and at the end of the wedge,
-     *  tile.
-     */
-    @Test
-    void slotCarriesTheHead() {
-        BlastWall wedge = new BlastWall(GROUND);
-        float[] s = new float[BlastWall.SLOT];
-        assertTrue(wedge.slot(3, s));
-        BlastWall.Wall wall = wedge.wall(3);
-        assertEquals(wall.head(), s[0], 1e-3);
-        assertEquals(wall.height(), s[2], 1e-3);
-        assertEquals(GROUND.blocks(wedge.length(3)), s[1], 1e-3);
-        double[] sigmas = new double[3];
-        double ref = wedge.sigmas(3, sigmas);
-        assertEquals(ref / GROUND.scale(), s[3], 1e-6 * s[3]);
-        assertEquals(sigmas[0] / ref, s[14], 1e-6);
-        assertEquals(sigmas[1] / ref, s[15], 1e-6);
-        assertEquals(sigmas[2] / GROUND.scale(), s[7], 1e-6);
-        assertEquals(1, Math.max(Math.max(s[14], s[15]), s[7] / s[3]), 1e-6, "scale - largest");
-        // tile - at the largest top of the layer by the end of the phase: no smaller than at the top of the wedge now (constant -
-        // headCloudsStayWhereTheDustWasLifted)
-        assertTrue(s[11] >= BlastWall.TILE * s[2] - 1e-3, "tile " + s[11] + " smaller than a wedge " + s[2]);
-        // the top of the wedge is tens of meters, like the dust layer at the end of the wave phase (Kuhl, GRABLE)
-        assertTrue(GROUND.metres(s[2]) > 25 && GROUND.metres(s[2]) < 80, "top of the wedge " + GROUND.metres(s[2]) + " m");
-    }
-
-    /**
-     * Middle head ({@link BlastWall#sigma}, copy of {@code pallWallAt} and {@code pallWallMean}): ahead of the edge of the dust and above the
+     * Middle head ({@link BlastWall.Head#sigma}): ahead of the edge of the dust and above the
      *  wedge - nothing; at the edge - a thin layer near the ground, thicker than at the end of the wedge; the pillar above the ground grows backwards; beyond one and a half
      *  wedge lengths - nothing (pall there); the ring is round.
      */
     @Test
     void meanHeadIsAWedge() {
         BlastWall w = new BlastWall(GROUND);
-        float[] s = new float[BlastWall.SLOT];
-        assertTrue(w.slot(4, s));
-        double head = s[0], len = s[1], top = s[2], k = s[3];
-        assertEquals(0, BlastWall.sigma(s, head + 2, 0, 0.1, 0));
-        assertEquals(0, BlastWall.sigma(s, head - len, 0, 1.01 * top, 0));
-        assertEquals(0, BlastWall.sigma(s, head - 0.1 * len, 0, 0.3 * top, 0), "at the edge above the wedge");
+        BlastWall.Head s = w.head(4);
+        double head = s.edge(), len = s.length(), top = s.top(), k = s.dense();
+        assertEquals(0, s.sigma(head + 2, 0, 0.1, 0, 0));
+        assertEquals(0, s.sigma(head - len, 0, 1.01 * top, 0, 0));
+        assertEquals(0, s.sigma(head - 0.1 * len, 0, 0.3 * top, 0, 0), "at the edge above the wedge");
         // densest at the ground in the front part of the wedge (lifted in a thin layer), not at the very edge: dust there is still rising
         // (saltation develops behind the front, BlastWall.develop)
-        double peak = 0, at = 0, end = BlastWall.sigma(s, head - len, 0, 0.02 * top, 0);
+        double peak = 0, at = 0, end = s.sigma(head - len, 0, 0.02 * top, 0, 0);
         for (double u = 0.002; u <= 1; u += 0.002) {
-            double v = BlastWall.sigma(s, head - u * len, 0, 0.02 * top, 0);
+            double v = s.sigma(head - u * len, 0, 0.02 * top, 0, 0);
             if (v > peak) {
                 peak = v;
                 at = u;
@@ -290,50 +275,26 @@ class BlastWallTest {
         }
         // 15 kt at 4 s: 1.4 times the end at a third of the wedge (without development — 2.6 times at a tenth)
         assertTrue(peak > 1.25 * end && at < 0.5, "it’s not thicker near the edge: " + peak / end + " at " + at);
-        assertTrue(at > 0.01 && BlastWall.sigma(s, head - 0.002 * len, 0, 0.02 * top, 0) < 0.8 * peak,
+        assertTrue(at > 0.01 && s.sigma(head - 0.002 * len, 0, 0.02 * top, 0, 0) < 0.8 * peak,
                 "full density right at the edge (a perfect ring at the foot): peak at " + at);
-        assertEquals(0, BlastWall.sigma(s, head - 1.6 * len, 0, 0.1 * top, 0));
+        assertEquals(0, s.sigma(head - 1.6 * len, 0, 0.1 * top, 0, 0));
         double prev = 0;
         for (double back = 0.05; back <= 1; back += 0.05) {
-            double tau = BlastWall.tau(s, head - back * len, 0, 0, Double.POSITIVE_INFINITY, 0);
+            double tau = s.tau(head - back * len, 0, 0, Double.POSITIVE_INFINITY, 0, 0);
             assertTrue(tau > prev, back + " length: the pillar does not grow back");
             prev = tau;
         }
         for (double up = -0.6; up <= 1.2; up += 0.05) {
             for (double back = -0.5; back <= 2; back += 0.02) {
-                double v = BlastWall.sigma(s, head - back * len, 0, up * top, 0);
+                double v = s.sigma(head - back * len, 0, up * top, 0, 0);
                 assertTrue(v >= 0 && v <= 2.7 * k, up + ", " + back + ": " + v);
-                assertEquals(v, BlastWall.sigma(s, 0, head - back * len, up * top, 0), 1e-9 * k, "the head is not round");
+                assertEquals(v, s.sigma(0, head - back * len, up * top, 0, 0), 1e-9 * k, "the head is not round");
             }
         }
     }
 
-    private static double luminance(float[] c) {
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-    }
-
     /**
-     * The light of the frame, as {@code NukePall.light} considers it: at noon - the sky Minecraft (0,47, 0,65, 1 on the screen) and the sun
-     *  overhead, at night - the sky light on the billows at night ({@link NukePall#nightSky}, on the screen 0,17), there is no sun.
-     */
-    private static NukePall.Sky sky(boolean day) {
-        NukePall.Sky s = new NukePall.Sky();
-        float ambient = day ? 1 : 0.17f;
-        s.sy = day ? 1 : -1;
-        s.day = day ? 1 : 0;
-        float floor = (float) PallLight.linear(NukePall.nightSky(ambient, 1 - s.day));
-        double[] colour = day ? new double[]{0.47, 0.65, 1} : new double[3];
-        for (int c = 0; c < 3; c++) {
-            s.sky[c] = NukePall.skyLight(colour[c], floor);
-            s.top[c] = NukePall.sunLight(1, s.sky[c], s.day);
-            s.sun[c] = s.top[c];
-        }
-        s.exposure = (float) Sight.adapted(1, ambient);
-        return s;
-    }
-
-    /**
-     * Review of #669: debris dust over hard ground relative to soil runs from the leading edge's ratio to the wedge end's ({@link BlastWall#paved}),
+     * Review of #669: debris dust over hard ground relative to soil runs from the leading edge's ratio to the wedge end's ({@link BlastWall.Head#paved}),
      * the camera-dust colour uses it at the point,
      * not the edge's everywhere. 15 kt airburst at 500 m, 0.9 s: at the wedge end of mixed ground (hard 0.5, sand 0.5) sand is 0.5 of the
      * mass (paved ratio 1 there), not 0.93 with the edge's ratio.
@@ -342,29 +303,27 @@ class BlastWallTest {
     void pavedRatioFollowsTheWedge() {
         Detonation air = new Detonation(1, new Vec3(0, 564, 0), 64, 15, false, 0, 0, 0, 20_000, 7, 1f, false, 1f);
         BlastWall w = new BlastWall(air);
-        float[] s = new float[BlastWall.SLOT];
-        assertTrue(w.slot(0.9, s) && s[3] > 0, "head at 0.9 s");
-        assertTrue(Math.abs(s[12] - s[13]) > 0.1, "edge and wedge-end paved ratios differ: " + s[12] + " " + s[13]);
-        assertEquals(s[12], BlastWall.paved(s, 0), 1e-6);
-        assertEquals(s[13], BlastWall.paved(s, s[1]), 1e-6);
-        assertEquals(0.5 * (s[12] + s[13]), BlastWall.paved(s, 0.5 * s[1]), 1e-6);
+        BlastWall.Head s = w.head(0.9);
+        assertTrue(Math.abs(s.pavedEdge() - s.pavedEnd()) > 0.1, "edge and wedge-end paved ratios differ: " + s.pavedEdge() + " " + s.pavedEnd());
+        assertEquals(s.pavedEdge(), s.paved(0), 1e-6);
+        assertEquals(s.pavedEnd(), s.paved(s.length()), 1e-6);
+        assertEquals(0.5 * (s.pavedEdge() + s.pavedEnd()), s.paved(0.5 * s.length()), 1e-6);
     }
 
-    /** The vertical thickness of the head ({@link BlastWall#tau}) is the integral of its weakening along the height. */
+    /** The vertical thickness of the head ({@link BlastWall.Head#tau}) is the integral of its weakening along the height. */
     @Test
     void verticalDepthIsTheIntegral() {
         BlastWall w = new BlastWall(GROUND);
-        float[] s = new float[BlastWall.SLOT];
-        assertTrue(w.slot(6, s) && s[3] > 0);
-        double head = s[0], len = s[1], top = s[2];
+        BlastWall.Head s = w.head(6);
+        double head = s.edge(), len = s.length(), top = s.top();
         for (double back : new double[]{0.08, 0.3, 0.7, 1.2}) {
             double r = head - back * len, here = top * BlastWall.top(back);
             for (double eye : new double[]{-0.3 * top, 0, 0.4 * here}) {
                 double up = 0, down = 0, ds = top / 20000;
-                for (double z = eye + ds / 2; z < top; z += ds) up += BlastWall.sigma(s, r, 0, z, 0) * ds;
-                for (double z = ds / 2 + Math.min(eye, 0); z < eye; z += ds) down += BlastWall.sigma(s, r, 0, z, 0) * ds;
-                assertEquals(up, BlastWall.tau(s, r, 0, eye, Double.POSITIVE_INFINITY, 0), 0.02 * up + 1e-9, back + ", " + eye);
-                if (eye > 0) assertEquals(down, BlastWall.tau(s, r, 0, 0, eye, 0), 0.02 * down + 1e-9, back + ", " + eye);
+                for (double z = eye + ds / 2; z < top; z += ds) up += s.sigma(r, 0, z, 0, 0) * ds;
+                for (double z = ds / 2 + Math.min(eye, 0); z < eye; z += ds) down += s.sigma(r, 0, z, 0, 0) * ds;
+                assertEquals(up, s.tau(r, 0, eye, Double.POSITIVE_INFINITY, 0, 0), 0.02 * up + 1e-9, back + ", " + eye);
+                if (eye > 0) assertEquals(down, s.tau(r, 0, 0, eye, 0, 0), 0.02 * down + 1e-9, back + ", " + eye);
             }
         }
     }
@@ -378,10 +337,9 @@ class BlastWallTest {
         BlastWall w = new BlastWall(GROUND);
         assertTrue(w.pavedShare(600) < 0.15, "600 m: " + w.pavedShare(600));
         assertTrue(w.pavedShare(2500) > 0.3 && w.pavedShare(2500) <= 1, "2.5 km: " + w.pavedShare(2500));
-        float[] s = new float[BlastWall.SLOT];
-        assertTrue(w.slot(2, s) && s[3] > 0);
-        double r = s[0] - 0.4 * s[1], up = 0.05 * s[2];
-        double soil = BlastWall.sigma(s, r, 0, up, 0, 0), half = BlastWall.sigma(s, r, 0, up, 0, 0.5), hard = BlastWall.sigma(s, r, 0, up, 0, 1);
+        BlastWall.Head s = w.head(2);
+        double r = s.edge() - 0.4 * s.length(), up = 0.05 * s.top();
+        double soil = s.sigma(r, 0, up, 0, 0), half = s.sigma(r, 0, up, 0, 0.5), hard = s.sigma(r, 0, up, 0, 1);
         assertTrue(soil > 0 && hard < 0.6 * soil && half < soil && half > hard, soil + " " + half + " " + hard);
     }
 }

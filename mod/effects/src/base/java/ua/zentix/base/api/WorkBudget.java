@@ -133,6 +133,6 @@ public final class WorkBudget {
      * ({@code thenAcceptAsync(…, server)}), and check {@link BlockWindow.Shot#current} before acting on it.
      */
     public static <T> CompletableFuture<T> background(Supplier<T> task) {
-        return CompletableFuture.supplyAsync(task, Lanes.THREADS);
+        return CompletableFuture.supplyAsync(task, Lanes.LAWS);
     }
 }
