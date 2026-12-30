@@ -97,6 +97,7 @@ public final class WeaponView {
             uploaded.values().forEach(VertexBuffer::close);
             uploaded.clear();
             PoseStack pose = new PoseStack();
+            // the translucent parts here are flat discs: a body of them would have to be sorted
             // the interface looks down its y axis; the fitting into the rectangle flattens the body, but it is lit as the round one it is
             pose.last().normal().scaling(1, -1, 1);
             pose.mulPose(turn);

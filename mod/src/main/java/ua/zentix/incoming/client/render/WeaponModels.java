@@ -105,8 +105,8 @@ public final class WeaponModels {
         }
 
         /**
-         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where Iris leaves the normals alone (the
-         * interface) or the buffer is not only ours (a block's cracks).
+         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where the buffer is not only ours (a block's
+         * cracks).
          */
         void drawPlain(PoseStack pose, MultiBufferSource buffers, int light, float alpha, boolean coarse) {
             mesh(coarse).draw(pose.last(), buffers.getBuffer(translucent ? TRANSLUCENT : PLAIN), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
