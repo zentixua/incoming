@@ -8,6 +8,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.client.matter.MatterGame;
+import ua.zentix.incoming.client.matter.source.Breach;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.matter.source.NuclearHaze;
@@ -26,7 +27,7 @@ import ua.zentix.incoming.util.StrikeClock;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -619,7 +620,7 @@ public final class ClientNuclear {
     }
 
     /** Whether the world has forgotten a detonation the client still {@code shows} ({@code /incoming clear}): its smoke must go too. */
-    static boolean shownAndGone(java.util.Collection<Integer> shows, List<Detonation> known) {
+    static boolean shownAndGone(Collection<Integer> shows, List<Detonation> known) {
         return shows.stream().anyMatch(id -> known.stream().noneMatch(d -> d.id() == id));
     }
 
@@ -691,8 +692,8 @@ public final class ClientNuclear {
             }
             return;
         }
-        var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> a.d.arrivalTicks(
-                Vec3.atCenterOf(piece.pos()).distanceTo(a.d.burst())));
+        var front = a.d.front();
+        var receipt = a.events.receive(p, a.clock.confirmed(), a.age(), piece -> front.arrivalTicks(Math.sqrt(piece.pos().distToCenterSqr(a.d.burst()))));
         if (receipt == null) {
             if (DIAG) {
                 var repeated = new WaveEvents.Receipt(a.clock.confirmed(), a.events.ordinal(p), p, a.age());
@@ -754,7 +755,9 @@ public final class ClientNuclear {
             new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
             GroundTremble.warm(d);
+            new FireField(d).secondaries();
             NuclearHaze.wave(d, false);
+            Breach.of(Ground.TOWN, 1, 1, 1, 1, 1, 0, i);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
         }
@@ -913,9 +916,6 @@ public final class ClientNuclear {
             if ((a.pall.visible(a.ticks(0)) || wall > 0) && (a.overWater() || a.ticks(0) >= SURVEYED_FROM)) {
                 SURVEYS.add(a);
             }
-            // firestorm tornadoes follow terrain beneath them
-            // the tick's own age: a frame-fraction query of the next tick would advance the clock past every frame of this one
-            if (heights != null) a.storm.track(a.ticks(0) / 20.0, heights);
             // spawners add particles per tick of elapsed age: none while held (the frozen particle pool would only pile up)
             if (!held) {
                 NukeWater.tick(a, level, eye);
@@ -966,8 +966,19 @@ public final class ClientNuclear {
         return !a.discarded && DETONATIONS.get(a.d.id()) == a;
     }
 
+    /** All of them, as they are now: one list until they change, for it is asked for by every mob several times a tick. */
     public static List<Active> detonations() {
-        return DETONATIONS.isEmpty() ? List.of() : Collections.unmodifiableList(new ArrayList<>(DETONATIONS.values()));
+        if (!same(all, DETONATIONS.values())) all = List.copyOf(DETONATIONS.values());
+        return all;
+    }
+
+    private static List<Active> all = List.of();
+
+    private static boolean same(List<Active> list, Collection<Active> now) {
+        if (list.size() != now.size()) return false;
+        int i = 0;
+        for (Active a : now) if (list.get(i++) != a) return false;
+        return true;
     }
 
     public static boolean isEmpty() {
