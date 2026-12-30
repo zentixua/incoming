@@ -154,8 +154,8 @@ public final class Frame {
     /** Blows in squares of so many blocks load different things: about a house (est.). */
     private static final int APART = 32;
     /**
-     * Steps a blow waits at most, a second. Harder ones that keep coming would let it go by unfelt: so one that is more than its own block bears is then answered beside the hardest, it
-     * breaks that block whatever else the building carries. Any other is past: all of them together would again be a load that never was.
+     * Steps a blow waits at most, a second. Harder ones that keep coming would let it go by unfelt: so one that is more than the bonds of its own block bear is then answered beside the
+     * hardest. Any other is past: all of them together would again be a load that never was.
      */
     private static final int PAST = 20;
     /** Steps so far. */
@@ -1312,7 +1312,7 @@ public final class Frame {
         feel();
     }
 
-    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and what has waited too long and breaks its own block ({@link #PAST}). */
+    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and what has waited too long and is more than its own block bears ({@link #PAST}). */
     private void feel() {
         // of a load begun anew the blows are still to be answered
         for (int i = 0; i < n; i++) if (felt[i] > 0) return;
