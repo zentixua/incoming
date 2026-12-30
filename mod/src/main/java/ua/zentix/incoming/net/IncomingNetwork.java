@@ -41,7 +41,6 @@ public final class IncomingNetwork {
         r.playToClient(S2C.NukeWarning.TYPE, S2C.NukeWarning.CODEC, (p, ctx) -> ClientHooks.get().nukeWarning(p));
         r.playToClient(S2C.NukeDetonation.TYPE, S2C.NukeDetonation.CODEC, (p, ctx) -> ClientHooks.get().nukeDetonation(p));
         r.playToClient(S2C.NukeDebris.TYPE, S2C.NukeDebris.CODEC, (p, ctx) -> ClientHooks.get().nukeDebris(p));
-        r.playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ClientHooks.get().nukeFlashMarks(p));
         r.playToClient(S2C.MobFright.TYPE, S2C.MobFright.CODEC, (p, ctx) -> ClientHooks.get().mobFright(p));
         // Flashback recordings made with 3.14.0 to 3.15.x hold these two: registered and decoded, then dropped, so that
         // those recordings still play (replay.md). Nothing sends them.
@@ -93,6 +92,8 @@ public final class IncomingNetwork {
                 .playToClient(S2C.VoxyChunk.TYPE, S2C.VoxyChunk.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p))
                 .playToClient(S2C.VoxyChunkRaw.TYPE, S2C.VoxyChunkRaw.CODEC, (p, ctx) -> ClientHooks.get().voxyChunk(p.chunk()))
                 .playToClient(S2C.FlashDone.TYPE, S2C.FlashDone.CODEC, (p, ctx) -> ClientHooks.get().flashDone(p))
+                .playToClient(S2C.NukeFlashMarks.TYPE, S2C.NukeFlashMarks.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().nukeFlashMarks(p)))
+                .playToClient(S2C.FlashBurnt.TYPE, S2C.FlashBurnt.CODEC, (p, ctx) -> ctx.enqueueWork(ClientHooks.get().flashBurnt(p)))
                 .playToClient(S2C.RuinAhead.TYPE, S2C.RuinAhead.CODEC, (p, ctx) -> ClientHooks.get().ruinAhead(p))
                 .playToClient(S2C.LodBatchFinished.TYPE, S2C.LodBatchFinished.CODEC, (p, ctx) -> ClientHooks.get().lodBatchFinished(p, ctx));
     }
