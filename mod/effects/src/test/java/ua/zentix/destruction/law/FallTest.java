@@ -256,9 +256,30 @@ class FallTest {
             Set<Long> before = Set.copyOf(gone);
             Frame again = Frame.around((px, py, pz) -> before.contains(Town.key(px, py, pz)) ? Stuff.AIR : t.at(px, py, pz), x, y, z, s, 48);
             again.inherit(f);
-            again.stood();
+            again.stood(true);
             rest(again, gone);
             assertEquals(before.size(), gone.size(), "fell of itself, hole " + k);
+        }
+    }
+
+    /**
+     * A look ends inside a house, one block of which was mined; the next one sees it whole. The end of the first bore a part of the load and stood nearer than any wall: judged by that, up to 34,476 of
+     * 36,000 blocks came down, and nothing had touched them.
+     */
+    @Test
+    void aHouseTheFormerLookEndedInStands() {
+        for (Town t : new Town[]{Buildings.flats(), Buildings.lobby(24, Stuffs.CONCRETE), Buildings.lobby(16, Stuffs.MASONRY)}) for (int reach : new int[]{7, 16}) {
+            Frame f = Frame.around(t, new int[]{3}, new int[]{3}, new int[]{3}, 1, reach);
+            f.remove(3, 3, 3);
+            Set<Long> gone = new HashSet<>(Set.of(Town.key(3, 3, 3)));
+            rest(f, gone);
+            Set<Long> before = Set.copyOf(gone);
+            Frame again = Frame.around((x, y, z) -> before.contains(Town.key(x, y, z)) ? Stuff.AIR : t.at(x, y, z), f.x, f.y, f.z, f.n, 48);
+            assertTrue(again.n > f.n, "the first look saw a part");
+            again.inherit(f);
+            again.stood(true);
+            rest(again, gone);
+            assertTrue(gone.size() - before.size() < 5, "fell of itself " + (gone.size() - before.size()) + ", first look " + reach);
         }
     }
 
@@ -274,7 +295,7 @@ class FallTest {
         Set<Long> before = Set.copyOf(gone);
         Frame again = Frame.around((x, y, z) -> before.contains(Town.key(x, y, z)) ? Stuff.AIR : t.at(x, y, z), f.x, f.y, f.z, f.n, 48);
         again.inherit(f);
-        again.stood();
+        again.stood(true);
         rest(again, gone);
         assertTrue(gone.size() - before.size() > 500, "fell " + (gone.size() - before.size()));
     }

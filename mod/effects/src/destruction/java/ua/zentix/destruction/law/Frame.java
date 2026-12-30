@@ -122,6 +122,10 @@ public final class Frame {
     private final double[] far;
     /** The same with glass as a hold like others, {@link #STEP} away. */
     private final double[] glazed;
+    /** What held the block, by the shortest way, was only the end of the look. */
+    private final boolean[] edge;
+    /** Held by the end of a former look, and by nothing now: {@link #stood}. */
+    private boolean @Nullable [] freed;
     private final int m;
     private final int[] a, b, first, bonds, up;
     private final byte[] kind;
@@ -658,6 +662,7 @@ public final class Frame {
         askew = new double[n];
         far = new double[n];
         glazed = new double[n];
+        edge = new boolean[n];
         up = new int[n];
         grid = new int[w * h * d];
         Arrays.fill(grid, -1);
@@ -783,13 +788,29 @@ public final class Frame {
         for (int i = 0; i < n; i++) levels[y[i] - least][many[y[i] - least]++] = i;
         balance(true);
         int[] way = new int[n], near = new int[n];
-        ways(way, near, new int[n]);
+        int[] from = new int[n];
+        ways(way, near, from);
+        ended(from);
         for (int i = 0; i < n; i++) {
             far[i] = Math.max(far[i], way[i] / (double) WAY);
             glazed[i] = Math.max(glazed[i], near[i] / (double) WAY);
         }
         // nobody has to take a block for these to go
         changed |= !ground.cut.isEmpty();
+    }
+
+    /** Which blocks were held by the end of the look alone. */
+    private void ended(int[] from) {
+        byte[] by = new byte[n];
+        int[] on = new int[n];
+        for (int i = 0; i < n; i++) {
+            int c = 0, k = i;
+            for (; by[k] == 0 && from[k] >= 0; k = from[k]) on[c++] = k;
+            byte is = by[k] != 0 ? by[k] : (byte) (fixed[k] && why[k] == ENDS ? 2 : 1);
+            by[k] = is;
+            while (c > 0) by[on[--c]] = is;
+        }
+        for (int i = 0; i < n; i++) edge[i] = by[i] == 2;
     }
 
     private static final int OUTSIDE = -1;
@@ -1051,16 +1072,23 @@ public final class Frame {
             if (j < 0) continue;
             left[i] = old.left[j];
             push[i] = Math.max(old.push[j], old.felt[j]);
-            askew[i] = old.askew[j];
+            // how it stood is known from the former look only as far as that did not hold it by its own end: there it is how it stands now
+            boolean own = !old.fixed[j] && !old.edge[j];
+            edge[i] &= !own;
+            askew[i] = own ? old.askew[j] : Math.max(askew[i], old.askew[j]);
             // what was ground had no way to go: how far it is now is how far it always was
-            far[i] = old.fixed[j] ? Math.max(far[i], old.far[j]) : old.far[j];
-            glazed[i] = old.fixed[j] ? Math.max(glazed[i], old.glazed[j]) : old.glazed[j];
+            far[i] = own ? old.far[j] : Math.max(far[i], old.far[j]);
+            glazed[i] = own ? old.glazed[j] : Math.max(glazed[i], old.glazed[j]);
             touched[i] |= old.touched[j];
             if (by != null && old.by != null) by[i] = old.by[j];
             // where the former look ended nothing need stand any more; how this one ends is known from what stands beyond
             // and what was ground is so only while it is joined to the land; an island is one for good
             fixed[i] = !torn[i] && !lost[i] && (why[i] == ENDS || old.fixed[j] && (old.why[j] == HUNG || why[i] == GROUND || old.why[j] == GROUND && why[i] == HUNG));
             if (fixed[i] && why[i] != ENDS) why[i] = old.why[j] == ENDS ? GROUND : old.why[j];
+            if (old.fixed[j] && old.why[j] == ENDS && !fixed[i]) {
+                if (freed == null) freed = new boolean[n];
+                freed[i] = true;
+            }
         }
         // a part cut off since the former look did not hang when that began
         for (int[] part : hung) {
@@ -1079,23 +1107,37 @@ public final class Frame {
 
     /**
      * What the former look left at rest stands, whatever is found by working out its load again: bonds that gave are right at their limit, and a hair more would start a fall
-     * nothing has caused. Asked after {@link #inherit} and {@link #rest}, if the former look was {@link #quiet}, before anything new is taken. What hangs on nothing is held
+     * nothing has caused. Asked after {@link #inherit} and {@link #rest}, {@code quiet}: the former look was at rest, before anything new is taken. What hangs on nothing is held
      * for this one sum, it is let go all the same. An overload past {@link #HAIR} is no matter of counting: something else took a support meanwhile, and that is judged.
      */
-    public void stood() {
+    public void stood(boolean quiet) {
+        if (!quiet && freed == null) return;
         boolean[] held = fixed.clone(), seen = fixed.clone();
         int[] q = new int[n];
         int t = 0;
         for (int i = 0; i < n; i++) if (fixed[i]) q[t++] = i;
         flood(q, t, seen);
-        for (int i = 0; i < n; i++) fixed[i] |= !seen[i];
+        for (int i = 0; i < n; i++) fixed[i] |= !seen[i] || freed != null && freed[i];
         solve(LAST, 1e-7);
-        System.arraycopy(held, 0, fixed, 0, n);
-        for (int e = 0; e < m; e++) if (on[e]) {
-            double f = stiff[e] * (u[b[e]] - u[a[e]]), over = Math.abs(f);
-            double[] limit = kind[e] == 2 && f < 0 ? hangs : bears;
-            if (over > limit[e] && over <= limit[e] * HAIR) limit[e] = over;
+        boolean[] judged = new boolean[m];
+        for (int e = 0; e < m; e++) if (on[e]) judged[e] = !bears(e, HAIR);
+        // the end of the former look bore a part of the load, and the bonds beside it were measured by the rest: it lies on them now, and did all the time
+        if (freed != null) {
+            for (int i = 0; i < n; i++) fixed[i] = held[i] || !seen[i];
+            solve(LAST, 1e-7);
+            for (int e = 0; e < m; e++) if (on[e] && !judged[e]) bears(e, Double.POSITIVE_INFINITY);
+            freed = null;
         }
+        System.arraycopy(held, 0, fixed, 0, n);
+    }
+
+    /** Whether the bond carries no more than this many times its limit; one a little over it is let be, and what it carries is its limit. */
+    private boolean bears(int e, double times) {
+        double f = stiff[e] * (u[b[e]] - u[a[e]]), over = Math.abs(f);
+        double[] limit = kind[e] == 2 && f < 0 ? hangs : bears;
+        if (over > limit[e] * times) return false;
+        limit[e] = Math.max(limit[e], over);
+        return true;
     }
 
     /** Nothing will change until something new happens. */
