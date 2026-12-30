@@ -371,7 +371,14 @@ class Soak:
         for _ in range(2):
             self.jcmd("GC.run")
             time.sleep(2)
-        histo = self.jcmd("GC.class_histogram", "-all=false")
+        # Java skips the collection before the count while native code holds an array, and the dead are counted with the living: up to 1 GB more
+        skipped = lambda: (RUN / "server.out").read_text(errors="replace").count("pre-dump GC was skipped")  # noqa: E731
+        for _ in range(8):
+            before = skipped()
+            histo = self.jcmd("GC.class_histogram", "-all=false")
+            time.sleep(1)
+            if skipped() == before:
+                break
         (RUN / f"{self.n:02d}.histo").write_text(histo)
         total = re.search(r"^Total\s+(\d+)\s+(\d+)", histo, re.M)
         status = pathlib.Path(f"/proc/{self.pid()}/status").read_text()
