@@ -109,14 +109,24 @@ public final class AreaLoader {
      * ChunkMap.processUnloads}): its own busy-server unloading rate.
      */
     private static final int UNLOAD_PER_TICK = 200;
+    /**
+     * Server ticks a released area waits before the queue gives it back: whoever read a chunk while the area still ticked left vanilla's {@code
+     * UNKNOWN} ticket there, which goes with the second tick after. Before that the chunks seem not to leave, the queue gives back area after area, and all of them drop at
+     * once: 18 squares of a 1 Mt crater, 3,800 chunks, one tick of half a second.
+     */
+    private static final int SETTLE = 3;
 
     /**
      * Region ticket radius acquired by area: −1 means none yet. Equal to {@code distance} means whole area
      * acquired.
      */
     private final Map<Area, Integer> requests = new LinkedHashMap<>();
-    /** Released areas still held by release tickets (release number as value), in release order. */
-    private final Map<Area, Long> releasing = new LinkedHashMap<>();
+    /** Released areas still held by release tickets, in release order. */
+    private final Map<Area, Release> releasing = new LinkedHashMap<>();
+
+    /** The value of a release ticket and the server tick it was placed at. */
+    private record Release(long number, int tick) {}
+
     private long released;
     private static final int FORGET_PERIOD = 20;
     /**
@@ -152,8 +162,8 @@ public final class AreaLoader {
             grow(level, area);
         }
         // Reacquired while awaiting release-ticket removal: area tickets already hold the same chunks.
-        Long release = releasing.remove(area);
-        if (release != null) distances(level).removeTicket(RELEASE, area.centre(), area.level(), release);
+        Release release = releasing.remove(area);
+        if (release != null) distances(level).removeTicket(RELEASE, area.centre(), area.level(), release.number());
         apply(level);
     }
 
@@ -219,7 +229,7 @@ public final class AreaLoader {
             // Release ticket first, then area tickets: chunk loading levels stay unchanged until the queue reaches it.
             long release = released++;
             distances(level).addTicket(RELEASE, area.centre(), area.level(), release);
-            releasing.put(area, release);
+            releasing.put(area, new Release(release, level.getServer().getTickCount()));
         }
         // A same-level RELEASE ticket preserves loading; no generation is canceled on this path.
         if (!queued) retainGenerating(level, area);
@@ -251,7 +261,7 @@ public final class AreaLoader {
             var entry = queued.next();
             Area area = entry.getKey();
             if (area.type() != type) continue;
-            distances(level).removeTicket(RELEASE, area.centre(), area.level(), entry.getValue());
+            distances(level).removeTicket(RELEASE, area.centre(), area.level(), entry.getValue().number());
             queued.remove();
         }
     }
@@ -283,7 +293,7 @@ public final class AreaLoader {
         });
         requests.clear();
         expiring.clear();
-        releasing.forEach((area, release) -> distances(level).removeTicket(RELEASE, area.centre(), area.level(), release));
+        releasing.forEach((area, release) -> distances(level).removeTicket(RELEASE, area.centre(), area.level(), release.number()));
         releasing.clear();
     }
 
@@ -373,7 +383,8 @@ public final class AreaLoader {
      * each ({@code runDistanceManagerUpdates}) to see holders returned.
      * <p>
      * Release the next area if unloading has space for its entire holder square ({@link #holders}), which vanilla
-     * processes in free tick time. But a server without free time processes only excess beyond {@link
+     * processes in free tick time, and is at most half full: chunks leave by themselves too (players go, vanilla's own tickets end), and past a full
+     * queue each of them would be saved in that very tick. But a server without free time processes only excess beyond {@link
      * #UNLOAD_CALM} unloading, and never holders still held by neighbor generation, so space may never appear: a
      * space-only queue on a busy server would release one area per 100 ticks (after ~60 salvos: 12.5 thousand
      * release tickets, ~25 thousand loaded chunks, TPS 13–15; more held chunks leave less free time). Thus beyond
@@ -384,6 +395,8 @@ public final class AreaLoader {
      * free-time tick vanilla moves all {@code toDrop} to unloading and saves excess beyond {@link #UNLOAD_CALM}
      * even after time expires. After this queue, excess is at most its rate plus one area, whether the server had
      * free time or not.
+     * <p>
+     * An area is given back only {@link #SETTLE} ticks after its release, so that what leaves with it is seen at once.
      * <p>
      * Released-area chunks do not tick; queue runs even during {@code /tick freeze}, like loading.
      */
@@ -397,14 +410,15 @@ public final class AreaLoader {
         // Always take queue head, without a live iterator: level recalculation reaches chunk entities, and a projectile
         // leaving with them may release its area.
         for (int n = releasing.size(); n > 0 && !releasing.isEmpty(); n--) {
-            Map.Entry<Area, Long> next = releasing.entrySet().iterator().next();
+            Map.Entry<Area, Release> next = releasing.entrySet().iterator().next();
+            if (level.getServer().getTickCount() - next.getValue().tick() < SETTLE) return;
             Area area = next.getKey();
             int unloading = map.toDrop.size() + map.pendingUnloads.size() - generating;
-            boolean room = unloading + holders(area) <= UNLOAD_CALM;
+            boolean room = unloading <= UNLOAD_CALM / 2 && unloading + holders(area) <= UNLOAD_CALM;
             if (!room && (credit <= 0 || unloading >= UNLOAD_CALM + UNLOAD_PER_TICK || map.toDrop.size() >= UNLOAD_CALM)) return;
             int dropping = map.toDrop.size();
             releasing.remove(area);
-            distances(level).removeTicket(RELEASE, area.centre(), area.level(), next.getValue());
+            distances(level).removeTicket(RELEASE, area.centre(), area.level(), next.getValue().number());
             chunks.runDistanceManagerUpdates();
             if (!room) credit -= Math.max(0, map.toDrop.size() - dropping);
         }

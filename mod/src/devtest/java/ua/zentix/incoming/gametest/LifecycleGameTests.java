@@ -712,6 +712,8 @@ public final class LifecycleGameTests {
                 while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);
                 last[0] = System.nanoTime();
                 for (AreaLoader.Area a : list) if (!regionRadii(level, "incoming_test_released", a.key()).equals(List.of(distance))) return;
+                // somebody reads each area in its last tick: vanilla's ticket for that holds most of its chunks a little longer, and the queue may not take them for free
+                for (AreaLoader.Area a : list) level.getChunk(a.centre().x, a.centre().z);
                 for (AreaLoader.Area a : list) areas.release(level, a);
                 areas.hold(level, kept);
                 h.assertTrue(regionRadii(level, "incoming_test_released", kept.key()).equals(List.of(distance)), "the area taken again is not taken entirely");
