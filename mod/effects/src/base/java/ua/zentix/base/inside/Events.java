@@ -1,6 +1,7 @@
 package ua.zentix.base.inside;
 
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -28,6 +30,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -64,17 +67,16 @@ public final class Events {
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
-                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> began(c.player().level(), p))
-                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> changed(c.player().level(), p))
-                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> ended(c.player().level(), p.id)));
+                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> hear(c, l -> began(l, p)))
+                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> hear(c, l -> changed(l, p)))
+                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> hear(c, l -> ended(l, p.id))));
         // after the lanes of this tick: what they started and changed goes out at once
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> e.getServer().getAllLevels().forEach(Events::tell));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) p.server.getAllLevels().forEach(l -> held(l).forEach(v -> v.told.remove(p.getUUID())));
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
-            if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(KNOWN)) return;
-            for (int id : level.getData(KNOWN).events.keySet().toIntArray()) ended(level, id);
+            if (e.getLevel() instanceof Level level && level.isClientSide()) anew(level);
         });
     }
 
@@ -136,9 +138,9 @@ public final class Events {
         return level.hasData(HELD) ? level.getData(HELD).running : List.of();
     }
 
-    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, long age, S state) {
+    public static <S> Running.Event<S> start(ServerLevel level, Running.Type<S> type, Cause cause, Vec3 at, double reach, S state) {
         if (TYPES.get(type.id()) != type) throw new IllegalArgumentException("running event " + type.id() + " is not registered");
-        var e = new Event<>(level, type, cause, at, reach, level.getGameTime() - age, state);
+        var e = new Event<>(level, type, cause, at, reach, level.getGameTime(), state);
         level.getData(HELD).running.add(e);
         return e;
     }
@@ -182,6 +184,29 @@ public final class Events {
     }
 
     // ---- client ----
+
+    private static Consumer<BooleanConsumer> line = told -> told.accept(true);
+
+    public static void through(Consumer<BooleanConsumer> one) {
+        line = one;
+    }
+
+    public static void hear(BooleanConsumer told) {
+        line.accept(told);
+    }
+
+    /** What waited belongs to the world it was told of: that one may be left by then. */
+    private static void hear(IPayloadContext to, Consumer<Level> told) {
+        Level level = to.player().level();
+        hear(news -> {
+            if (to.player().level() == level) told.accept(level);
+        });
+    }
+
+    public static void anew(Level level) {
+        if (!level.hasData(KNOWN)) return;
+        for (int id : level.getData(KNOWN).events.keySet().toIntArray()) ended(level, id);
+    }
 
     private static final class Shown<S> implements Running.Shown<S> {
         private final int id;

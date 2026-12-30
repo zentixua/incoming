@@ -40,7 +40,7 @@ public final class GroundWave {
         double inside = Math.max(inner, 1), outer = reach(kt, hob, surfaceBurst, visibilityM);
         if (!(outer > inside)) outer = inside * 2;
         int kinds = Ground.values().length;
-        double[] r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES], up = new double[NODES];
+        double[] sprays = new double[NODES], r = new double[NODES], arrival = new double[NODES], duration = new double[NODES], top = new double[NODES], heat = new double[NODES], up = new double[NODES];
         double[][] fine = new double[kinds][NODES], coarse = new double[kinds][NODES], mist = new double[kinds][NODES];
         for (int i = 0; i < NODES; i++) {
             r[i] = inside * Math.pow(outer / inside, i / (NODES - 1.0));
@@ -60,21 +60,21 @@ public final class GroundWave {
                 if (g != Ground.WATER && s == null) continue;
                 double kg = g == Ground.WATER ? 0 : g == Ground.SOIL ? at.mass(s) + (at.mass(DustModel.Surface.COVERED) - at.mass(s)) * bared : at.mass(s);
                 // spray comes as optical depth already
-                double spray = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
-                Amounts a = g == Ground.WATER ? sea ? Amounts.matter(0, 0, 0, spray) : Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
-                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : g == Ground.WATER && !sea ? litter * SHORE : 0;
+                double spray = sprays[i] = SPRAY * WaterModel.spray(wind) * WaterModel.sprayHeight(wind);
+                Amounts a = g == Ground.WATER ? Amounts.matter(0, spray, 0, 0) : g.dust(kg * Grains.MIX_FINE, kg * Grains.MIX_COARSE);
+                double loose = g == Ground.TURF ? litter : g == Ground.SOIL ? litter * bared : g == Ground.WATER ? litter * SHORE : 0;
                 int k = g.ordinal();
                 fine[k][i] = a.fine() + loose * HANGS;
                 coarse[k][i] = a.coarse() + loose * (1 - HANGS);
                 mist[k][i] = a.mist();
             }
         }
-        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(sea ? AT_SEA : DUSTS);
+        return new Front(r, arrival, duration, top, Ground.DUSTS, fine, coarse, mist, heat, DustModel.RISE_S).thrown(up, up).of(DUSTS).over(new Front.Water(Ground.WATER.dust, Ground.WATER.dust, sprays, KEEPS, sea));
     }
 
     /**
      * Dust of each kind of ground in a wave: dark damp earth with its litter, a town's crumbs with soot and earth in them, not the pale fines a crater throws. presentation: the
-     * wall of Silo S3E09 is of one dark colour over fields and houses: a grey town beside a brown field was a patchwork. Its orange is that evening's light, not the dust: on film by day dust at a foot
+     * wall of the reference is of one dark colour over fields and houses: a grey town beside a brown field was a patchwork. Its orange is that evening's light, not the dust: on film by day dust at a foot
      * is grey brown, so no more hue than here. The sun's light and the haze double what hue it has. Dark, and its blue under .68 of its red: by that the engine knows it (`brown`, march.csh). Over water
      * it is dust of the shore the wave has come over, for clean spray stood as a white cloud beside the dark wall over the land. Snow is as it is.
      */
@@ -88,23 +88,22 @@ public final class GroundWave {
         case SNOW -> g.dust;
     }).toList();
 
-    /** The same of a burst over water, whose wave has come over no land: spray. */
-    private static final List<Dust> AT_SEA = Arrays.stream(Ground.values()).map(g -> g == Ground.WATER ? g.dust : DUSTS.get(g.ordinal())).toList();
-
     /** The dust of ground {@code g} in the wave, of the walls it breaks, and in all that stands up behind it. */
     static Dust dust(Ground g) { return DUSTS.get(g.ordinal()); }
 
     /**
      * Depth from above of what the wave takes from a meadow or a wood besides the soil its roots hold: dead grass, leaf mould, ash of the flash, crumbs of torn turf, where all
-     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of Silo S3E09 is opaque over grass and trees alike. Some three quarters of a
+     * that stands breaks ({@link DustModel#destroyed}, the law of a town's debris). presentation: the wall of the reference is opaque over grass and trees alike. Some three quarters of a
      * millimetre of ground. Most of it is coarse and falls within a minute; share {@code HANGS} is the haze that stays: an eye in it sees 10 to 30 m for the first half minute, as there.
      */
     static final double LITTER = 15, HANGS = .3;
     /** presentation: so much of that the wave still carries where it has come from land over a lake or a river. With the spray alone, a fifth of a meadow's dust, the wall over water had holes and blue water shone through it. */
     static final double SHORE = .8;
+    /** presentation: so many metres out over water the wall still has the dust of the shore, and after as many more it is all spray. So a lake is crossed as earth: a white cloud stood beside the dark wall over its shores. */
+    static final double KEEPS = 600;
     /**
      * Fastest throw of the dust behind the front, m/s (est.: nearer to the burst the wind outruns what grains can follow in the tenths of a second it takes), and for what share of
-     * the positive phase it flies up. presentation: Silo S3E09, 50 m/s and .5 s where the law gives 50 m/s and .86 s.
+     * the positive phase it flies up. presentation: the reference has 50 m/s and .5 s where the law gives 50 m/s and .86 s.
      */
     private static final double FASTEST = 90, FLIES = .58;
 
@@ -176,6 +175,6 @@ public final class GroundWave {
                 m[k][i] = k == water ? 0 : mist[k][i] * fines;
             }
         }
-        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm()).of(w.dusts());
+        return new Front(w.r(), when, lasts, high, w.kinds(), f, c, m, new double[n], w.warm()).of(w.dusts()).over(w.water() == null ? null : new Front.Water(w.water().kind(), w.water().spray(), new double[n], w.water().keeps(), w.water().begins()));
     }
 }

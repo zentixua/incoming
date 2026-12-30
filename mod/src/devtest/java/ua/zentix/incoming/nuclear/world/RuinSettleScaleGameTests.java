@@ -203,7 +203,7 @@ public final class RuinSettleScaleGameTests {
     }
 
     /** @param plot the place its houses are drawn from */
-    static LevelChunk building(ServerLevel level, ChunkPos pos, ChunkPos plot, int low) {
+    public static LevelChunk building(ServerLevel level, ChunkPos pos, ChunkPos plot, int low) {
         LevelChunk chunk = new LevelChunk(level, pos);
         BlockState stone = Blocks.STONE.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState(), road = Blocks.SMOOTH_STONE.defaultBlockState(),
                 grass = Blocks.GRASS_BLOCK.defaultBlockState(), floor = Blocks.POLISHED_ANDESITE.defaultBlockState(), core = Blocks.CALCITE.defaultBlockState();

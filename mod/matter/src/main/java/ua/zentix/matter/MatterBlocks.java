@@ -9,6 +9,8 @@ public interface MatterBlocks {
     /** Height of the first surface under open sky, and what it is. */
     float height(float x, float z);
     Dust kind(float x, float z);
+    /** Whether that kind is known, and not the ground taken where neither the blocks nor a map say anything. */
+    default boolean known(float x, float z) { return true; }
     /** The blocks there are at hand: they may be asked closely. */
     default boolean near(float x, float z) { return true; }
 

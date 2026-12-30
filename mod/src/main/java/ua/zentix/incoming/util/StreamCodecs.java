@@ -11,6 +11,20 @@ public final class StreamCodecs {
     public static final StreamCodec<ByteBuf, Vec3> VEC3 = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
 
+    /** At most {@code max} chunks as {@code ChunkPos.toLong}, eight bytes each. */
+    public static StreamCodec<ByteBuf, long[]> chunks(int max) {
+        return StreamCodec.of((b, all) -> {
+            net.minecraft.network.VarInt.write(b, all.length);
+            for (long c : all) b.writeLong(c);
+        }, b -> {
+            int n = net.minecraft.network.VarInt.read(b);
+            if (n < 0 || n > max) throw new io.netty.handler.codec.DecoderException(n + " chunks, at most " + max);
+            long[] all = new long[n];
+            for (int i = 0; i < n; i++) all[i] = b.readLong();
+            return all;
+        });
+    }
+
     /**
      * Field appended to a packet whose previous format already shipped (Flashback replays store packet bytes
      * and read them with the current codec, replay.md): always written, read only if packet bytes remain; otherwise

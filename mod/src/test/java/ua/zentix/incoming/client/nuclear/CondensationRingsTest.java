@@ -14,6 +14,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /** The mist a nuclear wave leaves in moist air ({@link CondensationRings}, {@link MoistLayers}). */
 class CondensationRingsTest {
@@ -142,7 +143,7 @@ class CondensationRingsTest {
                     for (int i = 0; i < CondensationRings.NODES; i++) {
                         int n = at + 4 * (CondensationRings.HEAD + i);
                         double prior = old == null ? 0 : before[old * CondensationRings.TEXELS * 4 + 4 * (CondensationRings.HEAD + i)];
-                        assertEquals(prior * across, now[n] * across, .08, c[0] + " kt, node " + i + " at " + t);
+                        if (!(Math.abs(prior - now[n]) * across <= .08)) fail(c[0] + " kt, node " + i + " at " + t + ": " + prior * across + " to " + now[n] * across);
                         assertTrue(now[n] >= 0 && now[n] * across <= (now[at + 3] > 1.5 ? CondensationRings.DOME_IN_RAIN : CondensationRings.SHEET) + 1e-6 && now[n + 1] >= 0 && now[n + 1] <= 1);
                     }
                 }
@@ -167,7 +168,7 @@ class CondensationRingsTest {
                     for (int i = 0; i < CondensationRings.NODES; i++) {
                         double e = m.extinction(i, t);
                         sum += e * step;
-                        if (e > 0) assertTrue(Math.hypot(i * step, across) <= front + 1, "mist at " + i * step + ", front at " + front);
+                        if (e > 0 && !(Math.hypot(i * step, across) <= front + 1)) fail("mist at " + i * step + ", front at " + front);
                     }
                     most = Math.max(most, sum);
                     if (sum < .5 * most) falling = true;
