@@ -6,8 +6,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -58,11 +56,8 @@ public final class RegionFiles {
 
     /** Region file exists and is not empty (an empty one is what a read of a never-saved region leaves). */
     static boolean hasData(Path file) {
-        try {
-            return Files.size(file) > 0;
-        } catch (IOException e) {
-            return false;
-        }
+        // 0 for a file that is not there: Files.size throws, and over land never saved a flight asks some of these every tick
+        return file.toFile().length() > 0;
     }
 
     /** {@code ChunkMap.read} without creating a region file for a chunk that was never saved. */
