@@ -92,6 +92,12 @@ const float AWAY = .4;
 // presentation: a burst's light goes from dust to dust in a wave and comes out of it a rust brown (BROWNS); and it comes round the crest to the side turned away, by the shade there and not by its fifth power (ROUNDS): by the
 // evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
 const vec3 BROWNS = vec3(.8, .59, .32); const float ROUNDS = 1.7;
+// So much of it at most; by night, when the ball is all the light there is, the face stood orange down to its foot
+#ifdef NIGHT
+#define ROUND_CAP mix(.55, .1, night)
+#else
+#define ROUND_CAP .55
+#endif
 const float GRAINS = .4, UNDER = .4, DEEP_ = .13, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
 // of a hundred metres, a fold was wholly dark or not at all, and a cloud under a high sun had the spots of camouflage.
@@ -527,7 +533,7 @@ void main() {
             vec3 sc = vec3(0), ap = al, gl = vec3(0); float am = 1., ex_ = 1.;
             if (LIGHTS > 0) { gl = textureLod(GLOW, lc, 0.).rgb 
 #ifdef VAST
-                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, .55)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
+                * min(max(pow(fold, 2. + 3. * dusty(a) * (1. - vast_)), laid * min(ROUNDS * fold, ROUND_CAP)), 1. + LIT_ * laid);       // presentation: dust by a ball that lights it brighter than the day is still seen in its billows
 #else
                 * min(fold * fold, 1.);                         // presentation: twice the sky's shade, the fire is behind the folds
 #endif
