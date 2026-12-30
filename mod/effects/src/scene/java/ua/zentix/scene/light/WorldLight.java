@@ -41,7 +41,7 @@ public final class WorldLight {
      * among the far land had black blocks.
      */
     public static int at(ClientLevel level, BlockPos p) {
-        return level.isLoaded(p) ? LevelRenderer.getLightColor(level, p) : LightTexture.FULL_SKY;
+        return level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4) ? LevelRenderer.getLightColor(level, p) : LightTexture.FULL_SKY;
     }
 
     /** The light of a view with nothing but the game's own sun. */

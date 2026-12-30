@@ -1,6 +1,7 @@
 package ua.zentix.scene.light;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -32,7 +33,9 @@ class WorldLightTest {
     void whereNoChunkIsHeldTheSkyIsOpen() {
         BlockPos here = new BlockPos(20, 1, 38), far = new BlockPos(420, 1, 38);
         ClientLevel level = mock(ClientLevel.class);
-        when(level.isLoaded(here)).thenReturn(true);
+        ClientChunkCache chunks = mock(ClientChunkCache.class);
+        when(level.getChunkSource()).thenReturn(chunks);
+        when(chunks.hasChunk(1, 2)).thenReturn(true);
         int cellar = LightTexture.pack(7, 0);
         try (var game = mockStatic(LevelRenderer.class)) {
             game.when(() -> LevelRenderer.getLightColor(any(), any())).thenReturn(cellar);
