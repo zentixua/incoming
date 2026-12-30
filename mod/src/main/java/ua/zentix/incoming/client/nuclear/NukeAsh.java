@@ -33,10 +33,12 @@ public final class NukeAsh {
     static final int LASTS = 420;
     /** The ash that has been falling round the eye is not there yet: after a jump of a replay, at a video export's start, for who joins, or where the camera was put. */
     private static boolean missing = true;
-    /** The eye of the frame before, and whether it had leapt there. */
+    /** Where the ash was last fed or made; the eye of the last tick that ran, and whether it had leapt there. */
     @Nullable
-    private static Vec3 was;
-    private static boolean leapt;
+    private static Vec3 fed, was;
+    private static boolean flies;
+    /** Ticks since the last frame. */
+    private static int since;
     /** Pall at the camera in the last tick. */
     private static double dense;
 
@@ -48,6 +50,11 @@ public final class NukeAsh {
      */
     static void tick(ClientLevel level, Vec3 cam, double rate, double sigma, @Nullable ClientNuclear.Active a) {
         dense = sigma;
+        if (ClientTicks.runs()) {
+            flies = leaves(was, cam, 1);
+            was = fed = cam;
+            since++;
+        }
         // while the flakes stand still none is born: they would only pile up
         if (rate <= 0.01 || a == null || level.dimensionType().hasCeiling() || !ClientTicks.runs()) return;
         fall(level, cam, a, Math.round((float) (rate * MAX_PER_TICK * Fx.density(cam))), 0, sigma, paper(a, cam, a.ticks(0)));
@@ -58,14 +65,13 @@ public final class NukeAsh {
      * ash is what fell there before it came.
      */
     static void frame(ClientLevel level, Vec3 cam, List<ClientNuclear.Active> all, float partial) {
-        boolean leaps = leaves(was, cam), flies = leaps && leapt;
-        was = cam;
-        leapt = leaps;
-        if (leaps) missing = true;
-        // a camera on a fast missile leaves its ash behind in every frame: the next is made where it stops
+        if (leaves(fed, cam, since)) missing = true;
+        since = 0;
+        // a camera on a fast missile leaves its ash behind in every tick: the next is made where it stops
         if (!missing || flies || all.isEmpty() || level.dimensionType().hasCeiling() || !ready(level, cam)) return;
         if (NukePall.ash(all, cam, partial, 0) <= 0.01) return;
         missing = false;
+        fed = cam;
         ClientNuclear.Active over = all.getFirst();
         double most = -1;
         for (ClientNuclear.Active a : all) {
@@ -92,9 +98,10 @@ public final class NukeAsh {
         return true;
     }
 
-    /** Whether the eye was put to another place: what fell round it stays behind. */
-    static boolean leaves(@Nullable Vec3 was, Vec3 now) {
-        return was != null && was.distanceToSqr(now) > RADIUS * RADIUS;
+    /** Whether the eye was put to another place in so many ticks, and not carried there by an elytra in a slow frame: what fell round it stays behind. */
+    static boolean leaves(@Nullable Vec3 was, Vec3 now, int ticks) {
+        double most = RADIUS + 3 * ticks;
+        return was != null && was.distanceToSqr(now) > most * most;
     }
 
     /** Flakes born in each of the last {@link #LASTS} ticks, by how many ticks ago. */
@@ -169,8 +176,9 @@ public final class NukeAsh {
 
     static void reset() {
         missing = true;
-        was = null;
-        leapt = false;
+        fed = was = null;
+        flies = false;
+        since = 0;
         dense = 0;
     }
 

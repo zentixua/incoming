@@ -38,8 +38,10 @@ class NukeAshTest {
     @Test
     void onlyAnEyePutElsewhereLeavesItsAsh() {
         Vec3 at = new Vec3(10, 80, 10);
-        assertFalse(NukeAsh.leaves(null, at), "the first eye of a world has left nothing");
-        assertTrue(NukeAsh.leaves(at, at.add(700, 0, 0)));
-        assertFalse(NukeAsh.leaves(at, at.add(4, -3, 4)), "an elytra with a rocket");
+        assertFalse(NukeAsh.leaves(null, at, 1), "the first eye of a world has left nothing");
+        assertTrue(NukeAsh.leaves(at, at.add(700, 0, 0), 10));
+        assertTrue(NukeAsh.leaves(at, at.add(0, 0, 25), 0), "a paused replay's camera flown off");
+        assertTrue(NukeAsh.leaves(at, at.add(0, 0, 25), 1), "a warhead's camera, every tick");
+        assertFalse(NukeAsh.leaves(at, at.add(25, 0, 0), 10), "a rocket elytra in a frame of half a second");
     }
 }

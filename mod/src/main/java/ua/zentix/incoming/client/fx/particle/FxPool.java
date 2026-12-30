@@ -46,6 +46,11 @@ public final class FxPool {
      * no spawn (counted).
      */
     void spawn(Fx.Spec spec, ClientLevel level, double x, double y, double z, float sizeScale0, float sizeScale1) {
+        // what is born after a clearing or a change of world, before the next tick, is of this one
+        if (level != this.level) {
+            clear();
+            this.level = level;
+        }
         int g = spec.budget.ordinal();
         if (live[g] >= spec.budget.limit) {
             refused[g]++;
@@ -54,8 +59,6 @@ public final class FxPool {
         FxParticle p = parts[count];
         if (p == null) parts[count] = p = new FxParticle();
         p.init(spec, x, y, z, sizeScale0, sizeScale1, random, level);
-        // what is born after a clearing and before the next tick is of this world
-        if (this.level == null) this.level = level;
         count++;
         live[g]++;
     }
