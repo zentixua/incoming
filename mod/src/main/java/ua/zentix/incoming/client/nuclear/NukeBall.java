@@ -11,11 +11,9 @@ import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.matter.source.Mushroom;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.model.BlastModel;
 import ua.zentix.incoming.nuclear.model.FireballModel;
 import ua.zentix.incoming.nuclear.model.FlashLight;
 import ua.zentix.incoming.nuclear.model.MushroomModel;
-import ua.zentix.incoming.nuclear.model.ThermalModel;
 
 import java.util.List;
 
@@ -33,7 +31,7 @@ public final class NukeBall {
      * distinguished on screen (~12 s at night and ~9 s by day for 15 kt).
      */
     static final double BALL_SEEN = 0.005;
-    private static final double[] BALL = new double[4], CENTRE = new double[3], BALL_WEIGHT = new double[BALLS], SURFACE = new double[2];
+    private static final double[] BALL = new double[4], BALL_WEIGHT = new double[BALLS], SURFACE = new double[2];
     private static final Vector4f COLUMN = new Vector4f();
 
     /** Luminance of the ball beside the frame's white at which it is gone from the picture, and from which it is whole. */
@@ -99,19 +97,19 @@ public final class NukeBall {
 
     /** The ball of {@code a} into column {@code i} of the frame; false: it has given way, or there is none. */
     static boolean write(ClientNuclear.Active a, int i, Vec3 eye, float partial, NukePass.Frame f) {
-        Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); float ground = (float) (d.groundY() - eye.y); double left = s == null ? 0 : left(s.t(), d);
+        Detonation d = a.d; Now now = now(a, partial); MushroomModel.Shape s = now == null ? null : now.shape; float ground = (float) (d.groundY() - eye.y); double left = s == null ? 0 : left(s.t(), d);
         f.look.setColumn(i, COLUMN.set(0, 0, 0, ground));
         if (left <= 0) {
             f.at.setColumn(i, COLUMN.set((float) (d.burst().x - eye.x), (float) (d.burst().y - eye.y), (float) (d.burst().z - eye.z), 0));
             return false;
         }
-        centre(a, s, CENTRE); double kelvin = shown(s, d.yieldKt(), d.surface());
+        Vec3 at = now.centre; double kelvin = shown(s, d.yieldKt(), d.surface());
         double waits = waits(d); if (waits > 0) { double skin = FlashLight.temperature(s.t(), d.yieldKt(), d.surface(), s.capR()); kelvin += (skin - kelvin) * (1 - alone(s.t(), d.yieldKt(), d.surface())) * waits; }
         BlackBody.light(kelvin, BALL);
         // a ball no brighter than what stands round it is dark gas, and that is the smoke's to show
         left *= bright((.2126 * BALL[0] + .7152 * BALL[1] + .0722 * BALL[2]) * NukeLight.frameExposure());
         ballSurface(s.t(), d.hobMetres(), d.yieldKt(), d.surface(), NukeBallSurface.rises(), SURFACE);
-        f.at.setColumn(i, COLUMN.set((float) (CENTRE[0] - eye.x), (float) (CENTRE[1] - eye.y), (float) (CENTRE[2] - eye.z), (float) seen(s, d)));
+        f.at.setColumn(i, COLUMN.set((float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z), (float) seen(s, d)));
         f.look.setColumn(i, COLUMN.set((float) left, (float) SURFACE[0], (float) SURFACE[1], ground));
         f.glow.setColumn(i, COLUMN.set((float) BALL[0], (float) BALL[1], (float) BALL[2], (float) kelvin));
         return true;
@@ -124,33 +122,48 @@ public final class NukeBall {
     public static void places(Vec3 eye, float partial, float[] out) {
         java.util.Arrays.fill(out, 0); int n = 0;
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
-            Detonation d = a.d; MushroomModel.Shape s = shape(a, partial); if (s == null) continue;
-            if (left(s.t(), d) <= 0) continue;
-            centre(a, s, CENTRE); double r = seen(s, d);
-            out[n] = (float) (CENTRE[0] - eye.x); out[n + 1] = (float) (CENTRE[2] - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1; out[n + 4] = (float) (CENTRE[1] - r - eye.y);
+            Detonation d = a.d; Now now = now(a, partial);
+            if (now == null || left(now.shape.t(), d) <= 0) continue;
+            double r = seen(now.shape, d); Vec3 at = now.centre;
+            out[n] = (float) (at.x - eye.x); out[n + 1] = (float) (at.z - eye.z); out[n + 2] = (float) Math.max(r, 1); out[n + 3] = 1; out[n + 4] = (float) (at.y - r - eye.y);
             if ((n += 8) == out.length) return;
         }
     }
 
-    /** The detonation's cloud by its law at the frame's time, on its motion age: the ball that lights the world, and where its cap is; null: not yet there, or dispersed. */
+    /**
+     * A detonation's cloud at one moment: its {@code shape} by the law; {@code centre}, the middle of its cap (of the ball while it is one) in the world, risen and gone with the wind as
+     * its smoke has ({@link ClientNuclear.Active#cap}: by a drift of its own the fire stood beside its smoke, two bodies); {@code light}, what it casts on the world
+     * ({@link FlashLight#world}: a sum over the spectrum, worked out once a frame for all who ask).
+     */
+    record Now(MushroomModel.Shape shape, Vec3 centre, double[] light) {}
+
+    /** The cloud of {@code a} at the frame's time, on its motion age (real time plus the jumps counted since the detonation): the ball that lights the world, and where its cap is; null: not yet there, or dispersed. */
     @Nullable
-    static MushroomModel.Shape shape(ClientNuclear.Active a, float partial) {
-        Detonation d = a.d;
-        // the mushroom is in the air: its motion age (real time plus the jumps counted since the detonation)
+    static Now now(ClientNuclear.Active a, float partial) {
         double t = a.airSeconds(partial);
-        return MushroomModel.shape(t, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface());
+        if (t != a.cloudAt) {
+            a.cloudAt = t;
+            a.cloud = at(a, t);
+        }
+        return a.cloud;
     }
 
-    /**
-     * World cap center (ball center while a ball), blocks: x, y, z into {@code out}, risen and gone with the wind as its smoke has ({@link ClientNuclear.Active#cap}): by a drift of its
-     * own the fire stood beside its smoke, two bodies. Ball light source ({@link MushroomModel#light}).
-     */
-    static void centre(ClientNuclear.Active a, MushroomModel.Shape s, double[] out) {
+    @Nullable
+    private static Now at(ClientNuclear.Active a, double t) {
         Detonation d = a.d;
+        MushroomModel.Shape s = MushroomModel.shape(t, d.yieldKt(), Math.max(0, d.hobMetres()), d.surface());
+        if (s == null) return null;
         var cap = a.cap().apply(d.blocks(s.t()));
-        out[0] = d.burst().x + cap.x();
-        out[1] = d.groundY() + cap.y();
-        out[2] = d.burst().z + cap.z();
+        double[] light = new double[4];
+        FlashLight.world(s, d.yieldKt(), d.surface(), light);
+        return new Now(s, new Vec3(d.burst().x + cap.x(), d.groundY() + cap.y(), d.burst().z + cap.z()), light);
+    }
+
+    /** The shape of {@link #now} alone. */
+    @Nullable
+    static MushroomModel.Shape shape(ClientNuclear.Active a, float partial) {
+        Now now = now(a, partial);
+        return now == null ? null : now.shape;
     }
 
     /**
@@ -168,16 +181,16 @@ public final class NukeBall {
         java.util.Arrays.fill(BALL_WEIGHT, 0);
         boolean seen = false;
         for (ClientNuclear.Active a : all) {
-            MushroomModel.Shape s = shape(a, partial);
-            if (s == null) continue;
+            Now now = now(a, partial);
+            if (now == null) continue;
             Detonation d = a.d;
-            FlashLight.world(s, d.yieldKt(), d.surface(), BALL);
-            double r = d.blocks(s.capR()), h = Math.max(d.blocks(s.capY()), r), surface = BALL[3] * exposure;
+            MushroomModel.Shape s = now.shape;
+            double[] shine = now.light;
+            double r = d.blocks(s.capR()), h = Math.max(d.blocks(s.capY()), r), surface = shine[3] * exposure;
             // ground directly below ball is nearest to it
             boolean lit = surface * r * r / (h * h) >= BALL_SEEN * Math.max(open, 1e-4);
             if (!lit) continue;
-            centre(a, s, CENTRE);
-            double dx = CENTRE[0] - eye.x, dy = CENTRE[1] - eye.y, dz = CENTRE[2] - eye.z;
+            double dx = now.centre.x - eye.x, dy = now.centre.y - eye.y, dz = now.centre.z - eye.z;
             double w = surface * r * r / Math.max(dx * dx + dy * dy + dz * dz, r * r);
             int slot = 0;
             for (int i = 1; i < BALLS; i++) if (BALL_WEIGHT[i] < BALL_WEIGHT[slot]) slot = i;
@@ -188,10 +201,10 @@ public final class NukeBall {
             under.setComponent(slot, (float) (d.groundY() - eye.y));
             held.setComponent(slot, (float) NukeLight.ceiling(a.seconds(partial) * d.scale()));
             if (dust != null) {
-                a.under.at(a.wall, a.seconds(partial), a.overWater(), Math.hypot(CENTRE[0] - d.burst().x, CENTRE[2] - d.burst().z), COLUMN);
+                a.under.at(a.wall, a.seconds(partial), a.overWater(), Math.hypot(now.centre.x - d.burst().x, now.centre.z - d.burst().z), COLUMN);
                 dust.setColumn(slot, COLUMN);
             }
-            light.setColumn(slot, COLUMN.set((float) (BALL[0] * exposure), (float) (BALL[1] * exposure), (float) (BALL[2] * exposure),
+            light.setColumn(slot, COLUMN.set((float) (shine[0] * exposure), (float) (shine[1] * exposure), (float) (shine[2] * exposure),
                     (float) (airSigma / d.scale())));
         }
         return seen;

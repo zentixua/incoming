@@ -118,7 +118,11 @@ public final class AreaLoader {
     /** Released areas still held by release tickets (release number as value), in release order. */
     private final Map<Area, Long> releasing = new LinkedHashMap<>();
     private long released;
-    /** Generation retained by our released tickets; owned by the world's existing StrikeWorld attachment. */
+    private static final int FORGET_PERIOD = 20;
+    /**
+     * Generation retained by our released tickets, for the server's stop ({@link #inFlight}); owned by the world's existing StrikeWorld attachment.
+     * A raid over new ground releases thousands, so finished ones are let go once in {@link #FORGET_PERIOD}, not every tick.
+     */
     private final Set<ChunkHolder> releasedLoads = new HashSet<>();
     /**
      * Additional holders the queue returns to vanilla this tick beyond unloading space ({@link #drainReleases}):
@@ -350,8 +354,8 @@ public final class AreaLoader {
     }
 
     void tick(ServerLevel level) {
-        releasedLoads.removeIf(holder -> holder.getGenerationRefCount() == 0);
         long now = level.getGameTime();
+        if (level.getServer().getTickCount() % FORGET_PERIOD == 0) releasedLoads.removeIf(holder -> holder.getGenerationRefCount() == 0);
         if (!expiring.isEmpty()) {
             for (Area area : expiring.entrySet().stream().filter(e -> e.getValue() <= now).map(Map.Entry::getKey).toList()) release(level, area);
         }

@@ -267,7 +267,7 @@ final class StreetPart implements SandboxPart {
                 double kt = c.number(0, 15), far = c.number(1, 1000);
                 int flight = (int) c.number(2, 90) * 20;
                 ChunkPos at = eye;
-                box.onServer(server -> Incoming.LOG.info("STREET launched {}", NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight)));
+                box.onServer(server -> Incoming.LOG.info("STREET launched {}", NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, null, flight, 0, null)));
             }
             case "streetnext" -> {
                 // the missile of a streetlaunch flies at full speed; armed near its end, only the burst is slowed for the frames
@@ -280,7 +280,7 @@ final class StreetPart implements SandboxPart {
                 ChunkPos at = eye;
                 WaveFalls.labClock = null;
                 ua.zentix.incoming.client.nuclear.ClientNuclear.filmed = true;
-                box.onServer(server -> { if (flight == 0) NuclearStrikes.detonateNow(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), kt, false, null); else NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, flight); });
+                box.onServer(server -> { if (flight == 0) NuclearStrikes.detonateNow(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), kt, false, null, null); else NuclearStrikes.launch(server.overworld(), new Vec3(at.getMiddleBlockX(), 65, at.getMiddleBlockZ() - far), false, kt, false, null, null, flight, 0, null); });
                 next(box);
             }
             case "falls" -> {

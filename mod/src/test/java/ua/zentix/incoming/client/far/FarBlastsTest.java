@@ -55,6 +55,30 @@ class FarBlastsTest {
         }
     }
 
+    /** The light kept for a frame is the law's to the last bit, whatever was asked before it: colour, brightness and flux, back in time too (a replay). */
+    @Test
+    void theKeptLightIsTheLaws() throws ReflectiveOperationException {
+        Class<?> eventType = Class.forName(FarBlasts.class.getName() + "$Event");
+        var constructor = eventType.getDeclaredConstructors()[0];
+        var ball = eventType.getDeclaredMethod("ballLight", double.class);
+        var flux = eventType.getDeclaredMethod("emitted", double.class);
+        var colour = eventType.getDeclaredMethod("colour", double.class);
+        for (var o : List.of(constructor, ball, flux, colour)) o.setAccessible(true);
+        for (WeaponType w : new WeaponType[]{WeaponType.DRONE, WeaponType.MISSILE, WeaponType.ROCKET}) {
+            CloudModel m = model(w);
+            Object e = constructor.newInstance(null, m.source, m, 0, 0, 0, ua.zentix.incoming.warhead.GroundMaterial.DIRT, 1L, false, m.source, null);
+            double[] law = new double[4];
+            for (double age : new double[]{0, 0.3, 1, 1, 7.25, 20 * m.burnSeconds, 20 * m.fireSeconds - .01, 0.3, 20 * m.fireSeconds + 1}) {
+                m.ballLight(age / 20, law);
+                double most = Math.max(Math.max(law[0], Math.max(law[1], law[2])), 1e-12);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(law, (double[]) ball.invoke(e, age), w + " ball at " + age);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(new float[]{(float) (law[0] / most), (float) (law[1] / most), (float) (law[2] / most)}, (float[]) colour.invoke(e, age), w + " colour at " + age);
+                m.emittedLight(age / 20, law);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(law, (double[]) flux.invoke(e, age), w + " flux at " + age);
+            }
+        }
+    }
+
     /** Two in one mine: the tops of the columns between them, 50 m over both, hide nothing; seen from far off, a covered burst stays hidden. */
     @Test
     void aBallInAMineIsSeenAcrossIt() {

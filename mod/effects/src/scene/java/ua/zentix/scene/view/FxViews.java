@@ -87,7 +87,7 @@ public final class FxViews {
         }
         if (target != null) views.invalidate(key -> key.framebuffer == draw && !key.equals(target));
         var entry = target == null ? null : views.acquire(target, System.nanoTime(), kept);
-        Scope next = new Scope(scope, camera, draw, entry);
+        Scope next = new Scope(scope, camera, entry);
         if (entry != null) {
             entry.value.swap();
             entry.value.entered();
@@ -256,17 +256,15 @@ public final class FxViews {
     private static final class Scope {
         final Scope parent;
         final Camera camera;
-        final int framebuffer;
         final SecondaryViews.Entry<Target, Kept> entry;
         final Matrix4f modelView = new Matrix4f(), projection = new Matrix4f();
         boolean captured;
         int draw = -1, read;
         final int[] viewport = new int[4];
 
-        Scope(Scope parent, Camera camera, int framebuffer, SecondaryViews.Entry<Target, Kept> entry) {
+        Scope(Scope parent, Camera camera, SecondaryViews.Entry<Target, Kept> entry) {
             this.parent = parent;
             this.camera = camera;
-            this.framebuffer = framebuffer;
             this.entry = entry;
         }
     }
