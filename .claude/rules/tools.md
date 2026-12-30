@@ -17,7 +17,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   (PRISM); `instances/Open-Skies/minecraft/` is Artem's playing instance (MC, overridden by `MC_DIR`): only its logs are read, development runs take
   nothing from it; `java/java-runtime-delta` is JDK 21.
 - Other mods in runs are Gradle dependencies from Modrinth (`otherMods` in `mod/build.gradle`: one line per mod and version).
-- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md` with its status table).
+- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md`).
   Player guide `docs/guide/` (`/ru`), store texts `docs/store/` (fields `docs/store/modrinth.json`), media `docs/media/`
   (pixel icon `icon.png`, `banner.jpg`, `hero.webp`, gallery frames), wide logo
   `mod/src/main/resources/incoming.png`, release notes `docs/releases/<version>.md`.
@@ -82,7 +82,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   `headless_mods.py`, `x11_record.py`, `clip_check.py`. Clients (`client-scenario.md`): `dev_client.sh`, `sandbox.sh`, `rented_box.sh`,
   `client_scenario.sh`, `prod_client.py`.
 - A library's scene without Incoming: `lab_film.sh`, `parts_shots.sh` (skill `sandbox`).
-- Parts other scripts call: `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
+- Parts other scripts call: `llvmpipe.py` (the context, includes, textures and targets of every `*_gl.py`; without libEGL, as in the cloud, `xvfb-run -a` before them), `hotswap.sh` (the clients), `renderdoc_ask.py` and `renderdoc_run.py` (`renderdoc.sh`), `portablemc_run.py` (`clean_install.py`), `rig_config.py`.
 - Release: `release_checks.py`, `prepare_publish.py` (the workflows), `clean_install.py`, `old_world.py` (skill `release`), `check_libraries.py` (`libraries.md`).
 - `trailer/`: `trailer.md`. `media/README.md`: clip delivery.
 

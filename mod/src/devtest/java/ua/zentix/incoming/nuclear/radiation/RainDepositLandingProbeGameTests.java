@@ -14,7 +14,7 @@ import ua.zentix.incoming.nuclear.NuclearEvents;
 import java.util.Locale;
 
 /**
- * Black-rain dust lands with its rain ({@code docs/design/time.md} §9 change 4: "fallout and rain deposit arrive on M"): the
+ * Black-rain dust lands with its rain ({@code docs/design/time.md} §8.3 rule 4): the
  * deposit is not on the ground before the motion age reaches the rain's onset there, though a vanilla day's strike clock
  * passes that value about a minute after the show. Regression test from the review of PR #785. Detached event list: no
  * world work.
