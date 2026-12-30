@@ -9,7 +9,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 
 /**
- * How the cores of a machine are shared out: the one law for every pool of our mods. Each pool says how many threads it is good for; together they never work on more than
+ * How the cores of a machine are shared out: one law for the pools made here. Each says how many threads it is good for; together they never work on more than
  * the game can spare ({@link #most}), what a player waits for first. Threads over that wait: a priority alone holds nothing back on Linux, where Java ignores it.
  * <p>
  * Short work that anyone may do (a table read ahead, a mesh) goes to the game's own pool, {@code Util.backgroundExecutor}, and needs none.
