@@ -522,8 +522,8 @@ public final class FlightController {
     }
 
     /**
-     * {@link Mth#wrapDegrees(float)} to the last bit without its remainder for an angle within one turn, which every
-     * difference of two headings is: the remainder is a call out of compiled code and took half the autopilot's time.
+     * {@link Mth#wrapDegrees(float)} to the last bit without its remainder for an angle within one turn, as nearly every
+     * one here is: the remainder is a call out of compiled code and took half the autopilot's time.
      */
     static float wrapDegrees(float degrees) {
         float d = Math.abs(degrees) < 360 ? degrees : degrees % 360;

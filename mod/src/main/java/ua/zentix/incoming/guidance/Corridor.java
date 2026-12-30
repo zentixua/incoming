@@ -18,7 +18,7 @@ public final class Corridor {
 
     /**
      * Projectile climb before a column ahead: first {@code reaction} blocks of travel without climb (only establishing
-     * it), then {@code gradient} blocks of height per block traveled.
+     * it), then {@code gradient} (never negative) blocks of height per block traveled.
      */
     public record Climb(double reaction, double gradient) {
         /** No climb: column counts in full regardless of distance. */
