@@ -316,7 +316,10 @@ class PairsTest {
     @Test
     void longStepsInSightAreForAWhile() {
         Matter.After a = new Matter.After(); assertFalse(a.now(5)); a.unseen(600); assertTrue(a.now(600)); assertTrue(a.now(609)); assertFalse(a.now(610)); assertFalse(a.now(605), "over is over");
-        a.unseen(600); a.over(); assertFalse(a.now(601)); a.unseen(700); assertTrue(a.now(701)); assertFalse(a.now(0), "another world"); assertFalse(a.now(701));
+        a.unseen(600); a.met(601, true, 600.9); assertFalse(a.now(601)); assertTrue(a.young(609)); assertFalse(a.young(611));
+        // a burst of the hidden time does not end it, met in the first frame after; one in the next does
+        a.clear(); assertFalse(a.young(601)); a.met(600, false, Double.NaN); a.met(601, true, 600.5); assertTrue(a.now(601)); assertFalse(a.young(601)); a.met(601.1, true, 601.05); assertFalse(a.now(601.1)); a.met(602, true, 595); assertTrue(a.young(610), "an older one told later makes it no older");
+        a.clear(); a.unseen(700); assertTrue(a.now(701)); assertFalse(a.now(0), "another world"); assertFalse(a.now(701));
     }
 
     /** A card too slow for all strides of a gap takes fewer and longer ones: the crossing ends within a second or with the step that second ends in, or with as many as 6 s each need where that takes longer, where the clock is. */

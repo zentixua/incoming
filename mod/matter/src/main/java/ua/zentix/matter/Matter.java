@@ -434,7 +434,7 @@ public final class Matter {
     private Swept.@Nullable Share takes(Event s, Front wave, double age, double t) { return wave.sweeps() ? s.took = swept.share(t - age, originX, originZ) : null; }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
-    private void anew() { over = NONE; after.over(); slips = working = false; lagging = 0; spell = 0; load.close(); leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
+    private void anew() { over = NONE; after.clear(); slips = working = false; lagging = 0; spell = 0; load.close(); leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
 
     /** Where the wind of the last {@code age} s took what hung in the air, m. */
     private Vec3 carried(ClientLevel level, double age) {
@@ -943,12 +943,19 @@ public final class Matter {
     /** Whether what the matter owes comes of a time nobody saw: for {@link #LASTS} s after a hidden time or a gap steps may be as long as they take ({@link #covers}), until something bursts in sight. A burst's first seconds and all other play have ordinary steps, or its look changes. */
     static final class After {
         static final double LASTS = 10;
-        private double from = Double.NaN;
+        private double from = Double.NaN, burst = Double.NaN; private boolean hid;
 
         /** Nobody saw the matter until {@code now}. */
         void unseen(double now) { from = now; }
-        /** Something burst before the player's eyes, or all begins anew: over until the next such time. */
+        /** The matter is moved on in a frame that is {@code drawn}, or in a tick that nobody sees; {@code bursts}: when the youngest of what is met for the first time burst, NaN: nothing did. What the first frame after a hidden time meets burst in that. */
+        void met(double now, boolean drawn, double bursts) {
+            if (!drawn) from = now; else if (!hid && !Double.isNaN(bursts)) { over(); burst = young(now) ? Math.max(burst, bursts) : bursts; } hid = !drawn;
+        }
+        /** Whether something burst in sight so short a time ago that its cloud, whose event may be over, has its look still to come. */
+        boolean young(double now) { return now >= burst && now < burst + LASTS; }
         void over() { from = Double.NaN; }
+        /** All begins anew. */
+        void clear() { over(); burst = Double.NaN; }
         /** The clock may have been set back, in another world. */
         boolean now(double now) { if (!(now >= from && now < from + LASTS)) over(); return !Double.isNaN(from); }
     }
@@ -1056,7 +1063,9 @@ public final class Matter {
 
     /** Counts the frames of the bursts, and whether each was there from its beginning. */
     private void meet(double now, boolean drawn) {
-        for (Event s : events) { double age = s.age(now, now); if (s.fresh == null && drawn && !away && !s.steady) after.over(); if (s.fresh == null && !(s.fresh = age < 1)) s.unseen = -1; if (drawn && s.unseen >= 0 && s.vast && age >= 0) s.unseen++; }
+        double bursts = Double.NaN;
+        for (Event s : events) { double age = s.age(now, now); if (s.fresh == null && !s.steady && !(now - age <= bursts)) bursts = now - age; if (s.fresh == null && !(s.fresh = age < 1)) s.unseen = -1; if (drawn && s.unseen >= 0 && s.vast && age >= 0) s.unseen++; }
+        after.met(now, drawn, bursts);
     }
 
     /**
@@ -1088,7 +1097,7 @@ public final class Matter {
         }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
-        double now = around.now(partial); swept.at(now); meet(now, seen); if (!seen) after.unseen(now);
+        double now = around.now(partial); swept.at(now); meet(now, seen);
         // a joiner's events come over many ticks: one that should have given its matter before the unseen past has got to begins that past again
         if (past && engine != null && events.stream().anyMatch(s -> Double.isNaN(s.given) && missed(s.source, s.burning != null, s.age(start + engine.end(), now)))) {
             LOG.info("[matter] the past of a cloud begins again at {} s of it: an older event has come", Math.round((engine.end() - pastFrom) * 10) / 10.); afresh();
@@ -1148,7 +1157,7 @@ public final class Matter {
         if (rested || over != NONE && !engine.busy() && now + STEP - start <= engine.end()) { over = NONE; engine.then = 0; }
         if (over == NONE && !past && !rested && engine.bricksInUse() > 0 && gap(now - lastNow, crossed)) { over = strides(now + STEP - start - engine.end()); strides = over.length; across = 0; crossing = now;
             // a burst's own long frame is a gap too: its next seconds are in sight
-            plain = seen && events.stream().anyMatch(s -> !s.steady && s.age(now, now) >= 0 && s.age(now, now) < After.LASTS); if (plain) after.over(); else after.unseen(now); }
+            plain = seen && after.young(now); if (!plain) after.unseen(now); }
         if (over != NONE && plain && !EXACT && now - crossing > PLAIN_IN) { over = NONE; engine.then = 0; start = lets(start, now - engine.end(), STEP); }
         if (over != NONE && !plain && !EXACT && across < over.length) over = fewer(over, across, now - crossing, now + STEP - start - engine.end(), engine.longest());
         boolean crosses = crossed = over != NONE; double stretch = crosses && across < over.length ? stretch(over, across, now + STEP - start - engine.end()) : 1;
@@ -1167,7 +1176,7 @@ public final class Matter {
         if (!seen && !past && !EXACT && !crosses && behind > LAG) slips = true; if (behind <= LAG || slips || !after) { least = Double.POSITIVE_INFINITY; leastAt = now; } else if (behind < least) { least = behind; leastAt = now; } else if (!past && !EXACT && !crosses && !unbegun && now - leastAt > 1) slips = true;
         boolean eases = !slips && (!crosses || plain) && Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && !crosses && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
-        int stepped = engine.steps; if (crosses) { engine.wait = true; if (across > 0 && !plain) engine.parts(() -> load.more(began)); else { engine.work(1); stepped = engine.steps; } made = false; behind = 0; }
+        int stepped = engine.steps; if (crosses) { if (plain) engine.work(1); engine.wait = true; if (across > 0 && !plain) engine.parts(() -> load.more(began)); else { engine.work(1); stepped = engine.steps; } made = false; behind = 0; }
         if (crosses ? plain || !engine.busy() && (across == 0 || load.more(began)) : (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = crosses ? across : 0; !crosses || k < over.length; k++) {
             if (whole && !crosses && k > 0) { through(opened); if (engine.busy() || !seen && !load.more(began)) break; made = true; }
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
