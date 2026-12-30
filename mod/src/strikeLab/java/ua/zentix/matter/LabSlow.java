@@ -16,8 +16,8 @@ import static ua.zentix.matter.LabScenes.f;
 
 /**
  * The age of the smoke on a slow card, in a strong wind that keeps ordinary steps short: a fire and a burst's cloud with the window hidden for {@code gaps=5,37,145} s, or with {@code still=1} the whole client standing, then frames for {@code seconds=8}; a gap of 0 is play without one, {@code bursts=1}: with a burst every so many s.
- * The engine is the real one, the card's and the thread's time are reckoned, so a run is the same on any machine: {@code card=.1} ms for a brick in a part of a step (33 ms at 350 bricks, an RTX 3050 laptop at its full clock; with few bricks as much more), {@code game=25} ms a frame for all else that is drawn,
- * {@code thread=10} microseconds for a piece of what prepares a step. Fails where the smoke's own clock is over {@code most=1} s behind the world's a second after the gap or later, a frame is longer than {@code longest=250} ms, or over {@code lost=.05} of the matter is lost or made (a gap of 145 s is crossed with .045 on a quick card too).
+ * The engine is the real one, the card's and the thread's time are reckoned, so a run hardly depends on the machine: {@code card=.1} ms for a brick in a part of a step (33 ms at 350 bricks, an RTX 3050 laptop at its full clock; with few bricks as much more), {@code game=25} ms a frame for all else that is drawn,
+ * {@code thread=10} microseconds for a piece of what prepares a step, {@code hitch=.9}: one frame so many s long after 2.5 s of play. Fails where a step in sight is longer than {@code step=} s (all that a frame begins), where the smoke's own clock is over {@code most=1} s behind the world's a second after the gap or later, a frame is longer than {@code longest=250} ms, or over {@code lost=.05} of the matter is lost or made (a gap of 145 s is crossed with .045 on a quick card too).
  * Needs {@code LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"}; {@code log=1}: each frame.
  */
 final class LabSlow {
@@ -52,7 +52,7 @@ final class LabSlow {
     }
 
     private static boolean one(LabPlay play, double away, double seconds, Map<String, String> set) {
-        MatterEngine e = play.lab.engine; Matter m = play.matter; Card card = new Card(e, f(set, "card", .1f), (long) (1000 * f(set, "thread", 10))); double game = f(set, "game", 25); boolean still = f(set, "still", 0) > 0, log = f(set, "log", 0) > 0;
+        MatterEngine e = play.lab.engine; Matter m = play.matter; Card card = new Card(e, f(set, "card", .1f), (long) (1000 * f(set, "thread", 10))); double game = f(set, "game", 25), hitch = f(set, "hitch", 0), step = 0; boolean hitched = false; boolean still = f(set, "still", 0) > 0, log = f(set, "log", 0) > 0;
         // the time before is no part of it: a quick card
         m.load = new Load(card, () -> card.now); m.wall = e.wall = () -> card.now; play.hide(4, 0); m.load.free = false; card.steps = e.steps; m.wall = e.wall = card::look;
         // the smoke's own clock is the engine's time: what is let go is missing there
@@ -63,17 +63,17 @@ final class LabSlow {
         }
         int unseen = e.steps - steps; double back = from + Math.max(away, (card.now - zero) / 1e9), t = back;
         while (t < back + seconds) {
-            long began = card.now; card.given = 0; double was = e.end(); play.to(t); card.sent(); MatterCost cost = m.pass.cost(); cost.last = cost.alone = card.given + game / 3; if (m.due()) play.lab.shine(List.of()); m.show();
+            long began = card.now; card.given = 0; double was = e.end(); play.to(t); card.sent(); step = Math.max(step, e.end() - was); MatterCost cost = m.pass.cost(); cost.last = cost.alone = card.given + game / 3; if (m.due()) play.lab.shine(List.of()); m.show();
             double late = t - from - (e.end() - had), at = e.picture.at(); if (Double.isNaN(first)) first = late; if (t <= back + 1) second = late; else most = Math.max(most, late); last = late;
             if (Double.isNaN(picture) || at > picture + 1e-4) { picture = at; since = t; } stood = Math.max(stood, t - since);
             // the rest of the frame; one frame at most waits at the card behind it
-            long before = card.done; card.give(game); card.now = Math.max(Math.max(card.now + 6_000_000, before), began + 16_666_667); double took = (card.now - began) / 1e9; longest = Math.max(longest, took * 1000);
+            long before = card.done; card.give(game); card.now = Math.max(Math.max(card.now + 6_000_000, before), began + 16_666_667); if (hitch > 0 && !hitched && t - back > 2.5) { hitched = true; card.now += (long) (hitch * 1e9); } double took = (card.now - began) / 1e9; if (hitch == 0 || took < hitch) longest = Math.max(longest, took * 1000);
             if (log) System.out.printf(Locale.ROOT, "%.2f: %.2f s behind, picture %.2f, frame %.0f ms, steps %.0f ms, a step of %.2f, %d bricks %s%n", t - back, late, t - from - (at - had), took * 1000, card.given, e.end() > was ? e.end() - was : 0, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()));
             t += took;
         }
         m.load.close(); m.load = new Load(Load.FENCES, System::nanoTime); m.wall = e.wall = System::nanoTime;
-        double lost = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))); boolean good = Math.max(second, most) <= f(set, "most", 1) && longest <= f(set, "longest", 250) && lost <= f(set, "lost", .05f) && e.broken == 0;
-        System.out.printf(Locale.ROOT, "%s: %.0f s %s in %d parts of steps: the smoke is %.2f s behind in the first frame, %.2f a second later, then %.2f at most, %.2f after %.0f s; longest frame %.0f ms, the picture stood for %.2f s at most; %d bricks, %.2f %% of the matter not in the account%n", good ? "slow" : "FAILED slow", away, still ? "still" : "hidden", unseen, first, second, most, last, seconds, longest, stood, e.bricksInUse(), 100 * lost);
+        double lost = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))); boolean good = Math.max(second, most) <= f(set, "most", 1) && longest <= f(set, "longest", 250) && step <= f(set, "step", 1e9f) && lost <= f(set, "lost", .05f) && e.broken == 0;
+        System.out.printf(Locale.ROOT, "%s: %.0f s %s in %d parts of steps: the smoke is %.2f s behind in the first frame, %.2f a second later, then %.2f at most, %.2f after %.0f s; longest frame %.0f ms, longest advance in a frame %.2f s, the picture stood for %.2f s at most; %d bricks, %.2f %% of the matter not in the account%n", good ? "slow" : "FAILED slow", away, still ? "still" : "hidden", unseen, first, second, most, last, seconds, longest, step, stood, e.bricksInUse(), 100 * lost);
         return good;
     }
 }

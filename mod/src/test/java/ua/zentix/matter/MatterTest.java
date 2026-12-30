@@ -39,9 +39,9 @@ class MatterTest {
     void aSlowCardGivesUpFineStepsOfThePast() {
         assertTrue(Matter.keepsUp(2.9, 0)); assertFalse(Matter.keepsUp(3.1, 6));
         assertTrue(Matter.keepsUp(5, 16)); assertFalse(Matter.keepsUp(11, 1000));
-        assertFalse(Matter.slips(.9, .07, .07, 10, true)); assertFalse(Matter.slips(.9, .03, .03, 40, true)); assertTrue(Matter.slips(.4, .07, .07, 40, true)); assertFalse(Matter.slips(.4, .3, .25, 40, true)); assertTrue(Matter.slips(1.1, .02, .02, 5, false));
+        assertFalse(Matter.spares(.9, .07, 10, true)); assertFalse(Matter.spares(.9, .03, 40, true)); assertTrue(Matter.spares(.4, .07, 40, true)); assertFalse(Matter.spares(.4, .25, 40, true)); assertTrue(Matter.slips(1.1, .02)); assertFalse(Matter.slips(.9, .03));
         // with nothing young one long step makes up for it, and a window drawn once a second is always a second late
-        assertFalse(Matter.slips(.9, .07, .07, 40, false)); assertFalse(Matter.slips(1.05, 1, .25, 40, false));
+        assertFalse(Matter.spares(.9, .07, 40, false)); assertFalse(Matter.slips(1.05, 1)); assertFalse(Matter.spares(1.05, .25, 40, false));
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
     }
 

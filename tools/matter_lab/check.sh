@@ -31,6 +31,8 @@ export LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"
 lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another window, a step takes the card a quarter of a second: the smoke is as old as the clock (8 s behind without its law)
 lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
 lab slow slow-still gaps=37 still=1 card=.6 wind=4 seconds=3   # the client stood still: crossed within a second in sight
+lab slow slow-play gaps=0 card=.5 thread=1500 seconds=15 most=.5   # play without a gap where a step takes the thread longer than it brings: .95 behind for good without its law
+lab slow slow-hitch gaps=0 card=.1 game=33 bursts=1 hitch=.9 seconds=5 step=.45   # one long frame on a good card: no long step in wide cells for the bursts in sight
 unset LAB_OPTS
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
