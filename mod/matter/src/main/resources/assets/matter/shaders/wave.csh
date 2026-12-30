@@ -22,10 +22,10 @@ const float BORN = .85, STEEP = .16, STEEPFAR = .3, WARM = .25; // the ground's 
 const float THIN = .88, THICK = 1.3, SPREAD = .8, SPREADFAR = .55, THINFAR = .68;
 // The heaps, six crests wide, in crests (wide): few high ones among many low. With as many high as low they all ended in one line
 float far(vec2 q, float top) { float n = .7 * unoise(97, vec3(q / (6. * top), 0)) + .3 * unoise(98, vec3(q / (2.6 * top), 0)); n = clamp((n - .32) / .5, 0., 1.); return mix(.5, HEAPED, n * n); }
-// What of a square metre's dust is in a metre of a cell from lo up once this share of it is given. The column stands filled evenly up to a top that rises as the dust comes, so what a step adds while it rises is all where the top went, whatever the
-// step. Spread over the whole height at every step the low part had of all of them and the top of the last alone: a heap's was so thin beside it that the detail left scraps of it, puffs over clean air
-float filled(float share, float lo, float high, float surface, float top, float face) {
-    float up = clamp(top * share / face /* top is no less than a cell */, max(high, .5), top); return share * within(lo, lo + high, surface, up) / (up * high);
+// Of a heap: what of a square metre's dust is in a metre of a cell from lo up once this share of it is given. The column stands filled evenly up to a top that rises as the dust comes, so what a step adds while it rises is all where the top went, whatever the
+// step. Spread over the whole height at every step the low part had of all of them and the top of the last alone: a heap's was so thin beside it that the detail left scraps of it, puffs over clean air. Near by, in narrow cells, ridges are low and thick and keep the accepted rise of STEEP
+float filled(float share, float lo, float high, float surface, float top) {
+    float up = clamp(top * share / lifted(STEEPFAR) /* top is no less than a cell */, max(high, .5), top); return share * within(lo, lo + high, surface, up) / (up * high);
 }
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
@@ -35,14 +35,15 @@ void lift() {
         vec2 q = x.xz - WAT[k].xy; float r = length(q); if (r >= WAT[k].z) continue;
         vec4 t = course(k, r), th = thrown(k, r); float broad = wide(th, h.x), heap = broad > 0. ? far(q, th.z) : 0.; if (th.y > 0.) t.x += late(q, th.z) * t.y; float given = lifted((WAGE[k].y - t.x) / t.y), had = lifted((WAGE[k].x - t.x) / t.y), share = given - had, warm = t.z > 0. ? clamp((WAGE[k].y - t.x) / t.w, 0., 1.) - clamp((WAGE[k].x - t.x) / t.w, 0., 1.) : 0.;
         if (share <= 0. && warm <= 0.) continue;
-        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1.; if (lo >= g.x + max(top * (th.y > 0. ? max(HEAPED, TALL) : 1.), h.y)) continue;
+        int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low, stood = 1., full; if (lo >= g.x + max(top * (th.y > 0. ? max(HEAPED, TALL) : 1.), h.y)) continue;
         if (th.y > 0.) { float foot = footing(bi, vec3(x.x, g.x + .1, x.z)); if (foot != h.x) { broad = wide(th, foot); heap = broad > 0. ? far(q, th.z) : 0.; } if (lo >= g.x + max(top * tallest(th, foot), h.y)) continue; }
-        if (th.y > 0.) { stood = mix(min(BORN * stands(q, th.z), TALL), heap, broad); top = max(max(stood * g.w, h.y), .5); }
-        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float face = lifted(mix(STEEP, STEEPFAR, broad)), in_ = th.y > 0. ? max(filled(given, lo, h.y, g.x, top, face) - filled(had, lo, h.y, g.x, top, face), 0.) : share * within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
+        if (th.y > 0.) { stood = mix(min(BORN * stands(q, th.z), TALL), heap, broad); full = max(max(stood * g.w, h.y), .5); top = max(max(stood * min(((WAGE[k].y - t.x) / t.y + .02) / STEEP, 1.) * g.w, h.y), .5); }
+        low = th.y > 0. ? max(max(WARM * g.w, h.y), .5) : top; float in_ = within(lo, lo + h.y, g.x, top) / (top * h.y), hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
+        if (broad > 0. && share > 0.) in_ = mix(in_, max(filled(given, lo, h.y, g.x, full) - filled(had, lo, h.y, g.x, full), 0.) / share, broad);
         if (in_ + hot <= 0.) continue;
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
-        vec2 e = g.yz * in_ * (th.y > 0. ? clamp(mix(SPREAD, SPREADFAR, broad) * stood, mix(THIN, THINFAR, broad), mix(THICK, SPREADFAR * HEAPED, broad)) : 1.), dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * hot; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
+        vec2 e = share * g.yz * in_ * (th.y > 0. ? clamp(mix(SPREAD, SPREADFAR, broad) * stood, mix(THIN, THINFAR, broad), mix(THICK, SPREADFAR * HEAPED, broad)) : 1.), dry = e * (1. - kind.z); s.yz += dry; s.w += warm * t.z * kind.w * hot; s2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
     }
     if (any_) { imageStore(O, at, grown(imageLoad(O, at), s, at)); imageStore(O2, at, grown(imageLoad(O2, at), s2, at)); if (!covered()) { float v = s.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
 }
