@@ -636,7 +636,7 @@ public final class Collapse {
             frame = Frame.around(new Cells() {
                 @Override
                 public Stuff at(int x, int y, int z) {
-                    Stuff s = pending.get(key(x, y, z));
+                    Stuff s = old == null ? pending.get(key(x, y, z)) : began(x, y, z);
                     if (s == null) s = Collapse.this.at(x, y, z);
                     return loosened(x, y, z) ? kept.computeIfAbsent(s, Stuff::kept) : s;
                 }
@@ -645,9 +645,21 @@ public final class Collapse {
                 public boolean loosened(int x, int y, int z) {
                     return torn.contains(key(x, y, z));
                 }
-            }, sx, sy, sz, c, reach);
+
+                @Override
+                public boolean gone(int x, int y, int z) {
+                    return old != null && now.get(x, y, z) != Changed.NONE;
+                }
+            }, sx, sy, sz, c, reach, spans);
             if (why != null) frame.tells();
-            if (old != null) frame.inherit(old);
+            if (old != null) {
+                frame.suffered(old);
+                // what went before, by this fall or by others, and what lies in its place; the new holes below
+                for (int i = 0; i < frame.n; i++) {
+                    int x = frame.x[i], y = frame.y[i], z = frame.z[i];
+                    if (!pending.containsKey(key(x, y, z)) && (now.get(x, y, z) != Changed.NONE || loose(x, y, z) || at(x, y, z).form() == Stuff.Form.VOID)) frame.remove(x, y, z);
+                }
+            }
             // rubble that the frame counts as a part now is no loose rubble any more
             for (int i = rubble.size() - 1; i >= 0; i--) {
                 int b = rubble.getInt(i);
@@ -672,6 +684,16 @@ public final class Collapse {
         // those that burnt through beyond the frame are still to be seen standing
         if (weak.isEmpty()) pending.clear();
         else pending.keySet().removeIf(k -> weak.get(k) > 0);
+    }
+
+    /** What stood in the place when the fall began, or what somebody built there since; null: what is there now. */
+    private @Nullable Stuff began(int x, int y, int z) {
+        // a place that is seen no more says nothing of what this fall has made of it, one seen since only what is there now
+        Stuff s = before.at(x, y, z) == Stuff.UNKNOWN ? Stuff.AIR : first.at(x, y, z);
+        if (s.form() != Stuff.Form.VOID && s != Stuff.UNKNOWN) return s;
+        s = pending.get(key(x, y, z));
+        // its rubble bore nothing then: a building measured with it as a part would lose it again and fall of itself
+        return s == null && loose(x, y, z) ? Stuff.AIR : s;
     }
 
     /** What the events have taken since the last look, by material, and between which corners. */
@@ -835,6 +857,19 @@ public final class Collapse {
         fallen(x, y, z, s, l.tipX(), l.tipZ());
     }
 
+    /** One half of a span fell, and the look ended before the pier of the other: all looks of this fall go so far from now on. */
+    private void spans() {
+        IntArrayList at = frame.halves(this::at);
+        for (int i = 0; i < at.size(); i += 3) {
+            px.add(at.getInt(i));
+            py.add(at.getInt(i + 1));
+            pz.add(at.getInt(i + 2));
+            spans = due = true;
+        }
+    }
+
+    private boolean spans;
+
     /** These leave their cells and fly on as pieces; the arrays are used up. */
     private void fallen(int[] x, int[] y, int[] z, Stuff[] of, double tipX, double tipZ) {
         int n = x.length;
@@ -903,6 +938,7 @@ public final class Collapse {
                 tell(l);
                 fallen(l);
             }
+            if (!spans && !frame.loose.isEmpty()) spans();
             frame.loose.clear();
         }
         if (steps % 6 == 0) slip();
