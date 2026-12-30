@@ -260,7 +260,7 @@ public final class StrikeWorld {
     }
 
     /** Projectiles that are entities of this world now (a new list). */
-    private static List<StrikeProjectile> inWorld(ServerLevel level) {
+    static List<StrikeProjectile> inWorld(ServerLevel level) {
         List<StrikeProjectile> found = new ArrayList<>();
         if (!level.hasData(ModAttachments.STRIKE_WORLD)) return found;
         Set<StrikeProjectile> joined = get(level).joined;
@@ -299,17 +299,6 @@ public final class StrikeWorld {
             }
         }
         return n;
-    }
-
-    /**
-     * Abort: finish ongoing explosions (already happened), cancel salvos and refund online owners' paid
-     * unlaunched rounds ({@link Munitions}).
-     *
-     * @param nuclear include nuclear (nuclear abort)
-     * @return canceled salvo count
-     */
-    public static int clearSalvos(ServerLevel level, boolean nuclear) {
-        return SalvoData.get(level).cancel(level, null, level.getServer().getPlayerList().getPlayers(), nuclear);
     }
 
     /**
