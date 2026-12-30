@@ -11,7 +11,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.NuclearEvents;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.StrikeWorld;
 
 import java.io.IOException;
@@ -95,7 +95,7 @@ public final class ReleaseCheckRig {
 
     private void next(ServerPlayer alpha, ServerPlayer bravo, int now) {
         var server = alpha.getServer();
-        ServerActions.clearAll(server, true, "isolated release rig");
+        StandDown.clearAll(server, true, "isolated release rig");
         phase++;
         if (phase == CASES.length) {
             write("complete\n", "done");

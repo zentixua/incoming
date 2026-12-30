@@ -105,8 +105,8 @@ public final class WeaponModels {
         }
 
         /**
-         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where Iris leaves the normals alone (the
-         * interface) or the buffer is not only ours (a block's cracks).
+         * With the mesh's own normals under a shader pack too, vertex by vertex into the game's render types: where the buffer is not only ours (a block's
+         * cracks).
          */
         void drawPlain(PoseStack pose, MultiBufferSource buffers, int light, float alpha, boolean coarse) {
             mesh(coarse).draw(pose.last(), buffers.getBuffer(translucent ? TRANSLUCENT : PLAIN), QuadMesh.white(alpha), light, OverlayTexture.NO_OVERLAY);
@@ -133,9 +133,9 @@ public final class WeaponModels {
                     .setTextureState(new RenderStateShard.TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
                     .setTransparencyState(RenderType.NO_TRANSPARENCY).setCullState(RenderType.NO_CULL)
                     .setLightmapState(RenderType.LIGHTMAP).setOverlayState(RenderType.OVERLAY).createCompositeState(true));
-    private static final RenderType PLAIN = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+    static final RenderType PLAIN = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
     /** For translucent ones (blurred propeller discs, a vanishing booster). */
-    private static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
+    static final RenderType TRANSLUCENT = RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
 
     public static void register(ModelEvent.RegisterAdditional e) {
         for (Mesh m : Mesh.values()) {
