@@ -185,8 +185,9 @@ public final class Blasts {
             queues.remove(level);
             going.remove(level);
         });
-        bus.addListener((TagsUpdatedEvent e) -> Matter.forget());
-        bus.addListener((DataMapsUpdatedEvent e) -> Matter.forget());
+        // after destruction's table, which this one is made of
+        bus.addListener(EventPriority.LOW, (TagsUpdatedEvent e) -> Matter.forget());
+        bus.addListener(EventPriority.LOW, (DataMapsUpdatedEvent e) -> Matter.forget());
         bus.addListener((ServerAboutToStartEvent e) -> WorkBudget.background(() -> {
             Blast.warm();
             return null;

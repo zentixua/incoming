@@ -104,7 +104,6 @@ public final class Thermal {
      */
     private static final class Rise {
         final int n;
-        final double r0;
         final double[] z, r, w, gp;
         private final double frequency;
         private double u, m, f, h;
@@ -120,7 +119,7 @@ public final class Thermal {
             double volume = buoyancy > 0 && g0 > 0 ? buoyancy / g0 : 0;
             if (buoyancy <= 0) g0 = 0;
             this.frequency = frequency;
-            r0 = Math.max(rMin, Math.cbrt(3 * volume / (4 * Math.PI)));
+            double r0 = Math.max(rMin, Math.cbrt(3 * volume / (4 * Math.PI)));
             n = (int) Math.ceil(Math.PI / frequency / DT) + 1;
             z = new double[n];
             r = new double[n];
