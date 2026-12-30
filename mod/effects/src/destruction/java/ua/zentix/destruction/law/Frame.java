@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.lang.ref.SoftReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -113,7 +114,10 @@ public final class Frame {
     /** By what each block lost a bond last, by number of {@link By} and one; null: nobody asks. */
     private byte @Nullable [] by;
     private final int x0, y0, z0, w, h, d;
-    private final int[] grid;
+    /** A bit for every cell of the box, column by column from below as the blocks are numbered, and of each word how many there are before it: the number of a block for a twentieth of the room. */
+    private final long[] cells;
+    private final int[] before;
+    private final int tall;
     final boolean[] here, fixed, touched;
     private final boolean[] torn;
     /** What {@link #hangs} found to have lost its hold. */
@@ -127,11 +131,11 @@ public final class Frame {
     /** How badly what is above the block's level stood on its foot before the event. */
     final double[] askew;
     /** How far the block stood from what holds it before the event, in shares of its reach. */
-    private final double[] far;
+    private final float[] far;
     /** The same with glass as a hold like others, {@link Reach#STEP} away. */
-    private final double[] glazed;
+    private final float[] glazed;
     /** How far it stood out alone, in shares of its reach: 0 for the half of a span. */
-    private final double[] lone;
+    private final float[] lone;
     /** How far every block was from its hold when all stood, and which that was. */
     private int[] wayWas, rootWas;
     /** Least and greatest x and z a look could go to. */
@@ -142,34 +146,41 @@ public final class Frame {
     final int[] a, b, first, bonds;
     private final int[] up;
     final byte[] kind;
-    private final double[] stiff, whole, bears, hangs;
+    private final double[] stiff, hangs;
+    final double[] bears;
     final boolean[] on;
-    private final double[] u, r, p, ap, dg, s, lo, piv;
+    final double[] u;
     private boolean changed, cut;
     /** Bonds, blocks or what an event touched are not as {@link Poise} last found nothing to fall over, or as {@link #release} left them: pushes and rubble change neither. */
     private boolean swayed = true, parted = true;
-    /** What each block gives to the ground under it, 0 for one that is not held; and what it weighs. */
-    private final double[] base;
     final double[] weighs;
     /**
      * What stands, for one load, close together in memory: after a fall most blocks and bonds of the look are gone. {@code who}: the block's number; {@code seat}: its
-     * place among those that stand; {@code v}: {@link #u} of it. The other vectors of the load are in this order too.
+     * place among those that stand; {@code v}: {@link #u} of it. The other vectors of the load are in this order too, as long as there is something to work out: half of what a look
+     * holds. They follow from the bonds to the last bit ({@link #fill}), so a building at rest does without them ({@link #idle}).
      */
     private int live, dead;
-    private final int[] who, seat;
-    private final double[] v;
+    private int[] who;
+    private final int[] seat;
+    private double @Nullable [] v;
+    private double[] r, p, ap, dg, s, lo, piv;
+    /** What each block gives to the ground under it, 0 for one that is not held. */
+    private double[] base;
+    /** Steps nothing was to be worked out, and after how many the room for it goes: a second. */
+    private int still;
+    private static final int STILL = 20;
     /**
      * The same bonds by the lower of their two blocks, {@code live} for none: to the block over it, in the next place, and to its neighbours along x and z. So a round goes once over the
      * blocks from the first to the last and finds each sum ready. {@code edges}: bonds over an edge, few in most buildings, for themselves.
      */
-    private final double[] ky, kx, kz;
-    private final int[] jx, jz;
+    private double[] ky, kx, kz;
+    private int[] jx, jz;
     private int edges;
     private int[] edge = new int[0], ea = edge, eb = edge;
     private double[] ek = new double[0];
     /** Which part of {@link #coarse} each belongs to; what it carries, and that squared over {@link #dg}. */
-    private final int[] part;
-    private final double[] carries, weight;
+    private int[] part;
+    private double[] carries, weight;
     /** Bonds that are not as the last load had them, and whether that has to be laid out anew: what a load asks costs as much as has changed. */
     private final IntArrayList altered = new IntArrayList();
     private boolean stale = true;
@@ -207,12 +218,10 @@ public final class Frame {
     final IntArrayList moved = new IntArrayList(), frayed = new IntArrayList();
     /** Which part of its reach a step over each block takes. */
     double[] share;
-    private final Coarse coarse;
-    /** For {@link #coarse}: bonds as they are now, and the hold of the ground. */
-    private final double[] tight, ground;
+    private @Nullable Coarse coarse;
     /** Seats {@link #altered} touches, and which are on the list. */
     private final IntArrayList redo = new IntArrayList();
-    private final boolean[] again;
+    private boolean[] again;
 
     /**
      * What is ground, for one look: natural material that goes down into the land, or on through more of it to where it does, as the roof of a cave. However thick it is, a mass
@@ -751,13 +760,20 @@ public final class Frame {
      * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each.
      */
     public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, int[] more, @Nullable Consumer<String> tells) {
-        IntArrayList at = new IntArrayList(more);
-        gone(at);
-        return beside(now, was, kept, rubble, at.toIntArray(), tells);
+        int[] at = Arrays.copyOf(more, more.length + 3 * emptied());
+        gone(IntArrayList.wrap(at, more.length));
+        return beside(now, was, kept, rubble, at, tells);
+    }
+
+    private int emptied() {
+        int many = 0;
+        for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) many++;
+        return many;
     }
 
     /** Adds the places this look has emptied, x, y, z of each. Leaves held nothing: what stands beside those that went has lost no hold. */
     public void gone(IntArrayList to) {
+        to.ensureCapacity(to.size() + 3 * emptied());
         for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
             to.add(x[i]);
             to.add(y[i]);
@@ -903,12 +919,13 @@ public final class Frame {
         felt = new double[n];
         rests = new double[n];
         askew = new double[n];
-        far = new double[n];
-        glazed = new double[n];
-        lone = new double[n];
+        far = new float[n];
+        glazed = new float[n];
+        lone = new float[n];
         up = new int[n];
-        grid = new int[w * h * d];
-        Arrays.fill(grid, -1);
+        tall = (h + 63) / 64;
+        this.cells = new long[w * d * tall];
+        before = new int[this.cells.length];
         double[] even = new double[n];
         for (int i = 0; i < n; i++) {
             stuff[i] = cells.at(x[i], y[i], z[i]);
@@ -916,12 +933,13 @@ public final class Frame {
             left[i] = 1;
             up[i] = -1;
             even[i] = Break.uneven(x[i], y[i], z[i]);
-            grid[id(x[i], y[i], z[i])] = i;
+            this.cells[tall * (z[i] - z0 + d * (x[i] - x0)) + (y[i] - y0 >> 6)] |= 1L << y[i] - y0;
             torn[i] = cells.loosened(x[i], y[i], z[i]);
             byte is = ground.what(x[i], y[i], z[i]);
             lost[i] = !ground.cut.isEmpty() && ground.cut.contains(Ground.key(x[i], y[i], z[i]));
             if (is != Ground.NONE) fix(i, is == Ground.FLOATS ? HUNG : GROUND);
         }
+        for (int k = 1; k < before.length; k++) before[k] = before[k - 1] + Long.bitCount(this.cells[k - 1]);
         // where the look stopped, the rest of the building goes on: held there; a leaf is held by the wood of the next tree, not by its leaves
         for (int i = 0; i < n; i++) if (!fixed[i]) for (int[] o : SIDE) {
             if (at(x[i] + o[0], y[i] + o[1], z[i] + o[2]) < 0 && !torn[i] && (holds(cells.at(x[i] + o[0], y[i] + o[1], z[i] + o[2])) || ends.contains(Ground.key(x[i], y[i], z[i])))) {
@@ -931,10 +949,16 @@ public final class Frame {
         }
         int[] tree = trees();
         for (int i = 0; i < n; i++) if (tree[i] == OUTSIDE && !fixed[i]) fix(i, ENDS);
-        int[] ta = new int[n * 9], tb = new int[n * 9];
-        byte[] tk = new byte[n * 9];
+        // a wall or a floor has some two bonds a block; the nine there may be would be megabytes for each look
+        int[] ta = new int[2 * n + 64], tb = ta.clone();
+        byte[] tk = new byte[ta.length];
         int c = 0;
         for (int i = 0; i < n; i++) {
+            if (c + 9 > ta.length) {
+                ta = Arrays.copyOf(ta, ta.length + ta.length / 2);
+                tb = Arrays.copyOf(tb, ta.length);
+                tk = Arrays.copyOf(tk, ta.length);
+            }
             for (int k = 0; k < 3; k++) {
                 int j = at(x[i] + SIDE[k][0], y[i] + SIDE[k][1], z[i] + SIDE[k][2]);
                 if (j < 0 || fixed[i] && fixed[j] || k < 2 && torn[i] != torn[j] || tree[i] != tree[j] && (tree[i] != 0 && tree[j] != 0)) continue;
@@ -974,37 +998,12 @@ public final class Frame {
         for (int e = 0; e < m; e++) {
             bonds[fill[a[e]]++] = e;
             bonds[fill[b[e]]++] = e;
-            Stuff.Hold i = stuff[a[e]].hold(), j = stuff[b[e]].hold();
-            stiff[e] = kind[e] == 2 ? (slight(a[e]) || slight(b[e]) ? 2 : 2 * UPRIGHT) * i.stiffUp() * j.stiffUp() / (i.stiffUp() + j.stiffUp()) : 2 * i.stiffSide() * j.stiffSide() / (i.stiffSide() + j.stiffSide());
-            if (slight(a[e]) || slight(b[e])) stiff[e] *= IDLE;
+            stiff[e] = whole(e);
         }
-        whole = stiff.clone();
-        ky = new double[n + 1];
-        kx = new double[n + 1];
-        kz = new double[n + 1];
-        jx = new int[n];
-        jz = new int[n];
-        part = new int[n];
-        carries = new double[n];
-        weight = new double[n];
-        again = new boolean[n];
-        who = new int[n];
         seat = new int[n];
-        v = new double[n + 1];
-        base = new double[n];
         weighs = new double[n];
         for (int i = 0; i < n; i++) weighs[i] = stuff[i].hold().weight();
         u = new double[n];
-        r = new double[n];
-        p = new double[n + 1];
-        ap = new double[n + 1];
-        dg = new double[n];
-        s = new double[n];
-        lo = new double[n];
-        piv = new double[n];
-        coarse = Coarse.of(n, x, y, z, m, a, b);
-        tight = new double[m];
-        this.ground = new double[n];
         hang(cells, ground.cut);
         solve(LAST, 1e-7);
         for (int e = 0; e < m; e++) {
@@ -1031,13 +1030,21 @@ public final class Frame {
         for (int i = 0; i < n; i++) root(i, rootWas);
         boolean[] spanned = spanned();
         for (int i = 0; i < n; i++) {
-            far[i] = Math.max(far[i], way(i) / (double) WAY);
-            glazed[i] = Math.max(glazed[i], glassy.way[i] / (double) WAY);
+            far[i] = Math.max(far[i], way(i) / (float) WAY);
+            glazed[i] = Math.max(glazed[i], glassy.way[i] / (float) WAY);
             // what hung in the air hangs on
-            lone[i] = spanned[i] && !Double.isInfinite(far[i]) ? 0 : far[i];
+            lone[i] = spanned[i] && !Float.isInfinite(far[i]) ? 0 : far[i];
         }
         // nobody has to take a block for these to go
         changed |= !ground.cut.isEmpty();
+    }
+
+    /** Stiffness of a bond that has not given. */
+    private double whole(int e) {
+        Stuff.Hold i = stuff[a[e]].hold(), j = stuff[b[e]].hold();
+        boolean slight = slight(a[e]) || slight(b[e]);
+        double k = kind[e] == 2 ? (slight ? 2 : 2 * UPRIGHT) * i.stiffUp() * j.stiffUp() / (i.stiffUp() + j.stiffUp()) : 2 * i.stiffSide() * j.stiffSide() / (i.stiffSide() + j.stiffSide());
+        return slight ? k * IDLE : k;
     }
 
     private static final int OUTSIDE = -1;
@@ -1106,7 +1113,7 @@ public final class Frame {
             q[0] = i;
             t = flood(q, 1, seen);
             // it hung in the air before, however far that is
-            for (int k = 0; k < t; k++) far[q[k]] = glazed[q[k]] = Double.POSITIVE_INFINITY;
+            for (int k = 0; k < t; k++) far[q[k]] = glazed[q[k]] = Float.POSITIVE_INFINITY;
             int[] part = Arrays.copyOf(q, t);
             if (!cut.isEmpty() && cut.contains(Ground.key(x[i], y[i], z[i]))) continue;
             hung.add(part);
@@ -1217,14 +1224,15 @@ public final class Frame {
         return v * v;
     }
 
-    private int id(int px, int py, int pz) {
-        return py - y0 + h * (pz - z0 + d * (px - x0));
-    }
-
     /** Node standing at the place, -1 if none. */
     public int at(int px, int py, int pz) {
         int i = px - x0, j = py - y0, k = pz - z0;
-        return i < 0 || j < 0 || k < 0 || i >= w || j >= h || k >= d ? -1 : grid[j + h * (k + d * i)];
+        if (i < 0 || j < 0 || k < 0 || i >= w || j >= h || k >= d) return -1;
+        int at = tall * (k + d * i) + (j >> 6);
+        long word = cells[at], bit = 1L << j;
+        if ((word & bit) == 0) return -1;
+        int node = before[at] + Long.bitCount(word & bit - 1);
+        return here[node] ? node : -1;
     }
 
     // ---- what happens to it ----
@@ -1247,7 +1255,6 @@ public final class Frame {
         changed |= solving;
         anew |= solving;
         solving = false;
-        grid[id(x[i], y[i], z[i])] = -1;
         push[i] = felt[i] = 0;
         for (int k = first[i]; k < first[i + 1]; k++) {
             int e = bonds[k];
@@ -1316,7 +1323,6 @@ public final class Frame {
                 int f = old.bonds[k];
                 if (old.a[f] != i || old.b[f] != j) continue;
                 stiff[e] = old.stiff[f];
-                whole[e] = old.whole[f];
                 bears[e] = old.bears[f];
                 hangs[e] = old.hangs[f];
                 on[e] = old.on[f];
@@ -1447,7 +1453,7 @@ public final class Frame {
     /** Whether anything gave for what was taken: a bond that yielded or broke, a block let go or crushed. */
     public boolean gave() {
         if (!loose.isEmpty() || !crushed.isEmpty()) return true;
-        for (int e = 0; e < m; e++) if (on[e] ? stiff[e] != whole[e] : here[a[e]] && here[b[e]]) return true;
+        for (int e = 0; e < m; e++) if (on[e] ? stiff[e] != whole(e) : here[a[e]] && here[b[e]]) return true;
         return false;
     }
 
@@ -1485,7 +1491,11 @@ public final class Frame {
     public boolean step(double dt, long work) {
         moment();
         if (!solving) {
-            if (!changed) return false;
+            if (!changed) {
+                if (v != null && ++still > STILL) idle();
+                return false;
+            }
+            still = 0;
             begin();
             load();
             solving = true;
@@ -1576,7 +1586,7 @@ public final class Frame {
             if (q <= EASE) continue;
             over = true;
             double most = kind[e] != 2 ? SHEARS : f > 0 ? CRUSHES : TEARS;
-            if (Math.abs(f) / stiff[e] * whole[e] / bearable <= most) {
+            if (Math.abs(f) / stiff[e] * whole(e) / bearable <= most) {
                 // gives no faster than it can be seen to: ten a second halve it
                 stiff[e] /= Math.min(q, 1 + 10 * dt);
                 altered.add(e);
@@ -1651,6 +1661,7 @@ public final class Frame {
     private void load() {
         round = 0;
         if (stale || dead * 8 > live || altered.size() * 8 > n) lay();
+        else if (v == null) fill();
         else alter();
         altered.clear();
         gone.clear();
@@ -1685,15 +1696,63 @@ public final class Frame {
     /** All of it, close together. */
     private void lay() {
         stale = false;
-        live = dead = edges = 0;
+        dead = live = 0;
+        for (int i = 0; i < n; i++) if (here[i]) live++;
+        if (who == null || who.length != live) {
+            who = new int[live];
+            v = null;
+        }
+        int c = 0;
         for (int i = 0; i < n; i++) if (here[i]) {
-            seat[i] = live;
-            who[live] = i;
-            dg[live] = base[live] = hold(i);
-            part[live] = coarse == null ? 0 : coarse.of(i);
-            carries[live] = Double.NaN;
-            v[live++] = u[i];
+            seat[i] = c;
+            who[c++] = i;
         } else u[i] = 0;
+        fill();
+    }
+
+    /** Nothing is to be worked out for a while: only the order of the blocks is kept, by which all else is made again as it was. */
+    public void idle() {
+        v = r = p = ap = dg = s = lo = piv = base = ky = kx = kz = carries = weight = null;
+        jx = jz = part = null;
+        again = null;
+        coarse = null;
+        edge = ea = eb = new int[0];
+        ek = new double[0];
+    }
+
+    /** What the load works with, from the bonds as they are now, every block in its place; one that is gone since the places were given weighs nothing there and holds nothing. */
+    private void fill() {
+        if (v == null) {
+            r = new double[live];
+            p = new double[live + 1];
+            ap = new double[live + 1];
+            ky = new double[live + 1];
+            kx = new double[live + 1];
+            kz = new double[live + 1];
+            dg = new double[live];
+            s = new double[live];
+            lo = new double[live];
+            piv = new double[live];
+            base = new double[live];
+            carries = new double[live];
+            weight = new double[live];
+            jx = new int[live];
+            jz = new int[live];
+            part = new int[live];
+            again = new boolean[live];
+            if (coarse == null) coarse = Coarse.of(n, x, y, z, m, a, b);
+            // last: it tells that the others are there, and the memory may have been full
+            v = new double[live + 1];
+        }
+        edges = 0;
+        for (int q = 0; q < live; q++) {
+            int i = who[q];
+            if (!here[i]) u[i] = 0;
+            dg[q] = base[q] = ground(i);
+            part[q] = coarse == null ? 0 : coarse.of(i);
+            carries[q] = Double.NaN;
+            v[q] = u[i];
+        }
         v[live] = p[live] = 0;
         Arrays.fill(ky, 0, live + 1, 0);
         Arrays.fill(kx, 0, live + 1, 0);
@@ -1726,10 +1785,16 @@ public final class Frame {
             }
         }
         for (int i = 0; i < live; i++) column(i);
-        if (coarse == null) return;
-        for (int i = 0; i < n; i++) ground[i] = here[i] ? hold(i) : 0;
-        for (int e = 0; e < m; e++) tight[e] = on[e] ? stiff[e] : 0;
-        coarse.load(tight, ground);
+        if (coarse != null) coarse.load(this::tight, this::ground);
+    }
+
+    /** For {@link #coarse}: a bond as it is now, and the hold of the ground. */
+    private double tight(int e) {
+        return on[e] ? stiff[e] : 0;
+    }
+
+    private double ground(int i) {
+        return here[i] ? hold(i) : 0;
     }
 
     /** What the ground gives the block. */
@@ -1750,15 +1815,12 @@ public final class Frame {
         boolean over = false;
         for (int c = 0; c < altered.size(); c++) {
             int e = altered.getInt(c), i = seat[a[e]], j = seat[b[e]];
-            double k = on[e] ? stiff[e] : 0;
+            double k = tight(e);
             if (kind[e] == 2) ky[i] = k;
             else if (kind[e] == 1) over = true;
             else if (x[a[e]] != x[b[e]]) kx[i] = k;
             else kz[i] = k;
-            if (coarse != null && tight[e] != k) {
-                tight[e] = k;
-                coarse.changed(e);
-            }
+            if (coarse != null) coarse.changed(e);
             redo(i);
             redo(j);
         }
@@ -1769,10 +1831,7 @@ public final class Frame {
             again[q] = false;
             if (!here[i]) {
                 u[i] = v[q] = base[q] = 0;
-                if (coarse != null && ground[i] != 0) {
-                    ground[i] = 0;
-                    coarse.bared(i);
-                }
+                if (coarse != null && fixed[i]) coarse.bared(i);
             }
             dg[q] = base[q];
             for (int k = first[i]; k < first[i + 1]; k++) if (on[bonds[k]]) dg[q] += stiff[bonds[k]];
@@ -1784,7 +1843,7 @@ public final class Frame {
             while (q + 1 < live && ky[q] > 0) column(++q);
         }
         redo.clear();
-        if (coarse != null) coarse.alter(tight, ground);
+        if (coarse != null) coarse.alter(this::tight, this::ground);
     }
 
     private void redo(int q) {
@@ -2253,6 +2312,17 @@ public final class Frame {
         return changed = cut = true;
     }
 
+    /** Room for the sums of {@link #breaks}, of each thread its own: a tower that falls asks for megabytes in every step, and such large things make the collector stop the game. It goes when memory is short. */
+    private static final ThreadLocal<SoftReference<double[]>> SUMS = new ThreadLocal<>();
+
+    private static double[] sums(int size) {
+        SoftReference<double[]> last = SUMS.get();
+        double[] room = last == null ? null : last.get();
+        if (room == null || room.length < size) SUMS.set(new SoftReference<>(room = new double[size]));
+        else Arrays.fill(room, 0, size, 0);
+        return room;
+    }
+
     /**
      * Where a span with a part too far out breaks: at the block nearest its hold over which most of what reaches out, by weight times way, has come to be further than it stood.
      * So a floor that lost the wall under its other end breaks where it is held, and whole; a shelf that hung on a window falls alone, the floor it reached over lost nothing.
@@ -2260,30 +2330,31 @@ public final class Frame {
     private void breaks(int[] way, int[] near, boolean @Nullable [] lonely, int[] from, boolean[] lost, boolean[] starts, boolean[] goes) {
         int[] order = inwards(from);
         // weight and weight times way of all that is held over each block, and of what is further than it stood
-        double[] w = new double[n], arm = new double[n], fw = new double[n], farm = new double[n];
+        double[] sum = sums(4 * n);
+        final int w = 0, arm = 1, fw = 2, farm = 3;
         for (int i : order) {
             int p = from[i];
             if (here[i] && way[i] != Integer.MAX_VALUE) {
-                w[i] += weighs[i];
-                arm[i] += weighs[i] * way[i];
+                sum[4 * i + w] += weighs[i];
+                sum[4 * i + arm] += weighs[i] * way[i];
                 if (lost[i] || way[i] > (far[i] + FARTHER / 2) * WAY || bared(i, near, BARED / 2) || overhangs(i, lonely, FARTHER / 2)) {
-                    fw[i] += weighs[i];
-                    farm[i] += weighs[i] * way[i];
+                    sum[4 * i + fw] += weighs[i];
+                    sum[4 * i + farm] += weighs[i] * way[i];
                 }
             }
             if (p < 0) continue;
             // a hold counts what reaches out from it there, not from the wall over it
             if (way[i] > 0) {
-                w[p] += w[i];
-                arm[p] += arm[i];
-                fw[p] += fw[i];
-                farm[p] += farm[i];
+                sum[4 * p + w] += sum[4 * i + w];
+                sum[4 * p + arm] += sum[4 * i + arm];
+                sum[4 * p + fw] += sum[4 * i + fw];
+                sum[4 * p + farm] += sum[4 * i + farm];
             }
         }
         boolean[] cut = new boolean[n];
         for (int i = 0; i < n; i++) if (starts[i]) {
             int at = lost[i] ? i : -1;
-            for (int k = from[i]; k >= 0 && farm[k] - way[k] * fw[k] > (way[k] == 0 ? CLEAR : .5) * (arm[k] - way[k] * w[k]); k = from[k]) {
+            for (int k = from[i]; k >= 0 && sum[4 * k + farm] - way[k] * sum[4 * k + fw] > (way[k] == 0 ? CLEAR : .5) * (sum[4 * k + arm] - way[k] * sum[4 * k + w]); k = from[k]) {
                 at = k;
                 if (way[k] == 0) break;
             }
