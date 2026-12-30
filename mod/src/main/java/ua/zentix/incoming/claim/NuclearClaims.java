@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.nuclear.Detonation;
@@ -35,6 +36,11 @@ public final class NuclearClaims extends SavedData {
     /** Denied chunks ({@code ChunkPos.toLong}) by detonation id. */
     private final Int2ObjectOpenHashMap<LongOpenHashSet> denied = new Int2ObjectOpenHashMap<>();
 
+    /** The last question and its chunk: a crater asks column by column and toppled trunks log by log, many times over in one chunk. */
+    @Nullable
+    private ClaimQuery made;
+    private long madeFor;
+
     public static NuclearClaims get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(new Factory<>(NuclearClaims::new, NuclearClaims::load, null), NAME);
     }
@@ -53,7 +59,9 @@ public final class NuclearClaims extends SavedData {
     public boolean allows(ServerLevel level, Detonation d, long chunk, long[] at, int n) {
         if (denied(d.id(), chunk)) return false;
         if (n == 0 || !Terrain.ready(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk))) return true;
-        if (Claims.offer(level, query(level, d, chunk), at, 0, n, null, true) == 0) return true;
+        if (made == null || madeFor != chunk) made = query(level, chunk);
+        madeFor = chunk;
+        if (Claims.offer(level, made, at, 0, n, null, true) == 0) return true;
         deny(level, d.id(), chunk);
         return false;
     }
@@ -93,11 +101,11 @@ public final class NuclearClaims extends SavedData {
     }
 
     /**
-     * Detonation {@code d}'s question about {@code chunk}: nuclear blast damage, which names the ICBM as its source ({@link
+     * A detonation's question about {@code chunk}: nuclear blast damage, which names the ICBM as its source ({@link
      * ClaimQuery}), centred in the middle of the chunk under the build limit (never at ground zero, which need not be in memory; a listener that acts around
      * an explosion's centre finds only air there).
      */
-    static ClaimQuery query(ServerLevel level, Detonation d, long chunk) {
+    static ClaimQuery query(ServerLevel level, long chunk) {
         double y = level.getMaxBuildHeight() - 3;
         return new ClaimQuery(level, null, ModDamageTypes.source(level, ModDamageTypes.NUCLEAR_BLAST, null, null),
                 new Vec3((ChunkPos.getX(chunk) << 4) + 8.5, y, (ChunkPos.getZ(chunk) << 4) + 8.5));
@@ -105,7 +113,7 @@ public final class NuclearClaims extends SavedData {
 
     /** The question made and not asked: its source is a missile, whose classes the first one loads ({@code nuclear/world/FlashRehearsal}). */
     public static void rehearse(ServerLevel level, Detonation d, long chunk) {
-        query(level, d, chunk);
+        query(level, chunk);
     }
 
     public static NuclearClaims load(CompoundTag tag, HolderLookup.Provider registries) {
