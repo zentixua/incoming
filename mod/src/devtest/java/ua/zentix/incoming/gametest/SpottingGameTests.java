@@ -31,6 +31,7 @@ import ua.zentix.incoming.target.Sides;
 import ua.zentix.incoming.target.Sightings;
 import ua.zentix.incoming.target.Target;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -83,6 +84,47 @@ public final class SpottingGameTests {
         Sightings.scan(level, List.of(d, b));
         h.assertTrue(Sightings.contact(level, Sides.side(d), b.getUUID()) == null, "noticed through the wall");
         h.succeed();
+    }
+
+    /**
+     * A battle of two teams: a player one of a side has seen this tick is not looked for by the others of that side, and one whom only the last of them can see is
+     * still found.
+     */
+    @GameTest(template = "pad", batch = "spotting", manualOnly = true)
+    public static void aSideLooksForAPlayerOnce(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Scoreboard board = level.getScoreboard();
+        PlayerTeam blue = board.addPlayerTeam("once_blue"), red = board.addPlayerTeam("once_red");
+        StrikeGameTests.afterTest(h, () -> {
+            board.removePlayerTeam(blue);
+            board.removePlayerTeam(red);
+        });
+        List<ServerPlayer> all = new ArrayList<>();
+        List<FakePlayer> blues = new ArrayList<>(), reds = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            FakePlayer b = player(h, "once_b" + i, new BlockPos(1, 1, 1 + 2 * i)), r = player(h, "once_r" + i, new BlockPos(6, 1, 1 + 2 * i));
+            b.lookAt(EntityAnchorArgument.Anchor.EYES, b.getEyePosition().add(5, 0, 0));
+            r.lookAt(EntityAnchorArgument.Anchor.EYES, r.getEyePosition().add(-5, 0, 0));
+            board.addPlayerToTeam(b.getScoreboardName(), blue);
+            board.addPlayerToTeam(r.getScoreboardName(), red);
+            blues.add(b);
+            reds.add(r);
+            all.add(b);
+            all.add(r);
+        }
+        int open = Sightings.scan(level, all);
+        for (FakePlayer r : reds) h.assertTrue(Sightings.contact(level, Sides.side(blues.get(0)), r.getUUID()) != null, "blue does not know " + r.getScoreboardName());
+        for (FakePlayer b : blues) h.assertTrue(Sightings.contact(level, Sides.side(reds.get(0)), b.getUUID()) != null, "red does not know " + b.getScoreboardName());
+        h.assertTrue(open < 3 * 3 * 2, "every one of a side looked for every enemy anew: " + open + " looks");
+
+        // the first two turn away: the third alone sees, and the side knows
+        h.runAfterDelay(1, () -> {
+            for (int i = 0; i < 2; i++) blues.get(i).lookAt(EntityAnchorArgument.Anchor.EYES, blues.get(i).getEyePosition().add(-5, 0, 0));
+            Sightings.scan(level, all);
+            Sightings.Contact c = Sightings.contact(level, Sides.side(blues.get(0)), reds.get(2).getUUID());
+            h.assertTrue(c != null && c.time() == level.getGameTime(), "whom only the last of the side sees is not found: " + c);
+            h.succeed();
+        });
     }
 
     /** The camera of its projectile: while the player is looking through his eyes, the projectile notices someone whom the player himself cannot see from behind the wall. */

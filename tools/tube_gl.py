@@ -10,6 +10,7 @@ Against the same smoke summed point by point along each ray: its depth from the 
 wall in it; a trail whole against the same trail cut into pieces; how much matter the clumps hold on the mean; how wide and
 opaque a trail comes out against the law's Gaussian (TrailModel). Exit 1 on a failed check."""
 import math
+import re
 import sys
 
 import numpy as np
@@ -214,6 +215,29 @@ if sys.argv[1:2] == ["picture"]:
     sheet = np.vstack([np.hstack(seen[:2]), np.hstack(seen[2:])])[..., :3]
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8)).save(sys.argv[2])
     raise SystemExit
+
+# a wide trail beside a nuclear ball that lights it a hundred times over white: one side lit, the other in its shade, lumps on both. By a light held under white after its shade it was one even orange patch
+smoke = Smoke(320, 180)
+smoke.set(TubeSunC=(.05, .04, .03), TubeSkyC=(.03, .035, .05), TubeOpen=(.06, .06, .08))
+for name, column in (("FxBalls", (1500, 0, 2000, 218)), ("FxBallLight", (170, 80, 23, 1))):
+    whole = np.zeros((4, 4), np.float32)
+    whole[0] = column
+    g.glUniformMatrix4fv(g.glGetUniformLocation(smoke.program, name), 1, False, whole)
+y = np.linspace(-700, 700, 12)
+seen = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
+bright = (seen[..., :3] @ (.2126, .7152, .0722) / np.maximum(seen[..., 3], 1e-3)).mean(0)
+lit, shaded = bright[168:184].mean(), bright[136:152].mean()      # as far from its middle on both sides, where it hides what is behind it
+check(shaded < .88 * lit, f"a wide trail beside a nuclear ball: its shaded side {shaded:.2f} on the screen, the lit one {lit:.2f}")
+# and in the light the matter engine gives its smoke at that place (light.csh, beyond): the two are one column
+smoke.set(TubeSunC=(0, 0, 0), TubeSkyC=(0, 0, 0), TubeOpen=(0, 0, 0))
+bare = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
+engine = (CORE.parents[6] / "matter/src/main/resources/assets/matter/shaders/light.csh")
+hold = float(re.search(r"BALLLIT = ([.\d]+)", engine.read_text())[1])
+falls = np.array((170, 80, 23)) * 218 ** 2 / (1500 ** 2 + 1100 ** 2)
+within = float(re.search(r"WITHIN = ([.\d]+)", engine.with_name("march.csh").read_text())[1])
+want = falls * (max(falls) * .93 / hold) ** -.6 * within * .93 / (1.25 - .25 * .93)
+got = (bare[60:120, 174:184, :3] / bare[60:120, 174:184, 3:]).max((0, 1)) ** 2.2
+check(all(abs(got / want - 1) < .3), f"its brightest is {np.round(got, 2)}, the engine's smoke there {np.round(want, 2)}")
 
 # a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
 smoke = Smoke(1440, 300)

@@ -1,18 +1,14 @@
 package ua.zentix.incoming.client.map;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.MapColor;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.IntUnaryOperator;
 import java.util.function.LongToIntFunction;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,9 +34,7 @@ class VoxyColumnsTest {
 
     @BeforeAll
     static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     /** Column of sections of level {@code level}: column voxels (x, z) according to the height of the world in blocks (bottom of the voxel). */

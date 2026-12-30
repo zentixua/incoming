@@ -87,11 +87,16 @@ final class MatterDraw {
     /** All its programs are there. */
     boolean ready() { return ready && !failed; }
 
+    /** The size pictures were last made ahead for. */
+    private int @Nullable [] stocked;
+
     /** Makes a few of the pictures of the player's view ahead of its first matter; false: there are more. At 2560x1600 they are 125 MB, too much for the frame that shows it. */
     boolean stock(int most) {
         if (width == 0) { var window = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget(); width = window.width; height = window.height; }      // nothing was drawn yet
         if (width == 0 || own.screen != null && own.screen.width == width && own.screen.height == height) return true;
-        MatterGl.forgetErrors(); boolean more = true; int[][] all = MatterPicture.Screen.textures(width, height); for (int i = 0; i < most && more; i++) more = MatterGl.stock(all);
+        MatterGl.forgetErrors(); boolean more = true; int[][] all = MatterPicture.Screen.textures(width, height);
+        if (stocked != null && (stocked[0] != width || stocked[1] != height)) MatterGl.unstock(MatterPicture.Screen.textures(stocked[0], stocked[1])); stocked = new int[]{width, height};
+        for (int i = 0; i < most && more; i++) more = MatterGl.stock(all);
         if (more) { MatterGl.check("a view of " + width + " x " + height); return false; }
         if (own.screen != null) own.screen.close();
         own.screen = null; own.screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); return true;
@@ -101,7 +106,7 @@ final class MatterDraw {
     boolean sight() { if (sight == null) { sight = new MatterSight(); return false; } return sight.stock(); }
 
     void draw(MatterView in, Matter.Frame f) {
-        in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
+        boolean was = in.drawn; in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
         if (failed || f.distance() < 0) return;
         if (!Card.here().able()) { off(Card.here().why(), Surroundings.Failure.NO_GL, null); return; }
         MatterCalls.card(l -> Matter.LOG.info("[matter] {}", l)); MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
@@ -114,9 +119,7 @@ final class MatterDraw {
             if (e != null && e.bricksInUse() == 0) lost(e, f);
             if (e == null || e.bricksInUse() == 0 || e.preparing() && !e.seen()) return;
             if (!f.own()) e.looks((float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
-            int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
-            if (screen == null || screen.width != width || screen.height != height) { if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height); }
-            screen.rays(cost().rays()); Matrix4f rays = new Matrix4f(f.camera()).invert();
+            Matrix4f rays = new Matrix4f(f.camera()).invert();
             MatterCalls.mark(null); Surroundings.Sky sky = matter.around.sky(f); MatterCalls.mark("sky"); if (f.own()) { e.air[0] = sky.air()[0] + sky.air()[1] + sky.air()[2]; e.air[1] = sky.air()[3]; } float[] light = sky.sun(); Vector3f way = sky.toSun();
             // no sun in the Nether or under the ground's horizon (what stands high may still see it): no shadow
             e.picture.sunShare = light[0] + light[1] + light[2] > 0 ? MatterPicture.SUN_SHARE : 0;
@@ -128,7 +131,14 @@ final class MatterDraw {
                     (float) (eye.x - matter.originX), (float) eye.y, (float) (eye.z - matter.originZ));
             cost().picture(e.costs.worked());
             if (Double.isNaN(e.picture.at()) || !e.picture.lit()) return;
-            matter.show();
+            matter.show(); int width = f.width(), height = f.height(); MatterPicture.Screen screen = in.screen;
+            boolean takes = in.size.takes(width, height, System.nanoTime()) || matter.exact() || !matter.around.live() || !was;
+            if (screen == null || screen.width != width || screen.height != height) {
+                // while the window is being drawn to a size the smoke is the last picture at another scale
+                if (screen != null && !takes && Resting.alike(width, height, screen.width, screen.height)) { MatterLay.lay(screen, matter.shown, width, height); in.drawn = true; return; }
+                if (screen != null) screen.close(); MatterGl.forgetErrors(); in.screen = screen = null; in.screen = screen = new MatterPicture.Screen(width, height); MatterGl.check("a view of " + width + " x " + height);
+            }
+            screen.rays(cost().rays());
             Vector3f a = ray(rays, 0, 0), b = ray(rays, 0, 4f / screen.height);
             long time = System.nanoTime(); double shown = matter.shownAt(); float moved = (float) Math.clamp(shown - in.lastShown, 0, 1);
             // a jump of the eye leaves nothing of the past to use
@@ -143,7 +153,7 @@ final class MatterDraw {
             e.picture.draw(view, new MatterPicture.Behind(world, f.glass(), f.glass() == 0 ? 0 : f.distance(), 0, open, f.among(), f.places(), f.shine()), screen);
             in.was.set(f.camera()); in.wasEye = eye;
             GL42.glMemoryBarrier(GL42.GL_TEXTURE_FETCH_BARRIER_BIT);
-            MatterGl.mark(null); MatterLay.lay(screen, matter.shown); MatterGl.mark("lay");
+            MatterGl.mark(null); MatterLay.lay(screen, matter.shown, width, height); MatterGl.mark("lay");
             in.drawn = true;
             tell(e, f, view, screen); MatterCalls.mark("tell");
         } catch (RuntimeException | OutOfMemoryError x) {

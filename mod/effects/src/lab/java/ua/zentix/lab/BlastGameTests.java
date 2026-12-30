@@ -64,6 +64,7 @@ import ua.zentix.blast.api.Detonation;
 import ua.zentix.destruction.api.Destruction;
 import ua.zentix.blast.law.Blast;
 import ua.zentix.blast.run.Blasts;
+import ua.zentix.blast.run.Charges;
 import ua.zentix.blast.run.Rays;
 import ua.zentix.blast.run.Sight;
 import ua.zentix.blast.run.Takeover;
@@ -309,6 +310,123 @@ public final class BlastGameTests {
         });
     }
 
+    /**
+     * One blast lights very many TNT: those side by side are one entity that counts for them all, none is lost, and it goes off within the game's own fuse. A few
+     * hundred are lit each by itself, as ever.
+     */
+    @GameTest(template = "pad", batch = "mass", timeoutTicks = 600)
+    public static void thousandsLitAtOnceAreCounted(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        int[][] sizes = {{14, 6}, {10, 3}};
+        List<Detonation.Answer> told = new ArrayList<>();
+        test.runAfterDelay(5, () -> {
+            on = true;
+            for (int k = 0; k < 2; k++) {
+                BlockPos o = floor(test, 80 + k, 20, Blocks.OBSIDIAN);
+                fill(level, o, o.offset(sizes[k][0] - 1, sizes[k][1] - 1, sizes[k][0] - 1), Blocks.TNT);
+            }
+        });
+        test.startSequence().thenIdle(10).thenExecute(() -> {
+            for (int k = 0; k < 2; k++) Detonation.of(Vec3.atBottomCenterOf(place(80 + k).offset(sizes[k][0] / 2, sizes[k][1] + 1, sizes[k][0] / 2)), 3000, cause()).go(level, told::add);
+        }).thenWaitUntil(() -> test.assertTrue(told.size() == 2, "the charges have not gone off")).thenExecute(() -> {
+            for (int k = 0; k < 2; k++) {
+                int all = sizes[k][0] * sizes[k][0] * sizes[k][1];
+                BlockPos o = place(80 + k), end = o.offset(sizes[k][0], sizes[k][1], sizes[k][0]);
+                int stand = count(level, o, end, Blocks.TNT), sum = 0;
+                List<PrimedTnt> lit = level.getEntitiesOfClass(PrimedTnt.class, new AABB(Vec3.atLowerCornerOf(o), Vec3.atLowerCornerOf(end)).inflate(20));
+                for (PrimedTnt t : lit) {
+                    sum += Charges.of(t);
+                    test.assertTrue(t.getFuse() >= 5 && t.getFuse() < 30, "a fuse of " + t.getFuse());
+                }
+                System.out.println("LAB mass: of " + all + " TNT " + stand + " stand, " + lit.size() + " lit that count for " + sum);
+                test.assertTrue(sum + stand == all && sum > all / 2, "of " + all + " TNT " + stand + " stand and " + sum + " are lit");
+                test.assertTrue(k == 0 ? lit.size() < sum / 4 : lit.size() == sum, lit.size() + " entities for " + sum);
+                lit.forEach(Entity::discard);
+            }
+        }).thenSucceed();
+    }
+
+    /** Very many due in one tick go off by several, a few hundred each by itself; the kilograms are those of all. */
+    @GameTest(template = "pad", batch = "mass_due", timeoutTicks = 6000)
+    public static void thousandsDueInOneTickGoOffTogether(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        int[] wide = {14, 7};
+        int[] cast = new int[2];
+        BlockPos[] at = {floor(test, 84, 20, Blocks.OBSIDIAN), floor(test, 85, 20, Blocks.OBSIDIAN)};
+        var after = test.startSequence();
+        for (int k = 0; k < 2; k++) {
+            int which = k, all = wide[k] * wide[k] * 6;
+            after = after.thenWaitUntil(() -> test.assertTrue(level.isPositionEntityTicking(at[which]), "the place is loading")).thenIdle(5).thenExecute(() -> {
+                on = true;
+                pulses.clear();
+                cast[which] = Rays.cast;
+                for (int i = 0; i < all; i++) tnt(level, at[which].getX() + i % wide[which] + .5, at[which].getY() + i / wide[which] / wide[which], at[which].getZ() + i / wide[which] % wide[which] + .5, 2);
+            }).thenWaitUntil(() -> {
+                // strong charges are counted beside the tick, and ticks here do not wait
+                BLASTS.await(level);
+                double kg = 0;
+                for (Lit l : List.copyOf(pulses)) if (l.pulse.at().distanceTo(Vec3.atCenterOf(at[which])) < 200) kg += l.pulse.joules() / 4.6e5;
+                test.assertTrue(Math.abs(kg - all * 19.2) < .02 * all * 19.2, "of " + all * 19.2 + " kg " + kg + " have gone off");
+            }).thenExecute(() -> {
+                int n = Rays.cast - cast[which];
+                System.out.println("LAB mass: " + all + " TNT due in one tick, " + n + " explosions");
+                test.assertTrue(which == 0 ? n < all / 3 : n == all, all + " TNT went off by " + n);
+            });
+        }
+        after.thenSucceed();
+    }
+
+    /** Two volleys of a few hundred in ticks one after another are not one of many: each TNT goes off by itself, in its own tick. */
+    @GameTest(template = "pad", batch = "mass_volleys", timeoutTicks = 600)
+    public static void volleysOfNeighbouringTicksStayApart(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        BlockPos o = floor(test, 86, 20, Blocks.OBSIDIAN);
+        int[] cast = new int[1];
+        when(test, o, () -> {
+            on = true;
+            cast[0] = Rays.cast;
+            // the later ones have their turn first
+            for (int k = 1; k >= 0; k--) for (int i = 0; i < 300; i++) tnt(level, o.getX() + i % 10 + .5, o.getY() + i / 100, o.getZ() + i / 10 % 10 + .5, 2 + k);
+        });
+        test.runAfterDelay(100, () -> test.startSequence().thenWaitUntil(() -> test.assertTrue(cast[0] > 0 && Rays.cast - cast[0] >= 600, "explosions: " + (Rays.cast - cast[0]))).thenSucceed());
+    }
+
+    /** TNT that counts for five is to others what five in one place are: the same push to the last digits, the same heat, and so kilograms. */
+    @GameTest(template = "pad", batch = "mass_counted", timeoutTicks = 200)
+    public static void aCountedChargeIsAsManyInOnePlace(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Vec3[] pushed = new Vec3[2];
+        double[] heat = new double[2];
+        PrimedTnt[] body = new PrimedTnt[2];
+        BlockPos[] at = {floor(test, 82, 12, Blocks.OBSIDIAN), floor(test, 83, 12, Blocks.OBSIDIAN)};
+        when(test, at[1], () -> {
+            on = true;
+            pulses.clear();
+            for (int k = 0; k < 2; k++) {
+                // it ticks before those that push it
+                body[k] = tnt(level, at[k].getX() + 4.5, at[k].getY(), at[k].getZ() + .5, 100);
+                for (int i = 0; i < (k == 0 ? 5 : 1); i++) {
+                    PrimedTnt t = tnt(level, at[k].getX() + .5, at[k].getY(), at[k].getZ() + .5, 1);
+                    if (k == 1) t.getPersistentData().putInt("zentix_charges", 5);
+                }
+            }
+        });
+        test.startSequence().thenWaitUntil(() -> {
+            // both in the tick they are pushed in: the next one slows them
+            for (int k = 0; k < 2; k++) if (pushed[k] == null && body[k] != null && body[k].getDeltaMovement().x > .1) pushed[k] = body[k].getDeltaMovement();
+            for (int k = 0; k < 2; k++) {
+                heat[k] = 0;
+                for (Lit l : List.copyOf(pulses)) if (l.pulse.at().distanceTo(Vec3.atBottomCenterOf(at[k])) < 5) heat[k] += l.pulse.joules();
+                test.assertTrue(pushed[k] != null && heat[k] > 0, "not yet");
+            }
+            test.assertTrue(Math.abs(heat[0] - heat[1]) < .01 * heat[1], "heat " + heat[0] + " and " + heat[1]);
+        }).thenExecute(() -> {
+            System.out.println("LAB counted: five push " + pushed[0] + ", one for five " + pushed[1]);
+            test.assertTrue(pushed[0].distanceTo(pushed[1]) < 1e-4, "five push " + pushed[0] + ", one for five " + pushed[1]);
+            for (PrimedTnt b : body) b.discard();
+        }).thenSucceed();
+    }
+
     /** 506 TNT in one tick, side by side and three blocks apart: what the tick costs; it is only printed, a time holds for one machine. */
     @GameTest(template = "pad", batch = "many", timeoutTicks = 1200)
     public static void manyTntInOneTick(GameTestHelper test) {
@@ -454,13 +572,13 @@ public final class BlastGameTests {
         body.setPos(at.add(3, 0, 0));
         Operation<Float> count = args -> Explosion.getSeenPercent((Vec3) args[0], (Entity) args[1]);
         try {
-            Sight.of(level).share(null, body, count);
+            Sight.of(level, at, 4).share(null, body, count);
             test.fail("a look from nowhere did not fail");
         } catch (NullPointerException expected) {
             // what is asked is what it leaves behind
         }
         long drawn = Sight.drawn;
-        Sight.of(level).share(at, body, count);
+        Sight.of(level, at, 4).share(at, body, count);
         test.assertTrue(Sight.drawn > drawn, "after a look that failed no line is ours");
         test.succeed();
     }
@@ -481,8 +599,11 @@ public final class BlastGameTests {
         int[] middles = {o.getY() + 3, o.getY() + 60, o.getY() + 100, level.getMinBuildHeight() + 2, level.getMaxBuildHeight() - 3};
         for (int m = 1; m < middles.length; m++) for (BlockPos p : BlockPos.betweenClosed(o.getX() - 9, middles[m] - 7, o.getZ() - 9, o.getX() + 9, middles[m] + 7, o.getZ() + 9))
             if (level.isInWorldBounds(p) && dice.nextInt(m == 2 ? 2 : 5) == 0) level.setBlock(p, thin[dice.nextInt(thin.length)], Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        // what is higher than its place, let into the floor bodies stand on
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-12, -1, -12), o.offset(12, -1, 12))) if (dice.nextInt(4) == 0)
+            level.setBlock(p, (dice.nextBoolean() ? Blocks.OAK_FENCE : Blocks.COBBLESTONE_WALL).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         List<Entity> bodies = new ArrayList<>();
-        for (int i = 0; i < 6; i++) bodies.add(new PrimedTnt(EntityType.TNT, level));
+        for (int i = 0; i < 30; i++) bodies.add(new PrimedTnt(EntityType.TNT, level));
         for (EntityType<?> t : List.of(EntityType.SHEEP, EntityType.STRIDER, EntityType.GHAST, EntityType.ZOMBIE, EntityType.SLIME, EntityType.ARMOR_STAND, EntityType.ARROW, EntityType.BOAT, EntityType.FALLING_BLOCK)) bodies.add(t.create(level));
         ItemEntity item = new ItemEntity(level, 0, 0, 0, new ItemStack(Items.STICK));
         bodies.add(item);

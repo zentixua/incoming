@@ -265,8 +265,8 @@ public final class Falls {
             all.remove(i--);
             if (Trace.on()) Trace.write("fall.end", Vec3.atCenterOf(w.centre), w.id, w.moved, "its number, blocks moved: %.1f s, %d pieces at most; server %.1f ms, worst %.2f; laws %.1f ms (frame %.1f in %d looks, physics %.1f, longest %.1f), late %d ticks", w.lasted(), w.most,
                     w.nsServer / 1e6, w.worstServer / 1e6, w.nsLaws / 1e6, w.nsFrame / 1e6, w.anew, w.nsPhysics / 1e6, w.longest / 1e6, w.late);
-            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {} in {} looks, physics {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
-                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.anew, w.nsPhysics / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
+            DestructionMod.LOG.debug("Fall {} at {}: {} ticks, {} blocks moved, {} pieces at most; server {} ms, worst portion {}; laws {} ms (frame {}, of it {} in {} looks and {} in loads, physics {}, pieces {}, telling {}, longest {}), late {} ticks; {} KB told", w.id, w.centre.toShortString(), w.ticks, w.moved, w.most,
+                    w.nsServer / 1_000_000, w.worstServer / 1e6, w.nsLaws / 1_000_000, w.nsFrame / 1_000_000, w.nsLook / 1_000_000, w.anew, w.nsLoad / 1_000_000, w.nsPhysics / 1_000_000, w.nsPieces / 1_000_000, w.nsTold / 1_000_000, w.longest / 1_000_000, w.late, w.bytes / 1024);
         }
         // after the loop: the laws that have ended may be handed more
         if (!left.isEmpty()) resume();

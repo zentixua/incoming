@@ -697,7 +697,8 @@ public final class FxQuads implements SmokeTubes.Out {
 
     /** A soft quad with screen corners (px, py) wide enough for the half-resolution target: both its edges (a thin one would break into half-resolution steps). */
     static boolean wideOnScreen(float[] px, float[] py, double wide) {
-        return Math.min(Math.hypot(px[1] - px[0], py[1] - py[0]), Math.hypot(px[2] - px[1], py[2] - py[1])) >= wide;
+        double ax = px[1] - px[0], ay = py[1] - py[0], bx = px[2] - px[1], by = py[2] - py[1];
+        return Math.min(ax * ax + ay * ay, bx * bx + by * by) >= wide * wide;
     }
 
     /**

@@ -27,8 +27,7 @@ record Release(int carrier, Vec3 at, Vec3 from, Vec3 velocity, Vec3 seat, double
     /** Ticks of flight after release over which it leaves its place on the carrier for its own path (presentation). */
     static final double SEAT_TICKS = 10;
     /**
-     * Ticks of flight for which a carrier and what it released off-world stay there: clients draw a far flight and an entity by clocks
-     * some ticks apart, so of the two the one that came into the world a tick later stood tens of blocks ahead of the other. By then the bomb
+     * Ticks of flight for which a carrier and what it released off-world stay there: they come into the world together, on one clock. By then the bomb
      * is 25 blocks below.
      */
     static final int TOGETHER = 6;

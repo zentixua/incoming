@@ -152,6 +152,7 @@ public final class BlastGameTests {
     private static void fireTest(GameTestHelper h, WeaponType weapon) {
         ServerLevel level = h.getLevel();
         onlyIgnition(h);
+        Burning.onlyWhatWasLit(h);
         Vec3 at = Vec3.atBottomCenterOf(h.absolutePos(CENTER));
         WeaponSpec spec = weapon.spec();
         double ballKg = FuelBall.ballKg(spec.fuelAtImpact());
@@ -195,32 +196,34 @@ public final class BlastGameTests {
             }
         });
         Warheads.detonate(level, weapon, at, null, null);
+        // all that has burnt since the blast, each as it stood when it caught: grass is burnt out before a long strike is over
+        java.util.Map<BlockPos, BlockState> lit = new java.util.HashMap<>();
+        Set<BlockPos> crownLit = new HashSet<>();
+        int[] most = {0};
+        h.onEachTick(() -> {
+            for (BlockPos p : crown) if (Fires.burns(level, p)) crownLit.add(p);
+            Set<BlockPos> fuelCells = new HashSet<>(FuelFireGameTests.pool(level, at));
+            most[0] = Math.max(most[0], fuelCells.size());
+            // fire fuel crater - on the floor at the impact, on its cells: it should stand on the ground
+            for (BlockPos p : fuelCells) h.assertTrue(Vec3.atCenterOf(p).distanceTo(at) <= wet + 1.5,
+                    String.format(Locale.ROOT, "%s: fuel cell at %.1f m - further than its circle %.1f m", weapon, Vec3.atCenterOf(p).distanceTo(at), wet));
+            for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(CENTER.offset(-24, -1, -24)), h.absolutePos(CENTER.offset(24, 6, 24)))) {
+                BlockState now = level.getBlockState(p);
+                if ((now.getBlock() instanceof BaseFireBlock || Fires.burns(level, p)) && !fuelCells.contains(p)) lit.putIfAbsent(p.immutable(), now);
+            }
+        });
         h.succeedWhen(() -> {
             h.assertTrue(StrikeWorld.get(level).idle(), "hit queue is not empty");
-            int canopy = 0;
-            for (BlockPos p : crown) {
-                if (Fires.burns(level, p)) canopy++;
-            }
-            Set<BlockPos> fuelCells = new HashSet<>();
-            fuelCells.addAll(FuelFireGameTests.pool(level, at));
-            int fires = 0, thin = 0, solid = 0, floor = 0, plant = 0, fuel = 0;
+            int canopy = crownLit.size(), fuel = most[0];
+            int fires = lit.size(), thin = 0, solid = 0, floor = 0, plant = 0;
             double far = 0;
-            for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(CENTER.offset(-24, -1, -24)), h.absolutePos(CENTER.offset(24, 6, 24)))) {
-                boolean flame = level.getBlockState(p).getBlock() instanceof BaseFireBlock;
-                if (!flame && !Fires.burns(level, p)) continue;
-                // fire fuel crater - on the floor at the impact, on its cells: it should stand on the ground
-                if (fuelCells.contains(p)) {
-                    fuel++;
-                    h.assertTrue(Vec3.atCenterOf(p).distanceTo(at) <= wet + 1.5,
-                            String.format(Locale.ROOT, "%s: fuel cell at %.1f m - further than its circle %.1f m", weapon, Vec3.atCenterOf(p).distanceTo(at), wet));
-                    continue;
-                }
-                fires++;
+            for (var e : lit.entrySet()) {
+                BlockPos p = e.getKey();
+                BlockState burning = e.getValue();
                 far = Math.max(far, Vec3.atCenterOf(p).distanceTo(at));
-                BlockState burning = level.getBlockState(p);
                 // the fuel itself burns; a flame of its own beside it stands on ground that does not burn
                 if (plants.contains(p)) plant++;
-                else if (flame) floor++;
+                else if (burning.getBlock() instanceof BaseFireBlock) floor++;
                 else if (burning.is(Blocks.OAK_LEAVES) || burning.is(Blocks.HAY_BLOCK)) thin++;
                 // the log at the crater stands in burning fuel
                 else if (burning.is(Blocks.OAK_LOG)) solid += Vec3.atCenterOf(p).distanceTo(at) > 2 ? 1 : 0;

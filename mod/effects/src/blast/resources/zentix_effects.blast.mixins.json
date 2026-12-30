@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "CalculatorMixin",
-    "ExplosionMixin"
+    "ChunkMixin",
+    "ExplosionMixin",
+    "PrimedTntMixin"
   ],
   "injectors": {
     "defaultRequire": 0

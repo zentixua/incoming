@@ -66,6 +66,9 @@ final class MatterGl {
 
     static void unstock() { for (var l : SPARE.values()) for (int t : l) free(t); SPARE.clear(); }
 
+    /** Frees what was made ahead of {@code of}: it is of a size nobody will ask for. */
+    static void unstock(int[][] of) { for (int[] v : of) { var l = SPARE.remove(List.of(v[0], v[1], v[2], v[3])); if (l != null) for (int t : l) free(t); } }
+
     private static int sheet(int format, int w, int h) {
         int t = texture(GL11C.glGenTextures(), format, (long) w * h); MatterCalls.first("picture"); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, t); GL42C.glTexStorage2D(GL11C.GL_TEXTURE_2D, 1, format, w, h); return t;
     }
@@ -283,6 +286,8 @@ final class MatterGl {
         org.lwjgl.system.MemoryUtil.memFree(none);
     }
 
+    /** Layers of maps, for a unit. */
+    static void reads(int unit, int array) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, array); }
     static void read(int unit, int texture) {
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, texture);

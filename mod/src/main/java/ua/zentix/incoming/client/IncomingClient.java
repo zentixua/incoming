@@ -457,9 +457,12 @@ public final class IncomingClient {
         public void blast(S2C.Blast p) {
             Replay.event("blast", live -> {
                 if (!live) return;
-                p.projectile().ifPresent(id -> FlightTracks.impact(id, p.pos()));
-                if (ownBlasts()) BlastEffects.blast(p);
+                // known at once, or the server's list, which comes with it, would build its cloud a second time
                 ClientStrikeClouds.live(p);
+                Runnable show = () -> {
+                    if (ownBlasts()) BlastEffects.blast(p);
+                };
+                p.projectile().ifPresentOrElse(id -> FlightTracks.landed(id, p.pos(), show), show);
             });
         }
 
@@ -691,9 +694,9 @@ public final class IncomingClient {
         }
 
         @Override
-        public Vec3 drawnFlight(java.util.UUID id) {
-            double[] at = new double[3];
-            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        public ua.zentix.incoming.entity.ArrivalQueue.Way drawnFlight(java.util.UUID id, Vec3 at, float yRot, float xRot, Vec3 step) {
+            double[] is = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, is) ? FlightTracks.way(id, at, yRot, xRot, step, new Vec3(is[0], is[1], is[2])) : null;
         }
 
         @Override
@@ -746,9 +749,8 @@ public final class IncomingClient {
         public void intercept(S2C.Intercept p) {
             Replay.event("intercept", live -> {
                 if (!live) return;
-                p.target().ifPresent(FlightTracks::impact);
-                BlastEffects.intercept(p);
                 ClientStrikeClouds.live(p);
+                FlightTracks.intercepted(p.target().orElse(null), p.pos(), () -> BlastEffects.intercept(p));
             });
         }
 

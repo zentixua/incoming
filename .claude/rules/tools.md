@@ -34,8 +34,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `fingerprint.py`: the whole life of an effect on one sheet, then its look and motion in numbers, by itself, against a reference or against the take before the change
   (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
-- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client). Run on changes to
-  `ArrivalQueue`, `FlightTrack`, `FarFlights`; in the cloud with `MESA_GL_VERSION_OVERRIDE=4.1FC`: without smoke eight weapons take half a minute.
+- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client); `--frames`: how even each flight is from frame
+  to frame and whether it was drawn at its blast, on an uneven line (`diag line=3`, a `film`). Run on changes to `Playout`, `ArrivalQueue`, `FarPath`, `FarFlights`; in the cloud
+  with `smoke_quality = "OFF"` in `config/zentix_effects-client.toml` and `--size 320x180`: half a second a frame.
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program
@@ -58,6 +59,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `nsight.sh`: what holds the card back in each pass (when: skill `deep-debug`).
 - `see_through_check.sh`: run on changes to the effects layer's depth or composites (`SceneDepth`, `SeeThrough`,
   `scene_depth`, `see.glsl`); frames scored by `see_through.py`; `see_through_gl.py` the same shaders without a game.
+- `gl_calls/run.sh`, `gl_calls/table.py`: a layer under LWJGL that writes down every picture made, program linked and slow GL call, the game's and other mods' too; the table tells what each size of the window made anew.
 - `gl_rubbish/run.sh`: a layer under LWJGL that fills every new texture and buffer with rubbish. `lab`: a strike with and without is the same to
   the byte (a minute; after a change of what the smoke engine makes, fills or reads); `game`: look at the frames. A picture right here and wrong on another driver: first this.
 - `matter_lab/`: the smoke lab (skill `smoke-lab`; README there).
@@ -96,7 +98,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - **CI is that of any mod, and stays so (Artem, 27.12.2026):** one machine, one Gradle command (build, unit tests, GameTest), a few minutes. Useful
   checks added one at a time make every change wait for all of them, so nothing is added: no job, no script of ours, no check of a look. A check of
   one part is run by hand by whoever changes that part, and its area rule names it. When CI becomes slow, the slow tests are cured or marked `manualOnly` (unit tests: `@Tag("manual")`).
-- The one required check is the job `Итог`. The jar is the artifact `incoming-jar`.
+- The one required check is the job `Итог`. The jar is the artifact `incoming-jar`. A draft builds nothing: mark it ready, or by hand (its check is `build`)
+  `gh api -X POST repos/zentixua/incoming/actions/workflows/build.yml/dispatches -f ref=<branch>`. A change that does not reach the build (documents but
+  the guide, most of `tools/`; the list is in `build.yml`) is green in seconds. A new head stops the run of the old one; on `main`, of the merges waiting only the newest is built.
 - `release.yml`, by hand (skill `release`): the same build and tests and the libraries' own GameTests, then the GitHub release.
 - `publish.yml`: Modrinth and CurseForge; runs by itself after a release; manual `draft` (hidden Modrinth draft),
   `submit`, `release` (re-send). PR template `.github/PULL_REQUEST_TEMPLATE.md`.

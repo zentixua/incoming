@@ -42,7 +42,7 @@ public final class NukePall {
     private static volatile float sigma, mist, muffle;
     /** Vertical dust optical depth at camera, above and below down to ground (pall and wall head; {@link #describe}). */
     private static volatile float tauUp, tauDown;
-    /** Height of the ground under the camera, this tick's and the last's: it follows the land evenly, or the light under the dust would jump at a cliff. NaN: not asked yet. */
+    /** Height of the ground under the camera, or of the level the wave's dust rests on there, this tick's and the last's: it follows the land evenly, or the light under the dust would jump at a cliff. NaN: not asked yet. */
     private static double ground = Double.NaN, groundWas;
     private static final double GROUND_FOLLOWS = .1;
     private static final int BESIDE = 12;
@@ -85,6 +85,9 @@ public final class NukePall {
             if (!(beside >= stands)) stands = Double.isNaN(beside) ? stands : beside;
         }
         if (Double.isNaN(stands)) stands = by.d.groundY() + by.ground.at(cam.x, cam.z);
+        // and where the wave's dust lies level, that level: from a hill each summit in sight, clear over the dust, counted as deep in it and was dark
+        double lies = ua.zentix.incoming.client.matter.MatterPass.level(cam.x, cam.z);
+        if (!Double.isNaN(lies)) stands = lies;
         groundWas = Double.isNaN(ground) ? stands : ground;
         ground = groundWas + (stands - groundWas) * GROUND_FOLLOWS;
         for (ClientNuclear.Active a : all) {
@@ -446,11 +449,6 @@ public final class NukePall {
     /** Firestorm in frame on or off: client scenario measures pall with and without it (always on in game). */
     public static void firestorm(boolean on) {
         FireStorms.enabled = on;
-    }
-
-    /** Pall extinction at camera, 1/block (for the scenario line). */
-    public static float sigma() {
-        return sigma;
     }
 
     /** Scenario line: pall at camera and in frame. */

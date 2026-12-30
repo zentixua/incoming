@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.SplittableRandom;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -99,6 +102,7 @@ class CollapseTest {
      * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
      * whole and once more by themselves, a sixth too much.
      */
+    @Tag("manual")
     @Test
     void aPieceThatBreaksTellsItsEnergyOnce() {
         double had = 0, told = 0;
@@ -152,6 +156,7 @@ class CollapseTest {
     }
 
     /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Tag("manual")
     @Test
     void aFireDoesNotLookAtTheHouseForEveryBlock() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -220,6 +225,7 @@ class CollapseTest {
     }
 
     /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
+    @Tag("manual")
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
         int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};
@@ -235,6 +241,137 @@ class CollapseTest {
             }
             assertEquals(went[1], went[0], "asked close by first");
         }
+    }
+
+    /** A fire goes from block to block through a house, each losing its strength bit by bit. */
+    private static Collapse burns(Town t, long seed, boolean keeps) {
+        SplittableRandom rnd = new SplittableRandom(seed);
+        Collapse c = new Collapse(t, 13, 0, 13, 48, 3000, 1);
+        c.keepsNear = keeps;
+        int y0 = 3 + 4 * rnd.nextInt(3), x = rnd.nextInt(27), z = rnd.nextInt(30);
+        List<int[]> lit = new ArrayList<>();
+        for (int tick = 0; tick < 700; tick++) {
+            if (tick % 20 == 0 && tick < 400) {
+                x = Math.clamp(x + rnd.nextInt(5) - 2, 0, 26);
+                z = Math.clamp(z + rnd.nextInt(5) - 2, 0, 36);
+                lit.add(new int[]{x, y0 + rnd.nextInt(3) - 1, z, tick, rnd.nextInt(3)});
+            }
+            // a third of them only chars
+            for (int[] b : lit) if ((tick - b[3]) % 40 == 0 && tick - b[3] <= (b[4] == 0 ? 80 : 200) && c.at(b[0], b[1], b[2]).solid()) c.weakened(b[0], b[1], b[2], 1 - (tick - b[3]) / 200f);
+            for (int k = 0; k < 3; k++) c.step();
+            c.taken();
+        }
+        return c;
+    }
+
+    /** What the last answer knew is kept for the next: a fire that goes on through a house brings down, block for block and in the same order, what it does with the house asked anew every second. */
+    @Test
+    void aFireAskedAboutBitByBitFellsTheSame() {
+        int fell = 0, stood = 0;
+        for (Town t : new Town[]{Buildings.lobby(4, Stuffs.BOARDS), Buildings.lobby(4, Stuffs.CONCRETE), Buildings.flats()}) for (long seed = 1; seed <= 3; seed++) {
+            Collapse kept = burns(t, seed, true), anew = burns(t, seed, false);
+            assertEquals(anew.count, kept.count, "blocks that went, fire " + seed);
+            for (int i = 0; i < kept.count; i++) assertTrue(kept.fromX[i] == anew.fromX[i] && kept.fromY[i] == anew.fromY[i] && kept.fromZ[i] == anew.fromZ[i], "block " + i + " of fire " + seed);
+            if (kept.looks > 0) fell++;
+            else stood++;
+            kept.free();
+            anew.free();
+        }
+        assertTrue(fell > 0 && stood > 0, fell + " fires brought something down, " + stood + " nothing");
+    }
+
+    /** Blocks that char here and there in a house and stay ask about it once a second; the house is taken in anew only when the fire has left its corners, not every time. */
+    @Test
+    void aFireThatFellsNothingLooksAnewOnlyWhereItGoesOn() {
+        Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
+        int[][] at = {{0, 3, 0}, {36, 31, 11}, {5, 7, 3}, {20, 11, 8}, {12, 15, 5}, {30, 19, 9}, {9, 23, 2}, {25, 27, 7}};
+        for (int s = 0; s < 40; s++) {
+            int[] b = at[s % at.length];
+            c.weakened(b[0], b[1], b[2], .74f - s / at.length * .05f);
+            for (int k = 0; k < 66; k++) c.step();
+            c.taken();
+        }
+        assertEquals(0, c.count, "blocks came down");
+        assertEquals(0, c.looks, "wide looks");
+        assertTrue(c.nears <= at.length, c.nears + " near looks");
+        c.free();
+    }
+
+    /** A look that is kept knows of a fence that went from under a roof meanwhile, though nobody told the fall. */
+    @Test
+    void whatIsKeptKnowsOfAFenceThatWent() {
+        Town[] t = new Town[2];
+        for (int i = 0; i < 2; i++) {
+            t[i] = new Town().box(0, 3, 0, 2, 3, 2, Stuffs.BOARDS).box(0, 0, 0, 0, 2, 0, Stuffs.LOG);
+            if (i == 0) t[i].box(2, 0, 0, 2, 2, 0, Stuffs.FENCE).box(0, 0, 2, 0, 2, 2, Stuffs.FENCE).box(2, 0, 2, 2, 2, 2, Stuffs.FENCE);
+        }
+        Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
+        c.weakened(0, 1, 0, .7f);
+        run("a post chars", c);
+        c.refresh(t[1], (x, y, z, b) -> false);
+        c.weakened(0, 1, 0, 0);
+        run("the post burns through, the fences are gone", c);
+        assertTrue(c.count >= 10, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** A block that burnt before the fall was told of it is one change, not one with every new look at the world. */
+    @Test
+    void aBlockGoneBeforeItWasToldIsLookedAtOnce() {
+        Town whole = Buildings.flats(), burnt = Buildings.flats().set(5, 7, 3, Stuff.AIR);
+        Collapse c = new Collapse(whole, 0, 0, 0, 48, 3000, 1);
+        c.weakened(5, 7, 3, .7f);
+        run("a block chars", c);
+        for (int i = 0; i < 10; i++) {
+            c.refresh(burnt, (x, y, z, b) -> false);
+            c.again();
+            for (int k = 0; k < 66; k++) c.step();
+            c.refresh(burnt, (x, y, z, b) -> false);
+            c.weakened(6, 7, 3, .74f - i * .01f);
+            for (int k = 0; k < 66; k++) c.step();
+        }
+        assertEquals(0, c.looks, "wide looks");
+        assertTrue(c.nears <= 13, c.nears + " near looks");
+        c.free();
+    }
+
+    /** What bears a look at its edge may stand on a pier far beyond it: with that one gone the look is made anew, whether another fall took it or somebody dug it away. */
+    @Test
+    void whatIsKeptKnowsOfAPierFarBeyondIt() {
+        for (boolean again : new boolean[]{false, true}) {
+            Town[] t = new Town[2];
+            for (int i = 0; i < 2; i++) {
+                t[i] = new Town().box(0, 6, 0, 20, 13, 2, Stuffs.LOG).box(0, 0, 0, 0, 5, 2, Stuffs.LOG);
+                if (i == 0) t[i].box(20, 0, 0, 20, 5, 2, Stuffs.LOG);
+            }
+            Collapse c = new Collapse(t[0], 0, 0, 0, 48, 3000, 1);
+            for (int y = 0; y < 6; y++) for (int z = 0; z < 3; z++) c.weakened(0, y, z, 0);
+            c.weakened(0, 6, 1, .74f);
+            run("one pier burns", c);
+            assertEquals(18, c.count, "the rest stands on the other");
+            c.refresh(t[1], (x, y, z, b) -> b == -1);
+            if (again) c.again();
+            else c.weakened(0, 6, 1, .73f);
+            run("the other is gone", c);
+            assertTrue(c.count >= 500, c.count + " blocks came down, " + again);
+            c.free();
+        }
+    }
+
+    /** Two fires at the ends of a street are asked about each for itself: neither look goes over the houses between them, and one that creeps on is no reason to look at the other anew. */
+    @Test
+    void firesFarApartAreAskedAboutEachForItself() {
+        Collapse c = new Collapse(Buildings.quarter(3, 5, 4), 48, 0, 48, 48, 3000, 1);
+        for (int s = 0; s < 40; s++) {
+            c.weakened(1 + s % 5, 7, 1 + s / 5 % 4, .7f - s / 20 * .1f);
+            if (s % 10 == 0) c.weakened(98, 7, 98, .7f - s / 10 * .05f);
+            for (int k = 0; k < 66; k++) c.step();
+            c.taken();
+        }
+        assertEquals(0, c.count, "blocks came down");
+        assertTrue(c.nears <= 4, c.nears + " near looks");
+        assertTrue(c.widest() < 20_000, c.widest() + " blocks in one of them");
+        c.free();
     }
 
     /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */

@@ -88,6 +88,8 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
   the strike cascade only from broken blocks (`nothingHangsAfterTheWave`, `towerWithPoolFalls`); a window rescan per
   cascade instead of `reroute` costs +40–50 %. A pier that falls (`alone`) takes along what hung on it alone (`scraps`,
   `fallenPierLeavesNoLintelsInTheAir`).
+- What counts as ground belongs to the chunk, never to the plan's window (`Collapse.surface`, `ChunkShot.ground`): two plans that disagree on it leave blocks in the air at
+  their border (`chunksAgreeOnTheGroundUnderAFloatingPad`). Thickness alone does not tell a platform from the ceiling of a hall (`houseOverAHallStands`, `groundOfEveryKindOfLand`).
 - `Collapse` serves only the nuke; conventional strikes fall by the destruction library (`destruction.md`).
 - `CraterJob` never starts at a column's top ground-tagged block (terracotta floors, roof gardens). The crater plane is
   saved once after the survey; a crater dug before it keeps per-column ground. An unfinished crater keeps digging after
@@ -106,7 +108,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Write in place with `setBlockState` (the light thread reads sections); never `PalettedContainer.read` into live
   sections (reuses its array) or edit `copy()` (resize handler points to the old container: `RuinPlan.copyOf`). Never
   store whole sections: blackout darkens lamps in the palette (`ChunkLights.applyInPlace`) and a copy would relight them.
-- `RuinPlan.write` runs as `RuinPlan.Write` phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
+- `RuinPlan` is what a chunk becomes, `RuinWrite` puts it into the chunk, in phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
   recompiles in C2 at every new branch and steals client cores. New steps get their own phase.
 - Burial: ruins bypass `setBlock`, so vanilla sees burial only via suffocation. Snapshot living entities not inside
   blocks before replacement (`BlastBody.free`), test after (`ScarQueue.buried`), injure through `BlastFront.bury` under

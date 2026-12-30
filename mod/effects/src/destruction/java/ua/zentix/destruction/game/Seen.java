@@ -1,6 +1,8 @@
 package ua.zentix.destruction.game;
 
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
@@ -20,8 +22,10 @@ final class Seen implements Cells {
     private final BlockWindow.Shot shot;
     private final int cx, cz, y, wide, bottom, tall;
     private final boolean[] open;
-    /** Answers by section, made when first asked for; one thread reads. */
-    private final Stuff[][] stuff;
+    /** Answers in cubes of eight blocks a side, made when first asked for, as numbers in {@link #kinds}, 0: not asked yet; one thread reads. A fall keeps thousands of them for as long as it lasts. */
+    private final char[][] stuff;
+    private Stuff[] kinds = new Stuff[64];
+    private final Reference2IntOpenHashMap<Stuff> numbers = new Reference2IntOpenHashMap<>();
     /** The fall was let go: whoever still reads for it stops. Every law reads here in its loops, so here a law that does not end is ended. */
     private final AtomicBoolean halted;
 
@@ -34,7 +38,7 @@ final class Seen implements Cells {
         tall = level.getSectionsCount();
         shot = BlockWindow.shot(level, new BoundingBox(cx << 4, level.getMinBuildHeight(), cz << 4, (cx + wide << 4) - 1, level.getMaxBuildHeight() - 1, (cz + wide << 4) - 1));
         open = new boolean[wide * wide];
-        stuff = new Stuff[wide * wide * tall][];
+        stuff = new char[8 * wide * wide * tall][];
         y = at.getY();
         for (BlockPos p : allowed(writer)) open[(p.getX() >> 4) - cx + wide * ((p.getZ() >> 4) - cz)] = true;
     }
@@ -76,11 +80,26 @@ final class Seen implements Cells {
         int i = (x >> 4) - cx, j = (z >> 4) - cz, k = (y >> 4) - bottom;
         if (i < 0 || j < 0 || i >= wide || j >= wide || k < 0 || !open[i + j * wide]) return Stuff.UNKNOWN;
         if (k >= tall) return Stuff.AIR;
-        int n = (i + j * wide) * tall + k;
-        Stuff[] known = stuff[n];
-        if (known == null) known = stuff[n] = new Stuff[4096];
-        int c = (y & 15) << 8 | (z & 15) << 4 | x & 15;
-        Stuff a = known[c];
-        return a != null ? a : (known[c] = Materials.of(shot, x, y, z));
+        int n = ((i + j * wide) * tall + k) * 8 + (x >> 3 & 1 | z >> 2 & 2 | y >> 1 & 4), c = (y & 7) << 6 | (z & 7) << 3 | x & 7;
+        char[] known = stuff[n];
+        if (known == null) known = stuff[n] = new char[512];
+        if (known[c] == 0) known[c] = number(Materials.of(shot, x, y, z));
+        return kinds[known[c]];
+    }
+
+    private char number(Stuff s) {
+        int i = numbers.getInt(s);
+        if (i == 0) {
+            // as many as there are block states here at most
+            numbers.put(s, i = numbers.size() + 1);
+            if (i == kinds.length) kinds = Arrays.copyOf(kinds, 2 * i);
+            kinds[i] = s;
+        }
+        return (char) i;
+    }
+
+    /** A newer window is asked from now on; this one answers anew what is still asked of it. */
+    void old() {
+        Arrays.fill(stuff, null);
     }
 }
