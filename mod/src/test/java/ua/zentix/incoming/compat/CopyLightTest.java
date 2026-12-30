@@ -84,6 +84,29 @@ class CopyLightTest {
         }
     }
 
+    /** One instance goes from a tall lit chunk to a low dark one and to a dimension without a sky: each is lit as by a new one. */
+    @Test
+    void nothingOfTheChunkBeforeIsLeft() {
+        LodSectionsGlobalPaletteTest.bootstrap();
+        CopyLight kept = new CopyLight();
+        for (int top : new int[]{6, 0, 3, 7, 1}) for (boolean sky : new boolean[]{true, false}) {
+            LevelChunkSection[] chunk = new LevelChunkSection[8];
+            for (int s = 0; s <= top; s++) {
+                chunk[s] = new LevelChunkSection(LodSectionsGlobalPaletteTest.biomes);
+                for (int i = 0; i < 4096; i++) if (i % 5 == s % 5) chunk[s].setBlockState(i & 15, i >> 8, i >> 4 & 15, (s == top ? Blocks.SEA_LANTERN : Blocks.STONE).defaultBlockState(), false);
+            }
+            CopyLight light = kept.of(chunk, sky), anew = new CopyLight().of(chunk, sky);
+            for (int y = 0; y < 128; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                assertEquals(anew.block(x, y, z), light.block(x, y, z), "lamps at " + x + " " + y + " " + z + ", top " + top);
+                assertEquals(anew.sky(x, y, z), light.sky(x, y, z), "sky at " + x + " " + y + " " + z + ", top " + top);
+            }
+            for (int s = 0; s < 8; s++) {
+                assertEquals(anew.fullSky(s), light.fullSky(s));
+                assertEquals(anew.skyLit(s), light.skyLit(s));
+            }
+        }
+    }
+
     private static final int[][] WAYS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     private static int[] every(byte[] opacity) {

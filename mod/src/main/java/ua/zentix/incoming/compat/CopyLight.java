@@ -68,6 +68,8 @@ final class CopyLight {
     private void begin(int n, boolean sky) {
         lit = n;
         hasSky = sky;
+        // a chunk that failed half-way leaves its lamps
+        head = tail = 0;
         int size = n << 12;
         if (cells.length < size) {
             cells = new byte[size];
