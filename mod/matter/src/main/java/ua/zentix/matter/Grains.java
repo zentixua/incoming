@@ -62,7 +62,7 @@ final class Grains {
 
     /** A step begins: whether a throwing front comes near enough to the eye to wake them. */
     void comes(Waves waves) { if (!OFF && waves.throwing()) make(); float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
-    boolean on() { return e.time < until; }
+    boolean on() { return of != 0 && e.time < until; }
 
     /** A part of a step: they wake where the front comes and go with its air. */
     void step(float dt, Waves waves) {
