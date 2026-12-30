@@ -89,6 +89,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | Which pass is slow on the card and what holds it | Nsight: `tools/nsight.sh`; without a card, registers: `tools/matter_lab/registers.py` | `deep-debug`, `smoke-lab` |
 | FPS, long frames | `tools/dev_client.sh probe` | `client-runs` |
 | Lag, freezes, a busy thread | spark, JFR | `deep-debug` |
+| What each system costs the server, by scenes or in a recording of a real game | `tools/server_bench.py` | header |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |

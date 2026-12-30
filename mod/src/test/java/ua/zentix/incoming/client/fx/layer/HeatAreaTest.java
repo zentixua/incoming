@@ -116,9 +116,9 @@ class HeatAreaTest {
                 // face turned toward the jet middle: near the brightest case
                 double mx = ax + ux * 0.5 * end, my = ay + uy * 0.5 * end, mz = az + uz * 0.5 * end, m = Math.sqrt(mx * mx + my * my + mz * mz);
                 double nx = mx / m, ny = my / m, nz = mz / m;
-                double light = 4 * q * HeatPass.segment(ax, ay, az, ux, uy, uz, 0, core, nx, ny, nz, 0)
-                        + q * HeatPass.segment(ax, ay, az, ux, uy, uz, 0, flame, nx, ny, nz, 0)
-                        + 0.1 * q * HeatPass.segment(ax, ay, az, ux, uy, uz, flame, end, nx, ny, nz, 0);
+                double light = 4 * q * HeatLaws.segment(ax, ay, az, ux, uy, uz, 0, core, nx, ny, nz, 0)
+                        + q * HeatLaws.segment(ax, ay, az, ux, uy, uz, 0, flame, nx, ny, nz, 0)
+                        + 0.1 * q * HeatLaws.segment(ax, ay, az, ux, uy, uz, flame, end, nx, ny, nz, 0);
                 if (light <= t) continue;
                 int[] p = pixel(px, py, pz);
                 if (p == null) continue;

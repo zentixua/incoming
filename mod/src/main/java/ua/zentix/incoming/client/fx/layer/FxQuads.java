@@ -851,11 +851,6 @@ public final class FxQuads implements SmokeTubes.Out {
         return runs;
     }
 
-    /** Sort key (distance) of quad i in writing order (checks). */
-    public float key(int i) {
-        return keys[i];
-    }
-
     /** Part of quad i in the write order (checks). */
     public Part partOf(int i) {
         return Part.values()[parts[i]];
