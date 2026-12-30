@@ -56,12 +56,11 @@ drawn by the matter engine (`matter.md`); shader import rules: `client-glsl.md`.
 - The camera's pall has no dust over water, the engine's wave is the shore's dust there, and spray after a burst over water (from land: the shore's dust for `GroundWave.KEEPS` metres, then spray): spray layer `PallField.spray` to `WaterModel.sprayHeight`; water bursts add base surge
   (`PallField.surge`) at the camera; the engine draws the spray and the column, not the surge.
 - Matter follows its source (position − drift; `PallField.Water`): dust over water stays dust, spray ashore stays spray;
-  haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.nearest`),
+  haze, ash and paper use source water on the plume axis. Unknown water takes the nearest known (`PallGround.sources`),
   never an average.
 
 ## Wave head at the camera and condensation rings
-- `BlastWall` holds the head's laws for the camera (sound, `sigma`/`tau`).
-  The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
+- `BlastWall` holds the head's laws for the camera (`head`); one moment kept. The front is invisible; ground wind (`groundWind`: Rankine–Hugoniot × √along-ground share) lofts soil or spray.
 - Head = youngest pall dust, a wedge from the front to local phase end (`tail` solves arrival + phase = t), ring on the
   actual epicentre (drift 0 at front). No ground dust inside the fireball (`underBall`, `FireballModel.groundRadius`);
   wedge, handoff (`HANDOFF_TO`) and spray stop at its edge. A wedge back younger than its phase (`backAge`) uses that

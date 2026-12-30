@@ -23,13 +23,10 @@ import com.github.stephengold.joltjni.enumerate.EMotionType;
 import com.github.stephengold.joltjni.enumerate.EOverrideMassProperties;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import java.util.List;
-import java.util.function.IntConsumer;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
-import ua.zentix.destruction.law.Split;
+import ua.zentix.destruction.law.Column;
 import ua.zentix.destruction.run.Boxes;
 import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Motion;
@@ -44,16 +41,11 @@ public final class Solids implements Motion {
     private static final int FIXED = 0, MOVING = 1;
     private static boolean loaded;
     /**
-     * Threads that help every fall with its bodies, made for the first fall with many, never where the machine has none to spare ({@link Split#help}).
+     * Threads that help every fall with its bodies; null where the machine has none to spare: four cores are the server's, the game's own and the laws' threads'.
      * How many they are changes nothing in what comes out: Jolt gives the same to the last bit.
      */
     private static JobSystem shared;
-
-    private static synchronized JobSystem shared() {
-        // room for as many falls at once as there are threads for laws
-        if (shared == null) shared = new JobSystemThreadPool(8192, 32, Split.help());
-        return shared;
-    }
+    private static final int HELP = Math.clamp((Runtime.getRuntime().availableProcessors() - 4) / 2, 0, 4);
 
     /**
      * Sections of standing blocks at once. A fall sees 13 chunks each way ({@code Wreck.SEEN}), 26 by 26 sections and 48 of them up in the overworld, 32 448 in all: with what is
@@ -67,18 +59,19 @@ public final class Solids implements Motion {
 
     private final PhysicsSystem physics = new PhysicsSystem();
     private final BodyInterface bodies;
-    /** The same without locks, for reading between two steps, when nobody changes a body. */
-    private final BodyInterface still;
     private final TempAllocator scratch = new TempAllocatorMalloc();
-    private final JobSystem alone = new JobSystemSingleThreaded(2048);
-    /** Pieces in a part of the work. */
-    private static final int MANY = 256;
+    private final JobSystem jobs = shared == null ? new JobSystemSingleThreaded(2048) : shared;
     private final Object[] keep;
     private final Long2IntOpenHashMap sections = new Long2IntOpenHashMap();
     private final Long2ObjectOpenHashMap<int[]> used = new Long2ObjectOpenHashMap<>();
     private final LongOpenHashSet stale = new LongOpenHashSet();
     private final Boxes boxes = new Boxes();
-    private final Full full;
+    private final Column.Full full;
+    private final RVec3 p = new RVec3();
+    private final Quat q = new Quat();
+    private final Vec3 l = new Vec3(), a = new Vec3();
+    private final Matrix3f turn = new Matrix3f();
+    private final Vector3f middle = new Vector3f(), way = new Vector3f();
     private int tick;
     /** Most sections at once so far, for the log. */
     private int most;
@@ -91,10 +84,12 @@ public final class Solids implements Motion {
         Jolt.registerDefaultAllocator();
         Jolt.newFactory();
         Jolt.registerTypes();
+        // room for as many falls at once as there are threads for laws
+        if (HELP > 0) shared = new JobSystemThreadPool(8192, 32, HELP);
         loaded = true;
     }
 
-    public Solids(Full full, float gravity, int most) {
+    public Solids(Column.Full full, float gravity, int most) {
         this.full = full;
         var layers = new BroadPhaseLayerInterfaceTable(2, 2);
         layers.mapObjectToBroadPhaseLayer(FIXED, FIXED);
@@ -108,7 +103,6 @@ public final class Solids implements Motion {
         physics.init(most * 3 + 1 + STANDING + OTHERS, 0, 65536, 32768, layers, wide, pairs);
         physics.setGravity(0, -gravity, 0);
         bodies = physics.getBodyInterface();
-        still = physics.getBodyInterfaceNoLock();
         sections.defaultReturnValue(-1);
     }
 
@@ -148,22 +142,7 @@ public final class Solids implements Motion {
      * By the box round its blocks, turned as it is, and not by a ball: the ball of a front thirty storeys high holds thousands of sections it cannot touch, most of them in the ground.
      */
     @Override
-    public void near(List<Piece> all, float dt) {
-        // sections not asked for before are taken up in the order of the pieces: they become bodies in that order
-        LongArrayList[] more = new LongArrayList[Split.parts(all.size(), MANY)];
-        Split.each(all.size(), MANY, (from, to, part) -> {
-            LongArrayList found = more[part] = new LongArrayList();
-            Matrix3f turn = new Matrix3f();
-            Vector3f middle = new Vector3f(), way = new Vector3f();
-            for (int k = from; k < to; k++) near(all.get(k), dt, found, turn, middle, way);
-        });
-        for (LongArrayList found : more) for (int c = 0; c < found.size(); c++) {
-            long s = found.getLong(c);
-            near((int) (s << 1 >> 43), (int) (s << 22 >> 43), (int) (s << 43 >> 43));
-        }
-    }
-
-    private void near(Piece s, float dt, LongArrayList found, Matrix3f turn, Vector3f middle, Vector3f way) {
+    public void near(Piece s, float dt) {
         // how far a block of it comes in the step, and a little for what a blow in it adds
         float more = .5f + (s.speed.length() + s.spin.length() * s.radius) * dt;
         turn.set(s.turn);
@@ -177,10 +156,7 @@ public final class Solids implements Motion {
                 if (Math.abs(way.x) > s.half.x + more + 4 * (Math.abs(turn.m00()) + Math.abs(turn.m01()) + Math.abs(turn.m02()))) continue;
                 if (Math.abs(way.y) > s.half.y + more + 4 * (Math.abs(turn.m10()) + Math.abs(turn.m11()) + Math.abs(turn.m12()))) continue;
                 if (Math.abs(way.z) > s.half.z + more + 4 * (Math.abs(turn.m20()) + Math.abs(turn.m21()) + Math.abs(turn.m22()))) continue;
-                long at = key(i, j, k);
-                int[] u = used.get(at);
-                if (u != null) u[0] = tick;
-                else found.add(at);
+                near(i, j, k);
             }
     }
 
@@ -280,21 +256,9 @@ public final class Solids implements Motion {
     }
 
     @Override
-    public void read(List<Piece> all, IntConsumer then) {
-        Split.each(all.size(), MANY, (from, to, part) -> {
-            RVec3 p = new RVec3();
-            Quat q = new Quat();
-            Vec3 l = new Vec3(), a = new Vec3();
-            for (int k = from; k < to; k++) {
-                read(all.get(k), p, q, l, a);
-                then.accept(k);
-            }
-        });
-    }
-
-    private void read(Piece s, RVec3 p, Quat q, Vec3 l, Vec3 a) {
-        still.getPositionAndRotation(s.body, p, q);
-        still.getLinearAndAngularVelocity(s.body, l, a);
+    public void read(Piece s) {
+        bodies.getPositionAndRotation(s.body, p, q);
+        bodies.getLinearAndAngularVelocity(s.body, l, a);
         s.at.set((float) p.xx(), (float) p.yy(), (float) p.zz());
         s.turn.set(q.getX(), q.getY(), q.getZ(), q.getW());
         s.speed.set(l.getX(), l.getY(), l.getZ());
@@ -347,9 +311,6 @@ public final class Solids implements Motion {
 
     @Override
     public void read(Hull h) {
-        RVec3 p = new RVec3();
-        Quat q = new Quat();
-        Vec3 l = new Vec3(), a = new Vec3();
         bodies.getPositionAndRotation(h.body, p, q);
         bodies.getLinearAndAngularVelocity(h.body, l, a);
         h.at().set((float) p.xx(), (float) p.yy(), (float) p.zz());
@@ -385,8 +346,7 @@ public final class Solids implements Motion {
             it.remove();
         }
         most = Math.max(most, sections.size());
-        // for a few bodies the helpers would wake later than the work is done
-        physics.update(dt, 1, scratch, physics.getNumBodies() - sections.size() > MANY && Split.may() ? shared() : alone);
+        physics.update(dt, 1, scratch, jobs);
         tick++;
     }
 
@@ -415,7 +375,7 @@ public final class Solids implements Motion {
         used.clear();
         java.util.Objects.requireNonNull(keep);
         physics.close();
-        alone.close();
+        if (jobs != shared) jobs.close();
         scratch.close();
     }
 }

@@ -128,16 +128,6 @@ public final class NuclearWorld {
     }
 
     /**
-     * For tests: heavy-zone LOD copies for {@code strike} front while preparation alive: built, sent, late,
-     * send minus front arrival (minimum/maximum), loaded, evicted, front early, build failures,
-     * nothing to show, awaiting send, bytes, reading, awaiting read; null without preparation.
-     */
-    @Nullable
-    public long[] frontLodStats(int strike) {
-        return prep.frontStats(strike);
-    }
-
-    /**
      * For tests: layouts building in the background done, the zones of all preparations ({@link NuclearPrep}) and the
      * ruin settlement's pass ({@link RuinSettle}), each waited for at most {@code millis}; whether all are.
      */
@@ -145,18 +135,8 @@ public final class NuclearWorld {
         return prep.awaitLayoutsForTest(millis) && settle.awaitLayoutForTest(millis);
     }
 
-    /** For tests: the preparation's own work clock ({@link NuclearPrep}); {@code null} puts back the real one. */
-    public void usePreparationClockForTest(@Nullable WorkClock clock) {
-        prep.useClockForTest(clock);
-    }
-
-    /** Deterministic front send-budget clock for an existing preparation; other clocks stay real (tests). */
-    public boolean useFrontClockForTest(int strike, java.util.function.LongSupplier time) {
-        return prep.useFrontClockForTest(strike, time);
-    }
-
     /** Prebuilt ruins: ready plans also needed by distant LODs ({@link FarLods}). */
-    NuclearPrep prep() {
+    public NuclearPrep prep() {
         return prep;
     }
 
@@ -361,40 +341,6 @@ public final class NuclearWorld {
      */
     private static final int TRIM_VISITS = 1024;
     private int trimFrom;
-
-    /** Ruin-queue jobs inspected last tick (budget tests). */
-    public int scarInspectedLastTick() {
-        return scars.inspectedLastTick();
-    }
-
-    public int queuedChunks() {
-        return scars.size();
-    }
-
-    /** Prebuilt ruins: ready count across flying strikes. */
-    public int plannedChunks() {
-        return prep.plannedChunks();
-    }
-
-    /** Chunk squares held by ruin preparation. */
-    public int prepTiles() {
-        return prep.heldTiles();
-    }
-
-    /** For tests: stop prebuilding ruins, as under memory pressure. */
-    public void stopPrepForHeap() {
-        prep.stopAllForHeap();
-    }
-
-    /** Ready-plan, on-site and stale-plan counts. */
-    public int[] ruinStats() {
-        return scars.ruinStats();
-    }
-
-    /** Queued chunks holding neighbor ticket (tests). */
-    public long[] scarHolds() {
-        return scars.heldChunks();
-    }
 
     public int craterJobs() {
         return craters.size();

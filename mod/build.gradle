@@ -21,7 +21,7 @@ group = mod_group_id
 
 base { archivesName = mod_id }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+apply from: 'gradle/common.gradle'
 
 // Other mods the runs have beside ours: development dependencies from Modrinth (project:version), never in the jar.
 // INCOMING_BESIDE=sodium,iris,…: which of them a client gets (names of this map, or project:version of any other mod).
@@ -194,20 +194,6 @@ def debugged = { run ->
 }
 
 neoForge {
-    // -PnoRecompile: binary Minecraft, no decompile/recompile (Vineflower needs ~4 GB): CPU-render hosts with little free
-    // memory (netcup, tools/soft_gl.sh) only run clients and need no Minecraft sources
-    if (project.hasProperty('noRecompile')) {
-        enable {
-            version = project.neo_version
-            disableRecompilation = true
-        }
-    } else {
-        version = project.neo_version
-    }
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
     runs {
         // The standard dev client (docs/dev-pipeline.md, section 2; tools/dev_client.sh runs it without a window).
         // -PquickPlay=<save>: straight into that world of run/client/saves (vanilla --quickPlaySingleplayer).
@@ -455,9 +441,6 @@ dependencies {
 // The commit in the version (buildVersion) is no reason to run every test anew: none reads the mod's metadata
 normalization { runtimeClasspath { ignore 'META-INF/neoforge.mods.toml' } }
 test {
-    // long tests, by hand: -PallTests
-    useJUnitPlatform { if (!project.hasProperty('allTests')) excludeTags 'manual' }
-    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
     // Gradle's default 512 MB left a fork no room: MaterialRecommitLatencyTest's 1000 kt grid alone needs 256–384 MB,
     // so whichever classes shared its JVM decided an OutOfMemoryError. Four forks of 1 GB fit a machine of 16 GB.
     maxHeapSize = '1g'
@@ -481,11 +464,12 @@ simulated = ["+create", "+sable"]
 offroad = ["+simulated"]
 aeronautics = ["+simulated", "+offroad"]
 """
+def withoutOverrides = (sandbox ? [file(scenarioDir)] : []) + (beside ? [file('run/client')] : [])
 def writeFmlOverrides = { File gameDir ->
     File config = new File(gameDir, 'config/fml.toml')
     // sandbox — mod only: overriding absent FML mods shows a warning screen before the main
     // menu, and the windowless client gets stuck on it
-    if (sandbox && gameDir == project.file(scenarioDir) || beside && gameDir == project.file('run/client')) {
+    if (gameDir in withoutOverrides) {
         // (FML rewrites the file at load, our first line with it)
         if (config.isFile()) config.delete()
         return
@@ -505,6 +489,7 @@ tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.
 // directory and environment as the run task; MDG argument files are copied: two clients share one of them).
 // Gradle exits, the game does not.
 tasks.register('rigLaunch') {
+    notCompatibleWithConfigurationCache('reads another task as it runs')
     def runName = project.findProperty('rigRun')
     def out = project.findProperty('rigOut')
     if (runName) dependsOn { tasks.getByPath(runName as String).taskDependencies }
@@ -535,7 +520,7 @@ tasks.register('rigLaunch') {
         cmd += (run.args + run.argumentProviders.collectMany { it.asArguments() as List }).collect(own)
         def quote = { String v -> "'" + v.replace("'", "'\\''") + "'" }
         File gameDir = run.gameDirectory.get().asFile
-        if (run.project == project) writeFmlOverrides(gameDir) // a library runs without Create
+        if (run.path == ':' + run.name) writeFmlOverrides(gameDir) // a library runs without Create
         // a command in front of the client's java: a frame debugger (tools/renderdoc.sh wrap)
         def wrap = (runName as String).contains('Client') && System.getenv('INCOMING_JAVA_WRAP') ? System.getenv('INCOMING_JAVA_WRAP') + ' ' : ''
         File script = new File(dir, "${out}.sh")
@@ -587,7 +572,7 @@ tasks.matching { it.name == 'runScenarioRecord' }.configureEach { dependsOn 'cop
 // GameTest world — new each time, as in CI: the flight-scenario pads stand at the same coordinates, and the terrain,
 // vehicles and chunks of a previous run would change the flight against the baseline
 tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runScenarioRecord'] }.configureEach { task ->
-    doFirst { project.delete(new File(task.gameDirectory.get().asFile, 'world')) }
+    doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() }
 }
 // The game test server ends without an error when the mods did not load, or no test was chosen
 allprojects { tasks.matching { it.name in ['runGameTestServer', 'runScenarioSweep', 'runPartsTest', 'runExplosionsTest', 'runFiresTest'] }.configureEach { task ->
@@ -597,40 +582,13 @@ allprojects { tasks.matching { it.name in ['runGameTestServer', 'runScenarioSwee
     }
 } }
 
-var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
-    var replaceProperties = [
-        minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-        neo_version: neo_version, loader_version_range: loader_version_range,
-        mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: buildVersion,
-        mod_authors: mod_authors, mod_description: mod_description, mod_url: mod_url, sable_version: sable_version,
-        dh_version_range: dh_version_range, libraries_range: libraries_range,
-    ]
-    inputs.properties replaceProperties
-    expand replaceProperties
-    from 'src/main/templates'
-    into 'build/generated/sources/modMetadata'
-}
-sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+modMetadata(minecraft_version: minecraft_version, mod_id: mod_id, mod_name: mod_name, mod_version: buildVersion, mod_description: mod_description,
+        sable_version: sable_version, dh_version_range: dh_version_range)
 
-// GPL: a copy of the license — in each jar that goes to players
 tasks.named('jar', Jar) {
-    from(file('../LICENSE'))
     // where it comes from (META-INF/CONTENTS.txt)
     manifest.attributes('Implementation-Title': mod_name, 'Implementation-Version': version, 'Implementation-Vendor': mod_authors, 'Implementation-URL': mod_url,
             'Source-Commit': commitLabel())
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']
-}
-
-// Enforce the enabled lint categories in shipped code and development checks.
-['compileJava', 'compileStrikeLabJava', 'compileDevtestJava'].each { name ->
-    tasks.named(name, JavaCompile) {
-        options.compilerArgs += ['-Werror']
-    }
 }
 
 // All classes and resources the sandbox runs (tools/sandbox.sh swap)

@@ -27,6 +27,8 @@ class ServerCost {
         OURS.put(i + "nuclear.fright.", "fright of mobs");
         OURS.put(i + "nuclear.MobPanic", "fright of mobs");
         OURS.put("ua.zentix.destruction.", "falls");
+        // an item of the game's that a fall left, with a tick of ours: beside the others
+        OURS.put("ua.zentix.destruction.game.Heap", "entities of the game: items on the ground");
         OURS.put("ua.zentix.fire.", "fires");
         OURS.put("ua.zentix.fires.", "fires");
         OURS.put("ua.zentix.explosions.", "warheads");

@@ -1,13 +1,9 @@
 package ua.zentix.incoming.client;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.server.Bootstrap;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -40,9 +36,7 @@ class RuinsAheadTest {
     }
 
     private static ClientLevel world() throws ReflectiveOperationException {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
         var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
         return (ClientLevel) ((sun.misc.Unsafe) field.get(null)).allocateInstance(ClientLevel.class);

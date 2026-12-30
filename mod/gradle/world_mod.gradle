@@ -2,6 +2,7 @@
 // A mod is its code, its mods.toml and a line of build.gradle.
 apply plugin: 'java-library'
 apply plugin: 'net.neoforged.moddev'
+apply from: rootProject.file('gradle/common.gradle')
 evaluationDependsOn(':matter')
 evaluationDependsOn(':effects')
 
@@ -9,7 +10,6 @@ group = 'ua.zentix'
 // one version and one release for all mods of the family
 version = rootProject.version
 base { archivesName = "zentix_${project.name}" }
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def matter = project(':matter').sourceSets
 def effects = project(':effects').sourceSets
@@ -37,18 +37,6 @@ sourceSets {
 }
 
 neoForge {
-    if (project.hasProperty('noRecompile')) {
-        enable {
-            version = project.neo_version
-            disableRecompilation = true
-        }
-    } else {
-        version = project.neo_version
-    }
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
     mods {
         zentix_matter { sourceSet(matter.main) }
         zentix_effects { parts.each { sourceSet(it) } }
@@ -69,7 +57,7 @@ neoForge {
     }
 }
 neoForge.addModdingDependenciesTo(sourceSets.lab)
-tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { doFirst { project.delete(new File(gameDirectory.get().asFile, 'world')) } }
+tasks.matching { it.name.startsWith('run') && it.hasProperty('gameDirectory') }.configureEach { task -> doFirst { new File(task.gameDirectory.get().asFile, 'world').deleteDir() } }
 
 dependencies {
     // in the jar the effects library carries it; class folders do not
@@ -78,22 +66,4 @@ dependencies {
     jarJar project(':effects')
 }
 
-def metadata = tasks.register('generateModMetadata', ProcessResources) {
-    def values = [
-        minecraft_version_range: minecraft_version_range, neo_version: neo_version, loader_version_range: loader_version_range,
-        libraries_range: libraries_range, mod_license: mod_license, mod_authors: mod_authors, mod_url: mod_url,
-        mod_version: project.version.toString(), mod_id: "zentix_${project.name}".toString(),
-    ]
-    inputs.properties values
-    expand values
-    from 'src/main/templates'
-    into layout.buildDirectory.dir('generated/sources/modMetadata')
-}
-sourceSets.main.resources.srcDir metadata
-neoForge.ideSyncTask metadata
-
-tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000', '-Werror']
-}
+modMetadata(mod_version: version, mod_id: "zentix_${project.name}")

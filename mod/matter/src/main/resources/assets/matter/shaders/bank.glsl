@@ -23,7 +23,8 @@ float heaps(float v) { return .55 * (v + sqrt(v * v + .5)); }
 vec3 field(vec2 a, vec2 of) { a *= pow(of.x / max(length(a), 1.), 1. - 1. / LYING); return (textureLod(NOISE, vec3(mat2(.8, .6, -.6, .8) * a / (16. * of.y), .37), 0.).xyz - .64) * 4.6; }
 #endif
 // How far behind the front's own edge its dust begins, m. The same at every place: made ragged by the place, it stood in steps with straight upright sides, and a lump's side does that better (rolling)
-float begins(vec3 w, float crest) { return .25 * crest; }
+// No more by a higher crest: over 25 m of it a strip of land lay bare under the wall, in its full shadow, a black line at a megaton's foot
+float begins(vec3 w, float crest) { return .25 * min(crest, 25.); }
 // What the place adds to the crest, m by a crest of 25 m. u: as in piped(): taken from the metres anew it costs a card a block of registers
 float more(vec3 w, float u) { return HUMPS * heaps(2.9 * w.x) + SWELLS * smoothstep(2., 26., u); }
 // behind: m behind the edge (begins() taken off); add: more(), and what else stands there

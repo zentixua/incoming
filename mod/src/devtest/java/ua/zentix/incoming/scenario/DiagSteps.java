@@ -66,6 +66,8 @@ final class DiagSteps {
             case "packair" -> ua.zentix.scene.light.PackAir.on = v.equals("1");
             // every projectile as drawn, a line for each tick (1), until 0
             case "flown" -> FlownTrace.set(v.equals("1"));
+            // the server's packets come unevenly, by up to so many ticks (0: as they are)
+            case "line" -> UnevenLine.set(Double.parseDouble(v));
             // the F3 debug screen on (1) or off (0), as the player's view with F3 open
             case "f3" -> {
                 var overlay = Minecraft.getInstance().getDebugOverlay();

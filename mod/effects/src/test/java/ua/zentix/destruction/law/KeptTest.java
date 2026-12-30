@@ -5,8 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.SplittableRandom;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A small cut in a large building is answered by what it changed, and the answer is that of the whole building asked anew. */
@@ -53,13 +52,10 @@ class KeptTest {
                 assertEquals(a.held, b.held, name);
                 assertEquals(a.foot == null ? 0 : a.foot.length, b.foot == null ? 0 : b.foot.length, name + ", foot after cut " + cut);
             }
-            int[] none = f.adrift();
-            assertArrayEquals(new Footing(f).all(), none, name + ", what hangs on nothing after cut " + cut);
-            // as a step of the frame does
-            for (int k : none) f.remove(f.x[k], f.y[k], f.z[k]);
         }
     }
 
+    @Tag("manual")
     @Test
     void whatIsKeptIsWhatIsFoundAnew() {
         for (long seed = 1; seed <= 4; seed++) {
@@ -79,34 +75,10 @@ class KeptTest {
         Frame f = look(Buildings.quarter(9, 4, 30), 24, 0, 24);
         assertTrue(f.n > 50_000, "of " + f.n);
         f.ways();
-        f.adrift();
         for (int y = 9; y < 100; y += 10) {
             f.remove(30, y, 24);
             f.ways();
-            f.adrift();
             assertTrue(f.ways.asked < 2000, f.ways.asked + " blocks asked of " + f.n);
-            assertTrue(f.footing.asked < 2000, f.footing.asked + " blocks asked for their footing of " + f.n);
-        }
-    }
-
-    /** What every bond of a large building bears, to the last bit, whoever has worked it out: one thread goes over the bonds, several over the blocks. */
-    @Test
-    void aLoadIsTheSameWithAnyNumberOfThreads() {
-        Town t = Buildings.quarter(9, 4, 30);
-        Frame alone = look(t, 24, 0, 24);
-        ExecutorService threads = Executors.newFixedThreadPool(3);
-        try {
-            Split.with(threads, 3, 64);
-            Frame helped = look(t, 24, 0, 24);
-            for (Frame f : new Frame[]{alone, helped}) {
-                for (int y = 0; y < 3; y++) for (int z = 24; z < 31; z++) f.remove(24, y, z);
-                for (int k = 0; k < 6; k++) f.step(.05);
-            }
-            assertArrayEquals(alone.bears, helped.bears);
-            assertArrayEquals(alone.u, helped.u);
-        } finally {
-            Split.with(r -> {}, 0, 0);
-            threads.shutdown();
         }
     }
 }

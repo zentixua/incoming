@@ -47,6 +47,8 @@ import ua.zentix.scene.view.SceneDepth;
  *   <li>{@code hand <words>} — a player's hands and eyes: {@code key:<mapping>:down|up|tap}, {@code slot:1-9}, {@code look:<yaw>,<pitch>},
  *       {@code wheel:±n} (binoculars); {@code see} — the open screen's buttons and the line over the hotbar, in words;</li>
  *   <li>{@code join <address>} — a server;</li>
+ *   <li>{@code replay <words>} — a Flashback recording ({@link DevReplay}); {@code land <x> <z> <r>} — what this client has there, in words two clients can compare; {@code falls} — whether something falls;
+ *       {@code lod} — the far land's depth as the effects read it, at nine places of the frame;</li>
  *   <li>{@code ready} — answered once the player stands in the world with every section in view built, HUD hidden;</li>
  *   <li>{@code leave}, {@code open <save>} — save and quit to the title, and a world from there (answered as {@code ready});</li>
  *   <li>{@code fps now|flash <seconds> <warm s> <command>} — the command, then frames by second ({@link DevTake});</li>
@@ -66,7 +68,7 @@ public final class DevHands {
     private final List<Object[]> skips = new ArrayList<>();
     private long tick;
     /** {@code ready}, {@code open}: who waits for the world, since when, and for how many ticks nothing was left to build. */
-    private @Nullable String readyId;
+    private @Nullable String readyId, lod;
     private long readySince;
     private int settled;
     /** What the game said in the chat since the last {@code cmd}, and the {@code cmd} that waits for it: a refused command is an error. */
@@ -88,6 +90,17 @@ public final class DevHands {
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::opened);
         NeoForge.EVENT_BUS.addListener(this::frame);
+        // the far land's depth is a frame's own
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.client.event.RenderLevelStageEvent e) -> {
+            if (lod == null || e.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+            String id = lod;
+            lod = null;
+            try {
+                done(id, "ok " + DevReplay.lod());
+            } catch (RuntimeException ex) {
+                done(id, "error " + ex);
+            }
+        });
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (e.isOverlay()) {
                 Incoming.LOG.info("DEV overlay {}", e.getMessage().getString());
@@ -324,6 +337,9 @@ public final class DevHands {
             }
             case "ready" -> awaitWorld(id);
             case "leave" -> {
+                // whoever waited for this world to be built waits no more: ruins that go on settling never let it be
+                if (readyId != null) done(readyId, "error left");
+                readyId = null;
                 // PauseScreen.onDisconnect in single player: disconnect waits until the server has saved and stopped
                 if (mc.level != null) {
                     mc.level.disconnect();
@@ -410,6 +426,22 @@ public final class DevHands {
                 });
                 skips.add(new Object[] {id, tick + 15, String.format(Locale.ROOT, "ok burst %.0f %.0f %.0f wind %.3f rad %.1f m/s",
                         d.burst().x, d.burst().y, d.burst().z, d.windDir(), d.windSpeed())});
+            }
+            case "replay" -> {
+                try {
+                    done(id, "ok " + DevReplay.run(mc, arg.split(" +")));
+                } catch (ReflectiveOperationException | IOException ex) {
+                    done(id, "error " + (ex instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : ex));
+                }
+            }
+            case "lod" -> {
+                if (mc.level == null) done(id, "error no world");
+                else lod = id;
+            }
+            case "falls" -> done(id, "ok falls " + (ua.zentix.destruction.client.DestructionClient.shown().busy() ? "go on, " : "none, ") + ua.zentix.destruction.client.DestructionClient.shown().pieces + " pieces");
+            case "land" -> {
+                String[] a = arg.split(" +");
+                done(id, "ok " + DevReplay.land(mc.level, Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2])));
             }
             case "describe" -> {
                 // what a client scenario's shot logs before its grab (ClientScenario.shot): the same calls at the same point
