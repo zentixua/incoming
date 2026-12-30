@@ -84,7 +84,7 @@ final class Grains {
         if (unlisted) { unlisted = false; list(3); for (int l = 0; l < LEVELS; l++) { lattice(l); all(l, 5); } listed(); }
         list(3); for (int l = 0; l < LEVELS; l++) {
             lattice(l); grains.f("FAR", reach(l)); grains.f4("WINDOW", 0, 0, 0, cell(l)); awake(l, 0);
-            if (waves.over(e.time, e.time + dt, e.eyeX, e.eyeZ, .71 * WIDE[l] * APART * cell(l))) all(l, 2);
+            if (waves.over(e.time, e.time + dt, e.eyeX, e.eyeZ, .71 * WIDE[l] * APART * cell(l))) { GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); all(l, 2); }
         }
         listed(); leave(); MatterGl.mark("grains");
     }
