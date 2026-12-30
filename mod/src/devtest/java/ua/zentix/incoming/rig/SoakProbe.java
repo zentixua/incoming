@@ -127,7 +127,7 @@ public final class SoakProbe {
             } catch (ReflectiveOperationException no) {
                 b.append(no);
             }
-            String line = b.toString();
+            String line = b.substring(Math.max(0, b.length() - 3000));
             ctx.getSource().sendSuccess(() -> Component.literal(line), false);
             return 1;
         })).then(Commands.literal("load").then(Commands.argument("at", ColumnPosArgument.columnPos()).executes(ctx -> {
