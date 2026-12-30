@@ -58,7 +58,8 @@ final class LabLaunch {
         }
     }
 
-    private static boolean at(String t, double now, float dt) { return !t.isEmpty() && Math.abs(now - Double.parseDouble(t)) < dt / 2 + 1e-4; }
+    /** Whether the step of {@code dt} that ended {@code now} is the first past the second {@code t}. */
+    private static boolean at(String t, double now, float dt) { return !t.isEmpty() && now >= Double.parseDouble(t) - 1e-3 && now - dt < Double.parseDouble(t) - 1e-3; }
 
     /** The burn, a tick at a time, told a tick late as a client hears of it; {@code tube}: smoke left to the thin tube, m². */
     private static void launch(LabPlay play, Ground ground, Air air, int burn, double[] tube) {
