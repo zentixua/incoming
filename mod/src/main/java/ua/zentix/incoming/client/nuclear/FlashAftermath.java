@@ -72,16 +72,7 @@ public final class FlashAftermath {
     /** Median and spread of light exposure that makes a surface smoke, cal/cm². */
     static final double SMOKE_Q = 5, SMOKE_BETA = 0.6;
 
-    /** Arcs in the latest detonation and pyrolysis smoke emissions (client scenario line). */
-    private static volatile int lastArcs = -1;
-    private static volatile int puffs;
-
     private FlashAftermath() {}
-
-    /** {@code SCENARIO} line: EMP arcs found for the latest detonation and smoke-wisp locations. */
-    public static String describe() {
-        return "emp arcs " + lastArcs + ", scorch smoke " + puffs + " puffs";
-    }
 
     /**
      * Live detonation: EMP and smoke wisps. {@code blackout} is the radius in which the server blacks out the grid ({@code Blackouts.nukeRadius}); 0 —
@@ -90,8 +81,6 @@ public final class FlashAftermath {
     static void detonation(Detonation d, DoubleUnaryOperator clock, double blackout) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
-        lastArcs = 0;
-        puffs = 0;
         if (blackout > 0) Effects.add(new Emp(d, blackout));
         Effects.add(new Smoke(d, clock));
     }
@@ -170,7 +159,6 @@ public final class FlashAftermath {
                 Arc a = schedule(pos, t);
                 if (a != null) arcs.add(a);
             }
-            lastArcs = arcs.size();
         }
 
         /**
@@ -354,7 +342,6 @@ public final class FlashAftermath {
                 if (volatiles <= 0) continue;
                 double absorbed = FlashPyrolysis.ABSORB * q * FlashPyrolysis.CAL_CM2 * area;
                 MatterGame.smoulder(at, SMOKE_YIELD * volatiles * SMOKE_K, TO_AIR * absorbed, 0.5 * SMOKE_CELL, d.seed() ^ cell);
-                puffs++;
             }
             return true;
         }

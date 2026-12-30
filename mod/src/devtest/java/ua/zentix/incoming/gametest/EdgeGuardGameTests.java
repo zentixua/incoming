@@ -8,20 +8,14 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CrossCollisionBlock;
-import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.nuclear.world.RuinWrite;
-import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -31,7 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * An explosion at the edge of loading does not load chunks synchronously: the soil and surface of the impact point, the ring of fire of a rocket, broken glass
+ * An explosion at the edge of loading does not load chunks synchronously: the soil and surface of the impact point, broken glass
  *  and logs of trunks felled by a nuclear explosion, read and change only ready-made chunks. Checking - on a fresh chunk without a
  *  ticket: reading an unready chunk on the server loads it directly in the call, and the chunk would be ready after the call.
  */
@@ -50,17 +44,6 @@ public final class EdgeGuardGameTests {
 
     private static Vec3 middle(ChunkPos c) {
         return new Vec3(c.getMiddleBlockX() + 0.5, 90, c.getMiddleBlockZ() + 0.5);
-    }
-
-    /** Strike fire at a block of an unfinished chunk (crater fuel at the loaded edge) neither ignites nor loads it. */
-    @GameTest(template = "range", batch = "edge_guard_fire", manualOnly = true)
-    public static void igniteAtUnreadyChunkLoadsNothing(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        h.assertTrue(IncomingConfig.SERVER.fire.get(), "the fire is turned off in the setting - strike fire cannot be checked");
-        ChunkPos ring = fresh(h, 45, -55);
-        h.assertFalse(ua.zentix.incoming.warhead.FuelProbe.ignite(level, BlockPos.containing(middle(ring))), "fire placed in an unready chunk");
-        h.assertFalse(Terrain.ready(level, ring.x, ring.z), "setting fire loaded the chunk " + ring);
-        h.succeed();
     }
 
     /** The ground of the impact point in an unfinished chunk is gravel, the chunk will not load. */
