@@ -32,7 +32,8 @@ jobs:
         run: ./gradlew build runGameTestServer --console=plain
       - name: GameTest of the libraries and of the explosions and fires mods
         working-directory: mod
-        run: ./gradlew --no-parallel runPartsTest runExplosionsTest runFiresTest --console=plain
+        # with Sable: without it the tests of craft pass over (the log says which)
+        run: ./gradlew --no-parallel -PwithSable runPartsTest runExplosionsTest runFiresTest --console=plain
       - name: Contents of the jar
         run: python3 tools/release_checks.py jar mod/build/libs/incoming-*.jar
       - uses: actions/upload-artifact@v6

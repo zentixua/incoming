@@ -44,11 +44,6 @@ public final class ColumnScar {
         void lit() {
             counted.accept(++fires);
         }
-
-        /** For checks: counted fires. */
-        public int firesForTest() {
-            return fires;
-        }
     }
 
     /**

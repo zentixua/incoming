@@ -29,7 +29,6 @@
   "incoming.weapon.loiter.desc": "Барражирующий боеприпас «Ланцет»: кружит над целью, камера (%s) — выбрать цель, пике",
   "incoming.weapon.bunker": "B-2",
   "incoming.weapon.bunker.desc": "B-2 и бетонобойная бомба: пробивает грунт, взрыв под землёй",
-  "incoming.weapon.selected": "Оружие: %s",
   "incoming.target_mode.look": "Куда смотрю",
   "incoming.target_mode.around_me": "Вокруг меня",
   "incoming.target_mode.player": "Игрок",

@@ -37,12 +37,12 @@ public final class TraceGameTests {
         Recording recording = new Recording();
         recording.enable("zentix.Event");
         recording.start();
+        StrikeGameTests.afterTest(h, recording::close);
         Vec3 roof = h.absoluteVec(new Vec3(32, 21, 32));
         h.assertTrue(ServerActions.dispatch(h.getLevel(), "trace test", 0, WeaponType.DRONE, 1, 0, new ServerActions.Aim(new Target.Point(roof), roof, null), Loadout.Nuke.DEFAULT, Waypoints.NONE, null),
                 "the order is refused");
         h.startSequence().thenIdle(20).thenWaitUntil(() -> h.assertTrue(broken(h) && StrikeWorld.get(h.getLevel()).idle(), "strike unfinished")).thenExecute(() -> {
             List<String> all = told(recording);
-            recording.close();
             Incoming.LOG.info("TRACE {}", all);
             int last = -1;
             for (String what : List.of("strike.ordered", "strike.launched", "strike.at", "strike.impact", "blast", "fall", "fall.end")) {

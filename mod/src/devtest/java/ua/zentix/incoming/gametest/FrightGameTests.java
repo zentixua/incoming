@@ -75,6 +75,7 @@ public final class FrightGameTests {
         }
         h.assertFalse(goal(in).covering(), "a villager in the house covers its eyes");
         NuclearEvents.get(level).add(d, level);
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         List<Vec3> stood = out.stream().map(Mob::position).toList();
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(out.getFirst().position().distanceTo(d.burst()));
@@ -135,10 +136,7 @@ public final class FrightGameTests {
                 })
                 // it lives on: someone leaves the house
                 .thenWaitUntil(() -> h.assertTrue(out.stream().anyMatch(v -> !inside(h, v)), "nobody leaves the house"))
-                .thenExecute(() -> {
-                    clean(h, all);
-                    NuclearStrikes.resetForTest(level);
-                })
+                .thenExecute(() -> clean(h, all))
                 .thenSucceed();
     }
 
@@ -160,6 +158,7 @@ public final class FrightGameTests {
         Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
         for (Villager v : all) NuclearWarhead.expose(level, d, v, null);
         NuclearEvents.get(level).add(d, level);
+        StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
         long t0 = level.getGameTime();
         double wave = d.arrivalTicks(h.absoluteVec(Vec3.atCenterOf(bell)).distanceTo(d.burst()));
         List<Long> strokes = new ArrayList<>();
@@ -196,7 +195,6 @@ public final class FrightGameTests {
                     all.add(in);
                     all.add(shade);
                     clean(h, all);
-                    NuclearStrikes.resetForTest(level);
                 })
                 .thenSucceed();
     }
@@ -206,6 +204,7 @@ public final class FrightGameTests {
     public static void withTheSwitchOffTheyFlee(GameTestHelper h) {
         boolean was = IncomingConfig.SERVER.villagersTakeCover.get();
         IncomingConfig.SERVER.villagersTakeCover.set(false);
+        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.villagersTakeCover.set(was));
         house(h);
         List<Villager> all = new ArrayList<>();
         for (int i = 0; i < 4; i++) all.add(villager(h, new BlockPos(24, 12, 20 + 6 * i)));
@@ -302,6 +301,32 @@ public final class FrightGameTests {
                 .thenExecute(() -> all.forEach(Mob::discard))
                 .thenExecute(flash).thenWaitUntil(hidden)
                 .thenExecute(() -> clean(h, all))
+                .thenSucceed();
+    }
+
+    /** Those who are gone while a flash is on its way to them, or while they hide, are not held until the next flash. */
+    @GameTest(template = "range", timeoutTicks = 1200, batch = "nuke_fright_gone", skyAccess = true, manualOnly = true)
+    public static void theGoneAreNotHeld(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        house(h);
+        h.setBlock(new BlockPos(20, 12, 32), Blocks.BELL);
+        List<Villager> all = new ArrayList<>();
+        for (int i = 0; i < 4; i++) all.add(villager(h, new BlockPos(24 + i % 2 * 4, 12, 26 + 3 * i)));
+        StrikeGameTests.afterTest(h, () -> all.forEach(Mob::discard));
+        // somebody near: the first look asks of those whether they see the ball
+        HiddenLaunchGameTests.Watcher.at(h, "fright_gone", h.absoluteVec(new Vec3(30, 13, 32)));
+        Detonation d = burst(h, h.absoluteVec(new Vec3(30, 12, 32)));
+        Frights.first(level, d, new ArrayList<>(all));
+        int[] held = {0};
+        h.onEachTick(() -> held[0] = Math.max(held[0], Frights.heldForTest(level)));
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(all.stream().filter(v -> goal(v).hiding()).count() >= 2, "nobody hides"))
+                .thenExecute(() -> all.forEach(Mob::discard))
+                .thenExecuteAfter(201, () -> {
+                    Incoming.LOG.info("GameTest fright: {} held at the most, {} after they were gone", held[0], Frights.heldForTest(level));
+                    h.assertTrue(held[0] >= 6, "nobody was held, the check means nothing: " + held[0]);
+                    h.assertValueEqual(Frights.heldForTest(level), 0, "mobs held that are gone");
+                })
                 .thenSucceed();
     }
 
@@ -513,6 +538,7 @@ public final class FrightGameTests {
         ServerLevel level = h.getLevel();
         boolean was = IncomingConfig.SERVER.villagersTakeCover.get();
         IncomingConfig.SERVER.villagersTakeCover.set(on);
+        StrikeGameTests.afterTest(h, () -> IncomingConfig.SERVER.villagersTakeCover.set(was));
         for (int i = 0; i < 5; i++) for (int k = 0; k < 2; k++) house(h, new BlockPos(4 + 12 * i, 0, 8 + 34 * k));
         List<Villager> all = new ArrayList<>();
         for (int i = 0; i < 200; i++) all.add(villager(h, new BlockPos(8 + i % 40, 12, 22 + i / 40 * 3)));
@@ -532,7 +558,6 @@ public final class FrightGameTests {
                     Incoming.LOG.info("GameTest fright cost: {} ms to expose 200", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - t0) / 1e6));
                 })
                 .thenExecuteAfter(300, () -> {
-                    IncomingConfig.SERVER.villagersTakeCover.set(was);
                     long hidden = all.stream().filter(v -> goal(v).hiding() && !goal(v).cowering()).count();
                     double worst = Shelters.of(level).worst() / 1e6;
                     Incoming.LOG.info("GameTest fright cost, take cover {}: {} of 200 hidden, worst tick of searches {} ms; server tick before {}, for 15 s after the flash {}",

@@ -1,10 +1,30 @@
 package ua.zentix.incoming.work;
 
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkDeliveryTest {
+    /** What was owed to those who left waits for them, but not for every player who ever came by. */
+    @Test
+    void keepsWhatIsOwedToTheLastWhoLeft() {
+        ChunkDelivery d = new ChunkDelivery();
+        UUID[] who = new UUID[ChunkDelivery.AWAY_MOST + 10];
+        for (int i = 0; i < who.length; i++) {
+            who[i] = new UUID(0, i);
+            d.left(who[i], new LongLinkedOpenHashSet(new long[]{i}));
+            // the first one comes and goes all the time
+            d.left(who[0], new LongLinkedOpenHashSet(new long[]{100 + i}));
+        }
+        assertTrue(d.keeps(who[0]), "one who has just left is forgotten");
+        assertFalse(d.keeps(who[1]), "one who left first of all is still kept");
+        int kept = 0;
+        for (UUID u : who) if (d.keeps(u)) kept++;
+        assertEquals(ChunkDelivery.AWAY_MOST, kept);
+    }
+
     /** A chunk goes whole exactly where its deltas would cost the client more than the whole chunk. */
     @Test
     void wholeFromWhereDeltasCostMore() {

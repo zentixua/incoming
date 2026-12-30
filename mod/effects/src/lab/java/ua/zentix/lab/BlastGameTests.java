@@ -228,6 +228,7 @@ public final class BlastGameTests {
     public static void fiveHundredTnt(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS).set(false, level.getServer());
+        Own.after(test, () -> level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS).set(true, level.getServer()));
         List<String> told = new ArrayList<>();
         int[] dug = new int[2];
         for (int k = 0; k < 2; k++) {
@@ -258,7 +259,6 @@ public final class BlastGameTests {
                         BLASTS.runs, BLASTS.longest / 1e6, BLASTS.spent / 1e6, BLASTS.law / 1e6, BLASTS.waiting(level))));
         }
         test.runAfterDelay(1100, () -> {
-            level.getGameRules().getRule(GameRules.RULE_DOBLOCKDROPS).set(true, level.getServer());
             told.forEach(s -> System.out.println("LAB 500 tnt, " + s));
             test.assertTrue(told.size() == 2 && BLASTS.waiting(level) == 0 && dug[1] > dug[0] / 5, "the heap dug " + dug[1] + ", the game's " + dug[0]);
             test.succeed();
@@ -275,6 +275,7 @@ public final class BlastGameTests {
         var fires = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         boolean burned = fires.get();
         fires.set(true, level.getServer());
+        Own.after(test, () -> fires.set(burned, level.getServer()));
         String[] what = {"beside TNT of the heap", "under fire of the blast", "under fire put out", "beside fire of the blast on stone"};
         BlockPos[] at = new BlockPos[4];
         for (int k = 0; k < 4; k++) {
@@ -295,7 +296,6 @@ public final class BlastGameTests {
             ua.zentix.fire.Fires.out(level.getServer());
         });
         test.runAfterDelay(700, () -> {
-            fires.set(burned, level.getServer());
             StringBuilder lost = new StringBuilder();
             for (int k = 0; k < 4; k++) {
                 int n = 0;
@@ -529,10 +529,7 @@ public final class BlastGameTests {
     @GameTest(template = "pad", batch = "bodies_craft", timeoutTicks = 600)
     public static void craftHidesAsInTheGame(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
-            test.succeed();
-            return;
-        }
+        if (Own.noCraft(test)) return;
         BlockPos o = floor(test, 43, 16, Blocks.OBSIDIAN), c = o.offset(2, 1, -2);
         List<Entity> bodies = new ArrayList<>();
         when(test, o, () -> {
@@ -1208,10 +1205,7 @@ public final class BlastGameTests {
     @GameTest(template = "pad", batch = "craft", timeoutTicks = 1200)
     public static void craftIsHurtByTheSameLaw(GameTestHelper test) {
         ServerLevel level = test.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
-            test.succeed();
-            return;
-        }
+        if (Own.noCraft(test)) return;
         on = false;
         BlockPos o = floor(test, 30, 24, Blocks.OBSIDIAN), open = o.offset(4, 1, -2), shut = o.offset(-9, 1, -2), struck = o.offset(18, 1, -2);
         fill(level, o.offset(-3, 0, -8), o.offset(-3, 9, 8), Blocks.OBSIDIAN);
