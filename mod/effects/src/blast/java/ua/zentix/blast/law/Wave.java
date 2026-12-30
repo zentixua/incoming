@@ -16,7 +16,7 @@ import ua.zentix.destruction.law.Stuff;
  * by how the way from the charge crosses them; a block in the way answers {@link Break#ask} with what it lets on, and the wave turns
  * into the shade from the side. One pass whatever the charge, no rays: near cells are not asked twice, far ones are not missed.
  * <p>
- * Runs on a snapshot, off the server thread. {@link #peakAt} and {@link #impulseAt} stay readable for bodies afterwards. One instance is
+ * Runs on a snapshot, off the server thread. {@link #peakAt} and {@link #impulseAt} stay readable for bodies afterwards, until {@link #free}. One instance is
  * reused by its thread.
  */
 public final class Wave {

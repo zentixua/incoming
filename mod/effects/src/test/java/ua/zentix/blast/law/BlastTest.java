@@ -296,7 +296,7 @@ class BlastTest {
         for (int round = 0; round < 2; round++) for (int i = 0; i < kgs.length; i++) {
             Blast b = boom(house, .5, .5, .5, kgs[i]);
             assertEquals(first[i].size, b.size);
-            for (int k = 0; k < b.size; k++) assertTrue(first[i].place[k] == b.place[k] && first[i].vx[k] == b.vx[k] && first[i].seconds[k] == b.seconds[k], "block " + k);
+            for (int k = 0; k < b.size; k++) assertTrue(first[i].place[k] == b.place[k] && first[i].vx[k] == b.vx[k] && first[i].vy[k] == b.vy[k] && first[i].vz[k] == b.vz[k] && first[i].seconds[k] == b.seconds[k], "block " + k);
             for (int x = -66; x <= 66; x += 3) for (int y = -2; y <= 66; y += 4) for (int z = -66; z <= 66; z += 3) {
                 assertEquals(first[i].wave.peakAt(x, y, z), b.wave.peakAt(x, y, z));
                 assertEquals(first[i].wave.impulseAt(x, y, z), b.wave.impulseAt(x, y, z));
