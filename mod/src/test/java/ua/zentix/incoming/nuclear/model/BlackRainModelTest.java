@@ -19,7 +19,7 @@ class BlackRainModelTest {
     void noFiresNoRain() {
         BlackRainModel dry = new BlackRainModel(15, 0, 0, 2.5, 1);
         for (double s = 0; s < 8000; s += 10) assertFalse(dry.raining(0, 0, day(1, s)));
-        assertEquals(0, dry.depositH1(0, 0, 1e6, SmokeParcels.Clock.of(1e6, m -> m)), 0);
+        assertEquals(0, dry.depositH1(0, 0), 0);
         assertEquals(0, dry.endSeconds(), 0);
     }
 
@@ -120,12 +120,12 @@ class BlackRainModelTest {
     @Test
     void airBurstRainIsWeaklyRadioactive() {
         double start = HIROSHIMA.startSeconds(2500, 0);
-        assertEquals(0, HIROSHIMA.depositH1(2500, 0, start - 1, SmokeParcels.Clock.of(start - 1, m -> m)), 0);
-        double h1 = HIROSHIMA.depositH1(2500, 0, start, SmokeParcels.Clock.of(start, m -> m));
+        assertEquals(0, HIROSHIMA.depositH1(-5000, 0), 0, "upwind no rain, no dust");
+        double h1 = HIROSHIMA.depositH1(2500, 0);
         double hours = start / 3600;
         double total = 5 * h1 * Math.pow(hours, -0.2);
         assertTrue(total > 1 && total < 40, "dose for the entire time, R: " + total);
-        assertEquals(0, new BlackRainModel(15, 2000, 0, 2.5, 0).depositH1(2500, 0, start, SmokeParcels.Clock.of(start, m -> m)), 0, "for the ground-based, everything is in the trace");
-        assertTrue(HIROSHIMA.depositH1(15000, 0, 1e6, SmokeParcels.Clock.of(1e6, m -> m)) < h1, "weaker downwind");
+        assertEquals(0, new BlackRainModel(15, 2000, 0, 2.5, 0).depositH1(2500, 0), 0, "for the ground-based, everything is in the trace");
+        assertTrue(HIROSHIMA.depositH1(15000, 0) < h1, "weaker downwind");
     }
 }
