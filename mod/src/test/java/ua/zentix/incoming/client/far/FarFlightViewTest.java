@@ -501,6 +501,64 @@ class FarFlightViewTest {
         assertTrue(knots[1] * 10 < tick[1], "knots " + knots[1] + " against " + tick[1] + " every tick");
     }
 
+    /**
+     * A trail's width, matter and albedo between knots ({@code FarFlightView.law}) against the law itself at every half tick, 0 to 150 s, for every weapon's trail, in still and in
+     * strong wind, warm and stable air, with ice that lasts and ice that ends: off by under three thousandths of its width and one of its matter.
+     */
+    @Test
+    void lookKnotsFollowTheLaw() {
+        double[] law = new double[TrailModel.LOOK];
+        double worst = 0, matter = 0;
+        String at = "";
+        for (WeaponType w : WeaponType.values()) for (FlightPhase phase : new FlightPhase[]{FlightPhase.BOOST, FlightPhase.CRUISE}) for (double wind : new double[]{0, 8}) for (double stability : new double[]{Stability.A, Stability.D, Stability.F})
+            for (float ice : new float[]{0, 333.5f, 6000}) {
+                Trail style = far(w).stage(phase).trail();
+                if (style == null) continue;
+                Air air = new Air(new Wind(30, wind), stability, 0.5);
+                TrailPoints p = new TrailPoints();
+                double inv = style.inverseSpeed(300, wind);
+                int i = TrailPoints.index(p.add(0, 200, 0, 0, style, 0, 1, TrailPoints.NONE, (float) inv, 6000, ice, (float) wind, ice > 0 ? 2e-5f : 0,
+                        (float) TrailModel.riseScale(style, inv, air.brunt()), (float) air.brunt(), (float) stability));
+                p.engine[i] = .3f;
+                for (double age = 0; age < 3000; age += .5) {
+                    TrailModel.look(style, age / 20, p.inverse[i], p.ice[i] / 20, p.wind[i], p.excess[i], p.rise[i], p.brunt[i], p.stability[i], 1 - p.engine[i], 1, law);
+                    FarFlightView.law(p, i, age, style, air);
+                    double off = Math.abs(FarFlightView.LOOK[4] - law[4]) / law[4], e = law[5] > 0 ? Math.abs(FarFlightView.LOOK[5] - law[5]) / law[5] : FarFlightView.LOOK[5];
+                    matter = Math.max(matter, e);
+                    if (off > worst) {
+                        worst = off;
+                        at = w + ", wind " + wind + ", class " + stability + ", ice " + ice + ", age " + age;
+                    }
+                    assertEquals(law[6], FarFlightView.LOOK[6], 1e-3, "albedo, " + w + " at " + age);
+                }
+            }
+        System.out.printf(java.util.Locale.ROOT, "trail look between knots: width %.5f off (%s), matter %.5f%n", worst, at, matter);
+        assertTrue(worst < 3e-3, "width off by " + worst + " of itself: " + at);
+        assertTrue(matter < 1e-3, "matter off by " + matter);
+    }
+
+    /** The knots a point keeps do not outlive what they were worked out from: its volume goes (effects turned off), or time goes back (a replay). */
+    @Test
+    void keptKnotsFollowTheVolumeAndTime() {
+        Trail style = far(WeaponType.NUKE).stage(FlightPhase.BOOST).trail();
+        Air air = new Air(new Wind(30, 5), Stability.D, 0.5);
+        double inv = style.inverseSpeed(300, 5);
+        double[] law = new double[TrailModel.LOOK];
+        for (double age : new double[]{200.5, 205, 40.5, 219.5}) {
+            TrailPoints p = new TrailPoints();
+            int i = TrailPoints.index(p.add(0, 200, 0, 0, style, 0, 1, TrailPoints.NONE, (float) inv, 6000, 0, 5, 0, (float) TrailModel.riseScale(style, inv, air.brunt()),
+                    (float) air.brunt(), (float) Stability.D));
+            p.engine[i] = 1;
+            FarFlightView.law(p, i, 200, style, air);
+            assertEquals(0, FarFlightView.LOOK[5], 0, "the volume has all of it");
+            p.whole();
+            FarFlightView.law(p, i, age, style, air);
+            TrailModel.look(style, age / 20, p.inverse[i], 0, p.wind[i], 0, p.rise[i], p.brunt[i], p.stability[i], 1, 1, law);
+            assertEquals(law[5], FarFlightView.LOOK[5], 1e-3 * law[5], "its matter at " + age);
+            assertEquals(law[4], FarFlightView.LOOK[4], 3e-3 * law[4], "its width at " + age);
+        }
+    }
+
     /** The worst distance of the bend between knots after {@code next} from the law, in its swing, and the knots computed, into out. */
     private static void knotsOff(java.util.function.IntUnaryOperator next, StringBuilder at, double[] out) {
         double[] exact = new double[3], b0 = new double[3], b1 = new double[3];
