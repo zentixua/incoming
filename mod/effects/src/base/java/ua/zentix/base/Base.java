@@ -9,6 +9,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import ua.zentix.base.api.Trace;
+import ua.zentix.base.api.Hung;
 import ua.zentix.base.api.WorldClock;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.base.inside.Events;
@@ -17,6 +18,7 @@ import ua.zentix.base.inside.Grains;
 import ua.zentix.base.inside.Hush;
 import ua.zentix.base.inside.Lanes;
 import ua.zentix.base.inside.SeaLevels;
+import ua.zentix.base.inside.TickTrace;
 
 /**
  * What every part shares: facts of blocks, the cause of an event, the one writer of blocks, the work of a tick, running events. It breaks, burns
@@ -34,11 +36,13 @@ public final class Base {
         Trace.on();
         Facts.register(bus);
         Lanes.register(bus);
+        TickTrace.register(bus);
         Events.register(bus);
         SeaLevels.register(bus);
         Hush.register();
         Cleared.AIR.register(bus);
         Grains.register(bus);
+        Hung.register(bus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WorldClock::onServerTick);
         NeoForge.EVENT_BUS.addListener(WorldClock::onServerTickPre);
         NeoForge.EVENT_BUS.addListener(WorldClock::onCommand);

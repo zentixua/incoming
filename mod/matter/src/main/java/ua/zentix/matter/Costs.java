@@ -30,7 +30,11 @@ final class Costs {
     void open() { GL15C.glGenQueries(queries); }
 
     /** Share of a work, in units that all of {@link #KINDS} have in common. */
-    double of(int kind) { return missing > 0 || samples[kind] == 0 ? GUESS[kind] : ms[kind]; }
+    double of(int kind) {
+        if (missing > 0) return GUESS[kind]; if (samples[kind] > 0) return ms[kind];
+        double guessed = 0, took = 0; for (int k = 0; k < KINDS; k++) if (samples[k] > 0) { guessed += GUESS[k]; took += ms[k]; }
+        return GUESS[kind] * took / guessed;       // a guess among measured ones is told in this card's ms
+    }
 
     /** A work took {@code sample} ms. */
     void sample(int kind, double sample) {
