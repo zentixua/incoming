@@ -427,6 +427,9 @@ public final class BlastEffects {
 
     /** Ejecta clod: block particle with real gravity and lifetime covering the entire flight (vanilla uses 1.6 g and up to 2 s). */
     static final class Clod extends net.minecraft.client.particle.TerrainParticle {
+        /** Vertical motion was blocked once: vanilla moves the particle no more. */
+        private boolean stopped;
+
         Clod(ClientLevel level, Vec3 at, BlockState state, int life) {
             super(level, at.x, at.y, at.z, 0, 0, 0, state);
             // vanilla particles accelerate downward at 0.04 blocks per tick² — 16 m/s²
@@ -434,9 +437,6 @@ public final class BlastEffects {
             this.friction = 0.995f;
             setLifetime(life);
         }
-
-        /** Vertical motion was blocked once: vanilla moves the particle no more. */
-        private boolean stopped;
 
         /** Vanilla's, without its block sweep in open air, which would change nothing there (as {@link Fragments}). */
         @Override
