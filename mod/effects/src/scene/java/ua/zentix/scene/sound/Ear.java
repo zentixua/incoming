@@ -398,7 +398,8 @@ public final class Ear {
         return dir.lengthSqr() < 9 ? source : ear.add(dir.normalize().scale(3));
     }
 
-    private static Vec3 ear() {
+    /** Where the player hears from: the eye of the picture, a camera's too. */
+    public static Vec3 ear() {
         return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
     }
 }

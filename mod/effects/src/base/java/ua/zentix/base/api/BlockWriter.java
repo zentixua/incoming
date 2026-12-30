@@ -29,7 +29,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Claims;
 import ua.zentix.base.inside.Grains;
-import ua.zentix.base.inside.Pois;
 import ua.zentix.base.inside.Shots;
 
 /**
