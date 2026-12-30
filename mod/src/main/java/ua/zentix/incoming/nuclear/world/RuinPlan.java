@@ -5,13 +5,10 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -22,15 +19,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.lighting.BlockLightEngine;
-import net.minecraft.world.level.lighting.ChunkSkyLightSources;
-import net.minecraft.world.level.lighting.LightEngine;
-import net.minecraft.world.level.lighting.LevelLightEngine;
-import net.minecraft.world.level.lighting.SkyLightEngine;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 
-import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.IncomingConfig;
 import ua.zentix.incoming.compat.DhUpdates;
 import ua.zentix.incoming.compat.SableTerrain;
@@ -40,7 +31,6 @@ import ua.zentix.fire.Fires;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
-import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.List;
@@ -50,9 +40,8 @@ import java.util.List;
  * chunk: not block-by-block ({@code setBlock} with heightmaps, light, neighbors, Sable costs ≈10 µs/block, thousands
  * per city chunk), but plan positions directly into sections and {@code setBlock} work once per chunk.
  * <p>
- * Plan stores delta only: changed positions (4 bytes each: section position, section, new plan-palette state,
- * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after)
- * and light-check positions. No section copies retained. All other section blocks remain as at wave arrival,
+ * Plan stores delta only: changed positions (4 bytes each, and 2 for the old block: section position, section, new plan-palette state,
+ * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after). No section copies retained. All other section blocks remain as at wave arrival,
  * including blackout-darkened lamps (changed directly in palette) and blocks placed after plan.
  * <p>
  * Plan stale if its positions changed afterward (player, explosion, other mod): each changed section stores hash
@@ -78,6 +67,7 @@ public final class RuinPlan {
             Heightmap.Types.OCEAN_FLOOR, Heightmap.Types.WORLD_SURFACE};
     /** Type in {@link #heights}: column lower sky source. */
     static final int SKY = HEIGHTMAP_TYPES.length;
+    private static final int SURFACE = List.of(HEIGHTMAP_TYPES).indexOf(Heightmap.Types.WORLD_SURFACE);
 
     /** Position packing: 12 bits section position (y, z, x), 8 section index, 10 palette state, flags. */
     static final int SECTION_SHIFT = 12, STATE_SHIFT = 20, STATE_MASK = 0x3FF;
@@ -90,43 +80,29 @@ public final class RuinPlan {
     /** Distinct states fitting plan palette. */
     static final int MAX_STATES = STATE_MASK + 1;
 
-    /** Fluid ticks per second per chunk (rest in later seconds). */
-    private static final int FLUID_TICKS = 64;
     private static final int[] NONE = new int[0];
+    private static final short[] NO_HEIGHTS = new short[0];
     private static final long[] NO_LONGS = new long[0];
     private static final BlockState[] NO_STATES = new BlockState[0];
 
     /** Unchanged plan: wave has nothing to change (field, water, zone-edge chunk). */
-    public static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+    public static final RuinPlan EMPTY = new RuinPlan(NONE, NO_LONGS, NO_STATES, Olds.NONE, NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
 
     /**
      * No blocks change, but chunk ruins “applied”: neighbors read original chunk (already original), counters at
      * replacement; {@code biomes} means light still singed biome.
      */
     static RuinPlan nothing(@Nullable RuinContext ctx, @Nullable ScorchedBiomes.Cells biomes) {
-        return ctx == null && biomes == null ? EMPTY : new RuinPlan(NONE, NO_LONGS, NO_STATES, NO_STATES, NONE, NONE, NO_LONGS, null, null, null, null, ctx, NO_LONGS, biomes);
+        return ctx == null && biomes == null ? EMPTY : new RuinPlan(NONE, NO_LONGS, NO_STATES, Olds.NONE, NONE, NO_HEIGHTS, null, null, null, null, ctx, NO_LONGS, biomes);
     }
-
-    /**
-     * Log: replacement-stage times, ns, plan check, positions/fires in sections (plus section emptiness to light
-     * engine), heightmaps/sky sources, light/player packets, world-path block entities.
-     */
-    static final long[] PHASES = new long[5];
-    /** Log: longest world-path part, time (ns), chunk, world-path position count (since previous line). */
-    static long slowestWorldNanos, slowestWorldChunk;
-    static int slowestWorldCells;
-    /** This chunk: longest world-path block replacement and Distant Horizons LOD call, ns. */
-    @Nullable
-    static BlockState slowestWorldBlock;
-    static long slowestWorldBlockNanos, slowestWorldDhNanos;
 
     /**
      * Planned heightmaps/sky sources of changed columns: triples (column {@code << 3} | type,
      * index in {@link #HEIGHTMAP_TYPES} or {@link #SKY}; pre-ruin value; post-ruin value). Changed values only.
      */
-    private final int[] heights;
-    /** Light-check positions (except world-path, whose light world checks), as {@link BlockPos#asLong}. */
-    private final long[] lightAt;
+    final short[] heights;
+    /** {@link #lowered()}: asked for of every plan of the zone again and again while the missile flies ({@link FarAhead}). */
+    private final int lowered;
     /**
      * Plan snapshot section fingerprints: raw ({@link ChunkShot#rawPrint}) and normalized for
      * darkened lamps ({@link ChunkShot#normalPrint}); null without comparison data (no-position plan).
@@ -134,17 +110,17 @@ public final class RuinPlan {
     @Nullable
     private final long[] prints, normals;
     /** Plan positions by section (ascending section index). */
-    private final int[] cells;
+    final int[] cells;
     /** Per section: hash of old states at its positions (no positions means 0, unchecked). */
     private final long[] oldHashes;
-    private final BlockState[] states;
+    final BlockState[] states;
     /** Old plan-position states ({@link #cells} order): neighbors read original chunk while these ruins stand. */
-    private final BlockState[] olds;
+    private final Olds olds;
     /** All-chunk detonation ruins (records replacement: old blocks are neighbors' original world); null outside detonation. */
     @Nullable
     private final RuinContext ctx;
     /** Fluid beside changes: position ({@link BlockPos#asLong}) to tick, flowing into breach or draining. */
-    private final long[] fluidTicks;
+    final long[] fluidTicks;
     /** What the light sets burning: place (as {@link #cells}); {@link #BLOWN} where the wave will blow it out (flash layer). */
     private final int[] fires;
     /** Toppled-tree logs in neighboring chunks: position (height by surface at replacement), state. */
@@ -163,7 +139,7 @@ public final class RuinPlan {
     @Nullable
     private long[] sectionBits;
 
-    RuinPlan(int[] cells, long[] oldHashes, BlockState[] states, BlockState[] olds, int[] fires, int[] heights, long[] lightAt, @Nullable long[] prints,
+    RuinPlan(int[] cells, long[] oldHashes, BlockState[] states, Olds olds, int[] fires, short[] heights, @Nullable long[] prints,
             @Nullable long[] normals, LongArrayList outside, List<BlockState> outsideState, @Nullable RuinContext ctx, long[] fluidTicks,
             @Nullable ScorchedBiomes.Cells biomes) {
         this.biomes = biomes;
@@ -173,13 +149,30 @@ public final class RuinPlan {
         this.prints = prints;
         this.normals = normals;
         this.heights = heights;
-        this.lightAt = lightAt;
+        this.lowered = lowered(heights);
         this.cells = cells;
         this.oldHashes = oldHashes;
         this.states = states;
         this.fires = fires;
         this.outside = outside;
         this.outsideState = outsideState;
+    }
+
+    /** Old states of a plan's positions, in their order: a place in a palette each, a quarter of a plan less than a reference each. */
+    record Olds(BlockState[] states, short[] at) {
+        static final Olds NONE = new Olds(new BlockState[0], new short[0]);
+
+        /** @param each the first {@code n} of them, by position */
+        static Olds of(BlockState[] each, int n) {
+            var places = new it.unimi.dsi.fastutil.objects.Reference2IntLinkedOpenHashMap<BlockState>();
+            short[] at = new short[n];
+            for (int k = 0; k < n; k++) at[k] = (short) places.computeIfAbsent(each[k], s -> places.size());
+            return new Olds(places.keySet().toArray(new BlockState[0]), at);
+        }
+
+        BlockState get(int k) {
+            return states[at[k] & 0xFFFF];
+        }
     }
 
     /** Plan flash scorch (plan-building thread, before handoff). */
@@ -192,8 +185,8 @@ public final class RuinPlan {
         return flash == null ? NONE : flash;
     }
 
-    /** Containers landed in the rubble: pairs of source and landing position; contents move with them ({@link #write}). */
-    private long[] moves = NO_LONGS;
+    /** Containers landed in the rubble: pairs of source and landing position; contents move with them ({@link RuinWrite}). */
+    long[] moves = NO_LONGS;
 
     /** Containers landed in the rubble (plan-building thread). */
     void moves(long[] pairs) {
@@ -221,7 +214,7 @@ public final class RuinPlan {
      */
     BlockState beforeFlash(int key, BlockState live) {
         int k = find(key);
-        return k >= 0 && live == states[(cells[k] >>> STATE_SHIFT) & STATE_MASK] ? olds[k] : live;
+        return k >= 0 && live == states[(cells[k] >>> STATE_SHIFT) & STATE_MASK] ? olds.get(k) : live;
     }
 
     /** Whether layer has positions in section {@code i} (server thread). */
@@ -255,10 +248,10 @@ public final class RuinPlan {
             BlockState now = s == null ? air : s.get(c & 15, (c >> 8) & 15, (c >> 4) & 15);
             if (now != states[(c >>> STATE_SHIFT) & STATE_MASK]) continue;
             if (s == null) {
-                if (olds[k].isAir()) continue;
+                if (olds.get(k).isAir()) continue;
                 sections[i] = s = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES);
             }
-            s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, olds[k]);
+            s.getAndSetUnchecked(c & 15, (c >> 8) & 15, (c >> 4) & 15, olds.get(k));
         }
         rescanCopy(sections, minY, shotHeights, sky, top);
     }
@@ -336,8 +329,8 @@ public final class RuinPlan {
     public String differs(RuinPlan o) {
         int mask = (1 << STATE_SHIFT) - 1;
         java.util.TreeMap<Integer, String> a = new java.util.TreeMap<>(), b = new java.util.TreeMap<>();
-        for (int k = 0; k < cells.length; k++) a.put(cells[k] & mask, olds[k] + "→" + states[(cells[k] >>> STATE_SHIFT) & STATE_MASK]);
-        for (int k = 0; k < o.cells.length; k++) b.put(o.cells[k] & mask, o.olds[k] + "→" + o.states[(o.cells[k] >>> STATE_SHIFT) & STATE_MASK]);
+        for (int k = 0; k < cells.length; k++) a.put(cells[k] & mask, olds.get(k) + "→" + states[(cells[k] >>> STATE_SHIFT) & STATE_MASK]);
+        for (int k = 0; k < o.cells.length; k++) b.put(o.cells[k] & mask, o.olds.get(k) + "→" + o.states[(o.cells[k] >>> STATE_SHIFT) & STATE_MASK]);
         int n = 0;
         StringBuilder out = new StringBuilder();
         java.util.TreeSet<Integer> keys = new java.util.TreeSet<>(a.keySet());
@@ -374,7 +367,7 @@ public final class RuinPlan {
      * for any non-vanilla block entity removed through world: {@code onRemove} follows chains
      * (Create belt removes up to 20 blocks via {@code getBlockState}, shaft network traversed via
      * {@code getBlockEntity}), which would synchronously load neighbor.
-     * Other positions written in own sections; no fluid ticks scheduled in unloaded neighbors ({@link #write}).
+     * Other positions written in own sections; no fluid ticks scheduled in unloaded neighbors ({@link RuinWrite}).
      */
     public int neighbourRadius(ServerLevel level, LevelChunk chunk) {
         int r = 0;
@@ -411,27 +404,16 @@ public final class RuinPlan {
         return fluidTicks.length;
     }
 
-    /** Maximum fluid ticks in any scheduled second (tests): at most {@link #FLUID_TICKS}. */
+    /** Maximum fluid ticks in any scheduled second (tests): at most {@link RuinWrite#FLUID_TICKS}. */
     public int maxFluidTicksPerSecond() {
         it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap at = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
         int most = 0;
         for (int k = 0; k < fluidTicks.length; k++) {
             long p = fluidTicks[k];
-            int second = (fluidDelay(k, BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) - FLUID_DELAY) / 20;
+            int second = (RuinWrite.fluidDelay(k, BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p)) - RuinWrite.FLUID_DELAY) / 20;
             most = Math.max(most, at.addTo(second, 1) + 1);
         }
         return most;
-    }
-
-    /** First fluid-tick delay after replacement, ticks. */
-    private static final int FLUID_DELAY = 5;
-
-    /**
-     * Delay to plan fluid tick {@code k}: {@link #FLUID_TICKS} per second in order, within second
-     * staggered by position hash.
-     */
-    private static int fluidDelay(int k, int x, int y, int z) {
-        return FLUID_DELAY + 20 * (k / FLUID_TICKS) + (int) (RuinPlanner.hash(x, y, z, 37) * 20);
     }
 
     /** Plan fire count (tests). */
@@ -479,7 +461,7 @@ public final class RuinPlan {
         int n = 0, removed = 0;
         for (int k = 0; k < cells.length; k++) {
             int c = cells[k];
-            if (!states[(c >>> STATE_SHIFT) & STATE_MASK].isAir() || olds[k].isAir() || olds[k].getRenderShape() != RenderShape.MODEL) continue;
+            if (!states[(c >>> STATE_SHIFT) & STATE_MASK].isAir() || olds.get(k).isAir() || olds.get(k).getRenderShape() != RenderShape.MODEL) continue;
             if (flash != null && flash.find(c & KEY_MASK) >= 0) continue;
             removed++;
             long key = HashCommon.mix(salt + (c & local)) >>> 1;
@@ -495,7 +477,7 @@ public final class RuinPlan {
         }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         List<S2C.NukeDebris.Piece> out = new java.util.ArrayList<>(n);
-        for (int i = 0; i < n; i++) out.add(new S2C.NukeDebris.Piece(at(m, cells[best[i]], x0, z0, minY).immutable(), olds[best[i]]));
+        for (int i = 0; i < n; i++) out.add(new S2C.NukeDebris.Piece(at(m, cells[best[i]], x0, z0, minY).immutable(), olds.get(best[i])));
         return new Debris(out, removed);
     }
 
@@ -532,12 +514,12 @@ public final class RuinPlan {
     /** Approximate plan memory, bytes (for log). */
     public long bytes() {
         if (this == EMPTY) return 0;
-        return 64 + 12L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * states.length + 4L * fires.length + 4L * heights.length
-                + 8L * lightAt.length + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
+        return 128 + 6L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * (states.length + olds.states.length) + 4L * fires.length + 2L * heights.length
+                + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
                 + (flash == null ? 0 : 4L * flash.length) + (layer == null ? 0 : layer.bytes());
     }
 
-    private static int section(int cell) {
+    static int section(int cell) {
         return (cell >>> SECTION_SHIFT) & 0xFF;
     }
 
@@ -577,7 +559,7 @@ public final class RuinPlan {
                 int c = cells[k];
                 BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
                 if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-                h = mix(h, lit ? unburnt(live, olds[k]) : live);
+                h = mix(h, lit ? unburnt(live, olds.get(k)) : live);
             }
             if (h != oldHashes[i]) return false;
         }
@@ -596,8 +578,8 @@ public final class RuinPlan {
             if (i >= now.length) return "section out of range";
             BlockState live = now[i].getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
             if (flash != null) live = flash.beforeFlash(c & KEY_MASK, live);
-            if (lit) live = unburnt(live, olds[k]);
-            if (normal(live) != normal(olds[k])) diff.merge(olds[k].getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
+            if (lit) live = unburnt(live, olds.get(k));
+            if (normal(live) != normal(olds.get(k))) diff.merge(olds.get(k).getBlock().getDescriptionId() + "→" + live.getBlock().getDescriptionId(), 1, Integer::sum);
         }
         return diff.isEmpty() ? null : diff.toString();
     }
@@ -717,7 +699,7 @@ public final class RuinPlan {
             int m = (lo + hi) >>> 1, k = cells[m] & (1 << STATE_SHIFT) - 1;
             if (k < key) lo = m + 1;
             else if (k > key) hi = m - 1;
-            else return olds[m];
+            else return olds.get(m);
         }
         return null;
     }
@@ -725,34 +707,35 @@ public final class RuinPlan {
     /**
      * What an applied plan's neighbors still need: positions and their old states ({@link #oldState}, {@link #anyOld},
      * {@link #oldTops}, {@link #forEachOld}), nothing for replacement, light, fire or fingerprints; null without positions
-     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city:
-     * 180 vs 200 KB); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
+     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
      * about three times the ring's circumference ({@link NuclearWorld#KEPT_CAP}).
      */
     @Nullable
     RuinPlan oldBlocks() {
         if (cells.length == 0) return null;
-        return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NONE, NO_LONGS, null, null, null, null, null, NO_LONGS, null);
+        return new RuinPlan(cells, oldHashes, NO_STATES, olds, NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
     }
 
     /** The most a column of the chunk loses in height, blocks: how much of a skyline goes with these ruins. */
     public int lowered() {
+        return lowered;
+    }
+
+    private static int lowered(short[] heights) {
         int most = 0;
-        for (int k = 0; k < heights.length; k += 3) if (HEIGHTMAP_TYPES.length > (heights[k] & 7) && HEIGHTMAP_TYPES[heights[k] & 7] == Heightmap.Types.WORLD_SURFACE) {
-            most = Math.max(most, heights[k + 1] - heights[k + 2]);
-        }
+        for (int k = 0; k < heights.length; k += 3) if ((heights[k] & 7) == SURFACE) most = Math.max(most, heights[k + 1] - heights[k + 2]);
         return most;
     }
 
-    /** Each old plan-position state (with duplicates). */
+    /** Each old plan-position state. */
     void forEachOld(java.util.function.Consumer<BlockState> each) {
-        for (BlockState o : olds) each.accept(o);
+        for (BlockState o : olds.states) each.accept(o);
     }
 
     /** Whether old states of {@code section} plan positions include one satisfying {@code test}. */
     boolean anyOld(int section, java.util.function.Predicate<BlockState> test) {
         if (section < 0 || section >= oldHashes.length || oldHashes[section] == 0) return false;
-        for (int k = 0; k < cells.length; k++) if (section(cells[k]) == section && test.test(olds[k])) return true;
+        for (int k = 0; k < cells.length; k++) if (section(cells[k]) == section && test.test(olds.get(k))) return true;
         return false;
     }
 
@@ -764,7 +747,7 @@ public final class RuinPlan {
         java.util.Arrays.fill(t, Integer.MIN_VALUE);
         for (int k = 0; k < cells.length; k++) {
             int c = cells[k], column = c & 0xFF, y = minY + (section(c) << 4) + ((c >> 8) & 15);
-            BlockState o = olds[k];
+            BlockState o = olds.get(k);
             if (!o.isAir()) t[column] = Math.max(t[column], y);
             if (Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(o)) t[256 + column] = Math.max(t[256 + column], y);
         }
@@ -776,7 +759,7 @@ public final class RuinPlan {
 
     /**
      * Apply ruins (chunk/neighbors fully loaded, caller checks). Stale plan not applied. Where detonation
-     * flash layer present ({@link FlashScorch}), overwrite with ruins ({@link #write}). The wave blows out a share of what
+     * flash layer present ({@link FlashScorch}), overwrite with ruins ({@link RuinWrite}). The wave blows out a share of what
      * burns in the chunk ({@link NukeFires#wave}).
      *
      * @param d detonation owning ruins: flash scorch uses its layer. Not {@code ctx.d}: prebuilt ruins
@@ -812,7 +795,7 @@ public final class RuinPlan {
             // blocks outside plan positions checked before writes: afterward chunk different. Flash layer makes chunk differ
             // from pre-flash plan snapshot, so rescan plan columns from chunk
             standing = standing(level, chunk, budget);
-            write(level, chunk, t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), standing, level.getGameTime(), false);
+            new RuinWrite(this, level, chunk, standing, false).run(t, flash == null && cells.length > 0 && standing == null && sameBlocks(chunk), level.getGameTime());
         } else if (recoloured) {
             DhUpdates.mark(level, chunk.getPos(), level.getGameTime());
         }
@@ -854,7 +837,7 @@ public final class RuinPlan {
         List<ServerPlayer> viewers = burntFor(level, chunk);
         boolean one = !viewers.isEmpty();
         if (cells.length > 0) {
-            write(level, chunk, t, standing == null && sameBlocks(chunk), standing, far, one);
+            new RuinWrite(this, level, chunk, standing, one).run(t, standing == null && sameBlocks(chunk), far);
         } else if (recoloured) {
             DhUpdates.markUnlessMore(level, chunk.getPos(), far);
         }
@@ -901,7 +884,7 @@ public final class RuinPlan {
         return new S2C.FlashBurnt(now.chunk(), now.cells(), now.states(), now.levels(), now.from(), marks);
     }
 
-    /** What {@link #write} puts into the sections by itself; the rest goes through the world, and the world tells of it. */
+    /** What {@link RuinWrite} puts into the sections by itself; the rest goes through the world, and the world tells of it. */
     private int[] burntCells(@Nullable Int2IntOpenHashMap standing) {
         int[] out = new int[cells.length];
         int n = 0;
@@ -942,7 +925,7 @@ public final class RuinPlan {
     /** A plant the plan holds burnt: nothing but its remains is written in its place. */
     private boolean burntPlant(int k) {
         BlockState to = states[(cells[k] >>> STATE_SHIFT) & STATE_MASK];
-        return (cells[k] & SLOW) == 0 && (to.isAir() || to.is(Blocks.DEAD_BUSH)) && Blast.SERVER.get(olds[k]).is(Blast.Props.PLANT);
+        return (cells[k] & SLOW) == 0 && (to.isAir() || to.is(Blocks.DEAD_BUSH)) && Blast.SERVER.get(olds.get(k)).is(Blast.Props.PLANT);
     }
 
     /** Key of the position above ({@link #KEY_MASK}). */
@@ -980,377 +963,6 @@ public final class RuinPlan {
         return lit;
     }
 
-    /**
-     * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks}) and all of the plan is written
-     * @param standing  positions left as they are ({@link #standing})
-     * @param far       tick from which the distant terrain gets the chunk
-     */
-    private void write(ServerLevel level, LevelChunk chunk, long t, boolean untouched, @Nullable Int2IntOpenHashMap standing, long far, boolean told) {
-        PHASES[0] += System.nanoTime() - t;
-        t = System.nanoTime();
-        // One write in phases, each loop its own small method (Write), so a deoptimisation on a branch first taken at the
-        // front (a city chunk after field chunks) costs C2 a small recompile: a single write method compiles to 100-135 kB
-        // and recompiles on each such branch (1 Mt over a city at 3 km: six recompiles, 3.85 CPU-s in the 4 s of the
-        // front, on cores the client's render thread waits for). RuinWriteShapeTest holds the phase sizes.
-        Write w = new Write(level, chunk, standing, told);
-        w.cells();
-        if (w.was != null) w.sable();
-        w.sectionStatus();
-        PHASES[1] += System.nanoTime() - t;
-        t = System.nanoTime();
-        // heightmaps/sky sources from plan; chunk edited since plan outside plan positions (block inside house), or
-        // column “before” value differs, so rescan all plan columns from chunk
-        if (!untouched || !setHeights(chunk)) rescanColumns(chunk);
-        PHASES[2] += System.nanoTime() - t;
-        t = System.nanoTime();
-        w.deltas();
-        w.light();
-        if (fluidTicks.length > 0) w.fluids();
-        PHASES[3] += System.nanoTime() - t;
-        t = System.nanoTime();
-        chunk.setUnsaved(true);
-        w.slowCells();
-        // viewed but non-ticking chunk (view edge): send full chunk via vanilla
-        if (w.watched && !w.ticking && !w.whole) {
-            for (ServerPlayer p : w.players) p.connection.chunkSender.markChunkPendingToSend(chunk);
-        }
-        // after the block entities: the whole chunk carries them too
-        if (w.whole) ChunkDelivery.wholeAfterLight(level, chunk, w.changed, lightAt.length > 0 || w.anySlow);
-        // Distant Horizons LOD: ruins with wave, not next chunk save
-        long dh = System.nanoTime();
-        if (far > level.getGameTime()) DhUpdates.markUnlessMore(level, w.pos, far);
-        else DhUpdates.markFallen(level, w.pos, far, lowered());
-        long took = System.nanoTime() - t;
-        dh = System.nanoTime() - dh;
-        PHASES[4] += took;
-        if (took > slowestWorldNanos) w.slowest(took, dh);
-    }
-
-    /** One {@link #write} in its phases; fields carry what a later phase reads. Server thread. */
-    private final class Write {
-        final ServerLevel level;
-        final LevelChunk chunk;
-        final ChunkPos pos;
-        final int x0, z0, minY;
-        final BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        // plan positions directly in sections like setBlock (also changes section in place while light thread reads
-        // chunk), without per-block overhead; block entities/POIs through world afterward (onRemove:
-        // contents, chest halves, Create belts)
-        final LevelChunkSection[] now;
-        // changed sections and previous emptiness (bit per section, can exceed 64 sections)
-        final long[] touched, wasEmpty;
-        // Sable sees state immediately before write (over layer, not plan's pre-flash world)
-        @Nullable
-        final BlockState[] was;
-        @Nullable
-        final Int2IntOpenHashMap standing;
-        ChunkHolder holder;
-        List<ServerPlayer> players = List.of();
-        boolean watched, ticking, whole, sections;
-        int changed;
-        /** Some blocks went through the world, which finds their light itself. */
-        boolean anySlow;
-        BlockState slowBlock;
-        long slowBlockNanos;
-
-        /** The caller tells the players of it. */
-        final boolean told;
-
-        Write(ServerLevel level, LevelChunk chunk, @Nullable Int2IntOpenHashMap standing, boolean told) {
-            this.told = told;
-            this.standing = standing;
-            this.level = level;
-            this.chunk = chunk;
-            pos = chunk.getPos();
-            x0 = pos.getMinBlockX();
-            z0 = pos.getMinBlockZ();
-            minY = chunk.getMinBuildHeight();
-            now = chunk.getSections();
-            touched = new long[(now.length + 63) >> 6];
-            wasEmpty = new long[touched.length];
-            was = SableTerrain.present() && SableTerrain.watched(level, chunk) ? new BlockState[cells.length] : null;
-        }
-
-        /** Plan positions into sections. */
-        void cells() {
-            for (int k = 0; k < cells.length; k++) {
-                int c = cells[k];
-                if ((c & SLOW) != 0 || standing != null && standing.containsKey(k)) continue;
-                int i = section(c);
-                LevelChunkSection s = now[i];
-                BlockState state = states[(c >>> STATE_SHIFT) & STATE_MASK];
-                BlockState live = s.getBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15);
-                touch(touched, wasEmpty, now, i);
-                s.setBlockState(c & 15, (c >> 8) & 15, (c >> 4) & 15, state, false);
-                if (was != null) was[k] = live;
-            }
-        }
-
-        /** Sable keeps world-block copies near craft, observes only LevelChunk.setBlockState: notify near craft. */
-        void sable() {
-            for (int k = 0; k < cells.length; k++) {
-                if (was[k] == null) continue;
-                int c = cells[k];
-                at(m, c, x0, z0, minY);
-                SableTerrain.changed(level, chunk, m.getX(), m.getY(), m.getZ(), was[k], states[(c >>> STATE_SHIFT) & STATE_MASK]);
-            }
-        }
-
-        /** Sections that became empty or stopped being empty tell the light engine. */
-        void sectionStatus() {
-            LevelLightEngine light = level.getChunkSource().getLightEngine();
-            for (int i = 0; i < now.length; i++) {
-                if (!bit(touched, i)) continue;
-                boolean empty = now[i].hasOnlyAir();
-                if (bit(wasEmpty, i) != empty) light.updateSectionStatus(SectionPos.of(pos, chunk.getSectionYFromSectionIndex(i)), empty);
-            }
-        }
-
-        /** Small changes go as section packets unless a pending whole delivery will carry this write too. */
-        void deltas() {
-            holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(pos.toLong());
-            players = holder == null ? List.of() : ChunkDelivery.viewers(holder);
-            watched = !players.isEmpty();
-            ticking = watched && holder.getTickingChunk() != null;
-            if (ticking) {
-                for (int c : cells) if ((c & SLOW) == 0) changed++;
-            }
-            if (told) return;
-            whole = (ticking && ChunkDelivery.whole(changed)) || ChunkDelivery.waiting(level, chunk);
-            sections = ticking && !whole;
-            if (!sections) return;
-            ChunkDelivery.deltas(changed);
-            for (int c : cells) if ((c & SLOW) == 0) holder.blockChanged(at(m, c, x0, z0, minY));
-        }
-
-        /** Light checks in one engine task. */
-        void light() {
-            ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
-            checkLight(level.getChunkSource().getLightEngine(), pos, lightAt);
-        }
-
-        /**
-         * Fluid beside breach (neighbors too) gets tick like neighbor setBlock, staggered by position hash, at most
-         * FLUID_TICKS per second: replacement wakes no neighbors, unticked water would stand as wall.
-         */
-        void fluids() {
-            for (int k = 0; k < fluidTicks.length; k++) {
-                m.set(fluidTicks[k]);
-                // neighbor unloaded (ready plan needs no neighbors): no tick; chunk load does not schedule one, so water
-                // stands until nearby block update
-                if (!Terrain.ready(level, m)) continue;
-                BlockState st = level.getBlockState(m);
-                if (st.getFluidState().isEmpty()) continue;
-                level.scheduleTick(m.immutable(), st.getFluidState().getType(), fluidDelay(k, m.getX(), m.getY(), m.getZ()));
-            }
-        }
-
-        /**
-         * World-path positions (block entities, POIs) and landed containers' contents. Logs the chunk's longest block:
-         * onRemove may be costly (entire Create shaft network traversed, belt removes whole chain).
-         */
-        void slowCells() {
-            for (int c : cells) if ((c & SLOW) != 0) {
-                anySlow = true;
-                break;
-            }
-            if (!anySlow && moves.length == 0) return;
-            int readyBefore = anySlow ? readyMask(level, pos) : 0;
-            int radiusBefore = anySlow && slowBlockLines < SLOW_BLOCK_LINES ? neighbourRadius(level, chunk) : 0;
-            // landed containers: contents (or unopened loot table) read before the source is cleared, written into the
-            // landed block entity after it is placed
-            net.minecraft.nbt.CompoundTag[] carried = moves.length == 0 ? null : new net.minecraft.nbt.CompoundTag[moves.length / 2];
-            for (int k = 0; carried != null && k < carried.length; k++) {
-                net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m.set(moves[2 * k]));
-                if (be instanceof net.minecraft.world.Container) carried[k] = be.saveWithoutMetadata(level.registryAccess());
-            }
-            BlockPos slowAt = null;
-            for (int c : cells) {
-                if ((c & SLOW) == 0) continue;
-                at(m, c, x0, z0, minY);
-                BlockState old = chunk.getBlockState(m);
-                long b = System.nanoTime();
-                ColumnScar.replace(level, m, old, states[(c >>> STATE_SHIFT) & STATE_MASK]);
-                b = System.nanoTime() - b;
-                if (b > slowBlockNanos) {
-                    slowBlockNanos = b;
-                    slowBlock = old;
-                    slowAt = m.immutable();
-                }
-            }
-            if (slowBlockNanos > SLOW_BLOCK_NANOS) logSlowBlock(level, chunk, slowAt, slowBlock, slowBlockNanos, readyBefore, radiusBefore);
-            for (int k = 0; carried != null && k < carried.length; k++) {
-                if (carried[k] == null) continue;
-                net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(m.set(moves[2 * k + 1]));
-                if (be instanceof net.minecraft.world.Container) {
-                    be.loadWithComponents(carried[k], level.registryAccess());
-                    changed(level, be);
-                }
-            }
-        }
-
-        /** The slowest world write so far: this one. */
-        void slowest(long took, long dh) {
-            slowestWorldNanos = took;
-            slowestWorldChunk = pos.toLong();
-            int slow = 0;
-            for (int c : cells) if ((c & SLOW) != 0) slow++;
-            slowestWorldCells = slow;
-            slowestWorldBlock = slowBlock;
-            slowestWorldBlockNanos = slowBlockNanos;
-            slowestWorldDhNanos = dh;
-        }
-    }
-
-    /** A world-path block replacement this long (a tick share) logs where and which neighbour chunks it loaded. */
-    private static final long SLOW_BLOCK_NANOS = 20_000_000L;
-    /** Slow-block lines logged per game process (first ones: the pattern, not every chunk). */
-    private static final int SLOW_BLOCK_LINES = 20;
-    private static int slowBlockLines;
-
-    /** Bit {@code (dx + 1) * 3 + (dz + 1)} set for each ready chunk of the 3×3 square around {@code pos}. */
-    private static int readyMask(ServerLevel level, ChunkPos pos) {
-        int mask = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) if (Terrain.ready(level, pos.x + dx, pos.z + dz)) mask |= 1 << ((dx + 1) * 3 + dz + 1);
-        }
-        return mask;
-    }
-
-    /**
-     * Slow world-path replacement: position in the chunk, plan neighbour radius, and chunks of the 3×3 square that became
-     * ready during it. Neighbours the queue awaited ({@link #neighbourRadius}) are ready before; a chunk turning ready
-     * here was loaded synchronously inside the call (rerun 07.11.2026: Sable reading a shulker box in a neighbour chunk
-     * cost up to 170 ms per block).
-     */
-    private void logSlowBlock(ServerLevel level, LevelChunk chunk, @Nullable BlockPos at, @Nullable BlockState state, long nanos, int before, int radius) {
-        if (slowBlockLines >= SLOW_BLOCK_LINES || at == null) return;
-        slowBlockLines++;
-        ChunkPos pos = chunk.getPos();
-        int loaded = readyMask(level, pos) & ~before;
-        StringBuilder chunks = new StringBuilder();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if ((loaded & 1 << ((dx + 1) * 3 + dz + 1)) == 0) continue;
-                chunks.append(chunks.isEmpty() ? "" : ", ").append('[').append(pos.x + dx).append(", ").append(pos.z + dz).append(']');
-            }
-        }
-        Incoming.LOG.warn("Slow ruin block {} at {} {} {} (in chunk {} {}) in chunk {}: {} ms; plan neighbour radius {}, own chunk ready {}; "
-                        + "chunks loaded during the swap: {}", state, at.getX(), at.getY(), at.getZ(), at.getX() & 15, at.getZ() & 15, pos,
-                String.format(java.util.Locale.ROOT, "%.1f", nanos / 1e6), radius,
-                level.getChunkSource().getChunkNow(pos.x, pos.z) == chunk, chunks.isEmpty() ? "none" : chunks);
-    }
-
-    /** Section {@code i} changes: mark it and pre-write emptiness. */
-    private static void touch(long[] touched, long[] wasEmpty, LevelChunkSection[] now, int i) {
-        if (bit(touched, i)) return;
-        set(touched, i);
-        if (now[i].hasOnlyAir()) set(wasEmpty, i);
-    }
-
-    /**
-     * Chunk light checks in one light-engine task (like {@code LevelLightEngine.checkBlock} on its thread), not
-     * one mailbox task per position: hundreds per chunk, thousands of chunks within seconds. Non-vanilla light engine
-     * (another mod) uses individual {@code checkBlock} calls.
-     */
-    private static void checkLight(LevelLightEngine light, ChunkPos pos, long[] at) {
-        if (at.length == 0) return;
-        // block engine always present; absent means another mod computes light (Starlight, ScalableLux): task would be empty
-        if (light instanceof ThreadedLevelLightEngine threaded && light.blockEngine != null && vanilla(light.blockEngine, BlockLightEngine.class)
-                && vanilla(light.skyEngine, SkyLightEngine.class)) {
-            var block = light.blockEngine;
-            var sky = light.skyEngine;
-            threaded.addTask(pos.x, pos.z, ThreadedLevelLightEngine.TaskType.PRE_UPDATE, () -> {
-                BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-                for (long a : at) {
-                    p.set(a);
-                    block.checkBlock(p);
-                    if (sky != null) sky.checkBlock(p);
-                }
-            });
-            return;
-        }
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (long a : at) light.checkBlock(p.set(a));
-    }
-
-    /**
-     * Column heightmaps/sky sources from plan. Live pre-ruin value differs (column edited since plan):
-     * false, nothing changed; caller rescans plan columns from chunk.
-     */
-    private boolean setHeights(LevelChunk chunk) {
-        ChunkSkyLightSources sky = chunk.getSkyLightSources();
-        for (int k = 0; k < heights.length; k += 3) {
-            int key = heights[k], column = key >> 3, type = key & 7;
-            int was = type == SKY ? sky.get(column) : chunk.getOrCreateHeightmapUnprimed(HEIGHTMAP_TYPES[type]).getFirstAvailable(column & 15, column >> 4);
-            if (was != heights[k + 1]) return false;
-        }
-        for (int k = 0; k < heights.length; k += 3) {
-            int key = heights[k], column = key >> 3, type = key & 7;
-            if (type == SKY) sky.set(column, heights[k + 2]);
-            else chunk.getOrCreateHeightmapUnprimed(HEIGHTMAP_TYPES[type]).setHeight(column & 15, column >> 4, heights[k + 2]);
-        }
-        return true;
-    }
-
-    /**
-     * Heightmaps/lower sky sources of all plan-position columns from chunk after writes, like
-     * {@code Heightmap.primeHeightmaps} and {@code ChunkSkyLightSources.fillFrom}, one pass per column for all
-     * maps/sky, only downward from highest plan position: replacement changed nothing above, live world value
-     * there valid. Chunk edited since plan (roof above gutted house broken, lowering height to a floor
-     * removed by plan), so plan values may be stale. Columns without plan positions untouched, world
-     * maintained them; world-path block entities/POIs changed afterward.
-     */
-    private void rescanColumns(LevelChunk chunk) {
-        int minY = chunk.getMinBuildHeight();
-        int[] top = new int[256];
-        java.util.Arrays.fill(top, Integer.MIN_VALUE);
-        for (int c : cells) {
-            if ((c & SLOW) != 0) continue;
-            int y = minY + (section(c) << 4) + ((c >> 8) & 15);
-            if (y > top[c & 0xFF]) top[c & 0xFF] = y;
-        }
-        ChunkSkyLightSources sky = chunk.getSkyLightSources();
-        Heightmap[] maps = new Heightmap[HEIGHTMAP_TYPES.length];
-        for (int i = 0; i < maps.length; i++) maps[i] = chunk.getOrCreateHeightmapUnprimed(HEIGHTMAP_TYPES[i]);
-        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
-        BlockPos.MutableBlockPos upper = new BlockPos.MutableBlockPos(), lower = new BlockPos.MutableBlockPos();
-        for (int column = 0; column < 256; column++) {
-            int t = top[column];
-            if (t == Integer.MIN_VALUE) continue;
-            int lx = column & 15, lz = column >> 4, x = x0 + lx, z = z0 + lz;
-            // search values at/below highest plan position (above belongs to unchanged block over plan)
-            int open = 0;
-            for (int i = 0; i < maps.length; i++) if (maps[i].getFirstAvailable(lx, lz) <= t + 1) open |= 1 << i;
-            boolean skyOpen = sky.get(column) <= t + 1;
-            BlockState above = chunk.getBlockState(upper.set(x, t + 1, z));
-            for (int y = t; y >= minY - 1 && (open != 0 || skyOpen); y--) {
-                BlockState below = chunk.getBlockState(lower.set(x, y, z));
-                for (int i = 0; open != 0 && i < maps.length; i++) {
-                    if ((open & 1 << i) != 0 && y >= minY && HEIGHTMAP_TYPES[i].isOpaque().test(below)) {
-                        maps[i].setHeight(lx, lz, y + 1);
-                        open &= ~(1 << i);
-                    }
-                }
-                if (skyOpen) {
-                    upper.set(x, y + 1, z);
-                    if (below.getLightBlock(chunk, lower) != 0 || Shapes.faceShapeOccludes(LightEngine.getOcclusionShape(chunk, upper, above, Direction.DOWN),
-                            LightEngine.getOcclusionShape(chunk, lower, below, Direction.UP))) {
-                        sky.set(column, y + 1);
-                        skyOpen = false;
-                    }
-                }
-                above = below;
-            }
-            for (int i = 0; i < maps.length; i++) if ((open & 1 << i) != 0) maps[i].setHeight(lx, lz, minY);
-            if (skyOpen) sky.set(column, minY - 1);
-        }
-    }
-
-    private static boolean vanilla(@Nullable Object engine, Class<?> type) {
-        return engine == null || engine.getClass() == type;
-    }
-
     /** Trunks toppled into neighboring chunks: count. */
     public int outsideCount() {
         return outside == null ? 0 : outside.size();
@@ -1362,15 +974,6 @@ public final class RuinPlan {
 
     public BlockState outsideState(int k) {
         return outsideState.get(k);
-    }
-
-    /** Toppled-trunk log on neighboring chunk surface (after its ruins), unless structure there. */
-    public static void placeLog(ServerLevel level, long at, BlockState log) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos().set(at);
-        if (!Terrain.ready(level, m) || !NuclearTickets.aroundLoaded(level, m)) return;
-        m.setY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ()));
-        BlockState was = level.getBlockState(m);
-        if (was.canBeReplaced()) ColumnScar.replace(level, m, was, log);
     }
 
     private static final ThreadLocal<FriendlyByteBuf> COPY_BUFFER = ThreadLocal.withInitial(() -> new FriendlyByteBuf(Unpooled.buffer(16384)));
@@ -1406,39 +1009,15 @@ public final class RuinPlan {
         return states;
     }
 
-    private static boolean bit(long[] bits, int i) {
+    static boolean bit(long[] bits, int i) {
         return (bits[i >> 6] & 1L << (i & 63)) != 0;
     }
 
-    private static void set(long[] bits, int i) {
+    static void set(long[] bits, int i) {
         bits[i >> 6] |= 1L << (i & 63);
     }
 
-    private static BlockPos.MutableBlockPos at(BlockPos.MutableBlockPos m, int c, int x0, int z0, int minY) {
+    static BlockPos.MutableBlockPos at(BlockPos.MutableBlockPos m, int c, int x0, int z0, int minY) {
         return m.set(x0 + (c & 15), minY + (section(c) << 4) + ((c >> 8) & 15), z0 + ((c >> 4) & 15));
     }
-
-    /**
-     * {@link net.minecraft.world.level.block.entity.BlockEntity#setChanged} without loading a neighbour chunk: its
-     * comparator update ({@code Level.updateNeighbourForOutputSignal}) reads blocks up to two away (and a comparator it
-     * notifies up to two beyond that), the second step
-     * (through a redstone conductor) without vanilla's hasChunk guard, and that guard admits a requested chunk still
-     * loading; a ready plan's neighbours need not be loaded. A dispenser on a chunk edge loaded one synchronously, the
-     * tick stalled 3.7 s (300 kt over Zearth, 08.11). With a neighbour not loaded the comparators there, if any, update
-     * on their own next block update; the chunk is marked unsaved either way.
-     */
-    public static void changed(ServerLevel level, net.minecraft.world.level.block.entity.BlockEntity be) {
-        BlockPos p = be.getBlockPos();
-        level.blockEntityChanged(p);
-        BlockState state = be.getBlockState();
-        if (state.isAir()) return;
-        // vanilla reads two blocks away, the comparator it notifies two more (its input and side through a block)
-        for (int dx = -4; dx <= 4; dx += 8) {
-            for (int dz = -4; dz <= 4; dz += 8) {
-                if (level.getChunkSource().getChunkNow((p.getX() + dx) >> 4, (p.getZ() + dz) >> 4) == null) return;
-            }
-        }
-        level.updateNeighbourForOutputSignal(p, state.getBlock());
-    }
-
 }

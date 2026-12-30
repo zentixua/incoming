@@ -103,7 +103,7 @@ The nuke itself (detonation, clocks, models): `nuclear.md`. Work budget and lane
 - Write in place with `setBlockState` (the light thread reads sections); never `PalettedContainer.read` into live
   sections (reuses its array) or edit `copy()` (resize handler points to the old container: `RuinPlan.copyOf`). Never
   store whole sections: blackout darkens lamps in the palette (`ChunkLights.applyInPlace`) and a copy would relight them.
-- `RuinPlan.write` runs as `RuinPlan.Write` phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
+- `RuinPlan` is what a chunk becomes, `RuinWrite` puts it into the chunk, in phases ≤ 600 bytecode bytes (`RuinWriteShapeTest`): one big method
   recompiles in C2 at every new branch and steals client cores. New steps get their own phase.
 - Burial: ruins bypass `setBlock`, so vanilla sees burial only via suffocation. Snapshot living entities not inside
   blocks before replacement (`BlastBody.free`), test after (`ScarQueue.buried`), injure through `BlastFront.bury` under

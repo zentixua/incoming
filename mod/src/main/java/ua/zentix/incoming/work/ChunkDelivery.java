@@ -618,7 +618,7 @@ public final class ChunkDelivery {
      * Deliver blackout lamps switched in place in a live chunk (server thread; the sections are written and their light
      * checks queued): as section deltas, or whole after its light when they are many, the chunk has more lamps to switch
      * in a later pass ({@code more}: a budgeted unit stops mid-chunk, and the threshold is about the chunk, not the
-     * pass), or a whole delivery is already pending. The ruins decide the same way ({@code RuinPlan.write}).
+     * pass), or a whole delivery is already pending. The ruins decide the same way ({@code RuinWrite}).
      */
     public static void lamps(ServerLevel level, LevelChunk chunk, LongList positions, boolean more) {
         if (positions.isEmpty()) return;
