@@ -17,7 +17,7 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
   (PRISM); `instances/Open-Skies/minecraft/` is Artem's playing instance (MC, overridden by `MC_DIR`): only its logs are read, development runs take
   nothing from it; `java/java-runtime-delta` is JDK 21.
 - Other mods in runs are Gradle dependencies from Modrinth (`otherMods` in `mod/build.gradle`: one line per mod and version).
-- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md` with its status table).
+- Design docs: `docs/DESIGN-nuke.md`, `docs/design/` (`time.md`, `universal-integration.md`).
   Player guide `docs/guide/` (`/ru`), store texts `docs/store/` (fields `docs/store/modrinth.json`), media `docs/media/`
   (pixel icon `icon.png`, `banner.jpg`, `hero.webp`, gallery frames), wide logo
   `mod/src/main/resources/incoming.png`, release notes `docs/releases/<version>.md`.
