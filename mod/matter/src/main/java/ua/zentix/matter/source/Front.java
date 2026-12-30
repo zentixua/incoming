@@ -132,6 +132,11 @@ public record Front(double[] r, double[] arrival, double[] duration, double[] to
         return mix(arrival, i, f) + mix(duration, i, f);
     }
 
+    /** Age when its edge comes to {@code at} m from the point, s. */
+    public double arrivalAt(double at) {
+        if (at <= r[0]) return arrival[0]; if (at >= outer()) return arrival[r.length - 1]; int i = node(at); return mix(arrival, i, (at - r[i]) / (r[i + 1] - r[i]));
+    }
+
     /** What lies once on this kind of ground, m² on a square metre; 0: there is always more. */
     public double once(Dust kind) { int k = row(kind); return k < 0 ? 0 : once[k]; }
 
