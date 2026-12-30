@@ -53,6 +53,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - A roof hiding surroundings from launchers goes above the area's highest block (`StrikeGameTests.roofOver`), not
   relative to the shooter, and is removed afterward (it is above the next batch's clearing height); remove all test
   structures outside the platform (`afterTest`).
+- Half-made chunks round a platform are not written to the disk when they go (`mixin/ChunkMapMixin`): a test that needs one there writes it (`RegionFiles.write`).
 - Beyond the platform chunks are level 32 (blocks tick, entities do not), so falls at an area edge could hang:
   `CraterFalls` places them at once. Its areas live 10 s after an explosion and the next platform is 5 blocks away:
   area-limit checks tolerate a neighbouring open area.
