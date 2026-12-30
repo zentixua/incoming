@@ -100,8 +100,8 @@ public final class FarBlasts {
      * ({@link Event#soundWait}), not by its place in the picture list — in a raid of more than 256 hits an early distant one does not go silent.
      */
     private static final ArrayDeque<Event> SOUNDS = new ArrayDeque<>();
-    /** Numbers per frame without allocation: the point {@link Sight#point}, the light {@link Sight#light} and the ball's colour. */
-    private static final double[] POINT = new double[2], LIGHT = new double[5], BB = new double[4];
+    /** Numbers of {@link Sight#light}, without allocation. */
+    private static final double[] LIGHT = new double[5];
     /** Brightest body of the last frame (for the log): core, glare and veil in pixels, overexposure, share above the terrain. */
     private static double[] BRIGHTEST = new double[5];
     private static final float[] TINT = new float[3];
@@ -228,31 +228,37 @@ public final class FarBlasts {
             return model.ballHeight(age / 20);
         }
 
-        /**
-         * Brightness of the ball on tick age against a white screen by day (without the eye's adaptation): the spectrum of the gas temperature,
-         * emissivity — from the model's energy budget.
-         */
-        double brightness(double age) {
-            model.ballLight(age / 20, BB);
-            return BB[3];
+        /** Light of the ball on tick {@link #litAt}: its spectrum is summed over the wavelengths once a frame, not for each who asks. */
+        private final double[] ball = new double[4], flux = new double[4];
+        private double litAt = Double.NaN;
+
+        /** Light of the ball on tick age ({@link CloudModel#ballLight}): colour and brightness against a white screen by day, without the eye's adaptation. */
+        double[] ballLight(double age) {
+            lit(age);
+            return ball;
         }
 
-        /**
-         * Light of the source on tick age ({@link CloudModel#emittedLight}), without exposure and the day/night background.
-         */
-        double emitted(double age) {
-            model.emittedLight(age / 20, BB);
-            return BB[3];
+        /** Light of the source on tick age ({@link CloudModel#emittedLight}), without exposure and the day/night background. */
+        double[] emitted(double age) {
+            lit(age);
+            return flux;
+        }
+
+        private void lit(double age) {
+            if (age == litAt) return;
+            litAt = age;
+            model.ballLight(age / 20, ball);
+            double glow = CloudModel.glowShare(model.ballKelvin(age / 20));
+            for (int i = 0; i < 4; i++) flux[i] = ball[i] * glow;
         }
 
         /** Colour of the ball's light on tick age (largest channel — 1). */
         float[] colour(double age) {
-            model.ballLight(age / 20, BB);
-            double m = Math.max(BB[0], Math.max(BB[1], BB[2]));
-            for (int i = 0; i < 3; i++) TINT[i] = (float) (BB[i] / Math.max(m, 1e-12));
+            double[] l = ballLight(age);
+            double m = Math.max(l[0], Math.max(l[1], l[2]));
+            for (int i = 0; i < 3; i++) TINT[i] = (float) (l[i] / Math.max(m, 1e-12));
             return TINT;
         }
-
     }
 
     /** Fog the wave of {@code e} condenses in humid air ({@link CloudModel#fog}). */
@@ -835,15 +841,16 @@ public final class FarBlasts {
      */
     public static void heat(Vec3 eye, float partial, ua.zentix.incoming.client.fx.layer.HeatPass.Frame f, double air) {
         ClientLevel level = Minecraft.getInstance().level;
+        double now = TickTime.at(BlastTime.ticks(), partial);
         for (Event e : EVENTS) {
             if (e.level != level || !e.alive) continue;
-            double t = BlastTime.seconds(BlastTime.ticks(), e.born, partial);
+            double age = Math.max(0, now - e.born), t = age / 20;
             double bx = e.x - eye.x, by = e.y - eye.y, bz = e.z - eye.z;
             double law = e.model.ballRadius(t), r = within(e, law, partial);
             if (r > 0) {
-                e.model.emittedLight(t, BB);
+                double[] l = e.emitted(age);
                 double held = held(e, r, law, e.model.ballX(t), e.model.ballHeight(t) - LIFT, e.model.ballZ(t), partial), h = LIFT + (e.model.ballHeight(t) - LIFT) * held;
-                if (BB[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, BB[0], BB[1], BB[2], air, h, !e.shut || e.open > 0);
+                if (l[3] > 0) f.light(bx + e.model.ballX(t) * held, by + h, bz + e.model.ballZ(t) * held, r, l[0], l[1], l[2], air, h, !e.shut || e.open > 0);
             }
             // the thermal's hot gas — where its smoke is (carried by the wind)
             double cr = e.model.radius(t), ch = e.model.height(t);
@@ -920,12 +927,12 @@ public final class FarBlasts {
         double held = held(e, r, law, e.model.ballX(s), e.ballHeight(age) - LIFT, e.model.ballZ(s), view.partial());
         bx += e.model.ballX(s) * held;
         bz += e.model.ballZ(s) * held;
-        double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.brightness(age);
+        double h = LIFT + (e.ballHeight(age) - LIFT) * held, b = e.ballLight(age)[3];
         double vis = visible(h, r, edge), hidden = 1 - vis * e.open;
         float[] c = e.colour(age);
         // For a visible body, the source's flux onto particles is the same as onto the world.
         // The fire's brightness limit on the smoke it lights — presentation from the fire frame, without the day/night multiplier body.
-        lights.add(bx, by + h, bz, r, e.emitted(age) * view.exposure(),
+        lights.add(bx, by + h, bz, r, e.emitted(age)[3] * view.exposure(),
                 FxAtlas.fireLightAt(frame) * CloudModel.glowShare(e.model.ballKelvin(s)), c[0], c[1], c[2]);
         if (vis > 0) {
             // fire glow (FxBloom): the model's ball is brighter than its frame on screen by this many times (the frame is shown at its own exposure)
@@ -991,7 +998,7 @@ public final class FarBlasts {
         if (vis <= 0) return;
         double peak = SKY_PEAK * (SKY_CLEAR + (1 - SKY_CLEAR) * view.rain()) * t * vis * share;
         float[] c = e.colour(age);
-        out.glow(bx, gy, bz, rs, rs, c[0], c[1], c[2], (float) (peak * cloudGlow(e.emitted(age), r, h, view.exposure())));
+        out.glow(bx, gy, bz, rs, rs, c[0], c[1], c[2], (float) (peak * cloudGlow(e.emitted(age)[3], r, h, view.exposure())));
     }
 
     /**
