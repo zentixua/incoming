@@ -31,6 +31,9 @@ const float APART = .16;
 const float COMES = .05;
 // Share of the dust of a part of the face that has come up by age s, throws; at: its height in parts of the roll's; round_: throws the face takes to pass
 float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / COMES, 0., 1.); }
+// presentation: what is torn from under the turf is darker than the dust of its top: this share of its light at the foot of the face, all of it at the crest. By day, with the sun on both, the face and the mass behind it were of one tone, and the reference's
+// dark face was not to be read; the roll turns it over, and dark lumps lie among light ones
+const float SOIL = .5;
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 more = vec4(0), more2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
@@ -42,16 +45,16 @@ void lift() {
         vec2 s = vec2(0); float one = 1., round_ = 0.; if (throws_) { one = throws(th); s = (WAGE[k].xy - t.x) / one - late(q, th.z, h.x); if (s.y > 0.) round_ = ROUND_ * (course(k, r + th.z).x - t.x) / one; if (s.y > 0. && s.x < round_ + COMES + .7 * APART) share = max(share, 1e-9); }
         if (share <= 0. && warm <= 0.) continue;
         int n; vec4 g = ground(k, q, n); vec4 kind = KIND[n]; float lo = x.y - .5 * h.y, top = max(g.w, .5), low = top; if (lo >= g.x + max(top * tallest(th), h.y)) continue;
-        float in_, hot;
+        float in_, hot, light = 1.;
         if (throws_) {
             low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z, 0.) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
-            float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
-            if (come > 0.) in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z;
+            light = .5 + .5 * SOIL; float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
+            if (come > 0.) { float from = in_; in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z; light = mix(light, mix(SOIL, 1., smoothstep(.05, FACE, at)), 1. - from / max(in_, 1e-9)); }
         } else in_ = share * within(lo, lo + h.y, g.x, top) / (top * h.y);
         hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         // only under open air: the map of surfaces is too coarse for the walls of a room
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
-        vec2 e = g.yz * in_, dry = e * (1. - kind.z); more.yz += dry; more.w += warm * t.z * kind.w * hot; more2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy); any_ = true;
+        vec2 e = g.yz * in_, dry = e * (1. - kind.z); more.yz += dry; more.w += warm * t.z * kind.w * hot; more2 += vec4((e.x + e.y) * kind.z, 0, (dry.x + dry.y) * kind.xy * light); any_ = true;
     }
     if (any_) { imageStore(O, at, grown(imageLoad(O, at), more, at)); imageStore(O2, at, grown(imageLoad(O2, at), more2, at)); if (!covered()) { float v = more.y * h.x * h.y * h.z, w = floor(v / 32.); atomicAdd(gL, uint((v - w * 32.) * 8192. + rnd(uvec3(br[bi].org.xyz * 16 + c + 40000) + uint(WAGE[0].y * 997.)))); if (w > 0.) atomicAdd(gW, uint(w)); } }
 }
