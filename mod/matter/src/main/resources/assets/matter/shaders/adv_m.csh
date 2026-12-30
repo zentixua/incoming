@@ -108,7 +108,9 @@ float ordered(int f, float d, float fall) {         // of what falls so many cel
 bool tangled = false, ways = false;
 void keep(int i, Cell c) {
     int n = (i + H) * 16 + row; uvec4 r = pack(c.r0, c.r1); R[n] = r; M[n] = c.m; uint any_ = ((r.x | r.y) != 0u ? 1u : 0u) | ((r.z | r.w) != 0u ? 1u << 16 : 0u); if (any_ != 0u) atomicOr(full, any_ << row);
-    if (ways) { int g = (n & 1) * 2; F[n >> 1][g] = floatBitsToUint(c.m < 0. ? 0. : clamp(cross_ * k[AX], -6., 6.)); F[n >> 1][g + 1] = floatBitsToUint(free_); }
+    if (ways) {                                             // halves by name: the other one is another call's, and by a number a compiler might write the whole
+        uvec2 g = floatBitsToUint(vec2(c.m < 0. ? 0. : clamp(cross_ * k[AX], -6., 6.), free_)); if ((n & 1) == 0) F[n >> 1].xy = g; else F[n >> 1].zw = g;
+    }
 }
 float airOf(int i) { return M[(i + H) * 16 + row]; }
 vec4 matterOf(int i, int k) { int n = (i + H) * 16 + row; return vec4(unpackHalf2x16(R[n][2 * k]), unpackHalf2x16(R[n][2 * k + 1])); }

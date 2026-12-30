@@ -85,7 +85,7 @@ height at seconds 20 and 30 are within a few percent (measured in the lab with t
 1. **Velocity along itself:** semi-Lagrangian with the MacCormack correction, clamped (Selle et al. 2008). Beside ground or a wall, a face where the air is faster than both
    before and behind it gets no correction: a jet does not close again behind an opening, so what the air gained on its way in is lost there (Borda and Carnot). With the correction it got
    that back, and a lasting draught between houses or hills went ever faster, by the square of its speed: 12 m/s a hundred seconds into a fire storm, 600 two minutes later.
-   Air that goes less than .03 of a cell in a step is asked once on its way, not at its middle too (`NEAR`): the place it comes from moves by less than the 1/256 of a cell a card's filter tells apart (NVIDIA's CUDA guide, "Linear filtering"). Of a 100 kt cloud's air that is over 60 %,
+   Air that goes less than .03 of a cell in a step is asked once on its way, not at its middle too (`NEAR`): in calm air the place it comes from moves by less than the 1/256 of a cell a card's filter tells apart (NVIDIA's CUDA guide, "Linear filtering"), beside fast gas by .015 of what its way changes by from cell to cell. Of a 100 kt cloud's air that is over 60 %,
    the wide cells round it; one step differs by .01 m/s in the mean, less than the last bit of a speed of 20 m/s.
 2. **Matter and heat:** flux-form semi-Lagrangian, one axis at a time (Lin and Rood 1996), van Leer slopes, each pass
    dividing by the air mass left by the passes before it, so uniform matter stays uniform. A flux stops at a closed face.

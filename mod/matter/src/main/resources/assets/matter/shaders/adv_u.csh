@@ -30,8 +30,8 @@ float speed(sampler3D t, vec3 p, int a) {
     if (ends) { o = own_(t, q, a); q[a] = 17.; } else q = p;
     float f = far_(t, q, a); if (ends) f = mix(o, f, p[a] - 16.); return f;       // asked for in one place: it is long, and a card reads a long program again and again
 }
-// Air that goes less than this in a step, cells, is asked once. Half way back it would be asked .015 cells from p, and what it differs by there moves the place it comes from by some thousandths of a cell at the most:
-// less than the 1/256 by which a card tells apart two places between texels. Far from the cloud, in cells of tens of metres, that is most of the air, and half of all it reads.
+// Air that goes less than this in a step, cells, is asked once. Half way back it would be asked at most .015 cells from p along each axis: in calm air that moves the place it comes from by less than
+// the 1/256 of a cell by which a card tells apart two places between texels, beside fast gas by .015 of what the way of the air changes by from cell to cell. Far from the cloud, in cells of tens of metres, that is most of the air, and half of all it reads.
 const float NEAR = .03;
 // v: the velocity at p
 vec3 trace(vec3 p, vec3 v, float s) {
