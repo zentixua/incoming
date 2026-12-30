@@ -1,10 +1,8 @@
 package ua.zentix.blast.run;
 
 import java.util.Arrays;
-import java.util.Map;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import ua.zentix.base.api.BlockWindow;
 import ua.zentix.destruction.game.Materials;
 import ua.zentix.destruction.law.Cells;
@@ -22,7 +20,6 @@ final class Sections implements Cells {
     }
 
     private final BlockWindow window;
-    private final Map<BlockState, Stuff> answers = new Reference2ObjectOpenHashMap<>();
     private final int x0, y0, z0, x1, y1, z1, nx, ny;
     private final Stuff[][] sections;
 
@@ -61,7 +58,7 @@ final class Sections implements Cells {
                 continue;
             }
             BlockState state = window.at(a, b, c);
-            if (state != last) of = answers.computeIfAbsent(last = state, Matter::of);
+            if (state != last) of = Matter.of(last = state);
             s[i] = Materials.cobbles(state) ? Materials.of(window, a, b, c) : of;
         }
         return s;

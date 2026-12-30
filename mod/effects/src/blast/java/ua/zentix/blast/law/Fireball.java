@@ -103,10 +103,6 @@ public class Fireball {
     final double burnRadius, burnHeight;
     /** Cloud rise ({@link Thermal}). */
     public final Thermal thermal;
-    /** Maximum rise speed, m/s. */
-    final double maxRise;
-    /** Maximum center height and time reached, s; radius there. */
-    public final double topZ, topSeconds, topR;
 
     /** Least radius of the gas at the start, m. */
     private static final double SIZE_MIN = 0.5;
@@ -134,10 +130,6 @@ public class Fireball {
         double ballK = this.fuel > 0 ? FUEL_BALL_K : HE_BALL_END;
         // thermal heights are relative to explosion point: a burst 100 m above a street is not in street shelter
         thermal = new Thermal(buoyancy, G * (1 - T_AIR / ballK), SIZE_MIN, air.lifted(this.hob));
-        maxRise = thermal.maxRise();
-        topZ = thermal.topZ();
-        topR = thermal.topR();
-        topSeconds = thermal.topSeconds();
         // cooling: ball at burn end is a thermal with the same heat, its radius and temperature
         boolean fuelLast = this.fuel > 0 && fuelBallSeconds >= heBallSeconds;
         burnRadius = fuelLast ? 0.5 * fuelBall : heBall;
@@ -377,26 +369,6 @@ public class Fireball {
 
     public double ballZ(double t) {
         return driftZ(t);
-    }
-
-    /**
-     * Post-apex Briggs spread (open country, class {@code Air.spread}), horizontal and vertical σ,
-     * m, over travel x = u·t, but no shorter than travel in 1 m/s wind: calm air mixes too.
-     */
-    static double spreadH(int cls, double x) {
-        double[] a = {0.22, 0.16, 0.11, 0.08, 0.06, 0.04};
-        return a[cls] * x / Math.sqrt(1 + 0.0001 * x);
-    }
-
-    static double spreadV(int cls, double x) {
-        return switch (cls) {
-            case 0 -> 0.20 * x;
-            case 1 -> 0.12 * x;
-            case 2 -> 0.08 * x / Math.sqrt(1 + 0.0002 * x);
-            case 3 -> 0.06 * x / Math.sqrt(1 + 0.0015 * x);
-            case 4 -> 0.03 * x / (1 + 0.0003 * x);
-            default -> 0.016 * x / (1 + 0.0003 * x);
-        };
     }
 
     /** Pictures of the baked fire ({@code fireball_NN}): the first {@value #BURNING} burn, equal in time, the rest cool by temperature. */
