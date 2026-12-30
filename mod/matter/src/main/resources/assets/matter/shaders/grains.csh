@@ -67,7 +67,7 @@ bool go(uint i, bool wakes) {
             // each at a moment of its own while the front's ring stamps the dust, as evenly as the cells get theirs (wave.csh)
             float when = from + whole * .98 * fract(7.3 * chance.x + chance.z); if (WAGE[k].x >= when || WAGE[k].y < when) continue;
             int kind; vec4 l = ground(k, a, kind); if (l.y + l.z <= 0.) continue;
-            float high = min(mix(FOOT, STAMPED * stands(a, th.z), whole_(th, max(WINDOW.w, 2.))), TALL) * l.w, up = (float(q.y) + chance.y) / float(LATTICE.y);
+            float high = min(mix(FOOT, STAMPED * stands(a, th.z, k), whole_(th, max(WINDOW.w, 2.))), TALL) * l.w, up = (float(q.y) + chance.y) / float(LATTICE.y);
             p = vec3(at.x, l.x + up * high, at.y); weight = clamp(64. * clump(p, a, up, th.z, WINDOW.w) * shreds(p, a, up, th.z, WINDOW.w), 1., 255.);
             if (weight < LIGHT_) { if (fract(5.7 * chance.x + 3.1 * chance.y + chance.z) * LIGHT_ >= weight) return false; weight = LIGHT_; } dt = clamp(WAGE[k].y - when, 1e-3, DT); woke = true;
         }

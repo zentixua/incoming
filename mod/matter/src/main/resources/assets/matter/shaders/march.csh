@@ -451,7 +451,10 @@ void main() {
                 // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
                 vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), e * INMURK * (.4 - .4 * smoothstep(20., 80., s))) * GAIN, told_.y); nz *= 1. - told_.y;
                 // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
-                face_ = 0.; wave_ = 0.; rim_ = 0.; vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a); roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s); 
+                face_ = 0.; wave_ = 0.; rim_ = 0.; vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a);
+                // another's smoke, a fire's or a missile's trail, keeps its place in the sky and its colour: it is grey or black, the wave's dust is brown even with soot in it (blue over red .65). By the ray's own chance: a share kept costs a card a block of registers
+                if (roll_.x <= 0. && a.b > (.8 + .12 * j) * a.r) roll_.y = 0.;
+                roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s);
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
                 if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), dusty(a) * (1. - roll_.y));
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
@@ -504,9 +507,10 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
                 // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
-                if (roll_.y < .5 && CREST.x > 0. && drawn_(EYE.xz + d.xz * s)) { vec3 x_ = EYE + d * s; float here_ = drawnRoll(x_.xz, 0.) * step(1., CREST.x); wave_ = here_; fold *= mix(1., PALES, here_ * (1. - crossed(x_, 0.))); }
-                if (told_.y > roll_.y && CREST.x > 0.) face_ = 4.2 * told_.y * (1. - crossed(EYE + d * s, 0.));
-                float laid_ = told_.y + roll_.y; wave_ = max(wave_, laid_); if (laid_ > 0.) {
+                float before_ = 0.; if (roll_.y < .5 && CREST.x > 0.) { vec3 x_ = EYE + d * s; before_ = (1. - crossed(x_, 0.)) * step(distance(x_.xz, ROLL.xy), ROLL.z + ROLL.w);
+                    if (drawn_(x_.xz)) { float here_ = drawnRoll(x_.xz, 0.) * step(1., CREST.x); if (a.b > (.8 + .12 * j) * a.r) here_ = 0.; wave_ = here_; fold *= mix(1., PALES, here_ * before_); }
+                    if (told_.y > roll_.y) face_ = 4.2 * told_.y * before_; }
+                float laid_ = told_.y + roll_.y; if (roll_.y > .5 || a.b <= (.8 + .12 * j) * a.r) wave_ = max(wave_, laid_); if (laid_ > 0.) {
                     vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
@@ -517,6 +521,8 @@ void main() {
                         li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);
                         // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
                         float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
+                // what is not the drawn roll's on the same face, the grains' and the cells' own, sees no more of the sky and the sun than it does: with all of it the cells' dust, where the one goes over into the other, lay on the dark body by day as pale patches
+                if (before_ > 0.) { before_ *= brown(a); li.y = mix(li.y, min(li.y, OPENS * sky0 * fold), before_); li.x += before_ * shady((EYE + d * s).xz - ROLL.xy); }
 #endif
 
 #ifdef VAST

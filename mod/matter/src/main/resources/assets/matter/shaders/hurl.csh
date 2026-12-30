@@ -33,9 +33,9 @@ vec3 eddies(vec3 x, float top, float cell, int seed) {
     vec3 p = x / (.5 * top), o = x / (.26 * top); vec2 told = 1. - smoothstep(.25, .55, cell / (vec2(.5, .26) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
     vec3 e = 3. * told.x * cross(slope(97 + seed, p), slope(98 + seed, p)) + 2. * told.y * cross(slope(99 + seed, o), slope(100 + seed, o)); return e / sqrt(1. + .25 * dot(e, e));
 }
-// The same in the frame of what lies along the front's way (lying): x across, z along it, gone: how far that air has been carried since the front was born
-vec3 laid(vec2 q, float y, float gone, float top, float cell, int seed) {
-    vec2 l = lying(q), dir = q / max(length(q), 1.); vec3 e = eddies(vec3(l.x, y, l.y - gone / LONG_), top, cell, seed); return vec3(dir.x * e.z - dir.y * e.x, e.y, dir.y * e.z + dir.x * e.x);
+// The same in the frame of what lies along the front's way (lying): gone: how far that air has been carried since the front was born, m. That frame turns nothing, so what it gives is the way in the world too
+vec3 laid(vec2 q, int k, float y, float gone, float top, float cell, int seed) {
+    vec2 l = lying(q, k) * (1. - gone / (LONG_ * max(length(q), 1.))); return eddies(vec3(l.x, y, l.y), top, cell, seed);
 }
 // presentation: the murk behind the front does not calm: whirls go on pushing the air of its dust, TURNS sets in turn in the time the wind blows, by STIRS throws in that time; from FROM on, they die at TO
 const float TURNS = .7, STIRS = .5, FROM = .35, TO = 6.;
@@ -53,7 +53,7 @@ void main() {
         if (laden > .001 && open.y > 0.) u.y -= DT * laden * old * away * (1. - smoothstep(3., 4., at));
         if (dust > .001 && since > CLIMBS * cs.y && since < 4. * cs.y) { float e = 1. / (1. + DRAG * DTY * min(dust * 20., 1.) * (1. - smoothstep(1.5, 2.5, at))); if (only < 0 || only == 0) u.x *= e; if (only < 0 || only == 2) u.z *= e; }
         {
-            float lifts = 1. - whole_(th, h.x), s = since / cs.y - late(q, th.z), step_ = (WAGE[k].y - WAGE[k].x) / cs.y, high = humps(q, th.z);
+            float lifts = 1. - whole_(th, h.x), s = since / cs.y - late(q, th.z), step_ = (WAGE[k].y - WAGE[k].x) / cs.y, high = humps(q, th.z, k);
             if (lifts > 0. && s > -.5 * h.x / (cs.y * 50.) && s - step_ < CLIMBS + SETTLES) {
                 if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0));
                 if (sky > 0.) {
@@ -75,7 +75,7 @@ void main() {
         if (age > FROM && age < TO && dust > .001 && at < 1.2) {
             float turn = age * TURNS, much = DTY * STIRS * min(dust * 20., 1.) * smoothstep(FROM, 2. * FROM, age) * (1. - smoothstep(.5 * TO, TO, age)) * (1. - smoothstep(.7, 1.2, at)); int n_ = 4 * int(turn);
             if (much > 0.) {
-                vec3 e = min(th.x, WILD) * mix(laid(q, x.y, 0., th.z, h.x, n_), laid(q, x.y, 0., th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn)));
+                vec3 e = min(th.x, WILD) * mix(laid(q, k, x.y, 0., th.z, h.x, n_), laid(q, k, x.y, 0., th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn)));
                 for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += much * e[a] * (a == 1 ? .3 : 1.);
             }
         }
@@ -84,11 +84,11 @@ void main() {
             if (open[a] <= 0. || (only >= 0 && a != only)) continue;
             vec2 qa = q; if (a != 1) qa[a >> 1] -= .5 * h.x; float ra = max(length(qa), 1.), s = (WAGE[k].y - course(k, ra).x) / cs.y - late(qa, th.z), step_ = (WAGE[k].y - WAGE[k].x) / cs.y;
             float in_ = clamp((min(s, LASTS + step_) - max(s - step_, 0.)) / step_, 0., 1.); if (in_ <= 0.) continue;
-            float high = max(mix(FOOT, STAMPED * stands(qa, th.z), whole_(th, h.x)) * th.z, h.y), ya = y - (a == 1 ? .5 * h.y : 0.), low = clamp((high - ya) / h.y + .5, 0., 1.); if (low <= 0.) continue;
+            float high = max(mix(FOOT, STAMPED * stands(qa, th.z, k), whole_(th, h.x)) * th.z, h.y), ya = y - (a == 1 ? .5 * h.y : 0.), low = clamp((high - ya) / h.y + .5, 0., 1.); if (low <= 0.) continue;
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .2 : 1.) * min(th.x, WILD) * laid(qa, x.y, AHEAD * th.x * WAGE[k].y, th.z, h.x, 0)[a];
+            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .2 : 1.) * min(th.x, WILD) * laid(qa, k, x.y, AHEAD * th.x * WAGE[k].y, th.z, h.x, 0)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }
