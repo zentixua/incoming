@@ -144,7 +144,7 @@ public final class RuinPlans {
 
     /**
      * Ground trace without ruins ({@link RuinPlanner#scorch}) for in-memory chunk, with same detonation shadow heightmaps as
-     * {@link #RuinPlanner.plan(ServerLevel, Detonation, LevelChunk)}.
+     * {@link RuinPlanner#plan(ServerLevel, Detonation, LevelChunk)}.
      */
     public static RuinPlan scorch(ServerLevel level, Detonation d, LevelChunk chunk) {
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, level.getGameTime());
