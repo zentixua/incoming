@@ -92,6 +92,8 @@ public final class Frame {
     public final int n;
     public final int[] x, y, z;
     public final Stuff[] stuff;
+    private static final byte PANE = 1, SLIGHT = 2, SOLID = 4;
+    private final byte[] traits;
     /** Parts let go since the caller last cleared the list. */
     public final List<Loose> loose = new ArrayList<>();
     /** Blocks ground to dust between two others since the caller last cleared the list. */
@@ -189,7 +191,9 @@ public final class Frame {
     /** What {@link #balance} and {@link #sag} know, null: to be begun anew; and the blocks that lost a bond or strength since either was asked. */
     private @Nullable Poise poise;
     @Nullable Reach ways, glassy;
-    final IntArrayList moved = new IntArrayList(), frayed = new IntArrayList();
+    final IntArrayList moved = new IntArrayList(), frayed = new IntArrayList(), untied = new IntArrayList();
+    /** What hangs together with the ground, and by what; null: to be found anew. */
+    @Nullable Footing footing;
     /** Which part of its reach a step over each block takes. */
     double[] share;
     private final Coarse coarse;
@@ -863,6 +867,7 @@ public final class Frame {
         this.d = d;
         n = x.length;
         stuff = new Stuff[n];
+        traits = new byte[n];
         here = new boolean[n];
         fixed = new boolean[n];
         why = new byte[n];
@@ -883,6 +888,7 @@ public final class Frame {
         double[] even = new double[n];
         for (int i = 0; i < n; i++) {
             stuff[i] = cells.at(x[i], y[i], z[i]);
+            traits[i] = traits(stuff[i]);
             here[i] = true;
             left[i] = 1;
             up[i] = -1;
@@ -1158,6 +1164,7 @@ public final class Frame {
     private void frayed(int i) {
         moved.add(i);
         frayed.add(i);
+        untied.add(i);
     }
 
     /** How many blocks of the part lost a bond by what, and the first of them. */
@@ -1175,12 +1182,22 @@ public final class Frame {
     }
 
     boolean pane(int i) {
-        return stuff[i].form() == Stuff.Form.PANE;
+        return (traits[i] & PANE) != 0;
     }
 
     /** A pane, a door, a carpet, a torch; a fence is a post of its own. */
     boolean slight(int i) {
-        return pane(i) || stuff[i].form() == Stuff.Form.LOOSE && stuff[i].hold().weight() == 0;
+        return (traits[i] & SLIGHT) != 0;
+    }
+
+    boolean solid(int i) {
+        return (traits[i] & SOLID) != 0;
+    }
+
+    /** What the ways ask of every block at every step, beside each other in memory. */
+    private static byte traits(Stuff s) {
+        boolean pane = s.form() == Stuff.Form.PANE;
+        return (byte) ((pane ? PANE : 0) | (pane || s.form() == Stuff.Form.LOOSE && s.hold().weight() == 0 ? SLIGHT : 0) | (s.solid() ? SOLID : 0));
     }
 
     /** Load on the block from the one over it. */
@@ -1330,6 +1347,7 @@ public final class Frame {
         waits(old);
         poise = null;
         ways = glassy = null;
+        footing = null;
         waited = old.waited;
         changed = cut = swayed = parted = true;
     }
@@ -1388,6 +1406,7 @@ public final class Frame {
         waited = old.waited;
         poise = null;
         ways = glassy = null;
+        footing = null;
         changed = cut = swayed = parted = true;
     }
 
@@ -1543,11 +1562,9 @@ public final class Frame {
     private void give(double dt) {
         boolean over = false, pushed = false, known = off >= 0 && off <= KNOWN * all;
         int from = crushed.size();
-        for (int e = 0; known && e < m; e++) if (on[e]) {
-            double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e];
-            // nearly all of them, without a division
-            if (Math.abs(f) < bearable) continue;
-            double q = Math.abs(f) / bearable;
+        for (IntArrayList some : known ? strained() : new IntArrayList[0]) for (int c = 0; c < some.size(); c++) {
+            int e = some.getInt(c);
+            double f = stiff[e] * (u[b[e]] - u[a[e]]), bearable = kind[e] == 2 && f < 0 ? hangs[e] : bears[e], q = Math.abs(f) / bearable;
             if (q <= EASE) continue;
             over = true;
             double most = kind[e] != 2 ? SHEARS : f > 0 ? CRUSHES : TEARS;
@@ -1576,6 +1593,19 @@ public final class Frame {
         changed |= over | pushed | !waits.isEmpty();
     }
 
+    /** Bonds that bear all they can or more, hardly any, in their order: what one of them does now changes no other's load before the next. */
+    private IntArrayList[] strained() {
+        IntArrayList[] all = new IntArrayList[Split.parts(m, MANY)];
+        Split.each(m, MANY, (from, to, part) -> {
+            IntArrayList some = all[part] = new IntArrayList();
+            for (int e = from; e < to; e++) if (on[e]) {
+                double f = stiff[e] * (u[b[e]] - u[a[e]]);
+                if (!(Math.abs(f) < (kind[e] == 2 && f < 0 ? hangs[e] : bears[e]))) some.add(e);
+            }
+        });
+        return all;
+    }
+
     private int flood(int[] q, int t, boolean[] seen) {
         for (int k = 0; k < t; k++) for (int c = first[q[k]]; c < first[q[k] + 1]; c++) {
             int e = bonds[c];
@@ -1591,16 +1621,9 @@ public final class Frame {
 
     private void release(double[] tip) {
         if (!parted) return;
-        boolean[] seen = new boolean[n];
-        int[] q = new int[n];
-        int t = 0;
-        for (int i = 0; i < n; i++) if (!here[i]) seen[i] = true;
-        else if (fixed[i]) {
-            seen[i] = true;
-            q[t++] = i;
-        }
-        flood(q, t, seen);
-        for (int i = 0; i < n; i++) if (!seen[i]) {
+        int[] none = adrift(), q = none.length == 0 ? none : new int[n];
+        boolean[] seen = none.length == 0 ? null : new boolean[n];
+        for (int i : none) if (!seen[i]) {
             seen[i] = true;
             q[0] = i;
             int[] part = Arrays.copyOf(q, flood(q, 1, seen));
@@ -1613,6 +1636,15 @@ public final class Frame {
             loose.add(new Loose(part, tips ? tip[1] : 0, tips ? tip[2] : 0, why));
         }
         parted = false;
+    }
+
+    /** All that has no way to the ground, in the order of its numbers. */
+    int[] adrift() {
+        int[] none;
+        if (footing == null) none = (footing = new Footing(this)).all();
+        else none = footing.lost(untied);
+        untied.clear();
+        return none;
     }
 
     // ---- load: conjugate gradients; the preconditioner solves columns exactly and what goes from column to column in large ({@link Coarse}) ----
@@ -1870,6 +1902,8 @@ public final class Frame {
     // ---- reach: load counts how much a bond carries, not how far; a block too far from all that holds it, and further than it stood, breaks off ----
 
     private static final int WAY = Reach.WAY;
+    /** Bonds in a part of the work. */
+    private static final int MANY = 1 << 15;
     /** So many blocks are gone through sooner than another thread wakes. */
     private static final int FEW = 256;
 
