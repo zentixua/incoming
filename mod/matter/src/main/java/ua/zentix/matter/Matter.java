@@ -519,7 +519,7 @@ public final class Matter {
             if (other || moved || eye.distanceTo(seenFrom) > .1 * eye.distanceTo(at) + 8) { engine.clear(); other = true; seenFrom = eye; ready = false; }
             if (moved) engine.grid.forget();
             originX = origin(eye.x); originZ = origin(eye.z);
-            if (other) { engine.law.finest = 0; engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ)); }
+            if (other) { engine.law.finest = pass.cost().rare() ? 1 : 0; engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ)); }
         }
         if (!comes.isEmpty()) {
             long until = System.nanoTime() + LOOKS; if (idle) blocks.expects(comes.getFirst().ground); blocks.frame(world, originX, originZ, eye);
@@ -1180,7 +1180,7 @@ public final class Matter {
             if (single && !crosses) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
-        if (crosses) { boolean done = across == over.length; if (around.watched()) around.told(done ? "gap crossed" : "gap goes on", Arrays.stream(over).sum(), engine.steps - stepped, "s the clock leapt, steps in this frame"); engine.wait = EXACT; engine.law.finest = 0; engine.then = 0; if (done) over = NONE; }
+        if (crosses) { boolean done = across == over.length; if (around.watched()) around.told(done ? "gap crossed" : "gap goes on", Arrays.stream(over).sum(), engine.steps - stepped, "s the clock leapt, steps in this frame"); engine.wait = EXACT; engine.law.finest = pass.cost().rare() ? 1 : 0; engine.then = 0; if (done) over = NONE; }
         if (over == NONE) taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
