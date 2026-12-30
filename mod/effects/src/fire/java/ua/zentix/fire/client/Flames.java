@@ -15,6 +15,7 @@ import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -304,16 +305,22 @@ final class Flames {
     private void gather(ClientLevel level, List<Vec3> eyes) {
         for (Blaze b : blazes) b.burns.clear();
         List<long[]> homeless = new ArrayList<>();
-        Seen.flames(level, (at, flames) -> {
-            if (eyes.stream().allMatch(eye -> eye.distanceToSqr(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)) > FAR * FAR)) return;
-            int[] p = {BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at)};
-            for (Blaze b : blazes) {
-                if (b.lo[0] <= p[0] && p[0] <= b.hi[0] && b.lo[1] <= p[1] && p[1] <= b.hi[1] && b.lo[2] <= p[2] && p[2] <= b.hi[2]) {
-                    b.burns.put(at, (byte) (flames * 85));
-                    return;
+        Seen.burning(level, (chunk, blocks) -> {
+            int x0 = ChunkPos.getX(chunk) << 4, z0 = ChunkPos.getZ(chunk) << 4;
+            // a town has a hundred boxes, a chunk a few
+            List<Blaze> here = new ArrayList<>();
+            for (Blaze b : blazes) if (b.lo[0] < x0 + 16 && b.hi[0] >= x0 && b.lo[2] < z0 + 16 && b.hi[2] >= z0) here.add(b);
+            Seen.flames(level, chunk, (at, flames) -> {
+                int x = BlockPos.getX(at), y = BlockPos.getY(at), z = BlockPos.getZ(at);
+                if (far(eyes, x, y, z)) return;
+                for (Blaze b : here) {
+                    if (b.lo[0] <= x && x <= b.hi[0] && b.lo[1] <= y && y <= b.hi[1] && b.lo[2] <= z && z <= b.hi[2]) {
+                        b.burns.put(at, (byte) (flames * 85));
+                        return;
+                    }
                 }
-            }
-            homeless.add(new long[] {at, flames * 85});
+                homeless.add(new long[] {at, flames * 85});
+            });
         });
         for (long[] h : homeless) {
             BlockPos at = BlockPos.of(h[0]);
@@ -335,6 +342,11 @@ final class Flames {
             return true;
         });
         blazes.sort(Comparator.comparingDouble(b -> b.distance(eyes)));
+    }
+
+    private static boolean far(List<Vec3> eyes, int x, int y, int z) {
+        for (Vec3 eye : eyes) if (eye.distanceToSqr(x, y, z) <= FAR * FAR) return false;
+        return true;
     }
 
     private void read(ClientLevel level) {

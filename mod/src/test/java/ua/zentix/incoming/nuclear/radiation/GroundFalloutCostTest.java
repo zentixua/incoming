@@ -13,7 +13,7 @@ import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What a ground field costs and what its reach leaves out (change 8 of time.md §9; review of PR #785 round 1).
+ * What a ground field costs and what its reach leaves out (rule 4 of time.md §8.3; review of PR #785 round 1).
  * 15 kt surface burst, wind 6.7 m/s toward +x.
  */
 class GroundFalloutCostTest {

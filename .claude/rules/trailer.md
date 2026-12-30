@@ -24,8 +24,7 @@ icon from a trailer frame; the mod's icon is the pixel icon `docs/media/icon.png
   blocks from the target; distance fog (render distance 12: ~60 % at 100 blocks) adds whiteness far away. A player
   underwater or on land makes no difference. The trailer's
   onboard plan is shot at noon with render distance 24, and the edit takes video from the “close” mark (150 blocks to
-  the target). Volume puffs at the projectile's plume, on which the camera rides, are placed with a one-tick lag
-  (`Exhaust.volume`): otherwise the last stretch lands in front of the lens. Game language during filming is
+  the target). Game language during filming is
   `INCOMING_LANG`; plans with game text in frame (`.hud()`) are shot in en_us and ru_ru, `edit.py` takes the take by
   `--lang`.
 - Sound is assembled from the log (`Recorder`), and the engine reports a sound only at start: loops started

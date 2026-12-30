@@ -22,4 +22,16 @@ public interface Place {
     static long key(int x, int y, int z) {
         return (x & 0x3FFFFFFL) << 38 | (z & 0x3FFFFFFL) << 12 | y & 0xFFFL;
     }
+
+    static int x(long key) {
+        return (int) (key >> 38);
+    }
+
+    static int y(long key) {
+        return (int) (key << 52 >> 52);
+    }
+
+    static int z(long key) {
+        return (int) (key << 26 >> 38);
+    }
 }

@@ -8,6 +8,11 @@ public final class Looks {
         return charred | soot << 3 | ember << 5 | flames << 7 | (wet ? 1 << 9 : 0);
     }
 
+    /** What of it is on the block itself: char, soot and embers. */
+    public static int skin(int looks) {
+        return looks & 127;
+    }
+
     /** 0..4. */
     public static int charred(int looks) {
         return looks & 7;

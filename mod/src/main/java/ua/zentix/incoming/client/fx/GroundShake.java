@@ -36,14 +36,8 @@ public final class GroundShake {
      * distinguish strengths. Presentation.
      */
     static final double QUIET_MPS = 1e-4, FULL_OVER_THRESHOLD = 1000;
-    /** Last ground wave at the player (client scenario line). */
-    private static String last = "-";
 
     private GroundShake() {}
-
-    public static String describe() {
-        return last;
-    }
 
     /**
      * Ground wave source {@code source} at {@code pos} occurred at (server) game tick {@code sourceTick}: impulse and rumble —
@@ -60,10 +54,9 @@ public final class GroundShake {
         double seconds = s.durationSeconds() + BODY_RING_S;
         // ticks already elapsed since the source on the server during packet travel (and server detonation work)
         double age = Math.max(0, level.getGameTime() - sourceTick);
-        last = String.format(Locale.ROOT, "ground r %.0f m arrival %.2f s ppv %.2f mm/s %.2f Hz felt %.2f jolt %.2f for %.2f s, %.0f ticks after the source",
-                range, s.arrivalSeconds(), 1000 * s.peakVelocityMps(), s.frequencyHz(), s.perceptibility(), strength(s), seconds, age);
         // rare event (bomb ground impact, buried blast): line for post-game log analysis
-        Incoming.LOG.info("Ground wave at the player: {}", last);
+        Incoming.LOG.info("Ground wave at the player: {}", String.format(Locale.ROOT, "ground r %.0f m arrival %.2f s ppv %.2f mm/s %.2f Hz felt %.2f jolt %.2f for %.2f s, %.0f ticks after the source",
+                range, s.arrivalSeconds(), 1000 * s.peakVelocityMps(), s.frequencyHz(), s.perceptibility(), strength(s), seconds, age));
         Effects.add(new Arrival(20 * s.arrivalSeconds(), 20 * seconds, age, BlastTime.ticks(), late -> arrive(s, seconds, late, seed)));
     }
 
