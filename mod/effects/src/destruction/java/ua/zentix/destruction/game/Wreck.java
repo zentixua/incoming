@@ -798,6 +798,12 @@ public final class Wreck {
         return aloft.size();
     }
 
+    /** For tests: the motion meets an error at the next piece. */
+    void spoil() {
+        orders.add(run::spoil);
+        idle = 0;
+    }
+
     /** For tests: the heights of all that is in the air, in one sum. */
     double height() {
         double sum = 0;
@@ -807,12 +813,6 @@ public final class Wreck {
             sum += way == null ? y : way.centre(x, y, z, x, y, z).y + y;
         }
         return sum;
-    }
-
-    /** For tests: the motion meets an error at the next piece. */
-    void spoil() {
-        orders.add(run::spoil);
-        idle = 0;
     }
 
     /** For tests: a law that never ends. */
