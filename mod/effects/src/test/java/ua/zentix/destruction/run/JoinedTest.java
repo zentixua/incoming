@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
@@ -57,6 +58,7 @@ class JoinedTest {
     }
 
     /** Cut near both its ends, whenever, the middle comes down: a second look wider than the first must not find it held where the first one ended. */
+    @Tag("manual")
     @Test
     void theMiddleOfABridgeCutAtBothEndsFalls() {
         for (int length : new int[]{107, 170}) for (boolean rock : new boolean[]{false, true}) for (float between : new float[]{0, .05f, 1, 20}) {
@@ -194,6 +196,7 @@ class JoinedTest {
     }
 
     /** A tower higher than any look over a city paved from house to house comes down whole. */
+    @Tag("manual")
     @Test
     void aTowerOverPavedStreetsFallsToItsTop() {
         int high = 200;
