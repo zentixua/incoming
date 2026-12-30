@@ -165,8 +165,8 @@ public final class Frame {
         private static final int BROAD = 256;
         /** Built things touch it if there is one from below or a side for so many blocks of its breadth: the trees of a hill are fewer (est.). */
         private static final int TOUCHED = 4;
-        /** So far, blocks, a way from a mass down to the land is looked for. */
-        private static final int WAY = 1 << 16;
+        /** So many blocks one look goes over for the ways from masses down to the land; what is asked after that has none, and is an island. */
+        private int ways = 1 << 16;
         private static final byte NONE = 0, LAND = 1, FLOATS = 2, VAST = 3;
         private final Cells c;
         /** What the caller knows to have lost its hold, {@link #hangs}: no ground, whatever it is made of. */
@@ -308,66 +308,75 @@ public final class Frame {
         }
 
         /**
-         * What natural blocks that are no land themselves carry of the mass down to the land or to a part of a building: the walls of a house of plain stone under its roof, of which over a band of windows only the
-         * corners go down, or the rest of a stone roof on walls of another kind. Never more than the weakest place of the way bears: every step from there on is a cut through it, down a block it stands, sideways it holds by shear. So the
-         * thin bridge from an island to a cliff carries next to nothing, however much of the island's own underside hangs together with it.
+         * What natural blocks that are no land themselves carry of the mass down to the land or to a part of a building: the walls of a house of plain stone under its roof, of which over
+         * a band of windows only the corners go down, or the rest of a stone roof on walls of another kind. Infinite where it stands on such: a column that goes straight down is land
+         * whatever is on it. Else never more than the weakest place of the way bears. How far a block is from the land is counted in steps sideways alone, so each number parts the
+         * mass from the land by blocks that only hold it from beside: the thin bridge or ledge of an island carries next to nothing, however much of its own underside hangs together with it.
          */
         private double carried(LongArrayList mass) {
-            LongOpenHashSet own = new LongOpenHashSet(mass);
-            Long2IntOpenHashMap far = new Long2IntOpenHashMap();
-            far.defaultReturnValue(-1);
-            LongArrayList q = new LongArrayList(), touch = new LongArrayList(), from = new LongArrayList();
+            LongOpenHashSet own = new LongOpenHashSet(mass), met = new LongOpenHashSet();
+            LongArrayList q = new LongArrayList(), land = new LongArrayList();
             for (long m : mass) for (int[] o : SIDE) {
                 long n = beside(m, o);
-                if (o[1] <= 0 && thin(n, own) && far.putIfAbsent(n, Integer.MAX_VALUE) == -1) {
-                    q.add(n);
-                    touch.add(n);
-                }
+                if (o[1] <= 0 && thin(n, own) && met.add(n)) q.add(n);
             }
-            for (int k = 0; k < q.size() && q.size() < WAY; k++) {
+            for (int k = 0; k < q.size() && ways > 0; k++, ways--) {
                 long p = q.getLong(k);
                 Stuff under = c.at(x(p), y(p) - 1, z(p));
                 if (deep(x(p), y(p), z(p)) || under.form() == Stuff.Form.PLATE && !under.natural()) {
-                    from.add(p);
-                    far.put(p, 0);
+                    land.add(p);
                     continue;
                 }
                 for (int[] o : SIDE) {
                     long n = beside(p, o);
-                    if (thin(n, own) && far.putIfAbsent(n, Integer.MAX_VALUE) == -1) q.add(n);
+                    if (thin(n, own) && met.add(n)) q.add(n);
                 }
             }
-            // from the land back to the mass
-            for (int k = 0; k < from.size(); k++) for (int[] o : SIDE) {
-                long n = beside(from.getLong(k), o);
-                if (far.get(n) != Integer.MAX_VALUE) continue;
-                far.put(n, far.get(from.getLong(k)) + 1);
-                from.add(n);
+            Long2IntOpenHashMap far = new Long2IntOpenHashMap();
+            far.defaultReturnValue(Integer.MAX_VALUE);
+            for (long p : land) far.put(p, 0);
+            // from the land back to the mass: first all that stands on what is so far, then one step on
+            LongArrayList now = land, all = new LongArrayList();
+            for (int d = 0; !now.isEmpty(); d++) {
+                LongArrayList next = new LongArrayList();
+                for (int i = 0; i < now.size(); i++) {
+                    long p = now.getLong(i), up = key(x(p), y(p) + 1, z(p));
+                    if (far.get(p) < d) continue;
+                    if (met.contains(up) && far.get(up) > d) {
+                        far.put(up, d);
+                        now.add(up);
+                    }
+                }
+                for (long p : now) if (far.get(p) == d) {
+                    all.add(p);
+                    for (int[] o : SIDE) {
+                        long n = beside(p, o);
+                        if (o[1] <= 0 && met.contains(n) && far.get(n) > d + 1) {
+                            far.put(n, d + 1);
+                            next.add(n);
+                        }
+                    }
+                }
+                now = next;
             }
-            int near = Integer.MAX_VALUE;
-            double last = 0;
+            int from = Integer.MAX_VALUE;
             for (long m : mass) for (int[] o : SIDE) {
-                long n = beside(m, o);
-                int at = o[1] > 0 ? -1 : far.get(n);
-                if (at < 0 || at == Integer.MAX_VALUE) continue;
-                near = Math.min(near, at);
-                last += bears(m, n, o);
+                int at = o[1] > 0 ? Integer.MAX_VALUE : far.get(beside(m, o));
+                if (at != Integer.MAX_VALUE) from = Math.min(from, o[1] < 0 ? at : at + 1);
             }
-            if (near == Integer.MAX_VALUE) return 0;
-            double[] cut = new double[near + 1];
-            cut[0] = last;
-            for (long p : from) if (far.get(p) > 0 && far.get(p) <= near) for (int[] o : SIDE) {
-                long n = beside(p, o);
-                if (far.get(n) == far.get(p) - 1) cut[far.get(p)] += bears(p, n, o);
-            }
+            if (from == Integer.MAX_VALUE) return 0;
+            if (from == 0) return Double.POSITIVE_INFINITY;
+            double[] holds = new double[from + 1];
+            for (long p : all) if (far.get(p) <= from) for (int[] o : SIDE) if (far.get(beside(p, o)) == far.get(p) - 1) holds[far.get(p)] += bears(p, o);
+            for (long m : mass) for (int[] o : SIDE) if (o[1] == 0 && far.get(beside(m, o)) == from - 1) holds[from] += bears(m, o);
             double least = Double.POSITIVE_INFINITY;
-            for (double w : cut) least = Math.min(least, w);
+            for (int d = 1; d <= from; d++) least = Math.min(least, holds[d]);
             return least;
         }
 
-        /** What a block gives to the one on that side of it: standing on it all it has, as a column that goes straight down is land whatever is on it. */
-        private double bears(long p, long n, int[] to) {
-            if (to[1] < 0) return Double.POSITIVE_INFINITY;
+        /** What a block gives to the one beside or over it that holds it. */
+        private double bears(long p, int[] to) {
+            long n = beside(p, to);
             Stuff.Hold a = c.at(x(p), y(p), z(p)).hold(), b = c.at(x(n), y(n), z(n)).hold();
             return to[1] > 0 ? Math.min(a.pull(), b.pull()) : Math.min(a.shear(), b.shear());
         }

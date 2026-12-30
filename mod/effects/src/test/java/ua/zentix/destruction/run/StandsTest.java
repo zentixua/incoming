@@ -117,6 +117,25 @@ class StandsTest {
         }
     }
 
+    /** A tower of boards or brick that somebody built up to a ledge of an island carries the ledge and not the island. */
+    @Test
+    void aTowerUnderALedgeCarriesNoIsland() {
+        for (boolean cut : new boolean[]{true, false}) {
+            Stuff s = cut ? Stuffs.ROCK : Stuffs.SOIL;
+            Town t = new Town().box(0, 20, 0, 12, 27, 12, s).box(-1, 20, 6, -1, 21, 6, s).box(-1, 0, 6, -1, 19, 6, cut ? Stuffs.BRICK : Stuffs.BOARDS);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            if (cut) for (int y = 5; y < 8; y++) c.remove(-1, y, 6, 0, 0, 0, true);
+            else c.remove(6, 27, 6, 0, 0, 0, true);
+            c.close();
+            run(c);
+            int left = 0;
+            for (int x = 0; x < 13; x++) for (int z = 0; z < 13; z++) for (int y = 20; y < 28; y++) if (c.at(x, y, z).solid()) left++;
+            assertEquals(13 * 13 * 8 - (cut ? 0 : 1), left, "of an island over a tower" + (cut ? " that was cut" : ", a block taken off it"));
+            c.free();
+        }
+    }
+
     /** An island that a thin bridge of its own stone joins to a cliff is one all the same: the bridge cut, or a crater on the island, takes no more than itself. */
     @Test
     void aThinBridgeOfStoneCarriesNoIsland() {
