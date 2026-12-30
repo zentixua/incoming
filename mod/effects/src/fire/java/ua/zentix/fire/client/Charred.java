@@ -57,7 +57,7 @@ final class Charred extends BakedModelWrapper<BakedModel> {
     public ModelData getModelData(BlockAndTintGetter level, BlockPos p, BlockState s, ModelData d) {
         d = super.getModelData(level, p, s, d);
         var world = Minecraft.getInstance().level;
-        int looks = world == null ? 0 : Seen.looks(world, p, s);
+        int looks = world == null ? 0 : Looks.skin(Seen.looks(world, p, s));
         return looks == 0 ? d : d.derive().with(LOOKS, looks).with(WHERE, p.asLong() * 0x9E3779B97F4A7C15L >>> 32).build();
     }
 

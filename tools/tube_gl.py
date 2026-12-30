@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy", "pillow"]
+# dependencies = ["pyopengl", "numpy", "glfw", "scipy", "pillow"]
 # ///
 """The law of thin smoke's tubes as shipped (shaders/include/tube.glsl) on Mesa llvmpipe, no game, display or card:
 
@@ -11,22 +11,20 @@ wall in it; a trail whole against the same trail cut into pieces; how much matte
 opaque a trail comes out against the law's Gaussian (TrailModel). Exit 1 on a failed check."""
 import math
 import sys
-from pathlib import Path
 
 import numpy as np
+from scipy.special import ndtr as PHI
 
-HERE = Path(__file__).resolve()
-exec(compile(HERE.with_name("see_through_gl.py").read_text().split("\ncontext()\n", 1)[0], "see_through_gl.py", "exec"))
+from llvmpipe import CORE, FAILED, INCLUDE, check, compiled, compileProgram, compileShader, context, filters, g
+
 context()
 N = 96
-PHI = np.vectorize(lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2))))
 HEAD = "#version 150\n" + (INCLUDE / "tube.glsl").read_text()
 VERT = "#version 150\nin vec2 p;out vec2 uv;void main(){uv=p;gl_Position=vec4(p,0.,1.);}"
 
 
 def run(body, uniforms="", textures=None, **values):
-    program = compileProgram(compileShader(VERT, g.GL_VERTEX_SHADER),
-                             compileShader(HEAD + uniforms + "\nin vec2 uv;out vec4 o;void main(){" + body + "}", g.GL_FRAGMENT_SHADER), validate=False)
+    program = compiled(VERT, HEAD + uniforms + "\nin vec2 uv;out vec4 o;void main(){" + body + "}")
     target, fbo, vao, vbo = g.glGenTextures(1), g.glGenFramebuffers(1), g.glGenVertexArrays(1), g.glGenBuffers(1)
     g.glActiveTexture(g.GL_TEXTURE0 + 5)
     g.glBindTexture(g.GL_TEXTURE_2D, target)
@@ -136,8 +134,7 @@ def baked():
 texture = g.glGenTextures(1)
 g.glActiveTexture(g.GL_TEXTURE0)
 g.glBindTexture(g.GL_TEXTURE_3D, texture)
-for key in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
-    g.glTexParameteri(g.GL_TEXTURE_3D, key, g.GL_LINEAR)
+filters(g.GL_TEXTURE_3D, g.GL_LINEAR)
 g.glTexParameteri(g.GL_TEXTURE_3D, g.GL_TEXTURE_MAX_LEVEL, 0)
 g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA8, 64, 64, 64, 0, g.GL_RGBA, g.GL_UNSIGNED_BYTE, baked())
 FIELD = ("ivec2 g=ivec2(gl_FragCoord.xy);uint h=uint(g.x)*0x8da6b343u^uint(g.y)*0xd8163841u;vec3 at;"
@@ -220,6 +217,8 @@ if sys.argv[1:2] == ["picture"]:
 
 # a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
 smoke = Smoke(1440, 300)
+g.glEnable(g.GL_SCISSOR_TEST)      # only the middle third is measured: away from the ends of the trail
+g.glScissor(480, 0, 480, 300)
 for depth in (.1, .2, .5, 1, 2, 5, 15):
     seen = np.zeros(300)
     for turn in range(24):

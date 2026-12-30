@@ -31,6 +31,9 @@ public interface Land {
     /** The kind of ground there. */
     default Dust farKind(int x, int z) { return Dust.EARTH; }
 
+    /** Whether anything tells of that kind; else it is a guess. */
+    default boolean farKnown(int x, int z) { return true; }
+
     /** The kind of ground this block is. */
     default Dust kind(BlockState block) { return Dust.EARTH; }
 

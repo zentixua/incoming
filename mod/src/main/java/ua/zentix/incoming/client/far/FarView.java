@@ -39,11 +39,6 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
         return Math.pow(ambient, Sight.ADAPT);
     }
 
-    /** {@link #skyLuminance()} for {@code level} without frame view (no world — day). */
-    public static double skyLuminance(@org.jetbrains.annotations.Nullable ClientLevel level, float partial) {
-        return level == null ? 1 : Math.pow(ambient(level, partial), Sight.ADAPT);
-    }
-
     /** Same view with frame eye adaptation exposure ({@link Sight#exposure}: fire at eye in this frame). */
     public FarView exposed(double exposure) {
         return new FarView(camera, forward, left, up, partial, far, pixel, edge, ambient, exposure, sky, range, world, clouds, rain, air);
@@ -59,11 +54,6 @@ public record FarView(Vec3 camera, Vector3f forward, Vector3f left, Vector3f up,
 
     private static float ratio(float a, float b) {
         return b <= 1e-4f ? 1 : a / b;
-    }
-
-    /** {@link WorldLight#open} brightness (screen): normalizes fireball light on billows ({@code fx.vsh}). */
-    public float skyLight() {
-        return 0.2126f * sky.x() + 0.7152f * sky.y() + 0.0722f * sky.z();
     }
 
     /**
