@@ -390,7 +390,7 @@ public final class MatterPicture {
             if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
         }
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
-        bind(next); nodes(coords, e.total); if (waves.crest() > 0) grains.thrown(waves.crest()); grains.step(dt, waves);
+        bind(next); nodes(coords, e.total); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
 
@@ -436,9 +436,11 @@ public final class MatterPicture {
     void shine(float sunX, float sunY, float sunZ, List<Ball> lights, @Nullable Open lamps, float eyeX, float eyeY, float eyeZ) {
         placed = false; this.lamps = lamps; lampsEye[0] = eyeX; lampsEye[1] = eyeY; lampsEye[2] = eyeZ;
         // the later solution becomes the earlier; the light of the one there is comes into its own half again
+        boolean another = e.time != to;
         if (Double.isNaN(to)) { turn = -1; to = e.time; shown = to; } else if (e.time != to) { late ^= 1; from = to; to = e.time; again = begun; begun = 0; System.arraycopy(drawns, 128, drawns, 0, 128); System.arraycopy(hots[1], 0, hots[0], 0, e.hot.length); System.arraycopy(skins[1], 0, skins[0], 0, e.skin.length); }
         System.arraycopy(drawn, 0, drawns, 128, 128); if (Double.isNaN(from)) System.arraycopy(drawn, 0, drawns, 0, 128);
         System.arraycopy(e.hot, 0, hots[1], 0, e.hot.length); System.arraycopy(e.skin, 0, skins[1], 0, e.skin.length); if (Double.isNaN(from)) { hots[0] = hots[1].clone(); skins[0] = skins[1].clone(); }
+        if (another) grains.show(late);
         turn = sun[0] * sunX + sun[1] * sunY + sun[2] * sunZ < .99999f || turn < 0 ? 4 : turn + 1 & 3;
         sun[0] = sunX; sun[1] = sunY; sun[2] = sunZ;
         for (int i = 0; i < 2; i++) { Pair p = pairs[i]; p.pace[late] = p.turns.since(1); p.back = (again >> 2 * i & 3) == 0 && !Double.isNaN(from) ? p.pace[late ^ 1] : p.pace[late]; }
@@ -450,7 +452,7 @@ public final class MatterPicture {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, late * half(), half(), GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
-        grains.gather(late); buffers(); prepareLight(e.total);
+        buffers(); prepareLight(e.total);
         light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); all(); light.i("RIM", 2);
         for (int l = 1; l < e.grid.deep; l++) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where finer bricks are the light is theirs
         MatterGl.mark("light"); light.i("RIM", 1);

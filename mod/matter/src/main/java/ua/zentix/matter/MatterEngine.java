@@ -234,7 +234,7 @@ public final class MatterEngine {
         else if (prepared < PROGRAMS.length + AMONG.length) MatterGl.program(AMONG[prepared - PROGRAMS.length], SOLID);
         else if (prepared == PROGRAMS.length + AMONG.length) MatterGl.program("adv_m", SLOW);
         else if (prepared == PROGRAMS.length + AMONG.length + 1) MatterGl.program("adv_m", SOLID, SLOW);
-        else if (prepared == PROGRAMS.length + AMONG.length + 2) Bodies.warm();
+        else if (prepared == PROGRAMS.length + AMONG.length + 2) { Bodies.warm(); MatterGl.program("gather", "TOLD_1"); }
         else if (!MatterPicture.prepare(prepared - PROGRAMS.length - AMONG.length - 3)) return false;
         prepared++;
         return true;
@@ -940,6 +940,7 @@ public final class MatterEngine {
         for (Release r : now) if (r.age() < Givers.FRESH) givers.add(r); gaze();
         MatterCalls.mark(null); boolean far = dt > ALONG; now = now.stream().map(r -> far ? r.along(blocks, dt, law.windX, law.windZ, law.stable) : r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze(); waves.rolls(time, end, blocks, law.angle, eyeX, eyeZ, rolling(tight) * grid.slots);
+        picture.grains.comes(waves);
         double left = Math.exp(-dt / THROWN); thrown *= left; heavy *= left; for (Release r : now) { double g = r.amounts().grains(); thrown += g; heavy += g * r.dust().heavy(); }
         double[] of = new double[now.size()];
         for (int i = 0; i < of.length; i++) { hard = Math.max(hard, of[i] = parts(now.get(i), dt)); if (of[i] > 1) driven = end + CALMS; }
@@ -955,6 +956,7 @@ public final class MatterEngine {
             for (int k = 1; k < 3; k++) { int pass = k; add(pass == 1 ? Costs.SECOND : Costs.THIRD, () -> transport(pass)); }
             add(Costs.GIVE, () -> give(d));
             works.add(new Works.Work(Costs.CARRY, costs.of(Costs.CARRY), () -> { if (total > 0) { show(); picture.carry(d, dt, waves); } else picture.clear(); steps++; time += d; gusts.pass(d, law.windX, law.windZ); givers.pass(d, law.windX, law.windZ); }, false));
+            if (i == n - 1 && picture.grains.on()) for (int l = 0; l < Grains.LEVELS; l++) { int level = l; add(Costs.GRAINS, () -> picture.grains.gather(level)); }
             add(Costs.VELOCITY, () -> velocity(next)); add(Costs.PRESSURE, this::pressure); add(Costs.AVERAGE, () -> { average(u, 1); aprons(u, LAST); measure(next); });
         }
         // the light of the solution comes in the last of the step's frames, after its works

@@ -427,8 +427,11 @@ final class Waves {
         roomed = celled = 0; return true;
     }
 
-    /** The crest of the rolls that run in the step under way, m; 0: none does. */
-    float crest() { float most = 0; for (int k = 0; k < rolling; k++) most = Math.max(most, roll[6 * k + 5]); return most; }
+    /** The highest crest of the rolls that reach within {@code reach} m of a place in the step under way, m; 0: none does. */
+    float crest(float x, float z, float reach) {
+        float most = 0; for (int k = 0; k < rolling; k++) { double off = Math.hypot(x - roll[6 * k], z - roll[6 * k + 1]); if (roll[6 * k + 3] > off - reach && roll[6 * k + 2] < off + reach) most = Math.max(most, roll[6 * k + 5]); }
+        return most;
+    }
 
     void use(MatterGl.Program q, double from, double until) {
         int n = 0;

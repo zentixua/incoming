@@ -24,6 +24,8 @@ import java.util.List;
 public final class GlKeep {
     /** Texture, storage buffer and image units the engine's programs use. */
     static final int UNITS = 13, BUFFERS = 8, IMAGES = 7;
+    /** Units {@link GlStateManager} knows ({@code TEXTURE_COUNT}). */
+    private static final int GAMES = 12;
     private static final int[] TARGETS = {GL11C.GL_TEXTURE_2D, GL12C.GL_TEXTURE_3D, GL30C.GL_TEXTURE_2D_ARRAY};
     private static final int[] BINDINGS = {GL11C.GL_TEXTURE_BINDING_2D, GL12C.GL_TEXTURE_BINDING_3D, GL30C.GL_TEXTURE_BINDING_2D_ARRAY, GL33C.GL_SAMPLER_BINDING};
     private static final int[] UNPACK = {GL11C.GL_UNPACK_ALIGNMENT, GL11C.GL_UNPACK_ROW_LENGTH, GL11C.GL_UNPACK_SKIP_ROWS, GL11C.GL_UNPACK_SKIP_PIXELS, GL12C.GL_UNPACK_IMAGE_HEIGHT, GL12C.GL_UNPACK_SKIP_IMAGES};
@@ -62,7 +64,8 @@ public final class GlKeep {
     public void restore() {
         MatterGl.named(null);
         for (int u = 0; u < UNITS; u++) {
-            unit(GL13C.GL_TEXTURE0 + u); GlStateManager._bindTexture(units[u * BINDINGS.length]);
+            // the game's cache ends with its twelfth unit: those past it are OpenGL's alone
+            if (u < GAMES) { unit(GL13C.GL_TEXTURE0 + u); GlStateManager._bindTexture(units[u * BINDINGS.length]); } else GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + u);
             for (int k = 0; k < TARGETS.length; k++) GL11C.glBindTexture(TARGETS[k], units[u * BINDINGS.length + k]);
             GL33C.glBindSampler(u, units[u * BINDINGS.length + TARGETS.length]);
         }
