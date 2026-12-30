@@ -133,7 +133,8 @@ paths:
   the newest position; big jumps are immediate. Never draw a far flight where its packet has it: it stands and jumps by up to 4 ticks. `UnevenLineTest`, `ArrivalQueueTest`; in
   the game `diag line=3`, `diag flown=1` with `film`, and `tools/flown.py --frames`. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the
   model turns from south.
-- **It passes both ways on that clock.** From far into view it goes on from where the far view drew it (`ArrivalQueue.comeInFlight`, interceptors too): the server's first
+- **It passes both ways on that clock.** From far into view the entity takes over the far flight's own way and clock (`ArrivalQueue.Way`, interceptors too), so it may stand over a chunk the client does not hold and is
+  always ticked there (`isAlwaysTicking`); in its last dive it hurries (`Playout.HURRY`), since a near blast does not wait: the server's first
   position is the place it came at once more, so without it the entity stands two ticks. Out of view `FarPath` takes over the entity's own clock; the first packet goes in the
   tick the client loses the entity (`FarFlights.onStopTracking`), not at the next period: nothing was drawn till then. A new far flight takes the clock of the one nearest to it
   (a bomb: its carrier's). `ComeInFlightTest`, `LeaveFlightTest`, `FarPathTest`.

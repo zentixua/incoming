@@ -247,7 +247,7 @@ final class FarPath {
         clock.count(came, newest, news);
         news = false;
         came = 0;
-        clock.go(newest, t -> keeps(f), 0);
+        clock.go(newest, t -> keeps(f), 0, false);
         clock.ticked();
         off = off.scale(Playout.EASE);
         yawOff *= (float) Playout.EASE;

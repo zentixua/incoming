@@ -25,6 +25,8 @@ public final class Playout {
     static final double DIVE_LAG = 0;
     /** Share of the server rate by which the clock speeds up or slows down per tick of distance from what it keeps. */
     static final double PULL = 0.05;
+    /** The same, for what it is late by, of an entity that came into view in its last dive: it has ten ticks or so to be at the target with its blast. */
+    static final double HURRY = 0.1;
     /** Least and most of the server rate the clock runs at while it pulls. */
     static final double SLOWEST = 0.95, FASTEST = 1.5;
     /**
@@ -134,14 +136,14 @@ public final class Playout {
         if (!stalled || word) pace = rate;
     }
 
-    /** Goes on by that client tick: {@code keeps} ticks behind {@code newest} (by the tick shown), {@code ahead} ticks nearer to the limit of its prediction than it says. */
-    public void go(double newest, DoubleUnaryOperator keeps, double ahead) {
+    /** Goes on by that client tick: {@code keeps} ticks behind {@code newest} (by the tick shown), {@code ahead} ticks nearer to the limit of its prediction than it says; {@code hurries}: {@link #HURRY}. */
+    public void go(double newest, DoubleUnaryOperator keeps, double ahead, boolean hurries) {
         double behind = newest - shown, was = shown;
         if (behind > MAX_QUEUE) shown = newest - keeps.applyAsDouble(newest);
         // through a stall the server's projectile flies on at its rate: no pull toward what has not come
         else {
             double lag = keeps.applyAsDouble(shown);
-            shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + PULL * (behind - lag), SLOWEST, FASTEST);
+            shown += stall ? pace : Math.max(rate, 0) * Math.clamp(1 + (hurries && behind > lag ? HURRY : PULL) * (behind - lag), SLOWEST, FASTEST);
             // the lag a released entity gives up on its way to its own clock
             shown += Math.max(0, lag - keeps.applyAsDouble(shown));
         }

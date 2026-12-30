@@ -152,6 +152,62 @@ class UnevenLineTest {
         }
     }
 
+    /**
+     * It dives, comes into view in its last ticks and bursts there: a near blast is shown as it comes, and the body must be by it. How far short, ticks of flight: the mean and the
+     * worst of a hundred lines each.
+     */
+    @Test
+    void whatComesIntoViewInItsDiveReachesItsBlast() {
+        for (double jitter : new double[]{0, 3}) for (int dive : new int[]{25, 45}) {
+            double sum = 0, worst = 0;
+            for (int seed = 1; seed <= 100; seed++) {
+                double d = shortOfANearBlast(jitter, dive, seed);
+                sum += Math.max(0, d) / 100;
+                worst = Math.max(worst, d);
+            }
+            System.out.printf(Locale.ROOT, "near blast, line %.0f, dive of %d ticks: short by %.2f ticks in the mean, %.2f at worst%n", jitter, dive, sum, worst);
+            // the way of the last tick itself is one: the blast is shown as that tick begins
+            assertTrue(sum < 1.3, jitter + ", " + dive + ": " + sum);
+        }
+    }
+
+    private double shortOfANearBlast(double jitter, int dive, long seed) {
+        UUID id = new UUID(8, seed);
+        random.setSeed(seed);
+        queue = new ArrivalQueue();
+        Vec3 v = new Vec3(10, 0, 0), end = new Vec3(10 * 200, 80, 0);
+        boolean[] entity = {false}, burst = {false};
+        double last = 0;
+        List<Message> line = new ArrayList<>();
+        try (FlightPlay play = new FlightPlay()) {
+            for (int n = 1; n <= 200; n++) {
+                last = Math.max(last, n + jitter * random.nextDouble() + (jitter > 0 && random.nextDouble() < 0.02 ? 6 : 0));
+                int tick = n;
+                Vec3 at = new Vec3(10 * n, 80, 0), was = new Vec3(10 * (n - 1), 80, 0);
+                if (n == 200) line.add(new Message(last, () -> burst[0] = true));
+                else if (n > 186) line.add(new Message(last, () -> queue.add(new ArrivalQueue.Sample(was.x, 80, 0, 0, 0))));
+                else if (n == 186) line.add(new Message(last, () -> {
+                    entity[0] = true;
+                    is = queue.comeInFlight(at, 0, 0, v, FlightPlay.way(id, at, v));
+                }));
+                else if (n % 2 == 0) line.add(new Message(last, () -> play.hear(tick, tick % 4 == 0,
+                        FlightPlay.packet(id, 2, at, v, tick >= 200 - dive ? FlightPhase.TERMINAL : FlightPhase.CRUISE, tick, end))));
+            }
+            for (int c = 1, next = 0; ; c++) {
+                while (next < line.size() && line.get(next).at <= c) line.get(next++).run.run();
+                if (burst[0]) return end.subtract(is).x / 10;
+                play.tick(c);
+                if (entity[0]) {
+                    queue.diving(true);
+                    ArrivalQueue.Sample s = queue.next(0, 0, 0, 0, 0);
+                    is = new Vec3(s.x(), 80, 0).add(queue.cameOff());
+                    play.entity(id, is, v, FlightPhase.TERMINAL, c, end, queue);
+                }
+                play.far();
+            }
+        }
+    }
+
     /** On an even line the clock only makes up its lag, by a twentieth of the speed. */
     @Test
     void anEvenLineIsNoWorse() {

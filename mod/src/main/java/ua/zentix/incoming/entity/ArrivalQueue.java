@@ -107,6 +107,8 @@ public final class ArrivalQueue {
     /** From its path to where the far view drew it as it came, and its clock then ({@link #comeInFlight}). */
     private Vec3 cameOff = Vec3.ZERO;
     private double cameAt;
+    /** It came into view flying: in its last dive it hurries ({@link Playout#HURRY}). */
+    private boolean cameIn;
 
     /** What the far view drew farther than this, blocks, from the nearest place the clock may start at is not made up, but jumped over: the server has moved it. */
     private static final double SEEN_OFF = 8;
@@ -143,6 +145,7 @@ public final class ArrivalQueue {
         Vec3 is = new Vec3(on.x(), on.y(), on.z()), off = way.drawn.subtract(is);
         cameOff = off.lengthSqr() > SEEN_OFF * SEEN_OFF ? Vec3.ZERO : off;
         cameAt = clock.shown;
+        cameIn = true;
         return is.add(cameOff);
     }
 
@@ -310,7 +313,7 @@ public final class ArrivalQueue {
             carrier = null;
         } else {
             // released, it stands where its carrier does, held back as far past the carrier's own last position
-            clock.go(newest, this::lag, ahead(clock.shown));
+            clock.go(newest, this::lag, ahead(clock.shown), cameIn && lag == Playout.lag(true));
         }
         clock.ticked();
         while (queue.size() > 2 && first + 1 < Math.floor(clock.shown)) {
