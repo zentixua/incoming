@@ -152,8 +152,8 @@ last, and a great burst ran at 20 for its first four seconds, each slow frame pu
 
     /**
      * The same where a share {@code asides} of the bricks is of matter that gives way: its cells, {@code aside} times coarser than the others' and {@code spare} times at most, grow first and
-     * come back last. Forty rockets' trails took the card's time, and the smoke of their strikes, which had bricks enough, was twice as coarse for it. The steps' cost goes by the bricks:
-     * where the others' part is over the budget by itself they do not wait for that, or a strike under one thin trail stood too dear for seconds.
+     * come back last. The trails of forty motors took the card's time, and the smoke of forty blasts, which had bricks enough, was twice as coarse for it. The steps' cost goes by the bricks:
+     * where the others' part is over the budget by itself they do not wait for that, or a blast under one thin trail stood too dear for seconds.
      */
     static double[] next(double coarser, double aside, double asides, double spare, double ms, double step, double frame, double budget) {
         double own = next(aside, ms, step, frame, budget), all = next(coarser, ms, step, frame, budget), most = Math.clamp(spare, 1, MOST);

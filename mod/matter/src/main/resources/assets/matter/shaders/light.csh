@@ -200,7 +200,7 @@ void main() {
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(max(w, near), wall * u * u * left) < 2e-3) continue;
             // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
             float deep = -.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)), through = exp(deep);
-            // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (`nukeBallFalloff`), and of what leaves the cloud alone
+            // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (the falloff of the drawn ball's light), and of what leaves the cloud alone
             glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall * (through + ROUND_ * sky);
             // a core: held back by itself, then its fall. Held back with the rest, that fall would put out a lamp or a house on fire beside it; the ball it was goes as the fourth power, so evenly once held back
             if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.55, .9, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }

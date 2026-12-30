@@ -34,7 +34,9 @@ public final class PackAir {
     private static final int[] BUFFER = new int[SLOTS];
     private static int from, to, colour, distance, next;
     private static long looked, read, went, told;
-    private static @Nullable ClientLevel world;
+    /** Weak: a look comes only with a frame, and a world left behind would be held until the next one. */
+    private static WeakReference<ClientLevel> world = new WeakReference<>(null);
+    private static boolean known;
     private static WeakReference<Object> pack = new WeakReference<>(null);
     /** Of each frame that is asked for: the open sky's light. */
     private static final double[] LIGHTS = new double[SLOTS];
@@ -50,8 +52,8 @@ public final class PackAir {
      * @param hidden thick fog (water, lava, blindness) is before the eye: that is no far air
      */
     public static void look(ClientLevel level, int scene, Matrix4f camera, int width, int height, float partial, boolean hidden) {
-        if (!active()) { if (world != null) forget(); return; }
-        Object with = ShaderPack.which(); if (level != world || with != pack.get()) { forget(); world = level; pack = new WeakReference<>(with); }
+        if (!active()) { if (known) forget(); return; }
+        Object with = ShaderPack.which(); if (level != world.get() || with != pack.get()) { forget(); world = new WeakReference<>(level); known = true; pack = new WeakReference<>(with); }
         arrived(level, partial);
         long now = System.nanoTime(); if (scene <= 0 || hidden || now - looked < APART || FENCE[next] != 0) return;
         looked = now;
@@ -136,6 +138,6 @@ public final class PackAir {
     /** The world is left, or another pack is on: what was read and what is on its way from the card is no more. */
     public static void forget() {
         for (int i = 0; i < SLOTS; i++) if (FENCE[i] != 0) { GL32C.glDeleteSync(FENCE[i]); FENCE[i] = 0; }
-        AIR.reset(); looked = read = went = 0; world = null;
+        AIR.reset(); looked = read = went = 0; world.clear(); known = false;
     }
 }

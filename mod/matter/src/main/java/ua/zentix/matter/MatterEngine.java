@@ -348,7 +348,7 @@ public final class MatterEngine {
         // the others' cells are as if what gives way were not there, while it still can
         double gives = gives(aside, more, may) + gone(far, old, old - yieldingFar); if (gives == more + old) gives -= grid.readyAside();
         double free = (grid.freeSlots() - held + ready + gives) / slots + (givers.yields() ? TAKES : 0);
-        // a place that was refused says more than any count: a Shahed's cloud kept half a metre in the lowest sixteen, had no slot above them, and showed the border as a straight cut
+        // a place that was refused says more than any count: the cloud of a 50 kg charge kept half a metre in the lowest sixteen, had no slot above them, and showed the border as a straight cut
         if (denied > 0) free = Math.min(free, DENIED); denied = 0;
         tight = tight(tight, (float) free, (float) (leaving / slots), used, few);
     }
@@ -396,8 +396,8 @@ public final class MatterEngine {
     /** How much coarser than the setting's all cells are kept for the card's time ({@link MatterCost#coarser}). */
     float cells = 1;
     private boolean handed;
-    /** A share of the slots that an old burst's fewest bricks leave no room to hold in reserve: with it the strike's cells grew without end, for the old have no more to give. What stays is what the coarse levels keep for themselves
-     * ({@link MatterGrid}) and a little: by .12 a tenth of the store lay idle, and a strike kept for good the cells its first seconds had asked for. */
+    /** A share of the slots that an old burst's fewest bricks leave no room to hold in reserve: with it the new cloud's cells grew without end, for the old have no more to give. What stays is what the coarse levels keep for themselves
+     * ({@link MatterGrid}) and a little: by .12 a tenth of the store lay idle, and a blast kept for good the cells its first seconds had asked for. */
     static final double TAKES = .18;
     /** So few slots count as free once a place was refused: the cells grow by a thirtieth a step till none is. */
     static final double DENIED = .08;
@@ -583,7 +583,7 @@ public final class MatterEngine {
     }
 
     /**
-     * An old column keeps its cells within this share of its radius (est.): the rest is still air beside the stem, whose bricks a new strike needs. The stem itself fills about a third of it, and the picture is the same.
+     * An old column keeps its cells within this share of its radius (est.): the rest is still air beside the stem, whose bricks a new cloud needs. The stem itself fills about a third of it, and the picture is the same.
      */
     private static final float STEM = .45f;
 
@@ -835,7 +835,7 @@ public final class MatterEngine {
         }
     }
 
-    /** The way of the place beside {@code b}: a strike's bricks do not hand their right on to the old haze round them. */
+    /** The way of the place beside {@code b}: a blast's bricks do not hand their right on to the old haze round them. */
     private int way(Brick b, int l, int x, int y, int z) { if (!givers.yields()) return b.way(); float s = MatterGrid.ACROSS[l] * 16, t = MatterGrid.UP[l] * 16; return givers.far(x * s, y * t, z * s, s, t) ? 2 : b.way() == 2 ? 0 : b.way(); }
     /** Places found no slot since the last {@link #budget}, but for those of matter that gives way. */
     private int denied;
@@ -992,7 +992,7 @@ public final class MatterEngine {
         shared = vast && time > thrownSmall + THROWS; double hard = shared ? shared(crossing, crossers, dt) : crossed * dt / CROSSES;
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         if (bare() && gaveOther < time - dt) gaveOther = -1e9; if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
-        // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a strike's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
+        // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a blast's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
         for (Release r : now) if (r.age() < Givers.FRESH) givers.add(r); gaze();
         MatterCalls.mark(null); boolean far = dt > ALONG; now = now.stream().map(r -> far ? r.along(blocks, dt, law.windX, law.windZ, law.stable) : r.roofed() ? r : r.fitted(blocks, MatterGrid.ACROSS[levelFor(r)], dt, law.windX, law.windZ)).toList(); MatterCalls.mark("fitted");
         for (Release r : now) givers.add(r); waves.tell(givers, end, blocks); gaze();

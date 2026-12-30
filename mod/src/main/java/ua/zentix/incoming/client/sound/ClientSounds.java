@@ -316,7 +316,7 @@ public final class ClientSounds {
 
     /**
      * Engine mix: every audible strike engine layer's real ear power sums and maps once ({@link Loudness.Law#FLIGHT},
-     * rocket motors {@link Loudness.Law#ROCKET}), each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
+     * rocket motors {@link Loudness.Law#JET}), each layer playing its power share ({@link PowerMix}); one projectile alone plays as the law maps it. Mapped layer
      * by layer, a raid's 48 layers summed game powers: 10·lg N dB louder, though the law hears only its fraction of that
      * rise. Masked layers (factor 0) add nothing, as inaudible crater fires. The nuclear strike's ICBM maps alone, as its
      * law was accepted ({@link Loudness.Law#HALF}). The channel budget then plays the loudest shares, and the bus's
@@ -343,7 +343,7 @@ public final class ClientSounds {
     private static PowerMix bus(EngineSound.Tone t) {
         return t == null ? null : switch (t.law()) {
             case FLIGHT -> STRIKE_BUS;
-            case ROCKET -> ROCKET_BUS;
+            case JET -> ROCKET_BUS;
             default -> null;
         };
     }

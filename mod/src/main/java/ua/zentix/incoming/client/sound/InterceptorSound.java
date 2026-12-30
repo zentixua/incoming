@@ -65,7 +65,7 @@ public final class InterceptorSound {
         double factor = Loudness.fade(Propagation.margin(bands, e.weather()));
         // Minecraft pitch limit is 0.5…2 (SoundEngine)
         double pitch = Math.max(0.5, Math.min(2, e.doppler()));
-        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.ROCKET, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
+        return EngineSound.Tone.of(level, 1, factor, Loudness.Law.JET, pitch, Emission.highs(lw, Spectra.SAM_ENGINE, path));
     }
 
     /**
@@ -89,7 +89,7 @@ public final class InterceptorSound {
         if (!ph.boosterLit() || e.phaseAge() >= IGNITION_HEARD) return;
         double[] bands = new double[Propagation.BANDS];
         double level = Propagation.level(BOOST.power(FlightPhase.BOOST, 0), Spectra.SAM_LAUNCH, e.path(e.distance()), bands);
-        double v = Loudness.Law.ROCKET.gain(level, Propagation.margin(bands, e.weather()));
+        double v = Loudness.Law.JET.gain(level, Propagation.margin(bands, e.weather()));
         if (v >= VoiceBudget.AUDIBLE) ClientSounds.launch(ModSounds.SAM_LAUNCH.get(), at, Loudness.motor(v), 1);
     }
 }

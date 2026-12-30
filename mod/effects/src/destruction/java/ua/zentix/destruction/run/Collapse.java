@@ -596,7 +596,6 @@ public final class Collapse {
         boolean asked = asked();
         if (px.isEmpty() && !asked && !(tore && frame != null)) return;
         if (!falls) {
-
             px.clear();
             py.clear();
             pz.clear();
@@ -723,6 +722,8 @@ public final class Collapse {
         hulls(List.of());
         pieces.clear();
         if (solids != null) solids.close();
+        // asked again it would answer from memory that is no longer there, and the game stops
+        solids = null;
     }
 
     // ---- pieces ----
@@ -885,6 +886,8 @@ public final class Collapse {
             due = false;
             look();
         }
+        // while the frame waits for a look, or all that strikes it till then would strike at once
+        if (frame != null && steps % LOOKS == 0 && (open > 0 || due)) frame.moment();
         if (open == 0 && !due && frame != null && steps % LOOKS == 0 && frame.step(LOOKS * DT, WORK)) {
             for (int i : frame.crushed) {
                 int k = leave(frame.x[i], frame.y[i], frame.z[i], frame.stuff[i]);

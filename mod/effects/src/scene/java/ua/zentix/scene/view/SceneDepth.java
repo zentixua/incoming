@@ -369,7 +369,7 @@ public final class SceneDepth {
         }
     }
 
-    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first strike. */
+    /** A frame of the player's own eyes in which nothing asks for the depth ({@link #update} is not called): {@link #landBeyond} is known before the first blast. */
     public static void quiet() {
         land(LodDepth.current(LOD));
     }
@@ -435,6 +435,10 @@ public final class SceneDepth {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, t);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+            // the game leaves the row length and skips of its last sprite behind: with them the driver reads far past these 4 bytes
+            GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 1, 1, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, none);
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
             GlStateManager._activeTexture(unit);
