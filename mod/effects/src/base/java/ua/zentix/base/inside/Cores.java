@@ -4,20 +4,21 @@ package ua.zentix.base.inside;
 final class Cores {
     private Cores() {}
 
-    /** Threads for laws: two of four cores, then a third of them. Several large falls at once want one each, and the server's own thread, the game's and other programs keep theirs. */
-    static int laws(int cores) {
+    /**
+     * Threads for laws, one for each of several large falls at once. {@code draws}: the game is drawn on this machine too: two of four cores then, later a third of them, so that the server's own thread,
+     * the game's and other programs keep theirs. A server of its own has nothing to draw: two thirds. Three of four let five towers fall a seventh sooner, and the tick took a third longer.
+     */
+    static int laws(int cores, boolean draws) {
+        if (!draws) return Math.clamp(cores * 2 / 3, 1, 8);
         return cores < 6 ? Math.clamp(cores / 2, 1, 2) : Math.clamp(cores / 3, 2, 8);
     }
 
-    /**
-     * Threads that help a fall with its own laws and physics, for one alone uses a single one of those. {@code draws}: the game is drawn on this machine too, half of the cores are its own; a server
-     * of its own needs one for the tick and a little for what else runs there.
-     */
+    /** Threads that help a fall with its own laws and physics, for one alone uses a single one of those. */
     static int help(int cores, boolean draws) {
-        return Math.clamp(draws ? cores / 2 : cores * 3 / 4, 1, 8) - 1;
+        return Math.clamp(draws ? cores / 2 - 1 : cores / 2, 0, 7);
     }
 
-    /** How many threads falls and their helpers may keep busy together; where they would be more, each fall works alone. */
+    /** How many threads falls and their helpers may keep busy together; where they would be more, each fall works alone: many falls share out the cores by themselves. */
     static int room(int cores, boolean draws) {
         return cores - (draws ? 2 : 1);
     }

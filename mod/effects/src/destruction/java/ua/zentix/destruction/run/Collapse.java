@@ -1054,8 +1054,8 @@ public final class Collapse {
         // thrown, not fallen: a wall's worth of brick or board does not come down whole from that and roll on
         boolean thrown = s == 1 && !young && blow > 3 && Math.hypot(p.speedWas.x, p.speedWas.z) > WHOLE && stuff[p.block[0]].rubble() <= 1;
         // what goes to bits tells of its energy itself
-        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s), leans = s > BIG && !young && (steps + p.id) % 6 == 0;
-        if (ahead && (tells || breaks || thrown || leans)) return ASKS;
+        boolean tells = blow > 1 && lost > 500 && !thrown, breaks = !young && s > 1 && blow > .6f + .6f / (float) Math.sqrt(s), crumbles = s > BIG && !young && (steps + p.id) % 6 == 0;
+        if (ahead && (tells || breaks || thrown || crumbles)) return ASKS;
         p.told = tells ? lost / p.kg : 0;
         if (tells) struck(p, lost);
         if (breaks) {
@@ -1067,7 +1067,7 @@ public final class Collapse {
             shatter(p, 1, 0);
             return GOES;
         }
-        if (leans && crushes(p)) {
+        if (crumbles && crushes(p)) {
             chip(p);
             return GOES;
         }

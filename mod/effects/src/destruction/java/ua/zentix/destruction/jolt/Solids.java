@@ -44,10 +44,16 @@ public final class Solids implements Motion {
     private static final int FIXED = 0, MOVING = 1;
     private static boolean loaded;
     /**
-     * Threads that help every fall with its bodies; null where the machine has none to spare: four cores are the server's, the game's own and the laws' threads'.
+     * Threads that help every fall with its bodies, made when there is one with many; null where the machine has none to spare ({@link Split#help}).
      * How many they are changes nothing in what comes out: Jolt gives the same to the last bit.
      */
     private static JobSystem shared;
+
+    private static synchronized JobSystem shared() {
+        // room for as many falls at once as there are threads for laws
+        if (shared == null) shared = new JobSystemThreadPool(8192, 32, Split.help());
+        return shared;
+    }
 
     /**
      * Sections of standing blocks at once. A fall sees 13 chunks each way ({@code Wreck.SEEN}), 26 by 26 sections and 48 of them up in the overworld, 32 448 in all: with what is
@@ -85,8 +91,6 @@ public final class Solids implements Motion {
         Jolt.registerDefaultAllocator();
         Jolt.newFactory();
         Jolt.registerTypes();
-        // room for as many falls at once as there are threads for laws
-        if (Split.help() > 0) shared = new JobSystemThreadPool(8192, 32, Split.help());
         loaded = true;
     }
 
@@ -382,7 +386,7 @@ public final class Solids implements Motion {
         }
         most = Math.max(most, sections.size());
         // for a few bodies the helpers would wake later than the work is done
-        physics.update(dt, 1, scratch, shared != null && physics.getNumBodies() - sections.size() > MANY && Split.may() ? shared : alone);
+        physics.update(dt, 1, scratch, physics.getNumBodies() - sections.size() > MANY && Split.may() ? shared() : alone);
         tick++;
     }
 

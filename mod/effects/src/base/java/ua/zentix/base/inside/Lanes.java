@@ -18,6 +18,7 @@ import net.minecraft.Util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -59,7 +60,7 @@ public final class Lanes {
     private static final long[] OWN = new long[100];
 
     private static final AtomicInteger NUMBER = new AtomicInteger();
-    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Cores.laws(Runtime.getRuntime().availableProcessors()), r -> {
+    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Cores.laws(Runtime.getRuntime().availableProcessors(), FMLEnvironment.dist == Dist.CLIENT), r -> {
         Thread t = new Thread(r, "Zentix effects " + NUMBER.incrementAndGet());
         t.setDaemon(true);
         t.setPriority(Thread.NORM_PRIORITY - 1);
@@ -68,7 +69,7 @@ public final class Lanes {
 
     public static WorkBudget.Helpers helpers() {
         int cores = Runtime.getRuntime().availableProcessors();
-        boolean draws = FMLEnvironment.dist.isClient();
+        boolean draws = FMLEnvironment.dist == Dist.CLIENT;
         return new WorkBudget.Helpers(Util.backgroundExecutor(), Cores.help(cores, draws), Cores.room(cores, draws));
     }
 

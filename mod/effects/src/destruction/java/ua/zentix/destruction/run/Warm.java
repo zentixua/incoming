@@ -10,12 +10,16 @@ import ua.zentix.destruction.law.Stuff;
  */
 public final class Warm {
     private static final int WIDE = 24, HIGH = 72;
-    private static final long LASTS = 5_000_000_000L;
+    private static final long LASTS = 4_000_000_000L;
+
+    /** The compiler keeps what it knows for as long as the game runs, over any number of worlds. */
+    private static boolean done;
 
     private Warm() {}
 
-    public static void up() {
-        if (!Physics.ready()) return;
+    public static synchronized void up() {
+        if (done || !Physics.ready()) return;
+        done = true;
         Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), concrete = Stuff.of(Material.CONCRETE, 1), brick = Stuff.of(Material.BRICK, 1);
         Cells tower = (x, y, z) -> {
             if (y < 0) return soil;
