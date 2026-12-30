@@ -524,7 +524,7 @@ public final class FlashScorch {
     /**
      * For tests: work until every layer is written or no longer needed ({@code now} as game time), waiting for
      * background layers and for disk reads of window neighbors outside memory (at most a minute, like
-     * {@code RuinPlanner.planWithWindow}).
+     * {@code RuinPlans.planWithWindow}).
      *
      * @return finished
      */

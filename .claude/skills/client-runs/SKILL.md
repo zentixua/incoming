@@ -35,7 +35,7 @@ tools/dev_client.sh stop
 ## Which mods stand beside
 Dependencies of the development run in `mod/build.gradle` (`otherMods`), downloaded by Gradle, never part of our jar; which and when:
 AGENTS.md. Create, Sable, Aeronautics and spark are in `runClient` and `runServer`. `--sodium`, `--photon`, `--voxy` replace the first
-three; anything else by name or Modrinth `project:version`: `INCOMING_BESIDE=sodium,iris`, in the sandbox `--beside`.
+three; anything else by name or Modrinth `project:version`: `--beside sodium,iris`, `--beside none` for no other mod; a shader pack: `INCOMING_SHADERPACK=<file>`.
 
 ## Speed
 On one machine with a card, without the debugger, the same scene before and after:

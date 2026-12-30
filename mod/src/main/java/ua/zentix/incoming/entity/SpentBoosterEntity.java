@@ -100,6 +100,12 @@ public class SpentBoosterEntity extends Entity {
         released = Release.told(released, entityData.get(DATA_RELEASE), this, arrivals);
     }
 
+    /** Client: also over a chunk it does not hold ({@link StrikeProjectile#isAlwaysTicking}). */
+    @Override
+    public boolean isAlwaysTicking() {
+        return level().isClientSide;
+    }
+
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
         arrivals.add(new ArrivalQueue.Sample(x, y, z, yRot, xRot));

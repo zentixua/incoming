@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ua.zentix.incoming.client.far.FarFlightView;
+import ua.zentix.incoming.entity.InterceptorEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
 
 /**
@@ -33,7 +34,7 @@ public abstract class FlightBodiesMixin {
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/LevelRenderer;isSectionCompiled(Lnet/minecraft/core/BlockPos;)Z"))
     private boolean incoming$inAnySection(LevelRenderer self, BlockPos pos, Operation<Boolean> compiled, @Local Entity entity) {
-        return entity instanceof StrikeProjectile || compiled.call(self, pos);
+        return entity instanceof StrikeProjectile || entity instanceof InterceptorEntity || compiled.call(self, pos);
     }
 
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", ordinal = 0,
