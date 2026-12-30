@@ -98,6 +98,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | What each system costs the server, by scenes or in a recording of a real game | `tools/server_bench.py` | header |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
+| A long frame inside one GL call; what a change of the window's size makes anew | `tools/gl_calls/run.sh` | header |
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |
