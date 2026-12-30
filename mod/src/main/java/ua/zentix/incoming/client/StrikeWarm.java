@@ -25,7 +25,7 @@ import java.util.Locale;
 public final class StrikeWarm {
     /** Packages a landing strike runs through, without the ones other mods' classes are needed for. */
     static final List<String> PACKAGES = List.of("client.far", "client.fx", "client.fx.layer", "client.fx.particle", "client.fx.plume", "client.fx.smoke",
-            "client.matter", "client.matter.source", "client.sound", "nuclear.model", "warhead", "util");
+            "client.matter", "client.matter.source", "client.nuclear", "client.nuclear.moment", "client.sound", "nuclear", "nuclear.flash", "nuclear.model", "warhead", "util");
     /** The same of the library its cloud, sound, fires and falling pieces come from. */
     static final List<String> LIBRARY = List.of("base.api", "base.api.sound", "blast.client", "blast.law", "destruction.client", "destruction.game", "destruction.law", "destruction.run", "fire.client", "scene", "scene.sound");
     private static final String ROOT = "ua.zentix.incoming.", SHARED = "ua.zentix.", EFFECTS = "zentix_effects";
