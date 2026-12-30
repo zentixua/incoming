@@ -51,8 +51,6 @@ public final class NukeDust {
     private static final double TOSSED = 20;
     /** The part of the wave's layer it flies in: on film of such a wave bits go low and forward, none over the wall's top. */
     private static final double LOW = .6;
-    /** Maximum front speed used for litter, blocks per tick: near ground zero the front travels tens of blocks per tick. */
-    private static final double FRONT_SPEED = 4;
     /**
      * Demolished debris: all within this many blocks of the camera; farther away, sparser by distance squared (distant chunks would
      * otherwise occupy every fragment slot before the front reaches nearby ones).
@@ -98,8 +96,6 @@ public final class NukeDust {
         // front arc within NEAR of the camera: half-angle measured from the camera direction
         double half = l < 1 ? Math.PI : Math.acos(Mth.clamp((l * l + r * r - NEAR * NEAR) / (2 * l * r), -1, 1));
         double toward = Math.atan2(ez, ex);
-        double ticks = a.ticks(0);
-        double speed = Math.min(FRONT_SPEED, d.frontRadius(ticks + 1) - d.frontRadius(ticks));
         // under a ceiling (Nether) the heightmap top is the ceiling: dust at ground-zero height, no surface pieces
         boolean ceiling = level.dimensionType().hasCeiling();
         int floor = level.getMinBuildHeight() + 1;

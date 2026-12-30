@@ -303,9 +303,11 @@ public final class Room {
                 if (wave.getOrDefault(w.place, 0) <= 0) continue;
                 w.look();
                 for (int i = 0; i < w.ways; i++) {
+                    // a cell of the air may be a block, the one the charge went off in: behind it there may be no end
+                    if (w.far[i] != OPEN) continue;
                     long k = w.place;
                     do k = step(k, w.way[i]); while (at(k).solid());
-                    if (w.far[i] == OPEN && air.size() < most && !Blast.water(at(k)) && covered(x(k), y(k), z(k))) enter(k);
+                    if (air.size() < most && !Blast.water(at(k)) && covered(x(k), y(k), z(k))) enter(k);
                 }
                 w.ways = -1;
             }

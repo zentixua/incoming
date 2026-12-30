@@ -24,6 +24,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -56,8 +57,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
@@ -230,6 +233,55 @@ public final class LifecycleGameTests {
                 p.discard();
                 return true;
             });
+            h.succeed();
+        });
+    }
+
+    /**
+     * {@link StrikeWorld#projectiles} keeps what joined the world instead of looking through all its entities: it names the same projectiles as such a look
+     * while one stands in the world, goes off-world, comes back as a new entity and is removed, and never one whose entry a handler refused.
+     */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "projectiles_kept", skyAccess = true, manualOnly = true)
+    public static void keptProjectilesAreThoseOfTheWorld(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Vec3 rail = Vec3.atCenterOf(h.absolutePos(RANGE_CENTER)).add(0, 1, 0);
+        List<StrikeProjectile> made = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            CruiseMissileEntity m = ModEntities.CRUISE_MISSILE.get().create(level);
+            Vec3 at = rail.add(4 * i, 0, 0), target = at.add(0, 0, 3000);
+            m.placeOnLauncher(at, 0, 40, 1000, 0, new Target.Point(target), target, null);
+            m.setRoute(Route.direct());
+            made.add(m);
+        }
+        StrikeProjectile kept = made.getFirst(), refused = made.getLast();
+        Consumer<EntityJoinLevelEvent> refuse = e -> {
+            if (e.getEntity() == refused) e.setCanceled(true);
+        };
+        NeoForge.EVENT_BUS.addListener(refuse);
+        StrikeGameTests.afterTest(h, () -> {
+            NeoForge.EVENT_BUS.unregister(refuse);
+            made.forEach(Entity::discard);
+            VirtualFlights.get(level).clear(level, p -> p.getUUID().equals(kept.getUUID()));
+        });
+        level.addFreshEntity(kept);
+        level.addFreshEntity(refused);
+        Consumer<Boolean> check = there -> {
+            Set<StrikeProjectile> looked = new HashSet<>(level.getEntities(EntityTypeTest.forClass(StrikeProjectile.class), p -> !p.isRemoved()));
+            Set<StrikeProjectile> named = new HashSet<>(StrikeWorld.projectiles(level));
+            VirtualFlights.get(level).flights().forEach(named::remove);
+            h.assertTrue(named.equals(looked), "kept " + named + ", in the world " + looked);
+            h.assertTrue(looked.stream().anyMatch(p -> p.getUUID().equals(kept.getUUID())) == there, "the missile is " + (there ? "not " : "") + "in the world");
+        };
+        check.accept(true);
+        h.runAfterDelay(3, () -> {
+            check.accept(true);
+            kept.parkForShutdown(level);
+            check.accept(false);
+        });
+        h.runAfterDelay(8, () -> {
+            check.accept(true);
+            level.getEntity(kept.getUUID()).discard();
+            check.accept(false);
             h.succeed();
         });
     }

@@ -21,14 +21,14 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Cores;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.compat.FlashbackReplay;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -41,12 +41,7 @@ public final class FarReplay {
     /** An export waits for its far land, but not for ever, seconds; and Voxy for a frame's meshes, between two ticks of a slow motion too. */
     private static final int PATIENCE = 120, FRAME_PATIENCE = 600;
     private static final int THROWN = 3;
-    private static final ExecutorService WORK = Executors.newFixedThreadPool(THREADS, r -> {
-        Thread t = new Thread(r, "Incoming replay far land");
-        t.setDaemon(true);
-        t.setPriority(Thread.MIN_PRIORITY);
-        return t;
-    });
+    private static final Executor WORK = Cores.pool("Incoming replay far land", THREADS, Cores.Order.LATER);
     /** Made at its first use: this class is asked at the end of every world, and must load beside a Voxy that has no such section. */
     private static final ThreadLocal<VoxelizedSection> SECTION = new ThreadLocal<>();
 
