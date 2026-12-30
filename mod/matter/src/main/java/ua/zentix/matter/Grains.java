@@ -18,6 +18,8 @@ final class Grains {
     static final int LEVELS = 4, ACROSS = 192, UP = 96;
     /** Levels of the grains' density: itself and its means over 2 to 32 cells. */
     private static final int MEANS = 6;
+    /** The widest mean gather.csh asks for, m: a coarse window needs fewer levels. */
+    private static final float ASKED = 6;
     /** Of each level: grains across and up its lattice; the cell of its window, m; metres between grains, by that cell. */
     private static final int[] WIDE = {208, 176, 176, 176}, TALL = {56, 32, 18, 10}; private static final float CELL = .3f, APART = 1.3f;
     /** Seconds after the last throw for which some live yet ({@code LIVES}). */
@@ -80,7 +82,7 @@ final class Grains {
         GL42C.glMemoryBarrier(GL43C.GL_SHADER_STORAGE_BARRIER_BIT); MatterGl.mark("splat");
         float s = APART * c; gather.use(); GL20C.glUniform3i(gather.at("SIDE"), ACROSS, UP, ACROSS); gather.f("NORM", s * s * .8f * crest / TALL[l] / (c * c * c) / 256);
         GL42C.glBindImageTexture(0, density, 0, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F); MatterGl.run(ACROSS / 8, UP / 8, ACROSS / 8); MatterGl.barrier(); MatterGl.mark("density"); MatterGl.read(0, density);
-        mean.use(); for (int n = 1; n < MEANS; n++) {
+        mean.use(); for (int n = 1; n < MEANS && c * (1 << n - 1) < ASKED; n++) {
             int x = ACROSS >> n, y = UP >> n; mean.i("LEVEL", n); GL20C.glUniform3i(mean.at("SIDE"), x, y, x); GL42C.glBindImageTexture(0, density, n, true, 0, GL15C.GL_WRITE_ONLY, GL30C.GL_R16F);
             MatterGl.run((x + 7) / 8, (y + 7) / 8, (x + 7) / 8); MatterGl.barrier();
         }
