@@ -5,7 +5,7 @@
 #   tools/client_bench.sh table <dir> [<dir> …]       the tables again; several folders: side by side, as before and after
 #
 # Scenes: idle; map (the strike map open); salvo (30 cruise missiles at the town); raid (3 minutes of all kinds); tower (one falls); fire (a burning street); near, far (15 kt at 1.2 and 6 km);
-# city (1 Mt beside the town, 4.5 km). Each begins in the untouched world; one burst that is not counted goes before all. With a card about 25 minutes, without one two hours.
+# city (1 Mt beside the town, 4.5 km); first (near again, in a game started anew). Each begins in the untouched world; one burst that is not counted goes before all. With a card about 25 minutes, without one two hours.
 # Of each: frames; the render thread's and the tick's processor time by system, garbage and who makes it, all threads (async-profiler); the frame cut into pieces, each with its time on the card and
 # on the processor, its calls of the driver and the bytes given to the card (devtest DevBench, tools/gl_count); the smoke's passes on the card (-Dmatter.passes); collections; memory of the card.
 # Without a card the processor draws: the pieces' card column and every "driver" number mean nothing, the smoke is coarser (-Dmatter.bricks=192), frames are few: read our own code's time, garbage and calls there.
@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 D=tools/dev_client.sh RUN=mod/run/client world=mod/run/sandbox/saves/incoming_sandbox
 AP=4.2 AP_SHA=1d8faf6cfcbf63efdbdbc1d324f1822515987c455ac377fcfcd53b5ce6243d2b
 if [ "${1:-}" = table ]; then shift; exec python3 tools/client_bench.py "$@"; fi
-only=idle,map,salvo,raid,tower,fire,near,far,city rounds=1 out= view=--sodium size= weak= quality=MEDIUM passes=-Dmatter.passes=true
+only=idle,map,salvo,raid,tower,fire,near,far,city,first rounds=1 out= view=--sodium size= weak= quality=MEDIUM passes=-Dmatter.passes=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;;
@@ -100,7 +100,7 @@ scene() {
     raid) echo "now 0 180 incoming salvo drone 12 50 at 0 65 -90 from 300 -900;; @15 incoming salvo rocket 30 40 at -30 65 -80 from -500 -2500;; @35 incoming salvo missile 8 40 at 20 65 -100 from 200 -1500;; @55 incoming salvo loiter 6 30 at 0 65 -70 from 300 -800;; @75 incoming salvo shahed_238 8 50 at 0 65 -90 from 0 -1500;; @95 incoming salvo rocket 30 40 at 30 65 -90 from 500 -2500;; @115 incoming salvo missile 8 40 at -20 65 -100 from -200 -1500;; @135 incoming salvo drone 12 50 at 0 65 -90 from -300 -900" ;;
     tower) echo "now 50 50 incoming salvo missile 12 5 at 0 68 -61 from 0 1500" ;;
     fire) echo "now 75 45 incoming salvo drone 24 45 at 0 65 -80 from 0 -900;; @20 incoming salvo rocket 40 45 at 0 65 -80 from 0 -2500" ;;
-    near) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15" ;;
+    near|first) echo "flash 0 15 incoming nuke now at 0.5 65 -1200.5 15" ;;
     far) echo "flash 0 25 incoming nuke now at 0.5 65 -6000.5 15" ;;
     city) echo "flash 0 25 incoming nuke now at 0.5 65 -4500.5 1000" ;;
     *) echo "no scene $1" >&2; exit 2 ;;
@@ -130,8 +130,8 @@ take() {
 rehearsed
 $D bench "warm flash 0 6 incoming nuke now at 0.5 65 -1500.5 15" > /dev/null || true
 for r in $(seq "$rounds"); do for s in ${only//,/ }; do
-  # a burst's ruins and smoke stay with the session on a processor's small heap: a new one for each
-  if [ -z "$card" ] && [[ $s =~ ^(near|far|city)$ ]]; then $D stop > /dev/null; begin > /dev/null; rehearsed; else $D again > /dev/null; fi
+  # the first burst of a session, before Java has compiled its code: what a player meets
+  if [ "$s" = first ]; then $D stop > /dev/null; begin > /dev/null; rehearsed; else $D again > /dev/null; fi
   sleep 5
   take "$s" "$r" || echo "scene $s failed" | tee -a "$out/about"
 done; done

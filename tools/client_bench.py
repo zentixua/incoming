@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-ORDER = "idle map salvo raid tower fire near far city".split()
+ORDER = "idle map salvo raid tower fire near far city first".split()
 
 
 def scaled(r):
