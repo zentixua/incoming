@@ -164,6 +164,8 @@ public final class Wreck {
     private float drops;
     private int idle, opens;
     private boolean broken;
+    /** The laws met an error: nothing moves any more, what is in the air is laid down ({@link #layDown}), off the server thread and written in portions as ever; and that has begun. */
+    private boolean settles, laid;
     // without physics: what is knocked out, what the last look found, the window it looked at
     private Removals still = new Removals(), took;
     private Fall found;
@@ -205,6 +207,7 @@ public final class Wreck {
     /** Everything in the air as the players who follow the fall have it; null while the laws are at work on it: the tick does not wait for them. */
     private FallPackets.@Nullable Whole whole() {
         if (job != null && !job.isDone()) return null;
+        if (settles) return new FallPackets.Whole(centre, NOTHING);
         if (job != null && !ahead) {
             byte[] news = result();
             if (news == null) return new FallPackets.Whole(centre, NOTHING);
@@ -219,7 +222,7 @@ public final class Wreck {
         try {
             return job.join();
         } catch (CompletionException e) {
-            if (!broken && !halted.get()) DestructionMod.LOG.error("Destruction: the fall at {} ends early", centre.toShortString(), e.getCause());
+            if (!broken && !halted.get()) DestructionMod.LOG.error("Destruction: the fall at {} ends early{}", centre.toShortString(), run == null || stuck ? "" : "; " + run.waits(), e.getCause());
             broken = true;
             return null;
         }
@@ -230,7 +233,7 @@ public final class Wreck {
      * whoever began it, unless claims there answer the two causes differently.
      */
     boolean takes(ServerLevel l, BlockPos p, Cause c) {
-        if (broken || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
+        if (broken || settles || l != level || !c.origin().equals(cause.origin()) || !c.may().equals(cause.may()) || !shot.holds(p, REACH / 2)) return false;
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
@@ -340,17 +343,24 @@ public final class Wreck {
             byte[] news = result();
             job = null;
             if (broken) {
-                abandon();
-                return false;
-            }
-            if (run != null) take(news);
+                if (run == null || settles || halted.get()) {
+                    abandon();
+                    return false;
+                }
+                // the motion is over, not the fall: what it had let go still comes down
+                broken = false;
+                settles = true;
+                untold();
+                shown.end();
+            } else if (run != null) take(news);
             else ends();
         }
         if (run == null && opens > 0 && ticks - opened > 20) {
             opens = 0;
             unclosed();
         }
-        boolean busy = !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
+        if (laid && changes.isEmpty()) strays(Map.of());
+        boolean busy = settles && !laid || !orders.isEmpty() || !aboard.isEmpty() || !changes.isEmpty() || !edge.isEmpty() || (run == null ? still.size > 0 || opens > 0 : run.active());
         if (!busy && beside) {
             beside = false;
             busy = old = true;
@@ -367,15 +377,32 @@ public final class Wreck {
      * failed was never told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
      */
     private void abandon() {
+        if (run != null && !stuck && !halted.get()) untold();
         while (write()) {}
         Map<Integer, Vec3> at = new HashMap<>();
         if (run != null && !stuck) for (Piece p : run.pieces) for (int i = 0; i < p.block.length; i++) if (p.block[i] < known) {
             Vector3f c = p.centre(i, new Vector3f());
             at.put(p.block[i], new Vec3(run.x0 + c.x, run.y0 + c.y, run.z0 + c.z));
         }
-        if (cause.may().rubbleStays()) for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
+        if (cause.may().rubbleStays()) strays(at);
         else at.forEach((b, p) -> bits(b, look(b), p));
         while (write()) {}
+    }
+
+    /** What the world has given up and nobody has a place for goes to bits, where it is or where it stood. */
+    private void strays(Map<Integer, Vec3> at) {
+        for (int b : aloft.keySet().toIntArray()) bits(b, look(b), at.getOrDefault(b, Vec3.atCenterOf(BlockPos.of(aloft.get(b)))));
+    }
+
+    /** What the step that failed had changed by then: a building it let go must not stay in the world, standing on nothing. */
+    private void untold() {
+        looks();
+        take(NOTHING);
+    }
+
+    /** The looks of the blocks that left since. */
+    private void looks() {
+        for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
     }
 
     private void unclosed() {
@@ -410,6 +437,11 @@ public final class Wreck {
             return;
         }
         refresh();
+        if (settles) {
+            laid = true;
+            laws(WorkBudget::background, layDown());
+            return;
+        }
         List<Hull> hulls = List.of();
         if (!run.pieces.isEmpty()) hulls = crafts.near(level, run, room());
         // blocks knocked out now fly at once, and one may start right beside a craft
@@ -428,7 +460,7 @@ public final class Wreck {
             run.wait = !due && run.due();
             for (int i = 0; i < STEPS; i++) run.step();
             if (run.wait) early += run.left.size();
-            for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
+            looks();
             byte[] news = track.tick(STEPS * Collapse.DT);
             nsLaws += t = System.nanoTime() - t;
             longest = Math.max(longest, t);
@@ -519,13 +551,17 @@ public final class Wreck {
             unclosed();
         }
         most = Math.max(most, run.pieces.size());
-        if (!ahead) shown.send(new FallPackets.Tick(shown.id(), news));
+        if (!ahead && !settles) shown.send(new FallPackets.Tick(shown.id(), news));
         ahead = false;
         bytes += news.length;
         blows();
         aboard();
         carried();
-        for (int b : run.left) moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.cellX(b), run.cellY(b), run.cellZ(b)), look(b), null));
+        // from the cell it left: at the end of a fall it may lie again by now
+        for (int i = 0; i < run.left.size(); i++) {
+            int b = run.left.getInt(i);
+            moves(new Change(Kind.LEAVES, b, BlockPos.asLong(run.leftX(i), run.leftY(i), run.leftZ(i)), look(b), null));
+        }
         for (Collapse.Rest r : run.rests) {
             BlockState s = look(r.block()), lies = Materials.lies(s, r.turn(), r.block());
             look(r.block(), lies);
@@ -726,6 +762,12 @@ public final class Wreck {
         return aloft.size();
     }
 
+    /** For tests: the motion meets an error at the next piece. */
+    void spoil() {
+        orders.add(run::spoil);
+        idle = 0;
+    }
+
     /** For tests: a law that never ends. */
     void stick() {
         orders.add(() -> {
@@ -866,6 +908,19 @@ public final class Wreck {
         });
     }
 
+    /** The end without motion, for a thread of the laws: what is in the air or will not stand comes down at once ({@link Collapse#finish}). */
+    private Supplier<byte[]> layDown() {
+        List<Runnable> now = orders;
+        orders = new ArrayList<>();
+        return () -> {
+            for (Runnable r : now) r.run();
+            run.wait = false;
+            run.finish();
+            looks();
+            return NOTHING;
+        };
+    }
+
     /** The server stops or the world closes: what is in the air comes down now. {@code until}: by {@link System#nanoTime}, later the laws are not waited for. */
     void finish(long until) {
         if (job != null) {
@@ -876,19 +931,8 @@ public final class Wreck {
         }
         if (run != null) {
             refresh();
-            List<Runnable> now = orders;
-            orders = new ArrayList<>();
-            laws(Wreck::apart, () -> {
-                for (Runnable r : now) r.run();
-                run.wait = false;
-                run.finish();
-                for (; known < run.count; known++) look(known, shot.state(run.fromX[known], run.fromY[known], run.fromZ[known]));
-                return NOTHING;
-            });
+            laws(Wreck::apart, layDown());
             if (last(until) == null) return;
-            // these moved once more in the same breath, rubble that lay too: the world has them where they left from
-            for (int i = 0; i < run.left.size(); i++) moves(new Change(Kind.LEAVES, run.left.getInt(i), BlockPos.asLong(run.leftX(i), run.leftY(i), run.leftZ(i)), look(run.left.getInt(i)), null));
-            run.left.clear();
             take(NOTHING);
         } else if (still.size > 0) {
             while (write()) {}

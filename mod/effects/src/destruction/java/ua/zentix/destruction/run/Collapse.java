@@ -361,6 +361,7 @@ public final class Collapse {
     /** What keeps it active, for the log. */
     public String waits() {
         StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
+        if (solids != null) b.append(", ").append(solids.holds());
         for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
             b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
         for (Hull h : hulls) b.append("; craft at ").append(h.at()).append(", speed ").append(h.speed());
@@ -668,7 +669,7 @@ public final class Collapse {
 
     /** Frees the native side; the event is over. */
     public void free() {
-        for (Piece p : pieces) solids.remove(p);
+        if (solids != null) for (Piece p : pieces) solids.remove(p);
         hulls(List.of());
         pieces.clear();
         if (solids != null) solids.close();
@@ -722,9 +723,15 @@ public final class Collapse {
         p.bornTurn.set(p.turn);
         p.bornSpeed.set(speed);
         p.bornSpin.set(spin);
-        solids().add(p);
         pieces.add(p);
         born.add(p);
+        if (fails == null) try {
+            if (spoilt) throw new IllegalStateException("no body for a test");
+            solids().add(p);
+        } catch (RuntimeException e) {
+            // what is on its way out of the building still becomes pieces, all of it: then the step ends with the error, and they can be laid down
+            fails = e;
+        }
     }
 
     /** A part of a piece goes on with the piece's own movement at that place. */
@@ -748,7 +755,7 @@ public final class Collapse {
     }
 
     private void drop(Piece p) {
-        solids.remove(p);
+        if (solids != null) solids.remove(p);
         gone.add(p);
     }
 
@@ -840,12 +847,13 @@ public final class Collapse {
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
+        if (fails != null) throw fails;
         if (pieces.isEmpty()) return;
         for (Piece p : pieces) {
             if (p.drag > 0) solids.speed(p, p.speed.mul(Flight.kept(p.drag, p.speed, DT)));
             p.speedWas.set(p.speed);
             p.spinWas.set(p.spin);
-            solids.near(p.at.x, p.at.y, p.at.z, p.radius + 1.2f + p.speed.length() * DT);
+            solids.near(p, DT);
         }
         for (Hull h : hulls) solids.near(h.at().x, h.at().y, h.at().z, Math.min(HELD, h.radius()) + h.speed().length() * DT);
         solids.step(DT);
@@ -855,12 +863,28 @@ public final class Collapse {
         List<Piece> was = new ArrayList<>(pieces);
         pieces.clear();
         waiting = was.size();
-        for (Piece p : was) {
-            waiting--;
-            if (!lives(p)) drop(p);
-            else pieces.add(p);
+        try {
+            for (Piece p : was) {
+                waiting--;
+                if (fails == null && !lives(p)) drop(p);
+                else pieces.add(p);
+            }
+        } finally {
+            // of an error on the way: those not looked at yet are still in the air
+            if (waiting > 0) pieces.addAll(was.subList(was.size() - waiting, was.size()));
+            waiting = 0;
         }
         nsPieces += System.nanoTime() - t2;
+        if (fails != null) throw fails;
+    }
+
+    /** The physics had no body for a piece: nothing moves any more, {@link #finish} is all that is left to do. */
+    private RuntimeException fails;
+    private boolean spoilt;
+
+    /** For tests: the physics gives way at the next piece. */
+    public void spoil() {
+        spoilt = true;
     }
 
     /** The last event was left open and closed by itself; for the log. */
@@ -881,7 +905,14 @@ public final class Collapse {
     private boolean lives(Piece p) {
         solids.read(p);
         int s = p.size();
-        if (p.at.y < -400) return false;
+        if (p.at.y < -400) {
+            // out of the world: nothing to lie on, but not lost either
+            for (int k = 0; k < s; k++) {
+                Vector3f c = p.centre(k, new Vector3f());
+                crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, 0, 0, 0));
+            }
+            return false;
+        }
         // the blow: change of speed beyond gravity, at the middle and at the rim
         Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0), change = new Vector3f(d);
         float blow = d.length();
@@ -1132,7 +1163,7 @@ public final class Collapse {
         return false;
     }
 
-    /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
+    /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops, and for a fall whose motion met an error. */
     public void finish() {
         if (open > 0 || due || asks) {
             open = 0;
@@ -1166,6 +1197,7 @@ public final class Collapse {
         }
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
+        ends.clear();
         List<Piece> last = new ArrayList<>(pieces);
         last.sort((p, q) -> Float.compare(p.at.y, q.at.y));
         for (Piece p : last) {

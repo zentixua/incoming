@@ -24,6 +24,8 @@ import com.github.stephengold.joltjni.enumerate.EOverrideMassProperties;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import org.joml.Matrix3f;
+import org.joml.Vector3f;
 import ua.zentix.destruction.run.Boxes;
 import ua.zentix.destruction.run.Hull;
 import ua.zentix.destruction.run.Motion;
@@ -31,7 +33,7 @@ import ua.zentix.destruction.run.Piece;
 
 /**
  * The physics side of an event: pieces as rigid bodies, standing blocks as fixed shapes, eight blocks a side, made only where a piece
- * comes near and dropped when nothing has been there for a while. Lives in a class loader of its own
+ * can touch them in the next step and dropped soon after. Lives in a class loader of its own
  * ({@link ua.zentix.destruction.run.Physics}): nothing else may name it or a class of Jolt.
  */
 public final class Solids implements Motion {
@@ -43,6 +45,16 @@ public final class Solids implements Motion {
      */
     private static JobSystem shared;
     private static final int HELP = Math.clamp((Runtime.getRuntime().availableProcessors() - 4) / 2, 0, 4);
+
+    /**
+     * Sections of standing blocks at once. A fall sees 13 chunks each way ({@code Wreck.SEEN}), 26 by 26 sections and 48 of them up in the overworld, 32 448 in all: with what is
+     * solid round that there are never more, however much falls. What pieces touch in one moment is a few hundred, so this is no more than a promise; unused room is a few bytes a body.
+     */
+    private static final int STANDING = 40_000;
+    /** Room for craft beside them. */
+    private static final int OTHERS = 1024;
+    /** Steps a section stays when no piece can touch it any more: a piece that rocks on an edge would have it made anew each time. */
+    private static final int KEPT = 30;
 
     private final PhysicsSystem physics = new PhysicsSystem();
     private final BodyInterface bodies;
@@ -57,7 +69,11 @@ public final class Solids implements Motion {
     private final RVec3 p = new RVec3();
     private final Quat q = new Quat();
     private final Vec3 l = new Vec3(), a = new Vec3();
+    private final Matrix3f turn = new Matrix3f();
+    private final Vector3f middle = new Vector3f(), way = new Vector3f();
     private int tick;
+    /** Most sections at once so far, for the log. */
+    private int most;
 
     /** Loads the native library once; throws {@link LinkageError} if this machine cannot. */
     public static synchronized void load(java.nio.file.Path library) {
@@ -82,8 +98,8 @@ public final class Solids implements Motion {
         pairs.enableCollision(FIXED, MOVING);
         var wide = new ObjectVsBroadPhaseLayerFilterTable(layers, 2, pairs, 2);
         keep = new Object[]{layers, pairs, wide};
-        // pieces up to three times most (Collapse), the rest for sections of standing blocks; Jolt throws when it has no room
-        physics.init(most * 3 + 8192, 0, 65536, 32768, layers, wide, pairs);
+        // pieces up to three times most and one (Collapse); Jolt throws when it has no room
+        physics.init(most * 3 + 1 + STANDING + OTHERS, 0, 65536, 32768, layers, wide, pairs);
         physics.setGravity(0, -gravity, 0);
         bodies = physics.getBodyInterface();
         sections.defaultReturnValue(-1);
@@ -109,14 +125,42 @@ public final class Solids implements Motion {
     @Override
     public void near(float x, float y, float z, float r) {
         for (int i = floor(x - r) >> 3; i <= floor(x + r) >> 3; i++) for (int j = floor(y - r) >> 3; j <= floor(y + r) >> 3; j++)
-            for (int k = floor(z - r) >> 3; k <= floor(z + r) >> 3; k++) {
-                long s = key(i, j, k);
-                int[] u = used.get(s);
-                if (u == null) {
-                    used.put(s, new int[]{tick, i, j, k});
-                    stale.add(s);
-                } else u[0] = tick;
+            for (int k = floor(z - r) >> 3; k <= floor(z + r) >> 3; k++) near(i, j, k);
+    }
+
+    private void near(int i, int j, int k) {
+        long s = key(i, j, k);
+        int[] u = used.get(s);
+        if (u == null) {
+            used.put(s, new int[]{tick, i, j, k});
+            stale.add(s);
+        } else u[0] = tick;
+    }
+
+    /**
+     * By the box round its blocks, turned as it is, and not by a ball: the ball of a front thirty storeys high holds thousands of sections it cannot touch, most of them in the ground.
+     */
+    @Override
+    public void near(Piece s, float dt) {
+        // how far a block of it comes in the step, and a little for what a blow in it adds
+        float more = .5f + (s.speed.length() + s.spin.length() * s.radius) * dt;
+        turn.set(s.turn);
+        turn.transform(s.mid, middle).add(s.at);
+        // of the sides of the box: how far they reach along x, y, z
+        float ex = more + reach(turn.m00(), turn.m10(), turn.m20(), s.half), ey = more + reach(turn.m01(), turn.m11(), turn.m21(), s.half), ez = more + reach(turn.m02(), turn.m12(), turn.m22(), s.half);
+        for (int i = floor(middle.x - ex) >> 3; i <= floor(middle.x + ex) >> 3; i++) for (int j = floor(middle.y - ey) >> 3; j <= floor(middle.y + ey) >> 3; j++)
+            for (int k = floor(middle.z - ez) >> 3; k <= floor(middle.z + ez) >> 3; k++) {
+                // and how far a section reaches along the sides of the box: apart along one of them, they do not meet
+                turn.transformTranspose(way.set(i * 8 + 4, j * 8 + 4, k * 8 + 4).sub(middle));
+                if (Math.abs(way.x) > s.half.x + more + 4 * (Math.abs(turn.m00()) + Math.abs(turn.m01()) + Math.abs(turn.m02()))) continue;
+                if (Math.abs(way.y) > s.half.y + more + 4 * (Math.abs(turn.m10()) + Math.abs(turn.m11()) + Math.abs(turn.m12()))) continue;
+                if (Math.abs(way.z) > s.half.z + more + 4 * (Math.abs(turn.m20()) + Math.abs(turn.m21()) + Math.abs(turn.m22()))) continue;
+                near(i, j, k);
             }
+    }
+
+    private static float reach(float x, float y, float z, Vector3f half) {
+        return Math.abs(x) * half.x + Math.abs(y) * half.y + Math.abs(z) * half.z;
     }
 
     private static int floor(float v) {
@@ -204,8 +248,10 @@ public final class Solids implements Motion {
 
     @Override
     public void remove(Piece s) {
+        if (s.body == -1) return;
         bodies.removeBody(s.body);
         bodies.destroyBody(s.body);
+        s.body = -1;
     }
 
     @Override
@@ -219,7 +265,7 @@ public final class Solids implements Motion {
     }
 
     @Override
-    public void speed(Piece s, org.joml.Vector3f v) {
+    public void speed(Piece s, Vector3f v) {
         bodies.setLinearVelocity(s.body, new Vec3(v.x, v.y, v.z));
     }
 
@@ -281,19 +327,41 @@ public final class Solids implements Motion {
 
     @Override
     public void step(float dt) {
-        if (!stale.isEmpty()) {
-            for (long s : stale) build(s);
-            stale.clear();
-        }
-        physics.update(dt, 1, scratch, jobs);
-        if (++tick % 300 == 0) {
-            for (var it = used.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
-                var e = it.next();
-                if (tick - e.getValue()[0] < 300) continue;
-                drop(e.getLongKey());
-                it.remove();
+        if (tick % KEPT == 0) sweep(KEPT);
+        for (var it = stale.iterator(); it.hasNext(); ) {
+            long s = it.nextLong();
+            // what no piece can touch now is not worth making anew
+            if (used.containsKey(s) && used.get(s)[0] < tick) {
+                drop(s);
+                used.remove(s);
+            } else {
+                if (sections.size() >= STANDING && !sections.containsKey(s)) {
+                    sweep(1);
+                    // it waits for the next step: a piece that sinks into it a little is pushed out again
+                    if (sections.size() >= STANDING) continue;
+                }
+                build(s);
             }
+            it.remove();
         }
+        most = Math.max(most, sections.size());
+        physics.update(dt, 1, scratch, jobs);
+        tick++;
+    }
+
+    /** Drops the sections no piece could touch for this many steps. */
+    private void sweep(int steps) {
+        for (var it = used.long2ObjectEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (tick - e.getValue()[0] < steps) continue;
+            drop(e.getLongKey());
+            it.remove();
+        }
+    }
+
+    @Override
+    public String holds() {
+        return "bodies " + physics.getNumBodies() + " of " + physics.getMaxBodies() + ", sections of standing blocks " + sections.size() + ", at most " + most;
     }
 
     @Override
