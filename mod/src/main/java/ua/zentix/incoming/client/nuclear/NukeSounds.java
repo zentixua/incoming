@@ -396,7 +396,7 @@ public final class NukeSounds {
         /** {@code SCENARIO} line: direct hit received; empty before front arrival. */
         String describe() {
             String ruins = String.format(java.util.Locale.ROOT, "clatter glass %d (%.0f dBA) debris %d (%.0f dBA) pending %d; ",
-                    heardClatter[Clatter.GLASS], loudestClatter[Clatter.GLASS], heardClatter[Clatter.DEBRIS], loudestClatter[Clatter.DEBRIS], clatter.pending());
+                    heardClatter[Clatter.GLASS], loudestClatter[Clatter.GLASS], heardClatter[Clatter.DEBRIS], loudestClatter[Clatter.DEBRIS], clatter.pending() + this.ruins.waiting());
             if (!meeting.heard()) return ruins;
             return String.format(java.util.Locale.ROOT, "direct %.2f psi vol %.3f t+ %.2fs wind %.1fm/s body %.2f psi sway %.2fdeg jolt %.1fdeg/s open %.2f; ",
                     psi, heard, phaseTicks / 20, windPeak, bodyPsi, swayPeak, swayRate, swayOpen) + ruins;

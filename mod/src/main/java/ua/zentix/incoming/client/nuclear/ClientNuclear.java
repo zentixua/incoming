@@ -596,6 +596,7 @@ public final class ClientNuclear {
         playbackEpoch++;
         stopAll();
         APPROACHES.reset();
+        Foretold.reset();
         Map<Integer, Active> old = new HashMap<>(DETONATIONS);
         DETONATIONS.clear();
         WARNINGS.clear();
@@ -651,6 +652,7 @@ public final class ClientNuclear {
         WARNINGS.values().removeIf(w -> WARNED.getOrDefault(w.strikeId(), w.launchTime()) > now + TIME_SYNC_TICKS);
         CLOCK.reset();
         APPROACHES.reset();
+        Foretold.reset();
         NukeFlash.reset();
         NukeMoment.reset();
         WaveCrowd.reset();
@@ -772,12 +774,14 @@ public final class ClientNuclear {
         stopAll();
         FlashSounds.leave();
         DETONATIONS.clear();
+        all = List.of();
         ANCHORS.clear();
         WARNINGS.clear();
         WARNED.clear();
         radiation = null;
         CLOCK.reset();
         APPROACHES.reset();
+        Foretold.reset();
         NukeFlash.reset();
         NukeMoment.reset();
         EyeShields.reset();

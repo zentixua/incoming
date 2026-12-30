@@ -304,8 +304,8 @@ public final class NukeDust {
         // over water — spray and mist, no ground litter
         boolean wet = !ceiling && NukeWater.waterAround(level, ear.x, ear.z);
         if (ceiling || wet) return;
-        // wave wind at the player carries ground litter
-        BlastGust wind = BlastGust.at(a, ear);
+        // wave wind at the player carries ground litter; by a clock read now: the pieces' own was read before this tick moved the age on
+        BlastGust wind = BlastGust.of(a.d, ear, new BlastGust.TickClock(a.d.id(), ClientNuclear::ticked, ClientNuclear::ticksOf));
         double[] air = new double[3];
         wind.at(ear.x, ear.y, ear.z, air);
         Vec3 away = new Vec3(ear.x - d.burst().x, 0, ear.z - d.burst().z);

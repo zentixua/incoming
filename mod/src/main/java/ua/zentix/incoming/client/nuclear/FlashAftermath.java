@@ -99,9 +99,39 @@ public final class FlashAftermath {
 
     // ---------------------------------------------------------------- EMP
 
-    private static final byte[] NONE = {};
-    /** Chunks looked through while the missile flies: their sections with lamps ({@link Emp#lamps}). */
-    private static final Long2ObjectOpenHashMap<byte[]> LOOKED = new Long2ObjectOpenHashMap<>();
+    private static boolean mayHave(LevelChunkSection s) {
+        return s.getStates().maybeHas(FlashAftermath::lit);
+    }
+
+    /**
+     * Which sections of a chunk may have a lit lamp, as they were looked at. A section's list of kinds only grows, or is another one: while it is the same and as long, no
+     * kind has come to it, and the answer stands.
+     */
+    static final class Lamps {
+        private final Object[] kinds;
+        private final int[] many;
+        private final boolean[] may;
+
+        Lamps(LevelChunkSection[] secs) {
+            kinds = new Object[secs.length];
+            many = new int[secs.length];
+            may = new boolean[secs.length];
+            for (int i = 0; i < secs.length; i++) {
+                kinds[i] = secs[i].getStates().data.palette();
+                many[i] = secs[i].getStates().data.palette().getSize();
+                may[i] = mayHave(secs[i]);
+            }
+        }
+
+        /** The answer for section {@code i} now, asked anew where it is another. */
+        boolean may(LevelChunkSection[] secs, int i) {
+            var now = i < kinds.length ? secs[i].getStates().data.palette() : null;
+            return now != null && now == kinds[i] && now.getSize() == many[i] ? may[i] : mayHave(secs[i]);
+        }
+    }
+
+    /** Chunks looked through while the missile flies. */
+    private static final Long2ObjectOpenHashMap<Lamps> LOOKED = new Long2ObjectOpenHashMap<>();
     /** Chunks looked through a tick: the default view in four seconds, the farthest in the half minute of a fall. */
     private static final int LOOKS = 8;
     private static int looked;
@@ -112,7 +142,7 @@ public final class FlashAftermath {
         for (int n = 0; n < LOOKS && looked < wide * wide; n++, looked++) {
             int cx = (Mth.floor(cam.x) >> 4) - view + looked % wide, cz = (Mth.floor(cam.z) >> 4) - view + looked / wide;
             LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-            if (chunk != null) LOOKED.put(ChunkPos.asLong(cx, cz), Emp.lamps(chunk));
+            if (chunk != null) LOOKED.put(ChunkPos.asLong(cx, cz), new Lamps(chunk.getSections()));
         }
     }
 
@@ -134,18 +164,6 @@ public final class FlashAftermath {
         private final List<Arc> arcs = new ArrayList<>();
         private int next;
 
-        /** Sections of it that may have a lit lamp, by number from the lowest. */
-        private static byte[] lamps(LevelChunk chunk) {
-            LevelChunkSection[] secs = chunk.getSections();
-            byte[] out = NONE;
-            for (int i = 0; i < secs.length; i++) {
-                if (secs[i].hasOnlyAir() || !secs[i].getStates().maybeHas(FlashAftermath::lit)) continue;
-                out = java.util.Arrays.copyOf(out, out.length + 1);
-                out[out.length - 1] = (byte) i;
-            }
-            return out;
-        }
-
         Emp(Detonation d, double radius, ClientLevel level) {
             this.d = d;
             this.rnd = RandomSource.create(d.seed() ^ 0x5EED);
@@ -158,8 +176,10 @@ public final class FlashAftermath {
                     if (!Outage.covers(d.burst().x, d.burst().z, radius, Districts.of(cx, cz))) continue;
                     LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                     if (chunk == null) continue;
-                    byte[] known = LOOKED.get(ChunkPos.asLong(cx, cz));
-                    for (byte i : known != null ? known : lamps(chunk)) sections.add(new long[]{cx, i & 0xFF, cz});
+                    LevelChunkSection[] secs = chunk.getSections();
+                    Lamps known = LOOKED.get(ChunkPos.asLong(cx, cz));
+                    for (int i = 0; i < secs.length; i++)
+                        if (!secs[i].hasOnlyAir() && (known != null ? known.may(secs, i) : mayHave(secs[i]))) sections.add(new long[]{cx, i, cz});
                 }
             }
             sections.sort(Comparator.comparingDouble(s -> Math.hypot((s[0] << 4) + 8 - cam.x, (s[2] << 4) + 8 - cam.z)));
