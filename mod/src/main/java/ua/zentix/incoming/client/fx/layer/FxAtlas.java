@@ -38,7 +38,7 @@ import java.util.Optional;
 public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]> {
     public static final FxAtlas INSTANCE = new FxAtlas();
 
-    /** Atlas cell, pixels ({@code fx.fsh}: {@code SOFT_CELL}). */
+    /** Atlas cell, pixels ({@code fx_pixel.glsl}: {@code SOFT_CELL}). */
     static final int CELL = 64;
     private static final int COLS = 16, ROWS = 74;
     /** Sheet size, pixels. */
@@ -64,7 +64,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
             FIREBALL_FLOW_V = (float) FIREBALL_FLOW_SIZE / HEIGHT, FIREBALL_FLOW_TOP = (float) (FIREBALL_FLOW_ROW * CELL) / HEIGHT;
     /**
      * Mip levels: billow 64 → 4 pixels (all slots are multiples of 16 — neighbouring slots do not mix). Sampling near a slot edge
-     * insets by half a texel of the sampled mip (`frameInset` in {@code fx.fsh}, with {@code FRAME_LEVELS} there too).
+     * insets by half a texel of the sampled mip (`frameInset` in {@code fx_pixel.glsl}, with {@code FRAME_LEVELS} there too).
      */
     public static final int MIPS = 4;
 
@@ -366,7 +366,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
      * Sheet slot means for small-emitter bloom ({@code FxQuads}: a spot replacing a quad smaller than a bloom pass pixel
      * carries its energy): sums over {@value #CELL4}×{@value #CELL4}-pixel cells accumulated along rows; {@value #MEANS}
      * numbers per cell — particles and fire frames (premultiplied colour) a·lin(rgb/a), others lin(rgb), and a;
-     * lin — power 2.2, as in {@code fx.fsh}.
+     * lin — power 2.2, as in {@code fx_pixel.glsl}.
      */
     private static volatile float[] emission;
     static final int CELL4 = 4, MEANS = 7;
