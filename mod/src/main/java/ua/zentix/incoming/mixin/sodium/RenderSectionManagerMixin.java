@@ -27,6 +27,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.client.sodium.SectionsAhead;
 
@@ -48,6 +49,10 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Shadow
     public abstract ChunkBuilderMeshingTask createRebuildTask(RenderSection render, int frame);
+
+    /** By the last list of what is drawn: the next is made when the camera moves. */
+    @Shadow
+    public abstract boolean isSectionVisible(int x, int y, int z);
 
     @Unique
     private final SectionsAhead incoming$store = new SectionsAhead();
@@ -84,6 +89,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
 
     @Inject(method = "updateChunks", at = @At("HEAD"))
     private void incoming$frame(boolean immediately, CallbackInfo ci) {
+        SectionsAhead.frame();
         incoming$store.collect();
         RuinsAhead.frame();
     }
@@ -111,7 +117,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Override
     public void incoming$ahead(int x, int y, int z) {
         RenderSection section = sectionByPosition.get(SectionPos.asLong(x, y, z));
-        RuinsAhead.Source source = RuinsAhead.source(x, y, z);
+        RuinsAhead.Picture source = RuinsAhead.source(x, y, z);
         if (source == null || section == null || !section.isBuilt() || SectionsAhead.modelData(level, x, y, z)) return;
         incoming$store.building = true;
         @Nullable ChunkBuilderMeshingTask task;
@@ -132,6 +138,29 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Override
     public boolean incoming$holds(long section) {
         return incoming$store.holds(section);
+    }
+
+    @Override
+    public boolean incoming$seen(int x, int y, int z) {
+        RenderSection section = sectionByPosition.get(SectionPos.asLong(x, y, z));
+        return section != null && section.isBuilt() && isSectionVisible(x, y, z);
+    }
+
+    @Override
+    public boolean incoming$holdsBurnt(long section) {
+        return incoming$store.holdsBurnt(section);
+    }
+
+    @Override
+    public void incoming$forgetBurnt(long section) {
+        // called first while the manager is being made
+        if (incoming$store != null) incoming$store.forgetBurnt(section);
+    }
+
+    /** Whatever changes a section ends the picture of it that waits for the flash ({@code client/BurntAhead}). */
+    @Inject(method = "scheduleRebuild", at = @At("HEAD"), require = 1)
+    private void incoming$changed(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
+        BurntAhead.changed(x, y, z);
     }
 
     @Override
