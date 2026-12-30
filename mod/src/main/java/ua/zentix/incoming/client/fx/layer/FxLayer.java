@@ -28,6 +28,7 @@ import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.incoming.client.aim.SightPass;
 import ua.zentix.incoming.client.far.FarView;
+import ua.zentix.incoming.client.far.SmokeTubes;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.matter.MatterPass;
@@ -74,8 +75,9 @@ public final class FxLayer {
     private static final Vector4f HAZE = new Vector4f();
     private static final Matrix4f VIEW_PROJECTION = new Matrix4f(), VIEW = new Matrix4f();
     private static final FrustumIntersection FRUSTUM = new FrustumIntersection();
+    /** Draws every quad; {@link LayerPrograms#plain}, null: that one draws these too. */
     @Nullable
-    private static ShaderInstance shader;
+    private static ShaderInstance shader, plain;
     /**
      * Passes of the layer run once unseen with these shaders ({@link #rehearse}), one a frame from world entry: a program's first draw
      * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
@@ -120,6 +122,12 @@ public final class FxLayer {
         } catch (IOException ex) {
             shader = null;
             Incoming.LOG.error("Effects layer shader failed to load: no smoke, fire, mushroom cloud or far rendering", ex);
+        }
+        try {
+            e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_plain"), FxQuads.FORMAT, LayerUnits.ALL), s -> plain = s);
+        } catch (IOException ex) {
+            plain = null;
+            Incoming.LOG.error("Effects layer shader without smoke tubes failed to load: the other one draws all, slower", ex);
         }
         try {
             e.registerShader(new OwnShader(e.getResourceProvider(), Incoming.id("fx_probe"), SourceProbes.FORMAT, LayerUnits.ALL), s -> SourceProbes.shader = s);
@@ -277,9 +285,9 @@ public final class FxLayer {
     private static void draw(RenderLevelStageEvent e) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        ShaderInstance s = shader;
+        ShaderInstance all = shader;
         int atlas = FxAtlas.INSTANCE.id();
-        if (level == null || s == null || atlas < 0) return;
+        if (level == null || all == null || atlas < 0) return;
         long start = System.nanoTime(), cpu = cpuNanos(), pauses = pauses();
         FarView sky = FarRenderer.view(e, mc, level);
         if (FxViews.secondary()) {
@@ -408,7 +416,6 @@ public final class FxLayer {
             if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
             int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());
             LayerTimes.mark(LayerTimes.Pass.PROBES);
-            RenderSystem.setShader(() -> s);
             RenderSystem.setShaderTexture(0, atlas);
             RenderSystem.setShaderTexture(1, scene >= 0 ? scene : atlas);
             RenderSystem.setShaderTexture(3, models > 0 ? models : atlas);
@@ -418,52 +425,53 @@ public final class FxLayer {
             int fire0 = nuclear ? NukePass.fire(0) : -1, fire1 = nuclear ? NukePass.fire(1) : -1;
             RenderSystem.setShaderTexture(7, fire0 >= 0 ? fire0 : atlas);
             RenderSystem.setShaderTexture(8, fire1 >= 0 ? fire1 : atlas);
-            // balls in front of the quad (nuke.glsl)
-            NukePass.places(s, front);
-            s.safeGetUniform("NukeOn").set(among ? 1f : 0f);
-            SceneDepth.bindSee(s);
-            MatterPass.bindFront(s);
             light.turnOnLightLayer();
-            s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
-            s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);
-            s.safeGetUniform("FxProbes").set(seen >= 0 ? 1f : 0f);
             FxAtlas.Sprite glow = FxAtlas.glow();
-            s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
-            s.safeGetUniform("FxBalls").set(LIGHTS.balls);
-            if (QUADS.tubes() > 0) TubePass.light(s, level, view, FOG);
             // particles take world light from the light map: at its sky share — the substance's tint in air
             // (WorldLight.open)
             Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
-            s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
-            s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
-            s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,
-                    FxAtlas.FIREBALL_FLOW / FxAtlas.FIREBALL_SIZE);
-            s.safeGetUniform("FxFlame").set(FxAtlas.FLAME_U, FxAtlas.FLAME_V, FxAtlas.FLAME_TOP, (float) FxAtlas.FLAME_FRAMES);
-            s.safeGetUniform("FxFlameFlow").set(FxAtlas.FLAME_FLOW_U, FxAtlas.FLAME_FLOW_V, FxAtlas.FLAME_FLOW_TOP,
-                    FxAtlas.FLAME_FLOW / FxAtlas.FLAME_SIZE);
-            s.safeGetUniform("FxBallLight").set(LIGHTS.light);
-            s.safeGetUniform("PallFire0").set((fire0 >= 0 ? front : NukePass.NONE).fire0.params);
-            s.safeGetUniform("PallFire1").set((fire1 >= 0 ? front : NukePass.NONE).fire1.params);
-            s.safeGetUniform("PallFireAt0").set(front.fire0.at.x, front.fire0.at.y, front.fire0.at.z);
-            s.safeGetUniform("PallFireAt1").set(front.fire1.at.x, front.fire1.at.y, front.fire1.at.z);
+            LayerPrograms programs = new LayerPrograms(all, plain != null ? plain : all);
+            programs.each(s -> {
+                // balls in front of the quad (nuke.glsl)
+                NukePass.places(s, front);
+                s.safeGetUniform("NukeOn").set(among ? 1f : 0f);
+                SceneDepth.bindSee(s);
+                MatterPass.bindFront(s);
+                s.safeGetUniform("FxFogColor").set(FOG.color[0], FOG.color[1], FOG.color[2], FOG.color[3]);
+                s.safeGetUniform("FxScene").set(scene >= 0 ? 1f : 0f);
+                s.safeGetUniform("FxProbes").set(seen >= 0 ? 1f : 0f);
+                s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
+                s.safeGetUniform("FxBalls").set(LIGHTS.balls);
+                s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
+                s.safeGetUniform("FxFireball").set(FxAtlas.FIREBALL_U, FxAtlas.FIREBALL_V, FxAtlas.FIREBALL_TOP, (float) FxAtlas.FIREBALL_FRAMES);
+                s.safeGetUniform("FxFireFlow").set(FxAtlas.FIREBALL_FLOW_U, FxAtlas.FIREBALL_FLOW_V, FxAtlas.FIREBALL_FLOW_TOP,
+                        FxAtlas.FIREBALL_FLOW / FxAtlas.FIREBALL_SIZE);
+                s.safeGetUniform("FxFlame").set(FxAtlas.FLAME_U, FxAtlas.FLAME_V, FxAtlas.FLAME_TOP, (float) FxAtlas.FLAME_FRAMES);
+                s.safeGetUniform("FxFlameFlow").set(FxAtlas.FLAME_FLOW_U, FxAtlas.FLAME_FLOW_V, FxAtlas.FLAME_FLOW_TOP,
+                        FxAtlas.FLAME_FLOW / FxAtlas.FLAME_SIZE);
+                s.safeGetUniform("FxBallLight").set(LIGHTS.light);
+                s.safeGetUniform("PallFire0").set((fire0 >= 0 ? front : NukePass.NONE).fire0.params);
+                s.safeGetUniform("PallFire1").set((fire1 >= 0 ? front : NukePass.NONE).fire1.params);
+                s.safeGetUniform("PallFireAt0").set(front.fire0.at.x, front.fire0.at.y, front.fire0.at.z);
+                s.safeGetUniform("PallFireAt1").set(front.fire1.at.x, front.fire1.at.y, front.fire1.at.z);
+            });
+            if (QUADS.tubes() > 0) TubePass.light(all, level, view, FOG);
             RenderSystem.enableBlend();
             RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                     GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
             RenderSystem.depthMask(false);
             RenderSystem.enableDepthTest();
             RenderSystem.disableCull();
-            s.safeGetUniform("FxGlowPass").set(0f, 1f);
             // soft smoke with no detail finer than two pixels at half resolution, the rest in order at full (HalfPass)
             boolean quads = QUADS.prepare();
             if (quads) TubePass.bind();
-            if (quads) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
-            s.safeGetUniform("FxGlowPass").set(0f, 1f);
+            if (quads) HalfPass.draw(QUADS, programs, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
             LayerTimes.mark(LayerTimes.Pass.QUADS);
-            if (drained) LayerTimes.parts(QUADS, s);
+            if (drained) LayerTimes.parts(QUADS, programs);
             LayerTimes.mark(LayerTimes.Pass.PROBE);
             // glow of fire, fireball, flash and torch: emission — another pass of the quad parts, halo — per frame
             // (FxBloom)
-            FxBloom.draw(QUADS, s, VIEW_PROJECTION);
+            FxBloom.draw(QUADS, programs, VIEW_PROJECTION);
             LayerTimes.mark(LayerTimes.Pass.BLOOM);
             GPU.end(timed);
             LayerTimes.end();
@@ -538,6 +546,19 @@ public final class FxLayer {
         QUADS.emission(0);
         QUADS.part(was);
         QUADS.seenBy(0);
+        if (pass > GLOW_PASS) return;
+        // the program with the tubes too: one without smoke before the quad
+        SmokeTubes.Node a = new SmokeTubes.Node(), b = new SmokeTubes.Node();
+        a.sigma = b.sigma = 1;
+        a.x = f.x() * 8 + l.x(); a.y = f.y() * 8 + l.y(); a.z = f.z() * 8 + l.z();
+        b.x = f.x() * 8 - l.x(); b.y = f.y() * 8 - l.y(); b.z = f.z() * 8 - l.z();
+        float wide = pass == HALF_PASS ? 2 : .05f;
+        double[] q = new double[12];
+        for (int i = 0; i < 4; i++) {
+            float s = i == 0 || i == 3 ? wide : -wide, t = i < 2 ? wide : -wide;
+            q[3 * i] = f.x() * 8 + l.x() * s + u.x() * t; q[3 * i + 1] = f.y() * 8 + l.y() * s + u.y() * t; q[3 * i + 2] = f.z() * 8 + l.z() * s + u.z() * t;
+        }
+        QUADS.tube(8, 0, a, b, q);
     }
 
     /**

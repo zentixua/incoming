@@ -150,7 +150,7 @@ public final class LayerTimes {
      * Drain frame after the combined quad call and its timestamp: copy frame, draw each part separately, restore frame. A multisampled,
      * scissored or multi-target framebuffer cannot be restored by copying — no parts then.
      */
-    static void parts(FxQuads quads, net.minecraft.client.renderer.ShaderInstance s) {
+    static void parts(FxQuads quads, LayerPrograms s) {
         if (slot < 0 || !DRAINED[slot]) return;
         int x = GlStateManager.Viewport.x(), y = GlStateManager.Viewport.y(), w = GlStateManager.Viewport.width(), h = GlStateManager.Viewport.height();
         String why = w <= 0 || h <= 0 ? "empty viewport" : GL11.glGetInteger(GL13.GL_SAMPLES) > 0 ? "multisampled frame"

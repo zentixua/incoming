@@ -184,7 +184,7 @@ class FxBloomTest {
             assertEquals(0, shown(smoky, covered[1], through, k, cx + 80, cy), 1e-9, q + ": no halo on the smoke in front of the ball");
             assertEquals(0, shown(clear, covered[0], through, k, cx - 60, cy), 1e-9, q + ": no halo on the ball");
         }
-        String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " "), fsh = read("core/fx.fsh").replaceAll("\\s+", " ");
+        String out = read("core/fx_bloom.fsh").replaceAll("\\s+", " "), fsh = read("include/fx_pixel.glsl").replaceAll("\\s+", " ");
         assertTrue(out.contains("float covered = texture(Sampler1, at * BloomCover).r;"), "output: share covered — by a sample of the pass level");
         assertTrue(out.contains("* BloomStep.z * bloomThrough(covered);"), "output: halo — by the share not covered by the layer in front of it");
         assertTrue(fsh.contains("float covers = bloomCovers(fragColor.a, max(fragColor.r, max(fragColor.g, fragColor.b)), emits);"), "pass: covers each square");
@@ -230,7 +230,7 @@ class FxBloomTest {
      */
     @Test
     void spotKeepsItsEnergyWhereverItFalls() throws IOException {
-        GlslFunction glow = GlslFunction.parse(read("core/fx.fsh"), "glowAlpha");
+        GlslFunction glow = GlslFunction.parse(read("include/fx_pixel.glsl"), "glowAlpha");
         for (double r = 0; r < 1.1; r += 0.01) assertEquals(FxBloom.glowAlpha(r), glow.call(Map.of("r", r)), 1e-9, "glowAlpha in Java — as in the shader, r " + r);
         double expected = FxBloom.SPOT_COVER * Math.pow(2 * FxBloom.SPOT_HALF, 2);
         double tinyMin = Double.MAX_VALUE, tinyMax = 0;
@@ -335,7 +335,7 @@ class FxBloomTest {
      */
     @Test
     void glowIsCutLikeTheColour() throws IOException {
-        String fsh = read("core/fx.fsh").replaceAll("\\s+", " "), vsh = read("core/fx.vsh").replaceAll("\\s+", " ");
+        String fsh = read("include/fx_pixel.glsl").replaceAll("\\s+", " "), vsh = read("include/fx_corner.glsl").replaceAll("\\s+", " ");
         assertTrue(fsh.contains("fragColor = color * seen * ColorModulator;"), "colour — with the visible share");
         assertTrue(fsh.contains("fragColor = vec4(glow * seen * through * ColorModulator.rgb, fragColor.a);"),
                 "emission — with the same share (and a see-through surface's transmittance) and the colour's alpha");

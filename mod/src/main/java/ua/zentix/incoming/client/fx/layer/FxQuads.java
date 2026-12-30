@@ -1,11 +1,20 @@
 package ua.zentix.incoming.client.fx.layer;
 
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 
 import java.util.Arrays;
@@ -86,6 +95,8 @@ public final class FxQuads implements SmokeTubes.Out {
     private byte[] parts = new byte[0];
     /** After {@link #draw}: order of the quads in the buffer (from the far ones), until the next sort. */
     private int[] drawn = new int[0];
+    /** After {@link #order}: sorted places of the first smoke tube and behind the last; {@code n, n} with none. */
+    private int tubesFrom, tubesTo;
 
     /**
      * The layer part a quad belongs to — for GPU time by parts ({@link LayerTimes}): thin smoke, fire and flame, glare and halos in the eye, particles, smoke tails
@@ -131,7 +142,7 @@ public final class FxQuads implements SmokeTubes.Out {
 
     /**
      * The next quads are smoke and dust particles: as {@link #nearestTexels}, but a texel larger than a screen pixel is
-     * sampled smoothly and the faint edge fades over the same 0.1 threshold ({@code fx.fsh}: {@code softTexels},
+     * sampled smoothly and the faint edge fades over the same 0.1 threshold ({@code fx_pixel.glsl}: {@code softTexels},
      * {@code particleCut}): a billow beside the eye is smooth, without texel squares.
      */
     public void softTexels() {
@@ -170,10 +181,10 @@ public final class FxQuads implements SmokeTubes.Out {
         fireballMix(mix, 1);
     }
 
-    /** {@code Normal.y} of fireball frames: in their band of {@code fx.fsh} (0.55…0.68). */
+    /** {@code Normal.y} of fireball frames: in their band of {@code fx_pixel.glsl} (0.55…0.68). */
     private static final byte FIREBALL = 80;
 
-    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot is lit then ({@code fx.fsh}, {@code ballSoot}). */
+    /** The same of a ball of which {@code left} is still shown as it melts into the smoke, 0…1: its own soot is lit then ({@code fx_pixel.glsl}, {@code ballSoot}). */
     public void fireballMix(float mix, double left) {
         nearest = mix < 0 ? 0 : FIREBALL;
         look = mix < 0 ? 0 : (int) Math.round(Mth.clamp(1 - left, 0, 1) * 255);
@@ -407,7 +418,7 @@ public final class FxQuads implements SmokeTubes.Out {
      * the glow pass the sample at the middles of its pixels sometimes hits it and sometimes does not — the glow
      * vanishes and flickers. Instead, spots go into the pass (the halo {@code far/glow} by its formula, half-size
      * {@link FxBloom#SPOT_HALF} pixel) with its energy: the mean light of its place on the sheet ({@link
-     * FxAtlas#means}, by the same law as {@code bloomLight} in {@code fx.fsh}) × the vertices' colour × overexposure ×
+     * FxAtlas#means}, by the same law as {@code bloomLight} in {@code fx_pixel.glsl}) × the vertices' colour × overexposure ×
      * its solid angle, split equally among the spots; the covered share is the same. Light and covered share go in
      * {@code UV2} ({@link FxBloom#magnitude}), the tint in colour (the largest channel — 1). The quad itself does not
      * go into the pass ({@link FxBloom#SKIP}).
@@ -516,8 +527,15 @@ public final class FxQuads implements SmokeTubes.Out {
     int[] order() {
         drawn = sort.sort(keys, n);
         glowFrom = glowStart(drawn);
+        tubesFrom = tubesTo = n;
+        if (tubeCount == 0) return drawn;
+        tubesFrom = 0;
+        while (!isTube(drawn[tubesFrom])) tubesFrom++;
+        while (!isTube(drawn[tubesTo - 1])) tubesTo--;
         return drawn;
     }
+
+    private boolean isTube(int i) { return MemoryUtil.memGetByte(address(i) + 33) == TUBE; }
 
     /**
      * Sort the frame's quads far to near and upload them for {@link #drawRange} (and the glow pass, {@link #drawGlow});
@@ -534,85 +552,92 @@ public final class FxQuads implements SmokeTubes.Out {
             glowFrom = n;
             return false;
         }
-        com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
+        VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
         vb.bind();
         TubePass.upload(tubes, tubeCount);
         vb.upload(new MeshData(result, new MeshData.DrawState(FORMAT, n * 4, n * 6, VertexFormat.Mode.QUADS, VertexFormat.IndexType.least(n * 4))));
         return true;
     }
 
-    /**
-     * Sorted quads from..to (after {@link #prepare}) with shader s and the current state: at half resolution ({@link
-     * HalfPass}) when {@code halfDepth} is that pass's world distance texture (≥ 0), otherwise as the layer; {@code
-     * split} — 0 whole quads, 1 only where they lie behind their tile's last full-resolution quad, 2 only in front
-     * (tile cut texture {@code cut}, tiles of {@code tile} frame pixels).
-     */
-    /**
-     * Texture unit of the half-resolution tile cuts in the layer program (12 named samplers take 0–11; 13 is
-     * PallOpen).
-     */
+    /** Texture unit of the half-resolution tile cuts in the layer program (12 named samplers take 0–11; 13 is PallOpen). */
     static final int CUT_UNIT = 12;
     /** Texture unit of the quads' clip rectangles ({@code HalfRect}, vertex shader). */
     static final int RECT_UNIT = 15;
 
-    void drawRange(net.minecraft.client.renderer.ShaderInstance s, int from, int to, int halfDepth, int split, int cut, int tile) {
+    void drawRange(LayerPrograms s, int from, int to, int halfDepth, int split, int cut, int tile) {
         drawRange(s, from, to, halfDepth, split, cut, tile, -1, 0);
     }
 
     /**
-     * Same; {@code rect} ≥ 0 — clip each quad to its rectangle from that texture ({@code HalfRect}), rows from {@code
-     * row}.
+     * Sorted quads from..to (after {@link #prepare}) with the current state: at half resolution ({@link HalfPass}) when {@code halfDepth} is that pass's
+     * world distance texture (≥ 0), otherwise as the layer; {@code split} — 0 whole quads, 1 only where they lie behind their tile's last full-resolution
+     * quad, 2 only in front (tile cut texture {@code cut}, tiles of {@code tile} frame pixels); {@code rect} ≥ 0 — clip each quad to its rectangle from
+     * that texture ({@code HalfRect}), rows from {@code row}. In order, those before the first smoke tube and behind the last by the program without tubes.
      */
-    void drawRange(net.minecraft.client.renderer.ShaderInstance s, int from, int to, int halfDepth, int split, int cut, int tile, int rect, int row) {
+    void drawRange(LayerPrograms s, int from, int to, int halfDepth, int split, int cut, int tile, int rect, int row) {
+        inOrder(from, to, (tubes, a, b) -> {
+            ShaderInstance program = tubes ? s.tubes() : s.plain();
+            passBegin(program, halfDepth, split, cut, tile, rect, row);
+            elements(a, b);
+            passEnd(program, rect);
+        });
+    }
+
+    interface Run { void draw(boolean tubes, int from, int to); }
+
+    /** Sorted places from..to as up to three runs in order; {@code tubes}: there are smoke tubes in it. */
+    void inOrder(int from, int to, Run run) {
         if (to <= from) return;
-        passBegin(s, halfDepth, split, cut, tile, rect, row);
-        VertexFormat.IndexType type = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
-        org.lwjgl.opengl.GL11.glDrawElements(org.lwjgl.opengl.GL11.GL_TRIANGLES, (to - from) * 6, type.asGLType, (long) from * 6 * type.bytes);
-        passEnd(s, rect, tile);
+        int a = Math.clamp(tubesFrom, from, to), b = Math.clamp(tubesTo, a, to);
+        if (a > from) run.draw(false, from, a);
+        if (b > a) run.draw(true, a, b);
+        if (to > b) run.draw(false, b, to);
+    }
+
+    private static void elements(int from, int to) {
+        VertexFormat.IndexType type = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
+        GL11.glDrawElements(GL11.GL_TRIANGLES, (to - from) * 6, type.asGLType, (long) from * 6 * type.bytes);
     }
 
     /** Bind the uploaded quads and shader s for a pass of {@link #drawRange} (arguments as there). */
-    void passBegin(net.minecraft.client.renderer.ShaderInstance s, int halfDepth, int split, int cut, int tile, int rect, int row) {
-        com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
-        vb.bind();
-        s.setDefaultUniforms(VertexFormat.Mode.QUADS, com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix(),
-                com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), net.minecraft.client.Minecraft.getInstance().getWindow());
+    void passBegin(ShaderInstance s, int halfDepth, int split, int cut, int tile, int rect, int row) {
         boolean half = halfDepth >= 0;
-        if (half) s.setSampler("Sampler1", halfDepth);
         // the half-resolution pixel's own see-through surface, from the same frame pixel as its distances (HalfPass)
         SceneDepth.glassUnit(half ? HalfPass.glass() : -1);
         // a half-resolution pixel spans two frame pixels: frame-space lookups (world distance, pall, tiles) scale by it
-        s.safeGetUniform("FxGlowPass").set(0f, half ? 2f : 1f);
-        s.safeGetUniform("FxHalf").set(half ? 1f : 0f);
-        s.safeGetUniform("FxHalfSplit").set(split, 0f, tile, 0f);
-        s.safeGetUniform("FxHalfClip").set(rect >= 0 ? 1f : 0f, row, 0f, 0f);
-        FxViews.screenSize(s);
-        s.apply();
+        apply(s, 0, half ? 2 : 1, halfDepth, split, tile, rect >= 0, row);
         if (rect >= 0) {
-            int unit = com.mojang.blaze3d.platform.GlStateManager._getActiveTexture();
-            com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + RECT_UNIT);
-            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, rect);
-            com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-            for (int i = 0; i < 4; i++) org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL30.GL_CLIP_DISTANCE0 + i);
+            unit(RECT_UNIT, rect);
+            for (int i = 0; i < 4; i++) GL11.glEnable(GL30.GL_CLIP_DISTANCE0 + i);
         }
-        if (split > 0) {
-            // tile cuts on their own unit
-            int unit = com.mojang.blaze3d.platform.GlStateManager._getActiveTexture();
-            com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0 + CUT_UNIT);
-            org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, cut);
-            com.mojang.blaze3d.platform.GlStateManager._activeTexture(unit);
-        }
+        if (split > 0) unit(CUT_UNIT, cut);
     }
 
-    /** After a pass of {@link #passBegin}: the layer's ordinary state. */
-    void passEnd(net.minecraft.client.renderer.ShaderInstance s, int rect, int tile) {
+    /** The uploaded quads and program s with every number of a pass: whoever draws sets them all. */
+    private static void apply(ShaderInstance s, float glow, float pixel, int halfDepth, int split, int tile, boolean clipped, int row) {
+        FORMAT.getImmediateDrawVertexBuffer().bind();
+        s.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow());
+        if (halfDepth >= 0) s.setSampler("Sampler1", halfDepth);
+        s.safeGetUniform("FxGlowPass").set(glow, pixel);
+        s.safeGetUniform("FxHalf").set(halfDepth >= 0 ? 1f : 0f);
+        s.safeGetUniform("FxHalfSplit").set(split, 0f, tile, 0f);
+        s.safeGetUniform("FxHalfClip").set(clipped ? 1f : 0f, row, 0f, 0f);
+        FxViews.screenSize(s);
+        s.apply();
+    }
+
+    private static void unit(int unit, int texture) {
+        int was = GlStateManager._getActiveTexture();
+        GlStateManager._activeTexture(GL13.GL_TEXTURE0 + unit);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        GlStateManager._activeTexture(was);
+    }
+
+    /** After a pass of {@link #passBegin}. */
+    void passEnd(ShaderInstance s, int rect) {
         s.clear();
         SceneDepth.glassUnit(-1);
-        if (rect >= 0) for (int i = 0; i < 4; i++) org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL30.GL_CLIP_DISTANCE0 + i);
-        s.safeGetUniform("FxGlowPass").set(0f, 1f);
-        s.safeGetUniform("FxHalf").set(0f);
-        s.safeGetUniform("FxHalfSplit").set(0f, 0f, tile, 0f);
-        s.safeGetUniform("FxHalfClip").set(0f, 0f, 0f, 0f);
+        if (rect >= 0) for (int i = 0; i < 4; i++) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + i);
     }
 
     /** Runs of each part in the uploaded order ({@link #runs}). */
@@ -624,7 +649,7 @@ public final class FxQuads implements SmokeTubes.Out {
     static void multiDraw(int[] r) {
         int count = r.length / 2;
         if (count == 0) return;
-        VertexFormat.IndexType type = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
+        VertexFormat.IndexType type = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
         java.nio.IntBuffer lengths = MemoryUtil.memAllocInt(count);
         org.lwjgl.PointerBuffer starts = MemoryUtil.memAllocPointer(count);
         try {
@@ -632,7 +657,7 @@ public final class FxQuads implements SmokeTubes.Out {
                 lengths.put(r[2 * i + 1] * 6);
                 starts.put((long) r[2 * i] * 6 * type.bytes);
             }
-            org.lwjgl.opengl.GL14.glMultiDrawElements(org.lwjgl.opengl.GL11.GL_TRIANGLES, lengths.flip(), type.asGLType, starts.flip());
+            GL14.glMultiDrawElements(GL11.GL_TRIANGLES, lengths.flip(), type.asGLType, starts.flip());
         } finally {
             MemoryUtil.memFree(lengths);
             MemoryUtil.memFree(starts);
@@ -687,7 +712,7 @@ public final class FxQuads implements SmokeTubes.Out {
             boolean soft = part == Part.GLARE.ordinal() || part == Part.TRAILS.ordinal();
             if (soft && !behind) soft = wideOnScreen(px, py, wide);
             half[k] = soft;
-            trail[k] = MemoryUtil.memGetByte(q + 33) == TUBE ? trailKey(q) : 0;
+            trail[k] = isTube(i) ? trailKey(q) : 0;
         }
     }
 
@@ -770,22 +795,19 @@ public final class FxQuads implements SmokeTubes.Out {
     }
 
     /**
-     * After {@link #draw}: once more with shader s — the quads from the start of the glow pass ({@link #glowStart}) to
+     * After {@link #draw}: once more, {@code pixel} frame pixels to one of the pass — the quads from the start of the glow pass ({@link #glowStart}) to
      * the nearest (the glow pass, {@link FxBloom}): what is farther, the emission and halo of the glowing ones does not
      * cover. From the same buffer that {@link #draw} uploaded (its sorted quads — from the place {@code glowFrom}),
      * without a second upload. false — no glowing ones.
      */
-    boolean drawGlow(net.minecraft.client.renderer.ShaderInstance s) {
+    boolean drawGlow(LayerPrograms s, float pixel) {
         if (glowFrom >= n) return false;
-        com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
-        vb.bind();
-        s.setDefaultUniforms(VertexFormat.Mode.QUADS, com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix(),
-                com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), net.minecraft.client.Minecraft.getInstance().getWindow());
-        FxViews.screenSize(s);
-        s.apply();
-        VertexFormat.IndexType type = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
-        org.lwjgl.opengl.GL11.glDrawElements(org.lwjgl.opengl.GL11.GL_TRIANGLES, (n - glowFrom) * 6, type.asGLType, (long) glowFrom * 6 * type.bytes);
-        s.clear();
+        inOrder(glowFrom, n, (tubes, a, b) -> {
+            ShaderInstance program = tubes ? s.tubes() : s.plain();
+            apply(program, 1, pixel, -1, 0, HalfPass.TILE, false, 0);
+            elements(a, b);
+            program.clear();
+        });
         return true;
     }
 
@@ -796,39 +818,26 @@ public final class FxQuads implements SmokeTubes.Out {
      * time is its cost in the frame (the blend order between parts does not change the cost). The flush and marks
      * before and after — {@code clock}.
      */
-    void drawParts(net.minecraft.client.renderer.ShaderInstance s, LayerTimes.PartClock clock) {
+    void drawParts(LayerPrograms s, LayerTimes.PartClock clock) {
         // the frame split smoke at half resolution: each part as the frame drew it
         if (HalfPass.drawParts(this, s, clock)) return;
-        int[][] runs = runs(parts, drawn, n);
-        com.mojang.blaze3d.vertex.VertexBuffer vb = FORMAT.getImmediateDrawVertexBuffer();
-        vb.bind();
-        s.setDefaultUniforms(VertexFormat.Mode.QUADS, com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix(),
-                com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), net.minecraft.client.Minecraft.getInstance().getWindow());
-        FxViews.screenSize(s);
-        s.apply();
-        VertexFormat.IndexType type = com.mojang.blaze3d.systems.RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).type();
+        int[][] runs = partRuns();
         clock.start();
         for (int p = 0; p < runs.length; p++) {
             int[] r = runs[p];
-            int count = r.length / 2, quads = 0;
-            java.nio.IntBuffer lengths = count > 0 ? MemoryUtil.memAllocInt(count) : null;
-            org.lwjgl.PointerBuffer starts = count > 0 ? MemoryUtil.memAllocPointer(count) : null;
-            try {
-                for (int i = 0; i < count; i++) {
-                    lengths.put(r[2 * i + 1] * 6);
-                    starts.put((long) r[2 * i] * 6 * type.bytes);
-                    quads += r[2 * i + 1];
-                }
-                clock.begin(p);
-                if (count > 0) org.lwjgl.opengl.GL14.glMultiDrawElements(org.lwjgl.opengl.GL11.GL_TRIANGLES, lengths.flip(), type.asGLType, starts.flip());
-                clock.end(p, quads, count);
-            } finally {
-                if (lengths != null) MemoryUtil.memFree(lengths);
-                if (starts != null) MemoryUtil.memFree(starts);
-            }
+            int quads = 0;
+            for (int i = 1; i < r.length; i += 2) quads += r[i];
+            ShaderInstance program = program(s, p);
+            passBegin(program, -1, 0, -1, HalfPass.TILE, -1, 0);
+            clock.begin(p);
+            multiDraw(r);
+            clock.end(p, quads, r.length / 2);
+            passEnd(program, -1);
         }
-        s.clear();
     }
+
+    /** What draws part {@code p} alone. */
+    static ShaderInstance program(LayerPrograms s, int p) { return p == Part.TRAILS.ordinal() ? s.tubes() : s.plain(); }
 
     /**
      * Segments of each part in the order order (the first n quads): for part p — pairs “start, length” by places in the

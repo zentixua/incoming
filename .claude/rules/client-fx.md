@@ -22,6 +22,9 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   `AFTER_LEVEL`), never vanilla's particle engine: its queue is unsorted (later-born on top: near launch smoke behind
   distant columns), silently evicts old particles, and a distant picture drawn after the world lies over near smoke.
   The layer sorts all quads far to near, one premultiplied blend (sparks and flashes alpha 0, flame covers and glows).
+- Two programs draw its quads: `fx` with smoke tubes, `fx_plain` without (`LayerPrograms`; both are `include/fx_corner.glsl` and `fx_pixel.glsl`). A card keeps the registers
+  of a program's dearest branch for every pixel: 117 with the tubes, 48 without. So quads before the first tube and behind the last go by `fx_plain`; a new dear branch goes
+  beside the tubes, never into `fx_pixel.glsl` (`tools/amd_shader_check.py --only '^fx'`).
 - Hardware depth misses DH/Voxy LODs: the layer reads world distance behind a pixel (`SceneDepth`, LOD depth included).
   Never cache a GL attachment by texture name (`SceneDepthLayerTest`): a GUI-scale change recreates the main target
   under the freed name (IDE runs hide it with random names).
@@ -33,7 +36,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   0.1: soft particles add up to murky haze); smoke, dust ring, flame, fireball (`FxParticle.soft`, `FxQuads.softTexels`)
   are bilinear inside their 64 px cell (`SOFT_CELL`) and fade over the cut (`SoftTexelsGlslTest`). A blocks-large glow
   uses `Spec.smooth()` (nearest texel broke a half-screen arc flash into squares).
-- The halo `far/glow` larger than a quarter of its picture is computed by formula (`fx.fsh` `glowAlpha` = 
+- The halo `far/glow` larger than a quarter of its picture is computed by formula (`fx_pixel.glsl` `glowAlpha` = 
   `tools/gen_particles.py`, checked by `PallGlslTest`): a 64² picture stepped a screen-wide veil in 25 px squares. Warhead
   trail head and nuclear flash afterimage use only the formula (`nuke_flare` shader).
 - Glare and veil of a bright source sit at the eye and are not cut by their own pixels: a probe per source

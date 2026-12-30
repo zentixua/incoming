@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The fireball melting into the engine's smoke ({@code fx.fsh}, {@code ballSoot}): its own soot is lit as the sky begins to show through it. */
 class BallCoverGlslTest {
     private static double soot(double a, double light, double share) throws IOException {
-        String text = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh")).replaceAll("//[^\n]*", "");
+        String text = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/fx_pixel.glsl")).replaceAll("//[^\n]*", "");
         return GlslFunction.parse(text, "ballSoot").call(Map.of("a", a, "light", light, "share", share));
     }
 

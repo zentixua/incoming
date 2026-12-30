@@ -28,7 +28,7 @@ import ua.zentix.scene.view.FxViews;
  * → curve), only HDR is not the whole frame but the emission of our layer. Player setting {@code bloom}: {@code OFF},
  * {@code FAST} (default), {@code FULL} — performance, not consequence.
  * <ul>
- * <li>Emission. After the layer's quads, one more pass with the same shader ({@code fx.fsh}, {@code FxGlowPass}) at the
+ * <li>Emission. After the layer's quads, one more pass with the same shader ({@code fx_pixel.glsl}, {@code FxGlowPass}) at the
  * pyramid level {@link #glowLevel}: {@code FULL} — one octave finer than the first halo level (at 1080 — half the
  * frame, at 1600 — a quarter; further — a descent in 13 samples), {@code FAST} — the first level itself, four times
  * fewer fragments. Over the whole frame (emission exists only within the frame of the glowing objects, but the halo
@@ -226,7 +226,7 @@ public final class FxBloom {
     /** Spots per quad along — no more (a long thin strip — as beads, through the half-size of a spot). */
     static final int SPOTS = 8;
     /**
-     * Mean share of its halo over a spot's quad ({@code glowAlpha} in {@code fx.fsh}; centres of the edge pixels —
+     * Mean share of its halo over a spot's quad ({@code glowAlpha} in {@code fx_pixel.glsl}; centres of the edge pixels —
      * 64/63).
      */
     static final double SPOT_COVER = spotCover();
@@ -243,7 +243,7 @@ public final class FxBloom {
         return sum / ((double) n * n);
     }
 
-    /** Halo {@code far/glow} ({@code fx.fsh: glowAlpha}) at distance r in fractions of the half-size. */
+    /** Halo {@code far/glow} ({@code fx_pixel.glsl: glowAlpha}) at distance r in fractions of the half-size. */
     static double glowAlpha(double r) {
         double t = Math.max(0, Math.min(1, (1 - r) / 0.25));
         return Math.exp(-(r / 0.42) * (r / 0.42)) * t * t * (3 - 2 * t) / 0.997147;
@@ -502,12 +502,12 @@ public final class FxBloom {
     }
 
     /**
-     * After the layer's quads (the layer's shader {@code fx} — the current one, its blend state applies): quads from
+     * After the layer's quads (the layer's programs {@code fx}, the current blend state applies): quads from
      * the farthest glowing object — once more, at half the frame, with the glow pass ({@code FxGlowPass}: emission and
      * the share of the glowing object), then the pyramid and the halo over the frame. Nothing glows, the shaders did
      * not load, or the targets cannot be set up — nothing is done.
      */
-    static void draw(FxQuads quads, ShaderInstance fx, Matrix4f viewProjection) {
+    static void draw(FxQuads quads, LayerPrograms fx, Matrix4f viewProjection) {
         Mode q = quality();
         if (q == Mode.OFF || !quads.glows() || !ready()) return;
         int frame = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -527,9 +527,7 @@ public final class FxBloom {
         GlStateManager._viewport(0, 0, LEVEL_W[g], LEVEL_H[g]);
         GL30.glClearBufferfv(GL11.GL_COLOR, 0, ZERO);
         GL30.glClearBufferfv(GL11.GL_COLOR, 1, ZERO);
-        fx.safeGetUniform("FxGlowPass").set(1f, (float) w / LEVEL_W[g]);
-        boolean any = quads.drawGlow(fx);
-        fx.safeGetUniform("FxGlowPass").set(0f, 1f);
+        boolean any = quads.drawGlow(fx, (float) w / LEVEL_W[g]);
         PASS.end(pass);
         if (any) halo(frame, w, h, g);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frame);

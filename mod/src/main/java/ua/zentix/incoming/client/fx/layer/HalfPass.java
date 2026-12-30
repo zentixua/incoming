@@ -390,12 +390,12 @@ final class HalfPass {
     }
 
     /**
-     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) with layer shader s onto the bound w×h frame:
+     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) onto the bound w×h frame:
      * full-resolution quads and smoke behind its tile's cut onto the frame, smoke in front of it into the target, then the
      * target onto the frame. {@code scene} is the world distance texture; {@code viewProjection} maps the quads'
      * eye-relative vertices to clip space. The layer's state is restored afterwards.
      */
-    static void draw(FxQuads q, ShaderInstance s, int scene, Matrix4fc viewProjection, int w, int h) {
+    static void draw(FxQuads q, LayerPrograms s, int scene, Matrix4fc viewProjection, int w, int h) {
         int n = q.size();
         lastLow = lastFull = lastFlushes = 0;
         planned = false;
@@ -612,7 +612,7 @@ final class HalfPass {
      * their tiles' cuts, the rest into the target, laid onto the frame; samples of the target count four frame pixels.
      * false — this frame drew no half-resolution smoke (the parts draw as usual).
      */
-    static boolean drawParts(FxQuads q, ShaderInstance s, LayerTimes.PartClock clock) {
+    static boolean drawParts(FxQuads q, LayerPrograms s, LayerTimes.PartClock clock) {
         if (!planned) return false;
         int n = q.size(), rows = rectRows(n);
         int main = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -628,16 +628,17 @@ final class HalfPass {
                     for (int k = r[i]; k < r[i] + r[i + 1] && !target; k++) target = (PLAN.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0;
                 }
                 int[] before = clip(r, 0, PLAN.late), after = clip(r, PLAN.late, n);
+                ShaderInstance program = FxQuads.program(s, p);
                 clock.begin(p);
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
                 GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
                 layerBlend();
-                q.passBegin(s, -1, 1, cuts[ring], TILE, rects[ring], 0);
+                q.passBegin(program, -1, 1, cuts[ring], TILE, rects[ring], 0);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
-                q.passBegin(s, -1, 0, -1, TILE, -1, 0);
+                q.passEnd(program, rects[ring]);
+                q.passBegin(program, -1, 0, -1, TILE, -1, 0);
                 FxQuads.multiDraw(after);
-                q.passEnd(s, -1, TILE);
+                q.passEnd(program, -1);
                 clock.half(p);
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, accumFbo);
                 GlStateManager._viewport(0, 0, width, height);
@@ -646,9 +647,9 @@ final class HalfPass {
                 RenderSystem.enableBlend();
                 RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                         GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-                q.passBegin(s, depth, 2, cuts[ring], TILE, rects[ring], rows);
+                q.passBegin(program, depth, 2, cuts[ring], TILE, rects[ring], rows);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
+                q.passEnd(program, rects[ring]);
                 clock.halfDone(p);
                 if (target) flush(main, lastScene);
                 clock.end(p, quads, r.length / 2);

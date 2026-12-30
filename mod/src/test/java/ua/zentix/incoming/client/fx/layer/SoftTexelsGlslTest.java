@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 0.1 cut.
  */
 class SoftTexelsGlslTest {
-    private static final Path FX = Path.of("src/main/resources/assets/incoming/shaders/core/fx.fsh");
+    private static final Path FX = Path.of("src/main/resources/assets/incoming/shaders/include/fx_pixel.glsl");
 
     private static GlslFunction function(String name) throws IOException {
         return GlslFunction.parse(Files.readString(FX).replaceAll("//[^\n]*", ""), name);

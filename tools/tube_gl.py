@@ -163,7 +163,7 @@ class Smoke:
 
     def __init__(self, w, h):
         shader = (CORE / "fx.fsh").read_text()
-        body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("// Emission of fragment c (screen values)")].replace("flat in", "uniform")
+        body = (CORE.parent / "include/fx_balls.glsl").read_text() + shader[shader.index("flat in vec4 tubeA;"):shader.index("void main()")].replace("flat in", "uniform")
         main = ("in vec2 uv;out vec4 o;uniform vec2 T;"
                 "void main(){float at;o=tubeSmoke(normalize(vec3(uv*T,1.)),1e7,FxPixel,at);}")
         self.w, self.h = w, h
