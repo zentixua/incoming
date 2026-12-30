@@ -12,7 +12,7 @@ than the implementation allows fails to link there, and Minecraft's shader loade
 limits are per stage: a program may use more than 16 samplers in all when its stages split them.
 
 Links every core program (shaders/core/*.json) and every post program (shaders/program/*.json) as shipped on Mesa
-llvmpipe (GL 4.3 core, shader_gl.py) and reads each active sampler's stages from the linked
+llvmpipe (GL 4.3 core, llvmpipe.py) and reads each active sampler's stages from the linked
 program itself (GL_REFERENCED_BY_VERTEX_SHADER / FRAGMENT_SHADER, an array counting its active size). A compiler that
 removes less unused code than Mesa may keep every declared sampler, so each stage's declared samplers (includes
 expanded; the preprocessor is not run, so a declaration in a branch not compiled also counts) are held to the

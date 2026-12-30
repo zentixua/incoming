@@ -26,6 +26,7 @@ def flat(unit, texels, inside=g.GL_RGBA32F, kind=g.GL_RGBA):
     g.glTexImage2D(g.GL_TEXTURE_2D, 0, inside, texels.shape[1], texels.shape[0], 0, kind, g.GL_FLOAT, texels.astype(np.float32))
     filters(g.GL_TEXTURE_2D, g.GL_LINEAR if unit in (0, 2) else g.GL_NEAREST)
 
+
 def table(left, matter):
     t = np.zeros((ROWS, WIDE, 4), np.float32)
     head = t[0]

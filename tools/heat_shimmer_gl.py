@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from llvmpipe import ROOT, context, filters, g, link, quad, texture
+from llvmpipe import ROOT, SHADERS, context, filters, g, link, quad, texture
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--checkout", type=Path, default=ROOT)
@@ -348,6 +348,8 @@ def bench():
 
 def main():
     context()
+    if "HeatStorm" not in (args.checkout / SHADERS / "core/fx_heat.fsh").read_text():
+        sys.exit(f"{args.checkout} is older than the fire map of a burning city: its shaders cannot be asked this")
     program = link("fx_heat", args.checkout.resolve())
     print(f"shaders: {args.checkout}  frame {W}x{H}, still air moves at most {args.still} px between frames 1/30 s apart")
     worst = 0.0
