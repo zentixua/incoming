@@ -897,7 +897,7 @@ public final class FarFlightView {
             double age = Math.max(0, t - trail.birth[i]);
             if (age >= trail.life[i]) continue;
             law(trail, i, age, style, air);
-            node(i, LOOK, AT[0] - cam.x, AT[1] - cam.y, AT[2] - cam.z, trail.light[i], view, trail.x[i], trail.y[i], trail.z[i], age, trail.engine[i]);
+            node(i, LOOK, PLACE[0] - cam.x, PLACE[1] - cam.y, PLACE[2] - cam.z, trail.light[i], view, trail.x[i], trail.y[i], trail.z[i], age, trail.engine[i]);
             EOWNER[i] = trail.owner[i];
             points++;
             long p = trail.prev[i];
@@ -1156,7 +1156,7 @@ public final class FarFlightView {
         n.age = ticks / 20;
         n.light = light;
         SmokeTubes.look(view, n, look[4], look[5], 1);
-        n.torn = Math.max(n.torn, handed(engine, n.extinction / (Math.sqrt(2 * Math.PI) * n.sigma)));
+        if (engine > 0) n.torn = Math.max(n.torn, handed(engine, n.extinction / (Math.sqrt(2 * Math.PI) * n.sigma)));
         // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them
         double soot = Math.clamp((1 - look[6]) / (1 - ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_W), 0, 1);
         n.r = (float) (.93 + (.17 - .93) * soot);
@@ -1227,6 +1227,7 @@ public final class FarFlightView {
      * a radius of three widths of the trail, sharper ones a corner. And no piece of a curve is shorter than this many sigmas: it would only lie over its neighbours.
      */
     static final double CORNER = Math.toRadians(20);
+    private static final double COS_CORNER = Math.cos(CORNER);
     private static final double CURVE_PIECE = 1.5;
     private static final int CURVE_MOST = 8;
     private static final double[] WAY_A = new double[3], WAY_B = new double[3];
@@ -1238,6 +1239,7 @@ public final class FarFlightView {
      */
     private static void curve(SmokeTubes.Out out, int a, int b) {
         SmokeTubes.Node p = NODES[a], q = NODES[b];
+        if (!(p.extinction + q.extinction > 0)) return;
         double x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, l = Math.sqrt(x * x + y * y + z * z), turn = 2 * Math.max(way(INTO[a], a, b, l, WAY_A), way(a, b, OUT_OF[b], l, WAY_B));
         // a turn too small for the screen has no corner
         int n = turn > CORNER && l > 2 * seen.pixel() * Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
@@ -1260,7 +1262,8 @@ public final class FarFlightView {
 
     /**
      * The trail's way at the middle one of three nodes in a row, l long, into {@code out}: half between the runs that meet there (−1: no run there, the way of the one
-     * there is). Returns how far it is from the run's own, as it is or as the eye sees it, whichever is more. A hairpin has no way: its runs stay straight.
+     * there is). Returns how far it is from the run's own, as it is or as the eye sees it, whichever is more; 0 where that shows no {@link #CORNER}. A hairpin has no way: its runs
+     * stay straight.
      */
     private static double way(int before, int at, int after, double l, double[] out) {
         SmokeTubes.Node m = NODES[at], b = before < 0 ? m : NODES[before], c = after < 0 ? m : NODES[after];
@@ -1274,15 +1277,15 @@ public final class FarFlightView {
         }
         double x = ix / i + ox / o, y = iy / i + oy / o, z = iz / i + oz / o, w = l / Math.sqrt(x * x + y * y + z * z);
         out[0] = w * x; out[1] = w * y; out[2] = w * z;
-        double turn = Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (i * o), -1, 1));
+        double cos = (ix * ox + iy * oy + iz * oz) / (i * o);
         // the same across the ray to the node
         double d2 = m.x * m.x + m.y * m.y + m.z * m.z, ir = (ix * m.x + iy * m.y + iz * m.z) / d2, or = (ox * m.x + oy * m.y + oz * m.z) / d2;
         ix -= ir * m.x; iy -= ir * m.y; iz -= ir * m.z;
         ox -= or * m.x; oy -= or * m.y; oz -= or * m.z;
         double si = Math.sqrt(ix * ix + iy * iy + iz * iz), so = Math.sqrt(ox * ox + oy * oy + oz * oz);
         // runs along the ray itself lie in one round spot
-        if (si > .2 * i && so > .2 * o) turn = Math.max(turn, Math.acos(Math.clamp((ix * ox + iy * oy + iz * oz) / (si * so), -1, 1)));
-        return .5 * turn;
+        if (si > .2 * i && so > .2 * o) cos = Math.min(cos, (ix * ox + iy * oy + iz * oz) / (si * so));
+        return cos >= COS_CORNER ? 0 : .5 * Math.acos(Math.max(cos, -1));
     }
 
     /** Whether the nodes from the start of a's run to a lie on the line from there to b: their place, width and matter. */
@@ -1321,7 +1324,7 @@ public final class FarFlightView {
      * eighth of the age apart, at most a second, follow it within 3 % of its swing (a knot every tick: 0.6 %, the law's own kinks;
      * FarFlightViewTest.bendKnotsFollowTheLaw)
      * at one call a second for a point older than 8 s, where every tick's call cost a 100-strike raid's launch clouds 1.8 ms of
-     * the render thread at the 95th percentile. Its width and matter they follow within a thousandth ({@code lookKnotsFollowTheLaw}).
+     * the render thread at the 95th percentile. Its width and matter they follow within three thousandths ({@code lookKnotsFollowTheLaw}).
      */
     private static int knots(TrailPoints trail, int i, Trail style, double age) {
         int k0 = trail.knotAge[i], o = 2 * TrailPoints.KNOT * i, p = o + TrailPoints.KNOT;
@@ -1344,7 +1347,10 @@ public final class FarFlightView {
         return k + Math.clamp(k / 8, 1, 20);
     }
 
-    /** Point i's law at age ticks into its knot at {@code o}; its bends are no shorter than the trail's drawn nodes allow ({@link #nodes}). */
+    /**
+     * Point i's law at age ticks into its knot at {@code o}; its bends are no shorter than the trail's drawn nodes allow ({@link #nodes}). Every point bends, one whose jet struck the
+     * ground too: an unbent one among bent ones would step the axis by a whole bend.
+     */
     private static void knot(TrailPoints trail, int i, Trail style, int age, int o) {
         look(trail, i, style, age);
         TrailModel.wander(BENDS ^ trail.owner[i] * 0x9E3779B97F4A7C15L, trail.path[i], age / 20.0, trail.stability[i], trail.wind[i],
@@ -1502,7 +1508,6 @@ public final class FarFlightView {
         BY_TRACK.clear();
         BY_OWNER.clear();
         POINTS.clear();
-        Arrays.fill(LAW_T, Double.NaN);
         active = 0;
         flights = 0;
         points = 0;

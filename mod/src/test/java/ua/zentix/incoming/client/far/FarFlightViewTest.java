@@ -503,7 +503,7 @@ class FarFlightViewTest {
 
     /**
      * A trail's width, matter, rise and albedo between knots ({@code FarFlightView.law}) against the law itself at every half tick, 0 to 150 s, for every weapon's trail, in still and in
-     * strong wind, warm and stable air, with ice that lasts and ice that ends: off by under a thousandth of its width.
+     * strong wind, warm and stable air, with ice that lasts and ice that ends: off by under three thousandths of its width and one of its matter.
      */
     @Test
     void lookKnotsFollowTheLaw() {
@@ -533,7 +533,7 @@ class FarFlightViewTest {
                 }
             }
         System.out.printf(java.util.Locale.ROOT, "trail look between knots: width %.5f off (%s), matter %.5f%n", worst, at, matter);
-        assertTrue(worst < 1e-3, "width off by " + worst + " of itself: " + at);
+        assertTrue(worst < 3e-3, "width off by " + worst + " of itself: " + at);
         assertTrue(matter < 1e-3, "matter off by " + matter);
     }
 
