@@ -100,7 +100,7 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
   and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `line=<ticks>` (the server's packets come up to so many ticks late, unevenly; 0: off), `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes

@@ -67,6 +67,7 @@ public final class FarFlightsGameTests {
 
     private static final class Watcher extends ServerGamePacketListenerImpl {
         final List<S2C.FarFlight> got = new ArrayList<>();
+        final List<S2C.FarFlights> packets = new ArrayList<>();
 
         Watcher(FakePlayer player, Connection connection) {
             super(player.server, connection, player, CommonListenerCookie.createInitial(player.getGameProfile(), false));
@@ -74,8 +75,10 @@ public final class FarFlightsGameTests {
 
         @Override
         public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
-            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof S2C.FarFlights flights)
+            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof S2C.FarFlights flights) {
                 got.addAll(flights.flights());
+                packets.add(flights);
+            }
         }
     }
 
@@ -151,6 +154,41 @@ public final class FarFlightsGameTests {
                 h.assertTrue(watcher.got.size() == 1 && watcher.got.getFirst().id().equals(flies.getUUID()), "told of " + watcher.got);
                 FarFlights.onServerTick(new ServerTickEvent.Post(() -> true, level.getServer()));
                 h.assertTrue(watcher.got.size() == 1, "told twice");
+            } finally {
+                level.players().remove(player);
+                VirtualFlights.get(level).flights().remove(flies);
+            }
+            h.succeed();
+        });
+    }
+
+    /** Who was told of flights is told, once, that there are none any more, even with no flight left in the world; every packet says of which tick it is. */
+    @GameTest(template = "range", timeoutTicks = 100, batch = "far_flight_gone", skyAccess = true, manualOnly = true)
+    public static void whoWasToldOfFlightsIsToldTheyAreGone(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Vec3 eye = h.absoluteVec(new Vec3(32, 20, 32));
+        FakePlayer player = new FakePlayer(level, new GameProfile(UUID.randomUUID(), "far-flight-gone"));
+        player.setPos(eye);
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        EmbeddedChannel channel = new EmbeddedChannel(connection);
+        Watcher watcher = new Watcher(player, connection);
+        StrikeGameTests.afterTest(h, channel::finishAndReleaseAll);
+        Missile flies = new Missile(level, eye.add(6000, 0, 0));
+        h.onEachTick(() -> {
+            // a tick of the packets that hold every flight; the world's own handler does not find this player there and forgets them in the next
+            if (level.getServer().getTickCount() % S2C.FarFlights.FAR_PERIOD != 0) return;
+            level.players().add(player);
+            try {
+                var event = new ServerTickEvent.Post(() -> true, level.getServer());
+                VirtualFlights.get(level).flights().add(flies);
+                FarFlights.onServerTick(event);
+                VirtualFlights.get(level).flights().remove(flies);
+                h.assertTrue(watcher.packets.size() == 1 && watcher.got.size() == 1, "told of " + watcher.packets);
+                FarFlights.onServerTick(event);
+                h.assertTrue(watcher.packets.size() == 2 && watcher.packets.getLast().flights().isEmpty(), "not told that it is gone: " + watcher.packets);
+                for (S2C.FarFlights f : watcher.packets) h.assertTrue(f.tick() == level.getGameTime() && f.whole(), "packet " + f + " at " + level.getGameTime());
+                FarFlights.onServerTick(event);
+                h.assertTrue(watcher.packets.size() == 2, "told again: " + watcher.packets);
             } finally {
                 level.players().remove(player);
                 VirtualFlights.get(level).flights().remove(flies);

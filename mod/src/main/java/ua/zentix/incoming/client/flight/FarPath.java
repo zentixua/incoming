@@ -36,6 +36,9 @@ final class FarPath {
     /** Its end is waited for at most so many ticks: farther behind it is drawn there at once. */
     static final double WAIT = 10;
 
+    /** Step of the search for the moment at which it was where it is drawn, ticks. */
+    private static final double LOOK = 0.25;
+
     /** What a packet told, and its server tick. */
     private record Node(double tick, S2C.FarFlight f) {}
 
@@ -140,10 +143,25 @@ final class FarPath {
         setOff();
     }
 
-    /** What has come changes the path, not the place it is drawn at. */
+    /**
+     * What has come changes the path, not the place it is drawn at. One that stood as far as was known and has flown since is not off its path but late on it: its clock goes
+     * back to where it stood and makes that up at its own pace.
+     */
     private void setOff() {
         if (drawn == null) return;
         S2C.FarFlight is = at(clock.shown());
+        double far = drawn.pos().distanceTo(is.pos());
+        if (far > is.velocity().length() / 2) {
+            double shown = clock.shown();
+            for (double t = shown - LOOK; t >= shown - WAIT; t -= LOOK) {
+                S2C.FarFlight then = at(t);
+                double d = drawn.pos().distanceTo(then.pos());
+                if (d >= far - 1e-3) continue;
+                far = d;
+                is = then;
+                clock.show(t);
+            }
+        }
         off = drawn.pos().subtract(is.pos());
         if (off.lengthSqr() > JUMP * JUMP) {
             off = Vec3.ZERO;

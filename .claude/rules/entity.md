@@ -93,7 +93,7 @@ paths:
   (`IcbmArrival.boost`); virtual off ticking chunks, no target area, ahead chunk by ground heading. GameTests must remove
   it (`StrikeGameTests.removeIcbm`).
 - `BomberEntity` (steered by `guidance/BomberAutopilot`) flies off-world after release until unwatched; it leaves the ticking chunks in mid-roll, so what
-  the roll goes by is saved with the flight (`BomberFlightTest`). A far flight's bank is drawn going over to the last packet's (`FlightTrack.bank`). `DebrisEntity`: block piece or real-size `WreckPart`.
+  the roll goes by is saved with the flight (`BomberFlightTest`).  `DebrisEntity`: block piece or real-size `WreckPart`.
 
 ## Pitfalls
 - `ChunkHold` takes the ahead chunk only at launch, while watched (`FlightTickets.watched`, by distance, not `seenBy`)
@@ -125,22 +125,25 @@ paths:
   runs a full pass when one changes, it moves or gets velocity, a craft comes within `REST_CRAFT_REACH`, and every
   `REST_RECHECK`. The craft check runs every tick: Sable pushes an entity only inside its own `move`, so a sleeping wreck
   would let an arriving hull pass through (`wreck_rest_craft`). Never loads a chunk. `wreck_rest`.
-- Client position via `ArrivalQueue`, played out on the server's clock (the n-th position received is server tick n): a
-  fixed lag behind, bounded prediction past the last position (longer through a stall), never backward; on the last
-  dive no lag (`diving`), or the body flies into its own fireball: the blast is shown as it comes; after a long
-  quiet spell the rate restarts, a round that stood shows the newest position; big jumps are immediate
-  (`ArrivalQueueTest`). Predict from the last received position and its step: predicting from own position drifts
-  hundreds of blocks below 20 TPS. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the model
-  turns from south.
-- What comes to a client in mid-flight (from a far flight, into view) goes on from where the far view drew it (`StrikeProjectile.comeInFlight`,
-  `ArrivalQueue.join`): the server's first position is the place it came at once more, so without it the entity stands two ticks. `ComeInFlightTest`.
-- The other way a far flight goes on by the entity's clock (`FlightTrack.inStep`), some three ticks behind the packets, and comes up to them by 5 % of its speed: drawn where
-  the packet says it jumped by those ticks. The first packet goes in the tick the client loses the entity (`FarFlights.onStopTracking`), not at the next period: nothing was drawn
-  till then. `LeaveFlightTest`; in the game `diag flown=1` and `tools/flown.py`.
+- **One clock for all that flies** (`Playout`; Valve's and Gaffer's snapshot interpolation): the client shows a flight some ticks behind the server and evenly, however the
+  packets come: a fixed lag, pulled to by 5 % of the speed, bounded prediction past the last word (longer through a stall), never backward; on the last dive no lag (`diving`),
+  or the body flies into its own fireball. An entity feeds it by positions (`ArrivalQueue`: the n-th received is server tick n; predict from the last received one and its step,
+  never from the own position: it drifts hundreds of blocks below 20 TPS), a far flight by packets with the server's tick (`client/flight/FarPath`: a cubic between them), one tick
+  more behind them, since a packet is a tick fresher: so both are shown at one moment, two ticks behind. After a long quiet spell the rate restarts, a round that stood shows
+  the newest position; big jumps are immediate. Never draw a far flight where its packet has it: it stands and jumps by up to 4 ticks. `UnevenLineTest`, `ArrivalQueueTest`; in
+  the game `diag line=3`, `diag flown=1` with `film`, and `tools/flown.py --frames`. First-frame rotation comes from the spawn packet (`recreateFromPacket`), or the
+  model turns from south.
+- **It passes both ways on that clock.** From far into view it goes on from where the far view drew it (`ArrivalQueue.comeInFlight`, interceptors too): the server's first
+  position is the place it came at once more, so without it the entity stands two ticks. Out of view `FarPath` takes over the entity's own clock; the first packet goes in the
+  tick the client loses the entity (`FarFlights.onStopTracking`), not at the next period: nothing was drawn till then. A new far flight takes the clock of the one nearest to it
+  (a bomb: its carrier's). `ComeInFlightTest`, `LeaveFlightTest`, `FarPathTest`.
+- **A far flight's end is on its clock:** it flies on to the blast or the hit, and what is shown of that waits for it, a tick to four (`FlightTracks.landed`, `intercepted`). An entity's
+  blast is shown as it comes. The server tells of no other end: every fourth tick's packet holds all far flights of the player (`whole`, the last one empty), and who is not
+  in it is gone.
 - What a carrier releases in flight (B-2's bomb, spent booster) is shown on the carrier's clock and passes to its own (`Release`): a client learns of a new
   entity at once but shows the carrier `LAG` ticks behind, so without it the bomb stands tens of blocks ahead of the nose. A new release from a moving
-  carrier sends its `Release` as entity data (defined last: recordings name entity data by order). An entity and a far flight are shown by clocks some
-  ticks apart: what is released off-world comes in together with its carrier (`Release.TOGETHER`), and both have one tracking range. A Flashback recording holds
+  carrier sends its `Release` as entity data (defined last: recordings name entity data by order). What is released off-world comes in together with
+  its carrier (`Release.TOGETHER`), and both have one tracking range. A Flashback recording holds
   places as the recording client drew them, seat and clock included: `ArrivalQueue.recorded` adds neither again. `ReleaseTest`, batch `release`.
 - Clients see an entity only within `min(clientTrackingRange, render distance)`; beyond it the projectile camera shows
   the telemetry map. Slow cloud generation can keep a projectile 90 blocks away off-world: not a bug.
