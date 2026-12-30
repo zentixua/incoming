@@ -155,7 +155,7 @@ public final class Frame {
     private final IntArrayList pressed = new IntArrayList();
     /** Blows in squares of so many blocks load different things: about a house (est.). */
     private static final int APART = 32;
-    /** Steps after which a blow that found no load is past: a second. */
+    /** Steps a blow waits at most, a second: then the next load answers it beside the hardest, or harder ones that keep coming would let it go by unfelt. */
     private static final int PAST = 20;
     /** Steps so far. */
     private int now;
@@ -1197,8 +1197,8 @@ public final class Frame {
         }
         waited += dt;
         // a building that changes all the time would never get its answer: begun anew, it is worked out to the end after a while
-        int now = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
-        if (!rounds(now, LAST, KNOWN)) return true;
+        int rounds = anew && waited > .2 ? LAST : (int) Math.max(8, work / Math.max(1, n));
+        if (!rounds(rounds, LAST, KNOWN)) return true;
         solving = false;
         // not all it took to know it: a bond overloaded just now must not give at once, and how much falls would depend on how long the counting took
         double took = Math.min(waited, .1);
@@ -1223,9 +1223,8 @@ public final class Frame {
         feel();
     }
 
-    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment. */
+    /** Takes from the blows that wait what the next load is to answer: in each square those of its hardest moment, and those that have waited too long. */
     private void feel() {
-        waits.removeIf(o -> now - o.at > PAST);
         // of a load begun anew the blows are still to be answered
         for (int i = 0; i < n; i++) if (felt[i] > 0) return;
         int[] hardest = new int[(w / APART + 1) * (d / APART + 1)];
@@ -1241,7 +1240,11 @@ public final class Frame {
         }
         for (int k = 0; k < waits.size(); k++) {
             Moment o = waits.get(k);
-            for (int c = 0; c < o.nodes.length; c++) if (here[o.nodes[c]] && hardest[square(o.nodes[c])] == k) felt[o.nodes[c]] = o.load[c];
+            boolean late = now - o.at > PAST;
+            for (int c = 0; c < o.nodes.length; c++) {
+                int i = o.nodes[c];
+                if (here[i] && (late || hardest[square(i)] == k)) felt[i] = Math.max(felt[i], o.load[c]);
+            }
         }
         // what a block bears now it need not bear once more: a piece that lies on it presses in every step
         waits.removeIf(o -> {

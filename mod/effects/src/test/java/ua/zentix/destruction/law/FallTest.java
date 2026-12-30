@@ -131,6 +131,21 @@ class FallTest {
         assertTrue(f.stands(f.at(12, 7, 0)) && f.loose.stream().mapToInt(l -> l.nodes().length).sum() < 20, "the roof stands");
     }
 
+    /** Harder moments that keep coming, as a tower's rubble does, only put it off. */
+    @Test
+    void aBlowIsFeltUnderAHailOfHarderMoments() {
+        Frame f = roof();
+        int struck = f.at(6, 7, 6), k = 0;
+        int[] rows = {0, 12, 1, 11, 2, 10};
+        for (; k < 60 && f.stands(struck); k++) {
+            if (k == 6) f.press(struck, 150);
+            for (int z = 0; k != 6 && z < 13; z++) f.press(f.at(rows[k % 6], 7, z), 15);
+            f.step(.05, 1);
+        }
+        assertTrue(k > 6 && k < 45, "gone after " + k + " steps");
+        assertTrue(f.loose.stream().mapToInt(l -> l.nodes().length).sum() < 20, "the roof stands");
+    }
+
     /**
      * Bonds are judged by a load that is worked out: of one joined quarter 25 times the whole load was still missing when the count was cut short, and a house that nothing
      * had touched lost half of itself by it.
