@@ -86,7 +86,7 @@ public final class NukeSounds {
      * minute of sound is 3 MB: kept from every start of the game, all of it was 30 MB for a player who never sees a nuke. The blow of the flash itself is
      * decoded at the start.
      */
-    private static final List<Supplier<SoundEvent>> COMING = List.of(ModSounds.NUKE_FRONT_NEAR, ModSounds.NUKE_FRONT_FAR, ModSounds.NUKE_FRONT_DULL,
+    private static final List<Supplier<SoundEvent>> COMING = List.of(ModSounds.NUKE_FRONT_NEAR, ModSounds.NUKE_FRONT_FAR, ModSounds.NUKE_FRONT_DULL, ModSounds.NUKE_TINNITUS,
             ModSounds.NUKE_PUSH, ModSounds.NUKE_PUSH_OVER, ModSounds.NUKE_TREMBLE, ModSounds.NUKE_TREMBLE_LOW, ModSounds.NUKE_WIND, ModSounds.NUKE_HUM,
             ModSounds.NUKE_ROAR, ModSounds.NUKE_MELT, ModSounds.NUKE_THUNDER, ModSounds.NUKE_RATTLE, ModSounds.NUKE_CRUMBS);
     /** Asked for since the engine started: it forgets what it has decoded with every restart. */
