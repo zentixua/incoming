@@ -1,5 +1,6 @@
 package ua.zentix.destruction.game;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,6 +15,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -79,14 +81,14 @@ public final class Falls {
         leavings(writes.level).lay(all, i.position());
     }
 
-    private record Left(ServerLevel level, LevelChunk chunk) {}
+    private record Left(ServerLevel level, LevelChunk chunk, int tick) {}
 
     /** Chunks read with blocks that an earlier run left in the air. */
     private final List<Left> left = new ArrayList<>();
 
     /** A chunk has been read. */
     public void read(ServerLevel level, LevelChunk c) {
-        if (Aloft.waits(c, run)) left.add(new Left(level, c));
+        if (Aloft.waits(c, run)) left.add(new Left(level, c, level.getServer().getTickCount()));
     }
 
     public void forget(ServerLevel level) {
@@ -118,23 +120,25 @@ public final class Falls {
             }
             // only once the building round it can be seen: what is not in memory holds. The chunk keeps its places till then
             if ((l.level.getServer().getTickCount() + i) % EVERY != 0 || !seen(l.level, p)) continue;
-            Cause on = Cause.of(Base.id("fall"), null, null, Aloft.rules(l.chunk));
-            Wreck w = at(l.level, p.getMiddleBlockPosition(Aloft.height(l.chunk)), on);
+            // all of one fall together, as it was one: a building is judged by all it has lost, in one look, and from the same middle
+            BlockPos centre = Aloft.centre(l.chunk);
+            WorldRules rules = Aloft.rules(l.chunk);
+            List<Left> of = left.stream().filter(m -> m.level == l.level && Aloft.centre(m.chunk).equals(centre) && Aloft.rules(m.chunk).equals(rules)).toList();
+            int now = l.level.getServer().getTickCount();
+            if (now - l.tick < LATE && of.stream().anyMatch(m -> now - m.tick < SOON || !seen(l.level, m.chunk.getPos()))) continue;
+            Wreck w = at(l.level, centre, Cause.of(Base.id("fall"), null, null, rules));
             // the next time then
             if (w.works()) return;
-            left.remove(i);
-            var holes = Aloft.cut(l.chunk);
-            List<Aloft.One> flown = new ArrayList<>(Aloft.flown(l.chunk));
-            // those it sees with the building round them go on with it: a building is judged by all it has lost. The rest have a fall of their own
-            for (int k = left.size() - 1; k >= 0; k--) {
-                Left m = left.get(k);
+            Long2ObjectOpenHashMap<BlockState> holes = new Long2ObjectOpenHashMap<>();
+            List<Aloft.One> flown = new ArrayList<>();
+            for (Left m : of) {
                 ChunkPos q = m.chunk.getPos();
-                if (m.level != l.level || !w.sees(q) || !Aloft.rules(m.chunk).equals(on.may()) || l.level.getChunkSource().getChunkNow(q.x, q.z) != m.chunk || !seen(l.level, q)) continue;
-                left.remove(k);
+                if (l.level.getChunkSource().getChunkNow(q.x, q.z) != m.chunk || !seen(l.level, q)) continue;
+                left.remove(m);
                 holes.putAll(Aloft.cut(m.chunk));
                 flown.addAll(Aloft.flown(m.chunk));
             }
-            if (!flown.isEmpty()) DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down fall on at {}", flown.size(), p);
+            if (!flown.isEmpty()) DestructionMod.LOG.info("Destruction: {} blocks that were falling when the server went down fall on at {}", flown.size(), centre.toShortString());
             w.resume(holes, flown);
             return;
         }
@@ -144,8 +148,8 @@ public final class Falls {
         return BlockWriter.of(l.level, Cause.of(Base.id("fall"), null, null, WorldRules.ALL)).ready(l.chunk.getPos().getMiddleBlockPosition(0));
     }
 
-    /** Ticks. */
-    private static final int EVERY = 20;
+    /** Ticks: how often it is asked, after the last chunk of a fall came how long the next is waited for, and the longest wait for those that stay at the edge of what is in memory. */
+    private static final int EVERY = 20, SOON = 40, LATE = 400;
 
     private static boolean seen(ServerLevel level, ChunkPos at) {
         int far = Wreck.REACH >> 4;

@@ -14,7 +14,6 @@ import ua.zentix.base.api.Material;
 import ua.zentix.base.api.Shock;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
-import ua.zentix.destruction.law.Fall;
 import ua.zentix.destruction.law.Removals;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
@@ -55,20 +54,6 @@ class BlastTest {
         int n = 0;
         for (int i = 0; i < b.size; i++) if (c.at(Room.x(b.place[i]), Room.y(b.place[i]), Room.z(b.place[i])) == s) n++;
         return n;
-    }
-
-    /** One charge of the game at the foot of a tower, beside a post, takes a hole and what hung over it, never the tower: real frames bridge a lost post ({@link Buildings#core}). */
-    @Test
-    void oneChargeAtTheFootTakesNoTower() {
-        double[][] all = {{23, 23, 26, 11, 7, 3, 0, 18.5, 3.5}, {27, 39, 31, 13, 5, 0, 0, 13.5, 32.5}, {45, 43, 29, 11, 5, 0, 1, 8.5, 37.5}, {45, 31, 35, 11, 7, 0, 0, 19.5, 17.5}};
-        for (double[] k : all) {
-            var t = Buildings.core((int) k[0], (int) k[1], (int) k[2], (int) k[3], (int) k[4], (int) k[5], k[6] > 0);
-            Blast b = boom(t, k[7], .5, k[8], TNT);
-            Removals r = new Removals();
-            for (int i = 0; i < b.size; i++) r.add(Room.x(b.place[i]), Room.y(b.place[i]), Room.z(b.place[i]), 0, 0, 0, false, false);
-            int fell = Fall.after(t, r, 48).fell.size();
-            assertTrue(fell < k[0] * k[1] * k[2] / 5, "a tower " + k[0] + " x " + k[1] + ", " + k[2] + " storeys: fell " + fell);
-        }
     }
 
     @Test

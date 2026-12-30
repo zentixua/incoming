@@ -185,7 +185,7 @@ public final class FallGameTests {
             ua.zentix.destruction.DestructionMod.falls().crash(l, o);
             n[0] = hanging(l, o, 9, 26, 9);
             test.assertTrue(n[0] > 500, "nothing hangs after the crash: " + n[0]);
-        }).thenIdle(30).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+        }).thenWaitUntil(() -> test.assertTrue(Destruction.falls(l, o, 60), "it does not go on")).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
             int now = hanging(l, o, 9, 26, 9);
             System.out.println("FALL cut by a crash: " + n[0] + " hang, " + now + " when it has gone on");
             int floor = 0;
@@ -211,7 +211,7 @@ public final class FallGameTests {
         for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(1, 0, 1))) e.remove(p.immutable(), Vec3.ZERO, true);
         e.close();
         test.startSequence().thenWaitUntil(() -> test.assertTrue(ua.zentix.destruction.DestructionMod.falls().aloft(l, o) > 200, "nothing falls")).thenExecute(() -> ua.zentix.destruction.DestructionMod.falls().crash(l, o))
-                .thenIdle(60).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+                .thenWaitUntil(() -> test.assertTrue(Destruction.falls(l, o, 60), "it does not go on")).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
                     int left = 0;
                     for (BlockPos p : BlockPos.betweenClosed(beside, beside.offset(6, 0, 6))) if (l.getBlockState(p).is(Blocks.BRICKS)) left++;
                     test.assertTrue(left == 45, left + " blocks of the floor are left of 45");

@@ -16,6 +16,7 @@ class SpreadGroundTest {
     private static SpreadGround.Source of(IntBinaryOperator top) {
         return (cx, cz, out) -> {
             for (int i = 0; i < 256; i++) out[i] = (short) top.applyAsInt(cx * 16 + (i & 15), cz * 16 + (i >> 4));
+            return true;
         };
     }
 
@@ -38,6 +39,25 @@ class SpreadGroundTest {
         SpreadGround g = read((x, z) -> x >= -3 && x < 0 && z >= 14 && z < 19 ? 74 : x >= 20 ? 100 : 64);
         for (int x = -6; x < 6; x++) for (int z = 10; z < 24; z++) assertEquals(x >= -3 && x < 0 && z >= 14 && z < 19 ? 74 : 64, g.at(x, z), x + " " + z);
         for (int x = 16; x < 24; x++) assertEquals(x >= 20 ? 100 : 64, g.at(x, 5));
+    }
+
+    /** Far land comes later: until it is there the circle over it is not known, however often it was asked for, and it is asked for again soon. */
+    @Test
+    void groundStillOnItsWayIsNotKnownGround() {
+        SpreadGround g = new SpreadGround();
+        boolean[] here = {false};
+        SpreadGround.Source land = (cx, cz, out) -> {
+            boolean far = cx >= 2;
+            java.util.Arrays.fill(out, (short) (far && !here[0] ? SpreadGround.UNKNOWN : 64));
+            return !far || here[0];
+        };
+        for (int t = 100; t < 103; t++) g.read(0, 0, 40, t, ALL, land);
+        assertFalse(g.known(0, 0, 40));
+        assertTrue(g.known(0, 0, 30), "a circle on read ground alone");
+        here[0] = true;
+        assertTrue(g.read(0, 0, 40, 104, ALL, land));
+        assertTrue(g.known(0, 0, 40));
+        assertEquals(64, g.at(40, 0));
     }
 
     /** The land's own steps stay: a ridge one block high and wide is ground. */

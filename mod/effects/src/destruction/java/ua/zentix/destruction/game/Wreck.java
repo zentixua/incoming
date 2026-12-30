@@ -242,11 +242,6 @@ public final class Wreck {
         return Objects.equals(c.player(), cause.player()) && c.by() == cause.by() || shot.same(BlockWriter.of(level, c));
     }
 
-    /** Whether it sees all a look from there takes in. */
-    boolean sees(ChunkPos at) {
-        return shot.holds(at.getMiddleBlockPosition(0), REACH);
-    }
-
     /** Whether the places the two look at meet. */
     boolean meets(Wreck w) {
         return w != this && w.level == level && Math.abs(w.centre.getX() - centre.getX()) < 2 * SEEN && Math.abs(w.centre.getZ() - centre.getZ()) < 2 * SEEN;
@@ -683,12 +678,12 @@ public final class Wreck {
                 landed(c.block);
                 if (c.kind == Kind.LIES || Materials.of(c.is).form() != Stuff.Form.CROWN) {
                     holes.add(ChunkPos.asLong(BlockPos.of(c.at)));
-                    Aloft.hole(level, falls, id, c.at, c.kind == Kind.LIES ? AIR : c.is, cause.may());
+                    Aloft.hole(level, falls, this, c.at, c.kind == Kind.LIES ? AIR : c.is, cause.may());
                 }
                 // where nothing stays as rubble, nothing is owed
                 if (c.kind != Kind.LEAVES || !cause.may().rubbleStays() || c.is.hasBlockEntity()) continue;
                 aloft.put(c.block, c.at);
-                Aloft.leaves(level, falls, id, c.block, BlockPos.of(c.at), c.is, cause.may());
+                Aloft.leaves(level, falls, this, c.block, BlockPos.of(c.at), c.is, cause.may());
             }
             if (done.size() < in.size()) {
                 for (BlockPos p : done) cells.remove(p.asLong());
@@ -1024,7 +1019,7 @@ public final class Wreck {
                 // the server may go down again before they lie
                 aloft.put(b[i], o.at().asLong());
                 resumed.put(b[i], on);
-                Aloft.leaves(level, falls, id, b[i], o.at(), o.is(), cause.may());
+                Aloft.leaves(level, falls, this, b[i], o.at(), o.is(), cause.may());
             }
             orders.add(() -> run.fly(on, b, x, y, z, way != null));
         });
@@ -1038,7 +1033,7 @@ public final class Wreck {
         for (var e : places.long2ObjectEntrySet()) {
             BlockPos p = BlockPos.of(e.getLongKey());
             holes.add(ChunkPos.asLong(p));
-            Aloft.hole(level, falls, id, p.asLong(), e.getValue(), cause.may());
+            Aloft.hole(level, falls, this, p.asLong(), e.getValue(), cause.may());
             at[n * 3] = p.getX();
             at[n * 3 + 1] = p.getY();
             at[n * 3 + 2] = p.getZ();

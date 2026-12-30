@@ -66,6 +66,8 @@ public final class Aloft {
     private final Int2ObjectOpenHashMap<Long2ObjectOpenHashMap<BlockState>> holes = new Int2ObjectOpenHashMap<>();
     /** Those of a fall that an earlier run did not end. */
     private Long2ObjectOpenHashMap<BlockState> cut = new Long2ObjectOpenHashMap<>();
+    /** Where the last fall here has its middle; null: saved by a version that did not tell. */
+    private @Nullable BlockPos centre;
     /** What the world allowed the last fall here. */
     private WorldRules rules = WorldRules.ALL;
 
@@ -73,24 +75,26 @@ public final class Aloft {
         ATTACHMENTS.register(bus);
     }
 
-    static void leaves(ServerLevel level, Falls falls, int fall, int block, BlockPos at, BlockState is, WorldRules rules) {
+    static void leaves(ServerLevel level, Falls falls, Wreck fall, int block, BlockPos at, BlockState is, WorldRules rules) {
         LevelChunk c = level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);
         if (c == null) return;
         Aloft a = c.getData(TYPE);
         a.falls = falls;
         a.rules = rules;
-        a.now.put((long) fall << 32 | block, new One(at.immutable(), is, null));
+        a.centre = fall.centre;
+        a.now.put((long) fall.id << 32 | block, new One(at.immutable(), is, null));
         c.setUnsaved(true);
     }
 
-    static void hole(ServerLevel level, Falls falls, int fall, long at, BlockState was, WorldRules rules) {
+    static void hole(ServerLevel level, Falls falls, Wreck fall, long at, BlockState was, WorldRules rules) {
         LevelChunk c = level.getChunkSource().getChunkNow(BlockPos.getX(at) >> 4, BlockPos.getZ(at) >> 4);
         if (c == null) return;
         Aloft a = c.getData(TYPE);
         a.falls = falls;
         a.rules = rules;
         // rubble that leaves it later is not what stood there
-        a.holes.computeIfAbsent(fall, k -> new Long2ObjectOpenHashMap<>()).putIfAbsent(at, was);
+        a.centre = fall.centre;
+        a.holes.computeIfAbsent(fall.id, k -> new Long2ObjectOpenHashMap<>()).putIfAbsent(at, was);
         c.setUnsaved(true);
     }
 
@@ -117,10 +121,11 @@ public final class Aloft {
         return c.hasData(TYPE) && !c.getData(TYPE).left.isEmpty();
     }
 
-    /** Somewhere near what an earlier run left here. */
-    static int height(LevelChunk c) {
+    /** The middle of the fall that an earlier run left here. */
+    static BlockPos centre(LevelChunk c) {
         Aloft a = c.getData(TYPE);
-        return !a.cut.isEmpty() ? BlockPos.getY(a.cut.keySet().iterator().nextLong()) : a.left.isEmpty() ? 0 : a.left.getFirst().at.getY();
+        if (a.centre != null) return a.centre;
+        return c.getPos().getMiddleBlockPosition(!a.cut.isEmpty() ? BlockPos.getY(a.cut.keySet().iterator().nextLong()) : a.left.isEmpty() ? 0 : a.left.getFirst().at.getY());
     }
 
     static WorldRules rules(LevelChunk c) {
@@ -222,6 +227,7 @@ public final class Aloft {
             long[] holes = tag.getLongArray("holes");
             int[] were = tag.getIntArray("were");
             for (int i = 0; i < holes.length; i++) a.cut.put(holes[i], i < were.length && were[i] >= 0 && were[i] < looks.size() ? looks.get(were[i]) : Blocks.AIR.defaultBlockState());
+            if (tag.contains("centre")) a.centre = BlockPos.of(tag.getLong("centre"));
             if (tag.contains("rules")) a.rules = WorldRules.of(tag.getInt("rules"));
             List<Flying.Way> ways = new ArrayList<>();
             int[] told = tag.getIntArray("ways"), on = tag.getIntArray("on");
@@ -283,6 +289,7 @@ public final class Aloft {
             // what an earlier run left stays its own until it lies: this one lays it at once
             tag.putLong("run", a.waits() || a.falls == null ? a.from : a.falls.run);
             tag.putInt("rules", a.rules.bits());
+            if (a.centre != null) tag.putLong("centre", a.centre.asLong());
             if (!holes.isEmpty()) {
                 tag.putLongArray("holes", empty);
                 tag.putIntArray("were", were);
