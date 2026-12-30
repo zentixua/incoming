@@ -2,6 +2,7 @@ package ua.zentix.incoming.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.LevelAccessor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.nuclear.NukeFlash;
@@ -213,6 +214,19 @@ public final class FlashSections {
     private static Detonation of(int id) {
         for (Detonation d : OF) if (d.id() == id) return d;
         return null;
+    }
+
+    /**
+     * The player leaves the world: what waited there is over. The game draws one frame more between letting a world go and taking the next ({@code Minecraft.setLevel}),
+     * and light worked off in it ({@link #light}) was a sign of life: Flywheel, which had let the world go too, took it back for good, some 35 MB a time.
+     */
+    public static void left(LevelAccessor level) {
+        if (level.isClientSide()) reset();
+    }
+
+    /** Tests: a burst whose land waits. */
+    static void holdForTest(Burst b) {
+        bursts = List.of(b);
     }
 
     public static void reset() {

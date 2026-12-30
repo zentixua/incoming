@@ -363,6 +363,10 @@ class Soak:
         """`first` is /soak taken at the end of play, before settling: the ticks of play."""
         self.wait_players(60)
         clients = self.client_heaps()
+        # a world the player left, asked for again: it stays in the client's memory (devtest OldWorldMixin)
+        old = [(RUN / n / "logs/latest.log").read_text(errors="replace").count("OLD WORLD") for n in self.names]
+        if any(old):
+            say(f"FAULT: worlds that were left stay in the clients' memory: {old}, who asks is in their logs")
         self.n += 1
         for _ in range(2):
             self.jcmd("GC.run")
@@ -380,7 +384,7 @@ class Soak:
                "ours_kb": ours // 1024, "rss_mb": int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024, "threads": int(re.search(r"Threads:\s+(\d+)", status)[1]),
                "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"], "held": now["held"],
                "play": {k: first[k] for k in ("ticks", "avg", "p95", "p99", "worst", "over50", "sent", "playerTicks")} if first else None, "rest": {k: now[k] for k in ("ticks", "avg", "p95", "worst")},
-               "clients_mb": clients, "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
+               "clients_mb": clients, "old_worlds": old, "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
                "sent_kbs": first and round(int(first["sent"]) / 1024 / max(1, int(first["playerTicks"]) / 20), 1)}
         with open(RUN / "soak.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
