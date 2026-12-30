@@ -60,10 +60,6 @@ public final class StrikesHud {
         return f.targetLost() ? Component.translatable("incoming.hud.target_lost") : f.targetLabel();
     }
 
-    public static String clock(double seconds) {
-        return Countdown.clock(seconds);
-    }
-
     /**
      * Corner frames sized by the body's angular size in this frame (frame matrix, including zoom): yellow around the
      * projectile where the client draws it, red around its target, grey if that is lost, with its name below. Zoom scales
@@ -87,6 +83,7 @@ public final class StrikesHud {
             if (!corners(g, fr, w, h, t.lost ? Ui.DIM : Ui.RED) || t.name == null) continue;
             g.drawString(font, t.name, Math.round(0.5f * (fr[0] + fr[2])) - font.width(t.name) / 2, labelBelow(fr), t.lost ? Ui.DIM : Ui.WHITE);
         }
+        g.flush();
     }
 
     /** Frame around {@code r}; around the point {@code at} when a corner of the box is behind the eye; null behind the viewer. */
@@ -96,7 +93,7 @@ public final class StrikesHud {
         return r == null ? null : frame(r, w, h);
     }
 
-    /** Whether the frame is on the screen, and drawn. */
+    /** Whether the frame is on the screen, and put into the buffer. */
     public static boolean corners(GuiGraphics g, @Nullable float[] fr, int w, int h, int color) {
         if (fr == null || !onScreen(fr, w, h)) return false;
         HudDraw.corners(g, Math.round(fr[0]), Math.round(fr[1]), Math.round(fr[2]), Math.round(fr[3]), color);
