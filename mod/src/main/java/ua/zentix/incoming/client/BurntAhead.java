@@ -97,6 +97,7 @@ public final class BurntAhead {
 
     private static final Map<Long, Land> LAND = new ConcurrentHashMap<>();
     private static final ConcurrentLinkedQueue<S2C.BurnAhead> GOT = new ConcurrentLinkedQueue<>();
+    private static final List<S2C.BurnAhead> EARLY = new ArrayList<>();
     private static final Finished<Made> MADE = new Finished<>();
     /** How often what was built of a section went out of date, and at which of these it was last given to the builder: what cannot be kept is not tried again and again. */
     private static final Long2IntOpenHashMap VERSION = new Long2IntOpenHashMap(), TRIED = new Long2IntOpenHashMap();
@@ -144,13 +145,14 @@ public final class BurntAhead {
     }
 
     static boolean any() {
-        return !LAND.isEmpty() || !GOT.isEmpty();
+        return !LAND.isEmpty() || !GOT.isEmpty() || !EARLY.isEmpty();
     }
 
     static void clear() {
         // what stands on screen of a flash that has not come
         drop(l -> true);
         GOT.clear();
+        EARLY.clear();
         MADE.drop();
         VERSION.clear();
         TRIED.clear();
@@ -167,6 +169,7 @@ public final class BurntAhead {
 
     static void cancelled(List<Integer> strikes) {
         GOT.removeIf(p -> strikes.contains(p.strike()));
+        EARLY.removeIf(p -> strikes.contains(p.strike()));
         drop(l -> strikes.contains(l.strike));
     }
 
@@ -248,7 +251,10 @@ public final class BurntAhead {
 
     /** Once a frame, within {@code until}. */
     static void frame(ClientLevel level, RuinsAhead.Builder builder, long until) {
-        for (S2C.BurnAhead p; (p = GOT.poll()) != null; ) put(level, p);
+        for (S2C.BurnAhead p : EARLY) put(level, p);
+        EARLY.clear();
+        // taken off the network's thread at once, it may be here before its chunk, which waits for this one: that is there by the next frame
+        for (S2C.BurnAhead p; (p = GOT.poll()) != null; ) if (!put(level, p)) EARLY.add(p);
         for (Made m; System.nanoTime() < until && (m = MADE.poll()) != null; ) made(level, m);
         if (LAND.isEmpty()) return;
         long now = System.nanoTime();
@@ -335,11 +341,14 @@ public final class BurntAhead {
         return true;
     }
 
-    private static void put(ClientLevel level, S2C.BurnAhead p) {
+    /** False: its chunk is not here. */
+    private static boolean put(ClientLevel level, S2C.BurnAhead p) {
         long key = p.land().chunk();
         LevelChunk live = level.getChunkSource().getChunk(ChunkPos.getX(key), ChunkPos.getZ(key), false);
         drop(l -> l == LAND.get(key));
-        if (live != null) LAND.put(key, new Land(p.land(), p.strike(), live));
+        if (live == null) return false;
+        LAND.put(key, new Land(p.land(), p.strike(), live));
+        return true;
     }
 
     private static void make(ClientLevel level, Land l, long now) {
