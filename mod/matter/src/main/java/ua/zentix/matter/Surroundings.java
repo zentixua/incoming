@@ -84,6 +84,6 @@ public interface Surroundings extends Land {
     /** It takes sources again after {@link Failure#RESTS}: what its user still knows to be there is to be told of anew. */
     default void back() {}
 
-    /** Why the engine cannot go on: no OpenGL 4.3; a frame came near the driver's reset, too often; one did, and the engine comes back by itself; an error. */
+    /** Why the engine cannot go on: no OpenGL 4.3, or a driver that has it in name only ({@link Card}); a frame came near the driver's reset, too often; one did, and the engine comes back by itself; an error. */
     enum Failure { NO_GL, STALLED, RESTS, BROKEN }
 }

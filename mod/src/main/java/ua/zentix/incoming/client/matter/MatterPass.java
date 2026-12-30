@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.matter;
 
+import ua.zentix.matter.Card;
 import ua.zentix.matter.Matter;
 import ua.zentix.matter.MatterView;
 import ua.zentix.matter.Surroundings;
@@ -13,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -53,7 +53,7 @@ public final class MatterPass {
 
     /** Why there is no smoke or dust here, as the player is told; null: there is. Known before the first strike where the driver is the reason. */
     public static @Nullable Component missing() {
-        Surroundings.Failure why = OurSurroundings.off != null ? OurSurroundings.off : GL.getCapabilities().OpenGL43 ? null : Surroundings.Failure.NO_GL;
+        Surroundings.Failure why = OurSurroundings.off != null ? OurSurroundings.off : Card.here().able() ? null : Surroundings.Failure.NO_GL;
         return why == null ? null : OurSurroundings.said(why);
     }
 

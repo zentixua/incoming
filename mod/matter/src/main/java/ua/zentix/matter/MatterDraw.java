@@ -9,7 +9,6 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
@@ -41,7 +40,7 @@ final class MatterDraw {
 
     /** Client tick, and a frame of an event that is there before them: goes on with what the loading left undone. */
     void prepare() {
-        if (failed || !GL.getCapabilities().OpenGL43) return;
+        if (failed || !Card.here().able()) return;
         if (refused != null) { off(String.valueOf(refused.getMessage()), Surroundings.Failure.BROKEN, refused); return; }
         MatterWarm.begin(); if (!ready && MatterWarm.anew()) try { ready = hand(); } catch (RuntimeException | OutOfMemoryError x) { off(String.valueOf(x.getMessage()), Surroundings.Failure.BROKEN, x); }
     }
@@ -61,7 +60,7 @@ final class MatterDraw {
     java.util.concurrent.CompletableFuture<Void> loaded() { load(); if (awaited == 0) awaited = System.nanoTime(); return loaded; }
 
     private void go() {
-        if (!GL.getCapabilities().OpenGL43 || failed || loaded.isDone()) { loaded.complete(null); return; }
+        if (!Card.here().able() || failed || loaded.isDone()) { loaded.complete(null); return; }
         try { ready = ready || hand(); } catch (Throwable x) { refused = x; }       // the loading must end
         boolean late = !ready && refused == null && awaited != 0 && System.nanoTime() - awaited > MOST; if (late) Matter.LOG.warn("[matter] the programs are not all there after a minute: the game goes on, the rest is made in its ticks");
         if (ready || refused != null || late) { loaded.complete(null); return; }
@@ -104,7 +103,7 @@ final class MatterDraw {
     void draw(MatterView in, Matter.Frame f) {
         in.drawn = false; if (f.own()) { width = f.width(); height = f.height(); }
         if (failed || f.distance() < 0) return;
-        if (!GL.getCapabilities().OpenGL43) { off("needs OpenGL 4.3, this driver has " + GL11.glGetString(GL11.GL_VERSION), Surroundings.Failure.NO_GL, null); return; }
+        if (!Card.here().able()) { off(Card.here().why(), Surroundings.Failure.NO_GL, null); return; }
         MatterCalls.card(l -> Matter.LOG.info("[matter] {}", l)); MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear(); MatterCalls.mark("keep");
         try {
             if (stalled()) return;
@@ -159,7 +158,7 @@ final class MatterDraw {
 
     /** Moves the matter on where no frame is drawn; all of GL is left as it was. */
     void unseen(ClientLevel level, Vec3 eye) {
-        if (failed || !GL.getCapabilities().OpenGL43) return;
+        if (failed || !Card.here().able()) return;
         MatterCalls.begin(); GlKeep keep = new GlKeep(); keep.clear();
         try {
             if (stalled()) return;
