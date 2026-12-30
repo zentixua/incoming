@@ -2,9 +2,10 @@
 """What a dedicated server sends to its players after a nuclear burst in a dense city, and whether the game's own packets wait behind it.
 
   tools/line.py 15/near,far,near:10 15/near:2,far:2,near:10 [--flight] [--seconds 120] [--city 48] [--label main]      takes, one after another
+  tools/line.py raid/near,far
   tools/line.py --table <dir>                      the tables of a run again
 
-A take is the yield in kilotons and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks) or jump (near, and six seconds after the
+A take is the yield in kilotons, or `raid` (Alpha's drones, missiles and rockets on the same city, 106 rounds in 25 s, no nuclear burst), and the players, as many in each take: near (--near blocks from the burst, in the city), far (--far blocks) or jump (near, and six seconds after the
 burst 2 km away; the client's log says what its far picture keeps whole), after a colon the rate of their line in Mbit/s (none: as fast as the loopback).
 The rate is held on the server's own packets by the kernel (tc htb, a buffer of 256 KB before the line as a home router has): needs root, or the user and network
 namespace of rigs.md. Clients are whole ones that draw nothing and stand in for Voxy (devtest LinePlayer), 2 GB each. The server's side: devtest LineProbe.
@@ -24,6 +25,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import soak  # noqa: E402
 
+RAID = (("drone", 30, 60), ("missile", 10, 50), ("rocket", 30, 60), ("loiter", 6, 40), ("rocket", 30, 80))
 LINE = soak.MOD / "run" / "line"
 GROUND = json.dumps({"biome": "minecraft:plains", "layers": [{"block": "minecraft:bedrock", "height": 1}, {"block": "minecraft:stone", "height": 120},
                                                                {"block": "minecraft:dirt", "height": 3}, {"block": "minecraft:grass_block", "height": 1}]})
@@ -43,6 +45,9 @@ class Line(soak.Soak):
         super().prepare()
         p = soak.SERVER / "server.properties"
         p.write_text(p.read_text() + f"\nlevel-type=minecraft\\:flat\ngenerator-settings={GROUND}\n")
+        # up to 1 Mt; a new server allows 100 kt
+        (soak.SERVER / "defaultconfigs").mkdir(exist_ok=True)
+        (soak.SERVER / "defaultconfigs/incoming-server.toml").write_text("[nuclear]\nmax_yield = 1000\n")
 
     def shape(self, who):
         """The rate of each slow player's line on what the server sends to that client's port."""
@@ -88,16 +93,17 @@ class Line(soak.Soak):
         time.sleep(self.line.settle)
         self.shape(who)
         time.sleep(5)
-        log, launched = soak.SERVER / "logs/latest.log", time.time()
-        seen = log.read_text(errors="replace").count("Nuclear detonation #")
-        soak.say("ordered: " + self.rcon(f"incoming nuke {'at' if self.line.flight else 'now at'} {x} 61 {z} {kt} ground").splitlines()[0])
-        # the server's own line tells when it goes off: in flight ruins are planned and sent ahead
-        while log.read_text(errors="replace").count("Nuclear detonation #") == seen:
-            if time.time() - launched > 300:
-                raise RuntimeError("no burst")
-            time.sleep(.2)
-        marks = {"launch": int(launched * 1000), "burst": int(time.time() * 1000), "who": who, "names": self.names, "kt": kt, "flight": self.line.flight}
-        self.rcon("soak")
+        launched = time.time()
+        if kt == "raid":
+            self.rcon("soak")
+            for weapon, count, spread in RAID:
+                soak.say(f"{weapon} {count}: " + self.rcon(f"execute as {self.names[0]} run incoming salvo {weapon} {count} {spread} at {x} {z}").splitlines()[0])
+                time.sleep(5)
+            burst = launched
+        else:
+            burst = self.burst(x, z, kt, launched)
+            self.rcon("soak")
+        marks = {"launch": int(launched * 1000), "burst": int(burst * 1000), "who": who, "names": self.names, "kt": kt, "flight": self.line.flight}
         away = [n for n, (where, _) in zip(self.names, who) if where == "jump"]
         while time.time() * 1000 < marks["burst"] + 6000:
             time.sleep(.1)
@@ -115,10 +121,21 @@ class Line(soak.Soak):
         # one that was thrown out comes back by itself
         self.wait_players(120)
 
+    def burst(self, x, z, kt, launched):
+        """Orders a burst and gives the time it went off: the server's own line tells, in flight ruins are planned and sent ahead."""
+        log = soak.SERVER / "logs/latest.log"
+        seen = log.read_text(errors="replace").count("Nuclear detonation #")
+        soak.say("ordered: " + self.rcon(f"incoming nuke {'at' if self.line.flight else 'now at'} {x} 61 {z} {kt} ground").splitlines()[0])
+        while log.read_text(errors="replace").count("Nuclear detonation #") == seen:
+            if time.time() - launched > 300:
+                raise RuntimeError("no burst")
+            time.sleep(.2)
+        return time.time()
+
 
 def table(d, take):
     marks = json.loads(take.read_text())
-    print(f"\n{marks['kt']} kt{' after a flight' if marks['flight'] else ''}; {marks['online'].strip()}; " + " ".join(marks["ticks"].split()[:6]))
+    print(f"\n{marks['kt']}{'' if marks['kt'] == 'raid' else ' kt after a flight' if marks['flight'] else ' kt'}; {marks['online'].strip()}; " + " ".join(marks["ticks"].split()[:6]))
     print("| player | sent, MB | KB/s most | packets/s most | largest, KB | queue most, MB | wait 50 % / 95 % / most, s | keep-alive most, s | seconds with wait > 1 s | out at, s |")
     print("|" + "---|" * 10)
     for name, (where, mbit) in zip(marks["names"], marks["who"]):
@@ -148,7 +165,7 @@ def take(text):
         if where not in ("near", "far", "jump"):
             raise argparse.ArgumentTypeError(p)
         out.append((where, float(mbit) if mbit else 0))
-    return int(kt), out
+    return kt if kt == "raid" else int(kt), out
 
 
 if __name__ == "__main__":

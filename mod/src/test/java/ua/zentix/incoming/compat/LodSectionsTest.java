@@ -222,13 +222,23 @@ class LodSectionsTest {
     }
 
     @Test
+    void solidRockUnderTheChangeStaysOut() {
+        // a pillar on rock whose top is the top of section 2: nothing in it has light to change, unless a lamp is set there
+        for (boolean lamp : new boolean[]{false, true}) {
+            Fill disk = (x, y, z) -> lamp && x == 3 && y == 40 && z == 3 ? Blocks.GLOWSTONE.defaultBlockState()
+                    : y < 48 || x == 8 && z == 8 && y < 56 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState();
+            landsAsTheWholeCopy(disk, ruined(disk, (x, y, z) -> y < 48 ? disk.at(x, y, z) : Blocks.AIR.defaultBlockState()), lamp ? 2 : 3);
+        }
+    }
+
+    @Test
     void aCopyEqualToDiskGoesWhole() {
         // district light back, a saved chunk: Voxy may hold an older copy anywhere in it
         Fill disk = (x, y, z) -> town(x, y, z, true, 64);
         landsAsTheWholeCopy(disk, ruined(disk, disk), 0);
-        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 3}, i -> false));
-        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{9, 2, 3}, i -> false), "the bottom section changed");
-        assertEquals(1, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 9}, i -> false));
-        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 9}, i -> true));
+        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 3}, i -> false, i -> false));
+        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{9, 2, 3}, i -> false, i -> false), "the bottom section changed");
+        assertEquals(1, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 9}, i -> false, i -> false));
+        assertEquals(0, LodSections.from(new long[]{1, 2, 3}, new long[]{1, 2, 9}, i -> true, i -> false));
     }
 }

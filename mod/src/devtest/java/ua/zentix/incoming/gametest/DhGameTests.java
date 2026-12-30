@@ -284,6 +284,41 @@ public final class DhGameTests {
         h.succeed();
     }
 
+    /**
+     * A loaded chunk goes to Voxy players from the section under the lowest one that can be seen into: on a plateau from under its top, whatever is sealed in the rock,
+     * and from its foot once a shaft in the neighbour chunk bares its side.
+     */
+    @GameTest(template = "range", timeoutTicks = 400, batch = "dh_seen_voxy", skyAccess = true)
+    public static void loadedChunkForVoxyStartsWhereAnEyeReaches(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos floor = h.absolutePos(new BlockPos(CENTER.getX(), 0, CENTER.getZ()));
+        ChunkPos c = new ChunkPos(floor);
+        int ground = floor.getY(), top = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(ground) + 3) + 8;
+        for (ChunkPos p : List.of(c, new ChunkPos(c.x - 1, c.z), new ChunkPos(c.x + 1, c.z), new ChunkPos(c.x, c.z - 1), new ChunkPos(c.x, c.z + 1)))
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = ground; y < top; y++) level.setBlock(p.getBlockAt(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+        // a room nobody sees
+        for (int y = ground + 2; y < ground + 5; y++) level.setBlock(c.getBlockAt(8, y, 8), Blocks.AIR.defaultBlockState(), 2);
+        int surface = SectionPos.blockToSectionCoord(top - 1);
+        h.startSequence()
+                .thenWaitUntil(() -> h.assertTrue(lowestSent(level, c) == surface - 1, "from section " + lowestSent(level, c) + ", the surface is in " + surface))
+                .thenExecute(() -> {
+                    ChunkPos beside = new ChunkPos(c.x + 1, c.z);
+                    for (int y = ground; y < top; y++) level.setBlock(beside.getBlockAt(0, y, 8), Blocks.AIR.defaultBlockState(), 2);
+                })
+                .thenWaitUntil(() -> h.assertTrue(lowestSent(level, c) <= SectionPos.blockToSectionCoord(ground), "from section " + lowestSent(level, c) + " beside a shaft down to " + ground))
+                .thenSucceed();
+    }
+
+    private static int lowestSent(ServerLevel level, ChunkPos c) {
+        LevelChunk chunk = level.getChunk(c.x, c.z);
+        var sent = ua.zentix.incoming.compat.LodSections.read(ua.zentix.incoming.compat.LodSections.ofLoaded(level, chunk), level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME));
+        for (var s : sent) for (int k = 0; k < 4096; k++) {
+            BlockState now = chunk.getSection(chunk.getSectionIndexFromSectionY(s.y())).getBlockState(k & 15, k >> 8, k >> 4 & 15);
+            if (s.blocks().getBlockState(k & 15, k >> 8, k >> 4 & 15) != now) throw new net.minecraft.gametest.framework.GameTestAssertException("section " + s.y() + " differs from the world");
+        }
+        return sent.getFirst().y();
+    }
+
     /** The lowest block of {@code copy} that differs from {@code disk}, or the lowest section whose biomes differ. */
     private static String lowestChange(ProtoChunk disk, ProtoChunk copy) {
         for (int i = 0; i < copy.getSections().length; i++) {
