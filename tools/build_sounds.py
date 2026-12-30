@@ -678,7 +678,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
 
 # Events whose octave spectra the sound spec needs (ua.zentix.incoming.sound.Spectra): the server computes projectile
 # audibility and the client volume from them; rebuilding a recording automatically rewrites its spectrum there.
-SPECTRA = {"drone.engine", "shahed_238.engine", "kh_101.engine", "loiter.engine", "loiter.dive", "missile.engine", "missile.engine.rear", "bomber.engine",
+SPECTRA = {"drone.engine", "shahed_238.engine", "kh_101.engine", "loiter.engine", "loiter.dive", "missile.engine.rear", "bomber.engine",
            "bomb.fall", "booster.engine", "rocket.incoming", "bomb.drill", "launch.booster", "rocket.launch",
            "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
