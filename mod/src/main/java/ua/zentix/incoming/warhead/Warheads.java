@@ -288,9 +288,9 @@ public final class Warheads {
         return breakReach(BlockResponse.FRAGILE_PSI, tntKg) + 1;
     }
 
-    /** At the lowest spread of a block's threshold ({@code BlockResponse.jitterAt}): pressure and impulse divided by {@code JITTER_MIN}. */
+    /** Whether it breaks the weakest block of that threshold ({@link BlockResponse#WEAKEST}). */
     private static boolean breaksOpen(double r, double tntKg, double pcKpa) {
-        double j = BlockResponse.JITTER_MIN;
+        double j = BlockResponse.WEAKEST;
         return BlastDamage.breaks(BlastModel.surfaceOverpressureKpa(r, tntKg) / j, BlastModel.chemicalImpulse(r, tntKg, true) / j, pcKpa);
     }
 

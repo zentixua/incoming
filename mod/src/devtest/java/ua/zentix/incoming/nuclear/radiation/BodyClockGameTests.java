@@ -124,7 +124,7 @@ public final class BodyClockGameTests {
         Detonation d = new Detonation(NuclearEvents.get(level).nextId(), p.position(), p.getY(), 15, true,
                 level.getGameTime() - 2000 - landed, 0, 5, 20_000, 7, 0.1f, true, Detonation.OLD_WAVE);
         h.assertTrue(BodyClock.of(p).strike() == RecoveryClock.NO_STRIKE, "the body already had a cause");
-        RadiationTicker.step(level, java.util.List.of(p), java.util.List.of(d));
+        RadiationTicker.step(level, NuclearEvents.get(level), java.util.List.of(p), java.util.List.of(d), java.util.List.of());
         h.assertTrue(RadiationTicker.dose(p).doseGy() > 0, "no fallout reached the player");
         h.assertTrue(BodyClock.of(p).strike() == d.id(), "fallout reaching the player is not its body's cause: " + BodyClock.of(p).strike());
         h.succeed();
