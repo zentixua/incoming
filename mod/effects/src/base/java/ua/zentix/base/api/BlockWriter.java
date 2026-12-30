@@ -79,9 +79,10 @@ public final class BlockWriter {
     }
 
     private static boolean logged(ServerLevel level, BlockPos at, @Nullable CompoundTag held, Supplier<Cause> cause, BooleanSupplier change) {
-        if (LOGS.isEmpty()) return change.getAsBoolean();
-        BlockState was = level.getBlockState(at);
+        BlockState was = LOGS.isEmpty() ? null : level.getBlockState(at);
         if (!change.getAsBoolean()) return false;
+        Hung.changed(level, at);
+        if (was == null) return true;
         BlockState now = level.getBlockState(at);
         if (now != was) {
             Cause by = cause.get();
@@ -104,6 +105,7 @@ public final class BlockWriter {
     }
 
     private static List<BlockPos> tell(ServerLevel level, List<BlockPos> changed) {
+        for (BlockPos p : changed) Hung.changed(level, p);
         if (!changed.isEmpty()) for (var w : WATCHERS) w.accept(level, Collections.unmodifiableList(changed));
         return changed;
     }

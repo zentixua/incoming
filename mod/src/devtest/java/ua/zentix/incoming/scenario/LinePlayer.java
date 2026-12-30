@@ -36,8 +36,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class LinePlayer {
     private static final AtomicInteger SECTIONS = new AtomicInteger();
 
+    /** This one has LOD Server Support alone (tools/line.py --plain). */
+    private static final boolean PLAIN = Minecraft.getInstance().getUser().getName().equals(System.getProperty("incoming.line.plain"));
+
     LinePlayer() {
-        try {
+        if (!PLAIN) try {
             var lookup = MethodHandles.lookup();
             stand("worldOf", lookup.findStatic(LinePlayer.class, "world", MethodType.methodType(Object.class, Level.class)));
             stand("rawIngest", lookup.findStatic(LinePlayer.class, "ingest", MethodType.methodType(boolean.class, Object.class, LevelChunkSection.class, int.class, int.class, int.class, DataLayer.class, DataLayer.class)));
@@ -114,6 +117,16 @@ final class LinePlayer {
         }
         Incoming.LOG.info("LINE far picture: houses seen {}, still whole {}", seen, whole);
         if (!TerrainTiles.farTerrain()) return;
+        // the houses of the struck city on the map, whatever told it of them: how many chunks round the burst are known, and how many stand high
+        int known = 0, high = 0, middle = Math.floorDiv(Minecraft.getInstance().player.getBlockX() + 8192, 16384) * 1024;
+        for (int cx = middle - 38; cx < middle + 38; cx++) for (int cz = -38; cz < 38; cz++) {
+            int top = Integer.MIN_VALUE;
+            for (int i = 0; i < 256; i += 5) top = Math.max(top, TerrainTiles.height(cx << 4 | i & 15, cz << 4 | i >> 4).orElse(Integer.MIN_VALUE));
+            if (top == Integer.MIN_VALUE) continue;
+            known++;
+            if (top >= 73) high++;
+        }
+        Incoming.LOG.info("LINE city on the map{}: chunks known {}, houses standing {}", PLAIN ? " without Voxy" : "", known, high);
         // the targeting map over the chunks the mod sent: its highest column of each against the far picture's
         int far = 0, over = 0;
         for (long c : SENT) {

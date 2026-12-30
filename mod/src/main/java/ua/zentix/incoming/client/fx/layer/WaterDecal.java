@@ -110,6 +110,13 @@ public final class WaterDecal {
 
     private WaterDecal() {}
 
+    /** The world is left: the maps of its bursts go with it. */
+    static void forget() {
+        java.util.Arrays.fill(KNOWN, null);
+        java.util.Arrays.fill(LAID, null);
+        count = 0;
+    }
+
     /** Distance behind the front for profile sample {@code i} of {@code length}, blocks: denser near front. */
     public static double sampleAt(int i, double length) {
         double f = (double) i / (SAMPLES - 1);
