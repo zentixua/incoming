@@ -386,6 +386,8 @@ public final class Collapse {
         }
         // by all it was made of: what bears at its edge may stand on something far beyond it
         nearby.removeIf(l -> others[0] || !l.seen.holds(after, (x, y, z, was, is) -> now.get(x, y, z) != Changed.NONE
+                // it knows of one that burnt before its last word was heard
+                || !is.solid() && weak.get(key(x, y, z)) == 0 && pending.containsKey(key(x, y, z))
                 // a carpet, a torch, a fence that has gone is one more loss to it: at worst it says that something gives, and then a new one is asked
                 || was.form() == Stuff.Form.LOOSE && is.form() == Stuff.Form.VOID && l.frame.remove(x, y, z)));
         // the fire took it before its last word was heard: the house has stood on it all the same

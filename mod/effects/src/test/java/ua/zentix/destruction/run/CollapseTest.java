@@ -315,6 +315,26 @@ class CollapseTest {
         c.free();
     }
 
+    /** A block that burnt before the fall was told of it is one change, not one with every new look at the world. */
+    @Test
+    void aBlockGoneBeforeItWasToldIsLookedAtOnce() {
+        Town whole = Buildings.flats(), burnt = Buildings.flats().set(5, 7, 3, Stuff.AIR);
+        Collapse c = new Collapse(whole, 0, 0, 0, 48, 3000, 1);
+        c.weakened(5, 7, 3, .7f);
+        run("a block chars", c);
+        for (int i = 0; i < 10; i++) {
+            c.refresh(burnt, (x, y, z, b) -> false);
+            c.again();
+            for (int k = 0; k < 66; k++) c.step();
+            c.refresh(burnt, (x, y, z, b) -> false);
+            c.weakened(6, 7, 3, .74f - i * .01f);
+            for (int k = 0; k < 66; k++) c.step();
+        }
+        assertEquals(0, c.looks, "wide looks");
+        assertTrue(c.nears <= 13, c.nears + " near looks");
+        c.free();
+    }
+
     /** What bears a look at its edge may stand on a pier far beyond it: with that one gone the look is made anew, whether another fall took it or somebody dug it away. */
     @Test
     void whatIsKeptKnowsOfAPierFarBeyondIt() {
