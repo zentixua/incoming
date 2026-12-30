@@ -276,6 +276,11 @@ public final class Falls {
         return false;
     }
 
+    /** For tests: the motion of the fall there meets an error at its next piece. */
+    public void spoil(ServerLevel level, BlockPos at) {
+        for (Wreck w : all) if (w.near(level, at, 1)) w.spoil();
+    }
+
     /** For tests: the law of the fall there goes on for ever from now on. */
     public void stick(ServerLevel level, BlockPos at) {
         for (Wreck w : all) if (w.near(level, at, 1)) w.stick();

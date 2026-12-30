@@ -114,6 +114,28 @@ public final class FallGameTests {
         }).thenSucceed();
     }
 
+    /** The motion meets an error in the step that lets a house go: the house does not stay in the air, it comes down without motion and lies as rubble. */
+    @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
+    public static void aFallThatMeetsAnErrorStillComesDown(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        if (!Physics.ready()) {
+            test.succeed();
+            return;
+        }
+        BlockPos o = place(test, 92);
+        House.flats(l, o, 9, 9, 6);
+        var e = Destruction.open(l, o, House.cause());
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(8, 2, 8))) if (!l.getBlockState(p).isAir()) e.remove(p.immutable(), Vec3.ZERO, true);
+        e.close();
+        ua.zentix.destruction.DestructionMod.falls().spoil(l, o);
+        test.startSequence().thenIdle(5).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            int hang = hanging(l, o, 9, 26, 9), lie = count(l, o, 9, 26, 9);
+            System.out.println("FALL without motion: " + hang + " hang, " + lie + " lie");
+            test.assertTrue(hang == 0, hang + " blocks hang");
+            test.assertTrue(lie > 100, "no rubble: " + lie);
+        }).thenSucceed();
+    }
+
     /** The server is killed after the blast has taken the foot and before the house has heard of it: what hangs then comes down once the world is read again. A batch of its own: {@link #aFallWithoutEndLetsTheServerStop} looks for threads that hang, and here one does. */
     @GameTest(template = "pad", batch = "falls_cut", timeoutTicks = 20000)
     public static void aFallCutByACrashGoesOn(GameTestHelper test) {
