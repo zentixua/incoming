@@ -605,6 +605,8 @@ public final class FallGameTests {
         BlockPos o = place(test, 77), p = o.offset(100, 0, 0);
         for (BlockPos at : List.of(o, p)) {
             House.flats(l, at, 9, 9, 4);
+            // glass leaves none when it breaks: whether its 24 panes still flew at the count was chance
+            for (BlockPos b : BlockPos.betweenClosed(at, at.offset(8, 15, 8))) if (l.getBlockState(b).is(Blocks.GLASS)) l.setBlock(b, Blocks.BRICKS.defaultBlockState(), 2);
             // every bit leaves its item, to be counted: a house small enough for that (Wreck.PLENTY)
             var e = Destruction.open(l, at, House.cause(), 1);
             for (BlockPos b : BlockPos.betweenClosed(at, at.offset(8, 2, 8))) if (!l.getBlockState(b).isAir()) e.remove(b.immutable(), Vec3.ZERO, false);
