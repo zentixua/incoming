@@ -391,7 +391,7 @@ final class LabScenes {
 
     /**
      * A great front passes over even ground whose air has cells of two levels, the wide ones over the fine: the dust of a column has one height whatever cells hold it. By each cell's own width the wide ones had the top of a heap that the fine
-     * ones under them knew nothing of, and it hung in clean air ({@code footing}, waves.glsl). Fails where any matter comes away from any, or where the front gives another amount than its ground has.
+     * ones under them knew nothing of, and it hung in clean air ({@code footing}, waves.glsl). Fails where any matter comes away from any, or where the front raises less than .8 of what its ground has, or more than all of it.
      */
     static void column(File out, Map<String, String> set) throws Exception {
         LabWorld w = new LabWorld(-32, -32, 64, 64, -16, 32); w.ground = Ground.TURF.dust; w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 448, out); MatterEngine e = lab.engine; e.vast = true; e.law.angle = f(set, "angle", .04f); e.law.finest = 5; e.law.windX = 3;
@@ -401,8 +401,8 @@ final class LabScenes {
         LabAfloat afloat = new LabAfloat(e, 0, -far, 0); long t0 = System.nanoTime();
         while (e.time() < (to - from) / v + 2.4) { e.step(dt, List.of()); afloat.step(0, 0); if (f(set, "log", 0) > 0) lab.log(String.format(Locale.ROOT, "tight %.2f raised %.0f %.0fs", e.tight(), e.raised, (System.nanoTime() - t0) / 1e9)); }
         if (set.containsKey("keep")) LabState.save(e, "column@0:0:0", new File(out, "column.state"));
-        double given = 0; for (int i = 1; i < n; i++) given += Math.PI * (r[i] * r[i] - r[i - 1] * r[i - 1]) * (fine[i] + fine[i - 1]) / 2; System.out.printf(Locale.ROOT, "column: %.4f of the front's dust is raised, bricks %s%n", e.raised / given, Arrays.toString(e.bricksByLevel()));
-        System.exit(afloat.end() ? 0 : 1);
+        double given = 0; for (int i = 1; i < n; i++) given += Math.PI * (r[i] * r[i] - r[i - 1] * r[i - 1]) * (fine[i] + fine[i - 1]) / 2; boolean whole = e.raised > .8 * given && e.raised < 1.01 * given; System.out.printf(Locale.ROOT, "%s: %.4f of the front's dust is raised, bricks %s%n", whole ? "column" : "FAILED column", e.raised / given, Arrays.toString(e.bricksByLevel()));
+        System.exit(afloat.end() && whole ? 0 : 1);
     }
 
     /** A great burst's front as a camera 28 m high sees it come over a wood: throws of {@code ahead} and {@code up} m/s. */

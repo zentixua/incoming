@@ -12,6 +12,7 @@ import java.util.Locale;
 /**
  * Matter that comes in clean air away from any: asked after every step, each body of matter that does not reach the ground and had none beside it a step ago. What the air carries was beside its place before, and what a front lifts
  * stands on the ground. A trace is asked for and not what is seen: a source gives over many steps, and once a puff is seen its own trace is there already. A source in the air, as a burst's own cloud, is to have given before the first step asked of.
+ * It does not see what comes within {@link #NEAR} places of other matter, nor what begins in fewer than {@link #LEAST} places, one cell 64 m wide.
  */
 final class LabAfloat {
     /** Places it is asked at, m across and up, and how many of them there are; a level's cells narrower than that share one. */
