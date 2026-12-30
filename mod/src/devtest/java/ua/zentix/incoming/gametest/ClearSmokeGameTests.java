@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Moment;
 import ua.zentix.base.inside.Cleared;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 /** The libraries' {@code /clearsmoke} beside Incoming, and with {@code -PworldMods} beside all three mods that ask for it: who may, who is told, and that {@code /incoming clear} does it too. */
 @GameTestHolder(Incoming.MOD_ID)
@@ -61,9 +61,9 @@ public final class ClearSmokeGameTests {
     @GameTest(template = "pad", batch = "clear_smoke_incoming", manualOnly = true)
     public static void theClearOfAllStrikesClearsTheAir(GameTestHelper h) {
         Player there = new Player(h, true);
-        ServerActions.clearAll(there.player.server, false, "check: ordinary clear");
+        StandDown.clearAll(there.player.server, false, "check: ordinary clear");
         h.assertTrue(there.told.isEmpty(), "the smoke went with an ordinary clear");
-        ServerActions.clearAll(there.player.server, true, "check: operator's clear");
+        StandDown.clearAll(there.player.server, true, "check: operator's clear");
         h.assertTrue(there.told.size() == 1 && there.told.getFirst().now(), "told " + there.told);
         h.succeed();
     }

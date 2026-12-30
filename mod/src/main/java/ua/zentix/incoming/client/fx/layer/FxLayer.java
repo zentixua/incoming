@@ -108,8 +108,6 @@ public final class FxLayer {
 
     private FxLayer() {}
 
-    static { SceneDepth.tells = Boolean.getBoolean("incoming.nukeDiag"); }
-
     /** Mod bus: layer shaders and scene depth (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {

@@ -1,5 +1,5 @@
 # /// script
-# dependencies = ["pyopengl", "numpy"]
+# dependencies = ["pyopengl", "numpy", "glfw"]
 # ///
 """Condensation rings before and behind a fireball: the shipped fx_rings.fsh on Mesa llvmpipe, no game or GPU.
 
@@ -9,21 +9,14 @@ A white ball 600 blocks wide, 3000 off, seen from the ground, with a sheet of mi
 behind the ball. While the ball gives way to the engine's smoke it is there by a half: whole behind it stands white smoke, or nothing. What stands behind a ball never
 dims the light of the ball itself: the frame there, white, keeps it; and half a ball lets the mist behind it through by half. Beside the ball the ring is as it was: some light is added. Exit 1 on a failed check."""
 from pathlib import Path
-import math
 import sys
 
 import numpy as np
 
-args = sys.argv[1:]
-root = Path(args[0]).resolve() if args else Path(__file__).resolve().parents[1]
-harness = Path(__file__).resolve().parent / "see_through_gl.py"
-namespace = {"__file__": str(root / "tools/see_through_gl.py")}
-exec(compile(harness.read_text().split("\ncontext()\n", 1)[0], str(harness), "exec"), namespace)
-g = namespace["g"]
-context, target, quad, read, loc, check = (namespace[n] for n in ("context", "target", "quad", "read", "loc", "check"))
+from llvmpipe import FAILED, ROOT, SHADERS, VERTEX, check, compiled, context, expand, filters, g, loc, quad, read, target
 
+root = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT
 SIDE, WIDE, ROWS, SLICES, STEP_LOG2 = 256, 100, 29, 37, 12 / 31
-VERTEX = "#version 150\nin vec3 Position;\nvoid main() { gl_Position = vec4(Position.xy, 0.0, 1.0); }\n"
 FAR, RADIUS, UP, VIEW = 3000.0, 600.0, 200.0, 0.35      # distance and radius of the ball, height of the sheet, half of the view's angle (tangent)
 
 
@@ -31,8 +24,7 @@ def flat(unit, texels, inside=g.GL_RGBA32F, kind=g.GL_RGBA):
     g.glActiveTexture(g.GL_TEXTURE0 + unit)
     g.glBindTexture(g.GL_TEXTURE_2D, g.glGenTextures(1))
     g.glTexImage2D(g.GL_TEXTURE_2D, 0, inside, texels.shape[1], texels.shape[0], 0, kind, g.GL_FLOAT, texels.astype(np.float32))
-    for name in (g.GL_TEXTURE_MIN_FILTER, g.GL_TEXTURE_MAG_FILTER):
-        g.glTexParameteri(g.GL_TEXTURE_2D, name, g.GL_LINEAR if unit in (0, 2) else g.GL_NEAREST)
+    filters(g.GL_TEXTURE_2D, g.GL_LINEAR if unit in (0, 2) else g.GL_NEAREST)
 
 
 def table(left, matter):
@@ -55,9 +47,7 @@ def table(left, matter):
 
 def main():
     context()
-    compiled = namespace["compileShader"]
-    fragment = (root / "mod/src/main/resources/assets/incoming/shaders/core/fx_rings.fsh").read_text()
-    program = namespace["compileProgram"](compiled(VERTEX, g.GL_VERTEX_SHADER), compiled(namespace["expand"](fragment), g.GL_FRAGMENT_SHADER), validate=False)
+    program = compiled(VERTEX, expand((root / SHADERS / "core/fx_rings.fsh").read_text(), root / SHADERS / "include"))
     for unit, name in enumerate(("Sampler0", "Sampler1", "Sampler2", "Sampler3", "FxGlass", "MatterFront", "MatterSeen", "MatterOthers")):
         g.glUseProgram(program)
         g.glUniform1i(loc(program, name), unit)
@@ -91,8 +81,7 @@ def main():
             g.glActiveTexture(g.GL_TEXTURE5)
             g.glBindTexture(g.GL_TEXTURE_3D, g.glGenTextures(1))
             g.glTexImage3D(g.GL_TEXTURE_3D, 0, g.GL_RGBA16F, 16, 16, SLICES, 0, g.GL_RGBA, g.GL_FLOAT, volume)
-            for name, value in ((g.GL_TEXTURE_MIN_FILTER, g.GL_LINEAR), (g.GL_TEXTURE_MAG_FILTER, g.GL_LINEAR), (g.GL_TEXTURE_WRAP_S, g.GL_CLAMP_TO_EDGE), (g.GL_TEXTURE_WRAP_T, g.GL_CLAMP_TO_EDGE), (g.GL_TEXTURE_WRAP_R, g.GL_CLAMP_TO_EDGE)):
-                g.glTexParameteri(g.GL_TEXTURE_3D, name, value)
+            filters(g.GL_TEXTURE_3D, g.GL_LINEAR, wrap=g.GL_CLAMP_TO_EDGE)
             target(SIDE, SIDE, [(g.GL_RGBA32F, g.GL_RGBA)])
             g.glUseProgram(program)
             quad(program)
@@ -113,7 +102,7 @@ def main():
                 check(np.median(change[behind]) > .16 * (1 - left), f"{what}: the mist behind shows through it (by {np.median(change[behind]):.3f}, whole {change[beside].max():.3f})")
             check(change[before].min() > -.03, f"{what}: the mist before it dims it by at most 8 levels")
             check(change[beside].max() > .02, f"{what}: the ring is seen beside it")
-    return bool(namespace["FAILED"])
+    return bool(FAILED)
 
 
 if __name__ == "__main__":
