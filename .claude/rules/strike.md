@@ -32,7 +32,8 @@ Advancements and statistics: `progress.md`. Every friend-or-foe test asks `Sides
   parsing. `WeaponSpecTest`.
 - `ImpactCost` logs slow impacts and strike summaries for `tools/logscan.py`.
 - What is in flight is asked of `StrikeWorld.projectiles` (kept as they join), never looked for among a world's entities: tens of thousands of items
-  may lie there. Orders come in through `ServerActions`, a round leaves by `StrikeService.launch(Shot)`, strikes are stopped by `StandDown`.
+  may lie there. Orders come in through `ServerActions` (`nuke now`, which has no flight, straight to `Orders`), a round leaves by `StrikeService.launch(Shot)`
+  or `launchIcbm`, strikes are stopped by `StandDown`.
 - `/incoming`: branches that repeat under many targets are built once (`IncomingCommand.Tails`) and find their order in the parsed context; the tree goes to
   every joining player. One argument type object for many separate nodes is no way out: their hashes collide and copying the tree takes 60 ms.
 
