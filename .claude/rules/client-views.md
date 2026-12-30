@@ -12,7 +12,7 @@ paths:
 Camera feeds (Vista TVs, other camera mods) are render invocations, not player frames. The layer itself: `client-fx.md`.
 The scene library keeps the scopes (`scene.view.FxViews`: world entry, frame, tick and exit are its own events); whoever draws after the world says what one
 view keeps (`FxViews.keep`): `LayerView` ours, the plain scene its distances, light round the eye, picture and fog. What a pass keeps of a view stands in one object of its own
-(`State` in `LayerTimes`), and another view puts its object in that place: a new field of a frame goes into it, never beside it as a static.
+(`State` in `FxLayer`, `FxBloom`, `HalfPass`, `HeatPass`, `WaterDecal`, `LayerTimes`), and another view puts its object in that place: a new field of a frame goes into it, never beside it as a static.
 
 ## Pitfalls
 - Who draws among the world, before `AFTER_LEVEL`, draws into `FxViews.surface(camera)`, never `getMainRenderTarget`: a camera mod may draw into a framebuffer of its own.
@@ -30,7 +30,7 @@ view keeps (`FxViews.keep`): `LayerView` ours, the plain scene its distances, li
 - `NukeLight.prepared`, exposure and fog belong to the view; body flash, hearing, concussion and camera shake to the
   player.
 - Secondary visibility rays have per-view tick budgets (16 terrain traces, 8 glowing-ball checks; no catch-up burst).
-- Keep initializer sentinels: bloom texture/FBO arrays start at -1, never zero (the default framebuffer).
+- Keep initializer sentinels: bloom texture/FBO arrays start at -1 (`FxBloom.State`), never zero (the default framebuffer).
 - The GPU watch is per session, not per view (`client-fx.md`).
 - Fixture: `tools/client_scenario.sh viewfx vista` (`INCOMING_VIEWFX_FEEDS=4` four TVs, `INCOMING_VIEWFX_STRIKES=100`
   raid cost; without `vista` the ordinary renderer). Vista/Moonlight are development-only mods: no production

@@ -489,10 +489,7 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
 
     /** Black-rain deposit's dose rate at the point at H+1, R/h ({@link BlackRainModel#depositH1}); 0 — outside the band or no fallout. */
     public double rainH1(double x, double z) {
-        if (!hasFallout()) return 0;
-        double mx = metres(x - burst.x), mz = metres(z - burst.z);
-        // the amplitude once landed: when it lands is the landing's (GroundFallout), not the model's strike-clock gate
-        return Double.isFinite(blackRainModel().startSeconds(mx, mz)) ? blackRainModel().depositH1(mx, mz, Double.POSITIVE_INFINITY, LANDED) : 0;
+        return hasFallout() ? blackRainModel().depositH1(metres(x - burst.x), metres(z - burst.z)) : 0;
     }
 
     /**
@@ -518,9 +515,6 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     public double rainLandedSeconds() {
         return hasFallout() ? blackRainModel().endSeconds() : 0;
     }
-
-    /** A parcel clock by which every rain has reached the ground: the deposit's amplitude without its landing gate. */
-    private static final SmokeParcels.Clock LANDED = SmokeParcels.Clock.of(Double.POSITIVE_INFINITY, m -> 0);
 
     /** Strongest H+1 dose rate on the ground, R/h: the plume's and the rain deposit's peaks. */
     public double groundPeakH1() {
