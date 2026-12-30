@@ -1,5 +1,6 @@
 package ua.zentix.incoming.command;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -7,8 +8,11 @@ import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.context.ParsedCommandNode;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
+import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.commands.CommandSourceStack;
@@ -45,8 +49,10 @@ import ua.zentix.incoming.nuclear.radiation.RadiationTicker;
 import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.Authority;
 import ua.zentix.incoming.strike.LaunchOrigin;
+import ua.zentix.incoming.strike.LaunchPreparation;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.NuclearKeys;
+import ua.zentix.incoming.strike.Order;
 import ua.zentix.incoming.strike.Orders;
 import ua.zentix.incoming.strike.ServerActions;
 import ua.zentix.incoming.strike.TargetMode;
@@ -62,6 +68,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * /incoming — the same as the designator, for operators and automation (command blocks, functions):
@@ -134,10 +141,11 @@ public final class IncomingCommand {
                 .then(Commands.argument("players", EntityArgument.players())
                         .executes(ctx -> give(ctx, EntityArgument.getPlayers(ctx, "players")))));
 
-        root.then(nuke());
+        Tails tails = Tails.build();
+        root.then(nuke(tails));
         root.then(GridCommand.build());
         root.then(RuleCommand.build());
-        root.then(launcher());
+        root.then(launcher(tails));
         root.then(Commands.literal("radiation").requires(s -> s.hasPermission(2))
                 .executes(ctx -> radiation(ctx, ctx.getSource().getPlayerOrException()))
                 .then(Commands.literal("clear")
@@ -149,9 +157,10 @@ public final class IncomingCommand {
 
         LiteralArgumentBuilder<CommandSourceStack> salvo = Commands.literal("salvo");
         for (WeaponType w : WeaponType.values()) {
+            CommandNode<CommandSourceStack> count = salvo(w, tails);
             for (String name : names(w)) {
                 root.then(weapon(name, w));
-                salvo.then(salvo(name, w));
+                salvo.then(Commands.literal(name).then(count));
             }
         }
         d.register(root.then(salvo));
@@ -176,47 +185,38 @@ public final class IncomingCommand {
         int run(CommandContext<CommandSourceStack> ctx, Loadout.Nuke nuke, Path path) throws CommandSyntaxException;
     }
 
-    /** “[kt] [air|ground] [from x z]” for flight; instant detonation has no launch origin. */
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T yieldArgs(T node, NukeAction action) {
-        return yieldArgs(node, action, true);
-    }
-
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T yieldArgs(T node, NukeAction action, boolean launch) {
-        var kt = nukePath(Commands.argument("kt", IntegerArgumentType.integer(1, Loadout.Nuke.MAX_YIELD)), action, launch,
+    /** “[kt] [air|ground] [prep s] [from x z]” for flight; instant detonation has neither preparation nor launch origin, only a group name. */
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T yieldArgs(T node, NukeAction action, Tails tails, boolean flight) {
+        var kt = nuke(Commands.argument("kt", IntegerArgumentType.integer(1, Loadout.Nuke.MAX_YIELD)), action, tails, flight,
                 ctx -> Loadout.Nuke.DEFAULT.withYield(IntegerArgumentType.getInteger(ctx, "kt")));
-        if (launch) kt.then(preparation(action, ctx -> Loadout.Nuke.DEFAULT.withYield(IntegerArgumentType.getInteger(ctx, "kt"))));
         for (boolean air : new boolean[]{true, false}) {
-            java.util.function.Function<CommandContext<CommandSourceStack>, Loadout.Nuke> nuke = ctx -> new Loadout.Nuke(IntegerArgumentType.getInteger(ctx, "kt"), air);
-            var burst = nukePath(Commands.literal(air ? "air" : "ground"), action, launch, nuke);
-            if (launch) burst.then(preparation(action, nuke));
-            kt.then(burst);
+            kt.then(nuke(Commands.literal(air ? "air" : "ground"), action, tails, flight, ctx -> new Loadout.Nuke(IntegerArgumentType.getInteger(ctx, "kt"), air)));
         }
-        return nukePath(node, action, launch, ctx -> Loadout.Nuke.DEFAULT.withYield(IncomingConfig.SERVER.nukeDefaultYield.get())).then(kt);
+        return launch(node, (ctx, path) -> action.run(ctx, Loadout.Nuke.DEFAULT.withYield(IncomingConfig.SERVER.nukeDefaultYield.get()), path), tails, flight).then(kt);
     }
 
-    /** “prep <seconds>”: preparation before lift-off instead of the automatic one ({@code strike.LaunchPreparation}). */
-    private static LiteralArgumentBuilder<CommandSourceStack> preparation(NukeAction action,
-            java.util.function.Function<CommandContext<CommandSourceStack>, Loadout.Nuke> loadout) {
-        return Commands.literal("prep").then(nukePath(Commands.argument("prep_seconds", IntegerArgumentType.integer(0, ua.zentix.incoming.strike.LaunchPreparation.MAX_SECONDS)),
-                action, true, ctx -> loadout.apply(ctx).withPreparation(IntegerArgumentType.getInteger(ctx, "prep_seconds"))));
+    /** {@code node} names the warhead; “prep <seconds>” after it: preparation before lift-off instead of the automatic one ({@code strike.LaunchPreparation}). */
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T nuke(T node, NukeAction action, Tails tails, boolean flight,
+                                                                             Function<CommandContext<CommandSourceStack>, Loadout.Nuke> loadout) {
+        if (flight) {
+            node.then(Commands.literal("prep").then(tails.after(Commands.argument("prep_seconds", IntegerArgumentType.integer(0, LaunchPreparation.MAX_SECONDS)),
+                    (ctx, path) -> action.run(ctx, loadout.apply(ctx).withPreparation(IntegerArgumentType.getInteger(ctx, "prep_seconds")), path), false)));
+        }
+        return launch(node, (ctx, path) -> action.run(ctx, loadout.apply(ctx), path), tails, flight);
     }
 
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T nukePath(T node, NukeAction action, boolean launch,
-            java.util.function.Function<CommandContext<CommandSourceStack>, Loadout.Nuke> loadout) {
-        return launch ? pathArgs(node, WeaponType.NUKE, (ctx, path) -> action.run(ctx, loadout.apply(ctx), path))
-                : end(node, (ctx, path) -> action.run(ctx, loadout.apply(ctx), path), ctx -> Path.NONE);
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T launch(T node, Launch order, Tails tails, boolean flight) {
+        return flight ? tails.after(node, order, false) : node.executes(order).then(tails.tag());
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> nuke() {
-        LiteralArgumentBuilder<CommandSourceStack> nuke = Commands.literal("nuke").requires(IncomingCommand::mayNuke);
-        yieldArgs(nuke, IncomingCommand::nukeLook);
-        return nuke
+    private static LiteralArgumentBuilder<CommandSourceStack> nuke(Tails tails) {
+        return yieldArgs(Commands.literal("nuke").requires(IncomingCommand::mayNuke), IncomingCommand::nukeLook, tails, true)
                 .then(Commands.literal("at").then(yieldArgs(Commands.argument("pos", Vec3Argument.vec3()),
-                        (ctx, n, path) -> nukeAt(ctx.getSource(), Vec3Argument.getVec3(ctx, "pos"), n, path))))
+                        (ctx, n, path) -> nukeAt(ctx.getSource(), Vec3Argument.getVec3(ctx, "pos"), n, path), tails, true)))
                 // detonation without flight is a host tool: no payment or warning; unavailable to non-operators even with ops_only = false
-                .then(yieldArgs(Commands.literal("now").requires(s -> s.hasPermission(2)), (ctx, n, path) -> nukeNow(ctx.getSource(), lookPoint(ctx), n, path.tag()), false)
+                .then(yieldArgs(Commands.literal("now").requires(s -> s.hasPermission(2)), (ctx, n, path) -> nukeNow(ctx.getSource(), lookPoint(ctx), n, path.tag()), tails, false)
                         .then(Commands.literal("at").then(yieldArgs(Commands.argument("pos", Vec3Argument.vec3()),
-                                (ctx, n, path) -> nukeNow(ctx.getSource(), Vec3Argument.getVec3(ctx, "pos"), n, path.tag()), false))));
+                                (ctx, n, path) -> nukeNow(ctx.getSource(), Vec3Argument.getVec3(ctx, "pos"), n, path.tag()), tails, false))));
     }
 
     private static boolean mayNuke(CommandSourceStack s) {
@@ -267,10 +267,9 @@ public final class IncomingCommand {
         // the yield that will burst: detonateNow applies the server's limit
         Loadout l = new Loadout(WeaponType.NUKE, 1, 0, TargetMode.LOOK, "", nuke.withYield(Math.min(nuke.yieldKt(), IncomingConfig.SERVER.nukeMaxYield.get())));
         ServerActions.Aim aim = new ServerActions.Aim(new Target.Point(ground), ground, null);
-        // ua.zentix.incoming.strike.Order: this class's own Order is a command path step.
-        ua.zentix.incoming.strike.Order order = (e instanceof ServerPlayer p
-                ? ua.zentix.incoming.strike.Order.player(level, p, l, aim, StrikeOrderEvent.Payment.WAIVED)
-                : ua.zentix.incoming.strike.Order.server(level, s.getTextName(), l, aim, s::sendFailure)).tagged(tag);
+        Order order = (e instanceof ServerPlayer p
+                ? Order.player(level, p, l, aim, StrikeOrderEvent.Payment.WAIVED)
+                : Order.server(level, s.getTextName(), l, aim, s::sendFailure)).tagged(tag);
         Detonation[] burst = new Detonation[1];
         boolean admitted = Orders.admit(order, o -> {
             Orders.carrierPending(o);
@@ -311,88 +310,99 @@ public final class IncomingCommand {
                         .executes(ctx -> entity(ctx, w, 1, 0, EntityArgument.getEntity(ctx, "target"), Path.NONE)));
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> salvo(String name, WeaponType w) {
-        return Commands.literal(name).then(Commands.argument("count", IntegerArgumentType.integer(1, Loadout.MAX_COUNT))
-                .then(pathArgs(Commands.argument("spread", IntegerArgumentType.integer(0, Loadout.MAX_SPREAD)), w,
-                        (ctx, path) -> me(ctx, w, count(ctx), spread(ctx), path))
-                        .then(pathArgs(Commands.literal("me"), w, (ctx, path) -> me(ctx, w, count(ctx), spread(ctx), path)))
-                        .then(pathArgs(Commands.literal("look"), w, (ctx, path) -> look(ctx, w, count(ctx), spread(ctx), path)))
+    /** “count spread [target]” of a salvo of {@code w}, the same under each of its names. */
+    private static CommandNode<CommandSourceStack> salvo(WeaponType w, Tails tails) {
+        boolean waypoints = w.spec().route().waypoints();
+        Launch me = (ctx, path) -> me(ctx, w, count(ctx), spread(ctx), path);
+        return Commands.argument("count", IntegerArgumentType.integer(1, Loadout.MAX_COUNT))
+                .then(tails.after(Commands.argument("spread", IntegerArgumentType.integer(0, Loadout.MAX_SPREAD)), me, waypoints)
+                        .then(tails.after(Commands.literal("me"), me, waypoints))
+                        .then(tails.after(Commands.literal("look"), (ctx, path) -> look(ctx, w, count(ctx), spread(ctx), path), waypoints))
                         .then(Commands.literal("at")
-                                .then(pathArgs(Commands.argument("pos", Vec3Argument.vec3()), w,
-                                        (ctx, path) -> at(ctx, w, count(ctx), spread(ctx), IncomingCommand::point, path)))
-                                .then(pathArgs(Commands.argument("place", Vec2Argument.vec2()), w,
-                                        (ctx, path) -> at(ctx, w, count(ctx), spread(ctx), IncomingCommand::ground, path))))
-                        .then(pathArgs(Commands.argument("target", EntityArgument.entity()), w,
-                                (ctx, path) -> entity(ctx, w, count(ctx), spread(ctx), EntityArgument.getEntity(ctx, "target"), path)))));
+                                .then(tails.after(Commands.argument("pos", Vec3Argument.vec3()),
+                                        (ctx, path) -> at(ctx, w, count(ctx), spread(ctx), IncomingCommand::point, path), waypoints))
+                                .then(tails.after(Commands.argument("place", Vec2Argument.vec2()),
+                                        (ctx, path) -> at(ctx, w, count(ctx), spread(ctx), IncomingCommand::ground, path), waypoints)))
+                        .then(tails.after(Commands.argument("target", EntityArgument.entity()),
+                                (ctx, path) -> entity(ctx, w, count(ctx), spread(ctx), EntityArgument.getEntity(ctx, "target"), path), waypoints)))
+                .build();
     }
 
     // ---------------------------------------------------------------- origin and waypoints
 
-    /** Where the order flies from and through: launch position (null — near the shooter or from afar) and waypoints. */
+    /** Where the order flies from and through: launch position (null — near the shooter or from afar), waypoints, and its group name. */
     private record Path(@Nullable LaunchOrigin from, Waypoints via, @Nullable String tag) {
         static final Path NONE = new Path(null, Waypoints.NONE, null);
-
-        Path tagged(String tag) {
-            return new Path(from, via, tag);
-        }
     }
 
-    /** The command's path so far. */
-    private interface PathOf {
-        Path of(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException;
-    }
-
-    /**
-     * {@code node} runs {@code order} along {@code path}, or, followed by “tag name”, the same order carrying that group
-     * name on its rounds ({@link StatusCommand}).
-     */
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T end(T node, Order order, PathOf path) {
-        return node.executes(ctx -> order.run(ctx, path.of(ctx)))
-                .then(Commands.literal("tag").then(Commands.argument("tag", StringArgumentType.word())
-                        .executes(ctx -> order.run(ctx, path.of(ctx).tagged(StatusCommand.tag(ctx))))));
-    }
-
-    private interface Order {
+    /** A strike read up to its target: runs there as it is, or along the path read after it ({@link #follow}). */
+    private interface Launch extends Command<CommandSourceStack> {
         int run(CommandContext<CommandSourceStack> ctx, Path path) throws CommandSyntaxException;
+
+        @Override
+        default int run(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+            return run(ctx, Path.NONE);
+        }
     }
 
     /**
-     * “[from x z] [via x z [x z …]] [tag name]” after the salvo target: launch position — where the launcher is placed
-     * (operators, console and command blocks only) — and waypoints, as on the designator map (only for weapons that fly
-     * through them: the spec, {@link WeaponSpec.Route#waypoints}); then the order's group name ({@link #end}).
+     * “[from x z] [via x z [x z …]] [tag name]” after a target: launch position — where the launcher is placed (operators, console and command blocks
+     * only) — and up to {@link Waypoints#MAX} waypoints in flight order, as on the designator map (only for weapons that fly through them: the spec,
+     * {@link WeaponSpec.Route#waypoints}); then the order's group name ({@link StatusCommand}). Each branch is built once and hung under every target: the
+     * whole tree goes to every player who joins, a shared branch once.
+     *
+     * @param missionVia waypoints of a launcher's mission, which has no group name
      */
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T pathArgs(T node, WeaponType w, Order order) {
-        RequiredArgumentBuilder<CommandSourceStack, Coordinates> from = end(Commands.argument("site", Vec2Argument.vec2()), order, ctx -> path(ctx, true, 0));
-        if (w.spec().route().waypoints()) {
-            node.then(via(order, false, true));
-            from.then(via(order, true, true));
+    private record Tails(CommandNode<CommandSourceStack> tag, CommandNode<CommandSourceStack> from, CommandNode<CommandSourceStack> fromThenVia,
+                         CommandNode<CommandSourceStack> via, CommandNode<CommandSourceStack> missionVia) {
+        static Tails build() {
+            CommandNode<CommandSourceStack> tag = Commands.literal("tag").then(Commands.argument("tag", StringArgumentType.word()).executes(IncomingCommand::follow)).build();
+            CommandNode<CommandSourceStack> via = via(tag);
+            return new Tails(tag, from(tag, null), from(tag, via), via, via(null));
         }
-        return end(node, order, ctx -> Path.NONE)
-                .then(Commands.literal("from").requires(s -> s.hasPermission(2)).then(from));
+
+        private static CommandNode<CommandSourceStack> from(CommandNode<CommandSourceStack> tag, @Nullable CommandNode<CommandSourceStack> via) {
+            var site = Commands.argument("site", Vec2Argument.vec2()).executes(IncomingCommand::follow).then(tag);
+            if (via != null) site.then(via);
+            return Commands.literal("from").requires(s -> s.hasPermission(2)).then(site).build();
+        }
+
+        private static CommandNode<CommandSourceStack> via(@Nullable CommandNode<CommandSourceStack> tag) {
+            ArgumentBuilder<CommandSourceStack, ?> next = null;
+            for (int i = Waypoints.MAX; i >= 1; i--) {
+                var point = Commands.argument(POINT + i, Vec2Argument.vec2()).executes(IncomingCommand::follow);
+                if (tag != null) point.then(tag);
+                if (next != null) point.then(next);
+                next = point;
+            }
+            return Commands.literal("via").then(next).build();
+        }
+
+        /** {@code node} ends a target and runs {@code order}. */
+        <T extends ArgumentBuilder<CommandSourceStack, T>> T after(T node, Launch order, boolean waypoints) {
+            if (waypoints) node.then(via);
+            return node.executes(order).then(tag).then(waypoints ? fromThenVia : from);
+        }
     }
 
-    /**
-     * “via x z [x z …]”: up to {@link Waypoints#MAX} points in flight order; {@code from} comes after the launch position;
-     * {@code tags}: a group name may follow ({@link #end}; a launcher mission has none).
-     */
-    private static LiteralArgumentBuilder<CommandSourceStack> via(Order order, boolean from, boolean tags) {
-        ArgumentBuilder<CommandSourceStack, ?> next = null;
-        for (int i = Waypoints.MAX; i >= 1; i--) {
-            int n = i;
-            RequiredArgumentBuilder<CommandSourceStack, Coordinates> point = Commands.argument("point" + i, Vec2Argument.vec2());
-            if (tags) end(point, order, ctx -> path(ctx, from, n));
-            else point.executes(ctx -> order.run(ctx, path(ctx, from, n)));
-            if (next != null) point.then(next);
-            next = point;
-        }
-        return Commands.literal("via").then(next);
-    }
+    /** Name of a waypoint argument, before its number. */
+    private static final String POINT = "point";
 
-    /** Launch position (if {@code from}) and the first {@code points} waypoints from the command. */
-    private static Path path(CommandContext<CommandSourceStack> ctx, boolean from, int points) {
-        List<Vec3> via = new ArrayList<>(points);
-        for (int i = 1; i <= points; i++) via.add(column(ctx, "point" + i));
-        return new Path(from ? new LaunchOrigin.Place(column(ctx, "site")) : null, new Waypoints(via), null);
+    /** A command that goes on after its target: the last {@link Launch} it went through, along what it reads after. */
+    private static int follow(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Launch order = null;
+        LaunchOrigin from = null;
+        List<Vec3> via = new ArrayList<>();
+        String tag = null;
+        for (ParsedCommandNode<CommandSourceStack> read : ctx.getNodes()) {
+            CommandNode<CommandSourceStack> node = read.getNode();
+            if (node.getCommand() instanceof Launch l) order = l;
+            else if (!(node instanceof ArgumentCommandNode)) continue;
+            else if (node.getName().equals("site")) from = new LaunchOrigin.Place(column(ctx, "site"));
+            else if (node.getName().equals("tag")) tag = StatusCommand.tag(ctx);
+            else if (node.getName().startsWith(POINT)) via.add(column(ctx, node.getName()));
+        }
+        return order.run(ctx, new Path(from, new Waypoints(via), tag));
     }
 
     /** Horizontal “x z” position; “~” is relative to the caller (using doubles: {@code Vec2Argument.getVec2} uses floats). */
@@ -473,8 +483,8 @@ public final class IncomingCommand {
         // inside another order's request the entry reruns later with all its checks: nothing is admitted now, and the
         // order is named once it is
         boolean later = Orders.deferred(level);
-        ua.zentix.incoming.strike.Order[] got = {null};
-        Consumer<ua.zentix.incoming.strike.Order> made = later ? o -> StatusCommand.admitted(s, o) : o -> got[0] = o;
+        Order[] got = {null};
+        Consumer<Order> made = later ? o -> StatusCommand.admitted(s, o) : o -> got[0] = o;
         if (player != null) {
             ServerActions.strike(asker(s), player, w, count, spread, aim, nuke, path.via(), path.from(), rules(s), path.tag(), made);
         } else {
@@ -492,7 +502,7 @@ public final class IncomingCommand {
      * stock munitions for the mission's weapon; owner (projectiles act on their behalf, allies by side, {@link ua.zentix.incoming.target.Sides}) or unowned
      * (without owner rules).
      */
-    private static LiteralArgumentBuilder<CommandSourceStack> launcher() {
+    private static LiteralArgumentBuilder<CommandSourceStack> launcher(Tails tails) {
         RequiredArgumentBuilder<CommandSourceStack, Coordinates> at = Commands.argument("launcher", BlockPosArgument.blockPos())
                 .executes(ctx -> {
                     FixedLauncherBlockEntity be = launcherAt(ctx);
@@ -504,7 +514,7 @@ public final class IncomingCommand {
             CommandSourceStack s = ctx.getSource();
             // as a strike command: the rounds the order admitted, and its id ({@link StatusCommand#admitted})
             boolean later = Orders.deferred(s.getLevel());
-            ua.zentix.incoming.strike.Order[] got = {null};
+            Order[] got = {null};
             Component problem = be.fire(s.getLevel(), later ? o -> StatusCommand.admitted(s, o) : o -> got[0] = o);
             if (problem != null) {
                 s.sendFailure(problem);
@@ -528,21 +538,22 @@ public final class IncomingCommand {
         LiteralArgumentBuilder<CommandSourceStack> mission = Commands.literal("mission");
         for (WeaponType w : WeaponType.values()) {
             if (!Mission.accepts(w)) continue;
-            for (String name : names(w)) {
-                mission.then(Commands.literal(name).then(Commands.argument("count", IntegerArgumentType.integer(1, Loadout.MAX_COUNT))
-                        .then(Commands.argument("spread", IntegerArgumentType.integer(0, Loadout.MAX_SPREAD))
-                                .then(missionTarget(Commands.argument("pos", Vec3Argument.vec3()), w, IncomingCommand::point))
-                                .then(missionTarget(Commands.argument("place", Vec2Argument.vec2()), w, IncomingCommand::ground)))));
-            }
+            var count = Commands.argument("count", IntegerArgumentType.integer(1, Loadout.MAX_COUNT))
+                    .then(Commands.argument("spread", IntegerArgumentType.integer(0, Loadout.MAX_SPREAD))
+                            .then(missionTarget(Commands.argument("pos", Vec3Argument.vec3()), w, IncomingCommand::point, tails))
+                            .then(missionTarget(Commands.argument("place", Vec2Argument.vec2()), w, IncomingCommand::ground, tails)))
+                    .build();
+            for (String name : names(w)) mission.then(Commands.literal(name).then(count));
         }
         return Commands.literal("launcher").requires(s -> s.hasPermission(2)).then(at.then(mission));
     }
 
     /** Mission target ({@code place} — a point or ground position) and waypoints, if the weapon flies through them. */
     private static RequiredArgumentBuilder<CommandSourceStack, Coordinates> missionTarget(RequiredArgumentBuilder<CommandSourceStack, Coordinates> node,
-                                                                                         WeaponType w, Place place) {
-        node.executes(ctx -> launcherMission(ctx, w, place, Waypoints.NONE));
-        if (w.spec().route().waypoints()) node.then(via((ctx, path) -> launcherMission(ctx, w, place, path.via()), false, false));
+                                                                                         WeaponType w, Place place, Tails tails) {
+        Launch order = (ctx, path) -> launcherMission(ctx, w, place, path.via());
+        node.executes(order);
+        if (w.spec().route().waypoints()) node.then(tails.missionVia());
         return node;
     }
 
