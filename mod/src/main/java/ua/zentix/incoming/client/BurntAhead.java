@@ -439,19 +439,21 @@ public final class BurntAhead {
 
     /** By section, what differs between the two and what that touches ({@link SectionMarks#bit}, {@link SectionMarks#COLOURS}). */
     static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b) {
-        return apart(a, b, null, null);
+        return apart(a, b, null, null, null);
     }
 
     /**
      * @param fallen sections pieces have taken blocks from already, not null there: they were given burnt with the blow, so only what the flash's own word still {@code changed} in them is another
      *               picture; compared with the houses that stood there, each cost its four thousand cells in the frames of the burst
+     * @param told what the foreseen blocks {@code a} was made with touch. Where that is nothing its section holds the world's own blocks, and what was just written into them shows in both
      */
-    static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b, @Nullable BitSet @Nullable [] fallen, int @Nullable [] changed) {
+    static int[] apart(LevelChunkSection[] a, LevelChunkSection[] b, @Nullable BitSet @Nullable [] fallen, int @Nullable [] changed, int @Nullable [] told) {
         int[] out = new int[a.length];
         for (int i = 0; i < out.length; i++) {
+            if (told != null && told[i] == 0) out[i] = changed[i] & SectionMarks.ALL;
             if (a[i] == b[i]) continue;
             if (fallen != null && fallen[i] != null) out[i] = changed[i] & SectionMarks.ALL;
-            else if (a[i].getStates() != b[i].getStates() && !(a[i].hasOnlyAir() && b[i].hasOnlyAir())) out[i] = SectionMarks.blocks(a[i].getStates(), b[i].getStates());
+            else if (a[i].getStates() != b[i].getStates() && !(a[i].hasOnlyAir() && b[i].hasOnlyAir())) out[i] |= SectionMarks.blocks(a[i].getStates(), b[i].getStates());
             if (!SectionMarks.sameBiomes(a[i].getBiomes(), b[i].getBiomes())) out[i] |= SectionMarks.COLOURS;
         }
         return out;
@@ -480,7 +482,7 @@ public final class BurntAhead {
         // the front has passed already: the ruins are seen
         if (RuinsAhead.past(chunk.getPos().x, chunk.getPos().z)) return null;
         // where the blow was sooner, what pieces took is no difference
-        int[] off = apart(l.chunk.getSections(), chunk.getSections(), RuinsAhead.taken(chunk.getPos().x, chunk.getPos().z), changed);
+        int[] off = apart(l.chunk.getSections(), chunk.getSections(), RuinsAhead.taken(chunk.getPos().x, chunk.getPos().z), changed, l.made.masks());
         if (!marks.looks(l.told.marks())) {
             int[] other = FlashMarksClient.of(FlashMarksClient.apart(marks, l.told.marks()), chunk.getMinSection(), off.length);
             for (int i = 0; i < off.length; i++) off[i] |= other[i];
