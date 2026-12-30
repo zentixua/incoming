@@ -31,9 +31,6 @@ const float APART = .16;
 const float COMES = .05;
 // Share of the dust of a part of the face that has come up by age s, throws; at: its height in parts of the roll's; round_: throws the face takes to pass
 float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / COMES, 0., 1.); }
-// presentation: what is torn from under the turf is darker than the dust of its top: this share of its light at the foot of the face, all of it at the crest. By day, with the sun on both, the face and the mass behind it were of one tone, and the reference's
-// dark face was not to be read; the roll turns it over, and dark lumps lie among light ones
-const float SOIL = .5;
 void lift() {
     if ((live[list[OFS + int(gl_WorkGroupID.x >> 3)]].awake & eighthOf(int(gl_WorkGroupID.x & 7u))) == uvec2(0)) return;
     float sky = -1.; cell(); ivec3 at = tex(bi, c); vec4 more = vec4(0), more2 = vec4(0); bool any_ = false; if (texelFetch(A, at, 0).w <= 0.) return;
@@ -48,8 +45,8 @@ void lift() {
         float in_, hot, light = 1.;
         if (throws_) {
             low = max(max(WARM * th.z, h.y), .5); float floor_ = max(max(FLOOR * th.z, h.y), .5), high = stands(q, th.z, 0.) * th.z, face = max(FACE * high, h.y), y = over(x.y, g.x); in_ = share * AFTER * within(lo, lo + h.y, g.x, floor_) / (floor_ * h.y);
-            light = .5 + .5 * SOIL; float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
-            if (come > 0.) { float from = in_; in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z; light = mix(light, mix(SOIL, 1., smoothstep(.05, FACE, at)), 1. - from / max(in_, 1e-9)); }
+            light = MIDDLE + TONE * clamp(lump(x, th.z, h.x), -1.6, 1.6); float at = clamp(y / high, 0., FACE), come = 0.; if (s.y > 0. && lo < g.x + face) { s -= APART * smoothstep(.1, .35, at) * max(unoise(85, vec3(q, y).xzy / (vec3(.35, .22, .35) * th.z)) - .3, 0.); come = risen(s.y, at, round_) - risen(s.x, at, round_); }
+            if (come > 0.) { float from = in_; in_ += (1. - AFTER) * come * within(lo, lo + h.y, g.x, face) / (face * h.y) * clump(x, q, at, th.z, h.x) * high / th.z; light = mix(light, mix(SOIL, 1., smoothstep(.05, FACE, at)) + TONE * clamp(lump(x, th.z, h.x), -1.6, 1.6), 1. - from / max(in_, 1e-9)); }
         } else in_ = share * within(lo, lo + h.y, g.x, top) / (top * h.y);
         hot = within(lo, lo + h.y, g.x, low) / (low * h.y);
         // only under open air: the map of surfaces is too coarse for the walls of a room

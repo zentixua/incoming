@@ -18,6 +18,13 @@ float stands(vec2 q, float top, float s) {
     float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(98, vec3(q / (1.9 * top), .8 * s)) + .27 * unoise(96, vec3(q / top, 1.3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), 2. * s));
     return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.4, .7, s) * (1. - smoothstep(1., 1.8, s)));
 }
+// presentation: a lump of the dust is light or heavy, and pale or dark with it: a noise of a crest to a sixth of it at its birth, a normal number. It is carried as the dust's own colour, so it goes with the dust and mixes as the dust does;
+// SOIL: share of its light at the foot of the face, all at the crest; TONE: a lump's own part of it, by which its weight is read back (`heavy`)
+const float SOIL = .5, TONE = .2, MIDDLE = .8;
+float lump(vec3 x, float top, float cell) {
+    vec3 p = x / top; vec3 told = 1. - smoothstep(vec3(.35), vec3(.7), cell / (top * vec3(1., .5, .25)));
+    return 3.6 * dot(told * vec3(.62, .5, .4), vec3(unoise(110, p), unoise(111, p / .5), unoise(112, p / .25)) - .5);
+}
 // presentation: where the front is late, by at most RAGGED throws, a sixth of a crest and more wide: the reference's edge spreads by .23 s at most, and a longer wait made gaps in the front
 const float RAGGED = .2;
 // What the cells there (so many m wide) cannot hold is its mean: in cells of sixteen metres a strip of four lit one of them alone, thirty metres ahead of the front
