@@ -25,7 +25,7 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearEvents;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
-import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,11 +58,11 @@ public final class ClearAftermathGameTests {
         events.add(d, level);
         Watcher watcher = Watcher.in(level);
         try {
-            ServerActions.clearAll(level.getServer(), false, "check: ordinary clear");
+            StandDown.clearAll(level.getServer(), false, "check: ordinary clear");
             h.assertTrue(events.detonations().contains(d), "an ordinary clear forgot the nuclear detonation");
             h.assertTrue(watcher.syncs.isEmpty(), "an ordinary clear resent the nuclear state");
 
-            ServerActions.clearAll(level.getServer(), true, "check: host clear");
+            StandDown.clearAll(level.getServer(), true, "check: host clear");
             h.assertTrue(events.detonations().isEmpty() && events.past().isEmpty(),
                     "host clear left detonations: " + events.detonations().size() + " active, " + events.past().size() + " past");
             h.assertTrue(events.cleared(d.id()) != null, "host clear forgot the ruins the blast had already caused");
@@ -147,7 +147,7 @@ public final class ClearAftermathGameTests {
                 if (w.queuedFrontHitsForTest(d.id()) == 0) h.fail("waiting for the front to reach the cow");
                 h.assertFalse(blasted(cow, d), "the held hit was worked before the clear");
                 h.assertTrue(w.queuedFrontHitsForTest(d.id()) == 1, "the front reached the far cow before the clear: not a check of the reach");
-                ServerActions.clearAll(level.getServer(), true, "check: clear with queued front hits");
+                StandDown.clearAll(level.getServer(), true, "check: clear with queued front hits");
                 h.assertTrue(w.queuedFrontHitsForTest(d.id()) > 0, "the clear dropped the queued front hit");
                 cleared[0] = true;
                 w.holdFrontHitsForTest(false);

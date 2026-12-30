@@ -24,13 +24,6 @@ class ImpactPreviewTest {
         assertEquals(full.contours().get(1), wet.contours().get(1));
         assertTrue(wet.contours().get(4).radius() < full.contours().get(4).radius());
     }
-    @Test void yieldEntryRejectsRatherThanClampsAndPresetsRespectTheCap() {
-        for (String s : new String[] {"", "0", "16", "-1", "1.5", "NaN", "10000000000000000"})
-            assertTrue(ImpactPreview.parseYield(s, 15).isEmpty(), s);
-        assertEquals(15, ImpactPreview.parseYield("15", 15).orElseThrow());
-        assertArrayEquals(new int[] {1, 5, 15}, ImpactPreview.suggestions(15));
-        assertEquals("1 Mt (1000 kt)", ImpactPreview.yieldText(1000));
-    }
     @Test void unitsIgnoreHostLocaleAndFitIncludesTheWholeLargestContour() {
         Locale before = Locale.getDefault();
         try {

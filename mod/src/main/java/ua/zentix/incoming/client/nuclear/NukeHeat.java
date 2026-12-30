@@ -39,7 +39,6 @@ public final class NukeHeat {
     static final double FADE_FROM_KPA = 2 * Detonation.HIT_KPA;
 
     private static final double[] DN = new double[4];
-    private static final double[] CENTRE = new double[3];
 
     private NukeHeat() {}
 
@@ -92,15 +91,15 @@ public final class NukeHeat {
     }
 
     private static void ball(ClientNuclear.Active a, Vec3 eye, float partial, HeatPass.Frame f) {
-        MushroomModel.Shape s = NukeBall.shape(a, partial);
-        if (s == null) return;
+        NukeBall.Now now = NukeBall.now(a, partial);
+        if (now == null) return;
         Detonation d = a.d;
-        NukeBall.centre(a, s, CENTRE);
+        MushroomModel.Shape s = now.shape();
         double bottom = d.groundY() + d.blocks(s.capBottom()), top = d.groundY() + d.blocks(s.top());
         double kelvin = MushroomModel.edgeTemperature(s.t(), d.yieldKt(), d.surface());
         // model m/s are the same blocks per game second: both distance and time scale by the same factor
         double rise = CloudModel.riseSpeed(s.t(), Math.max(0, d.hobMetres()), d.yieldKt(), d.surface());
-        f.hot(CENTRE[0] - eye.x, bottom - eye.y, CENTRE[2] - eye.z, top - bottom, d.blocks(s.capR()), kelvin, rise);
+        f.hot(now.centre().x - eye.x, bottom - eye.y, now.centre().z - eye.z, top - bottom, d.blocks(s.capR()), kelvin, rise);
     }
 
     private static void storm(ClientNuclear.Active a, Vec3 eye, float partial, HeatPass.Frame f) {
