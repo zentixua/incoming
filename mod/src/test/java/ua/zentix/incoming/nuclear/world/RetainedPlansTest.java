@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RetainedPlansTest {
     private static RuinPlan plan(int cells) {
-        return new RuinPlan(new int[cells], new long[0], new BlockState[0], new BlockState[cells],
-                new int[0], new int[0], new long[0], null, null, new LongArrayList(), List.of(), null, new long[0], null);
+        return new RuinPlan(new int[cells], new long[0], new BlockState[0], new RuinPlan.Olds(new BlockState[0], new short[cells]),
+                new int[0], new short[0], null, null, new LongArrayList(), List.of(), null, new long[0], null);
     }
 
     @Test

@@ -1,32 +1,27 @@
 package ua.zentix.incoming.nuclear;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Change 8 of time.md §9 in the saved events: a detonation forgotten at day 7 of its clock keeps its fallout as a ground field
+ * Rule 4 of time.md §8.3 in the saved events: a detonation forgotten at day 7 of its clock keeps its fallout as a ground field
  * while it lies above the floor, with its clocks; the field is dropped once below, cleared by {@code /incoming clear}, saved
  * and loaded; an unfinished crater keeps its progress after its detonation is forgotten; a world saved before fields loads.
  */
 class NuclearGroundFieldTest {
     @BeforeAll
     static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     private static Detonation surface(int id) {
@@ -75,7 +70,7 @@ class NuclearGroundFieldTest {
         NuclearEvents events = new NuclearEvents();
         Detonation d = surface(events.nextId());
         events.add(d, 0, 0);
-        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1);
+        events.prune(x -> NuclearEvents.FORGET_AFTER_S + 1, x -> false);
         assertTrue(events.groundFields().isEmpty() && events.past().contains(d) && events.history(d) == null);
     }
 

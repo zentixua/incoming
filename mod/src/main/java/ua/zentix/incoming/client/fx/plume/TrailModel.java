@@ -6,7 +6,6 @@ import ua.zentix.base.api.Stability;
 
 import ua.zentix.base.api.Air;
 
-import org.jetbrains.annotations.Nullable;
 import ua.zentix.scene.light.Sight;
 import ua.zentix.base.api.StandardAtmosphere;
 
@@ -280,8 +279,10 @@ public final class TrailModel {
      */
     public static double torn(double tau) {
         if (!(tau > THRESHOLD)) return 1;
-        return Math.clamp(1 - Math.log(tau / THRESHOLD) / Math.log(INTACT / THRESHOLD), 0, 1);
+        return tau >= INTACT ? 0 : 1 - Math.log(tau / THRESHOLD) / BREAKS;
     }
+
+    private static final double BREAKS = Math.log(INTACT / THRESHOLD);
 
     /**
      * Cross-section σ of a point age seconds old from its birth values ({@link #riseScale} riseScale at frequency brunt), m: the
@@ -482,10 +483,5 @@ public final class TrailModel {
         double[] table = new double[out.size()];
         for (int i = 0; i < table.length; i++) table[i] = out.get(i);
         return table;
-    }
-
-    /** This engine has no trail at all (neither smoke nor water). */
-    public static boolean none(@Nullable Trail t) {
-        return t == null || t.motor().smokeFlow() <= 0 && t.motor().waterFlow() <= 0;
     }
 }

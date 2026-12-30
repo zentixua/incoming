@@ -40,8 +40,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * make player-chunk plan (stale ready plan or none) await distant tasks freeing slots, then stand
  * behind them in queue.
  * <p>
- * Memory: each thread has solver buffers ({@code ThreadLocal}: {@code Collapse.Buffers} contains {@code before},
- * {@code after}, {@code ring}; {@code Blast.Buffers} contains {@code sky}, {@code gone}), 48×48 window through full world height;
+ * Memory: each thread has solver buffers ({@code ThreadLocal}: {@code Collapse.Buffers}, {@code Blast.Buffers}), a 48×48 window through full world height;
  * {@link #bufferBytes} counts them toward ruin-preparation memory cap.
  * <p>
  * Server/world stop closes pool ({@code shutdownNow}); running tasks finish into void, nobody collects

@@ -11,12 +11,12 @@ layout(binding = 9) uniform sampler3D NOISE;
 // No air lifts the dust: it is stamped to its height (bank.glsl, wave.csh). After that the layer tears and settles by the air's own law, under the weight of its dust and its drag on the ground
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
-// presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
+// presentation: AHEAD: speed of the ring's air in parts of the throw; up it is given none: the bank is filled to its height (wave.csh), and in wide cells such a throw, and a push ahead with no room made for it, hung dust 40 to 60 m high, scraps in the sky; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
 // The motion the front gives the layer behind it, ahead, in parts of the throw, by age and height in shares of the layer's: it only moves lumps about, the bank is filled to its height (wave.csh)
 // presentation: RUNS, SPENT_: how fast ahead and till when: dust that went up and down as fast as along stood as round pillars, and only what is carried on is drawn out
 const float RUNS = .8, SPENT_ = 1.5;
-float rides(float s, float n) { return s <= 0. || s >= CLIMBS + SETTLES ? 0. : RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n); }
-const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = .45, WILD = 90.;
+float rides(float s, float n) { return s <= 0. || s >= CLIMBS + SETTLES ? 0. : RUNS * max(1. - s / SPENT_, 0.) * (1. - smoothstep(1., 2., n)); }
+const float AHEAD = .6, WHIRLS = 1.1, GRIP = .8, DRAG = .45, WILD = 90.;
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction, never over free fall. It counts so many seconds after the front, up to four crests high and farther than so many crests
 // from the burst: the cloud and its stem have a law of their own (force.csh)
 const float HEAVY = 15.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
@@ -53,19 +53,19 @@ void main() {
         vec3 w_ = field(k, q); float speed = ran(k, r), dusty_ = (comes(cs, speed, w_, th.z) - cs.x) / cs.y;
         if (dust > .001 && since > CLIMBS * cs.y && since < 4. * cs.y) { float e = 1. / (1. + DRAG * DTY * min(dust * 20., 1.) * (1. - smoothstep(1.5, 2.5, at))); if (only < 0 || only == 0) u.x *= e; if (only < 0 || only == 2) u.z *= e; }
         {
-            float lifts = 1. - whole_(th, h.x), s = since / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y;
-            if (lifts > 0. && s > -.5 * h.x / (cs.y * 50.) && s - step_ < CLIMBS + SETTLES) {
+            float s = since / cs.y - dusty_, step_ = (WAGE[k].y - WAGE[k].x) / cs.y;
+            if (s > -.5 * h.x / (cs.y * 50.) && s - step_ < CLIMBS + SETTLES) {
                 if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0));
                 if (sky > 0.) {
                     vec2 dir = q / max(r, 1.);
                     for (int a = 0; a < 3; a += 2) if (open[a] > 0. && (only < 0 || a == only)) {
                         vec2 qa = q; qa[a >> 1] -= .5 * h.x; float sa = s + (cs.x - course(k, length(qa)).x) / cs.y;
-                        u[a] += lifts * (rides(sa, at) - rides(sa - step_, at)) * th.x * dir[a >> 1];
+                        u[a] += (rides(sa, at) - rides(sa - step_, at)) * th.x * dir[a >> 1];
                     }
                     if (only < 0) {
                         // what the motion given needs, or the pressure would take it for a fault and undo it: by its difference over the cell
                         float s0 = s + (cs.x - course(k, max(r - .5 * h.x, 0.)).x) / cs.y, s1 = s + (cs.x - course(k, r + .5 * h.x).x) / cs.y;
-                        u.w += lifts * (rides(s1, at) - rides(s0, at)) * th.x / h.x;
+                        u.w += (rides(s1, at) - rides(s0, at)) * th.x / h.x;
                     }
                 }
             }
@@ -87,7 +87,7 @@ void main() {
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .2 : 1.) * min(th.x, WILD) * laid(qa, k, x.y, AHEAD * th.x * WAGE[k].y, th.z, h.x, 0)[a];
+            float to = dir[a] * th.x * (AHEAD * (lump - 1.) + RUNS) + (a == 1 ? u.y : 0.) + WHIRLS * (a == 1 ? .2 : 1.) * min(th.x, WILD) * laid(qa, k, x.y, AHEAD * th.x * WAGE[k].y, th.z, h.x, 0)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }

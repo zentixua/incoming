@@ -1,36 +1,15 @@
 package ua.zentix.incoming.client.map;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.level.material.MapColor;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.GroundChanges;
-import ua.zentix.base.api.DustTop;
 
 /** Map terrain source: ground top and colour in each column. */
 interface TerrainSource {
-    /**
-     * Column top: first air height above ground (as in a heightmap), top block's map colour, water depth above the
-     * bottom (0 means land), and the canopy: blocks from the top down to the ground under leaves and what grows through
-     * them ({@code DustTop.top}, where nuclear dust lies; 0 without leaves on top), −1 unknown.
-     */
-    record Column(int height, MapColor color, int waterDepth, int canopy) {
-        /** A column whose canopy is unknown. */
-        Column(int height, MapColor color, int waterDepth) {
-            this(height, color, waterDepth, -1);
-        }
-
-        /** Where dust lies: the ground under a canopy, the top without one; {@code Double.NaN} under an unknown canopy. */
-        double ground() {
-            if (canopy >= 0) return height - canopy;
-            return color == MapColor.PLANT ? Double.NaN : height;
-        }
-    }
-
     /** Column reader for one tile; owns its caches, closed after the tile. */
     interface Reader extends AutoCloseable {
-        /** Column (x, z), or null if nothing is known about it. */
-        @Nullable
-        Column column(int x, int z);
+        /** Column (x, z), a {@link Column}: 0 if nothing is known about it. */
+        int column(int x, int z);
 
         @Override
         void close();
@@ -87,12 +66,11 @@ interface TerrainSource {
     }
 
     /**
-     * Column immediately from source memory, any thread, without waiting; null if unknown or unsupported (then use
+     * Column immediately from source memory, any thread, without waiting; 0 if unknown or unsupported (then use
      * ready tiles). Rays, sound and the nuke ({@code TerrainTiles.height}) ask this first.
      */
-    @Nullable
-    default Column peek(int x, int z) {
-        return null;
+    default int peek(int x, int z) {
+        return 0;
     }
 
     /**

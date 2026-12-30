@@ -7,7 +7,7 @@ import org.joml.Matrix4f;
 
 /**
  * Simple HUD shapes from filled pixels ({@link GuiGraphics} provides only rectangles). Each goes out as one draw call: {@link GuiGraphics#fill} makes one of
- * every rectangle, and a circle has up to 240. {@link #rect} and {@link #segment} only fill the buffer; the shape made of them ends with {@link GuiGraphics#flush}.
+ * every rectangle, and a circle has up to 240. {@link #rect}, {@link #segment} and {@link #corners} only fill the buffer; the shape made of them ends with {@link GuiGraphics#flush}.
  */
 public final class HudDraw {
     private HudDraw() {}
@@ -87,7 +87,7 @@ public final class HudDraw {
         g.flush();
     }
 
-    /** Frame corners (x0, y0)–(x1, y1), outlined black: a quarter of the shorter side, 2 to 9 pixels. */
+    /** Frame corners (x0, y0)–(x1, y1), outlined black: a quarter of the shorter side, 2 to 9 pixels; left in the buffer. */
     public static void corners(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
         int len = Math.clamp(Math.min(x1 - x0, y1 - y0) / 4, 2, 9);
         for (int pass = 0; pass < 2; pass++) {
@@ -98,6 +98,5 @@ public final class HudDraw {
                 rect(g, vx - o, vy - o, vx + 1 + o, vy + len + o, c);
             }
         }
-        g.flush();
     }
 }

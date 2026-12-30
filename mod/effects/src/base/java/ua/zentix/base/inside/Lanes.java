@@ -9,8 +9,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -30,6 +28,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.Cores;
 import ua.zentix.base.api.Trace;
 import ua.zentix.base.api.WorkBudget;
 import ua.zentix.base.api.WorkClock;
@@ -57,13 +56,8 @@ public final class Lanes {
     /** Lane time by server tick, indexed like vanilla's tickTimesNanos: a measurement, not the world's state. Every tick overwrites its slot. */
     private static final long[] OWN = new long[100];
 
-    private static final AtomicInteger NUMBER = new AtomicInteger();
-    public static final ExecutorService THREADS = Executors.newFixedThreadPool(Cores.laws(Runtime.getRuntime().availableProcessors()), r -> {
-        Thread t = new Thread(r, "Zentix effects " + NUMBER.incrementAndGet());
-        t.setDaemon(true);
-        t.setPriority(Thread.NORM_PRIORITY - 1);
-        return t;
-    });
+    /** The laws of blasts and falls. */
+    public static final ExecutorService LAWS = Cores.pool("Zentix effects", Cores.laws(), Cores.Order.NOW);
 
     /** A lane in this tick. */
     private static final class Run {

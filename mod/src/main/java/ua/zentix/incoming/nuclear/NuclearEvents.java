@@ -727,12 +727,7 @@ public final class NuclearEvents extends SavedData {
         prune(d -> seconds(d, level), d -> groundAbove(d, level));
     }
 
-    /** Same, with each detonation's strike clock now, seconds ({@link #seconds}), and no ground fields. */
-    public void prune(java.util.function.ToDoubleFunction<Detonation> seconds) {
-        prune(seconds, d -> false);
-    }
-
-    /** Same, with whether a detonation's fallout still lies above the floor ({@link #groundAbove}). */
+    /** Same, with each detonation's strike clock now, seconds ({@link #seconds}), and whether its fallout still lies above the floor ({@link #groundAbove}). */
     public void prune(java.util.function.ToDoubleFunction<Detonation> seconds, java.util.function.Predicate<Detonation> lies) {
         List<Detonation> faded = detonations.stream().filter(d -> seconds.applyAsDouble(d) > FORGET_AFTER_S).toList();
         if (!faded.isEmpty()) {

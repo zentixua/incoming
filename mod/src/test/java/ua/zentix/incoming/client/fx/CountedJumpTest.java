@@ -42,7 +42,7 @@ class CountedJumpTest {
     /**
      * The crater fuel burns in place on its strike's clock, within its show, so a counted night moves it as it moves the
      * smoke: the source ends where its law ran out, at once, and the smoke near it is none, never the plume it had before
-     * the night; the source leaves the grid on the next tick. A source left alone burns on by its law.
+     * the night. A source left alone burns on by its law.
      */
     @Tag("manual")
     @Test
@@ -52,13 +52,10 @@ class CountedJumpTest {
             FireSmoke f = FireSmoke.pool(null, new FuelBurn(7, DRONE, 5, CRATER, 0), 60);
             for (int i = 0; i < 40; i++) tick();
             assertEquals(DRONE.share(61.5), f.blocks, spread(61, 62));
-            assertTrue(f.blocks > 0 && Double.isNaN(f.end), "the fire burns two minutes before its law's end");
-            double start = f.start;
+            assertTrue(f.blocks > 0, "the fire burns two minutes before its law's end");
             SmokeClock.jump(NIGHT);
             FireSmoke.jump();
-            assertEquals(start + DRONE.seconds(), f.end, 1e-9, "the fuel ends where its law ran out, during the night");
             assertEquals(0, f.blocks, "the spent source still smokes");
-            tick();
             assertFalse(FireSmoke.all().iterator().hasNext(), "the spent source is still kept");
         } finally {
             FireSmoke.reset();

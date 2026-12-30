@@ -64,12 +64,8 @@ public final class NuclearWarhead {
     /**
      * @param target   aim point (ground beneath epicenter from heightmap)
      * @param airBurst airburst at optimal height; otherwise surface burst
+     * @param round    order round the event carries ({@link NuclearDetonationEvent}); the caller ends it
      */
-    public static Detonation detonate(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner) {
-        return detonate(level, target, yieldKt, airBurst, owner, (RoundRef) null);
-    }
-
-    /** Same, as order round {@code round} ({@link NuclearDetonationEvent} carries its ids; the caller ends the round). */
     public static Detonation detonate(ServerLevel level, Vec3 target, double yieldKt, boolean airBurst, @Nullable UUID owner, @Nullable RoundRef round) {
         return detonate(level, target, yieldKt, airBurst, owner, (float) IncomingConfig.SERVER.effectsScale(), null, -1, round);
     }

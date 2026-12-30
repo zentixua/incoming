@@ -382,7 +382,7 @@ public final class SalvoData extends SavedData {
                 return false;
             }
             int index = total - remaining;
-            if (!fire(level, index).ok()) {
+            if (!fire(level, index)) {
                 failed++;
                 failedRounds.add(index);
             }
@@ -417,7 +417,7 @@ public final class SalvoData extends SavedData {
             return e instanceof LivingEntity l ? l.isDeadOrDying() : e.getRemovalReason() == Entity.RemovalReason.KILLED;
         }
 
-        private StrikeService.Result fire(ServerLevel level, int index) {
+        private boolean fire(ServerLevel level, int index) {
             center.resolve(level).ifPresent(p -> lastCenter = p);
             if (hangs == null) hangs = StrikeProjectile.hangs(level, lastCenter);
             int dx = 0, dz = 0;
@@ -445,11 +445,11 @@ public final class SalvoData extends SavedData {
             double lane = weapon.spec().lanes().offset(seed, total - remaining, total);
             // One siren per salvo: first projectile enables it when “seen” approaching.
             RoundRef round = order == null ? null : RoundRef.of(order, index, tag, rules);
-            StrikeService.Result r = StrikeService.launch(level, weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round,
-                    new StrikeService.Ordered(lastCenter, hangs));
+            boolean ok = StrikeService.launch(level, new StrikeService.Shot(weapon, shot, point, shotYaw, owner, remaining == total, nuke, via, from, lane, round,
+                    new StrikeService.Ordered(lastCenter, hangs)));
             // The salvo is done with a prepared ICBM: from here the strike itself carries the payment.
-            if (r.ok() && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, null);
-            return r;
+            if (ok && weapon.spec().launch() == WeaponSpec.Launch.ICBM) ua.zentix.incoming.nuclear.NuclearStrikes.preparing(level, round, owner, paid, null);
+            return ok;
         }
 
         /**
