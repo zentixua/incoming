@@ -430,7 +430,6 @@ public final class RuinWrite {
         return engine == null || engine.getClass() == type;
     }
 
-
     /**
      * Delay to plan fluid tick {@code k}: {@link #FLUID_TICKS} per second in order, within second
      * staggered by position hash.

@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RuinWriteShapeTest {
     /** Bytecode bytes a write phase may have: under a quarter of the 2,550-byte single method. */
     private static final int PHASE_BYTES = 600;
+
     @Test
     void writeAndEachPhaseStaySmall() throws IOException {
         Map<String, Integer> phases = codeLengths("RuinWrite");
@@ -30,7 +31,7 @@ class RuinWriteShapeTest {
         }
     }
 
-    /** Overloads are separate entries (review r1 probe): a large serializer named write is not held to the bound. */
+    /** Overloads are separate entries (review r1 probe). */
     @Test
     void overloadsAreKeptApart() throws IOException {
         Map<String, Integer> twin = codeLengths("RuinWriteShapeTest$Twin");
