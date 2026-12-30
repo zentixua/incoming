@@ -165,6 +165,8 @@ public final class Frame {
         private static final int BROAD = 256;
         /** Built things touch it if there is one from below or a side for so many blocks of its breadth: the trees of a hill are fewer (est.). */
         private static final int TOUCHED = 4;
+        /** What stands is held by more than the least its bonds bear, up to so many times (est.): a stone roof on the corners of its house bears down with once that, an island on a ledge with ten times and more. */
+        private static final double SURE = 4;
         /** So many blocks one look goes over for the ways from masses down to the land; what is asked after that has none, and is an island. */
         private int ways = 1 << 16;
         private static final byte NONE = 0, LAND = 1, FLOATS = 2, VAST = 3;
@@ -304,7 +306,7 @@ public final class Frame {
                     if (by.form() == Stuff.Form.PLATE && !by.natural()) borne += Math.min(s.hold().shear(), by.hold().shear());
                 }
             }
-            return thick && borne < weight && borne + carried(mass) < weight;
+            return thick && borne < weight && borne + SURE * carried(mass) < weight;
         }
 
         /**
