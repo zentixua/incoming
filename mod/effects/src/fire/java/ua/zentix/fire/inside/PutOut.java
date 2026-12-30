@@ -92,8 +92,8 @@ public final class PutOut {
     private final LongOpenHashSet waiting = new LongOpenHashSet();
     private final LongArrayFIFOQueue turn = new LongArrayFIFOQueue();
     private long looked;
-    /** Who asked last, for a block log. */
-    private @Nullable UUID by;
+    /** The last command, for a block log; of a chunk from before a restart nobody knows who asked. */
+    private Cause cause = cause(null);
 
     private PutOut(ServerLevel level) {
         this.level = level;
@@ -128,8 +128,12 @@ public final class PutOut {
         return burn;
     }
 
+    private static Cause cause(@Nullable UUID player) {
+        return new Cause(UUID.randomUUID(), Base.id(COMMAND), player, null, WorldRules.ALL);
+    }
+
     private void ask(Tally t, @Nullable UUID player) {
-        by = player;
+        cause = cause(player);
         asked.add(t);
         search.clear();
         ChunkMap map = level.getChunkSource().chunkMap;
@@ -209,7 +213,6 @@ public final class PutOut {
         }
         // a craft's blocks are not the world's: no log is told of them
         boolean craft = Craft.inPlotGrid(level, c.getPos());
-        Cause cause = new Cause(UUID.randomUUID(), Base.id(COMMAND), by, null, WorldRules.ALL);
         BlockWriter.changing(level, () -> {
             for (BlockPos p : fires) {
                 if (craft) level.removeBlock(p, false);

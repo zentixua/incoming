@@ -1,7 +1,9 @@
 package ua.zentix.lab;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -10,6 +12,7 @@ import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.Event;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
@@ -54,6 +57,9 @@ final class Own {
         after(t, () -> WATCHERS.remove(told));
     }
 
+    /** By chunk of the tests' one world, how many tests hold it: places of two may share some, and the game counts none. */
+    private static final Map<Long, Integer> HELD = new HashMap<>();
+
     /** Keeps the chunks of a square loaded and ticking until the test is over. */
     static void hold(GameTestHelper t, int x0, int z0, int x1, int z1) {
         force(t.getLevel(), x0, z0, x1, z1, true);
@@ -61,7 +67,10 @@ final class Own {
     }
 
     private static void force(ServerLevel level, int x0, int z0, int x1, int z1, boolean on) {
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) level.setChunkForced(x, z, on);
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            int holds = HELD.merge(ChunkPos.asLong(x, z), on ? 1 : -1, Integer::sum);
+            if (holds == (on ? 1 : 0)) level.setChunkForced(x, z, on);
+        }
     }
 
     /** Without Sable a test of craft has nothing to look at: it passes, and the log says that it saw nothing. */
