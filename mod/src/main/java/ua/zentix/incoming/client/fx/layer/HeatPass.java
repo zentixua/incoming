@@ -211,7 +211,7 @@ public final class HeatPass {
 
         /** Frame fire collected: eye light drives adaptation for what draws before layer next frame. */
         public void done() {
-            lastAtEye = atEye;
+            S.lastAtEye = atEye;
         }
 
         /** Additional eye light (linear, noon white wall = 1) from sources absent from this frame's {@link #light}. */
@@ -524,24 +524,36 @@ public final class HeatPass {
         return new double[]{r * k, g * k, b * k};
     }
 
-    private static Frame FRAME = new Frame();
-    /** Fire light at eye in last collected frame ({@link Frame#atEye}). */
-    private static double lastAtEye;
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        Frame FRAME = new Frame();
+        /** Fire light at eye in last collected frame ({@link Frame#atEye}). */
+        double lastAtEye;
+        int copy = -1, copyW, copyH;
+        int shadowTex = -1, shadowFbo = -1, shadowW, shadowH;
+        boolean shadowFailed;
+
+        void close() {
+            FxViews.textures(copy, shadowTex); FxViews.framebuffers(shadowFbo);
+        }
+    }
+
+    private static State S = new State();
 
     /**
      * Fire light at eye in last collected frame (linear, noon white wall = 1): frame eye adapts to it
      * ({@code Sight.exposure}, {@code FarView.exposure}).
      */
     public static double atEye() {
-        return lastAtEye;
+        return S.lastAtEye;
     }
 
     /** World exit/dimension change: no fire at eye. */
     public static void forget() {
-        lastAtEye = 0;
-        FRAME.atEye = 0;
+        S.lastAtEye = 0;
+        S.FRAME.atEye = 0;
         // the frame and the upload cache keep no storm (its grid and map) past the world
-        FRAME.begin();
+        S.FRAME.begin();
         Arrays.fill(STORM_OWNER, null);
     }
     private static final Matrix4f VIEW_PROJECTION = new Matrix4f(), INVERSE = new Matrix4f();
@@ -554,7 +566,6 @@ public final class HeatPass {
     private static final Vector3f OPEN_SKY = new Vector3f();
     private static final Vector4f FACE_SHADE = new Vector4f();
     private static final int[] VIEWPORT = new int[4];
-    private static int copy = -1, copyW, copyH;
 
     private static final Vector4f CLOCK = new Vector4f();
 
@@ -577,7 +588,7 @@ public final class HeatPass {
      * slows with {@code /tick rate} and runs at the video's pace in an export.
      */
     public static Frame begin(ClientLevel level, double exposure, double pixel, double seconds) {
-        Frame f = FRAME;
+        Frame f = S.FRAME;
         f.begin();
         f.exposure = exposure;
         f.pixel = pixel;
@@ -657,12 +668,12 @@ public final class HeatPass {
         RenderSystem.disableBlend();
         // source direct-light visibility in own half-resolution pass (shadow rays dominate cost)
         boolean shadows = f.lit() && seen(f, scene, pixel);
-        RenderSystem.setShaderTexture(0, copy);
+        RenderSystem.setShaderTexture(0, S.copy);
         RenderSystem.setShaderTexture(1, scene);
-        RenderSystem.setShaderTexture(2, shadows ? shadowTex : copy);
+        RenderSystem.setShaderTexture(2, shadows ? S.shadowTex : S.copy);
         for (int k = 0; k < 2; k++) {
             int map = stormMap(k, f);
-            RenderSystem.setShaderTexture(3 + k, map >= 0 ? map : copy);
+            RenderSystem.setShaderTexture(3 + k, map >= 0 ? map : S.copy);
         }
         common(s, f, pixel);
         s.safeGetUniform("HeatShadow").set(shadows ? 1f : 0f, 0f, 0f, 0f);
@@ -680,7 +691,7 @@ public final class HeatPass {
         s.safeGetUniform("HeatFrame").set(f.frontAny() ? 1f : 0f, (float) pixel, f.lit() ? 1f : 0f, f.hotAny() || f.stormAny() ? 1f : 0f);
         s.safeGetUniform("HeatReach").set(area.whole ? 1e9f : HeatArea.SHIFT_REACH);
         SceneDepth.bindSee(s);
-        boolean drawn = quads(s, area, 0, area.count, copyW, copyH, 0);
+        boolean drawn = quads(s, area, 0, area.count, S.copyW, S.copyH, 0);
         RenderSystem.enableDepthTest();
         return drawn;
     }
@@ -743,8 +754,6 @@ public final class HeatPass {
 
     @Nullable
     static ShaderInstance shadowShader;
-    private static int shadowTex = -1, shadowFbo = -1, shadowW, shadowH;
-    private static boolean shadowFailed;
 
     /**
      * Visibility pass ({@code fx_heat_shadow}): ball/plume visibility codes and sample world distance into own texture
@@ -753,31 +762,23 @@ public final class HeatPass {
      */
     private static boolean seen(Frame f, int scene, double pixel) {
         ShaderInstance s = shadowShader;
-        if (s == null || shadowFailed) return false;
-        int w = Math.max(1, (copyW + 1) / 2), h = Math.max(1, (copyH + 1) / 2);
+        if (s == null || S.shadowFailed) return false;
+        int w = Math.max(1, (S.copyW + 1) / 2), h = Math.max(1, (S.copyH + 1) / 2);
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        if (w != shadowW || h != shadowH || shadowTex < 0) {
-            if (shadowTex < 0) shadowTex = GlStateManager._genTexture();
-            if (shadowFbo < 0) shadowFbo = GlStateManager.glGenFramebuffers();
-            GlStateManager._bindTexture(shadowTex);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, w, h, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, shadowFbo);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, shadowTex, 0);
-            boolean ok = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        if (w != S.shadowW || h != S.shadowH || S.shadowTex < 0) {
+            if (S.shadowFbo < 0) S.shadowFbo = GlStateManager.glGenFramebuffers();
+            S.shadowTex = PassTargets.texture(S.shadowTex, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
+            boolean ok = PassTargets.attach(S.shadowFbo, S.shadowTex);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             if (!ok) {
                 Incoming.LOG.error("Heat pass: shadow target {}×{} not created, fire light without shadows", w, h);
-                shadowFailed = true;
+                S.shadowFailed = true;
                 return false;
             }
-            shadowW = w;
-            shadowH = h;
+            S.shadowW = w;
+            S.shadowH = h;
         }
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, shadowFbo);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.shadowFbo);
         GlStateManager._viewport(0, 0, w, h);
         RenderSystem.setShaderTexture(1, scene);
         common(s, f, pixel);
@@ -812,20 +813,12 @@ public final class HeatPass {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3];
         if (w <= 0 || h <= 0) return false;
-        if (copy < 0) {
-            copy = GlStateManager._genTexture();
-            GlStateManager._bindTexture(copy);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        if (S.copy < 0 || w != S.copyW || h != S.copyH) {
+            S.copy = PassTargets.texture(S.copy, GL11.GL_RGBA8, w, h, GL11.GL_LINEAR);
+            S.copyW = w;
+            S.copyH = h;
         }
-        GlStateManager._bindTexture(copy);
-        if (w != copyW || h != copyH) {
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-            copyW = w;
-            copyH = h;
-        }
+        GlStateManager._bindTexture(S.copy);
         for (int i = 0; i < area.count; i++) {
             area.pixels(i, w, h, margin, RECT);
             int cw = RECT[2] - RECT[0], ch = RECT[3] - RECT[1];
@@ -887,7 +880,7 @@ public final class HeatPass {
 
     /** For scenario line: frame sources. */
     public static String describe() {
-        Frame f = FRAME;
+        Frame f = S.FRAME;
         int l = 0, h = 0, n = 0, j = 0;
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) {
@@ -922,52 +915,14 @@ public final class HeatPass {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private Frame FRAME = new Frame();
-        private double lastAtEye;
-        private int copy = -1;
-        private int copyW;
-        private int copyH;
-        private int shadowTex = -1;
-        private int shadowFbo = -1;
-        private int shadowW;
-        private int shadowH;
-        private boolean shadowFailed;
+        private State own = new State();
 
-        void close() {
-            FxViews.textures(copy, shadowTex); FxViews.framebuffers(shadowFbo);
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            Frame oldFRAME = HeatPass.FRAME;
-            HeatPass.FRAME = FRAME;
-            FRAME = oldFRAME;
-            double oldlastAtEye = HeatPass.lastAtEye;
-            HeatPass.lastAtEye = lastAtEye;
-            lastAtEye = oldlastAtEye;
-            int oldcopy = HeatPass.copy;
-            HeatPass.copy = copy;
-            copy = oldcopy;
-            int oldcopyW = HeatPass.copyW;
-            HeatPass.copyW = copyW;
-            copyW = oldcopyW;
-            int oldcopyH = HeatPass.copyH;
-            HeatPass.copyH = copyH;
-            copyH = oldcopyH;
-            int oldshadowTex = HeatPass.shadowTex;
-            HeatPass.shadowTex = shadowTex;
-            shadowTex = oldshadowTex;
-            int oldshadowFbo = HeatPass.shadowFbo;
-            HeatPass.shadowFbo = shadowFbo;
-            shadowFbo = oldshadowFbo;
-            int oldshadowW = HeatPass.shadowW;
-            HeatPass.shadowW = shadowW;
-            shadowW = oldshadowW;
-            int oldshadowH = HeatPass.shadowH;
-            HeatPass.shadowH = shadowH;
-            shadowH = oldshadowH;
-            boolean oldshadowFailed = HeatPass.shadowFailed;
-            HeatPass.shadowFailed = shadowFailed;
-            shadowFailed = oldshadowFailed;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }
