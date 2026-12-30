@@ -9,6 +9,7 @@ A white ball 600 blocks wide, 3000 off, seen from the ground, with a sheet of mi
 behind the ball. While the ball gives way to the engine's smoke it is there by a half: whole behind it stands white smoke, or nothing. What stands behind a ball never
 dims the light of the ball itself: the frame there, white, keeps it; and half a ball lets the mist behind it through by half. Beside the ball the ring is as it was: some light is added. Exit 1 on a failed check."""
 from pathlib import Path
+import math
 import sys
 
 import numpy as np
