@@ -54,7 +54,7 @@ Never reading unloaded chunks from tick: AGENTS.md.
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
   tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout. An area waits there `SETTLE` ticks:
   a read of its last ticking tick leaves vanilla's `UNKNOWN` ticket, the chunks seem to stay, and the queue, misled, gave back a whole crater for one tick
-  of half a second (`tickets_release`). It fills the unloading only by half without credit: chunks leave by other ways too.
+  of half a second (`tickets_release`). It gives back freely only while few unload (`UNLOAD_FREE`): chunks leave by other ways too.
 - World exit can hang on "Saving worlds". Do not change the vanilla loop (Artem's decision): `util/StopDrain` waits, up
   to its limit, only for busy holders captured from our area footprints.
 

@@ -731,10 +731,10 @@ public final class LifecycleGameTests {
                 boolean ticks = level.shouldTickBlocksAt(a.centre().toLong()) || level.isPositionEntityTicking(a.centre().getMiddleBlockPosition(64));
                 if (ticks != (a == kept && keptReleasedAt[0] < 0)) throw new GameTestAssertException(where + "district " + list.indexOf(a) + (ticks ? " ticking" : " not ticking"));
             }
-            // room for two (half of 2000 unloading is not reached before the second) and one on credit
+            // one freely, and one more on credit once it has waited
             int gone = waiting[0] - areas.releasing();
             waiting[0] = areas.releasing();
-            if (gone > 3) throw new GameTestAssertException(where + gone + " areas given back at once");
+            if (gone > 2) throw new GameTestAssertException(where + gone + " areas given back at once");
             if (areas.releasing() > 0) return;
             if (keptReleasedAt[0] < 0) {
                 areas.release(level, kept);

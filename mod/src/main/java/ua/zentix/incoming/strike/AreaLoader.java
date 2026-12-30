@@ -115,6 +115,10 @@ public final class AreaLoader {
      * once: 18 squares of a 1 Mt crater, 3,800 chunks, one tick of half a second.
      */
     private static final int SETTLE = 3;
+    /** Unloading holders up to which the queue gives back areas freely: chunks leave by other ways too, and past {@link #UNLOAD_CALM} each of them is saved in that very tick. */
+    private static final int UNLOAD_FREE = UNLOAD_CALM / 4;
+    /** Server ticks an area waits for that before it goes on {@link #credit}: a tick that ran over is followed by some without free time, and they need no more to save. */
+    private static final int PATIENCE = 15;
 
     /**
      * Region ticket radius acquired by area: −1 means none yet. Equal to {@code distance} means whole area
@@ -383,12 +387,11 @@ public final class AreaLoader {
      * each ({@code runDistanceManagerUpdates}) to see holders returned.
      * <p>
      * Release the next area if unloading has space for its entire holder square ({@link #holders}), which vanilla
-     * processes in free tick time, and is at most half full: chunks leave by themselves too (players go, vanilla's own tickets end), and past a full
-     * queue each of them would be saved in that very tick. But a server without free time processes only excess beyond {@link
+     * processes in free tick time, and few are unloading ({@link #UNLOAD_FREE}). But a server without free time processes only excess beyond {@link
      * #UNLOAD_CALM} unloading, and never holders still held by neighbor generation, so space may never appear: a
      * space-only queue on a busy server would release one area per 100 ticks (after ~60 salvos: 12.5 thousand
      * release tickets, ~25 thousand loaded chunks, TPS 13–15; more held chunks leave less free time). Thus beyond
-     * available space, return holders at vanilla's no-free-time rate too, {@link #UNLOAD_PER_TICK} per tick
+     * available space, areas that have waited {@link #PATIENCE} ticks return holders at vanilla's no-free-time rate too, {@link #UNLOAD_PER_TICK} per tick
      * ({@link #credit}): a larger area incurs debt, and the next waits until later ticks repay it. Only while
      * unloading ({@link #unloading}, excluding generation holders vanilla skips and queue need not await) stays
      * below {@link #UNLOAD_CALM} plus that rate, and {@code toDrop} below {@link #UNLOAD_CALM}: on the first
@@ -416,8 +419,8 @@ public final class AreaLoader {
             if (now - next.getValue().tick() < SETTLE) return;
             Area area = next.getKey();
             int unloading = map.toDrop.size() + map.pendingUnloads.size() - generating;
-            boolean room = unloading <= UNLOAD_CALM / 2 && unloading + holders(area) <= UNLOAD_CALM;
-            if (!room && (credit <= 0 || unloading >= UNLOAD_CALM + UNLOAD_PER_TICK || map.toDrop.size() >= UNLOAD_CALM)) return;
+            boolean room = unloading <= UNLOAD_FREE && unloading + holders(area) <= UNLOAD_CALM;
+            if (!room && (now - next.getValue().tick() < PATIENCE || credit <= 0 || unloading >= UNLOAD_CALM + UNLOAD_PER_TICK || map.toDrop.size() >= UNLOAD_CALM)) return;
             int dropping = map.toDrop.size();
             releasing.remove(area);
             distances(level).removeTicket(RELEASE, area.centre(), area.level(), next.getValue().number());
