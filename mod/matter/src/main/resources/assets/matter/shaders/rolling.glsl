@@ -8,8 +8,8 @@ uniform vec2 CREST;                                                 // its crest
 #define GOES_ .2                                                      // presentation: share of the front's speed at which a lump goes along while it climbs; the front runs out from under it
 #endif
 #ifndef FOOTS
-#define FOOTS 1.13                                                    // throws a lump takes over the face, if it did not slow towards the crest, and what the slowing adds
-#define SLOWS .3
+#define FOOTS .9                                                      // throws a lump takes over the face, if it did not slow towards the crest, and what the slowing adds
+#define SLOWS .25
 #endif
 #ifndef HUMPS
 #define HUMPS 1.
@@ -61,4 +61,11 @@ vec4 rolls(vec3 x) {
 #endif
 float shady(vec2 q) { return SHADY / max(SUN.y + 25. / (PEAK * ROLL.w) * dot(SUN.xz, q) * inversesqrt(dot(q, q) + 1.), .04); }
 // 0 on the face, 1 in the mass behind the crest: asked anew, for kept through a sample it costs a card a block of registers
-float crossed(vec3 x) { return smoothstep(.7, 1.05, (ROLL.z - length(x.xz - ROLL.xy)) / ROLL.w / PEAK); }
+// The light's edge goes by the billows, z of rolling() and wider ones: what stands out of the crest is lit before it, and a hollow stays dark behind it. At one age for all it was a ruled line along the whole front, whatever the heights did
+#ifndef LINED
+#define LINED .26
+#endif
+float crossed(vec3 x, float lump) {
+    vec2 a = x.xz - ROLL.xy; float t = (ROLL.z - length(a)) / (ROLL.w * PEAK); vec2 w = (textureLod(NOISE, vec3(a / (10.24 * CREST.x), .37), 0.).yz - .64) * 4.6; READ(1);
+    return smoothstep(.7, 1.05, t + LINED * smoothstep(.35, .7, t) * (w.x + w.y + .25 * lump));      // no lower than the upper third of the face: under it single lumps stood as gold specks
+}

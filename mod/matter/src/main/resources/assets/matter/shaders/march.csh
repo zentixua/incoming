@@ -490,13 +490,13 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
                 // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
-                if (roll_.y < .5) { vec3 x_ = EYE + d * s; fold *= mix(1., PALES, drawnRoll(x_.xz, 0.) * (1. - crossed(x_)) * step(1., CREST.x)); }
+                if (roll_.y < .5) { vec3 x_ = EYE + d * s; fold *= mix(1., PALES, drawnRoll(x_.xz, 0.) * (1. - crossed(x_, 0.)) * step(1., CREST.x)); }
                 float laid_ = told_.y + roll_.y; if (laid_ > 0.) {
                     vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3 = roll_.y > told_.y ? vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x) : min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own
-                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);
+                    if (roll_.y > told_.y) { float back_ = crossed(EYE + d * s, roll_.z), tone_ = exp(TONED * (1. - .5 * back_ - 2.4 * back_ * (1. - back_)) * roll_.z) * mix(1., SHUTS, rolling(EYE + d * s + vec3(-d.x, 2.5, -d.z) * 1.4).x); fold = mix(fold, mix(mix(FACED, .7, back_), .93, clamp((fold - .42) * 1.4, 0., 1.) * min(back_ * 6., 1.)) * pow(tone_, .35), roll_.y); li.y = mix(li.y, OPENS * sky0 * tone_, roll_.y); li.x += (1. - back_) * roll_.y * shady((EYE + d * s).xz - ROLL.xy);
                         // where the mass goes over to the cells' what is seen of it is its inside: a black wall across the dust
                         float ends_ = back_ * (1. - rolling(EYE + d * s).y); fold = mix(fold, .85, ends_); li.y = mix(li.y, sky0 * .85, ends_); li.x = mix(li.x, li0, ends_); } }
 #endif
