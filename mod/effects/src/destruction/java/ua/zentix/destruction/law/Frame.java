@@ -87,7 +87,7 @@ public final class Frame {
     private static final double IDLE = .001;
     /** What hung in the air before is held once in so many blocks. */
     private static final int HELD = 16;
-    /** Most standing blocks looked at; a building larger than this is held where the look stopped, if something holds it there. {@link #WHOLE}: with those already gone. */
+    /** Most standing blocks looked at; a building larger than this is held where the look stopped, if something holds it there. {@link #WHOLE}: with those already gone, and as far as a way to the land is looked for. */
     public static final int MOST = 120_000, WHOLE = 400_000;
     /** How far under the event and over it a look goes, blocks: under a tower to its top. */
     private static final int UNDER = 64, OVER = 512;
@@ -674,6 +674,8 @@ public final class Frame {
         private final Cells cells;
         private final Looked firm, not, loose;
         private final LongOpenHashSet held = new LongOpenHashSet(), hangs = new LongOpenHashSet();
+        /** Where what was asked last leans on or lies on something found to hang before: that is not gone through once more, or every piece of rubble on a floating town would search all of it. */
+        final LongArrayList onto = new LongArrayList();
         /** For each place without a hold, of how many it is joined to. */
         private final Long2IntOpenHashMap sizes = new Long2IntOpenHashMap();
         private LongOpenHashSet way = new LongOpenHashSet();
@@ -704,6 +706,7 @@ public final class Frame {
             if (way.size() > 4096) way = new LongOpenHashSet();
             else way.clear();
             open.clear();
+            onto.clear();
             if (this.from.size() > 4096) this.from = new Long2LongOpenHashMap();
             else this.from.clear();
             way.add(from);
@@ -713,7 +716,7 @@ public final class Frame {
             while (!open.isEmpty() && !stands) {
                 long p = open.popLong();
                 int px = Ground.x(p), py = Ground.y(p), pz = Ground.z(p);
-                stands = way.size() > MOST || firm.at(px, py, pz);
+                stands = way.size() > WHOLE || firm.at(px, py, pz);
                 last = p;
                 boolean lies = loose.at(px, py, pz);
                 rubble |= lies;
@@ -724,6 +727,10 @@ public final class Frame {
                     long q = Ground.key(nx, ny, nz);
                     Stuff c = cells.at(nx, ny, nz);
                     if (c != Stuff.UNKNOWN && !(o[0] == 0 && o[1] < 0 && o[2] == 0) && (lies || loose.at(nx, ny, nz))) continue;
+                    if (hangs.contains(q)) {
+                        onto.add(q);
+                        continue;
+                    }
                     stands = c == Stuff.UNKNOWN || held.contains(q);
                     if (!stands && holds(c) && !not.at(nx, ny, nz) && way.add(q)) {
                         open.add(q);
@@ -814,15 +821,22 @@ public final class Frame {
 
     /** The same beside any places a fall has emptied, {@code x, y, z} each. */
     public static LongOpenHashSet beside(Cells now, Cells was, Kept kept, Kept rubble, int[] at, @Nullable Consumer<String> tells) {
-        LongOpenHashSet all = new LongOpenHashSet();
+        LongOpenHashSet all = new LongOpenHashSet(), left = new LongOpenHashSet();
         Ground land = new Ground(now, NOTHING, BOTTOM, WIDE), old = new Ground(was, NOTHING, BOTTOM, WIDE);
         Hold hold = new Hold(now, land::lies, NOWHERE, rubble::at), held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
         for (int i = 0; i < at.length; i += 3) for (int k = 0; k < 18; k++) {
             int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
             LongOpenHashSet more = hold.lost(at[i] + o[0], at[i + 1] + o[1], at[i + 2] + o[2]);
             if (more == null) continue;
-            if (!hung(more, old, held, kept)) all.addAll(more);
-            else if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + at[i] + " " + at[i + 1] + " " + at[i + 2] + ": left");
+            // what lies on something that hangs on is left with it
+            boolean on = false;
+            for (int q = 0; q < hold.onto.size() && !on; q++) on = left.contains(hold.onto.getLong(q));
+            if (!on && !hung(more, old, held, kept)) {
+                all.addAll(more);
+                continue;
+            }
+            left.addAll(more);
+            if (tells != null) tells.accept(more.size() + " blocks have no way to the land and hung before, one beside " + at[i] + " " + at[i + 1] + " " + at[i + 2] + ": left");
         }
         return all;
     }

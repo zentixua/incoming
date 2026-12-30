@@ -1031,6 +1031,8 @@ public final class Matter {
 
     /** Length of the last step looked at, s. */
     private float taken = STEP;
+    /** Checks: every ordinary step is so long, s, whatever is in the air; 0: as this class says. */
+    float held;
 
     /** The air's time at which the step under way was begun; the moment of this frame, engine time. */
     private double begunAt, moment;
@@ -1193,6 +1195,7 @@ public final class Matter {
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
             if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
+            if (held > 0) step = held;
             // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
             if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {
                 if (k == 0) lagging = after && behind > LAG && step < spell ? lagging + 1 : 0; slips |= lagging > 1; double all = seen ? covers(slowly ? Math.min(start + moment, now) : now, t, spell) : now + AWAY + STEP - t;
