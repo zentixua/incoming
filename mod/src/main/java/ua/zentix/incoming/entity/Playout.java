@@ -30,10 +30,15 @@ public final class Playout {
      * without a position counted over a few ticks slows the projectile by a fifth for them).
      */
     static final int RATE_TICKS = 200;
+    /**
+     * So many server ticks more or fewer than client ticks tell of the line, not of the server: what a late packet held back comes within the count or just before it.
+     * Taken for the server's rate, a tenth too fast, they kept the clock two ticks ahead of its lag for as long as they were counted.
+     */
+    static final int UNEVEN = 10;
 
     /** The server tick shown, fractional; NaN: not started. */
     double shown = Double.NaN;
-    /** Server ticks per client tick, as they were heard of ({@link #RATE_TICKS}; 1 until a quarter of them have passed). */
+    /** Server ticks per client tick, as they were heard of ({@link #RATE_TICKS}; 1 until a quarter of them have passed, and within {@link #UNEVEN}). */
     private double rate = 1;
     /** Client ticks counted, up to {@link #RATE_TICKS}. */
     private int ticks;
@@ -113,7 +118,7 @@ public final class Playout {
         counts[countAt] = came;
         countAt = (countAt + 1) % RATE_TICKS;
         if (ticks < RATE_TICKS) ticks++;
-        if (ticks >= RATE_TICKS / 4) rate = counted / ticks;
+        if (ticks >= RATE_TICKS / 4) rate = Math.abs(counted - ticks) <= UNEVEN ? 1 : counted / ticks;
         if (!stalled) pace = rate;
     }
 

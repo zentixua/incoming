@@ -135,6 +135,23 @@ class UnevenLineTest {
         assertTrue(wrong.isEmpty(), wrong.size() + " flights: " + String.join("", wrong));
     }
 
+    /** What an uneven line holds back is not taken for the server's rate: the clock keeps its lag whether it counted from before a late packet or from after it. */
+    @Test
+    void aLatePacketIsNoFasterServer() {
+        for (int late : new int[]{1, 30, 60}) {
+            ArrivalQueue q = new ArrivalQueue();
+            int sent = 0;
+            double shown = 0;
+            for (int t = 1; t <= 180; t++) {
+                // the line stood for nine ticks as the count began, or stands later
+                if (t < late || t > late + 9) while (sent < t) q.add(new ArrivalQueue.Sample(10 * ++sent, 80, 0, 0, 0));
+                ArrivalQueue.Sample s = q.next(0, 0, 0, 0, 0);
+                if (s != null) shown = s.x() / 10;
+                if (t > 120) assertEquals(t - 1, shown, 0.8, "late at " + late + ", tick " + t);
+            }
+        }
+    }
+
     /** On an even line the clock only makes up its lag, by a twentieth of the speed. */
     @Test
     void anEvenLineIsNoWorse() {
