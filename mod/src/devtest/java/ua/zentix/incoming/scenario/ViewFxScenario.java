@@ -291,8 +291,8 @@ final class ViewFxScenario {
         List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
             Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "LayerView", saved, "timing");
-            Arrays.fill((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM"), 0);
+            Object timing = field(layer + "LayerTimes$ViewState", field(layer + "LayerView", saved, "timing"), "own");
+            Arrays.fill((double[]) field(layer + "LayerTimes$State", timing, "SUM"), 0);
             try {
                 Field frames = timing.getClass().getDeclaredField("frames");
                 frames.setAccessible(true);
@@ -312,9 +312,9 @@ final class ViewFxScenario {
         List<?> entries = (List<?>) field("ua.zentix.scene.view.SecondaryViews", cache, "entries");
         for (Object entry : entries) {
             Object saved = field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "value");
-            Object timing = field(layer + "LayerView", saved, "timing");
-            double[] mean = ((double[]) field(layer + "LayerTimes$ViewState", timing, "SUM")).clone();
-            int samples = (int) field(layer + "LayerTimes$ViewState", timing, "frames");
+            Object timing = field(layer + "LayerTimes$ViewState", field(layer + "LayerView", saved, "timing"), "own");
+            double[] mean = ((double[]) field(layer + "LayerTimes$State", timing, "SUM")).clone();
+            int samples = (int) field(layer + "LayerTimes$State", timing, "frames");
             if (samples > 0) for (int i = 0; i < mean.length; i++) mean[i] /= samples;
             Incoming.LOG.info("VIEWFX GPU target={} meanMs={} samples={}",
                     field("ua.zentix.scene.view.SecondaryViews$Entry", entry, "key"), Arrays.toString(mean),
