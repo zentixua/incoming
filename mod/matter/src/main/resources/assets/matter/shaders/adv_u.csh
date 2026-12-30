@@ -26,22 +26,26 @@ float far_(sampler3D t, vec3 p, int a) {
 // at every step, however short, what the last face knew.
 float speed(sampler3D t, vec3 p, int a) {
     if (mine(p, a)) return own_(t, p, a);
-    vec3 q = p; q[a] = 16.; if (p[a] > 16. && p[a] < 17. && mine(q, a) && br[bi].nb[13 + (a == 0 ? 1 : a == 1 ? 3 : 9)] < 0) { float o = own_(t, q, a); q[a] = 17.; return mix(o, far_(t, q, a), p[a] - 16.); }
-    return far_(t, p, a);
+    vec3 q = p; q[a] = 16.; bool ends = p[a] > 16. && p[a] < 17. && mine(q, a) && br[bi].nb[13 + (a == 0 ? 1 : a == 1 ? 3 : 9)] < 0; float o = 0.;
+    if (ends) { o = own_(t, q, a); q[a] = 17.; } else q = p;
+    float f = far_(t, q, a); if (ends) f = mix(o, f, p[a] - 16.); return f;       // asked for in one place: it is long, and a card reads a long program again and again
 }
 // v: the velocity at p
-vec3 trace(vec3 p, vec3 v, float s) { vec3 q = p - .5 * s * k * v; v = vec3(speed(U, q, 0), speed(U, q, 1), speed(U, q, 2)); return clamp(p - s * k * v, p - 14., p + 14.); }
+vec3 trace(vec3 p, vec3 v, float s) {
+    vec3 q = p - .5 * s * k * v, w = v; for (int j = 0; j < 3; j++) w[j] = speed(U, q, j);
+    return clamp(p - s * k * w, p - 14., p + 14.);
+}
 void main() {
     cell(); if (none()) return; if (MODE == 1 && covered()) return; k = DT / CELL[br[bi].org.w];
-    vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 a4 = whole(bi, tex(bi, c), texelFetch(A, tex(bi, c), 0));
+    vec4 own = texelFetch(U, tex(bi, c), 0), r = vec4(0); vec4 one4 = vec4(0); if (MODE == 1) one4 = texelFetch(PHI, tex(bi, c), 0); vec4 a4 = whole(bi, tex(bi, c), texelFetch(A, tex(bi, c), 0));
     for (int a = 0; a < 3; a++) {
         if (a4[a] <= 0. || only >= 0 && a != only) continue;
         vec3 p = vec3(c) + .5; p[a] -= .5;
         // at the middle of its own face its own part is the cell's, the two others the mean of four
         vec3 v = own.xyz; for (int j = 1; j < 3; j++) { int e = (a + j) % 3; v[e] = own_(U, p, e); }
-        vec3 q = trace(p, v, 1.);
+        vec3 q = p, from = p; for (int way = MODE; way >= 0; way--) { from = q; q = trace(p, v, 1. - 2. * float(way)); }      // the way on first, then the way back
         if (MODE == 0) { r[a] = speed(U, q, a); continue; }
-        float one = texelFetch(PHI, tex(bi, c), 0)[a], back = speed(PHI, trace(p, v, -1.), a), more = .5 * (own[a] - back);
+        float one = one4[a], back = speed(PHI, from, a), more = .5 * (own[a] - back);
         // A jet does not close again behind an opening: what the air gained on its way in is lost there (Borda and Carnot). Fastest in the opening itself, it would get that back from
         // the correction, and any lasting draught between walls or hills would go ever faster
         ivec3 e = ivec3(0); e[a] = 1; float w = sign(own[a]);
