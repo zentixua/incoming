@@ -1,9 +1,13 @@
 package ua.zentix.fire.law;
 
+import it.unimi.dsi.fastutil.booleans.BooleanArrayList;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,41 +23,129 @@ final class Rooms {
      */
     record Room(double from, double heat, double lights, int by) {}
 
+    /** The air of one room and what stands round it: kept as long as no block there becomes another, for most of a town stands as it stood three seconds ago. */
+    private static final class Air {
+        /** Its places in the order they were found; the first is where the search began. */
+        final LongArrayList places = new LongArrayList();
+        /** What takes soot at the sides of its places, one after another: where it stands, beside which place, whether it is a wall, and its cell as last seen. */
+        final LongArrayList beside = new LongArrayList();
+        final IntArrayList of = new IntArrayList();
+        final BooleanArrayList wall = new BooleanArrayList();
+        Cell[] cells = {};
+        int walls, openings;
+        /** The highest that was looked for a roof. */
+        int roofs;
+        /** Its corners. */
+        int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+        /** Too big to fill, or open to one that is. */
+        boolean hall;
+        /** It cannot be kept: part of it was not in memory or belongs to another now, or it is a hall only by the one it is open to. */
+        boolean lost;
+        /** Fuel lies burning in it. */
+        boolean pools;
+        /** The step it was read in, and the last search that came by. */
+        long read, search;
+        @Nullable Room room;
+
+        void add(long at, int x, int y, int z) {
+            places.add(at);
+            x0 = Math.min(x0, x);
+            y0 = Math.min(y0, y);
+            z0 = Math.min(z0, z);
+            x1 = Math.max(x1, x);
+            y1 = Math.max(y1, y);
+            z1 = Math.max(z1, z);
+        }
+
+        void touches(long at, int place, boolean is) {
+            beside.add(at);
+            of.add(place);
+            wall.add(is);
+        }
+    }
+
     /** Places of air looked at for one room: a hall beyond it counts as open, its smoke never comes down to a head. */
     private static final int MOST = 6000;
     /** A place with nothing over it for this many blocks is under the sky. */
-    private static final int OVERHEAD = 12;
+    static final int OVERHEAD = 12;
+
+    /** Searches a room is kept for after the last fire in it. */
+    private static final int KEPT = 10;
+    /** Places let go of at the end of one search, about: a town that has burnt down leaves its rooms bit by bit. */
+    private static final int LEAVE = 20_000;
 
     private final Place place;
-    /** The room by place, only where its gas is. */
-    Long2ObjectOpenHashMap<Room> gas = new Long2ObjectOpenHashMap<>();
+    private final Changes changes;
+    /** Where fuel lies burning. */
+    private final LongOpenHashSet pools;
+    /** The room of each place, of all that are kept. */
+    private final Cubes<Air> airs = new Cubes<>();
+    private final List<Air> kept = new ArrayList<>();
+    /** Those with smoke in them. */
+    private List<Air> smoky = List.of();
+    /** The number of the search under way or last done, and of the last one done. */
+    private long search, done;
 
     // ---- the search under way ----
-    private Long2ObjectOpenHashMap<Room> found = gas;
-    private LongOpenHashSet seen = new LongOpenHashSet(), big = seen;
+    private List<Air> now = List.of();
     /** By column the last run of places found to have a roof: from the low half on, below the high one. */
     private Long2LongOpenHashMap under = new Long2LongOpenHashMap();
     private LongOpenHashSet bare = new LongOpenHashSet();
+    /** Something that was asked for was not in memory. */
+    private boolean blind;
+    /** What burns: of a thousand cells round a room a few do. */
+    private final Marks burns = new Marks(1 << 16);
+    /** The highest place asked for a roof. */
+    private int high;
 
-    Rooms(Place place) {
+    Rooms(Place place, Changes changes, LongOpenHashSet pools) {
         this.place = place;
+        this.changes = changes;
+        this.pools = pools;
     }
 
     /** Heat of the smoke at a point: its edge may cross a block, and a head that crouches is under it in the block it stood in. */
     double at(double x, double y, double z) {
-        Room r = gas.get(Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
+        Room r = gas(Place.key((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)));
         return r == null || y < r.from ? 0 : r.heat;
+    }
+
+    /** The room whose gas is in a place; null: none is. */
+    @Nullable Room gas(long at) {
+        Air a = airs.get(at);
+        return a == null || a.room == null || a.search < done || Place.y(at) + 1 <= a.room.from ? null : a.room;
+    }
+
+    /** Whether there is gas anywhere. */
+    boolean any() {
+        return !smoky.isEmpty();
+    }
+
+    /** Whether any room is kept, with gas or without. */
+    boolean keeps() {
+        return !kept.isEmpty();
+    }
+
+    /** Whose flames filled the rooms. */
+    void acting(IntConsumer by) {
+        for (Air a : smoky) by.accept(a.room.by);
+    }
+
+    void clear() {
+        airs.clear();
+        kept.clear();
+        smoky = List.of();
     }
 
     static boolean covered(Place place, int x, int y, int z) {
         return over(place, x, y, z) > 0;
     }
 
-    /** How far up the first thing is that keeps the sky off; 0: none is. */
+    /** How far up the first thing is that keeps the sky off; 0: none is; less: not known. */
     private static int over(Place place, int x, int y, int z) {
         for (int k = 1; k <= OVERHEAD; k++) {
             Stuff s = place.at(x, y + k, z);
-            if (s == null) return 0;
+            if (s == null) return -1;
             if (s != Stuff.AIR && s != Stuff.LEAVES && s != Stuff.GRASS) return k;
         }
         return 0;
@@ -65,6 +157,7 @@ final class Rooms {
         for (int s = 2; s < 6; s++) {
             int a = x + Fire.SIDES[s][0], b = z + Fire.SIDES[s][2];
             Stuff there = place.at(a, y, b);
+            blind |= there == null;
             if (there == null || !there.shuts && !roofed(a, y, b)) return false;
         }
         return true;
@@ -74,93 +167,159 @@ final class Rooms {
     private boolean roofed(int x, int y, int z) {
         long column = Place.key(x, 0, z), run = under.get(column);
         // all of a column between a floor and the roof found over it
-        if (y >= (int) run && y < (int) (run >> 32)) return true;
+        if (y >= (int) run && y < (int) (run >> 32)) {
+            high = Math.max(high, (int) (run >> 32));
+            return true;
+        }
         long key = Place.key(x, y, z);
-        if (bare.contains(key)) return false;
+        if (bare.contains(key)) {
+            high = Math.max(high, y + OVERHEAD);
+            return false;
+        }
         int over = over(place, x, y, z);
-        if (over == 0) bare.add(key);
+        high = Math.max(high, y + (over > 0 ? over : OVERHEAD));
+        if (over < 0) blind = true;
+        else if (over == 0) bare.add(key);
         else under.put(column, (long) (y + over) << 32 | y & 0xFFFFFFFFL);
         return over > 0;
     }
 
     // ---- finds the rooms anew: begin, every burning cell, end ----
 
-    void begin() {
-        found = new Long2ObjectOpenHashMap<>();
-        seen = new LongOpenHashSet();
-        big = new LongOpenHashSet();
+    void begin(List<Cell> burning) {
+        search++;
+        burns.clear();
+        for (Cell c : burning) burns.add(Place.key(c.x, c.y, c.z));
+        for (Air a : kept) a.pools = false;
+        for (long at : pools) {
+            Air a = airs.get(at);
+            if (a != null) a.pools = true;
+        }
+        now = new ArrayList<>();
         under = new Long2LongOpenHashMap();
         bare = new LongOpenHashSet();
     }
 
-    /** Looks at the rooms a burning cell stands beside; {@code dt}: seconds since the last search, for the soot. True if there was a new one. */
+    /** Looks at the rooms a burning cell stands beside; {@code dt}: seconds since the last search, for the soot. True if there was one it had not come by. */
     boolean beside(Fire fire, Cell b, double dt) {
         boolean any = false;
         for (int[] s : Fire.SIDES) {
             int x = b.x + s[0], y = b.y + s[1], z = b.z + s[2];
-            if (seen.contains(Place.key(x, y, z)) || !gas(place.at(x, y, z)) || !inside(x, y, z)) continue;
-            room(fire, x, y, z, dt);
+            long at = Place.key(x, y, z);
+            Air a = airs.get(at);
+            if (a != null && a.search == search) continue;
+            // the order its flames and its soot are counted in goes by where it was entered
+            if (a == null || a.places.getLong(0) != at || !holds(a)) {
+                if (!gas(place.at(x, y, z)) || !inside(x, y, z)) continue;
+                a = read(x, y, z);
+            }
             any = true;
+            a.search = search;
+            if (!a.hall) fill(fire, a, dt);
         }
         return any;
     }
 
-    void end() {
-        gas = found;
-        under = new Long2LongOpenHashMap();
-        bare = new LongOpenHashSet();
+    /** Roofs are looked for over what stands two aside as well. */
+    private boolean holds(Air a) {
+        return !a.lost && changes.holds(a.read, a.places.getLong(0), a.x0 - 2, a.y0 - 1, a.z0 - 2, a.x1 + 2, Math.max(a.roofs, a.y1 + 1), a.z1 + 2);
     }
 
-    private void room(Fire fire, int x0, int y0, int z0, double dt) {
+    void end() {
+        done = search;
+        smoky = now;
+        under = new Long2LongOpenHashMap();
+        bare = new LongOpenHashSet();
+        int[] left = {LEAVE};
+        kept.removeIf(a -> {
+            if (left[0] <= 0 || a.search == done || !a.lost && a.search > done - KEPT) return false;
+            left[0] -= a.places.size();
+            for (int i = 0; i < a.places.size(); i++) airs.remove(a.places.getLong(i), a);
+            return true;
+        });
+    }
+
+    private Air read(int x0, int y0, int z0) {
+        Air a = new Air();
+        a.read = changes.step();
+        a.search = search;
+        boolean byOther = false;
+        blind = false;
+        high = Integer.MIN_VALUE;
+        // leaves and grass let gas by and take its soot
+        LongOpenHashSet soft = new LongOpenHashSet(0);
+        claim(a, Place.key(x0, y0, z0), x0, y0, z0);
         // those behind the one looked at are still to be
-        LongArrayList air = new LongArrayList();
-        air.add(Place.key(x0, y0, z0));
-        seen.add(Place.key(x0, y0, z0));
-        int walls = 0, openings = 0, low = y0, top = y0;
-        Flames flames = new Flames(fire);
-        boolean hall = false;
-        for (int i = 0; i < air.size() && !hall; i++) {
-            long a = air.getLong(i);
-            int ax = Place.x(a), ay = Place.y(a), az = Place.z(a);
-            Cell pool = fire.at(ax, ay, az);
-            if (pool != null) flames.add(pool);
-            hall = i + 1 >= MOST;
-            low = Math.min(low, ay);
-            top = Math.max(top, ay);
+        for (int i = 0; i < a.places.size() && !a.hall; i++) {
+            long at = a.places.getLong(i);
+            int ax = Place.x(at), ay = Place.y(at), az = Place.z(at);
+            boolean hall = i + 1 >= MOST;
             for (int[] d : Fire.SIDES) {
                 int x = ax + d[0], y = ay + d[1], z = az + d[2];
                 long key = Place.key(x, y, z);
-                if (seen.contains(key)) {
-                    hall |= big.contains(key);
+                Air other = airs.get(key);
+                if (other != null && other.search == search) {
+                    hall |= other.hall;
+                    byOther |= other.hall;
+                    if (soft.contains(key)) a.touches(key, i, false);
                     continue;
                 }
                 Stuff s = place.at(x, y, z);
-                if (s != null && (s.shuts || s == Stuff.THIN)) {
-                    walls++;
-                    Cell c = fire.at(x, y, z);
-                    if (c != null) flames.add(c);
+                blind |= s == null;
+                boolean wall = s != null && (s.shuts || s == Stuff.THIN);
+                if (wall) {
+                    a.walls++;
                 } else if (s == null || !inside(x, y, z)) {
-                    openings++;
+                    a.openings++;
                 } else {
-                    seen.add(key);
-                    air.add(key);
+                    claim(a, key, x, y, z);
+                    if (s == Stuff.LEAVES || s == Stuff.GRASS) soft.add(key);
                 }
+                if (s == null || s != Stuff.AIR && s != Stuff.HOLDS && s != Stuff.WATER) a.touches(key, i, wall);
             }
+            a.hall = hall;
         }
-        if (hall) {
-            big.addAll(air);
-            return;
+        a.lost = blind || byOther;
+        a.roofs = high;
+        for (int i = 0; i < a.places.size() && !a.pools && !pools.isEmpty(); i++) a.pools = pools.contains(a.places.getLong(i));
+        a.cells = new Cell[a.hall ? 0 : a.beside.size()];
+        kept.add(a);
+        return a;
+    }
+
+    private void claim(Air a, long key, int x, int y, int z) {
+        Air was = airs.put(key, a);
+        if (was != null) was.lost = true;
+        a.add(key, x, y, z);
+    }
+
+    /** Its heat by what burns round it now, and the soot of it. */
+    private void fill(Fire fire, Air a, double dt) {
+        Flames flames = new Flames(fire);
+        int next = a.pools ? 0 : a.places.size();
+        for (int i = 0; i < a.cells.length; i++) {
+            for (; next <= a.of.getInt(i); next++) pool(fire, a, next, flames);
+            if (!a.wall.getBoolean(i) || !burns.may(a.beside.getLong(i))) continue;
+            Cell c = fire.at(a.beside.getLong(i));
+            if (c != null) flames.add(c);
         }
-        double takes = .1 * walls + 1.5 * openings + 1, heat = Math.min(1.2, flames.all / takes);
-        double from = top + 1 - Math.clamp(heat * 1.5, .1, .92) * (top + 1 - low);
-        Room room = new Room(from, heat, Math.min(1.2, flames.spread / takes), flames.by);
-        for (int i = 0; i < air.size(); i++) {
-            long a = air.getLong(i);
-            int x = Place.x(a), y = Place.y(a), z = Place.z(a);
-            if (y + 1 <= from) continue;
-            found.put(a, room);
-            for (int[] d : Fire.SIDES) fire.soot(x + d[0], y + d[1], z + d[2], dt * .02 * heat);
+        for (; next < a.places.size(); next++) pool(fire, a, next, flames);
+        double takes = .1 * a.walls + 1.5 * a.openings + 1, heat = Math.min(1.2, flames.all / takes);
+        double from = a.y1 + 1 - Math.clamp(heat * 1.5, .1, .92) * (a.y1 + 1 - a.y0);
+        a.room = new Room(from, heat, Math.min(1.2, flames.spread / takes), flames.by);
+        now.add(a);
+        double soot = dt * .02 * heat;
+        for (int i = 0; i < a.cells.length; i++) {
+            if (Place.y(a.places.getLong(a.of.getInt(i))) + 1 <= from) continue;
+            Cell c = a.cells[i];
+            if (c == null || c.dead) a.cells[i] = c = fire.sooted(a.beside.getLong(i));
+            if (c != null) fire.soot(c, soot);
         }
+    }
+
+    private void pool(Fire fire, Air a, int i, Flames flames) {
+        Cell c = pools.contains(a.places.getLong(i)) ? fire.at(a.places.getLong(i)) : null;
+        if (c != null) flames.add(c);
     }
 
     /** What burns in a room, and of it what may spread. */

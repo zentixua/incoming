@@ -30,6 +30,8 @@ public final class Thermal {
     private final Rise rise;
     /** Drift at {@link #DT} steps, x and z. */
     private final double[] dx, dz;
+    /** The air's wind at the centre's height at each of these steps, share of that at 10 m: the power law and the site's logarithms are the dear part of a cloud's place. */
+    private final double[] blow;
     private int driftThrough;
 
     /** Buoyancy of heat heat, J: B = g·Q/(ρ·c_p·T), m⁴/s². */
@@ -56,6 +58,7 @@ public final class Thermal {
         this.rise = rise;
         dx = new double[rise.n];
         dz = new double[rise.n];
+        blow = new double[rise.n];
     }
 
     /** Maximum rise speed, m/s. */
@@ -85,14 +88,16 @@ public final class Thermal {
         rise.to(through);
         double[] z = rise.z;
         int stopped = rise.stopped;
+        if (driftThrough == 0) blow[0] = air.wind(z[0]);
         for (int i = driftThrough + 1; i <= through; i++) {
+            blow[i] = i <= stopped ? air.wind(z[i]) : blow[i - 1];
             if (i <= stopped) {
-                double along = air.wind(z[i]) * DT;
+                double along = blow[i] * DT;
                 dx[i] = dx[i - 1] + air.windX() * along;
                 dz[i] = dz[i - 1] + air.windZ() * along;
             } else {
-                dx[i] = dx[i - 1] + air.windX() * air.wind(z[stopped]) * DT;
-                dz[i] = dz[i - 1] + air.windZ() * air.wind(z[stopped]) * DT;
+                dx[i] = dx[i - 1] + air.windX() * blow[i] * DT;
+                dz[i] = dz[i - 1] + air.windZ() * blow[i] * DT;
             }
         }
         driftThrough = Math.max(driftThrough, through);
@@ -232,6 +237,32 @@ public final class Thermal {
     public double driftZ(double t) {
         drift(t);
         return rise.at(dz, step(t)) + (beyond(t) > 0 ? air.windZ() * air.wind(topZ()) * beyond(t) : 0);
+    }
+
+    /**
+     * The cloud at age t, s, by one look into the tables, for what asks this of thousands of puffs in every frame: {@link #driftX}, {@link #height}, {@link #driftZ} and the geometric mean of
+     * {@link #sigmaH} and {@link #sigmaV} into {@code out} from {@code o} on. The wind between two steps of the rise is a line here: the width is the same within a thousandth.
+     */
+    public void at(double t, double[] out, int o) {
+        drift(t);
+        double s = step(t), beyond = beyond(t);
+        int i = (int) Math.min(rise.n - 2, Math.floor(s)), j = i + 1;
+        double f = Math.min(1, s - i);
+        out[o] = between(dx, i, j, f);
+        out[o + 1] = between(rise.z, i, j, f);
+        out[o + 2] = between(dz, i, j, f);
+        if (beyond > 0) {
+            double w = air.wind(topZ()) * beyond;
+            out[o] += air.windX() * w;
+            out[o + 2] += air.windZ() * w;
+        }
+        double s0 = between(rise.r, i, j, f) / Math.sqrt(5), after = Math.max(1, wind * between(blow, i, j, f)) * Math.max(0, t);
+        double h = Stability.sigmaY(air.spread(), after), v = Stability.sigmaZ(air.spread(), after);
+        out[o + 3] = Math.sqrt(Math.sqrt((s0 * s0 + h * h) * (s0 * s0 + v * v)));
+    }
+
+    private static double between(double[] of, int i, int j, double f) {
+        return of[i] + (of[j] - of[i]) * f;
     }
 
     /** Seconds by which age t exceeds rise table. */
