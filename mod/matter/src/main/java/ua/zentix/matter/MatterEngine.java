@@ -696,8 +696,9 @@ public final class MatterEngine {
             float dx = Math.max(Math.max(x - thin[i], thin[i] - x - s), 0), dz = Math.max(Math.max(z - thin[i + 1], thin[i + 1] - z - s), 0), r = thin[i + 4] * slack * (old ? STEM : 1);
             if (dx * dx + dz * dz < r * r && y < thin[i + 3] && y + t > thin[i + 2]) cell = Math.min(cell, column(thin[i + 5], thin[i + 4], tight, !old ? 1 : givers.near() ? far : Math.min(far, stood), givers.near()) * sweep(x + s / 2 - thin[i], y + t / 2 - (thin[i + 2] + thin[i + 3]) / 2, z + s / 2 - thin[i + 1], thin[i + 4]) / slack);
         }
-        // an old round cloud beside something fresh: with cells of a third of its radius its top was a box, and all that gave was two bricks. By all of the box: the middle of one kilometres wide lies outside the cloud it holds
-        if (way == 2 && givers.near()) for (int i = 0; i < whole.length; i += 5) {
+        // an old round cloud beside something fresh: with cells of a third of its radius its top was a box, and all that gave was two bricks. What stands (slack over 1) stays, no finer is made for it.
+        // By all of the box: the middle of one kilometres wide lies outside the cloud it holds
+        if (way == 2 && slack > 1 && givers.near()) for (int i = 0; i < whole.length; i += 5) {
             float dx = clamp(whole[i], x, x + s) - whole[i], dy = clamp(whole[i + 1], y, y + t) - whole[i + 1], dz = clamp(whole[i + 2], z, z + s) - whole[i + 2], r = whole[i + 3] * slack;
             if (dx * dx + dy * dy + dz * dz < r * r) cell = Math.min(cell, ROUND * whole[i + 4] / slack);
         }
