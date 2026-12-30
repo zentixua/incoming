@@ -37,6 +37,7 @@ Start in the running game (skill `client-runs`): reproduce, profile there, swap 
 ## Client: FPS, graphics, shaders
 - `tools/dev_client.sh probe '<strike>' --profile` on a card: FPS and longest frame by second, what the threads did in long frames.
 - GPU time per pass: `LayerTimes` (F3); exact with `-Dincoming.fx.drain=true`.
+- An OpenGL error in the log names no caller: `JAVA_TOOL_OPTIONS=-Dincoming.gl.errors=true` before the start of any development client tells each with its Java calls (`GL ERROR n`, devtest `GlErrors`).
 - **A wrong pixel** (spot, hole, band, too dark, too thick): capture the frame with RenderDoc and ask it, a good neighbour beside; name the term that
   differs, then fix. Turning knobs and judging frames again is guessing.
   ```sh
