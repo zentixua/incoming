@@ -208,6 +208,13 @@ final class MatterGl {
         long t = fresh ? System.nanoTime() : 0; GL43C.glDispatchCompute(x, y, z); if (fresh) told(used.key, "first run", t);
     }
 
+    /** The same over as many groups as the card has written into {@code buffer} at {@code offset}, bytes. */
+    static void run(int buffer, long offset) {
+        boolean fresh = used != null && !FIRSTS.met(used.key); if (used != null && !FIRSTS.may(used.key)) return;
+        named(used == null ? null : used.name); if (runs != null && used != null) runs.accept(used);
+        long t = fresh ? System.nanoTime() : 0; GL15C.glBindBuffer(GL43C.GL_DISPATCH_INDIRECT_BUFFER, buffer); GL43C.glDispatchComputeIndirect(offset); GL15C.glBindBuffer(GL43C.GL_DISPATCH_INDIRECT_BUFFER, 0); if (fresh) told(used.key, "first run", t);
+    }
+
     /** Checks: hears of every program about to run ({@code Bound}, matterLab); null in the game. */
     static @org.jetbrains.annotations.Nullable java.util.function.Consumer<Program> runs;
     static boolean ours(int name, boolean buffer) { return (buffer ? BUFFERS : TEXTURES).containsKey(name); }

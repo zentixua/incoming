@@ -7,6 +7,7 @@ const float LASTS = .1, STAMPED = .4;
 // By distance: how fast the air near the ground is driven ahead and up, m/s, and the crest, m. No up: it throws nothing.
 vec4 thrown(int k, float r) { return course(k, r, 1); }
 // presentation: such a front comes in tongues, later by this at a place, in parts of the time its wind blows: great ones two or three crests wide, those as wide as its crest is high and small ones on them, or from afar its edge was a circle
+const float LATEST = .11;
 float late(vec2 q, float top) { return .08 * unoise(90, vec3(q / (1.6 * top), 0)) + .03 * unoise(91, vec3(q / (.5 * top), 0)); }
 // No place is lower than LOW_ of the mean: from the ground a hollow stamped to nothing was a hole to the sky, where inside such a wave it is closed
 const float LOW_ = .55;

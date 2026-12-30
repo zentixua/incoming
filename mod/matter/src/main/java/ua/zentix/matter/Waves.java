@@ -309,6 +309,15 @@ final class Waves {
         double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f))};
     }
 
+    /** Whether the ring of a front that throws is within {@code reach} m of a place between two engine times: it is there from the front's coming on for a part of its wind ({@code LATEST}, {@code LASTS}). */
+    boolean over(double from, double to, float x, float z, double reach) {
+        for (Wave w : waves) if (w.law.throwing() && over(w.law, w.ageAt(from), w.ageAt(to), Math.hypot(x - w.x, z - w.z), reach)) return true; return false;
+    }
+    static boolean over(Front law, double from, double to, double off, double reach) {
+        double near = Math.max(off - reach, 0), far = Math.min(off + reach, law.outer());
+        return near < law.outer() && to >= at(law, law.arrival(), near) && from <= at(law, law.arrival(), far) + .3 * at(law, law.duration(), far);
+    }
+
     /** Whether any front told of throws the air, now or later. */
     boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
 

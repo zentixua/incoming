@@ -490,9 +490,9 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
                 // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
-                if (roll_.y < .5) { vec3 x_ = EYE + d * s; fold *= mix(1., PALES, drawnRoll(x_.xz, 0.) * (1. - crossed(x_, 0.)) * step(1., CREST.x)); }
+                if (roll_.y < .5 && CREST.x > 0. && drawn_(EYE.xz + d.xz * s)) { vec3 x_ = EYE + d * s; fold *= mix(1., PALES, drawnRoll(x_.xz, 0.) * (1. - crossed(x_, 0.)) * step(1., CREST.x)); }
                 float laid_ = told_.y + roll_.y; if (laid_ > 0.) {
-                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3 = roll_.y > told_.y ? vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x) : min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
                     // the face looks at the open sky: each lump on it is lit on its back and dim under it, with a tone of its own

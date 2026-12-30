@@ -101,6 +101,17 @@ class WavesTest {
         assertEquals(25, Waves.crest(law, comes, 1900, 350), 1e-9); assertEquals(25, Waves.crest(law, comes - 1, 1900, 350), 1e-9, "from some way off on");
     }
 
+    /** The whole lattice of grains is walked while the ring is in it and in no other step; a moment missed at either end would leave a strip of ground without grains. */
+    @Test
+    void theRingIsLookedForWhileItIsThere() {
+        double[] warm = {1, 1, 0}, top = {25, 25, 25};
+        Front law = new Front(new double[]{100, 1100, 4100}, new double[]{0, 2, 17}, new double[]{1, 1, 1}, top, List.of(), new double[0][], new double[0][], new double[0][], warm, 60);
+        // it comes to 1550 m at 4.25 s and to 2350 m at 8.25 s
+        assertFalse(Waves.over(law, 4.1, 4.2, 1950, 400)); assertTrue(Waves.over(law, 4.2, 4.3, 1950, 400)); assertTrue(Waves.over(law, 6, 6.05, 1950, 400));
+        assertTrue(Waves.over(law, 8.4, 8.45, 1950, 400), "the ring's own breadth"); assertFalse(Waves.over(law, 8.7, 8.8, 1950, 400)); assertFalse(Waves.over(law, 16, 17, 6000, 400), "it ends before");
+        assertTrue(Waves.over(law, 0, .05, 50, 400), "over the burst itself");
+    }
+
     /** Round the eye a front's dust ends over its crest, by the highest ground there: by the ground under an eye in a valley the dust on the hills was cut off. */
     @Test
     void theDustEndsOverTheHighestGroundRoundTheEye() {

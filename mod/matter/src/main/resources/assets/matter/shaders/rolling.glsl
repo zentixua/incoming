@@ -20,6 +20,8 @@ uniform vec2 CREST;                                                 // its crest
 #endif
 const float SOFTLY = 2.5, LEFT_ = 1.1, OVER_ = 1.6;                    // presentation: metres in which its top goes over to clear air, by a crest of 25 m; ages, s, from which on the cells' own dust is seen again and it alone.
 // How far the roll is the picture's at a place, by its age and its way from the eye. Up to some 170 m the cells hold a lump and the air turns it, and by the eye the grains tell it: there the roll is not drawn. Laid over them it was a low lip with a flat shelf behind
+// Whether any of it is drawn there: by the eye nobody asks the noise for nothing
+bool drawn_(vec2 x) { return distance(x, EYE.xz) > HANDS - WIDELY; }
 float drawnRoll(vec2 x, float s) { return smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz)) * (1. - smoothstep(LEFT_, OVER_, s)); }
 // Which lump of the noise is seen at a place. A lump is named by when it left the foot of the face, not by where: on the face it rides with the front and climbs, quick at the foot, slow at the crest; there it is let go, stays where it is in the world
 // and sinks a little. So one lump is seen all its way from the foot over the crest into the mass. Named by its place, it stood while the front ran through it, and the face boiled. presentation: a pattern's way, not the air's.
@@ -40,7 +42,7 @@ float footed(vec3 x, float by) {
 }
 // x: how full of dust the place is, 0..1; y: how far this says it; z: the lump it is in, a normal number: what lies on the face is seen by its tone, for nothing there is lit
 vec3 rolling(vec3 x) {
-    if (CREST.x <= 0.) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s > OVER_) return vec3(0);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
+    if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s > OVER_) return vec3(0);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
     vec3 wide_ = (textureLod(NOISE, vec3(a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= max(.016 * wide_.y + .025, 0.); if (s <= 0.) return vec3(0, s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
     float y = (x.y - CREST.y) / k, high = 25. + HUMPS * (2.2 * wide_.x + 1.3 * wide_.y), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = 1. - smoothstep(1.1, 1.6, s / PEAK) * smoothstep(2., 6., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
     if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
