@@ -102,7 +102,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
      */
     double ahead() {
         double v = velocity.length();
-        return v < 1.0e-6 ? 0 : Acoustics.smoothstep(BEHIND_COS, AHEAD_COS, radial / v);
+        return v < 1.0e-6 ? 0 : Propagation.smoothstep(BEHIND_COS, AHEAD_COS, radial / v);
     }
 
     Vec3 position() {

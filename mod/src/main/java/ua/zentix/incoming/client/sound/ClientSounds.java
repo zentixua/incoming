@@ -447,93 +447,27 @@ public final class ClientSounds {
      * (set by the caller), but direction is accurate — a point 3 blocks from the ear toward the source.
      * Along the path air absorbs highs; an intervening hill or house muffles ({@link SoundFilters}).
      */
-    public static SoundInstance atEar(SoundEvent event, Vec3 source, float volume, float pitch) {
-        return atEar(event, source, volume, pitch, SoundSource.AMBIENT);
+    public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch) {
+        start(shot(event, source, volume, pitch));
     }
 
     /** A launch, like {@link #atEar(SoundEvent, Vec3, float, float)}: near by it is over its file ({@link Loud}), {@code volume} up to {@link Loudness#LIFT}. */
     static void launch(SoundEvent event, Vec3 source, float volume, float pitch) {
-        Shot s = (Shot) shot(event, source, volume, pitch, SoundSource.AMBIENT, RANDOM);
+        Shot s = shot(event, source, volume, pitch);
         s.most = Loudness.LIFT;
-        play(s);
-    }
-
-    /**
-     * Nuclear impact on the ears: like {@link #atEar}, but controlled by “Master Volume” — it should not get
-     * quieter because the player lowered “Ambient”.
-     *
-     * @return sound handed over
-     */
-    public static SoundInstance atEarLoud(SoundEvent event, Vec3 source, float volume, float pitch) {
-        return atEar(event, source, volume, pitch, SoundSource.MASTER);
-    }
-
-    /** Like {@link #atEarLoud(SoundEvent, Vec3, float, float)}, but seed selects recording (terrain echoes repeat it). */
-    public static SoundInstance atEarLoud(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        SoundInstance s = loudShot(event, source, volume, pitch, seed);
-        play(s);
-        return s;
-    }
-
-    /**
-     * Sound {@link #atEarLoud(SoundEvent, Vec3, float, float, long)}, not yet handed to the engine ({@link #start}):
-     * anyone awaiting its start sets up waiting before {@code play} (terrain echoes).
-     */
-    public static SoundInstance loudShot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        return shot(event, source, volume, pitch, SoundSource.MASTER, RandomSource.create(seed));
-    }
-
-    /**
-     * Sound {@link #atEar(SoundEvent, Vec3, float, float, long)} (seed-selected recording, “Ambient” category), not
-     * yet handed to the engine ({@link #start}): anyone awaiting its start sets up waiting before {@code play}.
-     */
-    public static SoundInstance shot(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        return shot(event, source, volume, pitch, SoundSource.AMBIENT, RandomSource.create(seed));
+        start(s);
     }
 
     /** Hand sound to the engine. */
     public static void start(SoundInstance sound) {
-        play(sound);
+        Minecraft.getInstance().getSoundManager().play(sound);
     }
 
-    private static SoundInstance atEar(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category) {
-        return atEar(event, source, volume, pitch, category, RANDOM);
-    }
-
-    /**
-     * Like {@link #atEar(SoundEvent, Vec3, float, float)}, but seed selects a recording from event variants:
-     * perspectives of one blast with the same seed use the same recording (perspective events have equal variant counts).
-     */
-    public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed) {
-        atEar(event, source, volume, pitch, SoundSource.AMBIENT, RandomSource.create(seed));
-    }
-
-    private static SoundInstance atEar(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category, RandomSource random) {
-        SoundInstance s = shot(event, source, volume, pitch, category, random);
-        play(s);
-        return s;
-    }
-
-    private static SoundInstance shot(SoundEvent event, Vec3 source, float volume, float pitch, SoundSource category, RandomSource random) {
+    private static Shot shot(SoundEvent event, Vec3 source, float volume, float pitch) {
         Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         float open = SoundFilters.open(ear, source.add(0, 1.5, 0));
         float highs = Ear.farAir(ear.distanceTo(source)) * SoundFilters.blockedHighs(open);
-        return new Shot(event.getLocation(), category, volume, pitch, random, SoundInstance.Attenuation.NONE, Ear.toward(ear, source), false,
-                SoundFilters.blockedGain(open), highs);
-    }
-
-    /**
-     * Like {@link #atEar(SoundEvent, Vec3, float, float, long)}, but caller supplies the path filter (distant blast:
-     * {@link Outdoor} already computed intervening hill, ground, weather): no block ray or own air.
-     */
-    public static void atEar(SoundEvent event, Vec3 source, float volume, float pitch, long seed, float gain, float highs) {
-        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        play(new Shot(event.getLocation(), SoundSource.AMBIENT, volume, pitch, RandomSource.create(seed), SoundInstance.Attenuation.NONE,
-                Ear.toward(ear, source), false, gain, highs));
-    }
-
-    private static void play(SoundInstance sound) {
-        Minecraft.getInstance().getSoundManager().play(sound);
+        return new Shot(event.getLocation(), volume, pitch, Ear.toward(ear, source), SoundFilters.blockedGain(open), highs);
     }
 
     /** One-shot with a path filter (air, barriers). */
@@ -541,9 +475,8 @@ public final class ClientSounds {
         private final float gain, highs;
         private float most = 1;
 
-        Shot(ResourceLocation id, SoundSource category, float volume, float pitch, RandomSource random, Attenuation attenuation, Vec3 at,
-             boolean relative, float gain, float highs) {
-            super(id, category, volume, pitch, random, false, 0, attenuation, at.x, at.y, at.z, relative);
+        Shot(ResourceLocation id, float volume, float pitch, Vec3 at, float gain, float highs) {
+            super(id, SoundSource.AMBIENT, volume, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE, at.x, at.y, at.z, false);
             this.gain = gain;
             this.highs = highs;
         }

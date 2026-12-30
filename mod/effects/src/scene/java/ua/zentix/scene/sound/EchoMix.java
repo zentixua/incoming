@@ -72,8 +72,8 @@ public final class EchoMix {
      *
      * @param t60 tail decay time (s) for reverb over the tracks: from delay spread, weighted by power
      */
-    public record Mix(List<Track> tracks, double t60, int taps) {
-        public static final Mix NONE = new Mix(List.of(), 0, 0);
+    public record Mix(List<Track> tracks, double t60) {
+        public static final Mix NONE = new Mix(List.of(), 0);
     }
 
     /** Response impulses of one direction: sample since direct impact, amplitude, grain copy. */
@@ -179,7 +179,7 @@ public final class EchoMix {
         double mean = sumT / sumE, spread = Math.sqrt(Math.max(0, sumT2 / sumE - mean * mean));
         // tail fades over the time in which most reflections arrive
         double t60 = Math.max(1.5, Math.min(8, 1 + mean + 2 * spread));
-        return new Mix(List.copyOf(tracks), t60, taps);
+        return new Mix(List.copyOf(tracks), t60);
     }
 
     /** Facet arrival spread, s (at most track length; no spread — 0). */
