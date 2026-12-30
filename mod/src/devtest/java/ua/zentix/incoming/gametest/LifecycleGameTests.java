@@ -702,7 +702,7 @@ public final class LifecycleGameTests {
         areas.release(level, loading);
         h.assertTrue(areas.releasing() == 0 && TicketProbe.count(level, "incoming_area_load", loading.key()) == 0, "the area that was still loading is waiting in line");
         int limit = 2000 + 200 + side * side;
-        int[] tick = {0}, releasedAt = {-1}, keptReleasedAt = {-1}, waiting = {-1}, maxUnloading = {0};
+        int[] tick = {0}, releasedAt = {-1}, keptReleasedAt = {-1}, waiting = {0}, maxUnloading = {0};
         long[] last = {System.nanoTime()};
         h.onEachTick(() -> {
             tick[0]++;
@@ -712,10 +712,13 @@ public final class LifecycleGameTests {
                 while ((left = deadline - System.nanoTime()) > 0) LockSupport.parkNanos(left);
                 last[0] = System.nanoTime();
                 for (AreaLoader.Area a : list) if (!regionRadii(level, "incoming_test_released", a.key()).equals(List.of(distance))) return;
+                // somebody reads each area in its last tick: vanilla's ticket for that holds most of its chunks a little longer, and the queue may not take them for free
+                for (AreaLoader.Area a : list) level.getChunk(a.centre().x, a.centre().z);
                 for (AreaLoader.Area a : list) areas.release(level, a);
                 areas.hold(level, kept);
                 h.assertTrue(regionRadii(level, "incoming_test_released", kept.key()).equals(List.of(distance)), "the area taken again is not taken entirely");
                 releasedAt[0] = tick[0];
+                waiting[0] = areas.releasing();
                 return;
             }
             String where = "tick " + (tick[0] - releasedAt[0]) + " after vacation: ";
@@ -728,16 +731,18 @@ public final class LifecycleGameTests {
                 boolean ticks = level.shouldTickBlocksAt(a.centre().toLong()) || level.isPositionEntityTicking(a.centre().getMiddleBlockPosition(64));
                 if (ticks != (a == kept && keptReleasedAt[0] < 0)) throw new GameTestAssertException(where + "district " + list.indexOf(a) + (ticks ? " ticking" : " not ticking"));
             }
-            if (waiting[0] < 0) waiting[0] = areas.releasing();
+            // one freely, and one more on credit once it has waited
+            int gone = waiting[0] - areas.releasing();
+            waiting[0] = areas.releasing();
+            if (gone > 2) throw new GameTestAssertException(where + gone + " areas given back at once");
             if (areas.releasing() > 0) return;
             if (keptReleasedAt[0] < 0) {
                 areas.release(level, kept);
                 keptReleasedAt[0] = tick[0];
                 return;
             }
-            h.assertTrue(waiting[0] > 0, "districts were released at once, without queue");
-            Incoming.LOG.info("Release of districts in turn: after the first tick they waited for {} from {}, the queue passed for {} tick, at most {} holders were unloaded (limit {})",
-                    waiting[0], list.size() - 1, keptReleasedAt[0] - releasedAt[0], maxUnloading[0], limit);
+            Incoming.LOG.info("Release of {} districts in turn: the queue passed for {} tick, at most {} holders were unloaded (limit {})",
+                    list.size() - 1, keptReleasedAt[0] - releasedAt[0], maxUnloading[0], limit);
             h.succeed();
         });
     }
@@ -748,7 +753,7 @@ public final class LifecycleGameTests {
      *  above, and the queue that would be waiting for a place at the unloading would release the area once every 100 tick: after ~60 volleys -
      * 12,5 thousand ticket release and ~25 thousand downloaded chunks. Therefore, the queue goes at a vanilla pace (it translates into
      *  unloading 200 holders per tick and without free time): 8 districts without common holders go per tick to their
-     *  squares at this pace and two ticks per area, at unloading ({@link AreaLoader#unloading}) at the end of the tick not more
+     *  squares at this pace and two ticks per area (the first area's wait, {@code AreaLoader.PATIENCE}, is within them), at unloading ({@link AreaLoader#unloading}) at the end of the tick not more
      * 2000, this tempo and one area (for a tick vanilla retains in addition to its 2000 no more than its tempo and one area -
      *  and in the first tick, when free time returns), the vacation ticket is exactly for the areas in the queue, the released ones do not tick.
      */
