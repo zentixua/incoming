@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -33,7 +34,7 @@ class PhysicsTest {
         for (int i = 0; i < 180; i++) {
             m.near(p.at.x, p.at.y, p.at.z, 2);
             m.step(1 / 60f);
-            m.read(p);
+            m.read(List.of(p), k -> {});
         }
         assertEquals(.42, p.at.y, .05);
         m.close();
