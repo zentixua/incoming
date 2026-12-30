@@ -1,7 +1,6 @@
 package ua.zentix.incoming.warhead;
 
-import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.doubles.DoubleArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -11,8 +10,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.Cause;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.nuclear.model.CraterModel;
@@ -90,14 +91,15 @@ final class Craters {
         private final Cause cause;
         /** Ball path calculated in first work unit when world wind matches visible ball. */
         private FuelBall.Sweep ball;
-        /** Air-cell exposure calculated once on traversal insertion. */
-        private final Long2DoubleOpenHashMap pulse = new Long2DoubleOpenHashMap();
         private final LongOpenHashSet seen = new LongOpenHashSet();
-        /** Fuel-block decision: ignition (once per block), whether fire already placed. */
-        private final Long2BooleanOpenHashMap burns = new Long2BooleanOpenHashMap();
-        private final LongOpenHashSet lit = new LongOpenHashSet();
-        /** Near-to-far by air distance ({@link #FIREBALL_CELLS}). */
+        /** Fuel blocks whose lot is cast: each once, by the cell that reached it first. */
+        private final LongOpenHashSet decided = new LongOpenHashSet();
+        /** Near-to-far by air distance ({@link #FIREBALL_CELLS}); beside it each cell's exposure. */
         private final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        private final DoubleArrayFIFOQueue pulses = new DoubleArrayFIFOQueue();
+        /** The chunk last read in this unit. */
+        @Nullable
+        private LevelChunk chunk;
         /** Starting cell height: below it traversal runs even above column ceilings ({@link #ceiling}). */
         private int startY;
         /** Column traversal ceiling ({@link #ceiling}). */
@@ -140,8 +142,8 @@ final class Craters {
             if (!passes(level, start, level.getBlockState(start))) start = start.above();
             startY = start.getY();
             seen.add(start.asLong());
-            pulse.put(start.asLong(), exposure(ball, pos, start));
             queue.enqueue(start.asLong());
+            pulses.enqueue(exposure(ball, pos, start));
             return portion(level);
         }
 
@@ -151,39 +153,41 @@ final class Craters {
             BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
             List<BlockPos> lights = new ArrayList<>();
             int done = 0;
+            chunk = null;
             while (!queue.isEmpty() && cells < FIREBALL_CELLS && done < PORTION) {
                 p.set(queue.dequeueLong());
-                if (!level.isInWorldBounds(p) || !Terrain.ready(level, p)) continue;
-                BlockState here = level.getBlockState(p);
-                if (!passes(level, p, here)) continue;
+                double q = pulses.dequeueDouble();
+                if (!level.isInWorldBounds(p) || !read(level, p) || !passes(level, p, chunk.getBlockState(p))) continue;
                 cells++;
                 done++;
-                double q = pulse.get(p.asLong());
                 for (Direction dir : DIRECTIONS) {
                     n.setWithOffset(p, dir);
-                    if (!Terrain.ready(level, n)) continue;
-                    BlockState s = level.getBlockState(n);
-                    if (s.isFlammable(level, n, dir.getOpposite())) {
-                        long key = n.asLong();
-                        if (!burns.containsKey(key)) {
-                            double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
-                            burns.put(key, share > 0 && level.random.nextDouble() < share);
-                        }
-                        if (burns.get(key) && lit.add(key)) lights.add(n.immutable());
+                    if (!read(level, n)) continue;
+                    long key = n.asLong();
+                    BlockState s = chunk.getBlockState(n);
+                    if (!s.isAir() && s.isFlammable(level, n, dir.getOpposite()) && decided.add(key)) {
+                        double share = Warheads.soaked(level, n) ? 0 : PulseIgnition.share(q, fuel(level, n, s, dir.getOpposite()));
+                        if (share > 0 && level.random.nextDouble() < share) lights.add(n.immutable());
                     }
-                    if (seen.add(n.asLong())) {
-                        if (n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
-                        double qn = exposure(ball, pos, n);
-                        if (qn < PulseIgnition.FLOOR) continue;
-                        pulse.put(n.asLong(), qn);
-                        queue.enqueue(n.asLong());
-                    }
+                    if (!seen.add(key) || n.getY() > startY && n.getY() > ceiling(level, n.getX(), n.getZ())) continue;
+                    double qn = exposure(ball, pos, n);
+                    if (qn < PulseIgnition.FLOOR) continue;
+                    queue.enqueue(key);
+                    pulses.enqueue(qn);
                 }
             }
+            chunk = null;
             // one question to the claims for all of them
             area.claims().filter(level, lights);
             for (BlockPos at : lights) Fires.light(level, at, cause);
             return done;
+        }
+
+        /** Puts the ready chunk of {@code at} into {@link #chunk}; false: not ready. Six neighbours of each cell ask, nearly always the same one. */
+        private boolean read(ServerLevel level, BlockPos at) {
+            int x = at.getX() >> 4, z = at.getZ() >> 4;
+            if (chunk == null || chunk.getPos().x != x || chunk.getPos().z != z) chunk = level.getChunkSource().getChunkNow(x, z);
+            return chunk != null;
         }
 
         /**
