@@ -42,10 +42,11 @@ final class Grains {
 
     Grains(MatterEngine engine) {
         e = engine; for (int l = 0; l < LEVELS; l++) first[l + 1] = first[l] + (WIDE[l] * WIDE[l] * TALL[l] + 63) / 64 * 64;
-        constants();
+        constants(); if (OFF) without();
     }
+    private void without() { MatterGl.without(grains, gather, told, mean); }
 
-    /** Its memory, 210 MB: made when a front that throws is told, seconds before its dust comes, and not for the smoke of a drone. */
+    /** Its memory, 210 MB: made when a front that throws is told, seconds before its dust comes, and not for the smoke of a drone; given back {@link #KEPT} after the last ({@link #comes}). */
     private void make() {
         if (of != 0 || none) return; MatterGl.forgetErrors();
         of = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16L * first[LEVELS], GL15C.GL_DYNAMIC_COPY); lists = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16L * 2 * LEVELS + 8L * first[LEVELS], GL15C.GL_DYNAMIC_COPY); sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 4L * ACROSS * UP * ACROSS, GL15C.GL_DYNAMIC_COPY);
@@ -53,17 +54,26 @@ final class Grains {
         density = MatterGl.texture(GL11C.glGenTextures(), GL30C.GL_R16F, ACROSS * UP * ACROSS * 8L / 7); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, density); GL42C.glTexStorage3D(GL12C.GL_TEXTURE_3D, MEANS, GL30C.GL_R16F, ACROSS, UP, ACROSS);
         GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MIN_FILTER, GL11C.GL_LINEAR_MIPMAP_LINEAR); GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, GL11C.GL_TEXTURE_MAG_FILTER, GL11C.GL_LINEAR);
         for (int a : new int[]{GL11C.GL_TEXTURE_WRAP_S, GL11C.GL_TEXTURE_WRAP_T, GL12C.GL_TEXTURE_WRAP_R}) GL11C.glTexParameteri(GL12C.GL_TEXTURE_3D, a, GL12C.GL_CLAMP_TO_EDGE);
-        if (GL11C.glGetError() != 0) { close(); none = true; }
+        if (GL11C.glGetError() != 0) { close(); none = true; without(); }
     }
 
     void constants() { e.pictured(grains); e.pictured(gather); e.pictured(told); e.pictured(mean); }
-    void close() { if (of != 0) { MatterGl.free(density, window); MatterGl.freeBuffers(of, lists, sums); of = window = 0; } }
+    void close() { if (of != 0) { MatterGl.free(density, window); MatterGl.freeBuffers(of, lists, sums); of = window = 0; } shown[0] = shown[1] = made = -1; fresh = true; }
 
     private static float cell(int l) { return CELL * (1 << l); }
     private static float reach(int l) { return .5f * ACROSS * cell(l) + 12; }
 
     /** A step begins: whether a throwing front comes near enough to the eye to wake them. */
-    void comes(Waves waves) { if (!OFF && waves.throwing()) make(); float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0) { until = e.time + LAST; crest = c; } }
+    void comes(Waves waves) {
+        if (!OFF && waves.throwing()) { make(); asked = e.time; } else if (of != 0 && e.time > Math.max(asked, until) + KEPT) close();
+        float c = of == 0 ? 0 : waves.crest(e.time, e.eyeX, e.eyeZ, 1.5f * reach(LEVELS - 1)); if (c > 0 && sees(e.eyeY, Math.max(e.law.ground, e.blocks.height(e.eyeX, e.eyeZ)), c)) { until = e.time + LAST; crest = c; }
+    }
+    /** Whether an eye so high has any dust of a crest over that ground in its windows: the widest ends {@link #UNDER} of its height under the eye. The rest is for an eye that comes down meanwhile. */
+    static boolean sees(float eye, float ground, float crest) { return eye - UNDER * UP * cell(LEVELS - 1) < ground + HIGHEST * crest + 60; }
+    private static final float UNDER = .75f;
+    /** Seconds the memory is kept after the last front, for the next burst of the same raid. */
+    private static final double KEPT = 30;
+    private double asked = -1e9;
     boolean on() { return of != 0 && e.time < until; }
 
     /** A part of a step: they wake where the front comes and go with its air. */
@@ -97,7 +107,7 @@ final class Grains {
     /** One window of the step's solution, a work of its own: all of them in one frame would be seen. */
     void gather(int l) {
         if (fresh) return; if (l == 0) { made = 0; while (made == shown[0] || made == shown[1]) made++; } if (made < 0) return;
-        float c = cell(l), low = Math.max(Math.min(e.law.ground, e.eyeY - 2) - 4 * c, e.eyeY - .75f * UP * c), snap = 8 * c; float[] w = {(float) Math.floor((e.eyeX - .5f * ACROSS * c) / snap) * snap, (float) Math.floor(low / c) * c, (float) Math.floor((e.eyeZ - .5f * ACROSS * c) / snap) * snap, c};
+        float c = cell(l), low = Math.max(Math.min(e.law.ground, e.eyeY - 2) - 4 * c, e.eyeY - UNDER * UP * c), snap = 8 * c; float[] w = {(float) Math.floor((e.eyeX - .5f * ACROSS * c) / snap) * snap, (float) Math.floor(low / c) * c, (float) Math.floor((e.eyeZ - .5f * ACROSS * c) / snap) * snap, c};
         int k = LEVELS * made + l, high = Math.clamp((int) Math.ceil((e.eyeY + HIGHEST * crest - w[1]) / c / 8), 1, UP / 8); System.arraycopy(w, 0, windows, 4 * k, 4); tops[k] = high * 8f / UP;
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, sums); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT); bind();
