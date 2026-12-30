@@ -70,8 +70,6 @@ public class BlastEchoes {
     private final OwnSources.Clock clock;
     private final Vec3 burst;
     private final TerrainEcho.Blast blast;
-    /** Direct-impact recording: this seed selects its variant — the same seed as the direct impact. */
-    public final long seed;
     private final CompletableFuture<float[]> grain;
     private final List<TerrainEcho.Reflection> found = new ArrayList<>();
     @Nullable
@@ -112,7 +110,6 @@ public class BlastEchoes {
         this.clock = clock;
         this.burst = burst;
         this.blast = blast;
-        this.seed = seed;
         this.grain = CompletableFuture.supplyAsync(() -> read(sound, seed), Util.backgroundExecutor())
                 .exceptionally(e -> {
                     LOG.warn("Terrain echo: can't read the blast sound: {}", e.toString());

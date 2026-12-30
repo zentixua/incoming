@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
@@ -27,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *  size and number that awaits the layer sheet ({@link FxAtlas}), and all together are not heavier than the limit in jar.
  */
 class FxAtlasTest {
-    private static final String DIR = "/assets/incoming/textures/fx/particle/";
+    private static final String DIR = "/assets/incoming/textures/fx/particle/", FIREBALL = "/assets/zentix_effects/textures/fireball/";
     /** Effect frames in jar - no more than a byte (task V: everything baked together - up to 8 MB). */
     static final long JAR_BUDGET = 8L << 20;
 
@@ -44,7 +45,7 @@ class FxAtlasTest {
     }
 
     private static void image(String name, int size) throws IOException {
-        try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + name)) {
+        try (InputStream in = FxAtlasTest.class.getResourceAsStream(FIREBALL + name)) {
             assertNotNull(in, name);
             BufferedImage img = ImageIO.read(in);
             assertEquals(size, img.getWidth(), name);
@@ -114,7 +115,7 @@ class FxAtlasTest {
     @Test
     void burningFireballKeepsItsInteriorContrast() throws IOException {
         for (int i = 0; i < 10; i++) {
-            try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + String.format(Locale.ROOT, "fireball_%02d.png", i))) {
+            try (InputStream in = FxAtlasTest.class.getResourceAsStream(FIREBALL + String.format(Locale.ROOT, "fireball_%02d.png", i))) {
                 assertNotNull(in);
                 BufferedImage img = ImageIO.read(in);
                 double[] light = new double[img.getWidth() * img.getHeight()];
@@ -141,7 +142,7 @@ class FxAtlasTest {
     @Test
     void fireballRimIsWarmAndNotGhostly() throws IOException {
         for (int i = 0; i < 10; i++) {
-            try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + String.format(Locale.ROOT, "fireball_%02d.png", i))) {
+            try (InputStream in = FxAtlasTest.class.getResourceAsStream(FIREBALL + String.format(Locale.ROOT, "fireball_%02d.png", i))) {
                 assertNotNull(in);
                 BufferedImage img = ImageIO.read(in);
                 int orange = 0, hot = 0, white = 0;
@@ -201,7 +202,7 @@ class FxAtlasTest {
     }
 
     private static BufferedImage read(String name) throws IOException {
-        try (InputStream in = FxAtlasTest.class.getResourceAsStream(DIR + name)) {
+        try (InputStream in = FxAtlasTest.class.getResourceAsStream(FIREBALL + name)) {
             assertNotNull(in, name);
             return ImageIO.read(in);
         }
@@ -250,10 +251,11 @@ class FxAtlasTest {
     /** Everything baked and drawn with the code for the effects layer in jar is no heavier than {@link #JAR_BUDGET}. */
     @Test
     void framesFitTheJarBudget() throws IOException {
-        Path dir = Path.of("src/main/resources" + DIR);
-        long bytes;
-        try (Stream<Path> files = Files.list(dir)) {
-            bytes = files.mapToLong(p -> p.toFile().length()).sum();
+        long bytes = 0;
+        for (Path dir : List.of(Path.of("src/main/resources" + DIR), Path.of("effects/src/blast/resources" + FIREBALL))) {
+            try (Stream<Path> files = Files.list(dir)) {
+                bytes += files.mapToLong(p -> p.toFile().length()).sum();
+            }
         }
         assertTrue(bytes <= JAR_BUDGET, "effects shots " + bytes / 1024 + " KB");
     }
