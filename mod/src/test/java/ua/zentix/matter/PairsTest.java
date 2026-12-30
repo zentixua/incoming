@@ -312,6 +312,13 @@ class PairsTest {
         for (double spell : new double[]{.1, .2, .5, 1.2}) { double now = 40, end = 37.5; for (int k = 0; k < 20; k++) { end += Matter.covers(now, end, spell); now += spell; assertTrue(now - end < Math.max(spell - .4, 0) + .05 && end - now < .05, spell + " s a step: " + (now - end) + " s behind after " + k); } }
     }
 
+    /** Long steps in sight are for a while after a time nobody saw: a burst ends that for good, and so does a clock set back in another world. */
+    @Test
+    void longStepsInSightAreForAWhile() {
+        Matter.After a = new Matter.After(); assertFalse(a.now(5)); a.unseen(600); assertTrue(a.now(600)); assertTrue(a.now(609)); assertFalse(a.now(610)); assertFalse(a.now(605), "over is over");
+        a.unseen(600); a.over(); assertFalse(a.now(601)); a.unseen(700); assertTrue(a.now(701)); assertFalse(a.now(0), "another world"); assertFalse(a.now(701));
+    }
+
     /** A card too slow for all strides of a gap takes fewer and longer ones: the crossing ends within a second or with the step that second ends in, or with as many as 6 s each need where that takes longer, where the clock is. */
     @Test
     void aGapIsCrossedInASecondOnAnyCard() {

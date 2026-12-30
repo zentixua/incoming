@@ -55,7 +55,7 @@ final class LabSlow {
     private static boolean one(LabPlay play, double away, double seconds, Map<String, String> set) throws Exception {
         MatterEngine e = play.lab.engine; e.wait = set.containsKey("keep"); Matter m = play.matter; Card card = new Card(e, f(set, "card", .1f), (long) (1000 * f(set, "thread", 10))); double game = f(set, "game", 25), hitch = f(set, "hitch", 0), hitches = f(set, "hitches", 2.5f), step = 0; boolean hitched = false; boolean still = f(set, "still", 0) > 0, log = f(set, "log", 0) > 0;
         // the time before is no part of it: a quick card
-        m.load = new Load(card, () -> card.now); m.wall = e.wall = () -> card.now; play.hide(f(set, "from", 4), 0); m.load.free = false; card.steps = e.steps; m.wall = e.wall = card::look;
+        m.load = new Load(card, () -> card.now); m.wall = e.wall = () -> card.now; play.hide(f(set, "from", 4), 0); m.load.free = false; if (f(set, "gap", away > 0 ? 1 : 0) <= 0) m.play(); card.steps = e.steps; m.wall = e.wall = card::look;
         // the smoke's own clock is the engine's time: what is let go is missing there
         double from = play.air.now, had = from - m.start, first = Double.NaN, second = 0, last = 0, most = 0, longest = 0, stood = 0, picture = Double.NaN, since = 0; long zero = card.now; int steps = e.steps; Matter.Hidden hidden = new Matter.Hidden(); hidden.drawn();
         for (long k = 1; k <= Math.round(away * 20); k++) {
