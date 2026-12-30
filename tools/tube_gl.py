@@ -215,6 +215,19 @@ if sys.argv[1:2] == ["picture"]:
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8)).save(sys.argv[2])
     raise SystemExit
 
+# a wide trail beside a nuclear ball that lights it a hundred times over white: one side lit, the other in its shade, lumps on both. By a light held under white after its shade it was one even orange patch
+smoke = Smoke(320, 180)
+smoke.set(TubeSunC=(.05, .04, .03), TubeSkyC=(.03, .035, .05), TubeOpen=(.06, .06, .08))
+for name, column in (("FxBalls", (1500, 0, 2000, 218)), ("FxBallLight", (170, 80, 23, 1))):
+    whole = np.zeros((4, 4), np.float32)
+    whole[0] = column
+    g.glUniformMatrix4fv(g.glGetUniformLocation(smoke.program, name), 1, False, whole)
+y = np.linspace(-700, 700, 12)
+seen = smoke.draw([(0, v, 900) for v in y], [60] * 12, [4] * 12, [60] * 12, 50, (0, .1, 1))
+bright = (seen[..., :3] @ (.2126, .7152, .0722) / np.maximum(seen[..., 3], 1e-3)).mean(0)
+lit, shaded = bright[168:184].mean(), bright[136:152].mean()      # as far from its middle on both sides, where it hides what is behind it
+check(shaded < .88 * lit, f"a wide trail beside a nuclear ball: its shaded side {shaded:.2f} on the screen, the lit one {lit:.2f}")
+
 # a trail is as wide and as opaque on the mean as the law's Gaussian: clumps hide smoke behind smoke, and that is made up for (tubeEvened)
 smoke = Smoke(1440, 300)
 g.glEnable(g.GL_SCISSOR_TEST)      # only the middle third is measured: away from the ends of the trail

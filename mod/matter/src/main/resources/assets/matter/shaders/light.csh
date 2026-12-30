@@ -129,7 +129,7 @@ const float ROUND_ = .3, BY_DAY = .2;                     // presentation: of a 
 // presentation: that light goes through the dust round the burst far more easily than the eye does: CLEAR of what other light loses on its way there, and NARROW of it once more over the last NEARBY m, which is what darkens the face. So the crest of a wave and all that stands out behind it is lit, its face turned
 // away is dark by the dust behind it, foot most, and every billow has a side of its own. So much is lost far off as .03 to .06 a metre of a wave's dust, which is 1 to 2 thick to the eye. By the full loss a wave was lit in its uppermost metre alone, and face and mass were of one tone
 const float CLEAR = .07, NARROW = 1.6, NEARBY = 16., KEY = .8;
-// Smoke (soot and drops) is no such dust: it hangs as a body of its own, thin a metre and wide, .02 a metre over 150 m for an ICBM's trail of a minute and a half. NEARBY took a fifth of the light off its far side, and it hung as one even orange
+// Smoke (soot and drops) is no such dust: it hangs as a body of its own, thin a metre and wide, .02 a metre over 150 m for the trail of a great motor a minute old. NEARBY took a fifth of the light off its far side, and it hung as one even orange
 // patch. So its shade is that of all its body, by diffusion, BODY m of the way to the ball at most: what lies farther off is the dust round the burst again
 const float BODY = 400.;
 // presentation: BALLLIT: near dust in this light is a dark brown; at 1.6 it glowed. TAWNY: what comes round, from dust to dust, is browner than the ball's own light, or near dust was orange-pink; what the ball lights straight keeps its colour: far crests
@@ -210,9 +210,10 @@ void main() {
             if (max(ball[i].c.x, max(ball[i].c.y, ball[i].c.z)) * max(max(w, near), wall * u * u * left) < 2e-3) continue;
             // and as far as to the ball, by great clouds: with an end for small cells the near dust was lit through a kilometre of it, up to a straight edge
             float deep = -.42 * depth(own, e / max(r, 1e-3), L, 4, great_ > 0. ? TOP + 1 : 5, max(r - R, 0.)), through = exp(deep), by_ = wall > 0. ? exp(CLEAR * deep - .42 * NARROW * depth(own, e / max(r, 1e-3), L, 4, 2, min(NEARBY, max(r - R, 0.)))) : 0., much = smoke * off;
+            vec3 round_ = mix(ROUND_, BY_DAY, DAYLIT) * mix(TAWNY, vec3(1), much);
             if (wall > 0. && much > 0.) by_ = mix(by_, exp(CLEAR * deep - .42 * depth(own, e / max(r, 1e-3), L, 4, TOP + 1, min(BODY, max(r - R, 0.)))), much);
             // thick dust round a great burst is a wall to it, not a ball lit on one side: as much falls on it as on the ground there (the falloff of the drawn ball's light), and of what leaves the cloud alone
-            glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; vec3 falls = ball[i].c.rgb * u * u * left * wall, round_ = mix(ROUND_, BY_DAY, DAYLIT) * mix(TAWNY, vec3(1), much); beyond += falls * (KEY * by_ + sky * round_); open_ += falls * mix(KEY * by_ + sky * round_, KEY + round_, much);
+            glow += ball[i].c.rgb * w * (1. - wall) * through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall * (KEY * by_ + sky * round_); open_ += ball[i].c.rgb * u * u * left * wall * mix(KEY * by_ + sky * round_, KEY + round_, much);
             // a core: held back by itself, then its fall. Held back with the rest, that fall would put out a lamp or a house on fire beside it; the ball it was goes as the fourth power, so evenly once held back
             if (near > 0.) { vec3 to_ = ball[i].c.rgb * all_ * exp(deep * mix(1., SEEPS, smoothstep(.55, .9, e.y / max(r, 1e-3)))); heart += to_ * near * pow(max(max(to_.r, max(to_.g, to_.b)) / FIRELIT, 1.), -.75); }
         }

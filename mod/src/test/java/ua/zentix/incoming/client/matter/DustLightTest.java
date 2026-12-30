@@ -53,6 +53,24 @@ class DustLightTest {
         assertTrue(light.contains("near = core * min(2. - dies, 1.)") && light.contains("was = 1. - core;") && light.contains("through * was * was * was * was; beyond += ball[i].c.rgb * u * u * left * wall"));
     }
 
+    /**
+     * Smoke that hangs far from a nuclear ball has a lit side and a shaded one, by the engine's own numbers: a trail of a minute and a half, 150 m wide and .02 a metre thick, in light many times over white. Its shade was that of its last
+     * 16 m and was held back under white together with the light, so both sides were alike and it hung as an even orange patch.
+     */
+    @Test
+    void farSmokeHasAShadedSide() throws IOException {
+        String light = Files.readString(Path.of("matter/src/main/resources/assets/matter/shaders/light.csh"));
+        double body = number(light, "BODY"), clear = number(light, "CLEAR"), key = number(light, "KEY"), round = number(light, "BY_DAY"), wide = 150, thick = .02;
+        double through = Math.exp(-.42 * thick * (Math.min(body, wide) + clear * wide)), sky = Math.exp(-.42 * thick * wide / 2);
+        double shaded = (key * through + round * sky) / (key + round), shown = Math.pow(shaded, 1 / 2.2);
+        assertTrue(shown < .75, "its far side is " + shown + " as bright on the screen as the near one");
+        assertTrue(light.contains("lit = max(open_.x, max(open_.y, open_.z)) * gives; if (lit > BALLLIT)"), "held back by the light it stands in, not by what comes through");
+    }
+
+    private static double number(String shader, String name) {
+        var m = java.util.regex.Pattern.compile("\\b" + name + " = (\\d*\\.?\\d*)").matcher(shader); assertTrue(m.find(), name); return Double.parseDouble(m.group(1));
+    }
+
     /** For a player who switched the flash off nothing the ball lights is white, and far dust is no darker than the land, by the engine's own law of a great ball's light, at every distance and brightness of the frame. */
     @Test
     void withTheFlashOffNoSmokeIsWhiteAndNoneBlack() {
