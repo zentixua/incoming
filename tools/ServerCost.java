@@ -4,9 +4,10 @@ import java.util.stream.Collectors;
 import jdk.jfr.consumer.*;
 
 /**
- * What each system of the server costs, from a Java recording: {@code java tools/ServerCost.java <file.jfr> [<name>:<from>:<to> …]}, windows in ms of the epoch (none: the whole
+ * What each system of the server costs, from a Java recording: {@code java tools/ServerCost.java <file.jfr> [cores=<n>] [<name>:<from>:<to> …]}, windows in ms of the epoch (none: the whole
  * recording). One line of JSON a window; {@code tools/server_bench.py cost} makes tables of it. The ticks are the mod's own events (zentix.Tick, {@code base/inside/TickTrace}); the parts
  * of a tick are the samples of the server thread taken inside it, times the processor time of the ticks: with few samples a small part is a guess, so their number is told.
+ * Native work (zlib) gives fewer samples than it takes: for threads other than the server's the cores are exact, the shares are not.
  */
 class ServerCost {
     /** Ours, by package or class: the innermost frame of ours that is in this list names the system. The longest prefix that fits holds. */
@@ -17,7 +18,7 @@ class ServerCost {
 
     static {
         String i = "ua.zentix.incoming.";
-        for (String p : List.of("strike.", "entity.", "guidance.", "launcher.", "target.", "util.TerrainSurvey", "util.Relief")) OURS.put(i + p, "strikes and flight");
+        for (String p : List.of("strike.", "entity.", "guidance.", "launcher.", "target.", "util.TerrainSurvey", "util.Relief", "sound.", "claim.", "item.")) OURS.put(i + p, "strikes and flight");
         OURS.put(i + "defense.", "air defense");
         OURS.put(i + "warhead.", "warheads");
         OURS.put("ua.zentix.blast.", "warheads");
@@ -27,10 +28,13 @@ class ServerCost {
         OURS.put(i + "nuclear.MobPanic", "fright of mobs");
         OURS.put("ua.zentix.destruction.", "falls");
         OURS.put("ua.zentix.fire.", "fires");
+        OURS.put("ua.zentix.fires.", "fires");
+        OURS.put("ua.zentix.explosions.", "warheads");
         OURS.put(i + "nuclear.world.NukeFires", "fires");
         OURS.put(i + "legacy.", "fires");
         OURS.put(i + "grid.", "blackout");
-        for (String p : List.of("work.ChunkDelivery", "work.BlockLighting", "work.ChunkLoadPace", "compat.", "net.ChunkLine")) OURS.put(i + p, "our chunks to players, light");
+        for (String p : List.of("work.ChunkDelivery", "work.BlockLighting", "work.ChunkLoadPace", "compat.Dh", "compat.Voxy", "compat.Lod", "compat.CopyLight", "net.ChunkLine")) OURS.put(i + p, "our chunks to players, light");
+        OURS.put(i + "compat.", "our links to other mods");
         OURS.put(i + "rig.", "the bench itself");
     }
 
@@ -39,10 +43,11 @@ class ServerCost {
         long from, to;
         final List<RecordedEvent> ticks = new ArrayList<>();
         final TreeMap<Long, long[]> spans = new TreeMap<>();
-        final Map<String, Part> in = new HashMap<>(), out = new HashMap<>(), background = new HashMap<>(), heap = new HashMap<>();
+        final Map<String, Part> in = new HashMap<>(), out = new HashMap<>(), background = new HashMap<>(), heap = new HashMap<>(), waited = new HashMap<>();
         final Map<String, Double> cores = new HashMap<>();
         final Map<Long, Map<String, Integer>> byTick = new HashMap<>();
-        int samplesIn, samplesOut, samplesBack, pauses;
+        final Map<Long, Double> standing = new HashMap<>();
+        int samplesIn, samplesOut, samplesBack, pauses, cut;
         double allocated, paused, longest;
         long used, most;
     }
@@ -64,7 +69,13 @@ class ServerCost {
 
     public static void main(String[] a) throws Exception {
         List<Window> windows = new ArrayList<>();
+        int cpus = 0;
         for (String s : List.of(a).subList(1, a.length)) {
+            // what the server was allowed: the load of a thread is a share of that, and the recording names the whole machine
+            if (s.startsWith("cores=")) {
+                cpus = Integer.parseInt(s.substring(6));
+                continue;
+            }
             String[] p = s.split(":");
             Window w = new Window();
             w.name = p[0];
@@ -78,13 +89,12 @@ class ServerCost {
             w.to = Long.MAX_VALUE;
             windows.add(w);
         }
-        int cpus = 0;
         // events are not in order: the ticks first
         try (RecordingFile f = new RecordingFile(Path.of(a[0]))) {
             while (f.hasMoreEvents()) {
                 RecordedEvent e = f.readEvent();
                 String type = e.getEventType().getName();
-                if (type.equals("jdk.CPUInformation")) cpus = e.getInt("hwThreads");
+                if (cpus == 0 && type.equals("jdk.CPUInformation")) cpus = e.getInt("hwThreads");
                 if (!type.equals("zentix.Tick")) continue;
                 for (Window w : windows) if (in(w, e)) {
                     w.ticks.add(e);
@@ -92,9 +102,12 @@ class ServerCost {
                 }
             }
         }
+        Set<Long> allocated = new HashSet<>();
         try (RecordingFile f = new RecordingFile(Path.of(a[0]))) {
             while (f.hasMoreEvents()) {
                 RecordedEvent e = f.readEvent();
+                // a thread's first weighs all it allocated since it began, before the recording too
+                if (e.getEventType().getName().equals("jdk.ObjectAllocationSample") && (e.getThread() == null || allocated.add(e.getThread().getId()))) continue;
                 for (Window w : windows) if (in(w, e)) take(w, e, cpus);
             }
         }
@@ -115,16 +128,15 @@ class ServerCost {
             case "jdk.ExecutionSample", "jdk.NativeMethodSample" -> {
                 RecordedThread t = e.getThread("sampledThread");
                 if (t == null || e.getStackTrace() == null) return;
+                if (waits(e.getStackTrace().getFrames())) return;
+                if (e.getStackTrace().isTruncated()) w.cut++;
                 Found is = system(e.getStackTrace().getFrames());
                 if (!"Server thread".equals(t.getJavaName())) {
-                    // a thread that waits in a native call works as little as one that is parked
-                    if (e.getEventType().getName().equals("jdk.NativeMethodSample") && waits(e.getStackTrace().getFrames().get(0))) return;
                     if (pool(t).equals("Bench sink")) return;
                     w.samplesBack++;
                     w.background.computeIfAbsent(is.system, k -> new Part()).add(1, is.method, pool(t));
                     return;
                 }
-                if (waits(e.getStackTrace().getFrames().get(0))) return;
                 long at = nanos(e.getStartTime());
                 var tick = w.spans.floorEntry(at);
                 if (tick != null && at <= tick.getValue()[0]) {
@@ -135,6 +147,15 @@ class ServerCost {
                     w.samplesOut++;
                     w.out.computeIfAbsent(is.system, k -> new Part()).add(1, is.method, "");
                 }
+            }
+            // the server's thread stands still inside a tick: for a lock, for another thread's result
+            case "jdk.ThreadPark", "jdk.JavaMonitorEnter", "jdk.JavaMonitorWait" -> {
+                if (e.getStackTrace() == null || e.getThread() == null || !"Server thread".equals(e.getThread().getJavaName())) return;
+                var tick = w.spans.floorEntry(nanos(e.getStartTime()));
+                if (tick == null || nanos(e.getStartTime()) > tick.getValue()[0]) return;
+                Found is = system(e.getStackTrace().getFrames());
+                w.waited.computeIfAbsent(is.system, k -> new Part()).add(e.getDuration().toNanos() / 1e6, is.method, "");
+                w.standing.merge(tick.getKey(), e.getDuration().toNanos() / 1e6, Double::sum);
             }
             case "jdk.ObjectAllocationSample" -> {
                 double b = e.getLong("weight");
@@ -147,6 +168,8 @@ class ServerCost {
                 // a share of the whole machine since the thread's last such event, ten seconds or, for a thread that ended, less
                 w.cores.merge(pool(e.getThread()), (e.getFloat("user") + e.getFloat("system")) * (double) cpus, Double::sum);
             }
+            // the collector's threads are nobody's in the events above; at its pauses only
+            case "jdk.GCCPUTime" -> w.cores.merge("collector, in its pauses", (e.getDuration("userTime").toNanos() + e.getDuration("systemTime").toNanos()) / 1e10, Double::sum);
             case "jdk.GarbageCollection" -> {
                 w.pauses++;
                 w.paused += e.getDuration("sumOfPauses").toNanos() / 1e6;
@@ -161,13 +184,17 @@ class ServerCost {
         }
     }
 
-    private static boolean waits(RecordedFrame top) {
-        String m = top.getMethod().getName();
-        return m.startsWith("epollWait") || name(top).startsWith("sun.nio.ch.EPoll") || m.equals("readBytes") || m.equals("park") || m.equals("accept") || m.equals("poll") || m.equals("poll0") || m.equals("wait0") || m.startsWith("read") && name(top).startsWith("sun.nio.ch") || m.equals("sleep0") || m.equals("waitForReferencePendingList");
+    /** A thread that waits in a native call works as little as one that is parked, and so does the server between its ticks. */
+    private static boolean waits(List<RecordedFrame> stack) {
+        String t = name(stack.get(0)), m = stack.get(0).getMethod().getName();
+        if (t.startsWith("sun.nio.ch.") && (m.startsWith("wait") || m.startsWith("epollWait") || m.startsWith("poll") || m.startsWith("accept") || m.startsWith("read"))) return true;
+        if (m.equals("park") && t.endsWith(".Unsafe") || m.equals("wait0") || m.equals("sleep0") || m.equals("readBytes") && t.equals("java.io.FileInputStream") || m.equals("waitForReferencePendingList")) return true;
+        for (RecordedFrame f : stack) if (f.getMethod().getName().equals("waitForTasks") && name(f).startsWith("net.minecraft.")) return true;
+        return false;
     }
 
     private static String pool(RecordedThread t) {
-        if (t == null || t.getJavaName() == null) return "the Java machine (collector, compiler)";
+        if (t == null || t.getJavaName() == null) return "the Java machine";
         return t.getJavaName().replaceAll("[-# ]*\\d+$", "");
     }
 
@@ -284,6 +311,7 @@ class ServerCost {
         num(b, "worst", all.isEmpty() ? 0 : all.get(n - 1));
         num(b, "over50", all.stream().filter(d -> d > 50).count());
         num(b, "samples", w.samplesIn);
+        num(b, "cut", (double) w.cut / Math.max(1, w.samplesIn + w.samplesOut + w.samplesBack));
         num(b, "tickAllocatedMb", bytes / (1 << 20));
         num(b, "allocatedMb", w.allocated / (1 << 20));
         num(b, "pauses", w.pauses);
@@ -293,6 +321,7 @@ class ServerCost {
         num(b, "heapMostMb", w.most >> 20);
         parts(b, "systems", w.in, perSample);
         parts(b, "between", w.out, perSample);
+        parts(b, "waits", w.waited, 1. / n);
         parts(b, "background", w.background, 1. / Math.max(1, w.samplesBack));
         parts(b, "allocation", w.heap, 1. / (1 << 20));
         b.append(',').append(q("cores")).append(":{");
@@ -305,7 +334,7 @@ class ServerCost {
         b.append(slow.stream().limit(5).map(t -> {
             Map<String, Integer> of = w.byTick.getOrDefault(nanos(t.getStartTime()), Map.of());
             int sum = Math.max(1, of.values().stream().mapToInt(x -> x).sum());
-            return "{" + q("ms") + ":" + f(t.getDuration().toNanos() / 1e6) + "," + q("cpu") + ":" + f(t.getDuration("cpu").toNanos() / 1e6) + "," + q("at") + ":" + f((nanos(t.getStartTime()) - begun) / 1e9) + "," + q("held") + ":["
+            return "{" + q("ms") + ":" + f(t.getDuration().toNanos() / 1e6) + "," + q("cpu") + ":" + f(t.getDuration("cpu").toNanos() / 1e6) + "," + q("stood") + ":" + f(w.standing.getOrDefault(nanos(t.getStartTime()), 0.)) + "," + q("at") + ":" + f((nanos(t.getStartTime()) - begun) / 1e9) + "," + q("held") + ":["
                     + of.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(4).map(x -> q(x.getKey() + " " + 100 * x.getValue() / sum + " %")).collect(Collectors.joining(",")) + "]}";
         }).collect(Collectors.joining(",")));
         return b.append("]}").toString();

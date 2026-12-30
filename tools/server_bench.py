@@ -3,6 +3,7 @@
 
   tools/server_bench.py run [scene …] [--label main] [--after 600] [--cores 2] [--runs 1]     no scene named: all
   tools/server_bench.py table <dir> [<dir> …]       the tables of runs again; of two: side by side
+  tools/server_bench.py table --reread <dir>        from the recordings anew, after a change of ServerCost.java
   tools/server_bench.py cost <file.jfr>             the same of any recording of a server, one from a real game too
 
 A scene has a server of its own (the mod with -PworldMods, Create and Sable beside it), three stand-in players on real lines over the loopback (devtest BenchProbe) and no client that
@@ -81,7 +82,7 @@ class Bench(line.Line):
         self.rcon(f"incoming salvo drone 4 20 at {AT - 1500} -1200")
         self.ready()
         self.settle_chunks()
-        self.jfr("start", "settings=profile", "jdk.ExecutionSample#period=5ms", "jdk.NativeMethodSample#period=5ms", "maxsize=2g", f"filename={self.out / 'bench.jfr'}")
+        self.jfr("start", "settings=profile", "jdk.ExecutionSample#period=5ms", "jdk.NativeMethodSample#period=5ms", "jdk.ThreadPark#threshold=1ms", "jdk.JavaMonitorEnter#threshold=1ms", "jdk.JavaMonitorWait#threshold=1ms", "maxsize=2g", f"filename={self.out / 'bench.jfr'}")
         time.sleep(5)
         lasts, _ = SCENES[self.scene]
         self.span("during", lasts, self.begin)
@@ -134,10 +135,10 @@ class Bench(line.Line):
             soak.say(self.rcon(f"incoming nuke now at {AT + 16 * CITY + 150} 61 0 {s[4:]} ground"))
 
 
-def cost(jfr, marks=()):
+def cost(jfr, marks=(), cores=0):
     """One dict a window (tools/ServerCost.java)."""
     env = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
-    out = subprocess.run(["java", "-Xmx3g", str(soak.ROOT / "tools/ServerCost.java"), str(jfr)] + [f"{m['name']}:{m['from']}:{m['to']}" for m in marks], capture_output=True, text=True, env=env)
+    out = subprocess.run(["java", "-Xmx3g", str(soak.ROOT / "tools/ServerCost.java"), str(jfr)] + ([f"cores={cores}"] if cores else []) + [f"{m['name']}:{m['from']}:{m['to']}" for m in marks], capture_output=True, text=True, env=env)
     if out.returncode:
         raise RuntimeError(out.stderr)
     return [json.loads(row) for row in out.stdout.splitlines() if row.startswith("{")]
@@ -158,6 +159,19 @@ def sent(out, mark):
     return all_
 
 
+def write(out, result, marks):
+    rows = cost(out / "bench.jfr", marks, result["cores"])
+    for row, mark in zip(rows, marks):
+        row |= {"scene": result["scene"], "mark": mark, "sent": sent(out, mark)}
+    (out / "result.json").write_text(json.dumps(result | {"windows": rows}, indent=1))
+    return rows
+
+
+def signals():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+
+
 def run(scene, args, label):
     soak.RUN = BENCH / label / scene
     soak.SERVER = soak.RUN / "server"
@@ -170,11 +184,11 @@ def run(scene, args, label):
     finally:
         soak.stop_all()
         soak.started.clear()
-    rows = cost(soak.RUN / "bench.jfr", b.marks)
-    for row, mark in zip(rows, b.marks):
-        row |= {"scene": scene, "mark": mark, "sent": sent(soak.RUN, mark)}
+        # it holds the signals off for good, and there are scenes to come
+        signals()
     commit = subprocess.check_output(["git", "-C", str(soak.ROOT), "rev-parse", "--short", "HEAD"], text=True).strip()
-    (soak.RUN / "result.json").write_text(json.dumps({"scene": scene, "commit": commit, "cores": args.cores or os.cpu_count(), "after": args.after, "windows": rows}, indent=1))
+    r = {"scene": scene, "commit": commit, "cores": args.cores or os.cpu_count(), "after": args.after}
+    rows = write(soak.RUN, r, b.marks)
     shutil.copy(soak.SERVER / "logs/latest.log", soak.RUN / "server.log")
     shutil.rmtree(soak.SERVER / "world")
     detail(rows)
@@ -188,30 +202,35 @@ def detail(rows, least=.02):
             print(f"\n{r['name']}: no zentix.Tick in it (a recording of an older build, or not of a server)")
             continue
         print(f"\n**{r.get('scene', '')} {r['name']}**: {r['ticks']:.0f} ticks in {r['seconds']:.0f} s; {r['avg']:.2f} ms a tick ({r['cpu']:.2f} of them work), 95 % {r['p95']:.1f}, 99 % {r['p99']:.1f}, worst {r['worst']:.0f}, "
-              f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {r['samples']:.0f} samples")
-        print("| system | ms a tick | between ticks | on other threads, % | allocated, MB/s | what holds it |\n|---|---|---|---|---|---|")
-        by = {k: {p["system"]: p for p in r[k]} for k in ("systems", "between", "background", "allocation")}
-        names = sorted({n for v in by.values() for n in v}, key=lambda n: -sum(by[k].get(n, {"cost": 0})["cost"] for k in ("systems", "between")))
+              f"{r['over50']:.0f} over 50 ms; allocated {r['allocatedMb'] / max(1, r['seconds']):.0f} MB/s; {r['pauses']:.0f} collections, {r['pausedMs']:.0f} ms, longest {r['longestPause']:.0f}; heap after them {r['heapAfterMb']:.0f} MB; {r['mark']['chunks'] + " chunks loaded at the end; " if "mark" in r else ""} {r['samples']:.0f} samples"
+              + (f"; {100 * r['cut']:.0f} % of the stacks are cut short and may stand in a wrong line (-XX:FlightRecorderOptions=stackdepth=200)" if r["cut"] > .05 else ""))
+        print("| system | ms a tick | stands and waits | between ticks | on other threads, % | allocated, MB/s | what holds it |\n|---|---|---|---|---|---|---|")
+        by = {k: {p["system"]: p for p in r[k]} for k in ("systems", "waits", "between", "background", "allocation")}
+        names = sorted({n for v in by.values() for n in v}, key=lambda n: -sum(by[k].get(n, {"cost": 0})["cost"] for k in ("systems", "waits", "between")))
         for n in names:
             get = lambda k: by[k].get(n, {"cost": 0})["cost"]  # noqa: E731
             heap = get("allocation") / max(1, r["seconds"])
-            if get("systems") + get("between") < least and get("background") < .02 and heap < 1:
+            if get("systems") + get("waits") + get("between") < least and get("background") < .02 and heap < 1:
                 continue
-            main = by["systems"].get(n) or by["between"].get(n) or by["background"].get(n) or by["allocation"].get(n)
-            print(f"| {n} | {get('systems'):.2f} | {get('between'):.2f} | {100 * get('background'):.0f} | {heap:.1f} | " + "; ".join(f"{m} {100 * c / max(1e-9, main['cost']):.0f} %" for m, c in list(main["methods"].items())[:4]) + " |")
+            main = by["systems"].get(n) or by["waits"].get(n) or by["between"].get(n) or by["background"].get(n) or by["allocation"].get(n)
+            print(f"| {n} | {get('systems'):.2f} | {get('waits'):.2f} | {get('between'):.2f} | {100 * get('background'):.0f} | {heap:.1f} | " + "; ".join(f"{m} {100 * c / max(1e-9, main['cost']):.0f} %" for m, c in list(main["methods"].items())[:4]) + " |")
         print("Cores: " + ", ".join(f"{k} {v:.2f}" for k, v in list(r["cores"].items())[:8] if v > .005))
         for s in r["slowest"][:3]:
-            print(f"- {s['ms']:.0f} ms ({s['cpu']:.0f} of work) at {s['at']:.0f} s: " + "; ".join(s["held"]))
+            print(f"- {s['ms']:.0f} ms ({s['cpu']:.0f} of work, {s['stood']:.0f} stood waiting) at {s['at']:.0f} s: " + "; ".join(s["held"]))
         for name, p in r.get("sent", {}).items():
             print(f"- {name} was sent {p['mb']:.2f} MB, {p['worstKb']:.0f} KB in the worst second: " + ", ".join(f"{k} {b:.2f}" for k, b in p["most"].items()))
 
 
-def load(d):
-    """Result of a scene: of several runs (<label>.1, .2 …) the one in the middle by its mean tick."""
+def runs(d):
+    """The folders of a label: of one run, or of several (<label>.1, .2 …)."""
     d = pathlib.Path(d)
-    dirs = [d] if d.exists() else sorted(d.parent.glob(d.name + ".*"))
+    return [x for x in [d, *sorted(d.parent.glob(d.name + ".[0-9]*"))] if x.is_dir()]
+
+
+def load(d):
+    """Result of a scene: of several runs the one in the middle by its mean tick."""
     found = {}
-    for x in dirs:
+    for x in runs(d):
         for f in x.glob("*/result.json"):
             r = json.loads(f.read_text())
             found.setdefault(r["scene"], []).append(r)
@@ -220,6 +239,8 @@ def load(d):
 
 def table(dirs, details):
     all_ = [load(d) for d in dirs]
+    for d, a in zip(dirs, all_):
+        print(f"{pathlib.Path(d).name}: " + "; ".join(sorted({f"commit {r['commit']}, {r['cores']} cores, {r['after']} s after a scene" for r in a.values()})))
     if details:
         for a in all_:
             for s in SCENES:
@@ -253,14 +274,23 @@ def main():
     a.add_argument("--cores", type=int, default=0, help="processors the server may use (0: all)")
     a.add_argument("--heap", default="4g")
     a.add_argument("--details", action="store_true", help="table: every scene by system")
+    a.add_argument("--reread", action="store_true", help="table: count the recordings anew")
     args = a.parse_args()
     if args.what == "cost":
         return detail(cost(args.of[0]))
     if args.what == "table":
+        for f in [f for d in (args.of if args.reread else []) for x in runs(d) for f in x.glob("*/result.json")]:
+            r = json.loads(f.read_text())
+            marks = [w["mark"] for w in r.pop("windows")]
+            write(f.parent, r, marks)
         return table(args.of or [BENCH / args.label], args.details)
     if wrong := [s for s in args.of if s not in SCENES]:
         a.error(f"no such scene: {wrong}")
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    signals()
+    # an older run of the same scenes under this label is not mixed into the table
+    for x in runs(BENCH / args.label):
+        for scene in args.of or SCENES:
+            (x / scene / "result.json").unlink(missing_ok=True)
     os.environ["JAVA_TOOL_OPTIONS"] = os.environ.get("JAVA_TOOL_OPTIONS", "") + " -Dincoming.line=true -Dincoming.bench=true -XX:FlightRecorderOptions=stackdepth=200" + (f" -XX:ActiveProcessorCount={args.cores}" if args.cores else "")
     if args.cores:
         os.sched_setaffinity(0, range(args.cores))
