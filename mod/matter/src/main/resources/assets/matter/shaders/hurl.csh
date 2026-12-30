@@ -16,7 +16,7 @@ vec3 slope(int seed, vec3 p) {
 }
 // presentation: whirls two crests to a fifth of one wide, each about as strong as the next, by the reference's: they turn whole billows over, up and down, and go on after the roll: the mass behind the crest lives. Without a source of
 // their own, or the pressure would undo them. Two sets, that take turns TURNS times a throw: so a place is driven round, and not one way for ever
-const float TURNS = 3.5;
+const float TURNS = 2.4;
 void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
     one = two = vec3(0);
     for (int k = 0; k < 3; k++) {
@@ -25,18 +25,16 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
         one += told * cross(a, b); two += told * cross(b, d);
     }
 }
-// presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
-// churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(2.5, 5.);
-// presentation: behind the front they push only air slower than this, in throws: the reference churns at 11 to 18 m/s of a throw of 50. They push forty times as hard as the dust weighs, and in cells of a metre nothing else slows them: by the
-// eye they went on until the dust stood up as a hill over a head thirty metres up
-const vec2 CHURNS = vec2(.2, .42);
+// presentation: how fast they are at the edge (its dust bursts up in lobes) and behind it, in throws, and how soon the air has their speed, times a throw. When behind the front they begin to end and have ended, throws: the reference's mass churns at
+// 11 to 18 m/s of a throw of 50 for as long as it is seen, ours has to stand as still haze a quarter of a minute later.
+// The air is drawn to their speed and never past it, so a step of any length gives the same. A bare push had no end: in cells of a metre nothing slows the air, and by the eye the dust stood up as a hill over a head thirty metres up
+const float BURSTS = .8, STIRS = .62, RUSH = 7.; const vec2 SPENT = vec2(3., 6.);
 // How fast what is not the roll's own dies in it, times a throw: at the front the air is met between two steps, and what the solver makes of that jump carried the whole mass on at 27 m/s
 const float DIES = 2.;
 // presentation: the mass is held to its place's own height (stands): dust over it comes down as by its weight, dust under it is driven on up, so many times a throw, by the way it has to go and never as for more than MOST_ crests; what is over it is stirred no
 // more. Stopped at one height for all, the mass ended in a lid cut with a ruler. It is dust that is held, not the clear air over it, and within bounds: without them it pumped a circulation of the whole mass and drove its top on at a hundred metres a second. It ends within these throws (HOLDS), as the weight of the dust takes over: held on, places side by side with other heights drove the air up and down between them, and by the eye, in
 // cells of a metre, the dust stood up in a steep hill of streaks and went over a head thirty metres up
-const float FALLS = 1.6, TAKES = 6., MOST_ = .3; const vec2 LID = vec2(.85, 1.35), HOLDS = vec2(1.2, 2.4);
+const float FALLS = 1.6, TAKES = 6., MOST_ = .3; const vec2 LID = vec2(1., 1.6), HOLDS = vec2(1.2, 2.4);
 // presentation: how much of it is left at the ground, all of it from CALM crests up: air driven down to the ground swept it bare for ten metres round, and who stood there saw the sky through the hole
 const float LEAST = .12, CALM = .45;
 // How open the four sides of a cell are, and so how freely the air there goes with the roll as over open ground: beside walls it had only slits to leave by and shot out of a yard at 480 m/s, of 240 in the open
@@ -60,18 +58,19 @@ void main() {
         if (since > SPENT.y * one || y > 4. * th.z + h.y || y < -h.y) continue;
         if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) continue;
         if (!any_) { u = imageLoad(O, t); any_ = true; }
-        vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z, h.x), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one;
+        vec2 dir = q / max(r, 1.); float at = y / th.z, pace = paced(q, th.z), wait = late(q, th.z, h.x), s = since / one - wait, high = stands(q, th.z, max(s, 0.)), step_ = DT / one, gone = (WAGE[k].y - WAGE[k].x) / one;
         // the roll at the cell's sides, each at its own place: from the middle it stood half a cell too near on one side of the burst and too far on the other, and cells of 32 m rose for half a minute south of it and sank north
         vec2 e = vec2(.5 * h.x, 0), lo = vec2(course(k, length(q - e.xy)).x, course(k, length(q - e.yx)).x), hi = vec2(course(k, length(q + e.xy)).x, course(k, length(q + e.yx)).x);
         lo = (WAGE[k].yy - lo) / one - wait; hi = (WAGE[k].yy - hi) / one - wait;
         // a cell wider than a part of the roll holds its mean
+        vec3 own = vec3(0);     // the roll's own air: the whirls are what the air has over it
         float told = 1. - smoothstep(.5, 1.5, h.y / th.z), room = roomy(t, open); if (told > 0. && min(min(lo.x, lo.y), min(hi.x, hi.y)) < LAST / pace) {
             float V = th.x * told, up_ = th.y * told, a = y / th.z, b = h.y / th.z; vec4 now;     // at the low x, low y, low z side
             now.x = rolled(lo.x * pace, a, high).x * dir.x * V; now.z = rolled(lo.y * pace, a, high).x * dir.y * V; vec2 mid = rolled(s * pace, a - .5 * b, high); now.y = mid.y * up_;
             // where the air of each side was a step ago, and the roll there: what the air now has over that is not the roll's
-            vec3 was; float runs = dot(u.xz, dir) * step_ * (cs.x - course(k, max(r - th.z, 1.)).x) / th.z, down = u.y * DT / th.z;
-            was.x = rolled((lo.x - step_ + runs) * pace, a - down, high).x * dir.x * V; was.z = rolled((lo.y - step_ + runs) * pace, a - down, high).x * dir.y * V; was.y = rolled((s - step_ + runs) * pace, a - .5 * b - down, high).y * up_;
-            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = mix(u[i], now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.) * exp(-DIES * step_), room); }
+            vec3 was; float runs = dot(u.xz, dir) * step_ * (cs.x - course(k, max(r - th.z, 1.)).x) / th.z, down = min(u.y * DT / th.z, a);
+            was.x = rolled((lo.x - gone + runs) * pace, a - down, high).x * dir.x * V; was.z = rolled((lo.y - gone + runs) * pace, a - down, high).x * dir.y * V; was.y = rolled((s - gone + runs) * pace, a - .5 * b - down, high).y * up_;
+            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float age_ = i == 0 ? lo.x : i == 1 ? s : lo.y; if (age_ < 0.) continue; u[i] = mix(u[i], now[i] + (u[i] - was[i]) * clamp(age_ / .12, 0., 1.) * exp(-DIES * step_), room); own[i] = now[i] * room; }
             // the roll's air has sources and sinks, for the pressure of its front is not told: just what its sides differ by goes in and comes out, or the engine's pressure would undo it
             if (only < 0) {
                 vec3 far_ = vec3(rolled(hi.x * pace, a, high).x * dir.x * V, rolled(s * pace, a + .5 * b, high).y * up_, rolled(hi.y * pace, a, high).x * dir.y * V);
@@ -79,10 +78,11 @@ void main() {
             }
         }
         if (s <= 0.) continue;
-        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * (1. - smoothstep(CHURNS.x, CHURNS.y, length(u.xyz) / th.x * (1. + smoothstep(1.5, 3., s)))) * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
+        float edge = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)), stirs = max(edge, STIRS * smoothstep(.2, .45, s) * (1. - smoothstep(SPENT.x, SPENT.y, s))), lid = 1. - smoothstep(LID.x, LID.y, at / high);
         if (stirs > 0. && lid > 0.) {
-            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
-            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
+            vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one, drawn = 1. - exp(-RUSH * step_);
+            vec3 whirl = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * th.x * (e1 * cos(turn) + e2 * sin(turn));
+            for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) { float has = u[i] - own[i]; if ((whirl[i] - has) * whirl[i] > 0.) u[i] += (whirl[i] - has) * drawn; }
         }
         float off = at - .95 * high, near_ = smoothstep(.45, .75, at / high) * smoothstep(.3, .7, s) * (1. - smoothstep(HOLDS.x, HOLDS.y, s));
         if (held * near_ > 0. && open.y > 0. && (only < 0 || only == 1)) { float to = -FALLS * clamp(off, -MOST_, MOST_) * th.y; if (off * (u.y - to) > 0.) u.y += (to - u.y) * held * near_ * min(TAKES * step_, 1.); }
