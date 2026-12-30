@@ -24,6 +24,15 @@ tasks.withType(JavaCompile).configureEach {
     if (name != 'compileTestJava') options.compilerArgs += ['-Werror']
 }
 
+// Unit tests: quick ones in every build, by the JVM's quick compiler alone, for most of a short test's time goes to the thorough one; those marked `manual`, long
+// sweeps and measurements of cost, by hand (-PallTests) and with the compiler a player's game has
+tasks.withType(Test).configureEach {
+    def all = project.hasProperty('allTests')
+    useJUnitPlatform { if (!all) excludeTags 'manual' }
+    if (!all) jvmArgs '-XX:TieredStopAtLevel=1'
+    maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
+}
+
 // GPL: a copy of the license in each jar that goes to players
 tasks.named('jar', Jar) { from(rootProject.file('../LICENSE')) }
 
