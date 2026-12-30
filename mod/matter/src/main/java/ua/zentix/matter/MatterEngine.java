@@ -1610,8 +1610,8 @@ public final class MatterEngine {
     static double full(int level) { return FULLEST * 4096 * MatterGrid.ACROSS[level] * MatterGrid.ACROSS[level] * MatterGrid.UP[level]; }
 
     /**
-     * For the log of a fault: where the soot is that is held, m². {@code torn}: with the account's words as they were read and the size of its buffer as OpenGL has it. Only {@link #clean} and the four programs that {@code tell} write there, so other
-     * words are another's: of another size, the buffer's name was given away and taken again, of the same, its memory was written over.
+     * For the log of a fault: where the soot is that is held, m². {@code torn}: with the account's words as they were read and the size of its buffer as OpenGL has it. A buffer of another size: its name was given away and
+     * taken again. Of the same: a high word of ffffffff speaks for a flux of ours without end ({@code tell}), words like ordinary floats for memory that another wrote over.
      */
     private String account(boolean torn) {
         String parts = String.format(java.util.Locale.ROOT, "of it in the air %.0f, settled %.0f, faded %.0f, strayed %.0f, gone with bricks %.0f; born %.0f, dust raised %.0f", totals[0], settled[0], dispersed[0], strayed[0], leftThen[0], gave[0], raised); if (!torn) return parts;

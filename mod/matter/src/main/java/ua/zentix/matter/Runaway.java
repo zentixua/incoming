@@ -29,7 +29,7 @@ final class Runaway {
      * @param driven a violent source gives, or gave just now, or the event's own size does
      * @param held  soot in the air and what the account says has left it, m²
      * @param given soot the sources had given then, m²; 0: not known
-     * @param room  the most that all cells there are can hold, m²: more was never in the air, so the account itself is torn, its words on the card written over; infinite: not known
+     * @param room  the most that all cells there are can hold, m²: more was never in the air, so the reading or the account is wrong and no smoke is; infinite: not known
      * @return what to log, or null
      */
     @Nullable String of(double time, boolean driven, double held, double given, double room, double speed, double divergence, long broken) {

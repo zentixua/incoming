@@ -22,7 +22,7 @@ class RunawayTest {
         assertNotNull(r.of(11.1, false, 1400, 1094, 20, .2, 0));
     }
 
-    /** The numbers of a player's log: 77 bricks, 34 27 12 4 by level from cells of 8 m on, hold a twentieth of that when every cell is as full as a half float goes. No flow made it; the words of the account were written over. */
+    /** The numbers of a player's log: 77 bricks, 34 27 12 4 by level from cells of 8 m on, hold a twentieth of that when every cell is as full as a half float goes. No flow made it. */
     @Test
     void moreThanTheAirCanHoldIsATornAccount() {
         double room = MatterEngine.full(7); int[] bricks = {34, 27, 12, 4}; for (int i = 0; i < 4; i++) room += bricks[i] * MatterEngine.full(4 + i);
