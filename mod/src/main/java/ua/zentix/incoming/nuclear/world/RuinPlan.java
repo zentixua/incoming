@@ -50,9 +50,8 @@ import java.util.List;
  * chunk: not block-by-block ({@code setBlock} with heightmaps, light, neighbors, Sable costs ≈10 µs/block, thousands
  * per city chunk), but plan positions directly into sections and {@code setBlock} work once per chunk.
  * <p>
- * Plan stores delta only: changed positions (4 bytes each: section position, section, new plan-palette state,
- * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after)
- * and light-check positions. No section copies retained. All other section blocks remain as at wave arrival,
+ * Plan stores delta only: changed positions (4 bytes each, and 2 for the old block: section position, section, new plan-palette state,
+ * “check light”, “through world”), fires, changed-column heightmaps/lower sky sources (before/after). No section copies retained. All other section blocks remain as at wave arrival,
  * including blackout-darkened lamps (changed directly in palette) and blocks placed after plan.
  * <p>
  * Plan stale if its positions changed afterward (player, explosion, other mod): each changed section stores hash
@@ -551,7 +550,7 @@ public final class RuinPlan {
     /** Approximate plan memory, bytes (for log). */
     public long bytes() {
         if (this == EMPTY) return 0;
-        return 256 + 6L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * (states.length + olds.states.length) + 4L * fires.length + 2L * heights.length
+        return 128 + 6L * cells.length + 8L * fluidTicks.length + 8L * oldHashes.length + 8L * (states.length + olds.states.length) + 4L * fires.length + 2L * heights.length
                 + (prints == null ? 0 : 16L * prints.length) + (outside == null ? 0 : 16L * outside.size()) + (biomes == null ? 0 : 96)
                 + (flash == null ? 0 : 4L * flash.length) + (layer == null ? 0 : layer.bytes());
     }
@@ -744,8 +743,7 @@ public final class RuinPlan {
     /**
      * What an applied plan's neighbors still need: positions and their old states ({@link #oldState}, {@link #anyOld},
      * {@link #oldTops}, {@link #forEachOld}), nothing for replacement, light, fire or fingerprints; null without positions
-     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city:
-     * 180 vs 200 KB); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
+     * (the chunk then reads as itself). Positions and old states are most of a plan (~0.9 of its bytes in a dense city); a settlement ring keeps one for every applied chunk whose 5×5 square is not settled yet, a band of
      * about three times the ring's circumference ({@link NuclearWorld#KEPT_CAP}).
      */
     @Nullable
