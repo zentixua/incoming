@@ -50,6 +50,7 @@ import ua.zentix.incoming.grid.GridLights;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
@@ -241,7 +242,7 @@ public final class NuclearGameTests {
         // a plank whose position sends its rubble nowhere: on the ground, own rubble lands back on its cell
         for (int dx = 0; dx < 7 && planks == null; dx++) {
             BlockPos p = CENTER.south(18).east(dx % 2 == 0 ? dx / 2 : -(dx + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
         }
         h.assertTrue(planks != null, "every plank position on the row leaves its own rubble");
         h.setBlock(glass, Blocks.GLASS);
@@ -1568,12 +1569,12 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
+        // a plank whose own rubble does not land back on its cell (RuinPlans.leavesRubble): there the
         // plank is not in the plan at all
         BlockPos plank = null;
         for (int dz = 0; dz < 7 && plank == null; dz++) {
             BlockPos p = CENTER.west(8).south(dz % 2 == 0 ? dz / 2 : -(dz + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
         }
         h.assertTrue(plank != null, "every plank position on the row leaves its own rubble");
         h.setBlock(plank, Blocks.OAK_PLANKS);
