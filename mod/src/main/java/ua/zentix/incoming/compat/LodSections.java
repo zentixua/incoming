@@ -1,11 +1,9 @@
 package ua.zentix.incoming.compat;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -15,7 +13,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -98,12 +95,11 @@ public final class LodSections {
      * section whose blocks or biomes differ from disk (block light reaches at most 15 blocks, under one section), and
      * below that every section the copy's sky still lights (sky light falls through any opening the ruins made). A copy
      * the same as disk in every section is a restore (district light back, a saved chunk) and goes whole: Voxy may hold
-     * an earlier copy there. An unchanged section of nothing but opaque blocks has no light to change and stays out.
+     * an earlier copy there.
      *
-     * @param sky    whether section {@code i} has sky light in the copy
-     * @param opaque whether section {@code i} of the copy is {@link #opaque}
+     * @param sky whether section {@code i} has sky light in the copy
      */
-    static int from(long[] disk, long[] now, IntPredicate sky, IntPredicate opaque) {
+    static int from(long[] disk, long[] now, IntPredicate sky) {
         int lowest = -1;
         for (int i = 0; i < now.length; i++) {
             if (now[i] != disk[i]) {
@@ -114,20 +110,7 @@ public final class LodSections {
         if (lowest <= 0) return 0;
         int from = lowest - 1;
         while (from > 0 && sky.test(from - 1)) from--;
-        return now[from] == disk[from] && opaque.test(from) ? from + 1 : from;
-    }
-
-    /** Whether light has no place in the section: every block solid from all sides, none of them a lamp. */
-    private static boolean opaque(@Nullable LevelChunkSection s) {
-        if (s == null || s.hasOnlyAir()) return false;
-        BlockState last = null;
-        for (int i = 0; i < 4096; i++) {
-            BlockState b = s.getBlockState(i & 15, i >> 8, i >> 4 & 15);
-            if (b == last) continue;
-            if (!b.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) || b.hasDynamicLightEmission() || b.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) > 0) return false;
-            last = b;
-        }
-        return true;
+        return from;
     }
 
     private static final byte[] DARK = new byte[DataLayer.SIZE];
@@ -192,7 +175,7 @@ public final class LodSections {
     public static byte[] ofCopy(ChunkAccess copy, boolean hasSky) {
         LevelChunkSection[] sections = copy.getSections();
         CopyLight light = CopyLight.of(sections, hasSky);
-        int from = copy instanceof DiskCopy d ? from(d.disk, prints(sections), light::skyLit, i -> opaque(sections[i])) : 0;
+        int from = copy instanceof DiskCopy d ? from(d.disk, prints(sections), light::skyLit) : 0;
         FriendlyByteBuf out = new FriendlyByteBuf(Unpooled.buffer());
         out.writeVarInt(copy.getMinSection() + from);
         out.writeVarInt(sections.length - from);
