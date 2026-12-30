@@ -182,11 +182,11 @@ final class Reach {
         }
     }
 
-    private int step(int i, int j, int e) {
+    int step(int i, int j, int e) {
         return f.slight(i) && !f.slight(j) ? STEP : f.kind[e] == 2 || !f.stuff[i].solid() || !f.stuff[j].solid() ? 0 : sideways(Math.max(share[i], share[j]));
     }
 
-    private int across(int i, int j, int v) {
+    int across(int i, int j, int v) {
         return sideways(1.4142 * Math.max(share[i], Math.max(share[j], share[v])));
     }
 
