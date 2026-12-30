@@ -55,48 +55,6 @@ public final class GridSaveGameTests {
         throw new AssertionError("section lost");
     }
 
-    @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60, manualOnly = true)
-    public static void canonicalDuplicateRebuildPreservesEveryCell(GameTestHelper h) {
-        var level = h.getLevel();
-        var pos = new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(7, 9, 7)));
-        var registry = net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY;
-        var codec = net.minecraft.world.level.chunk.PalettedContainer.codecRW(registry,
-                net.minecraft.world.level.block.state.BlockState.CODEC,
-                net.minecraft.world.level.chunk.PalettedContainer.Strategy.SECTION_STATES, Blocks.AIR.defaultBlockState());
-        var lamp = Blocks.SEA_LANTERN.defaultBlockState();
-        var twin = GridLights.unlit(lamp);
-        var states = new java.util.ArrayList<net.minecraft.world.level.block.state.BlockState>();
-        states.add(lamp);
-        states.add(twin);
-        for (var state : registry) {
-            if (!GridLights.isLit(state) && !GridLights.isUnlit(state)) states.add(state);
-            if (states.size() >= 350) break;
-        }
-        for (int distinct : new int[]{2, 16, 200, 350}) {
-            LevelChunk chunk = new LevelChunk(level, pos);
-            var section = chunk.getSection(1);
-            for (int i = 0; i < 4096; i++) section.setBlockState(i & 15, i >> 8, i >> 4 & 15, states.get(i % distinct), false);
-            var root = ChunkSerializer.write(level, chunk);
-            ChunkSaves.onSave(new ChunkDataEvent.Save(chunk, level, root));
-            int verified = 0;
-            for (Tag t : root.getList("sections", Tag.TAG_COMPOUND)) {
-                var sec = (CompoundTag) t;
-                if (sec.getByte("Y") != chunk.getSectionYFromSectionIndex(1)) continue;
-                var back = codec.parse(NbtOps.INSTANCE, sec.getCompound("block_states")).getOrThrow();
-                for (int i = 0; i < 4096; i++) {
-                    var original = states.get(i % distinct);
-                    var expected = original == twin ? lamp : original;
-                    h.assertTrue(back.get(i & 15, i >> 8, i >> 4 & 15) == expected,
-                            "collision remap changed cell " + i + " at palette size " + distinct);
-                    h.assertTrue(section.getBlockState(i & 15, i >> 8, i >> 4 & 15) == original, "live section changed");
-                    verified++;
-                }
-            }
-            h.assertTrue(verified == 4096, "missing section");
-        }
-        h.succeed();
-    }
-
     @GameTest(template = "range", batch = "grid_save_foreign", timeoutTicks = 30, manualOnly = true)
     public static void malformedForeignSectionCannotInvalidateEarlierLampConversion(GameTestHelper h) {
         var level = h.getLevel();
@@ -204,7 +162,7 @@ public final class GridSaveGameTests {
 
     /**
      * A lamp beside its twin state in vanilla's own tag goes the full way (rebuilt from the live section): every cell
-     * decodes to the lamp or its original state at eight packing widths, and the live section is untouched.
+     * decodes to the lamp or its original state at every packing width, and the live section is untouched.
      */
     @GameTest(template = "range", batch = "grid_save_collision", timeoutTicks = 60, manualOnly = true)
     public static void collisionRebuildAcrossPackingWidths(GameTestHelper h) {
@@ -223,7 +181,7 @@ public final class GridSaveGameTests {
             if (!GridLights.isLit(state) && !GridLights.isUnlit(state)) states.add(state);
             if (states.size() >= 2049) break;
         }
-        for (int distinct : new int[]{17, 33, 65, 129, 257, 513, 1025, 2049}) {
+        for (int distinct : new int[]{2, 16, 17, 33, 65, 129, 200, 257, 350, 513, 1025, 2049}) {
             LevelChunk chunk = new LevelChunk(level, pos);
             var section = chunk.getSection(1);
             for (int i = 0; i < 4096; i++) section.setBlockState(i & 15, i >> 8, i >> 4 & 15, states.get(i % distinct), false);

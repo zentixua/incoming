@@ -75,6 +75,25 @@ public final class Buildings {
         return t;
     }
 
+    /** Floors of concrete on a core and one post every {@code bay} blocks, glass fronts with a line of concrete every {@code line}, but on the ground floor; {@code beams}: under the ceilings from post to post. */
+    public static Town core(int w, int d, int storeys, int core, int bay, int line, boolean beams) {
+        Town t = new Town();
+        Stuff of = Stuffs.CONCRETE;
+        int cx = (w - core) / 2, cz = (d - core) / 2;
+        for (int s = 0; s < storeys; s++) {
+            int y = 4 * s;
+            t.box(0, y, 0, w - 1, y + 2, d - 1, Stuffs.GLASS).box(1, y, 1, w - 2, y + 2, d - 2, Stuff.AIR).box(0, y + 3, 0, w - 1, y + 3, d - 1, of);
+            if (line > 0 && s > 0) {
+                for (int k = 0; k < d; k += line) t.box(0, y, k, 0, y + 2, k, of).box(w - 1, y, k, w - 1, y + 2, k, of);
+                for (int k = 0; k < w; k += line) t.box(k, y, 0, k, y + 2, 0, of).box(k, y, d - 1, k, y + 2, d - 1, of);
+            }
+            t.box(cx, y, cz, cx + core - 1, y + 2, cz + core - 1, of).box(cx + 1, y, cz + 1, cx + core - 2, y + 2, cz + core - 2, Stuff.AIR).box(cx, y, cz + core / 2, cx + core - 1, y + 2, cz + core / 2, of);
+            for (int x = bay / 2; x < w; x += bay) for (int z = bay / 2; z < d; z += bay) if (x < cx || x >= cx + core || z < cz || z >= cz + core) t.box(x, y, z, x, y + 2, z, of);
+            for (int x = bay / 2; beams && x < w; x += bay) t.box(x, y + 2, 1, x, y + 2, d - 2, of);
+        }
+        return t;
+    }
+
     /** Stone bridge on five piers. */
     public static Town bridge() {
         Town t = new Town().box(0, 11, 0, 70, 11, 6, Stuffs.CONCRETE);

@@ -262,7 +262,7 @@ class FireStormTest {
     private static BurstWater water(double under) {
         BurstWater w = new BurstWater();
         w.set(under, 0);
-        w.settle(NukeWater.Source.TILES);
+        w.settle();
         return w;
     }
 
@@ -286,7 +286,7 @@ class FireStormTest {
         for (int i = 0; i < sweep; i++) s.survey(unknown, w, GROUND.burst(), 0);
         assertEquals(1, s.fuelAt(GROUND.burst().x + far[0], GROUND.burst().z + far[1]), 0, "an unresolved guess decides nothing");
         w.set(0, 0);
-        w.settle(NukeWater.Source.TILES);
+        w.settle();
         for (int i = 0; i < sweep; i++) s.survey(unknown, w, GROUND.burst(), 0);
         assertTrue(s.refresh(20 * 180));
         double before = s.burning();

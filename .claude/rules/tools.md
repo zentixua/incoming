@@ -34,8 +34,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `fingerprint.py`: the whole life of an effect on one sheet, then its look and motion in numbers, by itself, against a reference or against the take before the change
   (when: look skill). `clip_metrics.py change|flicker|period`: motion and repetition of a look take or reference footage, measured the same
   way (look skill). `clip_check.py`: every frame of a delivered clip (`rigs.md`).
-- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client). Run on changes to
-  `ArrivalQueue`, `FlightTrack`, `FarFlights`; in the cloud with `MESA_GL_VERSION_OVERRIDE=4.1FC`: without smoke eight weapons take half a minute.
+- `flown.py`: how projectiles pass between entity and far view, as drawn, in ticks of flight (`diag flown=1` in the sandbox or dev client); `--frames`: how even each flight is from frame
+  to frame and whether it was drawn at its blast, on an uneven line (`diag line=3`, a `film`). Run on changes to `Playout`, `ArrivalQueue`, `FarPath`, `FarFlights`; in the cloud
+  with `smoke_quality = "OFF"` in `config/zentix_effects-client.toml` and `--size 320x180`: half a second a frame.
 - `nuke_survey.py <untouched> <blasted> <gz x> <gz z>`: nuclear ruins against the untouched world block by block from
   region files only (safe on a live server's world).
 - Shader checks without a game (Mesa llvmpipe, each header states its gate): `amd_shader_check.py` runs every program
@@ -47,7 +48,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `ball_gap.sh`: what a nuclear ball's light costs while the burst goes on, off and on in whole bursts, every frame in pieces without a gap (`FrameChain`), card and processor. No map needed.
 - `renderdoc.sh`: a frame of the running client captured and read as numbers (when: skill `deep-debug`).
 - `soak.py run`: does a dedicated server slow down or fill up over an evening of play? Hours of dense strikes with real clients, a row of heap, threads,
-  tickets, entities, ticks and saved data after each round (`table`); in the background, needs about 11 GB of memory and no card.
+  tickets, entities, ticks, saved data and the size of every queue of ours after each round (`table`); in the background, needs about 11 GB of memory and no card.
+  Its server's log also says what each autosave spent its time on (`AUTOSAVE`).
+- `portal.py`: how long a player through a portal into new ground stops the server, alone and during a raid. Run on changes to what loads chunks. 5 GB, no card.
 - `server_bench.py run [scene]`: what each system costs a dedicated server in a raid, a fall, a fire, a nuclear burst, and after them: ms a tick, cores, memory, bytes to a player; `table <before> <after>` sets two
   builds side by side, `cost <file.jfr>` tells the same of any server's recording, a real game's too (`ServerCost.java` reads it). A small part of a tick rests on few samples: their number is told. Run alone on the machine; no card, 5 GB.
 - `line.py`: what the server sends each player around a nuclear burst in a dense city or a raid on it, near, far and on slow lines (kernel-shaped): bytes, packets, the queue, how long a

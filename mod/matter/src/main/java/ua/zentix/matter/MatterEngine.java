@@ -786,10 +786,8 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
-    /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 1.3f;
-    /** The highest ridges of it in narrower ones. */
-    static final float TALL = 2.2f;
+    /** How high thrown dust may stand, in crests ({@code waves.glsl}). */
+    static final float STANDS = 1.7f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
@@ -811,8 +809,7 @@ public final class MatterEngine {
         double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
         int l = open(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .8f) / .9f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL + (HEAPED - TALL) * heap : 1), z + side);
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? STANDS : 1), z + side);
     }
 
     /** How far the first front that throws the air has run by the last step, m, and how fast it goes there, m/s; null: none. */

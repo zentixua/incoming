@@ -78,7 +78,7 @@ paths:
 ## Look and sound
 - `InterceptorEntity` exists only over ready ticking chunks, unsaved; the client track `FlightTracks.interceptors`
   comes from the entity or `S2C.FarFlights` (`FarFlight.INTERCEPTOR`); `FarFlight.ended` closes the track so a late
-  sample cannot revive it.
+  sample cannot revive it. The burst's packet goes after it, and is shown when interceptor and target, where they are far flights, are drawn there (`FlightTracks.intercepted`).
 - The motor sound (`client/sound/InterceptorSound`) starts from the track, not the entity, so server-only missiles sound
   the same; no server launch sound. Tip-over puffs play on the `ArrivalQueue` clock so they leave the drawn nose. Look scene: the
   sandbox's `sam`.

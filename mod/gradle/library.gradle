@@ -2,11 +2,11 @@
 // without weapons, and never Incoming on its class path. Its own part is in <library>/build.gradle.
 apply plugin: 'java-library'
 apply plugin: 'net.neoforged.moddev'
+apply from: rootProject.file('gradle/common.gradle')
 
 group = 'ua.zentix'
 version = libraries_version
 base { archivesName = "zentix_${project.name}" }
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
     mavenCentral()
@@ -17,22 +17,6 @@ repositories {
     exclusiveContent {
         forRepository { maven { url = 'https://maven.ryanhcode.dev/releases' } }
         filter { includeGroupAndSubgroups 'dev.ryanhcode' }
-    }
-}
-
-neoForge {
-    // as in mod/build.gradle
-    if (project.hasProperty('noRecompile')) {
-        enable {
-            version = project.neo_version
-            disableRecompilation = true
-        }
-    } else {
-        version = project.neo_version
-    }
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
     }
 }
 
@@ -48,26 +32,8 @@ test {
     maxParallelForks = Math.min(4, Runtime.runtime.availableProcessors())
 }
 
-def metadata = tasks.register('generateModMetadata', ProcessResources) {
-    def values = [
-        minecraft_version_range: minecraft_version_range, neo_version: neo_version, loader_version_range: loader_version_range,
-        library_version: project.version.toString(), libraries_range: libraries_range,
-        mod_license: mod_license, mod_authors: mod_authors, mod_url: mod_url,
-    ]
-    inputs.properties values
-    expand values
-    from 'src/main/templates'
-    into layout.buildDirectory.dir('generated/sources/modMetadata')
-}
-sourceSets.main.resources.srcDir metadata
-neoForge.ideSyncTask metadata
+modMetadata(library_version: version)
 
 tasks.named('jar', Jar) {
-    from(rootProject.file('../LICENSE'))
     manifest.attributes('Implementation-Title': "zentix_${project.name}", 'Implementation-Version': project.version, 'Implementation-Vendor': mod_authors, 'Implementation-URL': mod_url)
-}
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xlint:all,-processing,-serial,-classfile,-this-escape', '-Xmaxerrs', '1000']
-    if (name != 'compileTestJava') options.compilerArgs += ['-Werror']
 }

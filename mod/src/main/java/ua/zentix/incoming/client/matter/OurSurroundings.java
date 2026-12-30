@@ -38,8 +38,8 @@ final class OurSurroundings extends OurLand implements Surroundings {
     /** The sun as our own sky has it: a detonation's top sees it longer, a flash dims it for the eye. */
     @Override
     public Sky sky(Matter.Frame f) {
-        float[] sun = new float[3]; NukePall.sun(f.level(), f.eye(), f.partial(), sun);
-        return WorldLight.sky(f, sun[0], sun[1], sun[2], MatterPass.far);
+        float[] sun = new float[4]; NukePall.sun(f.level(), f.eye(), f.partial(), sun);
+        return WorldLight.sky(f, sun[0], sun[1], sun[2], sun[3], MatterPass.far);
     }
 
     @Override public void lights(Lamps to) { FireSmoke.flames(to::at); FireStorms.lamps(to); Scene.lights(to); }

@@ -7,7 +7,8 @@
 One hour is `rounds` rounds of dense play (about seven minutes each, some 250 rounds of munition), a measurement after each, one 15 kt burst in every
 third, the first among them, then a restart of the server. More rounds than three: hours without a restart. Players are whole clients that draw nothing (devtest SoakPlayer) under Xvfb, 2.7 GB each; the server answers /soak (devtest SoakProbe), which also counts the bytes sent and holds a checkerboard of claims.
 Everything lands in mod/run/soak: soak.jsonl, histograms <n>.histo (jcmd GC.class_histogram: compare two for who grew), server.log of each hour.
-Who holds what grew: tools/heap.sh grew, on two of --dumps (the numbers `n` of soak.jsonl). --keep: the world of the last run goes on.
+Who holds what grew: tools/heap.sh grew, on two of --dumps (the numbers `n` of soak.jsonl). --keep: the world of the last run goes on, its rows too
+(`--keep --hours 1 --rounds 0`: only a restart and what is held after it).
 """
 import argparse
 import fcntl
@@ -361,7 +362,7 @@ class Soak:
         data = {f.name: f.stat().st_size for d in world.rglob("data") for f in d.glob("*.dat") if f.name.startswith(("incoming", "zentix"))}
         row = {"n": self.n, "hour": hour, "at": name, "time": time.strftime("%H:%M:%S"), "fired": self.fired, "heap_mb": round(int(total[2]) / 2**20, 1) if total else None,
                "ours_kb": ours // 1024, "rss_mb": int(re.search(r"VmRSS:\s+(\d+)", status)[1]) // 1024, "threads": int(re.search(r"Threads:\s+(\d+)", status)[1]),
-               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"],
+               "chunks": now["chunks"], "holders": now["holders"], "tickets": now["tickets"], "ticketTypes": now["ticketTypes"], "entities": now["entities"], "types": now["types"], "came": now["came"], "held": now["held"],
                "play": {k: first[k] for k in ("ticks", "avg", "p95", "p99", "worst", "over50", "sent", "playerTicks")} if first else None, "rest": {k: now[k] for k in ("ticks", "avg", "p95", "worst")},
                "data": data, "data_kb": round(sum(data.values()) / 1024, 1), "world_mb": round(size(world.rglob("*.mca")) / 2**20, 1),
                "sent_kbs": first and round(int(first["sent"]) / 1024 / max(1, int(first["playerTicks"]) / 20), 1)}
@@ -374,7 +375,12 @@ class Soak:
 
     def go(self):
         self.prepare()
-        for hour in range(1, self.args.hours + 1):
+        if (RUN / "soak.jsonl").exists():  # --keep: the rows, dumps and logs of the run before stay
+            rows = [json.loads(line) for line in open(RUN / "soak.jsonl")]
+            self.n, self.fired, before = len(rows), rows[-1]["fired"], rows[-1]["hour"]
+        else:
+            before = 0
+        for hour in range(before + 1, before + self.args.hours + 1):
             self.start_server(hour)
             if self.clients:
                 self.wait_players(300)
@@ -392,7 +398,7 @@ class Soak:
                 self.measure(hour, f"round {i + 1}", first)
                 say(f"round took {time.time() - t:.0f} s")
             self.stop_server()
-        shutil.move(SERVER / "logs/latest.log", RUN / f"server-{self.args.hours}.log")
+        shutil.move(SERVER / "logs/latest.log", RUN / f"server-{hour}.log")
 
 
 def table(d):

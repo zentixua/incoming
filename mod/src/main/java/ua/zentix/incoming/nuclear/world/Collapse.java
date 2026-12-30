@@ -40,8 +40,7 @@ import ua.zentix.incoming.nuclear.Detonation;
  * </ul>
  */
 final class Collapse {
-    /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
-    private static final net.minecraft.core.Direction[] DIRECTIONS = net.minecraft.core.Direction.values();
+    private static final Direction[] DIRECTIONS = Direction.values();
     static final int C = 8, INF = C + 1;
     private static final int SIDE = RuinWindow.SIDE, LO = 16, HI = 32;
     private static final int MAX_DRAIN = 4096, DRAIN_WIDTH = 16, LEAF_REACH = 6;
@@ -50,12 +49,12 @@ final class Collapse {
     /** Traversal buffers per thread (no reentry): grow and reuse. */
     private static final class Buffers {
         byte[] before = new byte[0], after = new byte[0];
-        int[] ring = new int[0];
+        /** Cells of the support distance being walked and of the next one. */
+        IntArrayList level = new IntArrayList(), next = new IntArrayList();
     }
 
     private static final ThreadLocal<Buffers> BUFFERS = ThreadLocal.withInitial(Buffers::new);
     private byte[] before, after;
-    private int[] ring;
     /** Load-bearing original cells ({@link #bearingCells}), during the support traversals. */
     @org.jetbrains.annotations.Nullable
     private long[] bear;
@@ -193,7 +192,9 @@ final class Collapse {
 
     private void solve() {
         // third wave round: survivors near neighbors' breaches (exact within 9 blocks around chunk, support read reach)
-        IntArrayList breaks = new IntArrayList();
+        int all = 0;
+        for (Blast b : blasts) if (b != null) all += b.removed().length;
+        IntArrayList breaks = new IntArrayList(all + 1024);
         for (int k = 0; k < 9; k++) {
             Blast b = blasts[k];
             if (b == null) continue;
@@ -225,9 +226,10 @@ final class Collapse {
         if (!logs) for (int k = 0; k < 9 && !logs; k++) logs = blasts[k] != null && !blasts[k].trees().isEmpty();
         if (support) support();
         if (logs) leaves();
-        if (!breaks.isEmpty()) drain();
+        boolean fluid = fluid();
+        if (fluid && !breaks.isEmpty()) drain();
         attachments();
-        collect();
+        collect(fluid);
     }
 
     private boolean standing(int wx, int y, int wz) {
@@ -257,17 +259,19 @@ final class Collapse {
         buffers(n);
         bear = bearingCells(n);
         long[] fixed = fixedCells();
-        distances(before, false, n, fixed);
-        distances(after, true, n, fixed);
+        distances(before, false, bear, fixed);
+        long[] standing = bear.clone();
+        for (int wd = 0; wd < standing.length; wd++) standing[wd] &= ~gone[wd];
+        distances(after, true, standing, fixed);
         long[] down = new long[gone.length];
         IntArrayList fall = new IntArrayList(), masonry = new IntArrayList();
         for (int y = yb; y <= yt; y++) {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
                     int i = idx(wx, y, wz);
-                    if (bit(gone, i)) continue;
+                    // what stands on the ground neither falls nor hangs
+                    if (!bit(standing, i) || after[i] == 0) continue;
                     Blast.Props p = props(wx, y, wz);
-                    if (!p.bearing()) continue;
                     if (falls(i, after[i], p)) {
                         fall.add(i);
                         set(down, i);
@@ -299,7 +303,7 @@ final class Collapse {
             for (int wz = LO - C; wz < HI + C; wz++) {
                 for (int wx = LO - C; wx < HI + C; wx++) {
                     int i = idx(wx, y, wz);
-                    if (before[i] < INF || after[i] < INF) continue;
+                    if (before[i] < INF || after[i] < INF || !bit(bear, i)) continue;
                     if ((touches(wx, y, wz, gone) || touches(wx, y, wz, down)) && unsupported(i, wx, y, wz, down)) {
                         set(down, i);
                         queue.add(i);
@@ -651,11 +655,6 @@ final class Collapse {
         return false;
     }
 
-    private boolean bearing(int i, int wx, int y, int wz, boolean afterBlast) {
-        if (afterBlast && bit(gone, i)) return false;
-        return bear != null ? bit(bear, i) : props(wx, y, wz).bearing();
-    }
-
     /**
      * Load-bearing original blocks of the window as bits: the support traversals test each cell's neighbours twice
      * (before and after the strike), and a bit costs far less than the property lookup through section snapshots.
@@ -694,69 +693,56 @@ final class Collapse {
     }
 
     /**
-     * 0-1 traversal from supports (up 0, sideways/down +1, up to {@link #C}; beyond {@link #INF}). Ground supports: all
+     * Traversal from supports by distance (up 0, sideways/down +1, up to {@link #C}; beyond {@link #INF}). Ground supports: all
      * load-bearing blocks at window bottom no higher than lowest original window surface ({@link #surface}), plus indestructible blocks. After
      * strike falling block ({@link #falls}) supports nobody: traversal never passes through it; collapse cascades in one
-     * traversal (positions leave queue ascending by distance, first distance final).
+     * traversal (positions are taken by ascending distance, the first distance is final).
+     *
+     * @param standing load-bearing blocks there are, by {@link #idx}
      */
-    private void distances(byte[] dist, boolean afterBlast, int n, long[] fixed) {
-        java.util.Arrays.fill(dist, 0, n, (byte) INF);
-        int cap = n + 1, head = 0, tail = 0;
+    private void distances(byte[] dist, boolean afterBlast, long[] standing, long[] fixed) {
+        java.util.Arrays.fill(dist, 0, SIDE * SIDE * h, (byte) INF);
+        Buffers buffers = BUFFERS.get();
+        IntArrayList level = buffers.level, next = buffers.next;
+        level.clear();
+        next.clear();
         // ground supports below the top ground layer only reach other ground supports: marked, not traversed
-        int top = Math.max(yb, surface);
-        for (int y = yb; y <= yt; y++) {
-            boolean ground = y == yb || y <= surface;
-            for (int wz = 0; wz < SIDE; wz++) {
-                for (int wx = 0; wx < SIDE; wx++) {
-                    int i = idx(wx, y, wz);
-                    if (!(ground || bit(fixed, i)) || !bearing(i, wx, y, wz, afterBlast)) continue;
-                    dist[i] = 0;
-                    if (ground && y < top && !bit(fixed, i)) continue;
-                    ring[tail] = i;
-                    tail = (tail + 1) % cap;
-                }
-            }
-            if (!ground && y > surface) {
-                // above ground only indestructible supports: already collected, skip other layers
-                for (int wd = (y - yb) * SIDE * SIDE >> 6, e = ((yt - yb + 1) * SIDE * SIDE + 63) >> 6; wd < e; wd++) {
-                    long bits = fixed[wd];
-                    while (bits != 0) {
-                        int i = wd << 6 | Long.numberOfTrailingZeros(bits);
-                        bits &= bits - 1;
-                        if (i >= n || dist[i] == 0) continue;
-                        int wx = i % SIDE, wz = (i / SIDE) % SIDE, yy = i / (SIDE * SIDE) + yb;
-                        if (!bearing(i, wx, yy, wz, afterBlast)) continue;
-                        dist[i] = 0;
-                        ring[tail] = i;
-                        tail = (tail + 1) % cap;
-                    }
-                }
-                break;
+        int ground = SIDE * SIDE * (Math.max(yb, Math.min(surface, yt)) - yb + 1), top = ground - SIDE * SIDE;
+        for (int wd = 0; wd < standing.length; wd++) {
+            long bits = standing[wd] & (wd << 6 < ground ? -1L : fixed[wd]);
+            for (; bits != 0; bits &= bits - 1) {
+                int i = wd << 6 | Long.numberOfTrailingZeros(bits);
+                if (i >= ground && !bit(fixed, i)) continue;
+                dist[i] = 0;
+                if (i >= top || bit(fixed, i)) level.add(i);
             }
         }
-        while (head != tail) {
-            int i = ring[head];
-            head = (head + 1) % cap;
-            int di = dist[i];
-            int wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
-            if (afterBlast && di > 0 && falls(i, di, props(wx, y, wz))) continue;
-            for (Direction dir : DIRECTIONS) {
-                int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-                if (!inside(nx, ny, nz)) continue;
-                int cost = dir == Direction.UP ? 0 : 1, nd = di + cost;
-                if (nd > C) continue;
-                int m = idx(nx, ny, nz);
-                if (dist[m] <= nd || !bearing(m, nx, ny, nz, afterBlast)) continue;
-                dist[m] = (byte) nd;
-                if (cost == 0) {
-                    head = (head - 1 + cap) % cap;
-                    ring[head] = m;
-                } else {
-                    ring[tail] = m;
-                    tail = (tail + 1) % cap;
-                }
+        for (int d = 0; d <= C && !level.isEmpty(); d++) {
+            // what stands on a cell is as far as the cell: it joins the same level
+            for (int q = 0; q < level.size(); q++) {
+                int i = level.getInt(q);
+                if (dist[i] != d) continue;
+                int wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
+                if (afterBlast && d > 0 && falls(i, d, props(wx, y, wz))) continue;
+                if (y < yt) reach(i + SIDE * SIDE, d, dist, standing, level);
+                if (d == C) continue;
+                if (y > yb) reach(i - SIDE * SIDE, d + 1, dist, standing, next);
+                if (wz > 0) reach(i - SIDE, d + 1, dist, standing, next);
+                if (wz < SIDE - 1) reach(i + SIDE, d + 1, dist, standing, next);
+                if (wx > 0) reach(i - 1, d + 1, dist, standing, next);
+                if (wx < SIDE - 1) reach(i + 1, d + 1, dist, standing, next);
             }
+            IntArrayList done = level;
+            level = next;
+            next = done;
+            next.clear();
         }
+    }
+
+    private static void reach(int i, int d, byte[] dist, long[] standing, IntArrayList to) {
+        if (dist[i] <= d || !bit(standing, i)) return;
+        dist[i] = (byte) d;
+        to.add(i);
     }
 
     private void buffers(int n) {
@@ -764,18 +750,17 @@ final class Collapse {
         if (b.before.length < n) {
             b.before = new byte[n];
             b.after = new byte[n];
-            b.ring = new int[n + 1];
         }
         before = b.before;
         after = b.after;
-        ring = b.ring;
     }
 
     /** Ruin queues empty: this thread's traversal buffers no longer needed (tall city window tens of MB). */
     static void releaseBuffers() {
         Buffers b = BUFFERS.get();
         b.before = b.after = new byte[0];
-        b.ring = new int[0];
+        b.level = new IntArrayList();
+        b.next = new IntArrayList();
     }
 
     // ---------------------------------------------------------------- leaves
@@ -863,6 +848,14 @@ final class Collapse {
 
     // ---------------------------------------------------------------- water
 
+    /** Whether any fluid may stand in the window's layers, by the palettes. */
+    private boolean fluid() {
+        for (int k = 0; k < 9; k++) {
+            for (int sec = (yb - w.minY) >> 4; sec <= (yt - w.minY) >> 4; sec++) if (w.mayHave(k, sec, st -> w.view.get(st).fluid())) return true;
+        }
+        return false;
+    }
+
     /**
      * Small water beside broken blocks (breached bottom/wall), with positions in chunk, drains entirely. Water-body traversal
      * stops once large ({@link #MAX_DRAIN} positions, {@link #DRAIN_WIDTH} wide) or at window edge:
@@ -934,7 +927,7 @@ final class Collapse {
                         Blast.Props p = props(wx, y, wz);
                         if (p.air() || p.fluid() || p.fixed()) continue;
                         // load-bearing blocks stand independently (support traversal drops them); leaves attach to trunk
-                        if ((p.bearing() || p.leaves()) && !attached(w.get(wx, y, wz))) continue;
+                        if ((p.bearing() || p.leaves()) && !p.is(Blast.Props.ATTACHED)) continue;
                         if (detached(wx, y, wz, w.get(wx, y, wz), p)) set(gone, i);
                     }
                 }
@@ -943,7 +936,7 @@ final class Collapse {
     }
 
     /** Attached to neighbor by type (door, bed, button, wall-mounted), not self-supporting. */
-    private static boolean attached(BlockState st) {
+    static boolean attached(BlockState st) {
         Block b = st.getBlock();
         return b instanceof DoorBlock || b instanceof DoublePlantBlock || b instanceof BedBlock || b instanceof FaceAttachedHorizontalDirectionalBlock
                 || b instanceof WallTorchBlock || b instanceof WallSignBlock || b instanceof WallBannerBlock || b instanceof LadderBlock;
@@ -980,7 +973,7 @@ final class Collapse {
 
     // ---------------------------------------------------------------- output
 
-    private void collect() {
+    private void collect(boolean fluid) {
         java.util.Arrays.fill(ground, Integer.MIN_VALUE);
         for (int wz = LO; wz < HI; wz++) {
             for (int wx = LO; wx < HI; wx++) {
@@ -998,6 +991,7 @@ final class Collapse {
             }
         }
         land();
+        if (!fluid) return;
         // fluid ticks: beside this chunk's broken blocks, including neighboring chunks; this chunk's fluid beside neighbors' broken blocks
         for (int y = yb; y <= yt; y++) {
             for (int wz = LO - 1; wz <= HI; wz++) {

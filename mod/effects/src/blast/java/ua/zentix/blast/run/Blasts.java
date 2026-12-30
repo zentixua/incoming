@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -395,12 +396,20 @@ public final class Blasts {
         return blocks;
     }
 
-    /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. */
+    /** Other mods hear of a charge as of any explosion, and may take blocks and bodies out. A chunk where they leave one standing is closed to all that follows from it. */
     private static List<Entity> told(ServerLevel level, Waiting w, List<BlockPos> blocks, List<? extends Entity> bodies) {
         List<BlockPos> list = w.x().getToBlow();
         list.addAll(blocks);
         List<Entity> all = new ArrayList<>(bodies);
         EventHooks.onExplosionDetonate(level, w.x(), all, 2 * w.x().radius());
+        if (!list.equals(blocks)) {
+            Set<BlockPos> left = new HashSet<>(list);
+            BlockWriter writer = BlockWriter.of(level, w.cause);
+            // one that is gone was thrown or dropped by the listener itself: that protects nothing
+            for (BlockPos p : blocks) if (!left.contains(p) && !level.getBlockState(p).isAir()) writer.close(p);
+            // a refusal goes by chunk: what the listener left beside the block it took stays too
+            list.removeIf(writer::closed);
+        }
         blocks.clear();
         blocks.addAll(list);
         return all;

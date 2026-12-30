@@ -122,7 +122,7 @@ public final class WreckKeepGameTests {
         StrikeGameTests.afterTest(h, () -> level.getEntitiesOfClass(DebrisEntity.class, h.getBounds().inflate(64)).forEach(e -> e.discard()));
         h.succeedWhen(() -> {
             h.assertTrue(kept.stream().allMatch(DebrisEntity::lying), "wrecks still falling");
-            int tomahawk = DebrisSpawner.blast(level, WeaponType.MISSILE, spot.getCenter(), GroundMaterial.DIRT, false, StrikeRules.ALL, null);
+            int tomahawk = DebrisSpawner.blast(level, WeaponType.MISSILE, spot.getCenter(), GroundMaterial.DIRT, false, StrikeRules.ALL, null, null);
             int shotDown = DebrisSpawner.wreck(level, WeaponType.DRONE, false, false, spot.above(20).getCenter(), new Vec3(1, 0, 0),
                     StrikeRules.ALL, null);
             h.assertTrue(tomahawk >= 2, "Tomahawk beside 64 kept wrecks threw " + tomahawk + " debris (2 clods expected)");
