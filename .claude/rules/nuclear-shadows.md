@@ -27,6 +27,6 @@ paths:
 - A card runs neighbouring pixels in step: which ray a texel asks is chosen before the loop. A loop over all four that skips three costs near all four, as each neighbour asks another one.
 - How open a place is comes from the light engine (`nukeOpen`), which is a moment before or after the picture as a wave breaks a wall: `OpenAir.late`, the fourth channel, stands in for it.
 - Textures the card still reads are written through a buffer, never from the game's memory: the driver waits a frame. Each piece sent costs the card as much as thousands of texels: `BallGround`
-  keeps the maps here too and sends only what differs, in rectangles, twenty times a second at most.
+  keeps the maps here too and sends only what differs, in rectangles, twenty times a second at most. What falls out of reach after a jump the card empties itself (`CardClear`): sent, it took one frame 10 ms and more.
 - A light held under a ceiling is held as a whole (`ballHeld`), never each channel by itself: that turns orange into white and green rings.
 - Vanilla draws the hand after `AFTER_LEVEL` into a cleared depth buffer: `ItemInHandMixin` → `NukePass.hand`.
