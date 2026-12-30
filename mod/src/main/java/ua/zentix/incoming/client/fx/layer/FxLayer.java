@@ -567,6 +567,8 @@ public final class FxLayer {
         frames = ticks = collected = lastCollected = lastQuads = 0;
         lastMean = lastMax = lastClean = lastCleanCpu = 0;
         LayerTimes.reset();
+        WaterDecal.forget();
+        NukePass.forget();
     }
 
     /** CPU time of the render thread, ns (−1 — the JVM does not support it: then 0 in the line). */
