@@ -28,9 +28,6 @@ public final class Claims {
 
     private final ServerLevel level;
     private final Cause cause;
-    /** Chunks where any place was refused: claims go by chunk, and an event that comes back later in the same place is not asked again. */
-    private final LongOpenHashSet refused = new LongOpenHashSet();
-
     /** Places allowed in this tick: a writer looks before it changes, and nobody claims land between the two. The next tick asks anew. */
     private final LongOpenHashSet allowed = new LongOpenHashSet();
     private int tick = -1;
@@ -45,7 +42,8 @@ public final class Claims {
 
     /** Leaves what may be changed, in the same order. A place whose chunk is not ready is refused unasked: a handler that reads it would load it. */
     public void filter(List<BlockPos> at) {
-        at.removeIf(p -> !level.isInWorldBounds(p) || refused.contains(ChunkPos.asLong(p)));
+        LongOpenHashSet closed = Refusals.of(level, cause.event());
+        at.removeIf(p -> !level.isInWorldBounds(p) || closed.contains(ChunkPos.asLong(p)));
         // the blocks of a craft lie in a far corner of the world and answer to its own physics
         var ready = new Long2BooleanOpenHashMap();
         at.removeIf(p -> !ready.computeIfAbsent(ChunkPos.asLong(p), (long c) -> ready(p) && !Craft.inPlotGrid(level, new ChunkPos(c))));
@@ -58,7 +56,17 @@ public final class Claims {
         for (int from = 0; from < ask.size(); from += BATCH) ask(ask.subList(from, Math.min(ask.size(), from + BATCH)));
         at.removeIf(p -> !allowed.contains(p.asLong()));
         // a later batch may have closed a chunk an earlier one had passed
+        LongOpenHashSet refused = Refusals.of(level, cause.event());
         if (!refused.isEmpty()) at.removeIf(p -> refused.contains(ChunkPos.asLong(p)));
+    }
+
+    /** Claims go by chunk, and an event that comes back later in the same place is not asked again, whichever of its writers was refused. */
+    public void refused(BlockPos at) {
+        Refusals.add(level, cause.event(), ChunkPos.asLong(at));
+    }
+
+    public boolean closed(BlockPos at) {
+        return Refusals.of(level, cause.event()).contains(ChunkPos.asLong(at));
     }
 
     /** The chunk and the eight round it: a block that goes tells its neighbours, wire carries it on, and a read of a chunk that is not ready would load it. */
@@ -75,7 +83,7 @@ public final class Claims {
         list.addAll(at);
         ((ClaimAsk) question).ask(level, new ArrayList<>());
         Set<BlockPos> left = new HashSet<>(list);
-        for (BlockPos p : at) if (left.contains(p)) allowed.add(p.asLong()); else refused.add(ChunkPos.asLong(p));
+        for (BlockPos p : at) if (left.contains(p)) allowed.add(p.asLong()); else refused(p);
     }
 
     /** Takes out bodies that may not be hurt. */

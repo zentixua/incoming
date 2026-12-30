@@ -2,7 +2,7 @@
 paths:
   - "mod/src/main/java/ua/zentix/incoming/claim/**"
   - "mod/src/main/java/ua/zentix/incoming/api/ClaimQuery.java"
-  - "mod/effects/src/base/java/ua/zentix/base/inside/{Claims,ClaimQuestion,Hush}.java"
+  - "mod/effects/src/base/java/ua/zentix/base/inside/{Claims,ClaimQuestion,Hush,Refusals}.java"
   - "mod/src/devtest/java/ua/zentix/incoming/gametest/{ClaimGameTests,ClaimModsGameTests,FtbChunksGameTests}.java"
 ---
 
@@ -23,8 +23,10 @@ paths:
   finds its shields round it.
 - `Claims.offer` batches by `BATCH` (OPAC removes via the iterator, n² for a fully protected batch); positions in
   unready chunks are refused unasked.
-- `StrikeClaims`: the real charge keeps its own `Start` veto (follow-ups run only if `happened()`); its real `Detonate` list is diffed and a chunk with any removed position is denied to every later
-  writer of the strike; other writers ask as the strike's explosion. The libraries ask by
+- The real charge keeps its own `Start` veto (follow-ups run only if `happened()`) and posts its own `Detonate` list after our question
+  (`Blasts.told`): a mod may answer only there. One refusal, of a question or of a position in that list, closes the chunk to every writer of the event
+  (`base/inside/Refusals`, by `Cause.event`): each wall, pane and fire has a writer of its own. Incoming's writers beside the libraries (`StrikeClaims`)
+  look there first and then ask as the strike's explosion. A flying wreck part is an event of its own (it outlives its strike) and asks where it lands. The libraries ask by
   `StrikeWiring.question` (`Consequences`): the same `ClaimQuery`, its source a stand-in of the projectile's type, for
   falls and fires outlive the projectile and a restart. One strike must never be asked about in two names: some claim
   mods let through what has no source.
@@ -54,7 +56,7 @@ paths:
 - Denied chunks are still planned in the background and dropped at `ScarQueue.claimed`: bounded waste.
 - Our own `Detonate` listeners must skip `OwnExplosions.question` (`Blackouts.onExplosion`).
 - A LOD copy of a disk-only chunk cannot be asked: it shows ruins unless already denied; the world write asks on load.
-- `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, query side effects, nuclear denial
+- `ClaimGameTests` (`claim_*`) cover every weapon beside a claim edge, follow-ups, a charge refused only in its own list, query side effects, nuclear denial
   per detonation and across save/load, and the query centre.
 - `FtbChunksGameTests` (`ftb_*`): the same against FTB Chunks itself, not in the everyday run, half a minute:
   `./gradlew runGameTestServer -PwithFtbChunks '-PgametestOnly=ftb_.*'`. `-PwithFtbChunks` puts it beside the mod in `runServer` too

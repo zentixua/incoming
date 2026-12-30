@@ -177,6 +177,42 @@ public final class ClaimGameTests {
     }
 
     /**
+     * A mod may let every question through and take its land out of the list of the charge alone. A chunk it has taken a block from there is closed to all
+     * that follows from the same strike: fragments, flash fires, burning fuel, glass, falls, wreck parts.
+     */
+    @GameTest(template = "range", timeoutTicks = 20000, batch = "claim_charge_list", skyAccess = true, manualOnly = true)
+    public static void whatTheChargeIsRefusedNobodyWrites(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        int edge = edge(h);
+        LongOpenHashSet claimed = claimWest(h, edge);
+        arena(h, edge);
+        Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
+        Handler handler = Handler.install(h, claimed);
+        handler.listsOnly = true;
+        Warheads.detonate(level, WeaponType.DRONE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 2, 12, 14))), projectile(level, ModEntities.DRONE.get()), null,
+                RoundRef.of(UUID.randomUUID(), 0, "b2list"));
+        Warheads.detonate(level, WeaponType.MISSILE, Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(edge + 2, 12, 40))), projectile(level, ModEntities.CRUISE_MISSILE.get()), null,
+                RoundRef.of(UUID.randomUUID(), 1, "b2list"));
+        long start = level.getGameTime();
+        h.succeedWhen(() -> {
+            h.assertTrue(level.getGameTime() > start + 2 && StrikeWorld.get(level).idle(), "strikes still running");
+            h.assertTrue(level.getEntitiesOfClass(DebrisEntity.class, RuleGameTests.overPlatform(h), d -> !d.lying()).isEmpty(), "debris still falling");
+            h.assertTrue(!handler.cut.isEmpty(), "no charge lost a block to the claim");
+            List<String> stray = new ArrayList<>();
+            int outside = 0;
+            for (var e : was.entrySet()) {
+                BlockState now = h.getBlockState(e.getKey());
+                if (now.equals(e.getValue())) continue;
+                long chunk = ChunkPos.asLong(h.absolutePos(e.getKey()));
+                if (!claimed.contains(chunk)) outside++;
+                else if (handler.cut.contains(chunk)) stray.add(e.getKey().toShortString() + " " + e.getValue() + " -> " + now);
+            }
+            h.assertTrue(stray.isEmpty(), stray.size() + " blocks changed in chunks a charge was refused, first " + stray.subList(0, Math.min(8, stray.size())));
+            h.assertTrue(outside > 20, "only " + outside + " blocks changed beside the claim");
+        });
+    }
+
+    /**
      * A real charge keeps its own {@code ExplosionEvent.Start} veto: a handler cancelling the start of every charge over
      * the arena (and filtering nothing) leaves every block, glass included, as it was.
      */
@@ -392,6 +428,10 @@ public final class ClaimGameTests {
         boolean cancelStart;
         /** Filter claim questions only; the lists of the charges themselves pass. */
         boolean queriesOnly;
+        /** The other way round: every question passes, only the lists of the charges are filtered. */
+        boolean listsOnly;
+        /** Chunks a charge's own list has lost a block in. */
+        final LongOpenHashSet cut = new LongOpenHashSet();
         /** Explosions without a source entity pass unfiltered. */
         boolean sourcedOnly;
         int queries, queriesWithEntities, cancelled;
@@ -431,8 +471,13 @@ public final class ClaimGameTests {
                 if (!e.getAffectedBlocks().isEmpty() && !e.getAffectedEntities().isEmpty()) h.queriesWithEntities++;
             }
             if (h.claimed.isEmpty()) return;
-            if (h.queriesOnly && !query || h.sourcedOnly && e.getExplosion().getDirectSourceEntity() == null) return;
-            e.getAffectedBlocks().removeIf(p -> h.claimed.contains(ChunkPos.asLong(p.getX() >> 4, p.getZ() >> 4)));
+            if (h.queriesOnly && !query || h.listsOnly && query || h.sourcedOnly && e.getExplosion().getDirectSourceEntity() == null) return;
+            e.getAffectedBlocks().removeIf(p -> {
+                long chunk = ChunkPos.asLong(p);
+                if (!h.claimed.contains(chunk)) return false;
+                if (!query) h.cut.add(chunk);
+                return true;
+            });
         }
     }
 

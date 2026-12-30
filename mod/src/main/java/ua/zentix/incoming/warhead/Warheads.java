@@ -445,9 +445,9 @@ public final class Warheads {
                                 true, support, show, StrikeClouds.around(level, pos)), StrikeClouds.surface(level, pos));
                 this.holed = holed;
                 this.face = support.orElse(null);
-                area.struckBy(direct);
                 StrikeRules may = area.rules();
                 this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+                area.struckBy(direct, cause);
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
                 this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {
@@ -638,9 +638,9 @@ public final class Warheads {
                         new S2C.Blast(S2C.Blast.BUNKER, pos, mat.ordinal(), cover, level.random.nextLong(), Optional.ofNullable(direct).map(Entity::getUUID),
                                 WeaponType.BUNKER.id(), S2C.Blast.DOWN, false, Optional.empty(), show, StrikeClouds.around(level, pos), open));
 
-                area.struckBy(direct);
                 StrikeRules may = area.rules();
                 this.cause = StrikeWiring.cause(may, owner, direct == null ? null : direct.getType());
+                area.struckBy(direct, cause);
                 StrikeWorld.get(level).live().put(cause.event(), new StrikeWorld.Live(may, area::show));
                 this.shot = new Shot(area, this::detonation);
             } catch (RuntimeException e) {
