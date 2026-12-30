@@ -18,16 +18,16 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.util.Palettes;
+import ua.zentix.incoming.work.BlockLighting;
+import ua.zentix.incoming.work.ChunkDelivery;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongPredicate;
 
 /**
- * Align chunk lamps to grid state: extinguish (lamps → twins) or relight (twins → lamps). Skip sections without
- * relevant blocks by palette, and global palettes by exact count ({@link Palettes#contains}): otherwise every city
- * chunk load/save would scan all blocks of such sections on the server thread and enqueue the chunk for blackout
- * despite having neither grid lamps nor outages.
+ * Align chunk lamps to grid state: extinguish (lamps → twins) or relight (twins → lamps). Lamps are found by the numbers in
+ * a section's storage ({@link Palettes.Search}): every chunk that loads is asked about, outage or not.
  */
 public final class ChunkLights {
     /**
@@ -51,17 +51,12 @@ public final class ChunkLights {
         public static final Pass NONE = new Pass(0, true, 0, 0);
     }
 
-    @FunctionalInterface
-    interface Change {
-        void accept(int x, int y, int z, BlockState to);
-    }
-
-    /** Section has blocks to convert ({@link Palettes#contains}). */
+    /** Section has blocks to convert. */
     static boolean needs(LevelChunkSection section, boolean dark) {
-        return !section.hasOnlyAir() && Palettes.contains(section.getStates(), s -> GridLights.needs(s, dark));
+        return !section.hasOnlyAir() && Palettes.contains(section.getStates(), GridLights.toConvert(dark));
     }
 
-    /** Chunk has blocks to convert (by section palettes). */
+    /** Chunk has blocks to convert. */
     static boolean needs(LevelChunk chunk, boolean dark) {
         for (LevelChunkSection section : chunk.getSections()) {
             if (needs(section, dark)) return true;
@@ -69,77 +64,74 @@ public final class ChunkLights {
         return false;
     }
 
-    /** Every block of {@code section} to convert; {@code keep} (absolute block positions, section origin {@code x0 y0 z0}) stays as is. */
-    static void scan(LevelChunkSection section, boolean dark, int x0, int y0, int z0, @Nullable LongPredicate keep, Change change) {
-        for (int y = 0; y < 16; y++) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    BlockState to = GridLights.toward(section.getBlockState(x, y, z), dark);
-                    if (to != null && (keep == null || !keep.test(BlockPos.asLong(x0 + x, y0 + y, z0 + z)))) change.accept(x, y, z, to);
-                }
+    /** What to do with a block to convert at place {@code b} of {@code section}, {@code p} in the world; false: it stays as it was. */
+    @FunctionalInterface
+    interface Change {
+        boolean to(LevelChunkSection section, int b, BlockPos p, BlockState to);
+    }
+
+    /** Written straight into the section, no light, neighbors or clients. */
+    static final Change WRITE = (section, b, p, to) -> {
+        section.setBlockState(b & 15, b >> 8, b >> 4 & 15, to, false);
+        return true;
+    };
+
+    /**
+     * Hands every block to convert to {@code change}, from {@code from} on ({@link Pass#next} of the previous pass), at most
+     * {@code limit} of them; when darkening, lamps whose block position {@code keep} accepts stay lit (their own supply,
+     * {@link PowerGrid#keepsLit}). The position given is the walk's own: a change keeps a copy.
+     */
+    static Pass convert(ChunkAccess chunk, boolean dark, int limit, int from, @Nullable LongPredicate keep, Change change) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        int changed = 0;
+        for (int i = from >> 12; i < sections.length; i++, from = 0) {
+            LevelChunkSection section = sections[i];
+            if (section == null || section.hasOnlyAir()) continue;
+            int y0 = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
+            Palettes.Search lamps = new Palettes.Search(section.getStates(), GridLights.toConvert(dark));
+            for (int b = lamps.next(from & 4095); b >= 0; b = lamps.next(b + 1)) {
+                BlockState to = GridLights.toward(section.getBlockState(b & 15, b >> 8, b >> 4 & 15), dark);
+                // changed meanwhile by what an earlier lamp set off
+                if (to == null) continue;
+                p.set(x0 + (b & 15), y0 + (b >> 8), z0 + (b >> 4 & 15));
+                if (keep != null && keep.test(p.asLong())) continue;
+                if (changed >= limit) return new Pass(changed, false, i << 12 | b, 0);
+                if (change.to(section, b, p, to)) changed++;
             }
         }
+        return new Pass(changed, true, 0, 0);
     }
 
     /**
-     * World chunk: changes through the world (light, clients, Sable). Neighboring chunks must be loaded — checked
-     * by caller. Returns number of lamps converted.
+     * World chunk: changes through the world (light, clients, Sable), at most {@code limit} lamps (one budgeted work unit).
+     * Neighboring chunks must be loaded — checked by caller.
      * <p>
      * Signal lamps (redstone, copper) reconcile with the signal after power restoration, as on neighbor
      * update: a signal lost or gained while dark is noticed as soon as power returns.
      */
-    public static int apply(ServerLevel level, LevelChunk chunk, boolean dark) {
-        return apply(level, chunk, dark, Integer.MAX_VALUE).changed();
-    }
-
-    /** Same, at most {@code limit} lamps (one budgeted work unit): the rest on the next call. */
-    public static Pass apply(ServerLevel level, LevelChunk chunk, boolean dark, int limit) {
-        return apply(level, chunk, dark, limit, 0, null);
-    }
-
-    /**
-     * Same, starting at {@code from} ({@link Pass#next} from the previous pass); when darkening, lamps whose block position
-     * {@code keep} accepts stay lit (their own supply, {@link PowerGrid#keepsLit}).
-     */
     public static Pass apply(ServerLevel level, LevelChunk chunk, boolean dark, int limit, int from, @Nullable LongPredicate keep) {
-        LevelChunkSection[] sections = chunk.getSections();
-        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
-        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         List<BlockPos> signalled = new ArrayList<>();
-        int changed = 0, next = 0, reverted = 0;
-        boolean done = true;
-        sections:
-        for (int i = from >> 12; i < sections.length; i++) {
-            LevelChunkSection section = sections[i];
-            if (!needs(section, dark)) continue;
-            int y0 = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
-            for (int b = i == from >> 12 ? from & 4095 : 0; b < 4096; b++) {
-                int x = b & 15, z = b >> 4 & 15, y = b >> 8;
-                BlockState to = GridLights.toward(section.getBlockState(x, y, z), dark);
-                if (to == null || keep != null && keep.test(BlockPos.asLong(x0 + x, y0 + y, z0 + z))) continue;
-                if (changed >= limit) {
-                    done = false;
-                    next = i << 12 | b;
-                    break sections;
+        int[] reverted = {0};
+        Pass pass = convert(chunk, dark, limit, from, keep, (section, b, p, to) -> {
+            if (!level.setBlock(p, to, FLAGS)) return false;
+            BlockLighting.changed(level, p);
+            BlockState now = section.getBlockState(b & 15, b >> 8, b >> 4 & 15);
+            if (now != to) {
+                // Another mod restored/replaced the block: position visited (continue from resume point), do not loop.
+                reverted[0]++;
+                if (!revertLogged) {
+                    revertLogged = true;
+                    Incoming.LOG.warn("Blackout: {} was set to {}, but holds {} — another mod changes the block; such lamps are skipped", p, to, now);
                 }
-                if (!level.setBlock(p.set(x0 + x, y0 + y, z0 + z), to, FLAGS)) continue;
-                ua.zentix.incoming.work.BlockLighting.changed(level, p);
-                changed++;
-                BlockState now = section.getBlockState(x, y, z);
-                if (now != to) {
-                    // Another mod restored/replaced the block: position visited (continue from resume point), do not loop.
-                    reverted++;
-                    if (!revertLogged) {
-                        revertLogged = true;
-                        Incoming.LOG.warn("Blackout: {} was set to {}, but holds {} — another mod changes the block; such lamps are skipped", p, to, now);
-                    }
-                    continue;
-                }
-                if (!dark && signal(to)) signalled.add(p.immutable());
+            } else if (!dark && signal(to)) {
+                signalled.add(p.immutable());
             }
-        }
+            return true;
+        });
         for (BlockPos at : signalled) resignal(level, at);
-        return new Pass(changed, done, next, reverted);
+        return new Pass(pass.changed(), pass.done(), pass.next(), reverted[0]);
     }
 
     /**
@@ -148,55 +140,36 @@ public final class ChunkLights {
      * in the host's pack) is unnecessary; at the loaded-world edge (chunk in memory, neighbors unloaded) it is harmful — Sable
      * and neighbors would read and synchronously load a neighboring chunk. Light: {@code checkBlock} at position (decrease and increase
      * propagate to neighboring chunks too); clients: few lamps as block changes, many as the whole chunk after its light
-     * ({@link ua.zentix.incoming.work.ChunkDelivery#lamps}: a lamp switched by a delta makes the client spread its light
+     * ({@link ChunkDelivery#lamps}: a lamp switched by a delta makes the client spread its light
      * removal itself, on its render thread). At most {@code limit} lamps.
      * <p>
      * Signal lamps relit here reconcile separately ({@link #resignal}): their positions go to
-     * {@code signalled}. Starts at {@code from} ({@link Pass#next} from previous pass). A pair that cannot change in the palette
+     * {@code signalled}. A pair that cannot change in the palette
      * (none among grid lamps — GameTest) converts through the world if neighbors are loaded ({@code neighbours});
-     * otherwise skips until neighbors load. When darkening, lamps whose block position {@code keep} accepts stay lit.
+     * otherwise skips until neighbors load.
      */
     public static Pass applyInPlace(ServerLevel level, LevelChunk chunk, boolean dark, int limit, int from,
                                     boolean neighbours, LongArrayList signalled, @Nullable LongPredicate keep) {
-        LevelChunkSection[] sections = chunk.getSections();
-        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         var light = level.getChunkSource().getLightEngine();
-        int changed = 0, next = 0;
-        boolean done = true;
         LongArrayList inPlace = new LongArrayList();
-        sections:
-        for (int i = from >> 12; i < sections.length; i++) {
-            LevelChunkSection section = sections[i];
-            if (!needs(section, dark)) continue;
-            int y0 = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
-            for (int b = i == from >> 12 ? from & 4095 : 0; b < 4096; b++) {
-                int x = b & 15, z = b >> 4 & 15, y = b >> 8;
-                BlockState to = GridLights.toward(section.getBlockState(x, y, z), dark);
-                if (to == null || keep != null && keep.test(BlockPos.asLong(x0 + x, y0 + y, z0 + z))) continue;
-                if (changed >= limit) {
-                    done = false;
-                    next = i << 12 | b;
-                    break sections;
-                }
-                BlockPos p = new BlockPos(x0 + x, y0 + y, z0 + z);
-                if (GridLights.inPlace(to)) {
-                    section.setBlockState(x, y, z, to);
-                    light.checkBlock(p);
-                    inPlace.add(p.asLong());
-                } else if (!neighbours || !level.setBlock(p, to, FLAGS)) {
-                    // At the edge, such a pair waits for the next trigger (load, cascade); grid lamps have no such pairs (GameTest).
-                    continue;
-                }
-                if (!dark && signal(to)) signalled.add(p.asLong());
-                changed++;
+        Pass pass = convert(chunk, dark, limit, from, keep, (section, b, p, to) -> {
+            if (GridLights.inPlace(to)) {
+                section.setBlockState(b & 15, b >> 8, b >> 4 & 15, to);
+                light.checkBlock(p);
+                inPlace.add(p.asLong());
+            } else if (!neighbours || !level.setBlock(p, to, FLAGS)) {
+                // At the edge, such a pair waits for the next trigger (load, cascade); grid lamps have no such pairs (GameTest).
+                return false;
             }
-        }
-        if (changed > 0) {
-            ua.zentix.incoming.work.BlockLighting.changed(level, chunk);
+            if (!dark && signal(to)) signalled.add(p.asLong());
+            return true;
+        });
+        if (pass.changed() > 0) {
+            BlockLighting.changed(level, chunk);
             chunk.setUnsaved(true);
         }
-        ua.zentix.incoming.work.ChunkDelivery.lamps(level, chunk, inPlace, !done);
-        return new Pass(changed, done, next, 0);
+        ChunkDelivery.lamps(level, chunk, inPlace, !pass.done());
+        return pass;
     }
 
     /**
@@ -207,23 +180,9 @@ public final class ChunkLights {
      * @return number of lamps converted
      */
     public static int applyToCopy(ServerLevel level, ChunkAccess copy, boolean dark) {
-        LevelChunkSection[] sections = copy.getSections();
         ChunkPos pos = copy.getPos();
         LongPredicate keep = dark ? PowerGrid.get(level).keepsLit(pos.x, pos.z, Blackouts.now(level)) : null;
-        int changed = 0;
-        for (int i = 0; i < sections.length; i++) {
-            LevelChunkSection section = sections[i];
-            if (section == null || !needs(section, dark)) continue;
-            int y0 = SectionPos.sectionToBlockCoord(copy.getSectionYFromSectionIndex(i));
-            for (int b = 0; b < 4096; b++) {
-                int x = b & 15, z = b >> 4 & 15, y = b >> 8;
-                BlockState to = GridLights.toward(section.getBlockState(x, y, z), dark);
-                if (to == null || keep != null && keep.test(BlockPos.asLong(pos.getMinBlockX() + x, y0 + y, pos.getMinBlockZ() + z))) continue;
-                section.setBlockState(x, y, z, to, false);
-                changed++;
-            }
-        }
-        return changed;
+        return convert(copy, dark, Integer.MAX_VALUE, 0, keep, WRITE).changed();
     }
 
     /**
@@ -234,10 +193,9 @@ public final class ChunkLights {
         IntArrayList out = new IntArrayList();
         for (int i = 0; i < sections.length; i++) {
             LevelChunkSection section = sections[i];
-            if (section == null || !needs(section, true)) continue;
-            for (int b = 0; b < 4096; b++) {
-                if (GridLights.isLit(section.getBlockState(b & 15, b >> 8, b >> 4 & 15))) out.add(i << 12 | b);
-            }
+            if (section == null || section.hasOnlyAir()) continue;
+            Palettes.Search lamps = new Palettes.Search(section.getStates(), GridLights.toConvert(true));
+            for (int b = lamps.next(0); b >= 0; b = lamps.next(b + 1)) out.add(i << 12 | b);
         }
         return out.toIntArray();
     }
@@ -260,7 +218,7 @@ public final class ChunkLights {
     public static void relight(ServerLevel level, BlockPos pos, BlockState twin) {
         BlockState lit = GridLights.lit(twin);
         if (lit == null || !level.setBlock(pos, lit, FLAGS)) return;
-        ua.zentix.incoming.work.BlockLighting.changed(level, pos);
+        BlockLighting.changed(level, pos);
         if (signal(lit)) resignal(level, pos);
     }
 
@@ -281,25 +239,18 @@ public final class ChunkLights {
     /** Sections contain extinguished lamps (by palettes). */
     static boolean anyUnlit(LevelChunkSection[] sections) {
         for (LevelChunkSection section : sections) {
-            if (section != null && !section.hasOnlyAir() && Palettes.contains(section.getStates(), GridLights::isUnlit)) return true;
+            if (section != null && needs(section, false)) return true;
         }
         return false;
     }
 
     /** Section blocks outside a chunk (save copy): change directly in palette. Returns number of lamps converted. */
     static int apply(PalettedContainer<BlockState> states, boolean dark) {
-        if (!Palettes.contains(states, s -> GridLights.needs(s, dark))) return 0;
+        Palettes.Search lamps = new Palettes.Search(states, GridLights.toConvert(dark));
         int changed = 0;
-        for (int y = 0; y < 16; y++) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) {
-                    BlockState to = GridLights.toward(states.get(x, y, z), dark);
-                    if (to != null) {
-                        states.set(x, y, z, to);
-                        changed++;
-                    }
-                }
-            }
+        for (int b = lamps.next(0); b >= 0; b = lamps.next(b + 1), changed++) {
+            int x = b & 15, z = b >> 4 & 15, y = b >> 8;
+            states.set(x, y, z, GridLights.toward(states.get(x, y, z), dark));
         }
         return changed;
     }

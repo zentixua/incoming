@@ -1,7 +1,6 @@
 package ua.zentix.scene.view;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -54,14 +53,14 @@ public final class SeeThrough {
     }
 
     /** Copy of the opaque world's depth, in the source's own internal format. */
-    private static final Copy OPAQUE = new Copy();
+    private static final FrameCopy OPAQUE = new FrameCopy();
     /** Frame colour before translucent terrain ({@link Mode#BLEND}). */
-    private static final Copy BEFORE = new Copy();
+    private static final FrameCopy BEFORE = new FrameCopy();
     /**
      * The see-through surfaces of the frame ({@code scene_see}): own light X (rgb) and transmittance T (a) where translucent
      * terrain partly covers a pixel; (0, 0, 0, 0) elsewhere, read as fully covered: the layer is hidden there, as on main.
      */
-    private static final Copy GLASS = new Copy();
+    private static final FrameCopy GLASS = new FrameCopy();
     /** {@code scene_see}: the surfaces from the frame after translucent terrain. */
     @Nullable
     public static net.minecraft.client.renderer.ShaderInstance shader;
@@ -206,9 +205,9 @@ public final class SeeThrough {
     }
 
     /** The world's depth into {@code to} (its own format; recreated at a new size or format). */
-    private static boolean copyDepth(Copy to, int world, int w, int h) {
+    private static boolean copyDepth(FrameCopy to, int world, int w, int h) {
         int format = format(world, w, h);
-        if (!to.ensure(format, w, h)) return fail("depth copy framebuffer incomplete, format 0x" + Integer.toHexString(format));
+        if (!ensure(to, format, w, h)) return fail("depth copy framebuffer incomplete, format 0x" + Integer.toHexString(format));
         blit(world, GL30.GL_DEPTH_ATTACHMENT, to.fbo, w, h, GL11.GL_DEPTH_BUFFER_BIT);
         return true;
     }
@@ -236,7 +235,7 @@ public final class SeeThrough {
     private static boolean surfaces(int after, int before, int w, int h, float kind, @Nullable Drawn counts, boolean over) {
         net.minecraft.client.renderer.ShaderInstance s = shader;
         if (s == null) return false;
-        if (!GLASS.ensure(GL11.GL_RGBA8, w, h)) return fail("see-through surface framebuffer incomplete");
+        if (!ensure(GLASS, GL11.GL_RGBA8, w, h)) return fail("see-through surface framebuffer incomplete");
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         boolean blend = GL11.glIsEnabled(GL11.GL_BLEND), depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         int t0 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(0), t1 = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(1);
@@ -281,10 +280,18 @@ public final class SeeThrough {
     }
 
     /** The frame's colour into {@code to}. */
-    private static boolean copyColour(Copy to, int colour, int w, int h) {
-        if (!to.ensure(GL11.GL_RGBA8, w, h)) return fail("colour copy framebuffer incomplete");
+    private static boolean copyColour(FrameCopy to, int colour, int w, int h) {
+        if (!ensure(to, GL11.GL_RGBA8, w, h)) return fail("colour copy framebuffer incomplete");
         blit(colour, GL30.GL_COLOR_ATTACHMENT0, to.fbo, w, h, GL11.GL_COLOR_BUFFER_BIT);
         return true;
+    }
+
+    private static boolean ensure(FrameCopy copy, int format, int w, int h) {
+        if (copy.fits(format, w, h)) return true;
+        // earlier errors are not this stage's: drained once, before its first new copy, so the stage's check sees its own
+        if (!fresh) for (int i = 0; i < 16 && GL11.glGetError() != GL11.GL_NO_ERROR; i++) {}
+        fresh = true;
+        return copy.make(format, w, h);
     }
 
     private static void blit(int texture, int attachment, int to, int w, int h, int bits) {
@@ -403,45 +410,4 @@ public final class SeeThrough {
 
     /** Anything drawn between the stages, and partly covered pixels in the surface pass ({@link #surfaces}); clouds. */
     private static final Drawn DRAWN = new Drawn(), SURFACES = new Drawn(), CLOUDS = new Drawn();
-
-    /** A frame-sized copy: texture and its draw framebuffer. */
-    private static final class Copy {
-        /** Texture name, its draw framebuffer, internal format and size; −1 — not made yet. */
-        int texture = -1, fbo = -1, format, width, height;
-
-        /** Texture of this format and size with its framebuffer; false — incomplete. */
-        boolean ensure(int internal, int w, int h) {
-            if (texture >= 0 && internal == format && w == width && h == height) return true;
-            // earlier errors are not this stage's: drained once, before its first new copy, so the stage's check sees its own
-            if (!fresh) for (int i = 0; i < 16 && GL11.glGetError() != GL11.GL_NO_ERROR; i++) {}
-            fresh = true;
-            if (texture < 0) texture = GlStateManager._genTexture();
-            if (fbo < 0) fbo = GlStateManager.glGenFramebuffers();
-            format = internal;
-            width = w;
-            height = h;
-            boolean depth = internal != GL11.GL_RGBA8;
-            boolean stencil = internal == GL30.GL_DEPTH24_STENCIL8 || internal == GL30.GL_DEPTH32F_STENCIL8 || internal == GL30.GL_DEPTH_STENCIL;
-            int type = !depth ? GL11.GL_UNSIGNED_BYTE : internal == GL30.GL_DEPTH24_STENCIL8 || internal == GL30.GL_DEPTH_STENCIL ? GL30.GL_UNSIGNED_INT_24_8
-                    : internal == GL30.GL_DEPTH32F_STENCIL8 ? GL30.GL_FLOAT_32_UNSIGNED_INT_24_8_REV : GL11.GL_FLOAT;
-            int pixel = !depth ? GL11.GL_RGBA : stencil ? GL30.GL_DEPTH_STENCIL : GL11.GL_DEPTH_COMPONENT;
-            GlStateManager._bindTexture(texture);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, internal, w, h, 0, pixel, type, null);
-            int read = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
-            GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, depth ? GL30.GL_DEPTH_ATTACHMENT : GL30.GL_COLOR_ATTACHMENT0,
-                    GlConst.GL_TEXTURE_2D, texture, 0);
-            if (depth) {
-                GL11.glDrawBuffer(GL11.GL_NONE);
-                GL11.glReadBuffer(GL11.GL_NONE);
-            }
-            boolean ok = GlStateManager.glCheckFramebufferStatus(GlConst.GL_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
-            return ok;
-        }
-    }
 }

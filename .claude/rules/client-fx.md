@@ -104,8 +104,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
   lets pieces without size or light fly in the game's own particle list, where other mods take part. Vary what it plays (ages, ways, materials): Java
   throws away code compiled for the one case it has seen, and `jfr print --events jdk.Deoptimization` of a first hit names what is missing. New
   landing code on the client thread joins one of them, and is measured there cold.
-- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU);
-  full depth readback only with `incoming.nukeDiag` (`SceneDepthTelemetryTest`).
+- `FxLayer.describeTiming` stays a light query; `SceneDepth.describe` never reads textures (a readback syncs the GPU, `SceneDepthTelemetryTest`): RenderDoc tells what they hold.
 - Layer GPU time: `fx/layer/LayerTimes` runs only while its line is read (F3, the sandbox's log).
   Marks at pass boundaries leak into the next pass; `-Dincoming.fx.drain=true` (never under F3:
   `LayerTimesTest.f3NeverDrains`) adds a drain frame every 2 s with per-part quads (`FxQuads.Part`, set by the writer,

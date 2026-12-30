@@ -16,7 +16,7 @@ import ua.zentix.base.api.WorldClock;
 import java.util.Locale;
 
 /**
- * A district's outage during its strike's show ({@code docs/design/time.md} §8.3 rule 8, §10 mismatch 5): its repairs run
+ * A district's outage during its strike's show ({@code docs/design/time.md} §8.3 rule 8): its repairs run
  * at real rate while the show runs and join the world's rate through the blend, so power does not come back 72× fast in
  * front of the show. The grid steps the hold once a second on its own ({@code Blackouts.hold}).
  */
