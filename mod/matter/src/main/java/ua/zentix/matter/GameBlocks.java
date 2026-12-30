@@ -194,7 +194,7 @@ final class GameBlocks implements WorldBlocks {
     /**
      * The same for bricks kilometres wide, whose columns are not looked at: it is rock where it ends deep under both the lowest {@code floor} an event stood on and {@code lowland}, the height of the world's
      * horizon. A great cloud had a layer of such, a tenth of all its bricks. A finer brick up to {@code high} is rock with the wide one it lies in,
-     * whatever its columns say: far land is known only roughly, and one that wanted a parent there had none, so no strike beside it got a cell finer than 16 m.
+     * whatever its columns say: far land is known only roughly, and one that wanted a parent there had none, so no blast beside it got a cell finer than 16 m.
      */
     static boolean buried(int high, int bottom, int floor, int lowland) { int wide = (int) (MatterGrid.UP[GasBricks.LEVELS] * 16), all = Math.ceilDiv(high, wide) * wide; return high <= bottom || under(all, Math.min(floor, lowland)); }
 

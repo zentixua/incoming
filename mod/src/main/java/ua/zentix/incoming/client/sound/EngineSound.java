@@ -211,10 +211,10 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
         return track.weapon == null ? Loudness.Law.FLIGHT : ClientWeaponSpec.of(track.weapon).loudness();
     }
 
-    /** Law of one {@code layer}: a booster is a rocket ({@link Loudness.Law#ROCKET}), unless the projectile keeps a law of its own. */
+    /** Law of one {@code layer}: a booster is a rocket ({@link Loudness.Law#JET}), unless the projectile keeps a law of its own. */
     static Loudness.Law law(FlightTrack track, Layer layer) {
         Loudness.Law law = law(track);
-        return layer == Layer.BOOSTER && law == Loudness.Law.FLIGHT ? Loudness.Law.ROCKET : law;
+        return layer == Layer.BOOSTER && law == Loudness.Law.FLIGHT ? Loudness.Law.JET : law;
     }
 
     /** Noise of this path's projectile: craft spec (B-2 uses aircraft, its bomb uses bomb). */
@@ -389,7 +389,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
             switch (spec.launch()) {
                 case ROCKET_TUBE -> {
                     // rocket rail exit: sharp “fsh-sh” with crackle; half-second cadence merges into salvo roar
-                    double v = shot(Loudness.Law.ROCKET, motor, Spectra.ROCKET_LAUNCH, e);
+                    double v = shot(Loudness.Law.JET, motor, Spectra.ROCKET_LAUNCH, e);
                     if (v >= VoiceBudget.AUDIBLE) ClientSounds.launch(ModSounds.ROCKET_LAUNCH.get(), at, Loudness.loud(v, EngineSound.ROCKET_LAUNCH_LUFS), 0.94f + (float) Math.random() * 0.12f);
                 }
                 case CATAPULT -> {
@@ -398,7 +398,7 @@ public final class EngineSound extends AbstractTickableSoundInstance implements 
                     if (v >= VoiceBudget.AUDIBLE) ClientSounds.atEar(ModSounds.LOITER_LAUNCH.get(), at, Loudness.volume(v, Loudness.ENGINE_LUFS), 0.95f + (float) Math.random() * 0.1f);
                 }
                 case BOOSTER, BOOSTER_LOW -> {
-                    double v = shot(Loudness.Law.ROCKET, motor, Spectra.LAUNCH_BOOSTER, e);
+                    double v = shot(Loudness.Law.JET, motor, Spectra.LAUNCH_BOOSTER, e);
                     if (v >= VoiceBudget.AUDIBLE) ClientSounds.launch(ModSounds.LAUNCH_BOOSTER.get(), at, Loudness.motor(v), spec.launch() == ClientWeaponSpec.LaunchCue.BOOSTER_LOW ? 0.92f : 1.05f);
                 }
                 case NONE -> {}

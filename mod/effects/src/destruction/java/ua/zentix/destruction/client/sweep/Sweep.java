@@ -292,6 +292,8 @@ public final class Sweep {
 
         /** Nothing is counted and no height is known. The card does it: written from here the heights were sixteen million numbers in the frame of the blow. */
         void bare() {
+            // a shader of the wave before counted into it
+            GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT);
             GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, size);
             GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[257]);
             int was = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), to = GL30C.glGenFramebuffers();
@@ -335,7 +337,7 @@ public final class Sweep {
 
     /** So that a driver's own words of where a buffer lies tell whose it is. */
     private static int named(String name, int buffer) {
-        GL43C.glObjectLabel(GL43C.GL_BUFFER, buffer, "Incoming pieces: " + name);
+        GL43C.glObjectLabel(GL43C.GL_BUFFER, buffer, "Zentix pieces: " + name);
         return buffer;
     }
 
@@ -492,6 +494,13 @@ public final class Sweep {
             throw new UncheckedIOException(e);
         }
         if (pack) text = text.replaceFirst("\n", "\n#define PACK\n");
+        int id = built(name, text);
+        first(id);
+        step(pack ? name + " for packs" : name, began);
+        return id;
+    }
+
+    private static int built(String name, String text) {
         int s = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER), id = GL20C.glCreateProgram();
         GL20C.glShaderSource(s, text);
         GL20C.glCompileShader(s);
@@ -500,8 +509,6 @@ public final class Sweep {
         GL20C.glLinkProgram(id);
         GL20C.glDeleteShader(s);
         if (GL20C.glGetProgrami(id, GL20C.GL_LINK_STATUS) == 0) throw new IllegalStateException("sweep/" + name + ": " + GL20C.glGetProgramInfoLog(id));
-        first(id);
-        step(pack ? name + " for packs" : name, began);
         return id;
     }
 
@@ -786,7 +793,7 @@ public final class Sweep {
         if (broken) return;
         if (!sun && !all && !nothing) hides.make(hideProgram);
         // the draw before this one, of the shadows or of the last frame, may still read what is written anew here
-        GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
+        GL42C.glMemoryBarrier(GL42C.GL_COMMAND_BARRIER_BIT | GL42C.GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT | GL42C.GL_BUFFER_UPDATE_BARRIER_BIT);
         int before = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, drawStore);
         GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, new int[] {0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, DRAWN * 6, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0});
@@ -888,9 +895,7 @@ public final class Sweep {
 
     private static int countProgram() {
         if (counter != 0) return counter;
-        int s = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER);
-        counter = GL20C.glCreateProgram();
-        GL20C.glShaderSource(s, """
+        return counter = built("count", """
                 #version 430 core
                 layout(local_size_x = 1) in;
                 layout(std430, binding = 13) buffer Draw { uint near[5], far[5], clear[5], clearFar[5], made, nears, fars, clears, clearFars, sheers; };
@@ -915,11 +920,6 @@ public final class Sweep {
                     sheers = all;
                 }
                 """);
-        GL20C.glCompileShader(s);
-        GL20C.glAttachShader(counter, s);
-        GL20C.glLinkProgram(counter);
-        GL20C.glDeleteShader(s);
-        return counter;
     }
 
     private static void bind(int at, int store) {

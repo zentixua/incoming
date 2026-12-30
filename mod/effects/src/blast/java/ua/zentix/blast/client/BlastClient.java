@@ -132,7 +132,7 @@ public final class BlastClient {
         MatterSource source = wet ? WaterBlast.of(shot, -s.high(), s.water(), WaterBlast.LOWER, few, seed)
                 : LandBlast.of(shot, place(s, liquid ? Soil.WATER : soil(under, of), few), seed);
         if (Scene.soaked(Minecraft.getInstance().level, at)) source = source.soaked();
-        Matter.Event cloud = Scene.add(wet ? Cause.WATER : Cause.STRIKE, source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
+        Matter.Event cloud = Scene.add(wet ? Cause.WATER : Cause.CHARGE, source, from, wet ? from.y : at.y - s.high(), age, seed).sudden();
         double shines = wet ? s.kg() * Water.vents(s.kg(), -s.high()) : s.kg();
         if (shines > .1) {
             ClientLevel level = Minecraft.getInstance().level;
@@ -163,7 +163,7 @@ public final class BlastClient {
     }
 
     /**
-     * Its crater by the law of charges, as a strike's: a radius of .325·∛W, .7 of it in what is hard, a bowl half as deep; of a charge over the ground as much
+     * Its crater by the law of charges: a radius of .325·∛W, .7 of it in what is hard, a bowl half as deep; of a charge over the ground as much
      * less as it digs less. The hole in the world is wider than the law's ({@link ua.zentix.blast.law.Blast#CRATER}), its dust is the law's.
      */
     static LandBlast.Place place(Shown.Seen s, Soil soil, boolean few) {
