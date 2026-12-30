@@ -1,8 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.SectionPos;
@@ -15,7 +13,6 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.scene.view.OpenAir;
@@ -64,7 +61,7 @@ public final class Solids {
     private static long[] STORED = new long[ALL], ZEROED = new long[ALL];
     /** Section block fingerprint when read ({@link #print}). */
     private static long[] PRINT = new long[ALL];
-    /** “Slot zeroed at texture creation” in {@link #ZEROED}: no need to zero it again. */
+    /** “Slot zeroed with the whole window” in {@link #ZEROED}: no need to zero it again. */
     private static final long FRESH = Long.MIN_VALUE + 1;
     private static int[] PENDING = new int[ALL];
     private static long[] PENDING_KEY = new long[ALL];
@@ -152,19 +149,15 @@ public final class Solids {
         GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
         GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
         ensure();
-        if (level != world.get()) {
-            // previous-world sections in the window are not ours: zero their slots again (slots still zero since creation stay as is)
-            for (int k = 0; k < ALL; k++) {
-                if (STORED[k] != Long.MIN_VALUE || ZEROED[k] != FRESH) ZEROED[k] = Long.MIN_VALUE;
-                STORED[k] = Long.MIN_VALUE;
-            }
+        int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
+        int x = OpenAir.start(ex, SIZE_XZ), y = OpenAir.start(ey, SIZE_Y), z = OpenAir.start(ez, SIZE_XZ);
+        // another world, or nothing of the last window is in this one: the card empties it at once, not section by section
+        if (level != world.get() || Math.abs(x - x0) >= SIZE_XZ || Math.abs(y - y0) >= SIZE_Y || Math.abs(z - z0) >= SIZE_XZ) {
+            blank();
             world = new WeakReference<>(level);
         }
         Solids.eye = eye;
-        int ex = (int) Math.floor(eye.x), ey = (int) Math.floor(eye.y), ez = (int) Math.floor(eye.z);
-        x0 = OpenAir.start(ex, SIZE_XZ);
-        y0 = OpenAir.start(ey, SIZE_Y);
-        z0 = OpenAir.start(ez, SIZE_XZ);
+        x0 = x; y0 = y; z0 = z;
         int sx0 = x0 >> 4, sy0 = y0 >> 4, sz0 = z0 >> 4;
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
         changes(sx0, sz0);
@@ -306,7 +299,9 @@ public final class Solids {
         long key = PENDING_KEY[o];
         int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key);
         PRINT[PENDING[o]] = print(level, sx, sy, sz);
-        upload(sx, sy, sz, blocks(level, sx, sy, sz));
+        ByteBuffer data = blocks(level, sx, sy, sz);
+        // a slot that has nothing of this section yet is empty already
+        if (data != zeros || STORED[PENDING[o]] == key) upload(sx, sy, sz, data);
         STORED[PENDING[o]] = key;
         READ_AT[PENDING[o]] = System.nanoTime();
         STALE.clear(PENDING[o]);
@@ -369,8 +364,7 @@ public final class Solids {
 
     /**
      * This frame's window to shader {@code s}: texture on unit {@link #UNIT} ({@code HeatSolids}), {@code HeatSolidsAt} —
-     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. Like
-     * {@link PallAir#bind}: unit index directly into the program, on every bind.
+     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. The unit itself: {@link LayerUnits}.
      */
     static void bind(ShaderInstance s) {
         boolean on = ready && texture >= 0;
@@ -380,10 +374,6 @@ public final class Solids {
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? texture : Empty3D.texture());
         GlStateManager._activeTexture(unit);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeatSolids"), UNIT);
-        ProgramManager.glUseProgram(program);
     }
 
     /** Window no longer bound here (after the pass): 3D texture unbound from its unit to avoid interfering with other programs. */
@@ -401,17 +391,21 @@ public final class Solids {
         batch = MemoryUtil.memAlloc(BATCH * 4096);
         full = MemoryUtil.memAlloc(4096);
         for (int k = 0; k < 4096; k++) full.put(k, (byte) 255);
-        Arrays.fill(STORED, Long.MIN_VALUE);
-        Arrays.fill(ZEROED, FRESH);
         texture = GL11.glGenTextures();
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, texture);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
         GL11.glTexParameteri(GL12.GL_TEXTURE_3D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
-        // zero entire window in one call (uninitialized contents are undefined); slots marked “zeroed at creation”
-        ByteBuffer blank = MemoryUtil.memCalloc(SIZE_XZ * SIZE_Y * SIZE_XZ);
-        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, blank);
-        MemoryUtil.memFree(blank);
+        GL12.glTexImage3D(GL12.GL_TEXTURE_3D, 0, GL30.GL_R8, SIZE_XZ, SIZE_Y, SIZE_XZ, 0, GL11.GL_RED, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
+    }
+
+    /** Nothing in any slot, nor on the card. */
+    private static void blank() {
+        Arrays.fill(STORED, Long.MIN_VALUE);
+        Arrays.fill(ZEROED, FRESH);
+        STALE.clear();
+        LOOK.clear();
+        CardClear.whole(texture, 0, 0);
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */

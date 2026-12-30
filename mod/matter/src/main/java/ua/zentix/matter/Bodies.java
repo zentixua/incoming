@@ -80,6 +80,14 @@ final class Bodies {
     /** The bodies from now on. */
     void set(List<Held> now) { all = now; }
 
+    /**
+     * Height, engine metres, over which no body is near the step from {@code now}. A body that has just come, or a brick just read, is drawn only after the sources were sorted ({@link #before}), so {@link Brick#body} does not tell of it yet.
+     */
+    float top(double now, double dt) {
+        double top = Double.NEGATIVE_INFINITY; for (Held h : all) { double far = far(h.solid); for (int i = -1; i <= 1; i++) top = Math.max(top, h.pose.on(now + i * dt).y + far); }
+        return (float) top;
+    }
+
     /** The openness of a brick is that of its blocks again. */
     void opened(Brick b) { if (on() || !all.isEmpty()) opened.add(b); }
 

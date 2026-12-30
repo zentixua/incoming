@@ -218,6 +218,17 @@ class MatterGridTest {
         assertEquals(Float.POSITIVE_INFINITY, low.clear, "not read yet: look");
     }
 
+    /** A look is stopped by a face that is wholly shut, not by a cell that the ground cuts: its low face stands at a cell's foot, one at a side up to its top. */
+    @Test
+    void noFaceIsShutOverTheShutHeight() {
+        ByteBuffer b = ByteBuffer.allocateDirect(18 * 18 * 18 * 4).order(java.nio.ByteOrder.nativeOrder()); while (b.hasRemaining()) b.put((byte) 255);
+        b.clear(); Brick low = new Brick(0, 0, 0, 2, 0, 0); float up = MatterGrid.UP[0];
+        for (int k = 0; k < 3; k++) b.put(at(5, 9, 7) + k, (byte) 1); assertEquals(Float.NEGATIVE_INFINITY, MatterEngine.shut(low, b), "cut by the ground, yet open");
+        b.put(at(3, 4, 16) + 1, (byte) 0); assertEquals((32 + 4) * up, MatterEngine.shut(low, b), "ground under a cell");
+        b.put(at(3, 4, 2), (byte) 0); assertEquals((32 + 5) * up, MatterEngine.shut(low, b), "a wall beside it"); b.put(at(3, 6, 2) + 2, (byte) 0); assertEquals((32 + 7) * up, MatterEngine.shut(low, b));
+        assertEquals(Float.POSITIVE_INFINITY, low.shut, "not read yet: look");
+    }
+
     private static int at(int x, int y, int z) { return (((z + 1) * 18 + y + 1) * 18 + x + 1) * 4; }
     private static int air(ByteBuffer b, int x, int y, int z) { return b.get(at(x, y, z) + 3) & 255; }
 

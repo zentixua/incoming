@@ -38,7 +38,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
@@ -62,6 +62,7 @@ import net.minecraft.world.ticks.ProtoChunkTicks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import ua.zentix.base.api.Hung;
 import ua.zentix.destruction.api.Distances;
 import ua.zentix.destruction.client.sweep.Cells;
 import ua.zentix.destruction.client.sweep.Cut;
@@ -77,7 +78,6 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.world.Hung;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -92,16 +92,16 @@ public final class WaveFalls {
      * The smallest thing cut takes about so many pixels, 3 to this; farther off cells of two, four, eight, sixteen blocks go as one, so that at any distance a
      * house still falls apart in as many pieces as the eye tells. What falls by fewer than {@link #LEAST} pixels only changes to its ruins.
      */
-    private static final double CELL = Double.parseDouble(System.getProperty("incoming.falls.cell", "6")), LEAST = 2;
+    private static final double CELL = 6, LEAST = 2;
     private static final boolean ON = !Boolean.getBoolean("incoming.falls.off");
     /** The near picture changes so long before the front, s; the far one, which Voxy makes anew at its own pace. */
-    private static final double NEAR_LEAD = .06, FAR_LEAD = Double.parseDouble(System.getProperty("incoming.falls.lead", "2.5"));
+    private static final double NEAR_LEAD = .06, FAR_LEAD = 2.5;
 
     /**
      * presentation: the blow comes so long before the front, s, at any distance. A wall lets go up to .2 s after its blow and needs a moment more to be a metre off its place,
      * so to the eye the house breaks as the wall of dust comes to it. By a second it broke by itself, long before the wave; under .2 s the dust covers it while it still stands whole.
      */
-    private static final double AHEAD = Double.parseDouble(System.getProperty("incoming.falls.ahead", ".3"));
+    private static final double AHEAD = .3;
 
     /** When what stands at this distance breaks, s after the burst. */
     private static double breaks(Event e, double distance) {
@@ -138,7 +138,7 @@ public final class WaveFalls {
     }
 
     /** So long before its turn a far chunk is given to Voxy already while Voxy has little to do, s: thousands at once would come late. */
-    private static final double FAR_EARLY = Double.parseDouble(System.getProperty("incoming.falls.early", "10"));
+    private static final double FAR_EARLY = 10;
     private static final int VOXY_IDLE = 64;
 
     /** Pixels a block takes one block away, by the camera as it was in the last frame: a zoom makes everything finer that is cut while it lasts. */
@@ -716,8 +716,8 @@ public final class WaveFalls {
 
     /** The server keeps this chunk as it is, on a claim. */
     static void stays(long chunk) {
-        List<HangingEntity> hung = UNHUNG.remove(chunk);
-        if (hung != null && world != null) for (HangingEntity e : hung) {
+        List<BlockAttachedEntity> hung = UNHUNG.remove(chunk);
+        if (hung != null && world != null) for (BlockAttachedEntity e : hung) {
             if (e.level() != world || world.getEntity(e.getId()) != null) continue;
             e.revive();
             world.addEntity(e);
@@ -1071,13 +1071,13 @@ public final class WaveFalls {
     }
 
     /** By chunk, the pictures and frames that went with their wall. The server lets them go when it writes the ruins; if it keeps the chunk they are back ({@link #stays}). */
-    static final Map<Long, List<HangingEntity>> UNHUNG = new HashMap<>();
+    static final Map<Long, List<BlockAttachedEntity>> UNHUNG = new HashMap<>();
 
     private static void unhung(ClientLevel level, ChunkPos at) {
-        List<HangingEntity> gone = Hung.loose(level, at);
+        List<BlockAttachedEntity> gone = Hung.loose(level, at);
         if (gone.isEmpty()) return;
         UNHUNG.computeIfAbsent(at.toLong(), k -> new ArrayList<>()).addAll(gone);
-        for (HangingEntity e : gone) level.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
+        for (BlockAttachedEntity e : gone) level.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
     }
 
     /** Signs and chests whose block is gone: they would hang in the air, and the game would complain of each. */
@@ -1285,21 +1285,31 @@ public final class WaveFalls {
             if (gone[s] == null) gone[s] = new BitSet(4096);
             gone[s].set(Bare.cell(i, y, k));
         };
-        var light = level.getLightEngine();
-        Map<Long, DataLayer[]> layers = new HashMap<>();
+        var lamps = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
+        var sky = level.getLightEngine().getLayerListener(LightLayer.SKY);
+        LevelChunkSection[] blocks = new LevelChunkSection[9];
+        DataLayer[] lit = new DataLayer[9], open = new DataLayer[9];
+        int at = Integer.MIN_VALUE;
         for (int j = -1; j <= c.ny; j++) {
             int y = low + j;
             if (y < min || y >= level.getMaxBuildHeight()) continue;
+            if (y >> 4 != at) {
+                at = y >> 4;
+                for (int n = 0; n < 9; n++) {
+                    if (round[n] == null) continue;
+                    SectionPos section = SectionPos.of(round[n].getPos(), at);
+                    blocks[n] = round[n].getSection(round[n].getSectionIndex(y));
+                    lit[n] = lamps.getDataLayerData(section);
+                    open[n] = sky.getDataLayerData(section);
+                }
+            }
+            LevelChunkSection ruins = then.getSection(then.getSectionIndex(y));
             for (int k = -1; k <= 16; k++) for (int i = -1; i <= 16; i++) {
-                LevelChunk of = round[(k + 16 >> 4) * 3 + (i + 16 >> 4)];
-                if (of == null) continue;
-                BlockState s = of.getSection(of.getSectionIndex(y)).getBlockState(i & 15, y & 15, k & 15);
-                DataLayer[] l = layers.computeIfAbsent(SectionPos.asLong(of.getPos().x, y >> 4, of.getPos().z), key -> {
-                    SectionPos at = SectionPos.of(key);
-                    return new DataLayer[] {light.getLayerListener(LightLayer.BLOCK).getDataLayerData(at), light.getLayerListener(LightLayer.SKY).getDataLayerData(at)};
-                });
-                c.set(i, j, k, s, l[0] == null ? 0 : l[0].get(i & 15, y & 15, k & 15), l[1] == null ? 15 : l[1].get(i & 15, y & 15, k & 15));
-                if (i >= 0 && k >= 0 && j >= 0 && i < 16 && k < 16 && j < c.ny && taken(s, then.getSection(then.getSectionIndex(y)).getBlockState(i, y & 15, k))) {
+                int n = (k + 16 >> 4) * 3 + (i + 16 >> 4);
+                if (round[n] == null) continue;
+                BlockState s = blocks[n].getBlockState(i & 15, y & 15, k & 15);
+                c.set(i, j, k, s, lit[n] == null ? 0 : lit[n].get(i & 15, y & 15, k & 15), open[n] == null ? 15 : open[n].get(i & 15, y & 15, k & 15));
+                if (n == 4 && j >= 0 && j < c.ny && taken(s, ruins.getBlockState(i, y & 15, k))) {
                     c.take(i, j, k);
                     went.gone(i, y, k);
                 }

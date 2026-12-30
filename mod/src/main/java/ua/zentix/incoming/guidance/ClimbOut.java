@@ -1,6 +1,5 @@
 package ua.zentix.incoming.guidance;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.util.Relief;
@@ -112,7 +111,7 @@ public final class ClimbOut {
         for (int t = 1; t <= ARC_TICKS_MAX && turned < 360; t++) {
             float before = f.yaw();
             f.steerYaw(before + side * 90.0, turn.ticks(), step, turn.envelope());
-            turned += Math.abs(Mth.wrapDegrees(f.yaw() - before));
+            turned += Math.abs(FlightController.wrapDegrees(f.yaw() - before));
             double yaw = Math.toRadians(f.yaw());
             x -= Math.sin(yaw) * step;
             z += Math.cos(yaw) * step;

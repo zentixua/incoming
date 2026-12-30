@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -82,6 +83,40 @@ public final class FallGameTests {
     private static Vec3 middle(SubLevelAccess c) {
         var p = c.logicalPose().position();
         return new Vec3(p.x(), p.y(), p.z());
+    }
+
+    /** What hangs on a block that a part of ours removes goes in the same tick, with its things, not when the game next looks for its hold; what still has one stays. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 100)
+    public static void whatHangsGoesWithItsBlock(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 91);
+        for (BlockPos p : List.of(o, o.east(4), o.east(8))) l.setBlock(p, Blocks.BRICKS.defaultBlockState(), 2);
+        BlockPos post = o.east(12);
+        l.setBlock(post, Blocks.OAK_FENCE.defaultBlockState(), 2);
+        var frame = new net.minecraft.world.entity.decoration.ItemFrame(l, o.north(), Direction.NORTH);
+        frame.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CLOCK));
+        var picture = new net.minecraft.world.entity.decoration.Painting(l, o.east(4).north(), Direction.NORTH,
+                l.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT).getHolderOrThrow(net.minecraft.world.entity.decoration.PaintingVariants.KEBAB));
+        var kept = new net.minecraft.world.entity.decoration.ItemFrame(l, o.east(8).north(), Direction.NORTH);
+        var knot = new net.minecraft.world.entity.decoration.LeashFenceKnotEntity(l, post);
+        var all = List.of(frame, picture, kept, knot);
+        for (var e : all) {
+            l.addFreshEntity(e);
+            test.assertTrue(e.survives(), e + " does not hang");
+        }
+        test.startSequence().thenIdle(2).thenExecute(() -> {
+            var portion = new BlockWriter.Portion();
+            for (BlockPos p : List.of(o, o.east(4), post)) portion.add(p, l.getBlockState(p), Blocks.AIR.defaultBlockState());
+            var done = BlockWriter.of(l, Cause.of(Base.id("lab_hung"), null, null, WorldRules.ALL)).set(portion);
+            test.assertTrue(done.size() == 3, "written " + done);
+        }).thenIdle(1).thenExecute(() -> {
+            for (var e : List.of(frame, picture, knot)) test.assertTrue(e.isRemoved(), e + " hangs in the air");
+            test.assertTrue(!kept.isRemoved(), "the frame on the standing block is gone");
+            var things = l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(o).inflate(16)).stream().map(i -> i.getItem().getItem()).toList();
+            for (var i : List.of(net.minecraft.world.item.Items.CLOCK, net.minecraft.world.item.Items.ITEM_FRAME, net.minecraft.world.item.Items.PAINTING))
+                test.assertTrue(things.stream().filter(t -> t == i).count() == 1, i + " in " + things);
+            all.forEach(net.minecraft.world.entity.Entity::discard);
+        }).thenSucceed();
     }
 
     /** The server goes down in the middle of a fall: what was in the air is saved with the holes it left, every block once, and flies on when the world is read again. */
@@ -361,6 +396,29 @@ public final class FallGameTests {
         }).thenExecuteAfter(120, () -> test.assertTrue(hangs.getAsInt() == 0, "dug at by hand all of it falls, but " + hangs.getAsInt() + " hang")).thenSucceed();
     }
 
+    /** A shelf that chars in a house begins no fall; one that burns through is seen to go, and that is all. A post beside it is asked about, and its slab comes down. */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
+    public static void aBurntShelfStartsNothing(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 33), shelf = o.offset(3, 5, 1), post = o.offset(20, 0, 2);
+        Cause burnt = Cause.of(Base.id("lab_shelf"), null, null, WorldRules.ALL);
+        for (int s = 0; s < 3; s++) Heavy.house(l, o, 13, 13, s);
+        l.setBlock(shelf.below(), Blocks.BOOKSHELF.defaultBlockState(), 2);
+        l.setBlock(shelf, Blocks.BOOKSHELF.defaultBlockState(), 2);
+        for (int y = 0; y < 5; y++) l.setBlock(post.above(y), Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(post.offset(-2, 5, -2), post.offset(2, 5, 2))) l.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        int stood = count(l, o, 13, 14, 13);
+        for (float left : new float[]{.9f, .7f, .2f}) Destruction.weakened(l, shelf, left, burnt);
+        test.assertTrue(!Destruction.falls(l, shelf, 30), "a fall for a shelf that chars");
+        Destruction.weakened(l, shelf, 0, burnt);
+        l.setBlock(shelf, Blocks.AIR.defaultBlockState(), 2);
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
+            test.assertTrue(count(l, o, 13, 14, 13) == stood - 1, "more went than the shelf");
+            Destruction.weakened(l, post.above(2), 0, burnt);
+            l.setBlock(post.above(2), Blocks.AIR.defaultBlockState(), 2);
+        }).thenWaitUntil(() -> test.assertTrue(l.getBlockState(post.above(5)).isAir(), "the slab stands on a burnt post")).thenSucceed();
+    }
+
     /** What falls because fire or water took its support leaves items as after a strike. */
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void aWeakenedHouseLeavesItems(GameTestHelper test) {
@@ -420,6 +478,57 @@ public final class FallGameTests {
             test.assertTrue(left == chests, left + " diamonds of " + chests);
             test.assertTrue(quartz > 1200 && quartz < 2000, "of 4000 blocks of a kind " + quartz);
             test.assertTrue(bricks == 294, "a small demolition gives " + bricks + " of 294 bricks");
+        }).thenSucceed();
+    }
+
+    /**
+     * What a fall leaves lies still without the game's full turn, and is an item all the same: it grows older by a tick in every tick, falls when what bears it goes, is carried by water that
+     * comes, and lies in a block put over it no longer than any other.
+     */
+    @GameTest(template = "pad", batch = "falls", timeoutTicks = 900)
+    public static void aHeapAtRestIsStillAnItem(GameTestHelper test) {
+        ServerLevel l = test.getLevel();
+        BlockPos o = place(test, 47);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, -2, -2), o.offset(26, -1, 6))) l.setBlock(p, Blocks.STONE.defaultBlockState(), 2);
+        // three heaps, each on a plinth of its own
+        Block[] of = {Blocks.BRICKS, Blocks.OAK_PLANKS, Blocks.WHITE_WOOL};
+        for (int i = 0; i < of.length; i++) {
+            BlockPos at = o.offset(i * 10, 0, 0);
+            l.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+            l.setBlock(at.above(), of[i].defaultBlockState(), 2);
+        }
+        Destruction.Event e = Destruction.open(l, o, House.cause(), 1);
+        for (int i = 0; i < of.length; i++) e.remove(o.offset(i * 10, 1, 0), Vec3.ZERO, true);
+        e.close();
+        ItemEntity[] heap = new ItemEntity[of.length];
+        Vec3[] lay = new Vec3[of.length];
+        int[] age = new int[1];
+        long[] since = new long[1];
+        test.startSequence().thenIdle(5).thenWaitUntil(() -> {
+            test.assertTrue(!Destruction.falls(l, o, 60), "still falling");
+            List<ItemEntity> all = l.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(40));
+            test.assertTrue(all.size() == of.length && all.stream().allMatch(ItemEntity::onGround), all.size() + " heaps, some in the air");
+            for (int i = 0; i < of.length; i++) for (ItemEntity h : all) if (h.getItem().is(of[i].asItem())) heap[i] = h;
+        }).thenIdle(45).thenExecute(() -> {
+            for (int i = 0; i < of.length; i++) lay[i] = heap[i].position();
+            age[0] = heap[0].getAge();
+            since[0] = l.getGameTime();
+        }).thenIdle(50).thenExecute(() -> {
+            test.assertTrue(heap[0].position().equals(lay[0]), "it lay at " + lay[0] + " and is at " + heap[0].position());
+            test.assertTrue(heap[0].getAge() - age[0] == l.getGameTime() - since[0], heap[0].getAge() - age[0] + " ticks older after " + (l.getGameTime() - since[0]));
+            test.assertTrue(!heap[0].hasPickUpDelay(), "nobody could take it");
+            // the game's sign of one that never goes
+            heap[0].setUnlimitedLifetime();
+            // what bears the first goes, water comes to the second, a block to the third
+            BlockPos under = BlockPos.containing(lay[0]).below();
+            for (BlockPos p : BlockPos.betweenClosed(under.offset(-1, 0, -1), under.offset(1, 0, 1))) l.removeBlock(p, false);
+            l.setBlock(BlockPos.containing(lay[1]), Blocks.WATER.defaultBlockState(), 3);
+            l.setBlock(BlockPos.containing(lay[2]), Blocks.STONE.defaultBlockState(), 3);
+            // the game moves an item at rest in every fourth tick
+        }).thenIdle(60).thenExecute(() -> test.assertTrue(heap[0].getAge() == -32768, "one that never goes grew older")).thenExecute(() -> {
+            test.assertTrue(heap[0].getY() < lay[0].y - .1, "it hangs in the air");
+            test.assertTrue(!heap[1].position().equals(lay[1]), "the water does not move it");
+            test.assertTrue(!heap[2].position().equals(lay[2]), "it lies in the stone");
         }).thenSucceed();
     }
 

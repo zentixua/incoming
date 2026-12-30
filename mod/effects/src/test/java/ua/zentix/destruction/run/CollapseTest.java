@@ -5,11 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,7 +35,7 @@ class CollapseTest {
 
     /** What the lists of changes add up to. */
     static final class World {
-        final Set<Long> gone = new HashSet<>(), lies = new HashSet<>();
+        final LongOpenHashSet gone = new LongOpenHashSet(), lies = new LongOpenHashSet();
         int most, bits;
 
         void take(Collapse c) {
@@ -104,7 +103,7 @@ class CollapseTest {
     void aPieceThatBreaksTellsItsEnergyOnce() {
         double had = 0, told = 0;
         for (int seed = 1; seed < 12; seed++) {
-            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 48, 3000, seed);
+            Collapse c = new Collapse((x, y, z) -> y < 0 ? Stuffs.CONCRETE : y == 8 && x >= 0 && x < 3 && z >= 0 && z < 3 || x == 0 && z == 0 && y >= 0 && y < 8 ? Stuffs.BRICK : Stuff.AIR, 0, 0, 0, 16, 3000, seed);
             c.open();
             for (int y = 0; y < 8; y++) c.remove(0, y, 0, 0, 0, 0, true);
             c.close();
@@ -172,6 +171,70 @@ class CollapseTest {
         assertTrue(c.looks > 0 && c.looks <= 5, c.looks + " looks in three seconds");
         assertTrue(c.count > 1000, c.count + " blocks came down");
         c.free();
+    }
+
+    /** A shelf that burns in a house is seen to go, and the house is not worked out for it, whether it is known to bear nothing or that has to be asked. */
+    @Test
+    void aBurntShelfAsksForNoLook() {
+        for (boolean bears : new boolean[]{false, true}) {
+            Town t = Buildings.flats().set(3, 4, 3, Stuffs.GOODS);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            for (float left : new float[]{.9f, .6f, .3f, 0}) {
+                c.weakened(3, 4, 3, left, bears);
+                c.step();
+            }
+            World w = run("a shelf in flats, " + (bears ? "asked about" : "not asked about"), c);
+            assertEquals(0, c.looks, "looks");
+            assertEquals(1, w.gone.size());
+            c.free();
+        }
+    }
+
+    private static ua.zentix.destruction.law.Cells posts(Stuff one, Stuff two) {
+        return (x, y, z) -> y < 0 ? Stuffs.SOIL : y == 6 && x >= 0 && x < 5 && z >= 0 && z < 3 ? Stuffs.BRICK : z == 1 && y < 6 && y >= 0 ? x == 2 ? one : x == 4 ? two : Stuff.AIR : Stuff.AIR;
+    }
+
+    /** One post burns and the slab stands on the other, which goes by another fall: asked again, the slab comes down. */
+    @Test
+    void aSlabWhosePostsWentToTwoFallsComesDown() {
+        Collapse c = new Collapse(posts(Stuffs.BRICK, Stuffs.LOG), 0, 0, 0, 48, 3000, 1);
+        for (int y = 0; y < 6; y++) c.weakened(4, y, 1, 0);
+        run("one post burnt", c);
+        assertEquals(0, c.looks, "it stands on the other");
+        c.refresh(posts(Stuff.AIR, Stuff.AIR), (x, y, z, b) -> false);
+        c.again();
+        run("the other taken by another fall", c);
+        assertTrue(c.count >= 21, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** What is built where a post has burnt stands there for the fall too. */
+    @Test
+    void aPostBuiltAnewBears() {
+        Collapse c = new Collapse(posts(Stuffs.BRICK, Stuffs.LOG), 0, 0, 0, 48, 3000, 1);
+        for (int y = 0; y < 6; y++) c.weakened(4, y, 1, 0);
+        run("one post burnt", c);
+        c.refresh(posts(Stuffs.BRICK, Stuffs.BRICK), (x, y, z, b) -> false);
+        for (int y = 0; y < 6; y++) assertEquals(Stuffs.BRICK, c.at(4, y, 1));
+        c.free();
+    }
+
+    /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
+    @Test
+    void aNearLookFellsWhatAWideOneDoes() {
+        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};
+        Town[] towns = {Buildings.flats(), Buildings.quarter(4, 2, 6), Buildings.lobby(6, Stuffs.CONCRETE)};
+        for (Town t : towns) for (int[] b : burnt) {
+            int[] went = new int[2];
+            for (int wide = 0; wide < 2; wide++) {
+                Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+                if (wide == 1) c.asksNear = false;
+                for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) c.weakened(x, y, z, 0);
+                went[wide] = run(wide == 1 ? "burnt, looked at widely" : "burnt, looked at near", c).gone.size();
+                c.free();
+            }
+            assertEquals(went[1], went[0], "asked close by first");
+        }
     }
 
     /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */

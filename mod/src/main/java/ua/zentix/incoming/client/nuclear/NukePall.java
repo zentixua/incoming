@@ -34,8 +34,6 @@ public final class NukePall {
     static final double MUFFLE_PER_SIGMA = 25;
 
     private static final NukePass.Frame FRAME = new NukePass.Frame();
-    /** Slot dust-wall parameters ({@link BlastWall#slot}): the head at the camera. */
-    private static final float[] WALL_TICK = new float[BlastWall.SLOT];
     /** Sun through the air for {@link #sky} (client thread). */
     private static final double[] THROUGH_AIR = new double[3];
     /** Frame light ({@link #frame}). */
@@ -97,28 +95,32 @@ public final class NukePall {
             double eye = cam.y - d.groundY(), floor = Double.isNaN(under) ? a.ground.at(cam.x, cam.z) : under - d.groundY();
             // dust-wall head at camera — mean, as in the frame (terrain and water below camera from pall map)
             double head = 0, wetHere = 0;
-            if (a.wall.slot(a.seconds(0), WALL_TICK) && WALL_TICK[3] > 0) {
+            BlastWall.Head wall = a.wall.head(a.seconds(0));
+            if (wall != null) {
                 wetHere = a.ground.hasWater() ? a.ground.water(cam.x, cam.z) : 0;
                 double hard = a.ground.hasHard() ? a.ground.hard(cam.x, cam.z) : 0;
-                head = BlastWall.sigma(WALL_TICK, dx, dz, eye - floor, wetHere, hard);
-                up += BlastWall.tau(WALL_TICK, dx, dz, eye - floor, Double.POSITIVE_INFINITY, wetHere, hard);
-                down += BlastWall.tau(WALL_TICK, dx, dz, 0, eye - floor, wetHere, hard);
+                head = wall.sigma(dx, dz, eye - floor, wetHere, hard);
+                up += wall.tau(dx, dz, eye - floor, Double.POSITIVE_INFINITY, wetHere, hard);
+                down += wall.tau(dx, dz, 0, eye - floor, wetHere, hard);
             }
             boolean pall = a.pall.visible(ticks);
             if (!pall && head <= 0) continue;
             PallField.Water water = water(a);
-            double here = head + (pall ? a.pall.sigma(dx, dz, eye, floor, ticks, water) : 0);
+            // over water, head is spray
+            double here = head, mist = head * wetHere;
             if (pall) {
-                up += a.pall.tau(dx, dz, eye, Double.POSITIVE_INFINITY, floor, ticks, water);
-                down += a.pall.tau(dx, dz, floor, eye, floor, ticks, water);
+                PallField.Over over = a.pall.over(dx, dz, ticks, water);
+                here += over.sigma(eye, floor);
+                mist += over.mist(eye, floor);
+                up += over.tau(eye, Double.POSITIVE_INFINITY, floor);
+                down += over.tau(floor, eye, floor);
             }
             if (here > densest) {
                 densest = here;
                 nearest = a;
             }
             s += here;
-            // over water, head is spray
-            wet += head * wetHere + (pall ? a.pall.mist(dx, dz, eye, floor, ticks, water) : 0);
+            wet += mist;
             dust = Math.max(dust, a.pall.ashRate(dx, dz, ticks, water));
         }
         // no underground dust: at eye use outdoor-air fraction, like the pall ray (sky light / 15, scene/view/OpenAir; all air in a
@@ -142,6 +144,16 @@ public final class NukePall {
         earZ = cam.z;
         // debris comes from dust: spray haze carries none
         NukeAsh.tick(level, cam, dust, s - wet, nearest);
+    }
+
+    /** Ash over a place {@code back} ticks before the moment shown, 0..1. */
+    static double ash(List<ClientNuclear.Active> all, Vec3 cam, float partial, double back) {
+        double most = 0;
+        for (ClientNuclear.Active a : all) {
+            double ticks = a.ticks(partial) - back;
+            if (ticks > 0 && a.pall.visible(ticks)) most = Math.max(most, a.pall.ashRate(cam.x - a.d.burst().x, cam.z - a.d.burst().z, ticks, water(a)));
+        }
+        return most;
     }
 
     /** Water and hard-ground fractions beneath detonation pall (dx, dz from ground zero), from its {@link PallGround} map. */

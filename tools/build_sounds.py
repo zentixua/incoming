@@ -69,13 +69,22 @@ OUT = os.path.join(ASSETS, "sounds")
 # explosions sound through the blast library (ua.zentix.blast.client.BlastSound): their recordings lie there, blast_near_1 as near_1.
 # Its sounds.json is written by hand: change it there when the number of variants changes.
 EXPLOSION = os.path.join(ROOT, "mod", "effects", "src", "blast", "resources", "assets", "zentix_effects", "sounds", "explosion")
+# ... and the rumble through the ear (ua.zentix.scene.sound.Ear), blast_rumble_1 as rumble_1
+SCENE = os.path.join(ROOT, "mod", "effects", "src", "scene", "resources", "assets", "zentix_effects", "sounds")
 LIBRARY = {"blast.near", "blast.mid", "blast.far", "blast.sub"}
 
 
 def ogg(name):
     """Where the recording lies."""
-    view = re.fullmatch(r"blast_((?:near|mid|far|sub)_\d+)", name)
-    return os.path.join(EXPLOSION, view[1] + ".ogg") if view else os.path.join(OUT, name + ".ogg")
+    view = re.fullmatch(r"blast_((near|mid|far|sub|rumble)_\d+)", name)
+    if not view:
+        return os.path.join(OUT, name + ".ogg")
+    return os.path.join(SCENE if view[2] == "rumble" else EXPLOSION, view[1] + ".ogg")
+
+
+def resource(name):
+    """The recording's name in Incoming's sounds.json."""
+    return name.replace("blast_rumble_", "zentix_effects:rumble_") if name.startswith("blast_rumble_") else f"incoming:{name}"
 
 
 CACHE = os.path.join(ROOT, "tools", ".sound-cache")
@@ -678,7 +687,7 @@ def write(name, x, event=None, subtitle=None, level=0.35):
 
 # Events whose octave spectra the sound spec needs (ua.zentix.incoming.sound.Spectra): the server computes projectile
 # audibility and the client volume from them; rebuilding a recording automatically rewrites its spectrum there.
-SPECTRA = {"drone.engine", "shahed_238.engine", "kh_101.engine", "loiter.engine", "loiter.dive", "missile.engine", "missile.engine.rear", "bomber.engine",
+SPECTRA = {"drone.engine", "shahed_238.engine", "kh_101.engine", "loiter.engine", "loiter.dive", "missile.engine.rear", "bomber.engine",
            "bomb.fall", "booster.engine", "rocket.incoming", "bomb.drill", "launch.booster", "rocket.launch",
            "loiter.launch", "booster.separate", "sam.engine", "sam.launch"}
 SPECTRA_GOT = {}
@@ -1366,16 +1375,14 @@ def nuke():
         roll = F(cut(src(243782), 4.0, 20.0), lo=20, hi=900)
         x = mix((pad(s, int(16 * SR)), 1.0), (pad(np.pad(roll, (int(1.2 * SR), 0)), int(16 * SR)), 0.7),
                 (pad(syn.nuke_boom_far(16.0), int(16 * SR)), 0.6))
-        far.append(norm(fade(x, 0.002, 3.0), -12.8))
+        # never played itself: NukeEchoes takes its first BlastEchoes.GRAIN_SECONDS for the hills
+        far.append(norm(fade(x, 0.002, 3.0), -12.8)[:int(3.2 * SR)])
     variants("nuke.boom_far", "subtitles.incoming.nuke.blast", "nuke_boom_far", far)
 
     # hurricane wind (loop): post-front wind, volume from speed at the listener (NukeSounds)
     w = mix((F(cut(src(438880), 10.5, 43), lo=40), 1.0), (F(cut(src(438346), 20, 52.5), lo=60), 0.8),
             (syn.hurricane(32.5)[:int(32.5 * SR)], 0.35))
     write("nuke_wind", norm(loop(w, 10.0, 1.0), -11.5), "nuke.wind", "subtitles.incoming.nuke.wind")
-
-    # the front must sound on its tick: nothing of it is decoded at first use
-    PRELOAD.update(["nuke.boom_far", "nuke.wind"])
 
     # glass: windows shatter along the street, many shards out of sync
     shards = [cut(src(758207), 0, 1.9), cut(src(336425), 0, 3.6), cut(src(453499), 1.0, 4.7),
@@ -1466,14 +1473,13 @@ def scene():
     x = nuke_scene.melt()
     # 20 dB over what is heard, so that the coding does not eat it
     variants("nuke.melt", None, "nuke_melt", [x[:, 0] * 10, x[:, 1] * 10])
-    PRELOAD.update(["nuke.strike", "nuke.hum", "nuke.roar", "nuke.melt"])
+    PRELOAD.add("nuke.strike")  # the rest of a nuke is decoded when it is announced: NukeSounds.COMING
 
 
 def front():
     """The nuclear wave at the listener (client/nuclear/FrontLaw): near, far, and the dull roll it is from very far, two sides each."""
     for name, x in zip(("near", "far", "dull"), nuke_scene.fronts(src)):
         variants(f"nuke.front_{name}", "subtitles.incoming.nuke.blast", f"nuke_front_{name}", [x[:, 0], x[:, 1]])
-        PRELOAD.add(f"nuke.front_{name}")
 
 
 NATIVE |= {"ground"}
@@ -1490,7 +1496,6 @@ def ground():
     variants("nuke.rattle", None, "nuke_rattle", [limit(x * nuke_ground.db(-18), 0.95) for x in nuke_ground.rattle(src, rng)])
     # each at one height: how strong a crumb falls the client says
     variants("nuke.crumbs", None, "nuke_crumbs", [x * 0.7 / np.max(np.abs(x)) for x in nuke_ground.crumbs(src, rng)])
-    PRELOAD.update(["nuke.tremble_low", "nuke.tremble", "nuke.push", "nuke.push_over", "nuke.rattle", "nuke.crumbs"])
 
 
 def thunder():
@@ -1512,7 +1517,6 @@ def thunder():
         db = uniform_filter1d(db, int(0.7 * SR), mode="nearest")
         takes.append(x / rms(x) * 10 ** (db / 20) * syn.env_noise(n, 2.2, 0.3))
     variants("nuke.thunder", "subtitles.incoming.nuke.blast", "nuke_thunder", [fade(master(x, -13.0), 0.01, 0.5) for x in takes])
-    PRELOAD.add("nuke.thunder")
 
 
 def misc():
@@ -1644,7 +1648,7 @@ def write_json(old=None):
             continue
         sub, files = EVENTS[ev]
         entry = {"subtitle": sub} if sub else {}
-        entry["sounds"] = [{"name": f"incoming:{f}", "preload": True} if ev in PRELOAD else {"name": f"incoming:{f}"}
+        entry["sounds"] = [{"name": resource(f), "preload": True} if ev in PRELOAD else {"name": resource(f)}
                            for f in files]
         data[ev] = entry
     data |= {ev: {"subtitle": f"subtitles.incoming.{ev}", "sounds": sounds} for ev, sounds in VANILLA.items()}

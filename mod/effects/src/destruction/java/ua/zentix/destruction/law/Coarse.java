@@ -1,5 +1,6 @@
 package ua.zentix.destruction.law;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
 
@@ -15,8 +16,19 @@ final class Coarse {
     /** Of each finer node the part it belongs to, and of each finer bond the bond between parts it adds to, -1 within one part. */
     private final int[] of, into;
     private final int n, m;
-    private final int[] a, b, first, bonds;
-    private final double[] stiff, held, dg, r, u;
+    private final int[] a, b, first;
+    private final double[] stiff, held, dg;
+    /** What is asked, a sum over each part, and the answer. */
+    final double[] r, u;
+    /** The rows of the matrix without its middle, {@link #first} each: the part on the other side, and the stiffness between. */
+    private final int[] to;
+    private final double[] by;
+    /** Where each bond stands in the rows of its two parts. */
+    private final int[] ia, ib;
+    /** Finer bonds of each bond and finer nodes of each part here, from {@link #from} and {@link #out} on: made when first asked for. */
+    private int[] from, froms, out, outs;
+    /** Bonds and parts not as {@link #load} or {@link #alter} last had them. */
+    private final IntArrayList bondsNew = new IntArrayList(), partsNew = new IntArrayList();
     private final Coarse next;
     /** Rows of the triangle of the last level. */
     private final double[][] low;
@@ -77,11 +89,14 @@ final class Coarse {
             first[b[e] + 1]++;
         }
         for (int i = 0; i < n; i++) first[i + 1] += first[i];
-        bonds = new int[2 * m];
+        to = new int[2 * m];
+        by = new double[2 * m];
+        ia = new int[m];
+        ib = new int[m];
         int[] fill = Arrays.copyOf(first, n);
         for (int e = 0; e < m; e++) {
-            bonds[fill[a[e]]++] = e;
-            bonds[fill[b[e]]++] = e;
+            to[ia[e] = fill[a[e]]++] = b[e];
+            to[ib[e] = fill[b[e]]++] = a[e];
         }
         stiff = new double[m];
         held = new double[n];
@@ -99,8 +114,19 @@ final class Coarse {
         return i;
     }
 
+    /** The part of a finer node. */
+    int of(int fine) {
+        return of[fine];
+    }
+
+    void clear() {
+        Arrays.fill(r, 0);
+    }
+
     /** What stands now: stiffness of the finer bonds, 0 for one that is gone, and of the finer nodes' hold on the ground. */
     void load(double[] bond, double[] ground) {
+        bondsNew.clear();
+        partsNew.clear();
         Arrays.fill(stiff, 0);
         Arrays.fill(held, 0);
         for (int i = 0; i < of.length; i++) held[of[i]] += ground[i];
@@ -109,18 +135,86 @@ final class Coarse {
         for (int e = 0; e < m; e++) {
             dg[a[e]] += stiff[e];
             dg[b[e]] += stiff[e];
+            by[ia[e]] = by[ib[e]] = stiff[e];
         }
         if (next != null) next.load(stiff, held);
-        if (low == null) return;
-        for (double[] row : low) Arrays.fill(row, 0);
-        for (int i = 0; i < n; i++) low[i][i] = dg[i];
-        for (int e = 0; e < m; e++) low[b[e]][a[e]] -= stiff[e];
-        for (int j = 0; j < n; j++) {
+        if (low != null) factor(0);
+    }
+
+    /** A finer bond is of another stiffness, to be told by {@link #alter}. */
+    void changed(int bond) {
+        if (into[bond] >= 0) bondsNew.add(into[bond]);
+    }
+
+    /** The ground holds a finer node no more. */
+    void bared(int node) {
+        partsNew.add(of[node]);
+    }
+
+    /** The same as {@link #load} where only the bonds and nodes told of have changed: each sum anew in its old order, so nothing adds up over many of them. */
+    void alter(double[] bond, double[] ground) {
+        if (bondsNew.isEmpty() && partsNew.isEmpty()) return;
+        if (from == null) {
+            from = new int[m + 1];
+            froms = members(into, from);
+            out = new int[n + 1];
+            outs = members(of, out);
+        }
+        for (int c = 0, t = partsNew.size(); c < t; c++) {
+            int i = partsNew.getInt(c);
+            double v = 0;
+            for (int k = out[i]; k < out[i + 1]; k++) v += ground[outs[k]];
+            if (v == held[i]) continue;
+            held[i] = v;
+            if (next != null) next.bared(i);
+        }
+        for (int c = 0, t = bondsNew.size(); c < t; c++) {
+            int e = bondsNew.getInt(c);
+            double v = 0;
+            for (int k = from[e]; k < from[e + 1]; k++) v += bond[froms[k]];
+            if (v == stiff[e]) continue;
+            stiff[e] = by[ia[e]] = by[ib[e]] = v;
+            partsNew.add(a[e]);
+            partsNew.add(b[e]);
+            if (next != null) next.changed(e);
+        }
+        int least = n;
+        for (int c = 0; c < partsNew.size(); c++) {
+            int i = partsNew.getInt(c);
+            double v = held[i];
+            for (int k = first[i]; k < first[i + 1]; k++) v += by[k];
+            dg[i] = v;
+            least = Math.min(least, i);
+        }
+        bondsNew.clear();
+        partsNew.clear();
+        if (next != null) next.alter(stiff, held);
+        if (low != null) factor(least);
+    }
+
+    /** Of each number in {@code of} the places that have it, one after another; {@code first}: where each begins. */
+    private static int[] members(int[] of, int[] first) {
+        for (int i : of) if (i >= 0) first[i + 1]++;
+        for (int i = 1; i < first.length; i++) first[i] += first[i - 1];
+        int[] all = new int[first[first.length - 1]], fill = first.clone();
+        for (int k = 0; k < of.length; k++) if (of[k] >= 0) all[fill[of[k]]++] = k;
+        return all;
+    }
+
+    /** The triangle from this row on: those before it depend on nothing that comes after. */
+    private void factor(int from) {
+        for (int j = from; j < n; j++) {
             double[] row = low[j];
-            for (int k = 0; k <= j; k++) {
+            Arrays.fill(row, 0);
+            for (int k = first[j]; k < first[j + 1]; k++) if (to[k] < j) row[to[k]] = -by[k];
+            row[j] = dg[j];
+            // nothing before a row's first bond
+            int none = 0;
+            while (none < j && row[none] == 0) none++;
+            for (int k = none; k <= j; k++) {
                 double v = row[k];
                 double[] up = low[k];
-                for (int q = 0; q < k; q++) v -= row[q] * up[q];
+                for (int q = none; q < k; q++) v -= row[q] * up[q];
                 // a part of which nothing is left
                 if (k == j) row[j] = v > 1e-9 * dg[j] && v > 0 ? Math.sqrt(v) : 0;
                 else row[k] = up[k] > 0 ? v / up[k] : 0;
@@ -128,49 +222,41 @@ final class Coarse {
         }
     }
 
-    /** Adds to {@code to} what the parts give for the finer {@code rest}, both of the {@code live} nodes that stand; {@code who}: their numbers. */
-    void add(double[] rest, double[] to, int[] who, int live) {
-        Arrays.fill(r, 0);
-        for (int i = 0; i < live; i++) r[of[who[i]]] += rest[i];
-        solve();
-        for (int i = 0; i < live; i++) to[i] += u[of[who[i]]];
-    }
-
-    private void solve() {
+    /** {@link #u} for {@link #r}. */
+    void solve() {
+        double[] r = this.r, u = this.u, dg = this.dg;
         if (low != null) {
             for (int i = 0; i < n; i++) {
                 double v = r[i];
-                for (int k = 0; k < i; k++) v -= low[i][k] * u[k];
-                u[i] = low[i][i] > 0 ? v / low[i][i] : 0;
+                double[] row = low[i];
+                for (int k = 0; k < i; k++) v -= row[k] * u[k];
+                u[i] = row[i] > 0 ? v / row[i] : 0;
             }
             for (int i = n - 1; i >= 0; i--) {
-                u[i] = low[i][i] > 0 ? u[i] / low[i][i] : 0;
-                for (int k = 0; k < i; k++) u[k] -= low[i][k] * u[i];
+                double[] row = low[i];
+                double v = u[i] = row[i] > 0 ? u[i] / row[i] : 0;
+                if (v != 0) for (int k = 0; k < i; k++) u[k] -= row[k] * v;
             }
             return;
         }
         Arrays.fill(u, 0);
         // there and back in the opposite order, or the whole would not be symmetric
-        for (int i = 0; i < n; i++) even(i);
+        for (int i = 0; i < n; i++) u[i] = dg[i] > 0 ? pull(i, r[i]) / dg[i] : 0;
         if (next != null) {
-            Arrays.fill(next.r, 0);
-            for (int i = 0; i < n; i++) next.r[next.of[i]] += dg[i] > 0 ? r[i] - dg[i] * u[i] + pull(i) : 0;
+            next.clear();
+            double[] rest = next.r, more = next.u;
+            int[] part = next.of;
+            for (int i = 0; i < n; i++) if (dg[i] > 0) rest[part[i]] += pull(i, r[i] - dg[i] * u[i]);
             next.solve();
-            for (int i = 0; i < n; i++) u[i] += next.u[next.of[i]];
+            for (int i = 0; i < n; i++) u[i] += more[part[i]];
         }
-        for (int i = n - 1; i >= 0; i--) even(i);
+        for (int i = n - 1; i >= 0; i--) u[i] = dg[i] > 0 ? pull(i, r[i]) / dg[i] : 0;
     }
 
-    private void even(int i) {
-        u[i] = dg[i] > 0 ? (r[i] + pull(i)) / dg[i] : 0;
-    }
-
-    private double pull(int i) {
+    /** What the parts beside it give, and {@code rest}. */
+    private double pull(int i, double rest) {
         double v = 0;
-        for (int k = first[i]; k < first[i + 1]; k++) {
-            int e = bonds[k];
-            v += stiff[e] * u[a[e] == i ? b[e] : a[e]];
-        }
-        return v;
+        for (int k = first[i], end = first[i + 1]; k < end; k++) v += by[k] * u[to[k]];
+        return rest + v;
     }
 }

@@ -9,7 +9,6 @@ import ua.zentix.incoming.client.fx.smoke.FirePlume;
 import ua.zentix.incoming.client.fx.smoke.Puffs;
 import ua.zentix.incoming.client.fx.smoke.ThinSmoke;
 import ua.zentix.incoming.nuclear.model.FuelPool;
-import ua.zentix.incoming.warhead.GroundMaterial;
 
 /**
  * Conventional blast solids as {@link Fx} particles: burning pieces with smoky tails (if fuel was present), sparks. Crater
@@ -94,7 +93,7 @@ final class Explosions {
             Vec3 d = dir(rnd, 0.3);
             // flame tongues of the burning fuel, 0.4–1 of the burst radius tall (est.), based at the burst
             float size = Fx.flameSize(r * (0.4 + 0.6 * rnd.nextDouble()));
-            Fx.fire().vel(d.scale(r * 0.08)).size(size, size).growFast().life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, Fx.flameCentre(p, size));
+            Fx.fire().vel(d.scale(r * 0.08)).size(size, size).life(8 + rnd.nextInt(8)).drag(0.8f).spawn(level, Fx.flameCentre(p, size));
         }
         for (int i = 0; i < 25; i++) {
             Fx.spark().vel(dir(rnd, 0.2).scale(0.3 + rnd.nextDouble())).life(10 + rnd.nextInt(20)).gravity(0.04f).spawn(level, p.add(0, 0.5, 0));
@@ -121,9 +120,4 @@ final class Explosions {
         double a = rnd.nextDouble() * Mth.TWO_PI, h = Math.sqrt(1 - y * y);
         return new Vec3(Math.cos(a) * h, y, Math.sin(a) * h);
     }
-
-    static int rgb(GroundMaterial m) {
-        return (int) (m.r * 255) << 16 | (int) (m.g * 255) << 8 | (int) (m.b * 255);
-    }
-
 }

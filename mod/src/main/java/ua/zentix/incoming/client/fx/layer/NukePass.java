@@ -337,7 +337,7 @@ public final class NukePass {
         b.addVertex(-1, -1, 0); b.addVertex(1, -1, 0); b.addVertex(1, 1, 0); b.addVertex(-1, 1, 0);
         MeshData mesh = b.build(); if (mesh == null) return;
         s.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), Minecraft.getInstance().getWindow()); FxViews.screenSize(s);
-        s.apply(); if (surface) NukeBallSurface.bind(s);
+        s.apply(); if (surface) NukeBallSurface.bind();
         BufferUploader.draw(mesh); s.clear(); if (surface) NukeBallSurface.unbind();
     }
 
@@ -345,6 +345,9 @@ public final class NukePass {
         if (blank < 0) { blank = texture(GlConst.GL_NEAREST); BallGround.packed(); GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, 1, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, new float[4]); }
         return blank;
     }
+
+    /** The world is left: the storms whose fires lie on the card go with it. */
+    static void forget() { java.util.Arrays.fill(FIRE_SOURCE, null); }
 
     /** Map {@code f} on the card, −1: none. */
     private static int fire(int k, Fire f) {

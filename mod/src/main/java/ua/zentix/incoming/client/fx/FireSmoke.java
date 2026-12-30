@@ -62,10 +62,9 @@ public final class FireSmoke {
     /** Crater fuel (cells, law, position); null for other sources. */
     @org.jetbrains.annotations.Nullable
     private FuelBurn burn;
-    /** Source position, strength (fire blocks or fuel sources), burning start/end (smoke clock, s; end is NaN while burning). */
+    /** Source position, strength (fire blocks or fuel sources), burning start (smoke clock, s). */
     double x, y, z, blocks;
     final double start;
-    double end = Double.NaN;
     /** When the client learned of a substation's, smoke clock, s. */
     private double told;
     /** Flame and hot gas above the source; flame height, m. */
@@ -112,10 +111,7 @@ public final class FireSmoke {
 
     /** Once per client tick: sources every {@link #PERIOD} ticks of a running level ({@code runs}); a new world clears them. */
     public static void tick(ClientLevel level, boolean runs) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         if (!runs || ++clock % PERIOD != 0) return;
         double now = SmokeClock.seconds(0);
         for (var it = OIL_FIRES.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
@@ -126,9 +122,7 @@ public final class FireSmoke {
             if (now - f.told < 1) continue;
             // client has the chunk: inspect block; restored power or removed substation means oil no longer burns
             if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null && !SubstationBlock.out(level.getBlockState(at))) {
-                f.end = now;
                 it.remove();
-                continue;
             }
         }
         burnOut(now);
@@ -150,8 +144,7 @@ public final class FireSmoke {
     }
 
     /**
-     * Crater fuel by its law's age on the grid clock at {@code now}: a spent source ends where its fuel ran out (by the law,
-     * or now if put out earlier).
+     * Crater fuel by its law's age on the grid clock at {@code now}: a spent source leaves.
      */
     private static void burnOut(double now) {
         for (var it = POOLS.iterator(); it.hasNext(); ) {
@@ -159,7 +152,6 @@ public final class FireSmoke {
             double share = f.burning.applyAsDouble(now - f.start);
             f.blocks = share;
             if (share <= 0 && now > f.start) {
-                f.end = f.burn == null ? now : Math.min(now, f.start + f.burn.law().seconds());
                 it.remove();
                 if (f.burn != null) POOL_IDS.remove(f.burn.id, f);
             }
@@ -171,10 +163,7 @@ public final class FireSmoke {
      * already ({@code S2C.SubstationFire}; a recording without it starts the fire where a nearby block's random tick meets it).
      */
     public static void substation(ClientLevel level, BlockPos pos, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         long key = pos.asLong();
         if (OIL_FIRES.containsKey(key)) return;
         double now = SmokeClock.seconds(0);
@@ -193,10 +182,7 @@ public final class FireSmoke {
     @org.jetbrains.annotations.Nullable
     public static FuelBurn fuel(ClientLevel level, int id, ua.zentix.incoming.nuclear.model.FuelPool law, java.util.List<BlockPos> cells,
                                 long smothered, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         FireSmoke known = POOL_IDS.get(id);
         if (known != null && known.burn != null) {
             known.burn.update(cells, smothered);
@@ -217,10 +203,7 @@ public final class FireSmoke {
      * above the burning cells' centroid; flame lights smoke and world. Cell fire is the blocks themselves.
      */
     static FireSmoke pool(ClientLevel level, FuelBurn burn, double age) {
-        if (level != world) {
-            reset();
-            world = level;
-        }
+        enter(level);
         Vec3 c = burn.centre();
         double now = SmokeClock.seconds(0);
         var law = burn.law;
@@ -234,7 +217,14 @@ public final class FireSmoke {
         return f;
     }
 
-    /** World change/replay seek: no sources . */
+    /** Sources belong to one world: another one begins with none. */
+    private static void enter(ClientLevel level) {
+        if (level == world) return;
+        reset();
+        world = level;
+    }
+
+    /** World change/replay seek: no sources. */
     public static void reset() {
         OIL_FIRES.clear();
         POOLS.clear();
@@ -261,7 +251,6 @@ public final class FireSmoke {
         double m = Math.max(BB[0], Math.max(BB[1], BB[2]));
         Vec3 cam = view.camera();
         for (FireSmoke f : all()) {
-            if (!Double.isNaN(f.end)) continue;
             double r = 0.5 * f.flame;
             lights.add(f.x - cam.x, f.y + r - cam.y, f.z - cam.z, r, BB[3] * view.exposure(), FLAME_ON_SCREEN,
                     (float) (BB[0] / m), (float) (BB[1] / m), (float) (BB[2] / m));
@@ -279,7 +268,7 @@ public final class FireSmoke {
         FirePlume.flameLight(BB);
         for (FireSmoke f : all()) {
             double r = 0.5 * f.flame;
-            if (Double.isNaN(f.end) && r > 0) out.at(f.x, f.y + r, f.z, r, BB[0], BB[1], BB[2]);
+            if (r > 0) out.at(f.x, f.y + r, f.z, r, BB[0], BB[1], BB[2]);
         }
     }
 
@@ -296,8 +285,7 @@ public final class FireSmoke {
         Vec3 cam = view.camera();
         int c = FirePlume.FLAME_COLOR;
         float r = (c >> 16 & 255) / 255f, g = (c >> 8 & 255) / 255f, b = (c & 255) / 255f;
-        for (FireSmoke f : (Iterable<FireSmoke>) () -> java.util.stream.Stream.concat(OIL_FIRES.values().stream(), POOLS.stream()).iterator()) {
-            if (!Double.isNaN(f.end)) continue;
+        for (FireSmoke f : all()) {
             if (f.blocks <= 0 || f.flame <= 0) continue;
             // flame from side: Heskestad height (current source strength: fuel uses remaining burning share) × source diameter (oil:
             // all its sources), an equal-area disk at half height
@@ -333,7 +321,6 @@ public final class FireSmoke {
         if (OIL_FIRES.isEmpty() && POOLS.isEmpty()) return;
         FirePlume.flameLight(BB);
         for (FireSmoke fire : all()) {
-            if (!Double.isNaN(fire.end)) continue;
             double dx = fire.x - eye.x, dy = fire.y - eye.y, dz = fire.z - eye.z;
             f.plume(dx, dy, dz, fire.own, 1);
             double r = 0.5 * fire.flame;

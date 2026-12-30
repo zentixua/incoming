@@ -32,6 +32,7 @@ import ua.zentix.incoming.registry.ModItems;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.NuclearReview;
 import ua.zentix.incoming.strike.ServerActions;
+import ua.zentix.incoming.strike.StandDown;
 import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.Waypoints;
 import ua.zentix.incoming.strike.WeaponType;
@@ -100,7 +101,7 @@ public final class NuclearReviewSafetyGameTests {
         NuclearReview.request(p, point(h));
         UUID id = id(p);
         h.assertTrue(NuclearReview.act(p, id, C2S.NuclearAction.BEGIN), "hold refused");
-        ServerActions.clearAll(p.server, true, "nuclear review abort regression");
+        StandDown.clearAll(p.server, true, "nuclear review abort regression");
         h.assertTrue(watcher.cleared.stream().anyMatch(S2C.Cleared::nuclear), "client did not receive nuclear abort");
         h.assertTrue(p.getData(ModAttachments.NUCLEAR_REVIEW).snapshot().isEmpty(), "global abort retained review");
         h.runAfterDelay(65, () -> {

@@ -29,12 +29,12 @@ vec4 ground(int k, vec2 q, out int kind) {
     LOW = min(LOW, s.x); return s;
 }
 // presentation: in cells as wide as the crest of a front that throws is high its ridges and hollows are lost, and the dust ended in a line as straight as the horizon: there it lies in heaps, the highest
-// this many crests high (MatterEngine.HEAPED)
-const float HEAPED = 4.8;
+// this many crests high (MatterEngine.HEAPED). No higher: the top of a heap of five, born in one wide cell, hung in the sky by itself once the cells beside it were finer
+const float HEAPED = 1.3;
 // presentation: and in narrower cells its ridges stand up to so many (MatterEngine.TALL)
 const float TALL = 2.2;
 // How much of that holds in cells so wide, 0 to 1. th: thrown()
-float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.4, 1., cell / th.z) : 0.; }
+float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.8, 1.7, cell / th.z) : 0.; }
 // The highest it can stand in them, in crests
 float tallest(vec4 th, float cell) { return th.y > 0. ? mix(TALL, HEAPED, wide(th, cell)) : 1.; }
 // The width of the cells that hold the ground at p, for one in brick b that has it over or under itself: how high the dust stands is asked of a whole column by these alone. The cells of a column may be of two levels, and each by its own

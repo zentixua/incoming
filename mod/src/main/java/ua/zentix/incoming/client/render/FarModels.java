@@ -165,7 +165,7 @@ public final class FarModels {
     /** Mod bus: atlas shader (again on resource reload). */
     public static void registerShaders(RegisterShadersEvent e) {
         try {
-            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("far_model"), DefaultVertexFormat.NEW_ENTITY),
+            e.registerShader(new ua.zentix.scene.view.OwnShader(e.getResourceProvider(), Incoming.id("far_model"), DefaultVertexFormat.NEW_ENTITY, ua.zentix.incoming.client.fx.layer.LayerUnits.ALL),
                     s -> shader = s);
         } catch (IOException ex) {
             shader = null;
@@ -177,11 +177,6 @@ public final class FarModels {
     public void begin() {
         count = 0;
         shelfX = shelfY = shelfH = 0;
-    }
-
-    /** Models in frame. */
-    public int count() {
-        return count;
     }
 
     /** The model of this size at range d is wider than a tile's perspective takes (60°): it is drawn in the world instead ({@code FarFlightView#near}). */

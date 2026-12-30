@@ -1,0 +1,132 @@
+package ua.zentix.destruction.run;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Stuff;
+import ua.zentix.destruction.law.Stuffs;
+import ua.zentix.destruction.law.Town;
+
+/**
+ * How long a building takes to decide whether it falls: small events in blocks of a city that hang together, one thread. {@code <jolt> [<place> [-scene[:times]…]…]}; each prints the seconds of the
+ * laws, the longest call, ticks behind the clock, and a digest of all that left and lies, by which a change made for speed alone is told from one that changes a fall.
+ */
+final class LookBench {
+    /** A town in arrays: a map of a hundred thousand cells would be most of what is measured. */
+    private record Dense(Stuff[] all, int x0, int y0, int z0, int w, int h, int d, Town of) implements Cells {
+        static Dense of(Town t, int x0, int y0, int z0, int x1, int y1, int z1) {
+            int w = x1 - x0 + 1, h = y1 - y0 + 1, d = z1 - z0 + 1;
+            Stuff[] all = new Stuff[w * h * d];
+            for (int x = 0; x < w; x++) for (int z = 0; z < d; z++) for (int y = 0; y < h; y++) all[y + h * (z + d * x)] = t.at(x + x0, y + y0, z + z0);
+            return new Dense(all, x0, y0, z0, w, h, d, t);
+        }
+
+        @Override
+        public Stuff at(int x, int y, int z) {
+            int i = x - x0, j = y - y0, k = z - z0;
+            return i < 0 || j < 0 || k < 0 || i >= w || j >= h || k >= d ? of.at(x, y, z) : all[j + h * (k + d * i)];
+        }
+    }
+
+    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; and twelve glazed towers wall to wall, 430,000. */
+    private enum Place {
+        QUARTER(30, 24), TOWERS(41, 46);
+
+        /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
+        final int x, z;
+
+        Place(int x, int z) {
+            this.x = x;
+            this.z = z;
+        }
+
+        Dense town() {
+            if (this == QUARTER) return Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
+            Dense one = Dense.of(Buildings.lobby(30, Stuffs.CONCRETE), 0, 0, 0, 26, 120, 36);
+            Town none = new Town();
+            Stuff[] all = new Stuff[108 * 121 * 111];
+            for (int x = 0; x < 108; x++) for (int z = 0; z < 111; z++) for (int y = 0; y < 121; y++) all[y + 121 * (z + 111 * x)] = one.at(x % 27, y, z % 37);
+            return new Dense(all, 0, 0, 0, 108, 121, 111, none);
+        }
+    }
+
+    public static void main(String[] a) {
+        Physics.load(Path.of(a[0]));
+        for (int i = 1; i < a.length; i++) {
+            Place place = Place.valueOf(a[i]);
+            Dense town = place.town();
+            int blocks = 0;
+            for (int k = 0; k < town.all.length; k++) if (town.all[k].solid() && k % town.h + town.y0 >= -7) blocks++;
+            System.out.println(place + ", " + blocks + " blocks");
+            for (; i + 1 < a.length && a[i + 1].startsWith("-"); i++) {
+                String[] s = a[i + 1].substring(1).split(":");
+                for (int k = 0; k < (s.length > 1 ? Integer.parseInt(s[1]) : 1); k++) go(town, place, s[0]);
+            }
+        }
+        System.exit(0);
+    }
+
+    /** What the event takes in this tick; false: there is no more of it. */
+    private static boolean event(Collapse c, Dense t, Place p, String scene, int tick) {
+        int x = p.x, z = p.z;
+        boolean q = p == Place.QUARTER;
+        if (!scene.equals("salvo") && tick > 0) return false;
+        switch (scene) {
+            // a block or two of a wall or a floor that bear nothing much
+            case "nothing" -> box(c, t, q ? 30 : 30, q ? 9 : 11, q ? 24 : 45, q ? 31 : 31, q ? 9 : 11, q ? 24 : 45);
+            case "tnt" -> ball(c, t, q ? 24 : x, 1, q ? 30 : z, 2.6);
+            case "corner" -> ball(c, t, q ? 24 : 27, 1, q ? 24 : 37, 3.4);
+            case "half" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 30 : 40, 2, q ? 37 : 73);
+            case "foot" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 37 : 53, 2, q ? 37 : 73);
+            // twelve small charges, one every six ticks, on floors here and there
+            case "salvo" -> {
+                if (tick % 6 != 0 || tick >= 72) return tick < 72;
+                int k = tick / 6;
+                ball(c, t, 26 + k * 5 % 30, 7 + 8 * (k % 5), 26 + k * 7 % 30, 2.2);
+            }
+            default -> throw new IllegalArgumentException(scene);
+        }
+        return true;
+    }
+
+    private static void ball(Collapse c, Cells t, int x, int y, int z, double r) {
+        int q = (int) r;
+        c.open();
+        for (int i = -q; i <= q; i++) for (int j = -q; j <= q; j++) for (int k = -q; k <= q; k++)
+            if (i * i + j * j + k * k <= r * r && c.at(x + i, y + j, z + k).solid() && y + j >= 0) c.remove(x + i, y + j, z + k, i, 1, k, false);
+        c.close();
+    }
+
+    private static void box(Collapse c, Cells t, int x0, int y0, int z0, int x1, int y1, int z1) {
+        c.open();
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) if (c.at(x, y, z).solid()) c.remove(x, y, z, 0, 0, 0, false);
+        c.close();
+    }
+
+    private static void go(Dense town, Place place, String scene) {
+        Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, 7);
+        int took = 0, ticks = 0, late = 0;
+        long digest = 1, all = 0, longest = 0;
+        boolean more = true;
+        for (; ticks < 2400 && (more || c.active()); ticks++) {
+            int was = c.count;
+            if (more) more = event(c, town, place, scene, ticks);
+            took += c.count - was;
+            long t = System.nanoTime();
+            for (int s = 0; s < 3; s++) c.step();
+            t = System.nanoTime() - t;
+            all += t;
+            longest = Math.max(longest, t);
+            // as Wreck counts: a tick that finds the laws still at work is late
+            late += (int) (t / 50_000_000);
+            for (int b : c.left) digest = digest * 31 + b * 7919L + (c.cellX(b) * 31 + c.cellY(b)) * 31 + c.cellZ(b);
+            for (Collapse.Rest r : c.rests) digest = digest * 31 + ((r.block() * 31L + r.x()) * 31 + r.y()) * 31 + r.z();
+            for (Collapse.Crumb b : c.crumbs) digest = digest * 31 + b.block();
+            c.taken();
+        }
+        System.out.printf("%-8s took %4d, %5d more went; laws %.2f s (frame %.2f in %d looks, physics %.2f, pieces %.2f), longest %.2f s, %d ticks long and %d behind; digest %x%n", scene, took, c.count - took, all / 1e9,
+                c.nsFrame / 1e9, c.looks, c.nsPhysics / 1e9, c.nsPieces / 1e9, longest / 1e9, ticks, late, digest);
+        c.free();
+    }
+}
