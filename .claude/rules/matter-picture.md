@@ -23,3 +23,4 @@ The engine: `matter.md`. Design: `docs/design/matter/picture.md`. Trials of a lo
 - Whatever draws after the engine at a distance asks it how much matter is in front (`matter_front.glsl`, `Matter.seen`, `MatterPass.bindFront`).
   It divides the picture by `keptBefore` (`front.glsl`).
 - What a view keeps between frames is its `MatterView`; a camera feed has its own (`Matter.Frame.own` false) and never steps the engine.
+- A great wave's dust is thinner in the fine cells round the eye than on the same ground in wide ones, and a place there clears and is covered again: `docs/design/matter/village-dust.md`.

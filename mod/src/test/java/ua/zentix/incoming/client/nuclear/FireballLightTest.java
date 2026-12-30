@@ -171,7 +171,7 @@ class FireballLightTest {
      * A world lit far above white washes toward white, never to neon: at 4.5 km from 1 Mt by day the ball's light holds the
      * world at tens of whites for seconds (the frame's exposure follows the flash by the square root), and the hue-kept
      * ceiling with the added {@code CROSS} share alone showed dark green leaves as neon green and shaded red earth as pink
-     * stripes, the same colour at every brightness. Copy of {@code ballLitWorld}'s steps after the relight (leaves, earth and
+     * stripes, the same colour at every brightness. Copy of {@code ballShown}'s steps after the relight (leaves, earth and
      * hazy distance as a shader pack draws them, the warm ball light).
      */
     @Test
@@ -180,8 +180,9 @@ class FireballLightTest {
         GlslFunction over = GlslFunction.parse(pall, "pallOverWhite");
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         String heat = Files.readString(SHADERS.resolve("core/fx_heat.fsh"));
-        String lighting = body(composite, "vec3 ballLitWorld(");
-        int cross = lighting.indexOf("lit += vec3(PALL_CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("vec3 shown = ");
+        String lighting = body(Files.readString(SHADERS.resolve("include/ball_light.glsl")), "vec3 ballShown(");
+        assertTrue(body(composite, "vec3 ballLitWorld(").contains("vec3 lit = ballShown("), "the nuclear world goes to the screen by it");
+        int cross = lighting.indexOf("lit += vec3(PALL_CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("return mix(");
         assertTrue(cross >= 0 && cross < wash && wash < display, "the nuclear world: CROSS, then the wash, then the display");
         assertTrue(heat.contains("lit += vec3(CROSS * max(dot(lit, LUMA) - 1.0, 0.0));") && !heat.contains("pallWashWhite(lit"),
                 "conventional world light keeps its look (a few whites at most)");
