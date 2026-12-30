@@ -261,7 +261,7 @@ public final class RuinSettleGameTests {
         h.assertValueEqual(NuclearEvents.readBackForTest(level).fires(d.id()), 7, "fires counted for a live detonation after a restart");
         scars.clear(level);
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires a new queue goes on from");
-        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: fire count over a clear");
+        ua.zentix.incoming.strike.StandDown.clearAll(level.getServer(), true, "check: fire count over a clear");
         h.assertTrue(events.cleared(d.id()) != null, "the clear forgot the detonation");
         h.assertValueEqual(scars.budget(level, d).fires, 7, "fires counted after the clear");
         scars.retainBudgets(events);
@@ -325,11 +325,11 @@ public final class RuinSettleGameTests {
             NuclearStrikes.resetForTest(level);
         });
         events.add(d, level);
-        ua.zentix.incoming.strike.ServerActions.clearAll(level.getServer(), true, "check: operator clear mid-wave");
+        ua.zentix.incoming.strike.StandDown.clearAll(level.getServer(), true, "check: operator clear mid-wave");
         h.assertTrue(events.detonations().isEmpty() && events.past().isEmpty(), "the clear did not end the detonation's aftermath");
         h.assertTrue(events.cleared(d.id()) != null && events.cleared(d.id()).until() == now, "the clear forgot the ruins its wave had reached");
         h.assertTrue(listed(level, d.id()) != null && listed(level, d.id()).cleared(), "status does not list the cleared ruins: " + listed(level, d.id()));
-        h.assertTrue(ua.zentix.incoming.strike.ServerActions.clearedMessage(level.getServer(), 1, true).getSiblings().stream()
+        h.assertTrue(ua.zentix.incoming.strike.StandDown.clearedMessage(level.getServer(), 1, true).getSiblings().stream()
                         .anyMatch(c -> c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t && t.getKey().equals("incoming.cleared.ruins")),
                 "the clear's message does not say ruins keep settling");
 
