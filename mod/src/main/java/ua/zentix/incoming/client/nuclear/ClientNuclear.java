@@ -838,11 +838,6 @@ public final class ClientNuclear {
         return !runsNormally && !replay;
     }
 
-    /** True while the show stands still: per-tick spawners add nothing. */
-    static boolean held() {
-        return held;
-    }
-
     /** Client ticks done ({@link #tick}): the stamp for readers that keep a clock value until the clocks move again. */
     static long ticked() {
         return ticks;
