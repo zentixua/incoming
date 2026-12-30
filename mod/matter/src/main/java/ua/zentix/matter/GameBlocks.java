@@ -35,11 +35,9 @@ final class GameBlocks implements WorldBlocks {
     private Vec3 eye = Vec3.ZERO;
     private final Set<GasBricks.Brick> read = new LinkedHashSet<>();
     private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-    /** Surfaces of absent chunk columns ({@link ClientGas#ground}), as known at {@link #farAt}: a wave and the coarse bricks ask for thousands at once. */
-    private Long2ObjectOpenHashMap<int[]> far = new Long2ObjectOpenHashMap<>();
-    private long farAt = -1, farSince;
-    /** What borrows its height from a chunk that changed is not dropped with it: some time later all are read anew. */
-    private boolean stale;
+    /** Surfaces of absent chunk columns, as known at {@link #farAt}. */
+    private final FarTops far = new FarTops();
+    private long farAt = -1; private int datums;
 
     /** Surfaces under the bricks not read yet, by level and place: a cloud opens many bricks one above another, and those under the coarsest lie in thousands of chunks. */
     private final List<Long2ObjectOpenHashMap<Columns>> columns = java.util.stream.Stream.generate(Long2ObjectOpenHashMap<Columns>::new).limit(MatterGrid.LEVELS).toList();
@@ -61,21 +59,11 @@ final class GameBlocks implements WorldBlocks {
         while (exact && bricks.pending() > 0) await();
     }
 
-    /** Never {@code clear}: the store keeps its largest size and wipes all of it, 24 ms in one frame of a landing. */
-    private void drop() { if (!far.isEmpty()) far = new Long2ObjectOpenHashMap<>(); }
-
-    /** Events change blocks every frame: only the chunks they name are asked again, and all now and then, for some go by the nearest chunk held. */
+    /** Events change blocks every frame: only the chunks they name are asked again. */
     private void forget() {
-        long now = ClientGas.land().changes(), t = System.nanoTime(); if (farAt == now && !(stale && t - farSince > 2e9)) return;
-        stale = farAt != now;
-        if (t - farSince > 2e9 || !ClientGas.land().since(farAt, this::changed)) { drop(); farSince = t; stale = false; }
-        farAt = now;
-    }
-
-    private void changed(int x0, int z0, int x1, int z1) {
-        if (x1 < x0) return;
-        if ((long) ((x1 >> 4) - (x0 >> 4) + 1) * ((z1 >> 4) - (z0 >> 4) + 1) > far.size()) { drop(); return; }
-        for (int x = x0 >> 4; x <= x1 >> 4; x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) far.remove(ChunkPos.asLong(x, z));
+        long now = ClientGas.land().changes(), t = System.nanoTime(); int r = ClientGas.land().round();
+        if (farAt != now && !ClientGas.land().since(farAt, (x0, z0, x1, z1) -> { if (x0 <= x1) far.changed(x0 - r, z0 - r, x1 + r, z1 + r, t); })) far.drop();
+        farAt = now; far.frame(t); if (datums != ClientGas.datums()) { datums = ClientGas.datums(); far.datum(); }
     }
 
     /** Reads for what the frame asked. */
@@ -103,8 +91,9 @@ final class GameBlocks implements WorldBlocks {
     private int top(int x, int z) {
         Held h = held(x >> 4, z >> 4);
         if (h.chunk != null) { if (h.tops == null) h.tops = ClientGas.tops(h.x, h.z); return ClientGas.top(h.chunk, h.tops, x, z); }
-        if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) far.put(at, h.tops = ClientGas.unread()); }
-        return ClientGas.ground(level, x, z, h.tops);
+        if (h.tops == null) { long at = ChunkPos.asLong(h.x, h.z); h.tops = far.get(at); if (h.tops == null) h.tops = far.add(at); }
+        boolean own = h.tops[16] == ClientGas.UNREAD; int y = ClientGas.ground(level, x, z, h.tops); if (own && h.tops[16] != ClientGas.UNREAD) { long at = ChunkPos.asLong(h.x, h.z); far.lent(at); if (h.tops[17] != ClientGas.UNREAD) far.dated(at); }
+        return y;
     }
 
     /** The same where points lie so far apart that no other asks for their chunk's: nothing is kept. */
@@ -266,14 +255,32 @@ final class GameBlocks implements WorldBlocks {
 
     /**
      * Asks for the surfaces of the widest cells round the engine's ({@code x}, {@code z}), where a great burst is to come, until {@code enough} says so: their bricks are of its first
-     * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}).
+     * step, each lies in thousands of chunks, and what is known holds for seconds ({@link #frame}). Then for every surface round it that finer bricks and the wave ask for in the first seconds, over a
+     * hundred thousand: those hold until the ground changes.
      */
     @Override public void await(double x, double z, java.util.function.BooleanSupplier enough) {
         for (int l = MatterGrid.LEVELS - 1; broad(l); l--) {
             float s = MatterGrid.ACROSS[l] * 16; int bx = (int) Math.floor(x / s), bz = (int) Math.floor(z / s);
             for (int i = 0; i < 9; i++) if (enough.getAsBoolean() || !under(l, bx + i % 3 - 1, bz + i / 3 - 1).go(enough)) return;
         }
+        int px = (int) Math.floor(x) + originX >> 4, pz = (int) Math.floor(z) + originZ >> 4; if (round.size() > 8) round.clear();
+        Spiral[] to = round.computeIfAbsent(ChunkPos.asLong(px, pz), k -> java.util.stream.IntStream.rangeClosed(0, GasBricks.LEVELS - WIDE).mapToObj(i -> new Spiral(i == 0 ? ROUND_BURST : ROUND_WIDE)).toArray(Spiral[]::new));
+        for (int l = GasBricks.LEVELS - 1, i = 1; l >= WIDE; l--, i++) {
+            int level = l; float s = MatterGrid.ACROSS[l] * 16;
+            if (enough.getAsBoolean() || !to[i].go((int) Math.floor(x / s), (int) Math.floor(z / s), far.drops(), enough, (bx, bz) -> Columns.each(level, bx, bz, (gx, gz) -> lone(gx + originX, gz + originZ)))) return;
+        }
+        if (!enough.getAsBoolean()) to[0].go(px, pz, far.drops(), enough, (cx, cz) -> {
+            // one height to 4 x 4 blocks where no chunk is held ({@link ClientGas#ground})
+            int step = chunk(cx, cz) == null ? 4 : 1; for (int i = step / 2; i < 16; i += step) for (int j = step / 2; j < 16; j += step) top((cx << 4) + i, (cz << 4) + j);
+        });
     }
+
+    /** So far round a great burst to come the land is asked ahead, chunks: its wave comes there in two seconds or so (est.). */
+    private static final int ROUND_BURST = 64;
+    /** Bricks of cells of 16 m and more, not read block by block at first, lie so many to each side of it in its first seconds: those of 64 m cells ask for the land 4 km off (counted). */
+    private static final int WIDE = 5, ROUND_WIDE = 4;
+    /** By the chunk it comes to: several may be on their way. */
+    private final Long2ObjectOpenHashMap<Spiral[]> round = new Long2ObjectOpenHashMap<>();
 
     private boolean indoors(int l, int bx, int bz) {
         if (!roofed || roofs.isEmpty() || roofs.size() == 256) return roofed;
@@ -325,13 +332,23 @@ final class GameBlocks implements WorldBlocks {
          */
         static int samples(int l) { return broad(l) ? 4 : (int) Math.clamp(MatterGrid.ACROSS[l], 1, 2); }
 
+        private static int at(int b, int i, int k, float s) { return (int) Math.floor((b * 16 - 2 + (i + .5f) / k) * s); }
+
+        interface Point { void at(int x, int z); }
+
+        /** The places whose surfaces such a brick asks for. */
+        static void each(int l, int bx, int bz, Point to) {
+            int k = samples(l), n = 19 * k; float s = MatterGrid.ACROSS[l];
+            for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) to.at(at(bx, x, k, s), at(bz, z, k, s));
+        }
+
         /** Asks for the surfaces eight by eight until {@code enough} says so; whether all are known. */
         boolean go(java.util.function.BooleanSupplier enough) {
             if (cell == n * n) return true;
             float s = MatterGrid.ACROSS[l];
             for (int from = cell; cell < n * n; cell++) {
                 if (cell > from && cell % 8 == 0 && enough.getAsBoolean()) return false;       // the first look at far ground takes long
-                h[cell] = top.applyAsInt((int) Math.floor((bx * 16 - 2 + (cell % n + .5f) / k) * s), (int) Math.floor((bz * 16 - 2 + (cell / n + .5f) / k) * s));
+                h[cell] = top.applyAsInt(at(bx, cell % n, k, s), at(bz, cell / n, k, s));
             }
             int high = Integer.MIN_VALUE;
             for (int z = 0; z < 18; z++) for (int x = 0; x < 18; x++) {

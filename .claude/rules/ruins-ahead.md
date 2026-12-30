@@ -20,6 +20,9 @@ paths:
   only the time differs. Off: `-Dincoming.ahead.off=true`. One log line a strike: built, shown, came as foreseen, different. Pitfalls:
   - **Two pictures** where `WaveFalls` cuts pieces: `Bare` between the blow and the front, the twin itself after it. A section in which nothing is new, nor beside it (`Twin.split`), has one
     for both. The bare one is made in the background from the chunk as it stands, and again when the flash has changed that.
+  - **The flash comes between the making and the blow** (a town's burnt chunks and marks arrive within a few ticks, often in the frame of the first blows), so what is made ahead is never thrown away for being
+    a little old: `Twin.own` goes in at the blow with only the blocks corrected that differ from those it was made from (`stood`, `apply`), and its colours are the live section's. The `Wave falls:` line says how many sections
+    were ready, changed since, and made at once. What a chunk's marks touch is a table made on the network thread (`FlashMarksClient.round`).
   - **Only the ruins are "arrived"** (`RuinsAhead.ruins`): blocks as foreseen, or any whole chunk once its wave is due. The flash sends chunks whole too, a second before the wave; taken for
     the ruins, they ended the building ahead.
   - **Late news.** The server goes on with a chunk until its wave is there (flash, lamps of the blackout) and may hold a whole one back, so houses can arrive after the client's blow. `RuinsAhead.late`

@@ -226,6 +226,31 @@ class StandsTest {
         c.free();
     }
 
+    /** A rock whose foot was blown out comes down though a second charge has hit a house beside it in the same fall. */
+    @Test
+    void aSecondHitElsewhereDoesNotMakeTheFirstForgotten() {
+        for (int later : new int[]{4, 30}) {
+            Town t = new Town().box(0, 12, 0, 17, 27, 17, Stuffs.ROCK).box(6, 0, 6, 11, 11, 11, Stuffs.ROCK).house(40, 0, 8, 8, 5, Stuffs.BRICK, Stuffs.BOARDS);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            c.open();
+            // one block still flies as the second hit comes: the fall is one
+            for (int x = 6; x < 12; x++) for (int z = 6; z < 12; z++) for (int y = 4; y < 8; y++) {
+                boolean flies = y == 7 && x == 6;
+                c.remove(x, y, z, flies ? -15 : 0, flies ? 6 : 0, 0, !flies);
+            }
+            c.close();
+            for (int k = 0; k < later; k++) c.step();
+            c.taken();
+            assertTrue(c.active(), "the first is over before the second");
+            c.open();
+            for (int z = 0; z < 4; z++) for (int y = 0; y < 2; y++) c.remove(40, y, z, 0, 0, 0, false);
+            c.close();
+            run(c);
+            assertEquals(0, hangs(c::at, 60, 60), "in the air after a second hit " + later + " steps later");
+            c.free();
+        }
+    }
+
     /** A spire of rock higher than any mass that is asked what it lies on comes down when its foot goes. */
     @Test
     void aSpireWithoutItsFootComesDown() {
