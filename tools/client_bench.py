@@ -110,7 +110,7 @@ def report(folder):
             ["garbage of all threads, MB/s"] + second("bytes_all", M), ["of the render thread, MB/s"] + second("bytes_render", M), ["collections"] + n("collections"), ["in them, ms"] + n("collecting_ms"), ["heap, most, MB"] + n("heap_most", M)]
     if counted:
         rows += [["draw calls a frame"] + piece("draws"), ["compute runs a frame"] + piece("dispatches"), ["uploads a frame"] + piece("uploads"), ["uploaded, KB a frame"] + piece("upload_bytes", 1 / 1024),
-                 ["programs linked in the scene"] + [show(mean(data[s], lambda r: sum(p.get("programs", 0) for p in r["piece"].values()) * r["n"]["cut"]), 0) for s in scenes], ["calls that may wait, a frame"] + piece("waits"),
+                 ["programs linked in the scene"] + n("programs"), ["calls that may wait, a frame"] + piece("waits"),
                  ["textures alive, most, MB"] + n("card_textures_most", M), ["buffers alive, most, MB"] + n("card_buffers_most", M)]
     if any("card_free_least" in r["n"] for rs in data.values() for r in rs): rows.append(["card's memory free, least, MB"] + n("card_free_least", M))
     print("### The scenes\n"); table([""] + scenes, rows)

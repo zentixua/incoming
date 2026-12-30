@@ -40,8 +40,8 @@ import java.util.function.Consumer;
 final class DevBench extends DevTake {
     /** Of {@code tools/gl_count/count.c}, in its order. */
     private static final String[] CALLS = {"draws", "dispatches", "uploads", "upload_bytes", "programs", "waits"};
-    /** Of the same, no sums: bytes of the textures and of the buffers that live now. */
-    private static final int TEXTURES = CALLS.length, BUFFERS = TEXTURES + 1;
+    /** Of the same: the programs; and what are no sums, bytes of the textures and of the buffers that live now. */
+    private static final int PROGRAMS = 4, TEXTURES = CALLS.length, BUFFERS = TEXTURES + 1;
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
     private static final com.sun.management.OperatingSystemMXBean PROCESS = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
@@ -65,7 +65,7 @@ final class DevBench extends DevTake {
     private long last;
     /** Of the client's ticks since the window opened: how many, all of them, the longest, our listeners' part, ns; allocated in them, bytes. */
     private long ticks, tickSum, tickMax, tickOurs, tickBytes, tickBegan, tickMark, tickHeld;
-    private long collections, collecting, allRender, all, cpuRender, cpuServer, cpuAll, heapMost, cardLeast = Long.MAX_VALUE, texturesMost, buffersMost, asked;
+    private long collections, collecting, allRender, all, cpuRender, cpuServer, cpuAll, programs, heapMost, cardLeast = Long.MAX_VALUE, texturesMost, buffersMost, asked;
 
     /** {@code script}: commands of the scene, the first at its zero, each further one after {@code ;; @<s>}; one that begins with {@code ui} opens the console ({@link UiScene}). */
     DevBench(String zero, double from, double seconds, String script, Path out, Consumer<String> answer) {
@@ -161,6 +161,8 @@ final class DevBench extends DevTake {
             card.count(); collections = -collected(false); collecting = -collected(true);
             allRender = -THREADS.getCurrentThreadAllocatedBytes(); all = -THREADS.getTotalThreadAllocatedBytes();
             cpuRender = -THREADS.getCurrentThreadCpuTime(); cpuServer = -server(mc); cpuAll = -PROCESS.getProcessCpuTime();
+            // they are made in ticks too, outside the pieces of a frame
+            if (calls != 0) programs = -MemoryUtil.memGetLong(calls + 8L * PROGRAMS);
             start = last = now;
             return false;
         }
@@ -203,7 +205,7 @@ final class DevBench extends DevTake {
         say.put("cpu_render_ms", cpuRender / 1e6); say.put("cpu_server_ms", cpuServer / 1e6); say.put("cpu_all_ms", cpuAll / 1e6);
         say.put("bytes_render", allRender); say.put("bytes_all", all);
         if (cardLeast != Long.MAX_VALUE) say.put("card_free_least", cardLeast);
-        if (calls != 0) { say.put("card_textures_most", texturesMost); say.put("card_buffers_most", buffersMost); }
+        if (calls != 0) { say.put("programs", programs + MemoryUtil.memGetLong(calls + 8L * PROGRAMS)); say.put("card_textures_most", texturesMost); say.put("card_buffers_most", buffersMost); }
         if (clock[2] > 0) { say.put("card_mhz", clock[0] / clock[2]); say.put("card_watts", clock[1] / clock[2]); }
         if (!refused.isEmpty()) say.put("refused", refused.replaceAll("\\s+", " "));
         long behind = 0;
