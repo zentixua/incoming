@@ -1,22 +1,16 @@
 package ua.zentix.incoming.client.screen;
 
-import com.electronwill.nightconfig.core.CommentedConfig;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.config.IConfigSpec;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.TestConfig;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.client.map.MapTarget;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.strike.Loadout;
@@ -24,37 +18,13 @@ import ua.zentix.incoming.strike.TargetMode;
 import ua.zentix.incoming.strike.WeaponType;
 
 import java.lang.reflect.Field;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** The order the map opens with: what this world allows, at the place already picked, whatever the remote was left in. */
+@ExtendWith({Vanilla.class, TestConfig.class})
 class OrderTest {
-    @BeforeAll
-    static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-    }
-
-    @BeforeEach
-    void loadConfig() throws ReflectiveOperationException {
-        CommentedConfig config = CommentedConfig.inMemory();
-        IncomingConfig.SERVER_SPEC.correct(config);
-        var constructor = Class.forName("net.neoforged.fml.config.LoadedConfig")
-                .getDeclaredConstructor(CommentedConfig.class, Path.class, ModConfig.class);
-        constructor.setAccessible(true);
-        IncomingConfig.SERVER_SPEC.acceptConfig((IConfigSpec.ILoadedConfig) constructor.newInstance(config, null, null));
-    }
-
-    @AfterEach
-    void unloadConfig() {
-        IncomingConfig.SERVER_SPEC.acceptConfig(null);
-    }
-
     @ParameterizedTest
     @ValueSource(ints = {0, 1})
     void savedYieldIsLimitedByThisWorld(int aboveCap) throws Exception {

@@ -3,6 +3,8 @@ package ua.zentix.incoming.compat.computercraft;
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.api.peripheral.IComputerAccess;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.info.Automation;
 import ua.zentix.incoming.launcher.FixedLauncherBlockEntity;
@@ -30,17 +32,8 @@ import static org.mockito.Mockito.when;
  * {@code incoming_alert} goes to the computers attached to this SAM only, with its payload, and the SAM is watched while
  * at least one computer is attached.
  */
+@ExtendWith(Vanilla.class)
 class PeripheralsTest {
-    @org.junit.jupiter.api.BeforeAll
-    static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        // as PackDocsTest: NeoForge's feature flags read the mod list while blocks initialize
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
-
     @Test
     void launcherMethodsAreStatusStockFireOnly() {
         assertEquals(Set.of("getStatus", "getStock", "fire"), lua(LauncherPeripheral.class));

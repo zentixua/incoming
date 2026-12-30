@@ -6,14 +6,15 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.WailaPlugin;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.defense.SamBlock;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.entity.StrikeProjectile;
@@ -40,18 +41,9 @@ import static org.mockito.Mockito.when;
  * provider writes and reads one field of its own, the field carries the lines unchanged, and a request without a server
  * player and level writes nothing.
  */
+@ExtendWith(Vanilla.class)
 class LinesTest {
     private static final List<Lines<?>> ALL = List.of(Lines.LAUNCHER, Lines.SAM, Lines.SUBSTATION, Lines.PROJECTILE);
-
-    @BeforeAll
-    static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        // as PackDocsTest: NeoForge's feature flags read the mod list while blocks initialize
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
 
     @Test
     void pluginRegistersEveryProviderOnBothSides() {

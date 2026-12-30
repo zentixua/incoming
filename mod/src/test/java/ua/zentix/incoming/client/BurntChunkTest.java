@@ -1,9 +1,7 @@
 package ua.zentix.incoming.client;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.IdMapper;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -12,10 +10,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.PalettedContainerRO;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 
@@ -27,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /** Burnt land is made beside the render thread, which puts it in as it is: only what changed in the chunk meanwhile is written there. */
+@ExtendWith(Vanilla.class)
 class BurntChunkTest {
     private static BlockState grass, turf, air, dirt, lamp, plank;
     private static IdMapper<Holder<Biome>> biomes;
@@ -34,12 +34,6 @@ class BurntChunkTest {
 
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
-            for (Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
-        }
         grass = Blocks.SHORT_GRASS.defaultBlockState();
         turf = Blocks.GRASS_BLOCK.defaultBlockState();
         air = Blocks.AIR.defaultBlockState();

@@ -1,9 +1,7 @@
 package ua.zentix.incoming.client;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.Holder;
 import net.minecraft.core.IdMapper;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -11,16 +9,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 
 import java.util.BitSet;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,17 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Between the blow and the front a chunk has lost what falls, and nothing that is new in its ruins is seen. */
+@ExtendWith(Vanilla.class)
 class BareTest {
-    @BeforeAll
-    static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
-            for (Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
-        }
-    }
-
     private final BlockState AIR = Blocks.AIR.defaultBlockState(), LOG = Blocks.BIRCH_LOG.defaultBlockState(), GRASS = Blocks.GRASS_BLOCK.defaultBlockState(),
             DIRT = Blocks.COARSE_DIRT.defaultBlockState(), BRICKS = Blocks.BRICKS.defaultBlockState(), RUBBLE = Blocks.COBBLESTONE.defaultBlockState();
 

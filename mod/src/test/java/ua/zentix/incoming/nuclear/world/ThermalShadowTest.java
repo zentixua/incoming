@@ -1,12 +1,10 @@
 package ua.zentix.incoming.nuclear.world;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.Direction;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.flash.FlashChar;
 
@@ -18,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * nearer chunk known, a ray to the burst point on the ground was hidden for 86–99.8 % of ground columns at 0.5–6 km, so
  * settled chunks kept their turf while chunks ruined beside a player were scorched.
  */
+@ExtendWith(Vanilla.class)
 class ThermalShadowTest {
     private static final double GROUND = 76;
     /** 1 Mt surface burst at map scale: ball 0.088·1000^0.4 km = 1 395 m high. */
@@ -25,14 +24,6 @@ class ThermalShadowTest {
             Detonation.OLD_WAVE);
     /** Flat ground: first air one above the ground block everywhere. */
     private static final java.util.function.IntBinaryOperator FLAT = (x, z) -> (int) GROUND + 1;
-
-    @BeforeAll
-    static void boot() {
-        // RuinPlanner and FlashChar hold block states
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        Bootstrap.bootStrap();
-    }
 
     private static Vec3 ground(double x) {
         return new Vec3(x + 0.5, GROUND + 1, 0.5);

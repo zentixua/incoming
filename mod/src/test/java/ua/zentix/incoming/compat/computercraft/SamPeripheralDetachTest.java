@@ -2,8 +2,9 @@ package ua.zentix.incoming.compat.computercraft;
 
 import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.NotAttachedException;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.defense.SamBlockEntity;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -22,16 +23,8 @@ import static org.mockito.Mockito.when;
  * The stand-in computer models that interleaving deterministically: its first getAttachmentName runs the detach (as the
  * computer thread would) and then answers as a detached wrapper does. Failed before the fix (50b78910a).
  */
+@ExtendWith(Vanilla.class)
 class SamPeripheralDetachTest {
-    @BeforeAll
-    static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
-
     @Test
     void sweepSurvivesAComputerDetachingMidAlert() {
         SamPeripheral p = new SamPeripheral(mock(SamBlockEntity.class));

@@ -1,10 +1,10 @@
 package ua.zentix.incoming.client.replay;
 
 import io.netty.buffer.Unpooled;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import ua.zentix.incoming.Vanilla;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -26,16 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** A replay's far land is what it was at the tick shown, whichever way that tick is come to ({@link FarPast}). */
+@ExtendWith(Vanilla.class)
 class FarPastTest {
     private static final String WORLD = "minecraft:overworld";
     private static final long HOUSE = 7L << 27 | 3L << 47 | 15L << 56, RUINS = 8L << 27 | 3L << 47 | 15L << 56, CLEARED = 15L << 56;
-
-    @BeforeAll
-    static void game() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
 
     private static long[] all(long voxel) {
         long[] v = new long[FarPast.VOXELS];

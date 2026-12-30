@@ -20,14 +20,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.Event;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.invocation.InvocationOnMock;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.TestConfig;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.grid.Blackouts;
 import ua.zentix.incoming.grid.Node;
 import ua.zentix.incoming.grid.Outage;
@@ -86,6 +87,7 @@ import static org.mockito.Mockito.when;
  * Json.fields}), and both rule recipes are valid {@code rule.add} parameters whose Groovy scripts compile and behave as
  * the note says under Almighty's Groovy. The raid recipe's end condition on a real server: {@code AlmightyNoteGameTests}.
  */
+@ExtendWith({Vanilla.class, TestConfig.class})
 class AlmightyNoteTest {
     private static final String NOTE = "/data/incoming/almighty/notes/strikes.md";
     /** Almighty {@code Rules.parse}: the parameters {@code rule.add} takes. */
@@ -93,20 +95,9 @@ class AlmightyNoteTest {
     private static final String API = "ua.zentix.incoming.api.";
     private CommandDispatcher<CommandSourceStack> dispatcher;
 
-    @BeforeAll
-    static void bootstrap() {
-        CommandFixture.bootstrap();
-    }
-
     @BeforeEach
-    void register() throws ReflectiveOperationException {
-        CommandFixture.loadConfig();
+    void register() {
         dispatcher = CommandFixture.dispatcher();
-    }
-
-    @AfterEach
-    void unloadConfig() {
-        CommandFixture.unloadConfig();
     }
 
     private static String note() throws IOException {

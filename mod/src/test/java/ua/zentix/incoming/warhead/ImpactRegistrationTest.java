@@ -1,19 +1,16 @@
 package ua.zentix.incoming.warhead;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.strike.AreaLoader;
 import ua.zentix.incoming.strike.ImpactWork;
 import ua.zentix.incoming.strike.RoundRef;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,12 +25,10 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 
 /** A blast area whose setup fails leaves no round counted with nothing to release it (A2 review). */
+@ExtendWith(Vanilla.class)
 class ImpactRegistrationTest {
     @Test
     void failedBlastAreaSetupDoesNotLeaveAnUnfinishableRound() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
         ServerLevel level = mock(ServerLevel.class);
         StrikeWorld world = spy(new StrikeWorld());
         doReturn(mock(AreaLoader.class)).when(world).areas();

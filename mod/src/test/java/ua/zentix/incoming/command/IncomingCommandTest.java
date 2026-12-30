@@ -14,12 +14,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import ua.zentix.incoming.IncomingConfig;
+import ua.zentix.incoming.TestConfig;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.strike.Loadout;
 import ua.zentix.incoming.strike.Orders;
@@ -49,27 +50,17 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 
 /** Exercise the registered Brigadier tree and its real permission predicates without starting a server. */
+@ExtendWith({Vanilla.class, TestConfig.class})
 class IncomingCommandTest {
     private static final Set<String> WEAPONS = Set.of("drone", "shahed", "shahed_238", "missile", "kh_101", "bunker", "rocket", "grad", "loiter", "lancet");
     private CommandDispatcher<CommandSourceStack> dispatcher;
 
-    @BeforeAll
-    static void bootstrap() {
-        CommandFixture.bootstrap();
-    }
-
     @BeforeEach
-    void register() throws ReflectiveOperationException {
-        CommandFixture.loadConfig();
+    void register() {
         IncomingConfig.SERVER.designatorForEveryone.set(true);
         IncomingConfig.SERVER.nukeEnabled.set(true);
         IncomingConfig.SERVER.nukeOpsOnly.set(true);
         dispatcher = CommandFixture.dispatcher();
-    }
-
-    @AfterEach
-    void unloadConfig() {
-        CommandFixture.unloadConfig();
     }
 
     private static CommandSourceStack source(int permission, boolean player) {

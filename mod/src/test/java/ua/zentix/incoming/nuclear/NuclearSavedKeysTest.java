@@ -1,30 +1,20 @@
 package ua.zentix.incoming.nuclear;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Worlds saved by 3.14.0 to 3.15.x hold a {@code materials} list (dust-material maps): the rest of the data still loads. */
+@ExtendWith(Vanilla.class)
 class NuclearSavedKeysTest {
-    @BeforeAll
-    static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-    }
-
     @Test
     void aWorldWithMaterialMapsLoads() {
         NuclearEvents events = new NuclearEvents();

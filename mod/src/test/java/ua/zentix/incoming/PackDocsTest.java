@@ -1,11 +1,8 @@
 package ua.zentix.incoming;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import ua.zentix.incoming.entity.BunkerBusterEntity;
 import ua.zentix.incoming.gametest.PackExamples;
 import ua.zentix.incoming.nuclear.world.BlockResponse;
@@ -15,7 +12,6 @@ import ua.zentix.incoming.warhead.Penetration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,15 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * block), and the pressure that strips plants. What a charge blows through is the destruction library's, by a block's material in
  * {@code zentix_effects:facts}, which this example does not name: {@code OpeningTest} and {@code BreachGameTests} hold it.
  */
+@ExtendWith(Vanilla.class)
 class PackDocsTest {
     private static final List<Path> PAGES = List.of(Path.of("../docs/guide/packs.md"), Path.of("../docs/guide/ru/packs.md"));
-
-    @BeforeAll
-    static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-    }
 
     @Tag("manual")
     @Test

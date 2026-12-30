@@ -3,13 +3,10 @@ package ua.zentix.incoming;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.Bootstrap;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import ua.zentix.incoming.gametest.RecipeContract;
 
 import java.io.InputStreamReader;
@@ -40,16 +37,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * names exists. Counts are pinned ({@link RecipeContract}), and a vanilla fallback keeps its Create twin's pattern and
  * every ingredient but the Create items.
  */
+@ExtendWith(Vanilla.class)
 class RecipeTagsTest {
     private static final Map<String, Set<String>> TAGS = RecipeContract.TAGS;
     private static final Map<String, Integer> COUNTS = RecipeContract.COUNTS;
-
-    @BeforeAll
-    static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
-    }
 
     @Test
     void commonTagsResolveToTheVanillaMaterial() throws Exception {

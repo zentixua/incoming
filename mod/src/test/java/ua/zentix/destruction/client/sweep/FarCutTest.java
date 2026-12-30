@@ -6,27 +6,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import ua.zentix.destruction.client.sweep.FarSides.Kind;
 import ua.zentix.destruction.client.sweep.FarSides.Quad;
+import ua.zentix.incoming.Vanilla;
 
 /** Pieces that stand in the place of a far picture: the light, the windows and the edges that picture had. */
+@ExtendWith(Vanilla.class)
 class FarCutTest {
     private static BlockState wall, window, air;
     private static Map<BlockState, FarSides> looks;
 
     @BeforeAll
     static void blocks() {
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
         wall = Blocks.BRICKS.defaultBlockState();
         window = Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
         air = Blocks.AIR.defaultBlockState();

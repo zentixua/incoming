@@ -1,11 +1,9 @@
 package ua.zentix.incoming.nuclear.world;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,14 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * changes ({@code claim/Claims}), in the same work unit as the write, so the work follows the positions written, never
  * the reach.
  */
+@ExtendWith(Vanilla.class)
 class ClaimReachTest {
-    @BeforeAll
-    static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        Bootstrap.bootStrap();
-    }
-
     private static final Detonation KT15 = new Detonation(1, new Vec3(0, 64, 0), 64, 15, true, 0, 0, 8, 20_000, 7, 1f, false, 0.35f);
 
     @Test

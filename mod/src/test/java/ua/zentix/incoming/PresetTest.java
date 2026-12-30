@@ -10,41 +10,20 @@ import com.electronwill.nightconfig.toml.TomlParser;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import net.neoforged.fml.config.IConfigSpec;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.ModConfigSpec.ConfigValue;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import ua.zentix.incoming.Atmosphere.Length;
 
 /** The presets: a choice sets its row, a hand on one setting makes it CUSTOM with the rest as it was, and no file loses a value. */
+@ExtendWith(TestConfig.class)
 class PresetTest {
     private static final IncomingConfig.Client C = IncomingConfig.CLIENT;
     private static final IncomingConfig.Server S = IncomingConfig.SERVER;
     private static final List<Preset<?>> ALL = List.of(C.style, S.speed, S.leaves);
-
-    @BeforeEach
-    void load() throws ReflectiveOperationException {
-        for (ModConfigSpec spec : new ModConfigSpec[]{IncomingConfig.CLIENT_SPEC, IncomingConfig.SERVER_SPEC}) {
-            CommentedConfig config = CommentedConfig.inMemory();
-            spec.correct(config);
-            var constructor = Class.forName("net.neoforged.fml.config.LoadedConfig").getDeclaredConstructor(CommentedConfig.class, Path.class, ModConfig.class);
-            constructor.setAccessible(true);
-            spec.acceptConfig((IConfigSpec.ILoadedConfig) constructor.newInstance(config, null, null));
-        }
-    }
-
-    @AfterEach
-    void unload() {
-        IncomingConfig.CLIENT_SPEC.acceptConfig(null);
-        IncomingConfig.SERVER_SPEC.acceptConfig(null);
-    }
 
     @SuppressWarnings("unchecked")
     private static void set(ConfigValue<?> v, Object to) { ((ConfigValue<Object>) v).set(to); }
