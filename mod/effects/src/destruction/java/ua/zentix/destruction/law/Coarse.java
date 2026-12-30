@@ -3,6 +3,7 @@ package ua.zentix.destruction.law;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.Arrays;
+import java.util.function.IntToDoubleFunction;
 
 /**
  * The load of a building seen from afar: blocks that hang together in one box of the grid move as one, boxes of twice the side over them as one again, up to a
@@ -124,20 +125,20 @@ final class Coarse {
     }
 
     /** What stands now: stiffness of the finer bonds, 0 for one that is gone, and of the finer nodes' hold on the ground. */
-    void load(double[] bond, double[] ground) {
+    void load(IntToDoubleFunction bond, IntToDoubleFunction ground) {
         bondsNew.clear();
         partsNew.clear();
         Arrays.fill(stiff, 0);
         Arrays.fill(held, 0);
-        for (int i = 0; i < of.length; i++) held[of[i]] += ground[i];
-        for (int e = 0; e < into.length; e++) if (into[e] >= 0) stiff[into[e]] += bond[e];
+        for (int i = 0; i < of.length; i++) held[of[i]] += ground.applyAsDouble(i);
+        for (int e = 0; e < into.length; e++) if (into[e] >= 0) stiff[into[e]] += bond.applyAsDouble(e);
         System.arraycopy(held, 0, dg, 0, n);
         for (int e = 0; e < m; e++) {
             dg[a[e]] += stiff[e];
             dg[b[e]] += stiff[e];
             by[ia[e]] = by[ib[e]] = stiff[e];
         }
-        if (next != null) next.load(stiff, held);
+        if (next != null) next.load(e -> stiff[e], i -> held[i]);
         if (low != null) factor(0);
     }
 
@@ -152,7 +153,7 @@ final class Coarse {
     }
 
     /** The same as {@link #load} where only the bonds and nodes told of have changed: each sum anew in its old order, so nothing adds up over many of them. */
-    void alter(double[] bond, double[] ground) {
+    void alter(IntToDoubleFunction bond, IntToDoubleFunction ground) {
         if (bondsNew.isEmpty() && partsNew.isEmpty()) return;
         if (from == null) {
             from = new int[m + 1];
@@ -163,7 +164,7 @@ final class Coarse {
         for (int c = 0, t = partsNew.size(); c < t; c++) {
             int i = partsNew.getInt(c);
             double v = 0;
-            for (int k = out[i]; k < out[i + 1]; k++) v += ground[outs[k]];
+            for (int k = out[i]; k < out[i + 1]; k++) v += ground.applyAsDouble(outs[k]);
             if (v == held[i]) continue;
             held[i] = v;
             if (next != null) next.bared(i);
@@ -171,7 +172,7 @@ final class Coarse {
         for (int c = 0, t = bondsNew.size(); c < t; c++) {
             int e = bondsNew.getInt(c);
             double v = 0;
-            for (int k = from[e]; k < from[e + 1]; k++) v += bond[froms[k]];
+            for (int k = from[e]; k < from[e + 1]; k++) v += bond.applyAsDouble(froms[k]);
             if (v == stiff[e]) continue;
             stiff[e] = by[ia[e]] = by[ib[e]] = v;
             partsNew.add(a[e]);
@@ -188,7 +189,7 @@ final class Coarse {
         }
         bondsNew.clear();
         partsNew.clear();
-        if (next != null) next.alter(stiff, held);
+        if (next != null) next.alter(e -> stiff[e], i -> held[i]);
         if (low != null) factor(least);
     }
 

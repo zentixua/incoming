@@ -99,6 +99,7 @@ class CollapseTest {
      * No blow tells more than the pieces had to lose in that step, however they break: a slab that went to bits told the energy of its crumbs with that of the
      * whole and once more by themselves, a sixth too much.
      */
+    @Tag("manual")
     @Test
     void aPieceThatBreaksTellsItsEnergyOnce() {
         double had = 0, told = 0;
@@ -152,6 +153,7 @@ class CollapseTest {
     }
 
     /** A fire weakens a house block by block, tick after tick: the house is not taken in anew for each of them, and what burnt through still brings it down. */
+    @Tag("manual")
     @Test
     void aFireDoesNotLookAtTheHouseForEveryBlock() {
         Collapse c = new Collapse(Buildings.flats(), 0, 0, 0, 48, 3000, 1);
@@ -220,6 +222,7 @@ class CollapseTest {
     }
 
     /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
+    @Tag("manual")
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
         int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};

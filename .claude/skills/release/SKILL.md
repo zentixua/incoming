@@ -15,7 +15,7 @@ A release is a public step: only on Artem's explicit word (AGENTS.md, "How we wo
 3. On a clean installation: `python3 tools/clean_install.py <jar> --client`, in the cloud (more of it: `libraries.md`). A world of the last release opens in it with nothing lost: `uv run tools/old_world.py <last released jar> <jar> --client` (about 15 minutes; it prints what differs, you judge). Then in an ordinary game, once: CI's jar beside Sodium, then with Iris and Photon, the city under a nuke among the
    strikes; FPS of a change that could have cost some comes from `tools/dev_client.sh probe` (skill `client-runs`).
    A release with a large diff first gets one audit of the whole diff since the last one, by a fresh session.
-   Every release: the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
+   Every release: the long unit tests CI leaves out, `cd mod && ./gradlew test -PallTests --continue`, and the sets of AGENTS.md, "The mod is tested by itself", once more; no modpack.
 4. Merge into `main` and run the `release` workflow on `main`. It builds, tests and releases
    `v<version>` with the jar (friends take it from there), and `publish` uploads the same jar to Modrinth and
    CurseForge by itself (step `release`; a manual `publish release` re-sends a version and skips stores that already

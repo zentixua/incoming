@@ -14,6 +14,7 @@ import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 
 import java.util.Locale;
 
@@ -79,7 +80,7 @@ public final class RuinCostGameTests {
             long t0 = System.nanoTime();
             while (!RuinPlanner.blastsReady(level, d, chunk)) blasts++;
             long t1 = System.nanoTime();
-            long[] parts = RuinPlanner.timedParts(level, d, chunk);
+            long[] parts = RuinPlans.timedParts(level, d, chunk);
             collapseNanos += parts[0];
             finishNanos += parts[1];
             RuinPlan plan = RuinPlanner.plan(level, d, chunk);

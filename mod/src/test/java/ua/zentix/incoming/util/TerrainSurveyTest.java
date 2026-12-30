@@ -3,10 +3,16 @@ package ua.zentix.incoming.util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -243,5 +249,26 @@ class TerrainSurveyTest {
         assertSame(c, jobs.poll());
         assertSame(e, jobs.poll());
         assertNull(jobs.poll());
+    }
+
+    /** The corridor ordered ahead is every chunk of the line with its eight neighbours, first met in the same order, and few of them twice. */
+    @Test
+    void corridorIsTheLineWithItsNeighbours() {
+        SplittableRandom r = new SplittableRandom(3);
+        for (int i = 0; i < 300; i++) {
+            Vec3 from = new Vec3(r.nextDouble(-500, 500), 0, r.nextDouble(-500, 500));
+            Vec3 to = i % 10 == 0 ? from : from.add(r.nextDouble(-1024, 1024), 0, i % 10 == 1 ? 0 : r.nextDouble(-1024, 1024));
+            Set<ChunkPos> all = new LinkedHashSet<>();
+            int[] steps = {0};
+            GridWalk.walk(from.x, from.z, to.x, to.z, 16, (cx, cz) -> {
+                steps[0]++;
+                for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) all.add(new ChunkPos(x, z));
+                return true;
+            });
+            List<ChunkPos> asked = new ArrayList<>();
+            TerrainSurvey.corridor(from, to, (x, z) -> asked.add(new ChunkPos(x, z)));
+            assertEquals(List.copyOf(all), List.copyOf(new LinkedHashSet<>(asked)), from + " to " + to);
+            assertEquals(6 + 3 * steps[0], asked.size(), "nine at the first step, three at every other");
+        }
     }
 }
