@@ -82,6 +82,56 @@ class FallTest {
     }
 
     /**
+     * A house bears one moment at a time, however long its load takes to be worked out: a weight that went over a roof a row a step was laid on every row at once, and a house beside
+     * a falling tower lost three times what the tower's pieces took from it. The same rows struck together do bring it down.
+     */
+    @Test
+    void whatStrikesOneAfterAnotherIsNotBorneAtOnce() {
+        int whole = struck(false, 100), parts = struck(false, 1), once = struck(true, 1);
+        System.out.printf("a weight goes over a roof: %d fall with the load worked out in a step, %d in many; laid on all of it together: %d%n", whole, parts, once);
+        assertEquals(whole, parts);
+        assertTrue(once > 300, once + " fall");
+    }
+
+    /** A wide roof on four posts. */
+    private static Frame roof() {
+        Town t = new Town().box(0, 6, 0, 12, 7, 12, Stuffs.CONCRETE);
+        for (int x : new int[]{1, 11}) for (int z : new int[]{1, 11}) t.box(x, 0, z, x, 5, z, Stuffs.CONCRETE);
+        return Frame.around(t, new int[]{0}, new int[]{7}, new int[]{0}, 1, 48);
+    }
+
+    /** Blocks it loses as its rows are struck one a step, or all in one; {@code eights}: of the load's rounds, so many times eight are done in a step. */
+    private static int struck(boolean together, int eights) {
+        Frame f = roof();
+        int fell = 0;
+        for (int k = 0; k < 4000 && (k < 13 || !f.quiet()); k++) {
+            for (int x = 0; x < 13; x++) if (together ? k == 0 : x == k) for (int z = 0; z < 13; z++) if (f.at(x, 7, z) >= 0) f.press(f.at(x, 7, z), 25);
+            f.step(.05, 8L * eights * f.n);
+            for (Frame.Loose l : f.loose) fell += l.nodes().length;
+            fell += f.crushed.size();
+            f.loose.clear();
+            f.crushed.clear();
+        }
+        return fell;
+    }
+
+    /** A blow that breaks the block it strikes does so though another moment, while the load was worked out, was the harder one. */
+    @Test
+    void aBlowBesideAHarderMomentIsFelt() {
+        Frame f = roof();
+        int struck = f.at(6, 7, 6), k = 0;
+        for (int x = 0; x < 13; x++) f.press(f.at(x, 7, 12), 15);
+        f.step(.05, 1);
+        assertTrue(f.solving(), "the load takes more than a step");
+        f.press(struck, 150);
+        f.step(.05, 1);
+        for (int x = 0; x < 13; x++) f.press(f.at(x, 7, 0), 15);
+        for (; k < 4000 && !f.quiet(); k++) f.step(.05, 1);
+        assertFalse(f.stands(struck));
+        assertTrue(f.stands(f.at(12, 7, 0)) && f.loose.stream().mapToInt(l -> l.nodes().length).sum() < 20, "the roof stands");
+    }
+
+    /**
      * Bonds are judged by a load that is worked out: of one joined quarter 25 times the whole load was still missing when the count was cut short, and a house that nothing
      * had touched lost half of itself by it.
      */
