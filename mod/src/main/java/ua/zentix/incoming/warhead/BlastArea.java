@@ -7,6 +7,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Cause;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.api.ClaimQuery;
 import ua.zentix.incoming.claim.StrikeClaims;
@@ -115,9 +116,10 @@ final class BlastArea {
         return new ClaimQuery(level, direct, ModDamageTypes.source(level, ModDamageTypes.STRIKE, direct, null), centre);
     }
 
-    /** Whose name the strike's claim queries carry. */
-    void struckBy(@Nullable Entity projectile) {
+    /** Whose name the strike's claim queries carry, and the event the libraries' writers know it by. */
+    void struckBy(@Nullable Entity projectile, Cause cause) {
         direct = projectile;
+        claims.of(cause);
     }
 
     /** World rules this strike's jobs change the world under ({@link StrikeRules}). */

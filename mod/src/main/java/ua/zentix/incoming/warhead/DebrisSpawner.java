@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Cause;
 import ua.zentix.base.api.Craft;
 import ua.zentix.incoming.entity.DebrisEntity;
 import ua.zentix.incoming.entity.WreckPart;
@@ -56,25 +57,25 @@ public final class DebrisSpawner {
 
     /**
      * Debris of a ground blast of {@code weapon} at {@code at} on {@code mat} ({@code onCraft}: the warhead hit a Sable craft); returns
-     * the entity count.
+     * the entity count. {@code cause}: the strike's event; null in tests.
      */
     public static int blast(ServerLevel level, WeaponType weapon, Vec3 at, GroundMaterial mat, boolean onCraft, StrikeRules rules,
-                            @Nullable UUID owner) {
+                            @Nullable UUID owner, @Nullable Cause cause) {
         int room = room(level, at, PER_BLAST);
         if (room <= 0) return 0;
         RandomSource r = level.random;
         double charge = weapon.spec().charge();
         int n = 0;
         if (onCraft) {
-            n += craft(level, at, Math.min(room, CRAFT_CHIPS), rules, owner, r);
+            n += craft(level, at, Math.min(room, CRAFT_CHIPS), rules, owner, cause, r);
         } else if (mat != GroundMaterial.WATER) {
-            n += clods(level, at, mat, charge, room - n, rules, owner, r);
+            n += clods(level, at, mat, charge, room - n, rules, owner, cause, r);
         }
         double soaked = weapon.spec().fuelAtImpact() > 0 ? SOAKED_KG : 0;
         for (WreckPart p : WreckPart.survivors(weapon)) {
             if (n >= room) break;
             Vec3 v = thrown(charge, p.kg, r);
-            level.addFreshEntity(DebrisEntity.wreck(level, at.add(0, 1, 0), p, soaked, v).under(rules, owner));
+            level.addFreshEntity(DebrisEntity.wreck(level, at.add(0, 1, 0), p, soaked, v).under(rules, owner).of(cause));
             n++;
         }
         return n;
@@ -129,7 +130,7 @@ public final class DebrisSpawner {
 
     /** Kept clods of a {@code charge} kg TNT crater in {@code mat} ({@link #boulders}), at most {@code room}, by the Housen law. */
     private static int clods(ServerLevel level, Vec3 at, GroundMaterial mat, double charge, int room, StrikeRules rules,
-                             @Nullable UUID owner, RandomSource r) {
+                             @Nullable UUID owner, @Nullable Cause cause, RandomSource r) {
         int n = Math.min(room, boulders(charge, mat.soil()));
         if (n <= 0) return 0;
         List<BlockState> states = mat.debris();
@@ -143,7 +144,7 @@ public final class DebrisSpawner {
             double cos = Math.cos(piece[3]), sin = Math.sin(piece[3]);
             Vec3 p = at.add(cos * piece[0], 0.5, sin * piece[0]);
             Vec3 v = new Vec3(cos * piece[1] / TPS, piece[2] / TPS, sin * piece[1] / TPS);
-            level.addFreshEntity(DebrisEntity.ground(level, p, states.get(r.nextInt(states.size())), false, true, v, small).under(rules, owner));
+            level.addFreshEntity(DebrisEntity.ground(level, p, states.get(r.nextInt(states.size())), false, true, v, small).under(rules, owner).of(cause));
         }
         return n;
     }
@@ -161,7 +162,7 @@ public final class DebrisSpawner {
     }
 
     /** The hit craft's own blocks at {@code at} as chips, at most {@code n}, thrown up to 0.4/0.7 blocks/tick (est.); nothing if its plot is not ready. */
-    private static int craft(ServerLevel level, Vec3 at, int n, StrikeRules rules, @Nullable UUID owner, RandomSource r) {
+    private static int craft(ServerLevel level, Vec3 at, int n, StrikeRules rules, @Nullable UUID owner, @Nullable Cause cause, RandomSource r) {
         List<BlockPos> cells = Craft.plotBlocksAt(level, at);
         int out = 0;
         for (BlockPos cell : cells) {
@@ -170,7 +171,7 @@ public final class DebrisSpawner {
             if (s.isAir()) continue;
             for (; out < n; out++) {
                 Vec3 v = new Vec3((r.nextDouble() - 0.5) * 0.8, 0.2 + r.nextDouble() * 0.5, (r.nextDouble() - 0.5) * 0.8);
-                level.addFreshEntity(DebrisEntity.chip(level, at.add(0, 0.5, 0), s, false, true, v).under(rules, owner));
+                level.addFreshEntity(DebrisEntity.chip(level, at.add(0, 0.5, 0), s, false, true, v).under(rules, owner).of(cause));
             }
             break;
         }

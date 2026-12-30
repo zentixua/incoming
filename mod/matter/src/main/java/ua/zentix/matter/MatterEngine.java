@@ -150,6 +150,9 @@ public final class MatterEngine {
     /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
     int crosses(double dt) { double wind = ALOFT * Math.hypot(law.windX, law.windZ), way = Math.max(wind, Math.min(topSpeed, 10 + 3 * wind)) * dt / 3; int l = 0; while (l < grid.deep - 1 && MatterGrid.ACROSS[l] < way) l++; return l; }
 
+    /** The longest step of a gap crossed in few ({@link Matter#fewer}), s: the wind crosses at most three of the widest cells there are in it ({@link #crosses}), and no longer than those of a gap of two and a half minutes: in steps of 12 s fires made a tenth more smoke than they gave ({@code run.sh slow … still=1}). */
+    double longest() { return Math.min(6, 3 * MatterGrid.ACROSS[grid.deep - 1] / Math.max(ALOFT * Math.hypot(law.windX, law.windZ), 1)); }
+
     /** How far matter goes with the wind in {@link Matter#strides}, m, each over as many of the widest cells as a step can carry it. */
     static double follows(int deep) { return Matter.EVEN * CROSSES * MatterGrid.ACROSS[deep - 1]; }
 
@@ -797,10 +800,8 @@ public final class MatterEngine {
         for (int i = 0; i <= n; i++) { float f = (float) i / n, x = s.x() + ax * f, y = s.y() + ay * f, z = s.z() + az * f; room(l, x - r, y - r, z - r, x + r, y + r, z + r); }
     }
 
-    /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 1.3f;
-    /** The highest ridges of it in narrower ones. */
-    static final float TALL = 2.2f;
+    /** How high thrown dust may stand, in crests ({@code waves.glsl}). */
+    static final float STANDS = 1.7f;
 
     /**
      * The widest cells that still show all there is in dust {@code top} m deep, m, {@code away} m from the eye. Thrown dust has nothing finer than its lobes from afar, but who stands among them
@@ -822,8 +823,7 @@ public final class MatterEngine {
         double finest = finest(top, Math.sqrt((x - eyeX) * (x - eyeX) + (y - eyeY) * (y - eyeY) + (z - eyeZ) * (z - eyeZ)), thrown);
         int l = open(x, y, z); while (l < grid.deep - 1 && MatterGrid.ACROSS[l + 1] <= finest) l++;
         if (depth < .05f) l = Math.min(Math.max(l + 1, 2), grid.deep - 1);     // a veil has no detail worth its cells
-        float heap = Math.clamp((MatterGrid.ACROSS[l] / Math.max(top, 1) - .8f) / .9f, 0, 1); heap *= heap * (3 - 2 * heap);      // wide() of waves.glsl
-        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? TALL + (HEAPED - TALL) * heap : 1), z + side);
+        room(l, x - side, y + .1f, z - side, x + side, y + top * (thrown ? STANDS : 1), z + side);
     }
 
     /** How far the first front that throws the air has run by the last step, m, and how fast it goes there, m/s; null: none. */
@@ -872,7 +872,9 @@ public final class MatterEngine {
     private double parts;
 
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
-    private final Works works = new Works(System::nanoTime);
+    private final Works works = new Works(() -> this.wall.getAsLong());
+    /** {@link Matter#wall}. */
+    java.util.function.LongSupplier wall = System::nanoTime;
     /** What the works take on this card. */
     final Costs costs = new Costs();
 
@@ -914,8 +916,11 @@ public final class MatterEngine {
     /** Takes the works of the step that have their time at {@code share} of it, 0..1 ({@link Works#go}). */
     public void work(double share) { works.go(share, slice, false, this::take); }
 
+    /** All of them, or as many parts of the step as {@code on} lets. */
+    void parts(java.util.function.BooleanSupplier on) { works.go(1, 0, true, this::take, on); }
+
     /** Goes on with a step whose passes come all at once, for the frame is longer than a step: only what prepares it, or a part of it, keeps to {@code slice} ns. */
-    void through(long slice) { works.go(1, slice, true, this::take); }
+    void through(long slice, java.util.function.BooleanSupplier on) { works.go(1, slice, true, this::take, on); }
 
     /** What the render thread took to prepare the last step that is done, ns. */
     long prepared() { return works.prepared(); }
@@ -1282,7 +1287,10 @@ public final class MatterEngine {
         return new float[]{top + crest, top + 1.45f * crest};
     }
 
+    float tops(double at) { return waves.tops(at, eyeX, eyeZ); }
     float @org.jetbrains.annotations.Nullable [] roll(double at) { return waves.roll(at, blocks, eyeX, eyeZ); }
+    /** {@link Waves#sprays} of the front that {@link #roll} told of last. */
+    float[] sprays(float out) { return waves.sprays(out); }
 
     /** What the causes give, and the coarser levels' share of it all. */
     private void give(float dt) {

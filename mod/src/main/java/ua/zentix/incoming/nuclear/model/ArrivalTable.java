@@ -6,18 +6,12 @@ package ua.zentix.incoming.nuclear.model;
  * ({@link HobBlast#freeAirArrivalSeconds}, joined to Brode beneath the burst). Nodes use a logarithmic grid (1000 from
  * 1 m), linear interpolation between them; beyond the table — sound speed.
  */
-public final class ArrivalTable {
+public final class ArrivalTable extends FrontTable {
     private static final int NODES = 1000;
     private static final double FIRST_NODE_M = 1.0;
 
-    /** Ranges, m (first node — 0), increasing. */
-    private final double[] range;
-    /** Arrival times at nodes, s, increasing. */
-    private final double[] time;
-
     private ArrivalTable(double[] range, double[] time) {
-        this.range = range;
-        this.time = time;
+        super(range, time, BlastModel.SOUND_SPEED);
     }
 
     /**
@@ -39,33 +33,8 @@ public final class ArrivalTable {
         return new ArrivalTable(r, t);
     }
 
-    /** Last node's range, m. */
-    public double maxRange() {
-        return range[NODES];
-    }
-
     /** Front arrival time at range R, s. */
     public double arrivalSeconds(double rangeM) {
-        if (rangeM <= 0) return 0;
-        if (rangeM >= range[NODES]) return time[NODES] + (rangeM - range[NODES]) / BlastModel.SOUND_SPEED;
-        return interpolate(range, time, rangeM);
-    }
-
-    /** Front radius at time t, s (inverse of {@link #arrivalSeconds}). */
-    public double radiusAt(double seconds) {
-        if (seconds <= 0) return 0;
-        if (seconds >= time[NODES]) return range[NODES] + (seconds - time[NODES]) * BlastModel.SOUND_SPEED;
-        return interpolate(time, range, seconds);
-    }
-
-    private static double interpolate(double[] xs, double[] ys, double x) {
-        int lo = 0, hi = xs.length - 1;
-        while (hi - lo > 1) {
-            int m = (lo + hi) >>> 1;
-            if (xs[m] <= x) lo = m;
-            else hi = m;
-        }
-        double f = (x - xs[lo]) / (xs[hi] - xs[lo]);
-        return ys[lo] + f * (ys[hi] - ys[lo]);
+        return arrival(rangeM);
     }
 }

@@ -29,36 +29,12 @@ final class RuinWindow {
     private final int sections;
     /** Original column top (highest non-air) and support top (as {@code MOTION_BLOCKING_NO_LEAVES} − 1); MIN — empty. */
     private final int[] top = new int[SIDE * SIDE], solid = new int[SIDE * SIDE];
-    /**
-     * Original blocks the snapshots no longer hold (a conventional strike's removals, {@link #restoring}) by window key
-     * {@code (y − minY) << 12 | wz << 6 | wx}; null — snapshots are the original world.
-     */
-    @org.jetbrains.annotations.Nullable
-    private final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<BlockState> restored;
-    /** Distinct restored states per section slot ({@code k * sections + section}); null — none there. */
-    @org.jetbrains.annotations.Nullable
-    private final java.util.List<BlockState>[] restoredStates;
 
     /**
      * @param shots chunk and neighbor snapshots (index {@code k = (dz + 1) * 3 + dx + 1}); null — missing chunk
      */
     RuinWindow(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view) {
-        this(centre, minY, maxY, shots, view, null);
-    }
-
-    /**
-     * Window of live snapshots where {@code removed} (world {@link net.minecraft.core.BlockPos#asLong} → state before
-     * removal) puts back what a conventional strike took out: the world as it stood. Snapshot heightmaps rise over put-back
-     * blocks. Missing chunks stay mass.
-     */
-    static RuinWindow restoring(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view,
-                                it.unimi.dsi.fastutil.longs.Long2ObjectMap<BlockState> removed) {
-        return new RuinWindow(centre, minY, maxY, shots, view, removed);
-    }
-
-    @SuppressWarnings("unchecked")
-    private RuinWindow(ChunkPos centre, int minY, int maxY, ChunkShot[] shots, Blast.PropsView view,
-                       @org.jetbrains.annotations.Nullable it.unimi.dsi.fastutil.longs.Long2ObjectMap<BlockState> removed) {
+        kindOf.defaultReturnValue(-1);
         this.centre = centre;
         this.x0 = centre.getMinBlockX() - 16;
         this.z0 = centre.getMinBlockZ() - 16;
@@ -97,31 +73,6 @@ final class RuinWindow {
                 }
             }
         }
-        it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<BlockState> back = null;
-        java.util.List<BlockState>[] states = null;
-        if (removed != null) {
-            for (var e : removed.long2ObjectEntrySet()) {
-                long at = e.getLongKey();
-                int wx = net.minecraft.core.BlockPos.getX(at) - x0, y = net.minecraft.core.BlockPos.getY(at), wz = net.minecraft.core.BlockPos.getZ(at) - z0;
-                if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE || y < minY || y >= maxY) continue;
-                int k = (wz >> 4) * 3 + (wx >> 4);
-                if (shots[k] == null) continue;
-                BlockState st = e.getValue();
-                if (back == null) {
-                    back = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
-                    states = (java.util.List<BlockState>[]) new java.util.List<?>[9 * sections];
-                }
-                back.put((y - minY) << 12 | wz << 6 | wx, st);
-                int slot = k * sections + ((y - minY) >> 4);
-                if (states[slot] == null) states[slot] = new java.util.ArrayList<>(2);
-                if (!states[slot].contains(st)) states[slot].add(st);
-                int i = wz * SIDE + wx;
-                if (!st.isAir() && (top[i] == Integer.MIN_VALUE || y > top[i])) top[i] = y;
-                if (Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque().test(st) && (solid[i] == Integer.MIN_VALUE || y > solid[i])) solid[i] = y;
-            }
-        }
-        this.restored = back;
-        this.restoredStates = states;
     }
 
     /** Original state at window position. */
@@ -130,25 +81,33 @@ final class RuinWindow {
         if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE) return MASS;
         ChunkShot s = shots[(wz >> 4) * 3 + (wx >> 4)];
         if (s == null) return MASS;
-        if (restored != null) {
-            BlockState was = restored.get((y - minY) << 12 | wz << 6 | wx);
-            if (was != null) return was;
-        }
         return s.get(wx & 15, y, wz & 15);
     }
 
     /**
-     * Properties of the layers a solver works in ({@link #spread}), by {@code ((y − from) * SIDE + wz) * SIDE + wx}. A solver
-     * asks each position dozens of times, and through section, palette and bit storage that was half of a ruin plan's price.
+     * What stands in the layers a solver works in ({@link #spread}), by {@code ((y − from) * SIDE + wz) * SIDE + wx}: a place in {@link #kinds}. A solver
+     * asks each position dozens of times, and through section, palette and bit storage that was half of a ruin plan's price. Numbers, not the
+     * properties themselves: G1 pays for every reference stored into an old array, here some 300,000 a window.
      */
     @org.jetbrains.annotations.Nullable
-    private Blast.Props[] cells;
+    private short[] cells;
     private int from, layers;
+    private Blast.Props[] kinds = new Blast.Props[64];
+    private final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<Blast.Props> kindOf = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
     /**
      * This thread's buffer for {@link #cells} while no window has it (one is enough: fractures are solved before the plan's own
      * window). Softly: scratch memory the collector takes back when the heap runs short, outside the ruins' memory cap.
      */
-    private static final ThreadLocal<java.lang.ref.SoftReference<Blast.Props[]>> SPARE = new ThreadLocal<>();
+    private static final ThreadLocal<java.lang.ref.SoftReference<short[]>> SPARE = new ThreadLocal<>();
+
+    /** The place of {@code p} in {@link #kinds}. */
+    private short kind(Blast.Props p) {
+        int n = kindOf.size(), i = kindOf.putIfAbsent(p, n);
+        if (i != kindOf.defaultReturnValue()) return (short) i;
+        if (n == kinds.length) kinds = java.util.Arrays.copyOf(kinds, 2 * n);
+        kinds[n] = p;
+        return (short) n;
+    }
 
     /**
      * Spread layers {@code low}…{@code high} out for a solver; until {@link #fold} the window belongs to this thread.
@@ -160,26 +119,26 @@ final class RuinWindow {
         layers = Math.min(maxY - 1, high) - from + 1;
         int n = Math.max(0, layers) * SIDE * SIDE;
         var spare = SPARE.get();
-        Blast.Props[] out = spare == null ? null : spare.get();
+        short[] out = spare == null ? null : spare.get();
         SPARE.remove();
-        if (out == null || out.length < n) out = new Blast.Props[n];
+        if (out == null || out.length < n) out = new short[n];
+        short mass = kind(massProps);
         for (int y = from; y < from + layers; ) {
             int sec = (y - minY) >> 4, end = Math.min(from + layers, minY + (sec + 1 << 4));
             for (int k = 0; k < 9; k++) {
-                int bx = (k % 3) << 4, bz = (k / 3) << 4;
-                ChunkShot.Sec p = shots[k] == null ? null : section(k, sec);
-                for (int yy = y; yy < end; yy++) {
-                    for (int lz = 0; lz < 16; lz++) {
-                        int to = ((yy - from) * SIDE + bz + lz) * SIDE + bx;
-                        if (p == null) java.util.Arrays.fill(out, to, to + 16, massProps);
-                        else p.row((yy - minY & 15) << 8 | lz << 4, out, to);
-                    }
-                }
+                int to = ((y - from) * SIDE + ((k / 3) << 4)) * SIDE + ((k % 3) << 4);
+                if (shots[k] != null) section(k, sec).layers(y - minY & 15, end - y, this::kind, out, to);
+                else for (int row = 0; row < end - y << 4; row++) java.util.Arrays.fill(out, at(to, row), at(to, row) + 16, mass);
             }
             y = end;
         }
         cells = out;
         return true;
+    }
+
+    /** Where row {@code row} (sixteen along z, then up) of a section goes whose first is at {@code to}. */
+    static int at(int to, int row) {
+        return to + ((row >> 4) * SIDE + (row & 15)) * SIDE;
     }
 
     /** The solver is done: its buffer goes back to the thread. */
@@ -196,32 +155,20 @@ final class RuinWindow {
     private ChunkShot.Sec section(int k, int sec) {
         int slot = k * sections + sec;
         ChunkShot.Sec p = props[slot];
-        if (p == null) p = props[slot] = restoredStates != null && restoredStates[slot] != null ? restoredSection(k, sec) : shots[k].props(sec, view);
+        if (p == null) p = props[slot] = shots[k].props(sec, view);
         return p;
     }
 
     /** Original block properties at window position. */
     Blast.Props props(int wx, int y, int wz) {
-        Blast.Props[] near = cells;
-        if (near != null && (wx | wz) >= 0 && wx < SIDE && wz < SIDE && y >= from && y < from + layers) return near[((y - from) * SIDE + wz) * SIDE + wx];
+        short[] near = cells;
+        if (near != null && (wx | wz) >= 0 && wx < SIDE && wz < SIDE && y >= from && y < from + layers) return kinds[near[((y - from) * SIDE + wz) * SIDE + wx]];
         if (y < minY || y >= maxY) return airProps;
         if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE) return massProps;
         int k = (wz >> 4) * 3 + (wx >> 4);
         ChunkShot s = shots[k];
         if (s == null) return massProps;
         return section(k, (y - minY) >> 4).get((y & 15) << 8 | (wz & 15) << 4 | wx & 15);
-    }
-
-    /** Properties of a section holding put-back blocks: by position, as a ruined chunk's section ({@link ChunkShot#props}). */
-    private ChunkShot.Sec restoredSection(int k, int sec) {
-        Blast.Props[] full = new Blast.Props[4096];
-        int bx = (k % 3) << 4, bz = (k / 3) << 4, y0 = minY + (sec << 4);
-        for (int y = 0; y < 16; y++) {
-            for (int z = 0; z < 16; z++) {
-                for (int x = 0; x < 16; x++) full[y << 8 | z << 4 | x] = view.get(get(bx + x, y0 + y, bz + z));
-            }
-        }
-        return new ChunkShot.Sec(null, null, full);
     }
 
     /** Original block at position is air. */
@@ -231,12 +178,7 @@ final class RuinWindow {
 
     /** Whether section {@code section} (index from world bottom) of window chunk {@code k} may contain a state matching {@code test}. */
     boolean mayHave(int k, int section, java.util.function.Predicate<BlockState> test) {
-        ChunkShot s = shots[k];
-        if (s == null) return false;
-        if (restoredStates != null && section >= 0 && section < sections && restoredStates[k * sections + section] != null) {
-            for (BlockState st : restoredStates[k * sections + section]) if (test.test(st)) return true;
-        }
-        return s.mayHave(section, test);
+        return shots[k] != null && shots[k].mayHave(section, test);
     }
 
     boolean has(int wx, int wz) {

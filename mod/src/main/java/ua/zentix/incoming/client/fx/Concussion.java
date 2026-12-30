@@ -28,7 +28,6 @@ import ua.zentix.incoming.nuclear.model.ShockAtBody;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Screen concussion — <b>presentation</b> (visual principle: the image is presentation, facts stay unchanged): a deafening wave
@@ -70,8 +69,6 @@ public final class Concussion {
 
     private static final List<Hit> HITS = new ArrayList<>();
     private static long ticks;
-    /** Last hit (client scenario line). */
-    private static String last = "-";
     @Nullable
     private static PostChain chain;
     @Nullable
@@ -93,7 +90,6 @@ public final class Concussion {
         if (!(seconds > 0)) return 0;
         if (HITS.size() >= HITS_MAX) HITS.remove(0);
         HITS.add(new Hit(ticks - Mth.clamp(late, 0, 1), d, seconds));
-        last = String.format(Locale.ROOT, "dose %.3f for %.2f s", d, seconds);
         return seconds;
     }
 
@@ -161,11 +157,6 @@ public final class Concussion {
         return Mth.clamp(screenEffects, 0, 1) * Mth.clamp(distortion, 0, 1);
     }
 
-    /** Last hit and current level (client scenario line). */
-    public static String describe() {
-        return String.format(Locale.ROOT, "%s level %.3f", last, level(ticks));
-    }
-
     public static void tick() {
         ticks++;
         HITS.removeIf(h -> (ticks - h.from) / 20 >= h.seconds);
@@ -174,7 +165,6 @@ public final class Concussion {
     public static void reset() {
         HITS.clear();
         ticks = 0;
-        last = "-";
     }
 
     /** GUI layer below the HUD. */

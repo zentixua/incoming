@@ -6,7 +6,7 @@
 // through 1 − e^(−x); screen blending (ONE, ONE_MINUS_SRC_COLOR) adds light before this curve.
 // Light is linear, display uses power 1/2.2.
 uniform sampler2D Sampler0;
-// pixel fraction covered ahead of halo by emitter and foreground smoke (fx.fsh: fragCover, bloomCovers), at emission-pass level
+// pixel fraction covered ahead of halo by emitter and foreground smoke (fx_pixel.glsl: fragCover, bloomCovers), at emission-pass level
 uniform sampler2D Sampler1;
 // xy — 1 / first-level size (half frame); z — halo share (FxBloom.SHARE): gather already divided by level count
 uniform vec4 BloomStep;

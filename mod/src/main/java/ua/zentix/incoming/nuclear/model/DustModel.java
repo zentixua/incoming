@@ -271,7 +271,8 @@ public final class DustModel {
             // plate(front·t), bq = b^1.25
             double b = 2.87 + 1.58 * Math.max(step + STEP_LG[i], PLATE_LG), bq = b * Math.sqrt(Math.sqrt(b)), us = u0 * STEP_WIND[i] / (SQRT2 * bq);
             // wind decays over the phase while the ground layer grows: once below threshold, stays so until phase end
-            if (us <= threshold) break;
+            // and nothing but suspension rises while saltation never develops
+            if (us <= threshold || us < edge && develop == Double.POSITIVE_INFINITY) break;
             double f = us >= edge ? fast * STEP_LIFT[i] / Math.pow(b, 2.80)
                     : salt * us * us * us * (1 - threshold * threshold / (us * us)) / bq * (develop > 0 ? 1 - Math.exp(-(i + 0.5) * dt / develop) : 1);
             m += f * dt;
@@ -308,6 +309,8 @@ public final class DustModel {
         private final double ground, hob, yieldKt, kpa, positive, along, buoyant, stem, stemFrom, collapse;
         /** {@link Column#first}; NaN until asked: most of the cost, and how much is lofted does not need it. */
         private double first = Double.NaN;
+        /** Mass the whole phase lofts at the threshold asked for last ({@link #soil}). */
+        private double threshold = Double.NaN, lofted;
 
         public Place(double groundM, double hobM, double yieldKt, boolean surfaceBurst, double visibilityM) {
             this.yieldKt = yieldKt;
@@ -347,7 +350,13 @@ public final class DustModel {
          * development changes only when dust rises behind the front (dust-wall head, {@link Place#prompt}), not how much.
          */
         private double soil(Surface surface, double develop) {
-            return Math.min(surface.supply(), DustModel.soil(kpa, along, positive, surface.threshold(), develop));
+            if (develop != 0) return Math.min(surface.supply(), DustModel.soil(kpa, along, positive, surface.threshold(), develop));
+            // the same integral for every ground of this threshold: soil and paving differ in what they have to give
+            if (surface.threshold() != threshold) {
+                threshold = surface.threshold();
+                lofted = DustModel.soil(kpa, along, positive, threshold, 0);
+            }
+            return Math.min(surface.supply(), lofted);
         }
 
         /** Dust layer over {@code surface}. */
@@ -373,7 +382,7 @@ public final class DustModel {
         public double prompt(Surface surface) {
             // saltation multiplied by 1 − e^(−t/∞) = 0: suspension alone
             double debris = surface.debris() * collapse, all = soil(surface, 0) + debris;
-            return all <= 0 ? 1 : Math.min(1, (soil(surface, Double.MAX_VALUE) + debris) / all);
+            return all <= 0 ? 1 : Math.min(1, (soil(surface, Double.POSITIVE_INFINITY) + debris) / all);
         }
     }
 

@@ -262,9 +262,9 @@ public final class SurfaceSupportGameTests {
         level.setBlock(paving, Blocks.BLACK_CONCRETE.defaultBlockState(), 2);
         var rules = ua.zentix.incoming.strike.StrikeRules.live();
         ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, earth.getCenter(),
-                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null, null);
         ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, paving.getCenter(),
-                ua.zentix.incoming.warhead.GroundMaterial.STONE, false, rules, null);
+                ua.zentix.incoming.warhead.GroundMaterial.STONE, false, rules, null, null);
         ua.zentix.incoming.warhead.DebrisSpawner.wreck(level, ua.zentix.incoming.strike.WeaponType.BUNKER, false, false, wreck.getCenter(),
                 Vec3.ZERO, rules, null);
         var clods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(earth).inflate(3), e -> e.part() == null);
@@ -291,16 +291,16 @@ public final class SurfaceSupportGameTests {
         level.setBlock(b, Blocks.DIRT.defaultBlockState(), 2);
         var rules = ua.zentix.incoming.strike.StrikeRules.live();
         int lancet = ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.LOITER, a.getCenter(),
-                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null, null);
         int missile = ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.MISSILE, b.getCenter(),
-                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+                ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null, null);
         int lancetClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(a).inflate(12), e -> e.part() == null).size();
         int missileClods = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(b).inflate(12), e -> e.part() == null).size();
         h.assertTrue(lancetClods < missileClods && lancet <= 16 && missile <= 16, "clods: Lancet " + lancetClods + ", Tomahawk " + missileClods);
         int salvo = 0;
         for (int i = 0; i < 40; i++) {
             salvo += ua.zentix.incoming.warhead.DebrisSpawner.blast(level, ua.zentix.incoming.strike.WeaponType.ROCKET, a.getCenter(),
-                    ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null);
+                    ua.zentix.incoming.warhead.GroundMaterial.DIRT, false, rules, null, null);
         }
         var all = level.getEntitiesOfClass(ua.zentix.incoming.entity.DebrisEntity.class, new AABB(a).inflate(48));
         h.assertTrue(all.size() <= 64, "40 Grad hits left " + all.size() + " debris entities (" + salvo + " from the salvo)");

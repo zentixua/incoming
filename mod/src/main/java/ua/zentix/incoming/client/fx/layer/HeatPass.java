@@ -57,11 +57,11 @@ import ua.zentix.scene.view.FxViews;
  * <p>
  * <b>Engine plume light</b> is a jet, not a ball, from nozzle exit to tail-light end ({@link Frame#jet}, {@link Flame#tailEnd}): each
  * {@link Flame} part (core, afterburning flame, cooling tail) is a uniform emissive segment of its brightness/color; face
- * light is the exact segment integral ({@link #segment}), only over the part above the face. Far away it converges to the old
+ * light is the exact segment integral ({@code heatSegment}), only over the part above the face. Far away it converges to the old
  * ball of equal side-view area.
  * <p>
  * <b>Shadows.</b> Blocks occlude direct world light: from world point to source through eye-local occluder-window cells
- * ({@link Solids}, {@link #blocked}): world consists of blocks; path occluders are known exactly, in frame or not. Frame depth
+ * ({@link Solids}, {@code heatBlocked}): world consists of blocks; path occluders are known exactly, in frame or not. Frame depth
  * cannot decide this (behind visible face may be house thickness or emptiness behind a post). No shadows beyond the window
  * ({@value Solids#SIZE_XZ} blocks across; ⚠ window limit).
  * <p>
@@ -119,15 +119,6 @@ public final class HeatPass {
     public static final double SHIFT_MIN = 0.05;
     /** No world light if ball light at ground beneath it is below this share of open-sky light (like the nuke). */
     static final double SEEN = 0.005;
-    /** Maximum shadow-ray cells (beyond is clear): diagonal through whole window can take 480. */
-    static final int SHADOW_CELLS = 160;
-    /**
-     * Skip shadow search for sources whose direct light is below this share of total face illumination (sky/fire): eye contrast
-     * threshold ~1–2 % (Blackwell, “Contrast thresholds of the human eye”, JOSA 36, 1946; higher at night, so conservative).
-     * Copy: {@code WEBER} in {@code fx_heat_shadow} (evaluated there: the visibility pass searches shadows).
-     */
-    static final double WEBER = 0.02;
-
     @Nullable
     static ShaderInstance shader;
 
@@ -220,7 +211,7 @@ public final class HeatPass {
 
         /** Frame fire collected: eye light drives adaptation for what draws before layer next frame. */
         public void done() {
-            lastAtEye = atEye;
+            S.lastAtEye = atEye;
         }
 
         /** Additional eye light (linear, noon white wall = 1) from sources absent from this frame's {@link #light}. */
@@ -233,21 +224,30 @@ public final class HeatPass {
             return atEye;
         }
 
+        /** How many columns of m are taken: up to the last whose w is above zero. */
+        static int count(Matrix4f m) {
+            return m.m33() > 0 ? 4 : m.m23() > 0 ? 3 : m.m13() > 0 ? 2 : m.m03() > 0 ? 1 : 0;
+        }
+
         boolean lit() {
-            return lights.m03() > 0 || lights.m13() > 0 || lights.m23() > 0 || lights.m33() > 0 || jetWeight[0] > 0 || jetWeight[1] > 0
-                    || jetWeight[2] > 0 || jetWeight[3] > 0;
+            return count(lights) > 0 || count(jets) > 0;
         }
 
         boolean hotAny() {
-            return hot.m03() > 0 || hot.m13() > 0 || hot.m23() > 0 || hot.m33() > 0;
+            return count(hot) > 0;
         }
 
         boolean stormAny() {
             return storm.m03() > 0 || storm.m13() > 0;
         }
 
+        /** Of the two fronts (behind them in the matrix are their jumps). */
+        int fronts() {
+            return front.m13() > 0 ? 2 : front.m03() > 0 ? 1 : 0;
+        }
+
         boolean frontAny() {
-            return front.m03() > 0 || front.m13() > 0;
+            return fronts() > 0;
         }
 
         /** Front slot i holds the nuclear front. */
@@ -517,31 +517,6 @@ public final class HeatPass {
         return hazeAngle(dn, len, eddy, aperture(distance, res)) * hazeSeen(eddy, speed) / res;
     }
 
-    /**
-     * Ray inside column: f(t) = a·t² − 2b·t + c < 0 on [t0, t1]; {@code hazeIn}/{@code hazeOut} in {@code fx_heat.fsh}.
-     * Cone |t·d⊥ − b⊥|² < (R₀ + G·t)²: a = d⊥² − G², b = d⊥·b⊥ + R₀G, c = b⊥² − R₀². Truncated cone is convex; on
-     * [t0, t1] (between base/end planes with positive radius), one interval; empty if end no farther than start.
-     */
-    public static double[] coneSpan(double a, double b, double c, double t0, double t1) {
-        double disc = b * b - a * c;
-        if (a > CONE_FLAT) {
-            if (disc <= 0) return new double[]{1, 0};
-            double q = Math.sqrt(disc);
-            return new double[]{Math.max(t0, (b - q) / a), Math.min(t1, (b + q) / a)};
-        }
-        if (a < -CONE_FLAT) {
-            if (disc <= 0) return new double[]{t0, t1};
-            double q = Math.sqrt(disc), r1 = (b + q) / a, r2 = (b - q) / a;
-            return t0 < r1 ? new double[]{t0, Math.min(t1, r1)} : new double[]{Math.max(t0, r2), t1};
-        }
-        if (b > 1e-12) return new double[]{Math.max(t0, c / (2 * b)), t1};
-        if (b < -1e-12) return new double[]{t0, Math.min(t1, c / (2 * b))};
-        return c < 0 ? new double[]{t0, t1} : new double[]{1, 0};
-    }
-
-    /** Smaller |a| gives a linear cone equation (ray nearly along generator). */
-    public static final double CONE_FLAT = 1e-6;
-
     /** Linear rgb of color (sRGB, largest channel 255) at brightness (luma) luminance. */
     static double[] rgb(int color, double luminance) {
         double r = FlameModel.linear(color >> 16 & 255), g = FlameModel.linear(color >> 8 & 255), b = FlameModel.linear(color & 255);
@@ -549,139 +524,36 @@ public final class HeatPass {
         return new double[]{r * k, g * k, b * k};
     }
 
-    /**
-     * Direct uniform emissive-segment light on face: ∫ cos θ / d² along segment, 1/m (light per meter × this = light on
-     * white wall); segment from point a (relative to face point) along unit u over [t0, t1], face normal n; only part above
-     * face (face cannot see source below it). w2 is squared jet half-width: a face inside jet does not see a singularly
-     * bright source. Primitive of (c₀ + c₁τ)/(τ² + h²)^{3/2} for τ = t + a·u: c₀τ/(h²√(τ² + h²)) − c₁/√(τ² + h²), c₀ = n·a − (a·u)(n·u),
-     * c₁ = n·u, h distance to line; differences avoid subtracting near-equal numbers (shader float). Same calculation:
-     * {@code heatSegment} in {@code include/heat.glsl}.
-     */
-    public static double segment(double ax, double ay, double az, double ux, double uy, double uz, double t0, double t1, double nx, double ny,
-                                 double nz, double w2) {
-        double[] t = above(ax, ay, az, ux, uy, uz, t0, t1, nx, ny, nz);
-        if (t[1] <= t[0]) return 0;
-        double na = nx * ax + ny * ay + nz * az, nu = nx * ux + ny * uy + nz * uz;
-        double b = ax * ux + ay * uy + az * uz, h2 = Math.max(ax * ax + ay * ay + az * az - b * b, 0) + w2;
-        double c0 = na - b * nu, s0 = t[0] + b, s1 = t[1] + b;
-        double q0 = 1 / (s0 * s0 + h2), q1 = 1 / (s1 * s1 + h2), r0 = Math.sqrt(q0), r1 = Math.sqrt(q1);
-        // (s1·r1 − s0·r0)/h² and r1 − r0 without near-equal subtraction: s²r² = 1 − h²r²
-        double k = s0 * s1 > 0 ? (s1 - s0) * (s1 + s0) * q0 * q1 / (s1 * r1 + s0 * r0) : (s1 * r1 - s0 * r0) / h2;
-        double dr = (s0 - s1) * (s0 + s1) * q0 * q1 / (r0 + r1);
-        return Math.max(c0 * k - nu * dr, 0);
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        Frame FRAME = new Frame();
+        /** Fire light at eye in last collected frame ({@link Frame#atEye}). */
+        double lastAtEye;
+        int copy = -1, copyW, copyH;
+        int shadowTex = -1, shadowFbo = -1, shadowW, shadowH;
+        boolean shadowFailed;
+
+        void close() {
+            FxViews.textures(copy, shadowTex); FxViews.framebuffers(shadowFbo);
+        }
     }
 
-    /** Part [t0, t1] of segment from a along unit u above face with normal n ({@code heatAbove}); empty if t1 ≤ t0. */
-    public static double[] above(double ax, double ay, double az, double ux, double uy, double uz, double t0, double t1, double nx, double ny,
-                                 double nz) {
-        double na = nx * ax + ny * ay + nz * az, nu = nx * ux + ny * uy + nz * uz;
-        if (Math.abs(nu) > 1e-6) {
-            double ts = -na / nu;
-            if (nu > 0) t0 = Math.max(t0, ts);
-            else t1 = Math.min(t1, ts);
-        } else if (na <= 0) {
-            t1 = t0;
-        }
-        return new double[]{t0, t1};
-    }
-
-    /** World occluders for {@link #blocked}: is window cell (x, y, z) an occluder, or outside window (clear then). */
-    public interface Cells {
-        boolean solid(int x, int y, int z);
-    }
-
-    /**
-     * Is path a to b occluded (occluder-window coordinates, blocks): mirrors {@code heatBlocked} in {@code fx_heat_shadow}
-     * (opposite result there: 1 means clear path); visit cells
-     * along segment in order (Amanatides, Woo, “A fast voxel traversal algorithm”, Eurographics 1987); part outside window
-     * size is clear; cell containing point a is its face, not an occluder; at most {@link #SHADOW_CELLS} cells.
-     */
-    public static boolean blocked(double ax, double ay, double az, double bx, double by, double bz, int[] size, Cells cells) {
-        double[] a = {ax, ay, az}, d = {bx - ax, by - ay, bz - az};
-        double t0 = 0, t1 = 1;
-        for (int k = 0; k < 3; k++) {
-            if (Math.abs(d[k]) < 1e-6) {
-                if (a[k] < 0 || a[k] >= size[k]) return false;
-            } else {
-                double ta = -a[k] / d[k], tb = (size[k] - a[k]) / d[k];
-                t0 = Math.max(t0, Math.min(ta, tb));
-                t1 = Math.min(t1, Math.max(ta, tb));
-            }
-        }
-        if (t1 <= t0) return false;
-        int[] cell = new int[3], dir = new int[3];
-        double[] inv = new double[3], next = {1e9, 1e9, 1e9};
-        for (int k = 0; k < 3; k++) {
-            cell[k] = Math.max(0, Math.min(size[k] - 1, (int) Math.floor(a[k] + d[k] * t0)));
-            dir[k] = (int) Math.signum(d[k]);
-            inv[k] = 1 / Math.max(Math.abs(d[k]), 1e-9);
-            if (d[k] > 0) next[k] = (cell[k] + 1 - a[k]) * inv[k];
-            else if (d[k] < 0) next[k] = (a[k] - cell[k]) * inv[k];
-        }
-        boolean own = t0 <= 0;
-        for (int i = 0; i < SHADOW_CELLS; i++) {
-            if (!own && cells.solid(cell[0], cell[1], cell[2])) return true;
-            own = false;
-            double t = Math.min(next[0], Math.min(next[1], next[2]));
-            if (t >= t1) break;
-            // step on every axis whose face is nearest (shader uses step: both on a tie)
-            boolean out = false;
-            for (int k = 0; k < 3; k++) {
-                if (next[k] > t) continue;
-                cell[k] += dir[k];
-                next[k] += inv[k];
-                out |= cell[k] < 0 || cell[k] >= size[k];
-            }
-            if (out) break;
-        }
-        return false;
-    }
-
-    /**
-     * Visible share of ball disk centered at (bx, by, bz), radius r, from occluder-window point (ax, ay, az); mirrors
-     * {@code heatBallSeen} ({@code fx_heat_shadow}): meter-scale ball near ground is extended; one ray to center at hill edge
-     * would remove all light despite visible top. Ground occluder edge is nearly horizontal; disk share above edge
-     * at height y is ∫ 2√(1 − y²): second-kind Gauss–Chebyshev quadrature along vertical diameter, nodes 0 and
-     * ±r·cos(π/4), weights ½ and ¼. Edge from below: center visible implies upper node visible, test lower; hidden implies lower
-     * hidden, test upper (two rays: shares 0, ¼, ¾, 1). Rays end at ball edge facing point.
-     */
-    public static double ballSeen(double ax, double ay, double az, double bx, double by, double bz, double r, int[] size, Cells cells) {
-        double vx = bx - ax, vy = by - ay, vz = bz - az, d = Math.sqrt(vx * vx + vy * vy + vz * vz);
-        double end = 1 - r / Math.max(d, r);
-        boolean mid = !blocked(ax, ay, az, ax + vx * end, ay + vy * end, az + vz * end, size, cells);
-        vx /= Math.max(d, 1e-3);
-        vy /= Math.max(d, 1e-3);
-        vz /= Math.max(d, 1e-3);
-        double ux = -vx * vy, uy = 1 - vy * vy, uz = -vz * vy;
-        if (ux * ux + uy * uy + uz * uz < 1e-4) {
-            ux = 1 - vx * vx;
-            uy = -vy * vx;
-            uz = -vz * vx;
-        }
-        double k = Math.sqrt(0.5) * r / Math.sqrt(ux * ux + uy * uy + uz * uz), s = mid ? -1 : 1;
-        double tx = bx + s * ux * k - ax, ty = by + s * uy * k - ay, tz = bz + s * uz * k - az;
-        boolean node = !blocked(ax, ay, az, ax + tx * end, ay + ty * end, az + tz * end, size, cells);
-        return mid ? 0.75 + (node ? 0.25 : 0) : node ? 0.25 : 0;
-    }
-
-    private static Frame FRAME = new Frame();
-    /** Fire light at eye in last collected frame ({@link Frame#atEye}). */
-    private static double lastAtEye;
+    private static State S = new State();
 
     /**
      * Fire light at eye in last collected frame (linear, noon white wall = 1): frame eye adapts to it
      * ({@code Sight.exposure}, {@code FarView.exposure}).
      */
     public static double atEye() {
-        return lastAtEye;
+        return S.lastAtEye;
     }
 
     /** World exit/dimension change: no fire at eye. */
     public static void forget() {
-        lastAtEye = 0;
-        FRAME.atEye = 0;
+        S.lastAtEye = 0;
+        S.FRAME.atEye = 0;
         // the frame and the upload cache keep no storm (its grid and map) past the world
-        FRAME.begin();
+        S.FRAME.begin();
         Arrays.fill(STORM_OWNER, null);
     }
     private static final Matrix4f VIEW_PROJECTION = new Matrix4f(), INVERSE = new Matrix4f();
@@ -694,7 +566,6 @@ public final class HeatPass {
     private static final Vector3f OPEN_SKY = new Vector3f();
     private static final Vector4f FACE_SHADE = new Vector4f();
     private static final int[] VIEWPORT = new int[4];
-    private static int copy = -1, copyW, copyH;
 
     private static final Vector4f CLOCK = new Vector4f();
 
@@ -717,7 +588,7 @@ public final class HeatPass {
      * slows with {@code /tick rate} and runs at the video's pace in an export.
      */
     public static Frame begin(ClientLevel level, double exposure, double pixel, double seconds) {
-        Frame f = FRAME;
+        Frame f = S.FRAME;
         f.begin();
         f.exposure = exposure;
         f.pixel = pixel;
@@ -779,11 +650,6 @@ public final class HeatPass {
         return true;
     }
 
-    /** This frame's area (after {@link #needed}; checks). */
-    static HeatArea area() {
-        return AREA;
-    }
-
     /**
      * Pass: frame copy, full-frame output. {@code scene} is world distance, {@code view} view from eye,
      * {@code pixel} pixel angle, rad; {@code haze} frame haze/fog.
@@ -802,12 +668,12 @@ public final class HeatPass {
         RenderSystem.disableBlend();
         // source direct-light visibility in own half-resolution pass (shadow rays dominate cost)
         boolean shadows = f.lit() && seen(f, scene, pixel);
-        RenderSystem.setShaderTexture(0, copy);
+        RenderSystem.setShaderTexture(0, S.copy);
         RenderSystem.setShaderTexture(1, scene);
-        RenderSystem.setShaderTexture(2, shadows ? shadowTex : copy);
+        RenderSystem.setShaderTexture(2, shadows ? S.shadowTex : S.copy);
         for (int k = 0; k < 2; k++) {
             int map = stormMap(k, f);
-            RenderSystem.setShaderTexture(3 + k, map >= 0 ? map : copy);
+            RenderSystem.setShaderTexture(3 + k, map >= 0 ? map : S.copy);
         }
         common(s, f, pixel);
         s.safeGetUniform("HeatShadow").set(shadows ? 1f : 0f, 0f, 0f, 0f);
@@ -825,7 +691,7 @@ public final class HeatPass {
         s.safeGetUniform("HeatFrame").set(f.frontAny() ? 1f : 0f, (float) pixel, f.lit() ? 1f : 0f, f.hotAny() || f.stormAny() ? 1f : 0f);
         s.safeGetUniform("HeatReach").set(area.whole ? 1e9f : HeatArea.SHIFT_REACH);
         SceneDepth.bindSee(s);
-        boolean drawn = quads(s, area, 0, area.count, copyW, copyH, 0);
+        boolean drawn = quads(s, area, 0, area.count, S.copyW, S.copyH, 0);
         RenderSystem.enableDepthTest();
         return drawn;
     }
@@ -836,6 +702,8 @@ public final class HeatPass {
         s.safeGetUniform("PallForward").set(FORWARD.x, FORWARD.y, FORWARD.z);
         s.safeGetUniform("PallOpenSky").set(OPEN_SKY.x, OPEN_SKY.y, OPEN_SKY.z);
         s.safeGetUniform("PallFaceShade").set(FACE_SHADE.x, FACE_SHADE.y, FACE_SHADE.z, FACE_SHADE.w);
+        // the loops over sources end at the last there is: with no fixed end the compiler does not write each of the four out, a third of the code
+        s.safeGetUniform("HeatCount").set((float) Frame.count(f.lights), (float) Frame.count(f.jets), (float) Frame.count(f.hot), (float) f.fronts());
         s.safeGetUniform("HeatLights").set(f.lights);
         double k = f.adapted();
         s.safeGetUniform("HeatLightColor").set(exposed(f.lightColor, k));
@@ -886,8 +754,6 @@ public final class HeatPass {
 
     @Nullable
     static ShaderInstance shadowShader;
-    private static int shadowTex = -1, shadowFbo = -1, shadowW, shadowH;
-    private static boolean shadowFailed;
 
     /**
      * Visibility pass ({@code fx_heat_shadow}): ball/plume visibility codes and sample world distance into own texture
@@ -896,31 +762,23 @@ public final class HeatPass {
      */
     private static boolean seen(Frame f, int scene, double pixel) {
         ShaderInstance s = shadowShader;
-        if (s == null || shadowFailed) return false;
-        int w = Math.max(1, (copyW + 1) / 2), h = Math.max(1, (copyH + 1) / 2);
+        if (s == null || S.shadowFailed) return false;
+        int w = Math.max(1, (S.copyW + 1) / 2), h = Math.max(1, (S.copyH + 1) / 2);
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        if (w != shadowW || h != shadowH || shadowTex < 0) {
-            if (shadowTex < 0) shadowTex = GlStateManager._genTexture();
-            if (shadowFbo < 0) shadowFbo = GlStateManager.glGenFramebuffers();
-            GlStateManager._bindTexture(shadowTex);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, w, h, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, shadowFbo);
-            GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, shadowTex, 0);
-            boolean ok = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
+        if (w != S.shadowW || h != S.shadowH || S.shadowTex < 0) {
+            if (S.shadowFbo < 0) S.shadowFbo = GlStateManager.glGenFramebuffers();
+            S.shadowTex = PassTargets.texture(S.shadowTex, GL30.GL_RGBA16F, w, h, GL11.GL_NEAREST);
+            boolean ok = PassTargets.attach(S.shadowFbo, S.shadowTex);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             if (!ok) {
                 Incoming.LOG.error("Heat pass: shadow target {}×{} not created, fire light without shadows", w, h);
-                shadowFailed = true;
+                S.shadowFailed = true;
                 return false;
             }
-            shadowW = w;
-            shadowH = h;
+            S.shadowW = w;
+            S.shadowH = h;
         }
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, shadowFbo);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.shadowFbo);
         GlStateManager._viewport(0, 0, w, h);
         RenderSystem.setShaderTexture(1, scene);
         common(s, f, pixel);
@@ -955,20 +813,12 @@ public final class HeatPass {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
         int w = VIEWPORT[0] + VIEWPORT[2], h = VIEWPORT[1] + VIEWPORT[3];
         if (w <= 0 || h <= 0) return false;
-        if (copy < 0) {
-            copy = GlStateManager._genTexture();
-            GlStateManager._bindTexture(copy);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
+        if (S.copy < 0 || w != S.copyW || h != S.copyH) {
+            S.copy = PassTargets.texture(S.copy, GL11.GL_RGBA8, w, h, GL11.GL_LINEAR);
+            S.copyW = w;
+            S.copyH = h;
         }
-        GlStateManager._bindTexture(copy);
-        if (w != copyW || h != copyH) {
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null);
-            copyW = w;
-            copyH = h;
-        }
+        GlStateManager._bindTexture(S.copy);
         for (int i = 0; i < area.count; i++) {
             area.pixels(i, w, h, margin, RECT);
             int cw = RECT[2] - RECT[0], ch = RECT[3] - RECT[1];
@@ -1030,7 +880,7 @@ public final class HeatPass {
 
     /** For scenario line: frame sources. */
     public static String describe() {
-        Frame f = FRAME;
+        Frame f = S.FRAME;
         int l = 0, h = 0, n = 0, j = 0;
         Vector4f c = new Vector4f();
         for (int i = 0; i < 4; i++) {
@@ -1065,52 +915,14 @@ public final class HeatPass {
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private Frame FRAME = new Frame();
-        private double lastAtEye;
-        private int copy = -1;
-        private int copyW;
-        private int copyH;
-        private int shadowTex = -1;
-        private int shadowFbo = -1;
-        private int shadowW;
-        private int shadowH;
-        private boolean shadowFailed;
+        private State own = new State();
 
-        void close() {
-            FxViews.textures(copy, shadowTex); FxViews.framebuffers(shadowFbo);
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            Frame oldFRAME = HeatPass.FRAME;
-            HeatPass.FRAME = FRAME;
-            FRAME = oldFRAME;
-            double oldlastAtEye = HeatPass.lastAtEye;
-            HeatPass.lastAtEye = lastAtEye;
-            lastAtEye = oldlastAtEye;
-            int oldcopy = HeatPass.copy;
-            HeatPass.copy = copy;
-            copy = oldcopy;
-            int oldcopyW = HeatPass.copyW;
-            HeatPass.copyW = copyW;
-            copyW = oldcopyW;
-            int oldcopyH = HeatPass.copyH;
-            HeatPass.copyH = copyH;
-            copyH = oldcopyH;
-            int oldshadowTex = HeatPass.shadowTex;
-            HeatPass.shadowTex = shadowTex;
-            shadowTex = oldshadowTex;
-            int oldshadowFbo = HeatPass.shadowFbo;
-            HeatPass.shadowFbo = shadowFbo;
-            shadowFbo = oldshadowFbo;
-            int oldshadowW = HeatPass.shadowW;
-            HeatPass.shadowW = shadowW;
-            shadowW = oldshadowW;
-            int oldshadowH = HeatPass.shadowH;
-            HeatPass.shadowH = shadowH;
-            shadowH = oldshadowH;
-            boolean oldshadowFailed = HeatPass.shadowFailed;
-            HeatPass.shadowFailed = shadowFailed;
-            shadowFailed = oldshadowFailed;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }

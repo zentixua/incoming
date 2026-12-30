@@ -14,4 +14,9 @@ public interface Cells {
     default boolean loosened(int x, int y, int z) {
         return false;
     }
+
+    /** It stood there when the fall began and does not any more: a second look measures by it, but has room for as many standing blocks as the first. */
+    default boolean gone(int x, int y, int z) {
+        return false;
+    }
 }

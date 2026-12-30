@@ -23,12 +23,11 @@ bool swept(int b0, vec3 lo, vec3 hi) {
     for (int k = 0; k < WAVES; k++) {
         vec2 a = lo.xz - WAT[k].xy, b = hi.xz - WAT[k].xy; vec2 near = max(max(a, -b), vec2(0)), far = max(abs(a), abs(b)); float r0 = length(near), r1 = min(length(far), WAT[k].z);
         if (r0 >= WAT[k].z) continue;
-        vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + 1.8 * max(max(t1.y, t1.w), max(t0.y, t0.w)) /* 1.8: late() */ < WAGE[k].x) continue;
-        vec4 th = course(k, .5 * (r0 + r1), 1); float own = .25 * (hi.x - lo.x);
+        vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + 1.8 * max(max(t1.y, t1.w), max(t0.y, t0.w)) /* 1.8: 1 + Waves.LATE */ < WAGE[k].x) continue;
+        vec4 th = course(k, .5 * (r0 + r1), 1);
         for (int i = 0; i < 5; i++) {
             int n; vec2 q = i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y); vec4 g = ground(k, q, n); if (LOW >= hi.y) continue;
-            float top = max(g.w, .5), up = lo.y - g.x; if (top * tallest(th, own) > up) return true;
-            if (th.y > 0. && top * max(HEAPED, TALL) > up && top * tallest(th, footing(b0, vec3(WAT[k].x + q.x, g.x + .1, WAT[k].y + q.y))) > up) return true;      // fine cells over wide ones: as high as the dust of these
+            float top = max(g.w, .5), up = lo.y - g.x; if (top * (th.y > 0. ? STANDS : 1.) > up) return true;
         }
     }
     return false;

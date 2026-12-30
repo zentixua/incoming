@@ -8,10 +8,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.entity.flight.FlightAhead;
 import ua.zentix.incoming.guidance.MissileAutopilot;
 import ua.zentix.incoming.guidance.MissileForecast;
-import ua.zentix.incoming.guidance.Route;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.registry.ModEntities;
 import ua.zentix.incoming.util.Terrain;
@@ -39,7 +37,7 @@ import java.util.UUID;
  * spec: released high beyond the loaded world ({@link #RELEASE_ABOVE}), it unfolds, starts its engine and sinks to its cruise height; near
  * the target it drops decoy flares ({@link WeaponSpec.Decoys}).
  */
-public class CruiseMissileEntity extends StrikeProjectile {
+public class CruiseMissileEntity extends PilotedEntity {
     /** Cruise speed for a missile saved in flight without the {@code cruise_speed} key (2.3.0 and earlier). */
     private static final double LEGACY_CRUISE_SPEED = 11.5;
 
@@ -55,46 +53,15 @@ public class CruiseMissileEntity extends StrikeProjectile {
     /** Interceptors its flares have fooled ({@link WeaponSpec.Decoys#fooled}). */
     private int fooled;
 
-    /** Its autopilot flies past a target inside the turn circle and comes back ({@code MissileAutopilot}). */
     @Override
-    protected Route.Turning turning(Vec3 aim) {
-        return Route.Turning.of(airframe(), cruiseSpeed(), autopilot.extending(), flightPhase(), flight.pitch(), getY() - aim.y);
+    protected MissileAutopilot autopilot() {
+        return autopilot;
     }
-
-    @Override
-    protected boolean flyingPast() {
-        return autopilot.extending();
-    }
-
-    /** The rest of the flight, flown ahead by the autopilot itself ({@link MissileForecast}). */
-    private final FlightAhead ahead = new FlightAhead();
 
     /** Nuclear warhead set to burst above the target: it ends the flight on the first pass over it. */
-    private boolean airBurst() {
+    @Override
+    protected boolean airBurst() {
         return nuclear != null && nuclear.airBurst();
-    }
-
-    private void forecast() {
-        Vec3 aim = tracker.point();
-        boolean waiting = flightPhase().onLauncher();
-        ahead.at(age, waiting, airBurst(), aim, route, () -> MissileForecast.of(airframe(), autopilot, flight, position(), waiting ? releaseSpeed() : speed,
-                flightPhase(), phaseAge(), route, aim, airBurst()));
-    }
-
-    /** Path to the target as the autopilot will fly it, launch climb and a pass over a target too near included. */
-    @Override
-    protected double pathToAim() {
-        if (tracker == null) return super.pathToAim();
-        forecast();
-        return Math.max(position().distanceTo(tracker.point()), ahead.blocksLeft(age));
-    }
-
-    @Override
-    public int etaTicks() {
-        if (tracker == null) return 0;
-        forecast();
-        // the forecast flies the boost itself: what is left on the launcher comes before it
-        return ahead.ticksLeft(age) + (flightPhase().onLauncher() ? launchTicksLeft() - airframe().launchProfile().boostTicks() : 0);
     }
 
     public CruiseMissileEntity(EntityType<? extends CruiseMissileEntity> type, Level level) {
@@ -179,7 +146,6 @@ public class CruiseMissileEntity extends StrikeProjectile {
         // Saved at a higher cruise speed (2.3.0 and earlier): now flies at the new one; route speed drops automatically
         // to cruise, but popup would retain the old speed. Remaining path in blocks is speed-independent (range).
         if (savedCruiseSpeed(tag) > airframe().cruiseSpeed()) speed = Math.min(speed, airframe().cruiseSpeed());
-        autopilot.load(tag.getCompound("autopilot"));
         fooled = tag.getInt("fooled");
     }
 
@@ -194,8 +160,5 @@ public class CruiseMissileEntity extends StrikeProjectile {
         super.addAdditionalSaveData(tag);
         tag.putDouble("cruise_speed", airframe().cruiseSpeed());
         if (fooled > 0) tag.putInt("fooled", fooled);
-        CompoundTag a = new CompoundTag();
-        autopilot.save(a);
-        tag.put("autopilot", a);
     }
 }

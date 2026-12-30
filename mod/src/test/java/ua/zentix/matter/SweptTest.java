@@ -39,7 +39,7 @@ class SweptTest {
         float outer = (float) law.outer(), cell = 2 * outer / Waves.SIDE; double sum = 0;
         for (int j = 0; j < Waves.SIDE; j++) for (int i = 0; i < Waves.SIDE; i++) {
             float dx = (i + .5f) * cell - outer, dz = (j + .5f) * cell - outer; double r = Math.hypot(dx, dz);
-            if (r < outer) sum += Waves.patch(ground, law, x, from, z, share, x + dx, z + dz, cell, r).fine() * cell * cell;
+            if (r < outer) sum += Waves.patch(ground, law, x, from, z, share, x + dx, z + dz, cell, r, 0).fine() * cell * cell;
         }
         return sum;
     }
@@ -71,7 +71,7 @@ class SweptTest {
             @Override public boolean solid(int level, int bx, int by, int bz) { return false; }
             @Override public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) { return true; }
             @Override public boolean full(int x, int y, int z) { return y < 0; }
-        }, law, 0, Double.NaN, 0, swept.share(i, 0, 0), 5, 5, 1, 7); if (i == 0) all = p.fine(); else assertEquals(all, p.fine()); }
+        }, law, 0, Double.NaN, 0, swept.share(i, 0, 0), 5, 5, 1, 7, 0); if (i == 0) all = p.fine(); else assertEquals(all, p.fine()); }
         assertTrue(all > 0);
     }
 
