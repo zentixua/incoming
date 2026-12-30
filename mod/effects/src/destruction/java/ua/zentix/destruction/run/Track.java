@@ -149,6 +149,20 @@ public final class Track {
             w.number(Math.round(p.drag * Shown.DRAGS));
             f.write(w);
         }
+        // one that leans or lies is held where it is: on its own it would sink until the next word of it
+        List<Piece> held = new ArrayList<>();
+        for (Piece p : c.pieces) if (seen.containsKey(p.id) && seen.get(p.id).held) held.add(p);
+        if (!held.isEmpty()) {
+            w.put(MOVE);
+            w.number(held.size());
+            int last = 0;
+            for (Piece p : held) {
+                w.signed(p.id - last);
+                last = p.id;
+                w.put(1);
+                seen.get(p.id).write(w);
+            }
+        }
         w.put(END);
         return w.done();
     }
