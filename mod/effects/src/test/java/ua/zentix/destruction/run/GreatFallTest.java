@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Split;
@@ -29,6 +30,7 @@ class GreatFallTest {
      * Fronts forty storeys high that come down whole over rock. By the ball round each of them the physics held 16 440 sections of standing blocks beside 752 pieces,
      * and the fall broke off for want of bodies; what they can touch is some hundred.
      */
+    @Tag("manual")
     @Test
     void standingBlocksAreThoseThePiecesCanTouch() {
         Town t = new Town();

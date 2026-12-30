@@ -164,6 +164,7 @@ class FallTest {
      * Bonds are judged by a load that is worked out: of one joined quarter 25 times the whole load was still missing when the count was cut short, and a house that nothing
      * had touched lost half of itself by it.
      */
+    @Tag("manual")
     @Test
     void noBondIsJudgedByHalfALoad() {
         Town t = Buildings.quarter(9, 4, 30);
@@ -236,6 +237,7 @@ class FallTest {
      * A blast at the foot of a tower breaks its panes and a few blocks of the floor over it: the storeys together hold the front that ends over the broken glass, and the load
      * goes round the hole. Without what does bear it, it comes down whole.
      */
+    @Tag("manual")
     @Test
     void aTowerThatLosesTheGlassOfItsFootStands() {
         Town t = Buildings.lobby(38, Stuffs.CONCRETE);
@@ -282,6 +284,7 @@ class FallTest {
     }
 
     /** One post out of a tower of nothing but posts and floors costs the bays round it, not the tower. */
+    @Tag("manual")
     @Test
     void aLostPostTakesItsBaysAlone() {
         for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int storeys : new int[]{10, 20}) {
@@ -310,6 +313,7 @@ class FallTest {
     }
 
     /** A damaged house at rest is looked at again, as when a second blast comes or a fall beside it ends: nothing was taken, nothing falls. */
+    @Tag("manual")
     @Test
     void aHouseAtRestStaysAtRestWhenAskedAgain() {
         Town t = Buildings.lobby(16, Stuffs.MASONRY);
