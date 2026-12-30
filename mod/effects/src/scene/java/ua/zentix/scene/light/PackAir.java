@@ -9,11 +9,9 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL15C;
-import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
-import org.lwjgl.opengl.GL32C;
 import ua.zentix.base.Base;
+import ua.zentix.scene.view.Readback;
 import ua.zentix.scene.view.ShaderPack;
 
 /**
@@ -26,13 +24,13 @@ public final class PackAir {
     /** The switch. */
     public static boolean on = !"false".equals(System.getProperty("zentix.pack_air"));
 
-    private static final int W = 96, H = 54, SLOTS = 3;
+    private static final int W = 96, H = 54, SLOTS = Readback.SLOTS;
     private static final long APART = 60_000_000;
     private static final FarAir AIR = new FarAir();
     private static final Matrix4f[] RAYS = {new Matrix4f(), new Matrix4f(), new Matrix4f()};
-    private static final long[] FENCE = new long[SLOTS];
-    private static final int[] BUFFER = new int[SLOTS];
-    private static int from, to, colour, distance, next;
+    /** The light, a byte for each part, then the distance. */
+    private static final Readback READ = new Readback(8 * W * H);
+    private static int from, to, colour, distance;
     private static long looked, read, went, told;
     /** Weak: a look comes only with a frame, and a world left behind would be held until the next one. */
     private static WeakReference<ClientLevel> world = new WeakReference<>(null);
@@ -54,23 +52,22 @@ public final class PackAir {
     public static void look(ClientLevel level, int scene, Matrix4f camera, int width, int height, float partial, boolean hidden) {
         if (!active()) { if (known) forget(); return; }
         Object with = ShaderPack.which(); if (level != world.get() || with != pack.get()) { forget(); world = new WeakReference<>(level); known = true; pack = new WeakReference<>(with); }
-        arrived(level, partial);
-        long now = System.nanoTime(); if (scene <= 0 || hidden || now - looked < APART || FENCE[next] != 0) return;
+        READ.arrived((i, b) -> tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI));
+        long now = System.nanoTime(); int slot = READ.slot(); if (scene <= 0 || hidden || now - looked < APART || slot < 0) return;
         looked = now;
-        int drawn = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), was = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING), bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
-        int[] packing = {GL11C.GL_PACK_ALIGNMENT, GL11C.GL_PACK_ROW_LENGTH, GL11C.GL_PACK_SKIP_ROWS, GL11C.GL_PACK_SKIP_PIXELS}, kept = new int[4];
-        for (int i = 0; i < 4; i++) { kept[i] = GL11C.glGetInteger(packing[i]); GL11C.glPixelStorei(packing[i], i == 0 ? 4 : 0); }
+        int drawn = GL11C.glGetInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), was = GL11C.glGetInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING);
         boolean cut = GL11C.glIsEnabled(GL11C.GL_SCISSOR_TEST); if (cut) GL11C.glDisable(GL11C.GL_SCISSOR_TEST);
         if (colour == 0) make();
         // the frame's buffer is what is drawn to; one place of it for each, the same for the light and the distance
         small(drawn, colour, width, height); GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, from);
         GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, scene, 0); small(from, distance, width, height);
         GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, 0, 0);      // held here, it would outlive a change of the window's size
-        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[next]); GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, to);
-        GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H);
-        GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, colour, 0); GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0);
-        FENCE[next] = GL32C.glFenceSync(GL32C.GL_SYNC_GPU_COMMANDS_COMPLETE, 0); new Matrix4f(camera).invert(RAYS[next]); LIGHTS[next] = open(level, partial); next = (next + 1) % SLOTS;
-        GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound); for (int i = 0; i < 4; i++) GL11C.glPixelStorei(packing[i], kept[i]);
+        GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, to);
+        READ.ask(() -> {
+            GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RED, GL11C.GL_FLOAT, 4L * W * H);
+            GL30C.glFramebufferTexture2D(GL30C.GL_READ_FRAMEBUFFER, GL30C.GL_COLOR_ATTACHMENT0, GL11C.GL_TEXTURE_2D, colour, 0); GL11C.glReadPixels(0, 0, W, H, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE, 0);
+        });
+        new Matrix4f(camera).invert(RAYS[slot]); LIGHTS[slot] = open(level, partial);
         if (cut) GL11C.glEnable(GL11C.GL_SCISSOR_TEST);
         GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, was); GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, drawn);
     }
@@ -84,9 +81,6 @@ public final class PackAir {
     private static void make() {
         from = GlStateManager.glGenFramebuffers(); to = GlStateManager.glGenFramebuffers(); int unit = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
         colour = sheet(GL11C.GL_RGBA8, GL11C.GL_RGBA, GL11C.GL_UNSIGNED_BYTE); distance = sheet(GL30C.GL_R32F, GL11C.GL_RED, GL11C.GL_FLOAT); GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, unit);
-        for (int i = 0; i < SLOTS; i++) {
-            BUFFER[i] = GL15C.glGenBuffers(); GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[i]); GL15C.glBufferData(GL21C.GL_PIXEL_PACK_BUFFER, 8L * W * H, GL15C.GL_STREAM_READ);
-        }
     }
 
     private static int sheet(int format, int as, int of) {
@@ -96,18 +90,6 @@ public final class PackAir {
 
     private static final float[] LINEAR = new float[256];
     static { for (int i = 0; i < 256; i++) LINEAR[i] = (float) Math.pow(i / 255., 2.2); }
-
-    /** Reads the frames the card has finished; it is never waited for. */
-    private static void arrived(ClientLevel level, float partial) {
-        for (int o = 0; o < SLOTS; o++) {
-            int i = (next + o) % SLOTS; if (FENCE[i] == 0) continue;
-            int is = GL32C.glClientWaitSync(FENCE[i], 0, 0); if (is != GL32C.GL_ALREADY_SIGNALED && is != GL32C.GL_CONDITION_SATISFIED) return;
-            GL32C.glDeleteSync(FENCE[i]); FENCE[i] = 0; int bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
-            GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, BUFFER[i]); ByteBuffer b = GL30C.glMapBufferRange(GL21C.GL_PIXEL_PACK_BUFFER, 0, 8L * W * H, GL30C.GL_MAP_READ_BIT);
-            if (b != null) { tell(b, RAYS[i], LIGHTS[i], level.getTimeOfDay(partial) * Mth.TWO_PI); GL15C.glUnmapBuffer(GL21C.GL_PIXEL_PACK_BUFFER); }
-            GL15C.glBindBuffer(GL21C.GL_PIXEL_PACK_BUFFER, bound);
-        }
-    }
 
     private static void tell(ByteBuffer b, Matrix4f rays, double light, float sun) {
         long now = System.nanoTime(); double seconds = read == 0 ? 0 : (now - read) / 1e9; read = now;
@@ -137,7 +119,6 @@ public final class PackAir {
 
     /** The world is left, or another pack is on: what was read and what is on its way from the card is no more. */
     public static void forget() {
-        for (int i = 0; i < SLOTS; i++) if (FENCE[i] != 0) { GL32C.glDeleteSync(FENCE[i]); FENCE[i] = 0; }
-        AIR.reset(); looked = read = went = 0; world.clear(); known = false;
+        READ.forget(); AIR.reset(); looked = read = went = 0; world.clear(); known = false;
     }
 }
