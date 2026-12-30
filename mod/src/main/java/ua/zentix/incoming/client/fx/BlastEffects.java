@@ -16,6 +16,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.far.FarBlasts;
@@ -34,6 +35,7 @@ import ua.zentix.incoming.nuclear.model.ChemicalFront;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.util.Particles;
 import ua.zentix.incoming.strike.WeaponType;
+import ua.zentix.incoming.util.OpenBox;
 import ua.zentix.incoming.warhead.BunkerCover;
 import ua.zentix.incoming.warhead.BunkerImpact;
 import ua.zentix.incoming.warhead.BuriedBlast;
@@ -431,6 +433,25 @@ public final class BlastEffects {
             this.gravity = (float) (GRAVITY / 0.04);
             this.friction = 0.995f;
             setLifetime(life);
+        }
+
+        /** Vertical motion was blocked once: vanilla moves the particle no more. */
+        private boolean stopped;
+
+        /** Vanilla's, without its block sweep in open air, which would change nothing there (as {@link Fragments}). */
+        @Override
+        public void move(double dx, double dy, double dz) {
+            AABB box = getBoundingBox();
+            if (stopped || Fragments.craftNear(level, x, y, z)
+                    || !OpenBox.clear(level, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, dx, dy, dz)) {
+                double y0 = y;
+                super.move(dx, dy, dz);
+                stopped |= Math.abs(dy) >= 1.0E-5F && Math.abs(y - y0) < 1.0E-5F;
+                return;
+            }
+            setBoundingBox(box.move(dx, dy, dz));
+            setLocationFromBoundingbox();
+            onGround = false;
         }
 
         /** Without size to the eye, with its own to the blocks it meets ({@link StrikeRehearsal}). */
