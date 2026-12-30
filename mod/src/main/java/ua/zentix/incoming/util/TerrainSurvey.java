@@ -1,5 +1,6 @@
 package ua.zentix.incoming.util;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
@@ -88,8 +89,11 @@ public final class TerrainSurvey {
     /** Clear node memory when generator node count exceeds this (≈1.5 MB). */
     static final int MAX_POINTS = 65_536;
 
-    /** Known heightmaps: map kind → chunk → columns. */
-    private final Map<Heightmap.Types, Map<Long, Heights>> known = new EnumMap<>(Heightmap.Types.class);
+    /**
+     * Known heightmaps: map kind → chunk → columns, last asked at the end. Not by {@code Long}: its hash of a chunk's number is x ^ z, the same for
+     * whole diagonals, and a raid's chunks lay in a few long buckets.
+     */
+    private final Map<Heightmap.Types, Long2ObjectLinkedOpenHashMap<Heights>> known = new EnumMap<>(Heightmap.Types.class);
     /** Requested: map kind → chunk → request token (requests whose token was removed are discarded). */
     private final Map<Heightmap.Types, Map<Long, Order>> pending = new EnumMap<>(Heightmap.Types.class);
     /** Disk reads in flight (for {@link #settle}). */
@@ -183,7 +187,7 @@ public final class TerrainSurvey {
     /** For {@link ModAttachments#TERRAIN_SURVEY}. */
     public TerrainSurvey() {
         for (Heightmap.Types t : Heightmap.Types.values()) {
-            known.put(t, new LinkedHashMap<>(16, 0.75f, true));
+            known.put(t, new Long2ObjectLinkedOpenHashMap<>());
             pending.put(t, new ConcurrentHashMap<>());
         }
     }
@@ -310,7 +314,7 @@ public final class TerrainSurvey {
 
     @Nullable
     Heights cached(Heightmap.Types type, long chunk, long now) {
-        Heights h = known.get(type).get(chunk);
+        Heights h = known.get(type).getAndMoveToLast(chunk);
         if (h != null && now >= h.retryAt) {
             forget(chunk);
             return null;
@@ -381,14 +385,9 @@ public final class TerrainSurvey {
     }
 
     void remember(Heightmap.Types type, long chunk, Heights h) {
-        Map<Long, Heights> map = known.get(type);
-        map.remove(chunk);
-        map.put(chunk, h);
-        if (map.size() > MAX_KNOWN) {
-            var i = map.keySet().iterator();
-            i.next();
-            i.remove();
-        }
+        Long2ObjectLinkedOpenHashMap<Heights> map = known.get(type);
+        map.putAndMoveToLast(chunk, h);
+        if (map.size() > MAX_KNOWN) map.removeFirst();
     }
 
     /**
@@ -460,7 +459,7 @@ public final class TerrainSurvey {
         s.submit(level, MAX_READS);
         s.pump(level);
         if (now % 1200 == 0) {
-            for (Map<Long, Heights> m : s.known.values()) m.values().removeIf(h -> now - h.used > FORGET_TICKS);
+            for (var m : s.known.values()) m.values().removeIf(h -> now - h.used > FORGET_TICKS);
             if (s.points.size() > MAX_POINTS) s.points.clear();
         }
     }
@@ -583,7 +582,7 @@ public final class TerrainSurvey {
      * in game.
      */
     public void forget(long chunk) {
-        for (Map<Long, Heights> m : known.values()) m.remove(chunk);
+        for (var m : known.values()) m.remove(chunk);
     }
 
     /** Requests in flight (GameTest). */
