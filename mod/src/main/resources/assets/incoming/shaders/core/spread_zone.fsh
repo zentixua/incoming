@@ -109,7 +109,11 @@ float zone(ivec2 px, ivec2 size) {
             }
         } else {
             float h = firm(cell);
-            if (h <= UNKNOWN) return own;
+            if (h <= UNKNOWN) {
+                // land nobody has read, past what is known to stand over the ground: the ray ends there. The crown's own place would bear a second edge along a ridge
+                found = seen.g + s;
+                return Zone.z - length(at.xz + way.xz * s - middle);
+            }
             if (low <= h) {
                 // from above onto the top, or into its side
                 float down = 0.0;
