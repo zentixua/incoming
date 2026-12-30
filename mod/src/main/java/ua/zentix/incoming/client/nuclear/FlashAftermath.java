@@ -2,6 +2,7 @@ package ua.zentix.incoming.client.nuclear;
 
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntArrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -44,8 +45,8 @@ import java.util.function.DoubleUnaryOperator;
  *     <li>EMP — grid streetlights and lamps (those affected by blackout, {@link GridLights}) in districts blacked out by the strike (radius
  *     from the server, from grid settings) short out: blue arc, jagged discharge and sparks, staggered, mostly at once, until wave
  *     arrival at the lamp and no later than {@link #ARC_WINDOW} ticks; the arc crackles — 2–4 discharges spaced 1–3 ticks, with some lamps
- *     repeating later. The client finds them in local chunks through section palettes, up to {@link #SECTIONS_PER_TICK} sections per tick,
- *     nearest first; arcs capped at {@link #MAX_ARCS}. Substations are excluded: the strike disables them on the server
+ *     repeating later. The client finds them in local chunks through section palettes, {@link #COLUMNS_PER_TICK} chunks or
+ *     {@link #SECTIONS_PER_TICK} sections per tick, nearest first; arcs capped at {@link #MAX_ARCS}. Substations are excluded: the strike disables them on the server
  *     ({@code Blackouts.nuke}), and each has its own failure arc ({@code GridEffects.failure}); a second would be
  *     redundant;</li>
  *     <li>smoke wisps from flash-heated surfaces: roofs, grassy ground, foliage and wooden walls facing the ball emit pyrolysis
@@ -58,8 +59,8 @@ import java.util.function.DoubleUnaryOperator;
 public final class FlashAftermath {
     /** Maximum EMP arcs (nearest to the camera). */
     static final int MAX_ARCS = 48;
-    /** Sections inspected per tick for lamps. */
-    static final int SECTIONS_PER_TICK = 48;
+    /** Per tick no further chunk is searched for lamps once so many sections were inspected or so many chunks asked: all of them at once took the flash's own frame milliseconds. */
+    static final int SECTIONS_PER_TICK = 48, COLUMNS_PER_TICK = 128;
     /** Lamps no longer short out after this many ticks from the flash. */
     static final int ARC_WINDOW = 50;
     /** Bluish-white arc light and blue edge — as for the substation ({@code GridEffects}). */
@@ -91,7 +92,7 @@ public final class FlashAftermath {
         if (level == null) return;
         lastArcs = 0;
         puffs = 0;
-        if (blackout > 0) Effects.add(new Emp(d, blackout, level));
+        if (blackout > 0) Effects.add(new Emp(d, blackout));
         Effects.add(new Smoke(d, clock));
     }
 
@@ -104,63 +105,60 @@ public final class FlashAftermath {
      */
     private static final class Emp implements Effects.Effect {
         private final Detonation d;
+        private final double radius;
         private final RandomSource rnd;
-        private final List<long[]> sections = new ArrayList<>();
-        private final List<Arc> arcs = new ArrayList<>();
+        /** Chunks in view, nearest to the camera first; how many were asked. */
+        private final long[] columns;
         private int next;
+        private final List<Arc> arcs = new ArrayList<>();
 
-        Emp(Detonation d, double radius, ClientLevel level) {
+        Emp(Detonation d, double radius) {
             this.d = d;
+            this.radius = radius;
             this.rnd = RandomSource.create(d.seed() ^ 0x5EED);
-            // sections near the camera in districts blacked out by the server (one district per chunk, as for blackout): nearest first
-            Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            int view = Minecraft.getInstance().options.getEffectiveRenderDistance();
-            int ccx = Mth.floor(cam.x) >> 4, ccz = Mth.floor(cam.z) >> 4;
-            for (int cz = ccz - view; cz <= ccz + view; cz++) {
-                for (int cx = ccx - view; cx <= ccx + view; cx++) {
-                    if (!Outage.covers(d.burst().x, d.burst().z, radius, Districts.of(cx, cz))) continue;
-                    LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-                    if (chunk == null) continue;
-                    LevelChunkSection[] secs = chunk.getSections();
-                    for (int i = 0; i < secs.length; i++) {
-                        if (secs[i].hasOnlyAir() || !secs[i].getStates().maybeHas(FlashAftermath::lit)) continue;
-                        sections.add(new long[]{cx, i, cz});
-                    }
-                }
-            }
-            sections.sort(Comparator.comparingDouble(s -> Math.hypot((s[0] << 4) + 8 - cam.x, (s[2] << 4) + 8 - cam.z)));
+            Minecraft mc = Minecraft.getInstance();
+            int view = mc.options.getEffectiveRenderDistance();
+            this.columns = nearest(mc.gameRenderer.getMainCamera().getPosition(), 16, view, Double.POSITIVE_INFINITY);
         }
 
         @Override
         public boolean tick(ClientLevel level, int t) {
-            boolean searching = next < sections.size() && arcs.size() < MAX_ARCS && t < ARC_WINDOW;
+            boolean searching = next < columns.length && arcs.size() < MAX_ARCS && t < ARC_WINDOW;
             if (searching) scan(level, t);
-            boolean left = searching;
+            boolean lasts = searching;
             for (Arc a : arcs) {
                 for (int i = 0; i < a.strikes.length; i++) {
                     // lamp still present (lit or already blacked out — that is what disabled it), not demolished
                     if (a.strikes[i] == t && lamp(level.getBlockState(a.pos))) arc(level, a, a.strength[i]);
-                    if (a.strikes[i] > t) left = true;
+                    if (a.strikes[i] > t) lasts = true;
                 }
             }
-            return left;
+            return lasts;
         }
 
         /** Sections per tick: arcs at their lit lamps, nearest to the camera first, up to {@link #MAX_ARCS} total. */
         private void scan(ClientLevel level, int t) {
             List<BlockPos> found = new ArrayList<>();
-            for (int n = 0; n < SECTIONS_PER_TICK && next < sections.size(); n++) {
-                long[] s = sections.get(next++);
-                LevelChunk chunk = level.getChunkSource().getChunkNow((int) s[0], (int) s[2]);
+            for (int asked = 0, inspected = 0; asked < COLUMNS_PER_TICK && inspected < SECTIONS_PER_TICK && next < columns.length; asked++) {
+                long column = columns[next++];
+                int cx = (int) (column >> 32), cz = (int) column;
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) continue;
-                LevelChunkSection sec = chunk.getSections()[(int) s[1]];
-                // exact palette count is cheaper than scanning positions: a lampless section is skipped
-                if (!Palettes.contains(sec.getStates(), FlashAftermath::lit)) continue;
-                int y0 = chunk.getMinBuildHeight() + ((int) s[1] << 4);
-                for (int y = 0; y < 16; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        for (int x = 0; x < 16; x++) {
-                            if (lit(sec.getBlockState(x, y, z))) found.add(new BlockPos(((int) s[0] << 4) + x, y0 + y, ((int) s[2] << 4) + z));
+                boolean dark = false;
+                for (int i = 0; i < chunk.getSectionsCount(); i++) {
+                    LevelChunkSection sec = chunk.getSection(i);
+                    if (sec.hasOnlyAir() || !sec.getStates().maybeHas(FlashAftermath::lit)) continue;
+                    // only in districts blacked out by the server (one district per chunk, as for blackout); asked last, it costs more than the palettes
+                    if (!dark && !(dark = Outage.covers(d.burst().x, d.burst().z, radius, Districts.of(cx, cz)))) break;
+                    inspected++;
+                    // exact palette count is cheaper than scanning positions: a lampless section is skipped
+                    if (!Palettes.contains(sec.getStates(), FlashAftermath::lit)) continue;
+                    int y0 = chunk.getMinBuildHeight() + (i << 4);
+                    for (int y = 0; y < 16; y++) {
+                        for (int z = 0; z < 16; z++) {
+                            for (int x = 0; x < 16; x++) {
+                                if (lit(sec.getBlockState(x, y, z))) found.add(new BlockPos((cx << 4) + x, y0 + y, (cz << 4) + z));
+                            }
                         }
                     }
                 }
@@ -241,6 +239,21 @@ public final class FlashAftermath {
         }
     }
 
+    /** Squares of a world grid of {@code cell} blocks, up to {@code r} of them each way from {@code eye}, whose middle is within {@code most} blocks of it: x and z indices packed, nearest first. */
+    static long[] nearest(Vec3 eye, double cell, int r, double most) {
+        int ex = Mth.floor(eye.x / cell), ez = Mth.floor(eye.z / cell), side = 2 * r + 1, n = 0;
+        double[] far = new double[side * side];
+        int[] order = new int[side * side];
+        for (int i = 0; i < far.length; i++) {
+            far[i] = Math.hypot((ex - r + i % side + 0.5) * cell - eye.x, (ez - r + i / side + 0.5) * cell - eye.z);
+            if (far[i] <= most) order[n++] = i;
+        }
+        IntArrays.quickSort(order, 0, n, (a, b) -> far[a] != far[b] ? Double.compare(far[a], far[b]) : a - b);
+        long[] out = new long[n];
+        for (int i = 0; i < n; i++) out[i] = (long) (ex - r + order[i] % side) << 32 | (ez - r + order[i] / side) & 0xFFFFFFFFL;
+        return out;
+    }
+
     /** Lit visible grid lamp: EMP shorts it out. */
     private static boolean lit(BlockState st) {
         return GridLights.isLit(st) && st.getRenderShape() == RenderShape.MODEL;
@@ -301,7 +314,7 @@ public final class FlashAftermath {
             double age = clock.applyAsDouble(0);
             if (!Double.isFinite(age) || reach <= 0 || cells != null && probed >= cells.length) return false;
             Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            if (cells == null) cells = cells(cam);
+            if (cells == null) cells = nearest(cam, SMOKE_CELL, (int) Math.ceil(SMOKE_RANGE / SMOKE_CELL), SMOKE_RANGE);
             double area = SMOKE_CELL * SMOKE_CELL, pulse = FireballModel.pulseSeconds(d.yieldKt());
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
             // light comes from the fireball, not the burst point (a surface burst's point lies on the ground)
@@ -344,22 +357,6 @@ public final class FlashAftermath {
                 puffs++;
             }
             return true;
-        }
-
-        /** Grid cells whose square lies within {@link #SMOKE_RANGE} of {@code eye}, nearest first. */
-        private static long[] cells(Vec3 eye) {
-            int r = (int) Math.ceil(SMOKE_RANGE / SMOKE_CELL), ex = Mth.floor(eye.x / SMOKE_CELL), ez = Mth.floor(eye.z / SMOKE_CELL);
-            List<long[]> in = new ArrayList<>();
-            for (int cz = ez - r; cz <= ez + r; cz++) {
-                for (int cx = ex - r; cx <= ex + r; cx++) {
-                    double d = Math.hypot((cx + 0.5) * SMOKE_CELL - eye.x, (cz + 0.5) * SMOKE_CELL - eye.z);
-                    if (d <= SMOKE_RANGE) in.add(new long[]{(long) cx << 32 | (cz & 0xFFFFFFFFL), Double.doubleToLongBits(d)});
-                }
-            }
-            in.sort(Comparator.comparingDouble(c -> Double.longBitsToDouble(c[1])));
-            long[] out = new long[in.size()];
-            for (int i = 0; i < out.length; i++) out[i] = in.get(i)[0];
-            return out;
         }
 
         /** Fuel bed a surface face presents to the pulse; null — none (stone, soil, glass). */
