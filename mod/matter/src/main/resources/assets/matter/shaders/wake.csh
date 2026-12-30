@@ -19,12 +19,17 @@ bool holds(int bi, ivec3 k, bool away) {
     return (!away || h.z == 1u) && bitOf(h.xy, k.x + 4 * k.y + 16 * k.z);
 }
 // Whether a wave's front passes over the box while this step lasts, near the ground there.
-bool swept(vec3 lo, vec3 hi) {
+bool swept(int b0, vec3 lo, vec3 hi) {
     for (int k = 0; k < WAVES; k++) {
         vec2 a = lo.xz - WAT[k].xy, b = hi.xz - WAT[k].xy; vec2 near = max(max(a, -b), vec2(0)), far = max(abs(a), abs(b)); float r0 = length(near), r1 = min(length(far), WAT[k].z);
         if (r0 >= WAT[k].z) continue;
         vec4 t0 = course(k, r0), t1 = course(k, r1); if (t0.x > WAGE[k].y || t1.x + 1.8 * max(max(t1.y, t1.w), max(t0.y, t0.w)) /* 1.8: late() */ < WAGE[k].x) continue;
-        for (int i = 0; i < 5; i++) { int n; vec4 g = ground(k, i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y), n); if (LOW < hi.y && g.x + max(g.w, .5) * tallest(course(k, .5 * (r0 + r1), 1), .25 * (hi.x - lo.x)) > lo.y) return true; }
+        vec4 th = course(k, .5 * (r0 + r1), 1); float own = .25 * (hi.x - lo.x);
+        for (int i = 0; i < 5; i++) {
+            int n; vec2 q = i == 4 ? .5 * (a + b) : vec2((i & 1) == 0 ? a.x : b.x, i < 2 ? a.y : b.y); vec4 g = ground(k, q, n); if (LOW >= hi.y) continue;
+            float top = max(g.w, .5), up = lo.y - g.x; if (top * tallest(th, own) > up) return true;
+            if (th.y > 0. && top * max(HEAPED, TALL) > up && top * tallest(th, footing(b0, vec3(WAT[k].x + q.x, g.x + .1, WAT[k].y + q.y))) > up) return true;      // fine cells over wide ones: as high as the dust of these
+        }
     }
     return false;
 }
@@ -39,7 +44,7 @@ void main() {
         ivec3 o = ivec3(i & 3, i >> 2 & 3, i >> 4); bool on = false;
         for (int k = 0; k < 27 && !on; k++) on = holds(bi, o + ivec3(k % 3, k / 3 % 3, k / 9) - 1, false);
         for (int k = 0; k < 125 && !on; k++) { ivec3 d = ivec3(k % 5, k / 5 % 5, k / 25) - 2; if (any(equal(abs(d), ivec3(2)))) on = holds(bi, o + d, true); }
-        if (!on && WAVES > 0) { vec3 h = CELL[br[bi].org.w] * 4., lo = (vec3(br[bi].org.xyz * 4 + o)) * h; on = swept(lo, lo + h); }
+        if (!on && WAVES > 0) { vec3 h = CELL[br[bi].org.w] * 4., lo = (vec3(br[bi].org.xyz * 4 + o)) * h; on = swept(bi, lo, lo + h); }
         if (on) atomicOr(woken[i >> 5], 1u << (i & 31));
         barrier();
         if (i == 0) { live[bi].was = live[bi].awake; live[bi].awake = uvec2(woken[0], woken[1]); }

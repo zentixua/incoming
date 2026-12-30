@@ -141,7 +141,7 @@ class BareTest {
     void marksTouchTheirSections() {
         int mark = FlashChar.mark(FlashChar.key(0, 70, 5, net.minecraft.core.Direction.WEST), 2, 1);
         FlashMarks marks = new FlashMarks(List.of(new FlashMarks.Layer(1, 0, new int[] {mark}, new int[0], new long[0])));
-        int[] touched = RuinsAhead.touched(marks, -4, 24);
+        int[] touched = ua.zentix.incoming.client.nuclear.FlashMarksClient.of(ua.zentix.incoming.client.nuclear.FlashMarksClient.round(marks), -4, 24);
         for (int i = 0; i < 24; i++) assertEquals(i == 8 ? SectionMarks.SELF | SectionMarks.bit(-1, 0, 0) : 0, touched[i]);
     }
 
