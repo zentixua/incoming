@@ -41,7 +41,7 @@ public final class ImpactScheduleGameTests {
             long used = 0, maximum = 0;
             for (int tick = 0; tick < 600; tick++) {
                 long start = now[0], deadline = start + 50 * MS;
-                timing.begin(() -> true);
+                timing.begin();
                 long early = reserve.earlyNanos(20 * MS, now[0], deadline);
                 clock.start(early, () -> now[0] < deadline, 0);
                 work(clock, now);
