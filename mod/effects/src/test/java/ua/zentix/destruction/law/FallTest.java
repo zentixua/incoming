@@ -219,6 +219,24 @@ class FallTest {
         }
     }
 
+    /**
+     * Frames of six and of twenty storeys sank by millimetres over a lost column ({@link Frame}): the storeys over the gap share what stood on it. With posts that gave too much the lowest floor
+     * took it alone, broke, and what fell of it brought down 21,218 of 21,380 blocks.
+     */
+    @Test
+    void aTowerOfPostsBridgesALostPost() {
+        Town t = new Town();
+        for (int s = 0; s < 20; s++) {
+            for (int x = 0; x <= 30; x += 6) for (int z = 0; z <= 30; z += 6) t.box(x, 4 * s, z, x, 4 * s + 2, z, Stuffs.CONCRETE);
+            t.box(0, 4 * s + 3, 0, 30, 4 * s + 3, 30, Stuffs.CONCRETE);
+        }
+        for (int[] at : new int[][]{{0, 0}, {6, 0}, {6, 6}, {12, 12}}) {
+            int fell = go("twenty storeys on posts, without " + at[0] + " " + at[1], t, box(t, at[0], 0, at[1], at[0], 2, at[1])).fell.size();
+            assertTrue(fell < 5, "fell " + fell);
+        }
+        assertTrue(go("twenty storeys on posts, half of them gone", t, box(t, 0, 0, 0, 12, 2, 30)).fell.size() > 20_000);
+    }
+
     /** A deck between piers, cut across the middle of a span: each half was held from both ends and is held by one now. Past its reach it comes down; a short one stays, and so does one that was built to reach out so. */
     @Test
     void halfOfASpanDoesNotReachOutAsTheSpanDid() {
