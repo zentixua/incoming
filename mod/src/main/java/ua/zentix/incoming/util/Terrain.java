@@ -112,16 +112,17 @@ public final class Terrain {
 
     /**
      * Fraction of segment {@code from → to} (0..1) where it first goes below surface from
-     * {@code MOTION_BLOCKING} heightmaps in {@code allowed}; 1 — entirely above. A block column intersected by segment
+     * {@code MOTION_BLOCKING} heightmaps in {@code allowed}, a relief source set ({@link #relief}); 1 — entirely above. A block column intersected by segment
      * ({@link GridWalk}) is blocked if its surface is above the segment's lowest point in that column. This checks
      * terrain top, not blocks: cannot see overhangs or caves. Unknown terrain (world bottom) is open.
      */
     public static double underRelief(Level level, Vec3 from, Vec3 to, Allowed allowed) {
         double dy = to.y - from.y;
         double[] hit = {1};
+        Relief relief = relief(level, allowed);
         GridWalk.walk(from.x, from.z, to.x, to.z, 1, (GridWalk.SpanVisitor) (x, z, t0, t1) -> {
             double low = from.y + dy * (dy < 0 ? t1 : t0);
-            if (estimate(level, Heightmap.Types.MOTION_BLOCKING, x, z, allowed).y() > low) {
+            if (relief.at(x, z) > low) {
                 hit[0] = t0;
                 return false;
             }

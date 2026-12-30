@@ -121,7 +121,7 @@ public final class OwnSources {
         /** Barrier gain and highs toward voice (1 — open); recompute when voice starts. */
         float blockedGain, blockedHighs;
         int source, buffer;
-        boolean started, done;
+        boolean started;
         /** Was playing when game paused (resume after pause; sounds finished before it do not restart). */
         boolean held;
         /** Current voice-filter values (NaN — nothing yet). */
@@ -189,32 +189,10 @@ public final class OwnSources {
      * Queue a track: plays {@code after} ticks after {@code anchor}, from {@code azimuth} (barrier toward it sampled
      * at ear when voice starts). {@code owner} owns the voice (remove all with {@link #stop}).
      *
+     * @param whole  a late voice starts at its beginning rather than its middle (a client frame can exceed the front duration in the track)
+     * @param before the wave's own impact: heard with the ear as it was before the wave ({@link SoundFilters.Hearing#before})
+     * @param mix    blast-mix factor ({@link Mix}): voice gain is {@code gain} × it, every frame
      * @return false — no slots or OpenAL not ready
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, false);
-    }
-
-    /**
-     * Like {@link #play(Object, Anchor, double, double, float, short[], int)}; {@code whole} starts a late voice at
-     * the beginning rather than middle (a client frame can exceed the front duration in the track).
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, whole, false);
-    }
-
-    /**
-     * Like {@link #play(Object, Anchor, double, double, float, short[], int, boolean)}; {@code before} marks the wave's
-     * own impact: heard with the ear as it was before the wave ({@link SoundFilters.Hearing#before}).
-     */
-    public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole,
-                               boolean before) {
-        return play(owner, anchor, after, azimuth, gain, pcm, rate, whole, before, null);
-    }
-
-    /**
-     * Like {@link #play(Object, Anchor, double, double, float, short[], int, boolean, boolean)}; {@code mix} is blast-mix
-     * factor ({@link Mix}): voice gain is {@code gain} × it, every frame.
      */
     public static boolean play(Object owner, Anchor anchor, double after, double azimuth, float gain, short[] pcm, int rate, boolean whole,
                                boolean before, @Nullable DoubleSupplier mix) {
@@ -473,7 +451,6 @@ public final class OwnSources {
             // context already gone — objects deleted with it
         }
         v.source = v.buffer = 0;
-        v.done = true;
     }
 
     /** EFX filter and slot (created on first need); false — no EFX. */

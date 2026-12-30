@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Review probe (PR #800): an oak forest on flat ground, mipped to Voxy's coarse levels by Voxy 0.2.16's own rule
  * ({@code Mipper.mip}: the non-air child with the greatest {@code opacity << 4 | x << 2 | y << 1 | z}; {@code Mapper.StateEntry}
  * forces leaves to opacity 15, the same as grass, dirt, stone and logs; {@code WorldVoxilizedSectionMipper.mipSection} child
- * order), then summarized by {@link VoxyColumns.Summary}. The dust ground ({@link TerrainSource.Column#ground}) of a coarse
+ * order), then summarized by {@link VoxyColumns.Summary}. The dust ground ({@link Column#ground}) of a coarse
  * column must stay within the voxel-midpoint error ({@code 2^L / 2}, plus 1.5 blocks for the cell mean over trunks) of the cell's mean dust ground the client chunks give
  * ({@code DustTop.top} + 1) — the same error the column height already has.
  */
@@ -114,7 +114,7 @@ class VoxyCoarseCanopyProbeTest {
     }
 
     /** Level-{@code level} Voxy column over the cell's corner (ox, oz) of side 2^level, summarized. */
-    private static TerrainSource.Column coarse(int[][][] b, int level, int ox, int oz) {
+    private static int coarse(int[][][] b, int level, int ox, int oz) {
         int n = 1 << level;
         int[][][] v = new int[n][HEIGHT][n];
         for (int x = 0; x < n; x++) for (int z = 0; z < n; z++) for (int y = 0; y < HEIGHT; y++) v[x][y][z] = b[ox + x][y][oz + z];
@@ -127,7 +127,7 @@ class VoxyCoarseCanopyProbeTest {
         }
         VoxyColumns.Summary s = new VoxyColumns.Summary(level);
         for (int sy = 3; sy >= 0 && !s.done(); sy--) s.section(sy, sections.get(sy), ID, INFO);
-        return LssColumns.column(s.finish()[0]);
+        return s.finish()[0];
     }
 
     @Tag("manual")
@@ -146,17 +146,17 @@ class VoxyCoarseCanopyProbeTest {
                         double real = 0;
                         for (int x = ox; x < ox + n; x++) for (int z = oz; z < oz + n; z++) real += dustGround(b, x, z);
                         real /= n * n;
-                        TerrainSource.Column c = coarse(b, level, ox, oz);
+                        int c = coarse(b, level, ox, oz);
                         all++;
                         // an unknown column (no air voxel proves the gap) leaves the cell to DustGround's nearest known ground
-                        if (Double.isNaN(c.ground())) continue;
+                        if (Double.isNaN(Column.ground(c))) continue;
                         known++;
-                        double err = c.ground() - real, old = c.height() - real;
+                        double err = Column.ground(c) - real, old = Column.height(c) - real;
                         if (Math.abs(err) > Math.abs(worst)) worst = err;
                         if (Math.abs(old) > Math.abs(worstOld)) worstOld = old;
                         if (Math.abs(err) > n / 2.0 + 1.5) bad.add(String.format(Locale.ROOT,
                                 "L%d g=%d cell(%d,%d): real floor %.1f, PR ground %.1f (canopy %d), old top %d", level, g, ox, oz, real,
-                                c.ground(), c.canopy(), c.height()));
+                                Column.ground(c), Column.canopy(c), Column.height(c)));
                     }
                 }
             }

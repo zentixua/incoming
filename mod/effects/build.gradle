@@ -203,21 +203,9 @@ if (System.getenv('LAB_BENCH') || System.getenv('LAB_HEAVY') || System.getenv('L
     }
 }
 
-// Pictures of the fire (CC0, tools/bake_fx), the rumble and the credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets.
-tasks.named('processSceneResources') {
-    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
-        include 'blast_rumble_*.ogg'
-        rename 'blast_(.*)', '$1'
-        into 'assets/zentix_effects/sounds'
-    }
-}
+// The credits of all recordings (tools/build_sounds.py) have one home, Incoming's assets
 tasks.named('processBlastResources') {
-    def assets = rootProject.file('src/main/resources/assets/incoming')
-    from("$assets/textures/fx/particle") {
-        include 'fireball_*.png', 'fireballv_*.png'
-        into 'assets/zentix_effects/textures/fireball'
-    }
-    from("$assets/sounds") {
+    from(rootProject.file('src/main/resources/assets/incoming/sounds')) {
         include 'credits.txt'
         into 'assets/zentix_effects/sounds/explosion'
     }

@@ -30,22 +30,18 @@ public abstract class AutosavePaceMixin {
     @Final
     ServerLevel level;
 
-    /** Server ticks: of the last chunk saved here, and of the last pass that has had its part. */
+    /** Server tick in which this pass has had its part. */
     @Unique
-    private int incoming$savedAt = -1, incoming$fullAt = -1;
+    private int incoming$fullAt = -1;
 
     @WrapOperation(method = "processUnloads",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ChunkMap;saveChunkIfNeeded(Lnet/minecraft/server/level/ChunkHolder;)Z"))
     private boolean incoming$leaveTime(ChunkMap map, ChunkHolder holder, Operation<Boolean> save) {
         MinecraftServer server = level.getServer();
-        int tick = server.getTickCount();
-        if (tick == incoming$fullAt) return false;
-        if (tick == incoming$savedAt && WorkScheduler.savingIsOver(server)) {
-            incoming$fullAt = tick;
-            return false;
-        }
+        if (server.getTickCount() == incoming$fullAt) return false;
         boolean saved = save.call(map, holder);
-        if (saved) incoming$savedAt = tick;
+        // asked after a save alone: that is what takes the time, and the pass looks at every loaded chunk, thousands a tick
+        if (saved && WorkScheduler.savingIsOver(server)) incoming$fullAt = server.getTickCount();
         return saved;
     }
 }

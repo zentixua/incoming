@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.client.ClientWeaponSpec;
+import ua.zentix.incoming.client.ui.Countdown;
 import ua.zentix.incoming.client.far.FarFlightView;
 import ua.zentix.incoming.client.flight.FlightTrack;
 import ua.zentix.incoming.client.flight.FlightTracks;
@@ -93,8 +94,7 @@ public final class ClientFlights {
         }
 
         public WeaponType weapon() {
-            WeaponType[] w = WeaponType.values();
-            return w[Math.max(0, Math.min(w.length - 1, data.weapon()))];
+            return WeaponType.byId(data.weapon());
         }
 
         public FlightPhase phase() {

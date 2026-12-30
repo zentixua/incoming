@@ -119,23 +119,13 @@ public final class RadiationTicker {
     public static void tick(ServerLevel level) {
         if (!IncomingConfig.SERVER.nukeRadiation.get() || level.getGameTime() % 20 != 0) return;
         NuclearEvents events = NuclearEvents.get(level);
-        step(level, level.players(), events.detonations(), events.groundFields());
-    }
-
-    /** One radiation second of {@code players} under detonations {@code list} (no ground fields). */
-    static void step(ServerLevel level, List<? extends ServerPlayer> players, List<Detonation> list) {
-        step(level, players, list, List.of());
+        step(level, events, level.players(), events.detonations(), events.groundFields());
     }
 
     /**
-     * One radiation second of {@code players} under live detonations {@code list} and ground fields {@code grounds}: each
+     * One radiation second of {@code players} under live detonations {@code list} and ground fields {@code grounds} of {@code events}: each
      * source's ground clock steps once for all of them ({@link NuclearEvents#stepFrom}).
      */
-    static void step(ServerLevel level, List<? extends ServerPlayer> players, List<Detonation> list, List<Detonation> grounds) {
-        step(level, NuclearEvents.get(level), players, list, grounds);
-    }
-
-    /** The same with detonation records {@code events} (tests: a detached list does no world work). */
     static void step(ServerLevel level, NuclearEvents events, List<? extends ServerPlayer> players, List<Detonation> list, List<Detonation> grounds) {
         // black rain falls from the fires' smoke parcels (their clock); the dust on the ground ages on the ground clock
         SmokeParcels.Clock[] rain = new SmokeParcels.Clock[list.size()];
