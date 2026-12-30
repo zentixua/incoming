@@ -544,14 +544,16 @@ class FarFlightViewTest {
         Air air = new Air(new Wind(30, 5), Stability.D, 0.5);
         double inv = style.inverseSpeed(300, 5);
         double[] law = new double[TrailModel.LOOK];
-        for (double age : new double[]{200.5, 205, 40.5, 219.5}) {
+        for (boolean volume : new boolean[]{true, false}) for (double age : new double[]{200.5, 205, 40.5, 219.5}) {
             TrailPoints p = new TrailPoints();
             int i = TrailPoints.index(p.add(0, 200, 0, 0, style, 0, 1, TrailPoints.NONE, (float) inv, 6000, 0, 5, 0, (float) TrailModel.riseScale(style, inv, air.brunt()),
                     (float) air.brunt(), (float) Stability.D));
-            p.engine[i] = 1;
+            p.engine[i] = volume ? 1 : 0;
             FarFlightView.law(p, i, 200, style, air);
-            assertEquals(0, FarFlightView.LOOK[5], 0, "the volume has all of it");
-            p.whole();
+            if (volume) {
+                assertEquals(0, FarFlightView.LOOK[5], 0, "the volume has all of it");
+                p.whole();
+            }
             FarFlightView.law(p, i, age, style, air);
             TrailModel.look(style, age / 20, p.inverse[i], 0, p.wind[i], 0, p.rise[i], p.brunt[i], p.stability[i], 1, 1, law);
             assertEquals(law[5], FarFlightView.LOOK[5], 1e-3 * law[5], "its matter at " + age);
