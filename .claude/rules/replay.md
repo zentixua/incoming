@@ -26,7 +26,8 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   come through `Running.through`, which Incoming gives to `Replay.event`: what is not news moves the pieces and never touches the
   world, which is at the new place already (`Shown.past`; cutting it took landed rubble away). Where the world is put up anew from a snapshot
   (`S2C.ReplayTick.world`, or the place went back) `Running.anew` ends what ran, or a fall hangs before its house. A jump out of another empties the line: `CUT` goes past it and drops what the first
-  began. Known gaps: a snapshot has the last `Began` and the last `Ended` only, so of several falls begun before it one shows, and of two that overlapped a finished one may; a past blast of the explosions mod counts its age from the jump.
+  began. Known gaps: a snapshot has the last `Began` and the last `Ended` only, so of several falls begun before it one shows, and of two that overlapped a finished one may; a past blast of the explosions mod counts its age from the jump; after a jump over a change of dimension a fall
+  of the first one may start in the second.
 - Position: the nuclear show uses the editor's fractional position (`getPartialReplayTick`), or in export the frame's
   exact start tick plus fraction; a paused editor gives its held tick; render and tick consumers read it on demand. The
   integer marker only identifies live births and seek membership. A detonation packet judged live is the burst only
