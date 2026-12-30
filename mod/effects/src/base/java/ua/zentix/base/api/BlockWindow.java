@@ -64,8 +64,6 @@ public interface BlockWindow {
 
     /** A window that remembers how the world stood. */
     interface Shot extends BlockWindow {
-        BoundingBox box();
-
         /** Whether the block still is as in the shot: ask before acting on an old answer. Main thread; false where the chunk has gone. */
         boolean current(Level level, int x, int y, int z);
     }
