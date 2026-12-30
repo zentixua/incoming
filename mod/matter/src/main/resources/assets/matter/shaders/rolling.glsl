@@ -7,12 +7,13 @@ uniform vec2 CREST;                                                 // its crest
 #ifndef GOES_
 #define GOES_ .2                                                      // presentation: share of the front's speed at which a lump goes along while it climbs; the front runs out from under it
 #endif
-#ifndef FOOTS
-#define FOOTS .9                                                      // throws a lump takes over the face, if it did not slow towards the crest, and what the slowing adds
-#define SLOWS .25
+#ifndef RISES
+#define RISES 72.                                                     // how far behind the edge, m, by a crest of 25 m, the face is at the crest: by the way and not by the time, or a quicker front had a flatter face
+#define GOESUP 1.3                                                    // throws in which a lump goes up all of it: fast at the foot, at a fifth of that by the crest, as measured in the series
+#define STEEP 4.5                                                     // by which power of its height: dust stands up as a wall to 14 to 17 m of 25 and only then goes round to the crest
 #endif
 #ifndef HUMPS
-#define HUMPS 1.
+#define HUMPS 2.6
 #endif
 #ifndef HANDS
 #define HANDS 170.                                                    // the way from the eye, m, at which the roll takes over from the grains, and half the way it takes
@@ -27,14 +28,19 @@ float drawnRoll(vec2 x, float s) { return smoothstep(HANDS - WIDELY, HANDS + WID
 // and sinks a little. So one lump is seen all its way from the foot over the crest into the mass. Named by its place, it stood while the front ran through it, and the face boiled. presentation: a pattern's way, not the air's.
 // Under the ground's height, in a valley, the same goes on downward: held at the foot the lumps stood there as upright planks.
 // q: across, from the burst, m; y, high: over the ground, and of the roll there, m; s: since the front came, s; one: what a throw takes, a fiftieth of the crest, s
-const float LONGER = 1.6, CRESTED = (1. - GOES_) * (FOOTS + SLOWS), PEAK = CRESTED * .5, SETTLED = .11; const vec2 LETGO = CRESTED * vec2(.7, 1.1), SETTLES = CRESTED + vec2(.1, 1.);      // CRESTED: throws after the front at which a lump is at the crest and is let go; PEAK: the same in seconds, by a crest of 25 m.      // LONGER: lumps are so many times longer along the way than across it: what is low on the face is spread over the front's way
+const float LONGER = 1.6, SETTLED = .11;
+#define PEAK (RISES / ROLL.w)
+#define CRESTED (2. * PEAK)
+#define LETGO (CRESTED * vec2(.7, 1.1))
+#define SETTLING (CRESTED + vec2(.1, 1.))
+      // CRESTED: throws after the front at which a lump is at the crest and is let go; PEAK: the same in seconds, by a crest of 25 m.      // LONGER: lumps are so many times longer along the way than across it: what is low on the face is spread over the front's way
 // The face is the line its lumps draw: while one climbs, the front runs on by what the lump does not go along. A round face 35 m deep carried them along at .8 of the front's speed, and the roll turned too slowly.
-// t: throws since the front came; the share of the crest to which a lump has climbed that is so far behind it (climbed() below the other way round, within .6 m)
-float faced(float t) { float u = max(t, 0.) / ((1. - GOES_) * FOOTS); u *= u; float u4 = u * u; u4 *= u4; return sqrt(u / sqrt(sqrt(1. + u4))); }
+// t: throws since the front came; the share of the crest to which the face stands there: 14, 17, 20 and 23 m at 5, 10, 25 and 45 m behind the edge
+float faced(float t) { return pow(clamp(t / CRESTED, 0., 1.), 1. / STEEP); }
 vec3 onPipe(vec2 q, float y, float high, float s, float one) {
-    float r = length(q), t = s / one, mass = smoothstep(LETGO.x, LETGO.y, t), at = mix(min(y / high, 1.), 1., mass), climbed = FOOTS * at + SLOWS * pow(max(at, 0.), 16.);       // throws it takes from the foot to that height
+    float r = length(q), t = s / one, mass = smoothstep(LETGO.x, LETGO.y, t), at = mix(min(y / high, 1.), 1., mass), climbed = GOESUP * at * (.55 + .45 * at * at * at * at * at);       // throws it takes from the foot to that height
     vec2 e = EYE.xz - ROLL.xy; float far_ = max(length(e), 1.); e /= far_;       // across: by the angle from the eye's side, in metres as they are at the eye: by the metres at the front the lumps would slide as its ring widens
-    return vec3((r - ROLL.w * one * (climbed - min(t, CRESTED))) / LONGER, (y - high) * mass + SETTLED * high * smoothstep(SETTLES.x, SETTLES.y, t), atan(e.x * q.y - e.y * q.x, dot(e, q)) * far_);
+    return vec3((r - ROLL.w * one * (climbed - min(t, CRESTED))) / LONGER, (y - high) * mass + SETTLED * high * smoothstep(SETTLING.x, SETTLING.y, t), atan(e.x * q.y - e.y * q.x, dot(e, q)) * far_ * .7);
 }
 // The height at which the cells are asked for the dust of a place: in the face, before the roll has lifted it there, that of the foot. by: a chance, 0..1, each sample its own, so that the one goes over into the other without a line
 float footed(vec3 x, float by) {
@@ -47,14 +53,16 @@ vec3 rolling(vec3 x) {
     float y = (x.y - CREST.y) / k, high = 25. + HUMPS * (2.2 * wide_.x + 1.3 * wide_.y), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = 1. - smoothstep(1.1, 1.6, s / PEAK) * smoothstep(2., 6., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
     if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
-    float n = dot((textureLod(NOISE, named / (64. * k) + .137, 0.) - .64) * 4.6, vec4(.74, .5, .3, .18)); READ(1);
-    return vec3(clamp((high * faced(s / (k * .5)) + stays * (2.6 * wide_.z - 1.) + n * (1.7 + .6 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
+    // the noise is a tile: read along its side it showed one figure again and again along the front. Turned askew to it, and a second, wider reading turned the other way
+    vec3 one_ = mat3(.79, .36, -.49, -.21, .92, .33, .57, -.16, .81) * named, two_ = mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * named;
+    float n = dot((textureLod(NOISE, one_ / (88. * k) + .137, 0.) - .64) * 4.6, vec4(.5, .45, .3, .18)) + .75 * (textureLod(NOISE, two_ / (230. * k) + .41, 0.).x - .64) * 4.6; READ(2); n *= .75 + .3 * wide_.z;
+    return vec3(clamp((high * faced(s / (k * .5)) + stays * (5. * wide_.z - 1.) + n * (1.7 + .6 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
 }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
 vec4 rolls(vec3 x) {
     if (CREST.x <= 0.) return vec4(0); vec2 a = x.xz - ROLL.xy; float r = max(length(a), 1.), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.05 || s > OVER_) return vec4(0);
-    float mass = smoothstep(LETGO.x, LETGO.y, s / (k * .5)), at = clamp((x.y - CREST.y) / (25. * k), 0., 1.), a4 = at * at * at * at;
-    return vec4(vec3(a.x / r * ROLL.w * GOES_, 50. / (FOOTS + 16. * SLOWS * a4 * a4 * a4 * at * at * at), a.y / r * ROLL.w * GOES_) * (1. - mass), drawnRoll(x.xz, s));
+    float mass = smoothstep(LETGO.x, LETGO.y, s / (k * .5)), at = clamp((x.y - CREST.y) / (25. * k), 0., 1.);
+    return vec4(vec3(a.x / r * ROLL.w * GOES_, 50. / (GOESUP * (.55 + 2.7 * at * at * at * at * at)), a.y / r * ROLL.w * GOES_) * (1. - mass), drawnRoll(x.xz, s));
 }
 // What the lumps that stand on the face keep from it of the sun, optical depth: a sun that grazes the slope from behind the burst goes a long way through them, one from before the front or from above a short one.
 // By the slope alone, 25 m on 115, such a sun lay on all of it, and the face was a bright scaly hill
