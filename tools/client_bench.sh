@@ -23,14 +23,14 @@ if [ "${1:-}" = table ]; then shift; exec python3 tools/client_bench.py "$@"; fi
 only=idle,map,salvo,raid,tower,fire,near,far,city,first rounds=1 out= view=--sodium size= weak= quality=MEDIUM passes=-Dmatter.passes=true
 while [ $# -gt 0 ]; do
   case "$1" in
-    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;; --undrawn) export GL_COUNT_UNDRAWN=1 ;;
+    --only) only=$2; shift ;; --rounds) rounds=$2; shift ;; --out) out=$2; shift ;; --sodium|--photon) view=$1 ;; --vanilla) view= ;; --size) size=$2; shift ;; --quality) quality=${2^^}; shift ;; --weak) weak=1 ;; --no-card-passes) passes= ;; --undrawn) export INCOMING_GL_UNDRAWN=1 ;;
     *) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 2 ;;
   esac; shift
 done
 source tools/soft_gl.sh
 card=1; by_lease || xvfb_on_card || card=
 kind=${view#--}
-out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo +edits)-${kind:-vanilla}-${quality,,}${size:+-$size}${weak:+-weak}${passes:+-passes}${GL_COUNT_UNDRAWN:+-undrawn}}; mkdir -p "$out"; out=$(realpath "$out")
+out=${out:-mod/run/bench/$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo +edits)-${kind:-vanilla}-${quality,,}${size:+-$size}${weak:+-weak}${passes:+-passes}${INCOMING_GL_UNDRAWN:+-undrawn}}; mkdir -p "$out"; out=$(realpath "$out")
 
 profiler() {
   local home=${INCOMING_PROFILER_HOME:-$HOME/.cache/incoming-async-profiler}
@@ -44,7 +44,7 @@ profiler
 flags="$passes -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
 if command -v gcc > /dev/null; then
   mkdir -p mod/build; gcc -shared -fPIC -O1 -o mod/build/libglcount.so tools/gl_count/count.c -ldl; flags="$flags -Dorg.lwjgl.opengl.libname=$PWD/mod/build/libglcount.so"
-else echo "no gcc: the calls of the driver are not counted" >&2; fi
+else [ -z "${INCOMING_GL_UNDRAWN:-}" ] || { echo "--undrawn needs gcc" >&2; exit 1; }; echo "no gcc: the calls of the driver are not counted" >&2; fi
 if [ -z "$card" ]; then size=${size:-320x200}; flags="$flags -Dmatter.bricks=192"; export INCOMING_SOFT_HEAP=${INCOMING_SOFT_HEAP:-5g} INCOMING_SOFT_RESERVE_MB=${INCOMING_SOFT_RESERVE_MB:-1000}; fi
 if [ -n "$weak" ]; then
   export MESA_GL_VERSION_OVERRIDE=4.1FC MESA_GLSL_VERSION_OVERRIDE=410 INCOMING_SOFT_HEAP=6g

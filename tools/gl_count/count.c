@@ -20,8 +20,8 @@ static I geti(E w) { GET(void, glGetIntegerv, E, I *); I v = 0; p(w, &v); return
 
 // one call, counted: its parameters with and without their types
 #define COUNTED(ret, name, what, types, names) static ret my_##name types { static ret (*p) types; if (!p) p = (ret (*) types) real(#name); count[what]++; return p names; }
-// the same for what is drawn or computed: with GL_COUNT_UNDRAWN=1 it is counted and goes no further, so where the processor draws the frames come as fast as on a card and what our own code takes of each is seen
-static int undrawn(void) { static int is = -1; if (is < 0) is = getenv("GL_COUNT_UNDRAWN") != 0; return is; }
+// the same for what is drawn or computed: with INCOMING_GL_UNDRAWN=1 it is counted and goes no further, so where the processor draws the frames come as fast as on a card and what our own code takes of each is seen
+static int undrawn(void) { static int is = -1; if (is < 0) is = getenv("INCOMING_GL_UNDRAWN") != 0; return is; }
 #define DRAWN(name, what, types, names) static void my_##name types { static void (*p) types; if (!p) p = (void (*) types) real(#name); count[what]++; if (!undrawn()) p names; }
 DRAWN(glDrawArrays, DRAWS, (E m, I f, I n), (m, f, n))
 DRAWN(glDrawElements, DRAWS, (E m, I n, E t, D i), (m, n, t, i))
