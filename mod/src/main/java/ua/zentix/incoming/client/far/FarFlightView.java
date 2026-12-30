@@ -124,7 +124,9 @@ public final class FarFlightView {
 
     // ---------------------------------------------------------------- frame: numbers persist between frames
     private static final double[] POS = new double[3], NOZZLE = new double[3], BACK = new double[3], NOSE = new double[3], OUT = new double[2], LIGHT = new double[5],
-            AIM = new double[3], BIRTH = new double[2], LOOK = new double[TrailModel.LOOK], BEND = new double[3];
+            AIM = new double[3], BIRTH = new double[2], BEND = new double[3];
+    /** A trail point's smoke now ({@link TrailModel#look}). */
+    static final double[] LOOK = new double[TrailModel.LOOK];
     /** Trail-bend seed (with point-owner number, unique to each trail). */
     private static final long BENDS = 0x3C6EF372FE94F82AL;
     private static final float[] ANGLES = new float[3];
@@ -884,11 +886,6 @@ public final class FarFlightView {
 
     /** Full trail-point pass into frame quads; without OpenGL, same entry used by screen check. */
     static void collectTrails(FarView view, SmokeTubes.Out out, double t, TrailPoints trail, Air air) {
-        if (trail != lawTrail || air != lawAir) {
-            Arrays.fill(LAW_T, Double.NaN);
-            lawTrail = trail;
-            lawAir = air;
-        }
         frame++;
         seen = view;
         points = 0;
@@ -899,25 +896,8 @@ public final class FarFlightView {
             if (style == null) continue;
             double age = Math.max(0, t - trail.birth[i]);
             if (age >= trail.life[i]) continue;
-            double wx, wy, wz;
-            if (share && LAW_T[i] == t && LAW_SERIAL[i] == s && LAW_BIRTH[i] == trail.birth[i]) {
-                // another view of this frame laid the point's law already ({@link #LAW_T}): the same numbers
-                int o = LAW * i;
-                wx = LAWS[o];
-                wy = LAWS[o + 1];
-                wz = LAWS[o + 2];
-                LOOK[1] = LAWS[o + 3];
-                LOOK[4] = LAWS[o + 4];
-                LOOK[5] = LAWS[o + 5];
-                LOOK[6] = LAWS[o + 6];
-            } else {
-                law(trail, s, i, t, age, style, air);
-                int o = LAW * i;
-                wx = LAWS[o];
-                wy = LAWS[o + 1];
-                wz = LAWS[o + 2];
-            }
-            node(i, LOOK, wx - cam.x, wy - cam.y, wz - cam.z, trail.light[i], view, trail.x[i], trail.y[i], trail.z[i], age, trail.engine[i]);
+            law(trail, i, age, style, air);
+            node(i, LOOK, AT[0] - cam.x, AT[1] - cam.y, AT[2] - cam.z, trail.light[i], view, trail.x[i], trail.y[i], trail.z[i], age, trail.engine[i]);
             EOWNER[i] = trail.owner[i];
             points++;
             long p = trail.prev[i];
@@ -937,66 +917,56 @@ public final class FarFlightView {
     }
 
     /**
-     * Point i's (record number s) law at frame time t, age ticks old, into {@link #LAWS} ({@link #LAW} numbers: its place in the
-     * world with rise, drift and bend, then its look's centre opacity, σ, extinction and albedo) and {@link #LOOK}.
+     * Point i's law at {@code age} ticks: its place in the world with rise, drift and bend into {@link #PLACE}, its smoke (σ, extinction per metre, albedo) into {@link #LOOK}.
+     * Rise, width and matter follow roots and slow powers of the age, so between the knots of its bend they are lines ({@link #knots}): worked out in every frame for each of a raid's
+     * sixteen thousand points they were half of the pass.
      */
-    static void law(TrailPoints trail, long s, int i, double t, double age, Trail style, Air air) {
-        // point still in plume — its matter glows in it
+    static void law(TrailPoints trail, int i, double age, Trail style, Air air) {
+        int k0 = knots(trail, i, style, age), k1 = knotAfter(k0), o = 2 * TrailPoints.KNOT * i, p = o + TrailPoints.KNOT;
+        float[] k = trail.knots;
+        double f = (age - k0) / (k1 - k0), lift;
+        if (k0 < YOUNG || k0 < trail.ice[i] && trail.ice[i] <= k1) {
+            look(trail, i, style, age);
+            lift = LOOK[2];
+        } else {
+            lift = between(k, o + 3, p + 3, f);
+            LOOK[4] = between(k, o + 4, p + 4, f);
+            LOOK[5] = between(k, o + 5, p + 5, f);
+            LOOK[6] = between(k, o + 6, p + 6, f);
+        }
+        LOOK[5] *= mass(trail, i);
+        if (LOOK[5] <= 0) LOOK[6] = 1;
+        double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
+        PLACE[0] = trail.x[i] + air.wind().x() * drift + between(k, o, p, f);
+        PLACE[1] = trail.y[i] + lift + between(k, o + 1, p + 1, f);
+        PLACE[2] = trail.z[i] + air.wind().z() * drift + between(k, o + 2, p + 2, f);
+    }
+
+    private static double between(float[] k, int a, int b, double f) {
+        return k[a] + (k[b] - k[a]) * f;
+    }
+
+    /** Point i's smoke, whole but for the volume's share, at {@code age} ticks into {@link #LOOK}; the volume has no ice. */
+    private static void look(TrailPoints trail, int i, Trail style, double age) {
+        TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i], trail.brunt[i], trail.stability[i],
+                1 - trail.engine[i], 1, LOOK);
+    }
+
+    /** Share of point i's matter that is smoke by now: what is still in the plume glows there, and the ground's share of its products is the matter engine's. */
+    private static double mass(TrailPoints trail, int i) {
         Far owner = BY_OWNER.get(trail.owner[i]);
         double smoke = owner == null || owner.track.isDead() ? 1 : TrailModel.emerged(owner.framePath - trail.path[i], owner.flame);
-        // the ground's share of its products is the matter engine's; while jet strikes ground, nozzle-to-ground
-        // column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
-        if (trail.ground[i] > 0 && owner != null && owner.impinging && owner.jetMotor != null)
+        if (!(trail.ground[i] > 0)) return smoke;
+        // while jet strikes ground, nozzle-to-ground column is jet itself (from current nozzle position); once jet leaves ground, column stays as it was
+        if (owner != null && owner.impinging && owner.jetMotor != null)
             trail.column[i] = (float) LaunchJet.column(owner.jetMotor, owner.framePath - trail.path[i], trail.inverse[i]);
-        double mass = smoke * (trail.ground[i] > 0 ? LaunchJet.pointMatter(trail.ground[i], trail.column[i]) : 1);      // the volume has no ice
-        TrailModel.look(style, age / 20, trail.inverse[i], trail.ice[i] / 20, trail.wind[i], trail.excess[i], trail.rise[i],
-                trail.brunt[i], trail.stability[i], (1 - trail.engine[i]) * mass, mass, LOOK);
-        double drift = trail.wind[i] * Math.max(0, age - LAG) / 20;
-        // vortices larger than trail bend its axis: averaged Briggs plume is trail spreading plus axis wandering; one axis
-        // for every point, one whose jet struck the ground too: an unbent point among bent ones would step the axis by a whole bend, as wide as the tube there
-        bend(trail, i, style, age);
-        double wx = trail.x[i] + air.wind().x() * drift + BEND[0];
-        double wy = trail.y[i] + LOOK[2] + BEND[1];
-        double wz = trail.z[i] + air.wind().z() * drift + BEND[2];
-        int o = LAW * i;
-        LAWS[o] = wx;
-        LAWS[o + 1] = wy;
-        LAWS[o + 2] = wz;
-        LAWS[o + 3] = LOOK[1];
-        LAWS[o + 4] = LOOK[4];
-        LAWS[o + 5] = LOOK[5];
-        LAWS[o + 6] = LOOK[6];
-        LAW_T[i] = t;
-        LAW_SERIAL[i] = s;
-        LAW_BIRTH[i] = trail.birth[i];
+        return smoke * LaunchJet.pointMatter(trail.ground[i], trail.column[i]);
     }
 
-    /**
-     * Each point's law at a frame time, shared by every view of that frame (the player's and any other world render in it, a camera
-     * feed's): its place in the world (rise, drift and bend) and its look's matter, width, depth and albedo, which no eye changes. A
-     * view of the same frame time ({@code LAW_T[i] == t}, the same point by its record number and birth) takes them; each view lays
-     * its own ends and pieces. Keyed on the point ring and the air they were laid with.
-     */
-    static final int LAW = 7;
-
-    /** Forget the laws laid outside a frame ({@link #law} called directly, tests): no later view takes them. */
-    static void forgetLaws() {
-        Arrays.fill(LAW_T, Double.NaN);
-    }
-    static final double[] LAWS = new double[LAW * TrailPoints.CAPACITY];
-    private static final double[] LAW_T = new double[TrailPoints.CAPACITY];
-    private static final long[] LAW_SERIAL = new long[TrailPoints.CAPACITY], LAW_BIRTH = new long[TrailPoints.CAPACITY];
-
-    static {
-        Arrays.fill(LAW_T, Double.NaN);
-    }
-
-    @Nullable
-    private static TrailPoints lawTrail;
-    @Nullable
-    private static Air lawAir;
-    /** Views of one frame share the trail law; false — every view works it out (the check that they draw the same, tests). */
-    static boolean share = true;
+    /** A point's place in the world ({@link #law}). */
+    static final double[] PLACE = new double[3];
+    /** Up to this knot, ticks, a point's look is worked out in every frame: there it bends faster than lines follow. */
+    private static final int YOUNG = 8;
 
     /** Camera onboard this projectile (first-person view). */
     private static boolean onboard(FlightTrack track) {
@@ -1185,7 +1155,7 @@ public final class FarFlightView {
         n.bornZ = z;
         n.age = ticks / 20;
         n.light = light;
-        SmokeTubes.look(view, n, look[4], look[1] > 0 ? look[5] : 0, 1);
+        SmokeTubes.look(view, n, look[4], look[5], 1);
         n.torn = Math.max(n.torn, handed(engine, n.extinction / (Math.sqrt(2 * Math.PI) * n.sigma)));
         // the engine's smoke of the same albedo ({@code fx.smoke.Matter.of}): soot and drops, by what look.csh gives back of them
         double soot = Math.clamp((1 - look[6]) / (1 - ua.zentix.incoming.client.fx.smoke.CloudModel.SOOT_W), 0, 1);
@@ -1345,40 +1315,28 @@ public final class FarFlightView {
     }
 
     /**
-     * Trail axis bend at point i aged age ticks into {@link #BEND}: interpolate bends computed at knots of the point's age
-     * ({@link #knotAfter}, {@link TrailPoints#bend}). {@link TrailModel#wander} is the point's most expensive calculation, while
+     * The two knots of point i's age between which its law is a line ({@link #law}, {@link TrailPoints#knots}); returns the first, ticks.
+     * {@link TrailModel#wander} is the point's most expensive calculation, while
      * the axis moves on the time of its eddies' turnover (11.7 s and longer) and grows as the square root of age: knots an
      * eighth of the age apart, at most a second, follow it within 3 % of its swing (a knot every tick: 0.6 %, the law's own kinks;
      * FarFlightViewTest.bendKnotsFollowTheLaw)
      * at one call a second for a point older than 8 s, where every tick's call cost a 100-strike raid's launch clouds 1.8 ms of
-     * the render thread at the 95th percentile.
+     * the render thread at the 95th percentile. Its width and matter they follow within a thousandth ({@code lookKnotsFollowTheLaw}).
      */
-    private static void bend(TrailPoints trail, int i, Trail style, double age) {
-        int k0 = trail.bendAge[i], o = 6 * i;
-        float[] b = trail.bend;
-        if (k0 < 0 || age < k0 || age >= knotAfter(k0)) {
-            int k1 = k0 < 0 ? -1 : knotAfter(k0);
-            if (k1 >= 0 && age >= k1 && age < knotAfter(k1)) {
-                // the next interval: its start is the last one's end
-                System.arraycopy(b, o + 3, b, o, 3);
-                k0 = k1;
-            } else {
-                k0 = (int) Math.floor(age);
-                wanderAt(trail, i, style, k0);
-                b[o] = (float) BEND[0];
-                b[o + 1] = (float) BEND[1];
-                b[o + 2] = (float) BEND[2];
-            }
-            wanderAt(trail, i, style, knotAfter(k0));
-            b[o + 3] = (float) BEND[0];
-            b[o + 4] = (float) BEND[1];
-            b[o + 5] = (float) BEND[2];
-            trail.bendAge[i] = k0;
+    private static int knots(TrailPoints trail, int i, Trail style, double age) {
+        int k0 = trail.knotAge[i], o = 2 * TrailPoints.KNOT * i, p = o + TrailPoints.KNOT;
+        if (k0 >= 0 && age >= k0 && age < knotAfter(k0)) return k0;
+        int k1 = k0 < 0 ? -1 : knotAfter(k0);
+        if (k1 >= 0 && age >= k1 && age < knotAfter(k1)) {
+            // the next interval: its start is the last one's end
+            System.arraycopy(trail.knots, p, trail.knots, o, TrailPoints.KNOT);
+            k0 = k1;
+        } else {
+            k0 = (int) Math.floor(age);
+            knot(trail, i, style, k0, o);
         }
-        double f = (age - k0) / (knotAfter(k0) - k0);
-        BEND[0] = b[o] + (b[o + 3] - b[o]) * f;
-        BEND[1] = b[o + 1] + (b[o + 4] - b[o + 1]) * f;
-        BEND[2] = b[o + 2] + (b[o + 5] - b[o + 2]) * f;
+        knot(trail, i, style, knotAfter(k0), p);
+        return trail.knotAge[i] = k0;
     }
 
     /** The bend's knot after age k ticks ({@link #bend}): an eighth of the age on, one tick at least, a second at most. */
@@ -1386,14 +1344,15 @@ public final class FarFlightView {
         return k + Math.clamp(k / 8, 1, 20);
     }
 
-    /**
-     * Point i's {@link TrailModel#wander} at age ticks into {@link #BEND}, its bends no shorter than the trail's drawn nodes allow
-     * ({@link #nodes}).
-     */
-    private static void wanderAt(TrailPoints trail, int i, Trail style, int age) {
+    /** Point i's law at age ticks into its knot at {@code o}; its bends are no shorter than the trail's drawn nodes allow ({@link #nodes}). */
+    private static void knot(TrailPoints trail, int i, Trail style, int age, int o) {
+        look(trail, i, style, age);
         TrailModel.wander(BENDS ^ trail.owner[i] * 0x9E3779B97F4A7C15L, trail.path[i], age / 20.0, trail.stability[i], trail.wind[i],
-                nodes(spacing(trail, i, style), TrailModel.sigma(style, age / 20.0, trail.inverse[i], trail.rise[i], trail.brunt[i],
-                        trail.stability[i], trail.wind[i])), trail.clearance[i], BEND);
+                nodes(spacing(trail, i, style), LOOK[4]), trail.clearance[i], BEND);
+        float[] k = trail.knots;
+        for (int c = 0; c < 3; c++) k[o + c] = (float) BEND[c];
+        k[o + 3] = (float) LOOK[2];
+        for (int c = 4; c < 7; c++) k[o + c] = (float) LOOK[c];
     }
 
     /**
