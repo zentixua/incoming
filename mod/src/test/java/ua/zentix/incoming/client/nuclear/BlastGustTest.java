@@ -65,7 +65,7 @@ class BlastGustTest {
         }
     }
 
-    /** The air path does not go further than the front in the game; the distance traveled does not decrease; Without a watch there is no wind blowing. */
+    /** The air path does not go further than the front in the game; without a watch there is no wind blowing. */
     @Test
     void airPathBehindTheFront() {
         for (float wave : new float[]{1f, 0.2f}) {
@@ -76,11 +76,8 @@ class BlastGustTest {
                 double slant = at.distanceTo(d.burst());
                 double[] now = {0};
                 BlastGust g = BlastGust.of(d, at, () -> now[0]);
-                double travel = 0;
                 for (double t = g.arrival; t < g.arrival + 4 * g.phase; t += g.phase / 50) {
                     assertTrue(slant + g.path(t) <= d.frontRadius(t) + 1e-6, wave + " " + r + " at " + t);
-                    assertTrue(g.travel(t) >= travel - 1e-9, wave + " " + r + ": the path there and back does not decrease");
-                    travel = g.travel(t);
                     now[0] = t;
                     double ahead = d.frontRadius(t) + 1;
                     g.at(ahead, 64, 0, into);

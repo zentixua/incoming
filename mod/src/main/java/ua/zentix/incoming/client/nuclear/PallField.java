@@ -466,7 +466,7 @@ public final class PallField {
     /**
      * Node i of the fire zone's smoke: its extinction at full strength (1/block: the fire share once the
      * front has passed, the parcel read widened at its shift), and height (blocks; no lower than eventual dust top). The haze
-     * at a point is this extinction × its parcel's strength ({@link Band}, {@link #layers}).
+     * at a point is this extinction × its parcel's strength ({@link Band}, {@link #over}).
      */
     void haze(int i, double ticks, double[] out) {
         out[0] = age(i, ticks) > 0 ? perBlock(SIGMA_HAZE) * fire[i] : 0;
@@ -534,7 +534,8 @@ public final class PallField {
      */
     public boolean visible(double ticks) {
         double m = air(ticks);
-        return ticks > 0 && (fireReach > 0 && band(ticks).drawn() || m <= arrival[BINS - 1] || m < dustEnd || surge(ticks, new double[3]));
+        // the smoke parcels last: each new moment of theirs is 128 law readings
+        return ticks > 0 && (m <= arrival[BINS - 1] || m < dustEnd || surge(ticks, new double[3]) || fireReach > 0 && band(ticks).drawn());
     }
 
     /**
@@ -584,38 +585,36 @@ public final class PallField {
     }
 
     /**
-     * Extinction at a point without noise (noise mean = 1), 1/block: dust and spray (wind-drifted since
-     * lofting, {@link #source}; material from water where lofted), haze (smoke parcels; no fires over water at their source) and base surge — same as
-     * the laws the matter engine draws. Point is ground distance from ground zero (dx, dz, blocks), height above ground
-     * zero (blocks); {@code floorUp} — underlying terrain above ground zero (blocks, {@link PallGround} map):
-     * above hills, layer starts at their slope; in valleys, at ground zero ({@link #profile}); {@code water} — water fraction beneath
-     * pall ({@link PallGround}). Excludes wall head ({@link BlastWall#sigma}). For camera effects: sound, ash.
+     * The pall over one place at one moment, without noise (noise mean = 1): ground extinction (1/block; at height × {@link #profile} of top fraction) and top (blocks)
+     * of each layer — dust and spray (wind-drifted since lofting, {@link #source}; material from water where lofted), haze (smoke parcels; no fires over water at their
+     * source), base surge — by the laws the matter engine draws. Absent layer: extinction 0, top 1. Excludes the wall head ({@link BlastWall.Head}). For camera effects: sound, ash.
+     * <p>
+     * Heights are blocks above ground zero; {@code floorUp} — underlying terrain above ground zero ({@link PallGround} map): above hills, layers start at their slope; in
+     * valleys, at ground zero ({@link #profile}).
      */
-    public double sigma(double dx, double dz, double above, double floorUp, double ticks, Water water) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        double h = above - Math.max(floorUp, 0);
-        return l[0] * profile(h / l[2]) + l[1] * profile(h / l[7]) + l[3] * profile(h / l[4]) + l[5] * profile(h / l[6]);
-    }
+    public record Over(double dust, double dustTop, double spray, double sprayTop, double haze, double hazeTop, double surge, double surgeTop) {
+        /** Extinction at a height, 1/block. */
+        public double sigma(double above, double floorUp) {
+            double h = above - Math.max(floorUp, 0);
+            return dust * profile(h / dustTop) + spray * profile(h / sprayTop) + haze * profile(h / hazeTop) + surge * profile(h / surgeTop);
+        }
 
-    /** Mist component of {@link #sigma}: spray and base surge, 1/block. */
-    public double mist(double dx, double dz, double above, double floorUp, double ticks, Water water) {
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        double h = above - Math.max(floorUp, 0);
-        return l[1] * profile(h / l[7]) + l[5] * profile(h / l[6]);
-    }
+        /** Mist component of {@link #sigma}: spray and base surge, 1/block. */
+        public double mist(double above, double floorUp) {
+            double h = above - Math.max(floorUp, 0);
+            return spray * profile(h / sprayTop) + surge * profile(h / surgeTop);
+        }
 
-    /**
-     * Vertical pall optical depth above point (dx, dz), from {@code from} to {@code to} (blocks above ground zero,
-     * {@code to} may be infinite): height integral of {@link #sigma}.
-     */
-    public double tau(double dx, double dz, double from, double to, double floorUp, double ticks, Water water) {
-        if (!(to > from)) return 0;
-        double[] l = new double[LAYERS];
-        layers(dx, dz, ticks, water, l);
-        double lift = Math.max(floorUp, 0), a = from - lift, b = to - lift;
-        return l[0] * between(a, b, l[2]) + l[1] * between(a, b, l[7]) + l[3] * between(a, b, l[4]) + l[5] * between(a, b, l[6]);
+        /** Vertical optical depth from {@code from} to {@code to} (may be infinite): height integral of {@link #sigma}. */
+        public double tau(double from, double to, double floorUp) {
+            if (!(to > from)) return 0;
+            double lift = Math.max(floorUp, 0), a = from - lift, b = to - lift;
+            return deep(dust, a, b, dustTop) + deep(spray, a, b, sprayTop) + deep(haze, a, b, hazeTop) + deep(surge, a, b, surgeTop);
+        }
+
+        private static double deep(double sigma, double a, double b, double top) {
+            return sigma == 0 ? 0 : sigma * between(a, b, top);
+        }
     }
 
     /**
@@ -635,30 +634,22 @@ public final class PallField {
         return sum * h / 3;
     }
 
-    /** Number of values in {@link #layers}. */
-    private static final int LAYERS = 8;
-
-    /**
-     * Pall layers over point (dx, dz) — ground extinction (1/block; at height × {@link #profile} of top fraction) and top
-     * (blocks), into {@code out}: dust, spray, dust top, haze, haze top, base surge, surge top, spray top. Absent layer:
-     * extinction 0, top 1.
-     */
-    private void layers(double dx, double dz, double ticks, Water water, double[] out) {
-        out[0] = out[1] = out[3] = out[5] = 0;
-        out[2] = out[4] = out[6] = out[7] = 1;
-        double[] w = new double[2], v = new double[4];
+    /** The pall over point (dx, dz) from ground zero (blocks) at {@code ticks}; {@code water} — water fraction beneath it ({@link PallGround}). */
+    public Over over(double dx, double dz, double ticks, Water water) {
+        double dust = 0, dustTop = 1, spray = 0, sprayTop = 1, haze = 0, hazeTop = 1, surge = 0, surgeTop = 1;
+        double[] w = new double[2], v = new double[3];
         source(dx, dz, ticks, w);
         double lx = w[0], lz = w[1], ud = Math.hypot(lx, lz) / reach;
         if (ud < 1) {
             int i = bin(ud * reach);
             dust(i, ticks, v);
-            double sd = v[0], topD = v[1];
+            double soil = v[0], topD = v[1];
             spray(i, ticks, v);
-            double e = edge(ud), wet = sd + v[0] > 0 ? water.at(lx, lz) : 0;
-            out[0] = sd * (1 - wet) * e * (sd > 0 ? soil(i, water.hard(lx, lz)) : 1);
-            out[1] = v[0] * wet * e;
-            out[2] = Math.max(topD, 1);
-            out[7] = Math.max(v[1], 1);
+            double e = edge(ud), wet = soil + v[0] > 0 ? water.at(lx, lz) : 0;
+            dust = soil * (1 - wet) * e * (soil > 0 ? soil(i, water.hard(lx, lz)) : 1);
+            dustTop = Math.max(topD, 1);
+            spray = v[0] * wet * e;
+            sprayTop = Math.max(v[1], 1);
         }
         if (fireReach > 0) {
             // the smoke parcel over the point: the fire zone's haze shifted downwind and widened, at its strength
@@ -672,18 +663,18 @@ public final class PallField {
                 haze(bin(uh * reach), ticks, v);
                 double carried = b.strength(travel);
                 if (v[0] > 0 && carried > 0) {
-                    out[3] = v[0] * carried * (1 - water.at(sx, sz)) * edge(uh);
-                    out[4] = Math.max(v[1], 1);
+                    haze = v[0] * carried * (1 - water.at(sx, sz)) * edge(uh);
+                    hazeTop = Math.max(v[1], 1);
                 }
             }
         }
-        double[] s = new double[3];
-        if (surge(ticks, s)) {
+        if (surge(ticks, v)) {
             drift(ticks, w);
-            double u = Math.hypot(dx - w[0], dz - w[1]) / s[0];
-            out[5] = s[2] * surgeProfile(u);
-            out[6] = Math.max(s[1] * surgeTop(u), 1);
+            double u = Math.hypot(dx - w[0], dz - w[1]) / v[0];
+            surge = v[2] * surgeProfile(u);
+            surgeTop = Math.max(v[1] * surgeTop(u), 1);
         }
+        return new Over(dust, dustTop, spray, sprayTop, haze, hazeTop, surge, surgeTop);
     }
 
     /**
