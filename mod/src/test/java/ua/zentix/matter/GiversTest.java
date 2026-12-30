@@ -94,9 +94,9 @@ class GiversTest {
     @Test
     void aStrikeBeginsItAnewWhereTheOldGivesWayAlready() {
         Givers of = new Givers(); Object wave = new Object(); of.front(wave, 5000, 0, 0, 3000, 80); of.add(ball(5000, 60, 200, false)); of.pass(30, 0, 0); of.add(ball(5000, 4000, 200, false)); of.pass(31, 0, 0);
-        assertTrue(of.look(0, 2, 0), "the burst's dust gives way to the last of its cloud"); assertFalse(of.look(0, 2, 0), "once");
+        assertTrue(of.look(0, 2, 0), "the burst's dust gives way to the last of its cloud"); of.handed(); assertFalse(of.look(0, 2, 0), "once");
         of.pass(60, 0, 0); assertFalse(of.look(0, 2, 0)); assertTrue(of.yields()); assertFalse(of.near(), "nothing is fresh");
-        of.add(ball(60, 2, 3, false)); assertTrue(of.look(0, 2, 0), "a strike"); assertTrue(of.far(5000, 60, 0, 64, 64)); assertFalse(of.far(58, 2, 0, 8, 8));
+        of.add(ball(60, 2, 3, false)); assertTrue(of.look(0, 2, 0), "a strike"); assertTrue(of.look(0, 2, 0), "until it is done"); of.handed(); assertTrue(of.far(5000, 60, 0, 64, 64)); assertFalse(of.far(58, 2, 0, 8, 8));
         of.pass(1, 0, 0); of.add(ball(-90, 2, 3, false)); assertFalse(of.look(0, 2, 0), "the next of a raid: the first is fresh still");
     }
 

@@ -103,7 +103,7 @@ final class Givers {
     }
     private static final Object KEPT = new Object();
 
-    void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); forgot = false; time = 0; reach = 0; near = false; }
+    void clear() { asides.clear(); others.clear(); fresh.clear(); beside.clear(); rest.clear(); forgot = false; time = 0; reach = 0; near = due = false; }
 
     /** From here on old matter of any source gives way, m from the eye; 0: none does. */
     private float reach, eyeX, eyeY, eyeZ; private boolean near;
@@ -111,19 +111,21 @@ final class Givers {
     /** A fresh cloud is near the eye. */
     boolean near() { return near; }
     void yielded() { reach = 0; }
+    /** The old is still to take the wider cells on itself; and it has. */
+    private boolean due; void handed() { due = false; }
 
     /**
      * Looks from the eye: from now on old matter gives way if a fresh cloud is near and there is such matter far behind it, or a front's anywhere. It goes on so till {@link #yielded}.
      * True: from here on the old is to take the wider cells on itself, for that began or a fresh cloud came near where there was none. A great burst's own smoke, as it grew old, gave way to what was still young of it and
-     * did so for minutes, with nothing fresh near: by that beginning alone a strike two minutes after it was born in the old smoke's cells, and lay as a low heap.
+     * did so for minutes, with nothing fresh near: by that beginning alone a strike two minutes after it was born in the old smoke's cells, and lay as a low heap. It is said until it is {@link #handed}.
      */
     boolean look(float x, float y, float z) {
         boolean gave = yields(), was = near; eyeX = x; eyeY = y; eyeZ = z; float d = Float.MAX_VALUE;
         for (Giver g : others) if (fresh(g) && g.front == null) { float o = (float) Math.sqrt(square(g.x - x, g.y - y, g.z - z)); if (g.r > SEEN * o) d = Math.min(d, Math.max(o - g.r, 0)); }
-        near = d < Float.MAX_VALUE; if (near) begin(d); if (!yields()) return false;
+        near = d < Float.MAX_VALUE; if (near) begin(d); if (!yields()) return due = false;
         fresh.clear(); beside.clear(); rest.clear();
         for (Giver g : others) (fresh(g) ? fresh : g.front == null && far(g) < reach + AROUND ? beside : rest).add(g);
-        return !gave || near && !was;
+        return due = !gave || near && (due || !was);
     }
 
     /** The nearest fresh cloud's edge is {@code d} m from the eye. */

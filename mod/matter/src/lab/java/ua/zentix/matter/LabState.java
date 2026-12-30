@@ -72,9 +72,10 @@ final class LabState {
                 Brick b = new Brick(s, i.readInt(), i.readInt(), i.readInt(), i.readInt(), i.readInt()); b.idle = i.readInt(); b.smooth = i.readInt(); all.add(b);
             }
             e.restore(all);
-            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, had * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
+            for (int b : new int[]{e.bricks, e.lists}) { ByteBuffer d = read(i, had * (b == e.bricks ? MatterGrid.WORDS : 1) * 4); if (b == e.bricks) for (Brick k : all) k.grain = d.getInt((k.slot * MatterGrid.WORDS + 11) * 4); GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, b); GL15C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, d); }
             for (Part p : parts(e)) { if (i.available() == 0) break; int[] s = size(e, p.texture); if (p.texture != e.page) s[2] = (had + 63) / 64 * (s[2] / ((e.grid.slots + 63) / 64)); ByteBuffer d = read(i, s[0] * s[1] * s[2] * p.bytes); GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, p.texture); GL12C.glTexSubImage3D(GL12C.GL_TEXTURE_3D, 0, 0, 0, 0, s[0], s[1], s[2], p.format, p.type, d); }
             for (Brick b : all) { b.walls = true; e.open(b); }
+            e.credit = Double.MAX_VALUE;      // as after quiet steps: from nothing a strike in the first step had half its parts
             e.gusts.begin(0, 0, 0, e.time, e.law.windX, e.law.windZ);
             // states of an older lab end here
             try { e.steps = i.readInt(); e.topSpeed = i.readDouble(); int fine = 0; while (fine < 4 && e.grid.levels.get(fine).isEmpty()) fine++; e.crossed = e.topSpeed / Math.max(MatterGrid.ACROSS[fine], 1); e.tight = i.readFloat(); } catch (java.io.EOFException none) { e.steps = 0; }

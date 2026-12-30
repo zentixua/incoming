@@ -76,7 +76,12 @@ final class Brick {
     }
 
     /** Whether it is dropped after a reading: full of blocks, empty, or seen as its parent, without detail over it for {@code patience} steps and no neighbour's matter about to enter. */
-    boolean leaves(int patience) { return full || idle > 5 || !claimed && smooth > patience && grain == PARENT && parent != null && parent.grain == 0; }
+    boolean leaves(int patience) { return full || idle > 5 && unseen() || !claimed && smooth > patience && grain == PARENT && parent != null && parent.grain == 0; }
+
+    /**
+     * Whether nothing seen changes when it goes: it is seen as its parent, or both are empty. Clear air beside a cloud went at once, and the parent's wide cells spread the cloud over it: with a strike two minutes after a burst the top of the old cap stood a band higher in one frame.
+     */
+    boolean unseen() { return grain == PARENT || empty && (parent == null || parent.empty); }
 
     /**
      * Clear air kept before matter that comes says more than the parent, whose wide cells spread that matter over it: seen as the parent it held a dark

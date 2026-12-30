@@ -18,7 +18,7 @@ final class LabOutline {
         for (int j = 0; j < HIGH; j++) for (int i = 0; i < 2 * WIDE; i++) for (double k = -DEEP; k < DEEP; ) {
             double px = x - WIDE + i + .5, py = base + j + .5, pz = z + k; Brick b = null; int l = 0, cx = 0, cy = 0, cz = 0;
             for (; l < e.grid.deep; l++) { cx = (int) Math.floor(px / MatterGrid.ACROSS[l]); cy = (int) Math.floor(py / MatterGrid.UP[l]); cz = (int) Math.floor((pz + 1e-3) / MatterGrid.ACROSS[l]); b = e.grid.get(l, cx >> 4, cy >> 4, cz >> 4); if (b != null) break; }
-            double step = b == null ? 8 : Math.min((cz + 1) * MatterGrid.ACROSS[l] - pz, DEEP - k); k += Math.max(step, .01); if (b == null) continue;
+            double step = b == null ? 8 - (pz + 1e-3 - Math.floor((pz + 1e-3) / 8) * 8) : Math.min((cz + 1) * MatterGrid.ACROSS[l] - pz, DEEP - k); k += Math.max(step, .01); if (b == null) continue;
             int c = 4 * (((b.slot / (e.ax * e.ay) * p + (cz & 15) + 1) * h + b.slot / e.ax % e.ay * p + (cy & 15) + 1) * w + b.slot % e.ax * p + (cx & 15) + 1);
             double t = (m.get(c) + m.get(c + 1) + m.get(c + 2)) * step; depth[j][i] += t; cells[l] += t;
         }

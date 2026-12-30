@@ -114,6 +114,9 @@ final class MatterGrid {
     /** Bricks of the last reading that may give way, the first of them first: empty, finer than is asked for now, or no different from their parent. */
     void spare(List<Brick> bricks) { spare.clear(); spare.addAll(bricks); }
 
+    /** These go before all others of them, the first of them first. */
+    void sooner(List<Brick> bricks) { java.util.Set<Brick> now = new java.util.LinkedHashSet<>(bricks); now.addAll(spare); spare(new ArrayList<>(now)); }
+
     /** How many could give way now. */
     int ready() { int n = 0; for (Brick b : spare) if (at[b.slot] == b && loose(b)) n++; return n; }
     /** Of them, whose matter gives way ({@link Brick#aside}). */
@@ -132,7 +135,7 @@ final class MatterGrid {
             for (int n = spare.size(); n > 0 && freeCount <= least; n--) {
                 Brick s = spare.poll(); if (at[s.slot] != s || s.idle <= 0 && (s.smooth <= 0 || s.level == deep - 1)) continue;       // gone, or matter came since
                 // one with matter is seen as its parent first, short as the slots are: dropped before, a piece of the cloud changed its face at once
-                if ((s.idle > 0 || s.grain == Brick.PARENT) && loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
+                if (s.unseen() && loose(s) && !over(s, level, x, y, z)) { drop(s); gave = true; } else spare.add(s);
             }
             b = make_(level, x, y, z);
             if (b != null || refused == before || !gave || tries == deep) return b;
