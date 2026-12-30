@@ -86,6 +86,7 @@ final class LabSlow {
         double lost = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))); boolean good = Math.max(second, most) <= f(set, "most", 1) && longest <= f(set, "longest", 250) && step <= f(set, "step", 1e9f) && lost <= f(set, "lost", .05f) && e.broken == 0;
         System.out.printf(Locale.ROOT, "%s: %.0f s %s in %d parts of steps: the smoke is %.2f s behind in the first frame, %.2f a second later, then %.2f at most, %.2f after %.0f s; longest frame %.0f ms, longest advance in a frame %.2f s, the picture stood for %.2f s at most; %d bricks, %.2f %% of the matter not in the account%n", good ? "slow" : "FAILED slow", away, still ? "still" : "hidden", unseen, first, second, most, last, seconds, longest, step, stood, e.bricksInUse(), 100 * lost);
         if (weighs) System.out.printf(Locale.ROOT, "LAG card %.2f ms a brick: %.1f frames a second, %.3f s of smoke a second of play in all, %.3f in the second half, cells x%.2f tight %.2f %s, missing %.3f/%.3f %%%n", f(set, "card", .1f), frames / (t - back), 1 - last / (t - back), 1 - (last - half) / (seconds / 2), m.pass.cost().coarser, e.tight(), m.pass.cost().rare() ? "rare" : "all", 100 * e.missing(0), 100 * e.missing(1));
+        if (weighs) System.out.printf(Locale.ROOT, "mean height %.1f m, top %.0f m; %s%n", e.height, e.top, LabOutline.of(e, 0, 0, 0));
         return good;
     }
 }

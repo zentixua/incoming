@@ -142,9 +142,15 @@ public final class MatterEngine {
      * What a long step ({@link Matter#longer}) is measured by, cells a second: {@link #crossed}, which is beside the wind, or the wind itself and the fall of grains there are, of which half as many cells more
      * may be crossed: past four a sleeping block would not know of what comes ({@code wake.csh}).
      */
-    double carries() {
+    double carries() { return Math.max(crossed, blown() / 1.5); }
+
+    /** Cells a second that the fastest gas crosses beside the wind, or the wind with the fall of grains, whichever is more. */
+    double swift() { return Math.max(crossed, blown()); }
+
+    /** That of the wind and the grains, in the finest cells there are. */
+    private double blown() {
         int l = 0; while (l < grid.deep - 1 && grid.levels.get(l).isEmpty()) l++;
-        return Math.max(crossed, (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[l] / 1.5);
+        return (ALOFT * Math.hypot(law.windX, law.windZ) + (thrown > 1 ? law.drop : 0)) / MatterGrid.ACROSS[l];
     }
 
     /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
