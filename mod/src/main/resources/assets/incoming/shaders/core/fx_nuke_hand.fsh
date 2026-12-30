@@ -8,7 +8,7 @@
 // The balls' light on the first-person hand and what it holds, which vanilla draws after the layer and into a cleared depth buffer (client/fx/layer/NukePass:
 // hand): by its own depth, with the same laws as the world. Under a shader pack the hand is in the world's depth and fx_nuke lights it.
 
-// hardware depth, only the hand in it; what the eye sees of the balls, 4 by 4; the frame
+// hardware depth, only the hand in it; what the eye sees of the balls, 8 by 8; the frame
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler6;
 uniform sampler2D Sampler9;
