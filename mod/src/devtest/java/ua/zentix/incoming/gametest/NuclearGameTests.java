@@ -1676,7 +1676,7 @@ public final class NuclearGameTests {
         h.onEachTick(() -> {
             String failure = null;
             if (!events.scheduled().isEmpty()) {
-                plannedBefore[0] = w.plannedChunks();
+                plannedBefore[0] = w.prep().plannedChunks();
                 if (plannedBefore[0] > 0) {
                     // it started to rain during the flight: the explosion was still with the visibility that was used to prepare the ruins
                     Detonation f = NuclearWarhead.geometry(level, target, 15, true, IncomingConfig.SERVER.nukeEffectsScale.get().floatValue());
@@ -1699,9 +1699,9 @@ public final class NuclearGameTests {
                 double slant = Math.sqrt((x - d.burst().x) * (x - d.burst().x) + (z - d.burst().z) * (z - d.burst().z) + Math.pow(d.burst().y - d.groundY(), 2));
                 long due = d.gameTime() + (long) d.arrivalTicks(slant);
                 if (plannedBefore[0] <= 0) failure = "the ruins were not prepared during the flight";
-                else if (w.ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
+                else if (w.scars().ruinStats()[0] == 0) failure = "not a single chunk fell into place according to a ready-made plan";
                 else if (glassGone[0] > due + 2) failure = "the ruins lagged behind the front: glass was broken through " + (glassGone[0] - due) + " tick after the wave arrives";
-                else if (left(h, w, d) > 0 || w.prepTiles() > 0) {
+                else if (left(h, w, d) > 0 || w.prep().heldTiles() > 0) {
                     // we wait until preparation releases the ticket; didn’t let go by the deadline - failure with her score lower, not a timeout
                     if (level.getGameTime() <= now + 850) return;
                 } else {
@@ -1717,8 +1717,8 @@ public final class NuclearGameTests {
                 }
             }
             if (failure != null || level.getGameTime() > now + 850) {
-                String state = "ready " + plannedBefore[0] + ", according to plan " + w.ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.plannedChunks()
-                        + ", squares " + w.prepTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
+                String state = "ready " + plannedBefore[0] + ", according to plan " + w.scars().ruinStats()[0] + ", left here " + (d == null ? -1 : left(h, w, d)) + " of " + w.prep().plannedChunks()
+                        + ", squares " + w.prep().heldTiles() + ", detonation " + (d != null) + ", glass " + glassGone[0];
                 unwatch.run();
                 IncomingConfig.SERVER.nukeEffectsScale.set(scale);
                 NuclearWorld.useClock(level.getServer(), new WorkClock());
@@ -2182,12 +2182,12 @@ public final class NuclearGameTests {
         RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
         h.onEachTick(() -> {
             RuinWorkers.fillForTest(release, RuinWorkers.Priority.NEAR);
-            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scarInspectedLastTick());
+            if (level.getGameTime() >= start + 2) maxInspected[0] = Math.max(maxInspected[0], w.scars().inspectedLastTick());
         });
         NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(CENTER)), 1, false, null, 0.1f);
         int budgetMs = IncomingConfig.SERVER.workBudgetMs.get();
         h.runAfterDelay(200, () -> {
-            h.assertTrue(w.queuedChunks() > 2 * budgetMs, "in line " + w.queuedChunks() + " chunks - no more than two budgets, checking for nothing");
+            h.assertTrue(w.scars().size() > 2 * budgetMs, "in line " + w.scars().size() + " chunks - no more than two budgets, checking for nothing");
             h.assertTrue(maxInspected[0] > 0, "the line of ruins did not inspect anything - the inspection was about nothing");
             h.assertTrue(maxInspected[0] <= budgetMs + 1, "inspected by tick " + maxInspected[0] + " work on a budget " + budgetMs + " ms");
             h.succeed();

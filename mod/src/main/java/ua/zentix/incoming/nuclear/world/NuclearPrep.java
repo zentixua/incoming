@@ -918,13 +918,13 @@ public final class NuclearPrep {
 
     /** For tests: strike {@code strike} preparation front LOD copies ({@link FrontLods#stats}); null without preparation. */
     @Nullable
-    long[] frontStats(int strike) {
+    public long[] frontStats(int strike) {
         for (Prep p : preps) if (p.strike == strike) return p.lods.stats();
         return null;
     }
 
     /** Replace only the front send-budget clock of an existing preparation (tests). */
-    boolean useFrontClockForTest(int strike, java.util.function.LongSupplier time) {
+    public boolean useFrontClockForTest(int strike, java.util.function.LongSupplier time) {
         for (Prep p : preps) if (p.strike == strike) {
             p.lods.useSendClockForTest(time);
             return true;
@@ -1375,12 +1375,12 @@ public final class NuclearPrep {
     }
 
     /** For tests: the preparation's work clock (a counting clock keeps its units per tick off the wall); null: real. */
-    void useClockForTest(@Nullable WorkClock test) {
+    public void useClockForTest(@Nullable WorkClock test) {
         clock = test != null ? test : WorkClock.decaying(0.5);
     }
 
     /** For tests: stop all preparations as under memory pressure. */
-    void stopAllForHeap() {
+    public void stopAllForHeap() {
         for (Prep p : preps) if (!p.heapStop && !p.draining) stopForHeap(p);
     }
 

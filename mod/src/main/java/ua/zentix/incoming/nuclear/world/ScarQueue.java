@@ -1301,7 +1301,7 @@ public final class ScarQueue {
     }
 
     /** Jobs inspected last tick (tests). */
-    int inspectedLastTick() {
+    public int inspectedLastTick() {
         return inspected;
     }
 
