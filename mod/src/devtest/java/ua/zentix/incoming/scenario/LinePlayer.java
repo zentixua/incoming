@@ -117,9 +117,10 @@ final class LinePlayer {
         }
         Incoming.LOG.info("LINE far picture: houses seen {}, still whole {}", seen, whole);
         if (!TerrainTiles.farTerrain()) return;
-        // the houses of the struck city on the map, whatever told it of them: how many chunks round the burst are known, and how many stand high
+        // the houses of the struck city on the map, whatever told it of them: how many chunks within 400 blocks of the burst are known, and how many stand high
         int known = 0, high = 0, middle = Math.floorDiv(Minecraft.getInstance().player.getBlockX() + 8192, 16384) * 1024;
-        for (int cx = middle - 38; cx < middle + 38; cx++) for (int cz = -38; cz < 38; cz++) {
+        for (int cx = middle - 25; cx < middle + 25; cx++) for (int cz = -25; cz < 25; cz++) {
+            if (Math.hypot(cx - middle, cz) > 25) continue;
             int top = Integer.MIN_VALUE;
             for (int i = 0; i < 256; i += 5) top = Math.max(top, TerrainTiles.height(cx << 4 | i & 15, cz << 4 | i >> 4).orElse(Integer.MIN_VALUE));
             if (top == Integer.MIN_VALUE) continue;
