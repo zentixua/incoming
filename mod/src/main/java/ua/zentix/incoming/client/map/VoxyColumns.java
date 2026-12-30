@@ -29,7 +29,7 @@ import java.util.function.Predicate;
  * but its exact height within the voxel is unknown: take voxel midpoint ({@link #height}), error up to
  * ±{@code 2^L/2} blocks. Level 0 is exact, like chunks.
  * <p>
- * Column packed as in {@link LssColumns#pack}; 0 if unknown (no sections: Voxy has not seen the location).
+ * Column packed as in {@link Column#pack}; 0 if unknown (no sections: Voxy has not seen the location).
  */
 final class VoxyColumns {
     /** Voxy section side, voxels. */
@@ -93,7 +93,7 @@ final class VoxyColumns {
          * column ends when both end. Above level 0 a voxel holding leaves may hold the forest floor too (Voxy mips leaves as
          * fully opaque, like grass and stone: a level-4 forest read 10-21 m under its floor); only an air voxel between the leaves
          * and the ground proves the gap, else the canopy is unknown. The leaves voxel's bottom, to stop the scan
-         * {@link LssColumns#MAX_CANOPY} blocks under it.
+         * {@link Column#MAX_CANOPY} blocks under it.
          */
         private final int[] ground = new int[AREA], crown = new int[AREA];
         private final boolean[] gap = new boolean[AREA];
@@ -106,7 +106,7 @@ final class VoxyColumns {
             Arrays.fill(ground, NONE);
             this.scale = 1 << level;
             // Search 8 blocks below transparent blocks (glass, light) for colour, as in the chunk layer.
-            this.colorless = Math.max(1, LssColumns.MAX_COLORLESS >> level);
+            this.colorless = Math.max(1, Column.MAX_COLORLESS >> level);
         }
 
         boolean done() {
@@ -142,7 +142,7 @@ final class VoxyColumns {
                 // the voxel right above the ground must be air (or what the floor would out-mip: no MOTION), not lower leaves
                 if (b == 0 || (b & MOTION) == 0) gap[i] = true;
                 else if ((b & LEAVES) != 0) gap[i] = false;
-                if ((b & GROUND) != 0 || bottom < crown[i] - LssColumns.MAX_CANOPY) {
+                if ((b & GROUND) != 0 || bottom < crown[i] - Column.MAX_CANOPY) {
                     // the ground voxel's top: the block top lies in it, the gap above it is air
                     ground[i] = (b & GROUND) != 0 && (level == 0 || gap[i]) ? bottom + scale : UNKNOWN;
                     if (state[i] == DONE) open--;
@@ -166,7 +166,7 @@ final class VoxyColumns {
                         return;
                     }
                     // Water deeper than 16 blocks has the same map darkness: stop searching.
-                    if (++depth[i] * scale >= LssColumns.MAX_WATER_DEPTH) close(i);
+                    if (++depth[i] * scale >= Column.MAX_WATER_DEPTH) close(i);
                 }
                 default -> {}
             }
@@ -180,7 +180,7 @@ final class VoxyColumns {
                 if ((b & WATER) != 0) {
                     depth[i] = 1;
                     state[i] = DEPTH;
-                    if (scale >= LssColumns.MAX_WATER_DEPTH) close(i);
+                    if (scale >= Column.MAX_WATER_DEPTH) close(i);
                     return;
                 }
                 close(i);
@@ -210,7 +210,7 @@ final class VoxyColumns {
                 if (state[i] != DONE || color[i] < 0) continue;
                 int g = ground[i];
                 int canopy = g == NONE ? 0 : g == SEARCHING || g == UNKNOWN ? -1 : Math.max(0, top[i] - g);
-                out[i] = LssColumns.pack(top[i], color[i], depth[i] * scale, canopy);
+                out[i] = Column.pack(top[i], color[i], depth[i] * scale, canopy);
             }
             return out;
         }
