@@ -123,13 +123,25 @@ public final class MatterEngine {
     /** Groups of 64 rays from the eye for each twentieth of a second ({@code sheer.csh}), and the time, s, for which what one of them met is remembered (est.): every place is met by some within it. */
     private static final int RAYS = 16; private static final double KEEPS = 2;
     /** Bytes of {@link #lifted}. */
-    private static final int ACCOUNT = 18 * 4;
+    private static final int TERMS = 18 * 4, ACCOUNT = TERMS + 8;
+    /** Its last two words, written once: what a reading brings back must be the same, or the card's memory was spoilt. */
+    private static final int[] MARK = {0x5ab07a6e, 0xa54f8591};
+    /** The card lost what this engine keeps there, the smoke with it: all is to begin anew ({@link Matter#again}). */
+    boolean lost;
+    /** This driver does not give back what was written, not once in a freeze but always: nothing is judged by it any more, or the smoke would begin anew for ever ({@link Matter#OFTEN}). */
+    static boolean unmarked;
+    /** What a warning says of it; null: nothing new. */
+    @org.jetbrains.annotations.Nullable String spoilt;
+    /** By the last sound reading: of which air it was, the soot and fine dust in it, m², and what had been given. */
+    private int soundCloud = -1; private double soundAir, soundGiven;
+    /** What {@link #gave} begins with where the account was begun with matter in the air. */
+    private final double[] base = new double[2];
     /** On the card, what the blocks leave of the faces on the sides of each brick ({@code ends.csh}), and its bytes a brick. */
     private final int kept; private static final int KEPT = 6 * 256;
     /** Bricks whose openness was sent since {@link #agree}, and whether some came or went. */
     private final List<Brick> sent = new ArrayList<>(); private boolean turned;
     /** On the card, the account since the air was clean, each term two words of one number in 2⁻¹³ m²: {@code account.glsl}. */
-    private final int lifted;
+    final int lifted;
     /** How often the air was clean before the matter now in it, and before that of the last reading. */
     private int clouds, cloud;
     public double worstDivergence, topSpeed;
@@ -204,7 +216,7 @@ public final class MatterEngine {
         edges = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, edged = grid.slots * 8192L, GL15C.GL_DYNAMIC_COPY);
         live = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * 32L, GL15C.GL_DYNAMIC_COPY); touch = new Touch(grid.slots); costs.open();
         found = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, grid.slots * STAT * 4L + ACCOUNT, GL15C.GL_DYNAMIC_COPY); answer = BufferUtils.createByteBuffer(grid.slots * STAT * 4 + ACCOUNT);
-        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean();
+        lifted = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, ACCOUNT, GL15C.GL_DYNAMIC_COPY); kept = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, (long) grid.slots * KEPT, GL15C.GL_DYNAMIC_COPY); clean(); mark();
         constants();
         picture = new MatterPicture(this); waves.noise = picture.noise(); MatterGl.unstock(); MatterGl.check("the matter of " + grid.slots + " bricks");
     }
@@ -1101,7 +1113,7 @@ public final class MatterEngine {
     private void later(Runnable rest) { works.later(rest); }
 
     private void room(List<Release> now, int from, boolean again) {
-        if (from == 0 && !again && bare()) { empty = false; given = dust = grid.leftSoot = grid.leftDust = 0; clouds++; lately.clear(); clean(); shifts.anew(); }
+        if (from == 0 && !again && bare()) { empty = false; given = dust = grid.leftSoot = grid.leftDust = 0; base[0] = base[1] = 0; clouds++; lately.clear(); clean(); shifts.anew(); }
         for (int i = from; i < now.size(); i++) {
             int at = i; if (i > from && enough()) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
             Release s = now.get(i); if (cramped()) { cut = false; placed = 0; wants.add(s); } else room(s); if (cut) { MatterCalls.mark("room"); later(() -> room(now, at, again)); return; }
@@ -1112,8 +1124,9 @@ public final class MatterEngine {
 
     /** Nothing was lifted yet. */
     private void clean() {
-        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL43C.glClearBufferData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, 0, TERMS, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
     }
+    private void mark() { GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); for (int i = 0; i < 2; i++) GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, TERMS + 4L * i, 4, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, new int[]{MARK[i]}); }
 
     /** The step asks for far more bricks than there are: {@link #fit} will ask for all of them again, so no more are asked for now. */
     boolean cramped() { return grid.refused != lacked && grid.births - asked >= grid.slots / 4 && tight < 64; }
@@ -1614,8 +1627,34 @@ public final class MatterEngine {
             Reading r = readings.getFirst();
             if (!r.answer.ready(wait)) return;
             if (r.cloud != cloud) { cloud = r.cloud; runaway.anew(); }
-            readings.removeFirst(); r.answer.take(answer); read = r.asked; givenThen = r.given; dustThen = r.dust; int w = grid.slots * STAT * 4; raised = told(w); for (int k = 0; k < 2; k++) { settled[k] = told(w + 8 + 24 * k); dispersed[k] = told(w + 16 + 24 * k); strayed[k] = told(w + 24 + 24 * k); gave[k] = told(w + 56 + 8 * k); } leftThen[0] = r.left; leftThen[1] = r.leftDust; act(answer.asIntBuffer(), r.of, r.looks); grains(r.of);
+            readings.removeFirst(); r.answer.take(answer); read = r.asked; givenThen = r.given; dustThen = r.dust; leftThen[0] = r.left; leftThen[1] = r.leftDust; sound = account(r.of);
+            act(answer.asIntBuffer(), r.of, r.looks); if (sound) { soundCloud = r.cloud; soundAir = totals[0] + totals[1]; soundGiven = r.given + r.dust; } else if (r.cloud == clouds && !lost) mend(r); grains(r.of);
         }
+    }
+
+    /** Whether the reading at hand has an account that can be. */
+    private boolean sound = true;
+
+    /** Takes the account out of the reading, unless it cannot be one: its mark is another, or a term is more than all cells there are could ever hold. */
+    private boolean account(Brick[] of) {
+        int w = grid.slots * STAT * 4; if (!unmarked && (answer.getInt(w + TERMS) != MARK[0] || answer.getInt(w + TERMS + 4) != MARK[1])) return false;
+        double room = full(grid.deep - 1); for (Brick b : of) if (b != null) room += full(b.level); for (int i = 0; i < TERMS && !unmarked; i += 8) if (told(w + i) > room) return false;
+        raised = told(w); for (int k = 0; k < 2; k++) { settled[k] = told(w + 8 + 24 * k); dispersed[k] = told(w + 16 + 24 * k); strayed[k] = told(w + 24 + 24 * k); gave[k] = base[k] + told(w + 56 + 8 * k); } return true;
+    }
+    /** What a brick of a level holds with every cell as full as a half float goes (65504 1/m), m². */
+    static double full(int level) { return 65504. * 4096 * MatterGrid.ACROSS[level] * MatterGrid.ACROSS[level] * MatterGrid.UP[level]; }
+
+    /**
+     * The account came back as none can be: the card's memory was spoilt. A driver may drop what is in it, as NVIDIA's does at some changes of the screen's mode, and tells only a context made to be told (GL_NV_robustness_video_memory_purge), which the game's is not.
+     * Where the bricks still hold what they did, a tenth more or less, the account alone begins anew, from that; else the smoke is gone, and all begins anew. Added on to for ever, it stood wrong until the air was clean, and a sky whose smoke had gone stayed empty.
+     */
+    private void mend(Reading r) {
+        double air = totals[0] + totals[1], then = soundAir + r.given + r.dust - soundGiven; int w = grid.slots * STAT * 4; StringBuilder words = new StringBuilder(); for (int i = 0; i < ACCOUNT; i += 4) words.append(' ').append(Integer.toHexString(answer.getInt(w + i)));
+        lost = soundCloud != r.cloud || broken > 0 || !(air > .9 * then - Runaway.SOME) || !(air < 1.1 * then + Runaway.SOME || waves.running());
+        GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, lifted); int size = GL15C.glGetBufferParameteri(GL43C.GL_SHADER_STORAGE_BUFFER, GL15C.GL_BUFFER_SIZE);
+        spoilt = String.format(java.util.Locale.ROOT, "[matter] SPOILT at t=%.2f: the card's memory is not as it was left; %.0f m2 of soot and dust in the air of %.0f, broken cells %d: %s; the account%s in %d of %d bytes", read, air, then, broken, lost ? "all begins anew" : "the account alone begins anew", words, size, ACCOUNT);
+        if (lost) return;
+        MatterStream.after(); clean(); mark(); clouds++; given += totals[0] - r.given; dust += totals[1] - r.dust; base[0] = given - waiting(true); base[1] = dust - waiting(false); grid.leftSoot = grid.leftDust = 0;
     }
 
     private double told(int at) { return ((answer.getInt(at + 4) & 0xffffffffL) * 4294967296. + (answer.getInt(at) & 0xffffffffL)) / 8192; }
@@ -1729,7 +1768,7 @@ public final class MatterEngine {
             if (b.leaves(patience)) gone.add(b);
         }
         if (held && bodies.on()) bounded++;
-        String line = runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
+        String line = !sound ? null : runaway.of(read, read < driven || vast && topSpeed < Math.max(Runaway.SOUND, lawful), totals[0] + settled[0] + dispersed(0), givenThen, topSpeed, worstDivergence, broken); if (line != null) fault = line;
         height /= Math.max(totals[0] + totals[1], 1e-9);
         Collections.reverse(gone);  // finest first
         for (Brick b : gone) if (grid.at[b.slot] == b && grid.loose(b) && b.leaves(patience)) grid.drop(b);      // asked again: one it takes from may have gone just now
