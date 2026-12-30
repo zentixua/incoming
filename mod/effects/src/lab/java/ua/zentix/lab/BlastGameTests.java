@@ -265,6 +265,50 @@ public final class BlastGameTests {
         });
     }
 
+    /**
+     * A street of powder that hangs in the air stays where a blast has not reached it: beside TNT that went off with the charge, under a fire the blast laid and the game put
+     * out, under one that a command puts out. Each once let one block fall by the game's rule, and that one all the others.
+     */
+    @GameTest(template = "pad", batch = "hung", timeoutTicks = 1200)
+    public static void aStreetOfPowderOutlastsWhatWentBesideIt(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        var fires = level.getGameRules().getRule(GameRules.RULE_DOFIRETICK);
+        boolean burned = fires.get();
+        fires.set(true, level.getServer());
+        String[] what = {"beside TNT of the heap", "under fire of the blast", "under fire put out", "beside fire of the blast on stone"};
+        BlockPos[] at = new BlockPos[4];
+        for (int k = 0; k < 4; k++) {
+            at[k] = floor(test, 70 + k, 44, Blocks.STONE).offset(0, 10, 0);
+            for (int x = 0; x < 40; x++) for (int z = 0; z < 3; z++) level.setBlock(at[k].offset(x, 0, z), Blocks.BLACK_CONCRETE_POWDER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            // the game lets it fall as it is laid
+            level.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(at[k]).inflatedBy(60));
+        }
+        // its first blocks lie on stone: fire comes there once the powder on it is gone
+        fill(level, at[3].offset(0, -1, 0), at[3].offset(9, -1, 2), Blocks.OBSIDIAN);
+        test.runAfterDelay(5, () -> {
+            on = true;
+            level.explode(null, at[3].getX() + 7.5, at[3].getY() + 1.5, at[3].getZ() + 1.5, 3, true, Level.ExplosionInteraction.TNT);
+            for (int x = 1; x < 4; x++) level.setBlock(at[0].offset(-x, 0, 1), Blocks.TNT.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            tnt(level, at[0].getX() - 3.5, at[0].getY(), at[0].getZ() + .5, 1);
+            level.explode(null, at[1].getX() + 1.5, at[1].getY() + 2.5, at[1].getZ() + 1.5, 3, true, Level.ExplosionInteraction.TNT);
+            for (int x = 0; x < 40; x += 4) level.setBlock(at[2].offset(x, 1, 1), Blocks.FIRE.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            ua.zentix.fire.Fires.out(level.getServer());
+        });
+        test.runAfterDelay(700, () -> {
+            fires.set(burned, level.getServer());
+            StringBuilder lost = new StringBuilder();
+            for (int k = 0; k < 4; k++) {
+                int n = 0;
+                for (int x = 20; x < 40; x++) for (int z = 0; z < 3; z++) if (level.getBlockState(at[k].offset(x, 0, z)).is(Blocks.BLACK_CONCRETE_POWDER)) n++;
+                System.out.println("LAB hung powder, " + what[k] + ": " + n + " of 60 far blocks hang");
+                if (n != 60) lost.append(what[k]).append(": ").append(n).append(" of 60; ");
+            }
+            test.assertTrue(lost.isEmpty(), "powder far from the blast came down " + lost);
+            test.assertTrue(level.getBlockState(at[0].offset(-1, 0, 1)).isAir() && !level.getBlockState(at[1].offset(1, 0, 1)).is(Blocks.BLACK_CONCRETE_POWDER) && level.getBlockState(at[2].above()).isAir(), "a charge did not go off, or a fire burns on");
+            test.succeed();
+        });
+    }
+
     /** 506 TNT in one tick, side by side and three blocks apart: what the tick costs; it is only printed, a time holds for one machine. */
     @GameTest(template = "pad", batch = "many", timeoutTicks = 1200)
     public static void manyTntInOneTick(GameTestHelper test) {
