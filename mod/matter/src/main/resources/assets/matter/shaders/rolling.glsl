@@ -18,13 +18,13 @@ uniform vec2 CREST;                                                 // its crest
 #define SWELLS 16.                                                    // m: how much higher the murk stands far behind, a kilometre from the edge: in the series its hills there rise over the eye, 33 m up, in rows to the sky's edge
 #endif
 #ifndef HUMPS
-#define HUMPS 2.6
+#define HUMPS 2.
 #endif
 #ifndef HANDS
-#define HANDS 170.                                                    // the way from the eye, m, at which the roll takes over from the grains, and half the way it takes
-#define WIDELY 60.
+#define HANDS 110.                                                    // the way from the eye, m, at which the roll takes over from the grains, and half the way it takes
+#define WIDELY 40.
 #endif
-const float SOFTLY = 2.5, LEFT_ = 2.4, OVER_ = 3.6;                    // presentation: metres in which its top goes over to clear air, by a crest of 25 m; ages, s, from which on the cells' own dust is seen again and it alone.
+const float SOFTLY = 2.5, LEFT_ = 1.1, OVER_ = 1.6;                    // presentation: metres in which its top goes over to clear air, by a crest of 25 m; ages, s, from which on the cells' own dust is seen again and it alone.
 // How far the roll is the picture's at a place, by its age and its way from the eye. Up to some 170 m the cells hold a lump and the air turns it, and by the eye the grains tell it: there the roll is not drawn. Laid over them it was a low lip with a flat shelf behind
 // Whether any of it is drawn there: by the eye nobody asks the noise for nothing
 bool drawn_(vec2 x) { return distance(x, EYE.xz) > HANDS - WIDELY; }
@@ -43,6 +43,8 @@ const float LONGER = 1.6, SETTLED = .11;
 // t: throws since the front came; the share of the crest to which the face stands there: 14, 17, 20 and 23 m at 5, 10, 25 and 45 m behind the edge
 float faced(float t) { return pow(clamp(t / CRESTED, 0., 1.), 1. / STEEP); }
 // What the roll adds to the face's height, m by a crest of 25 m: itself, the drop behind it and the murk's slow rise. u: the way behind the edge, in shares of RISES
+// The roll has a height it nowhere falls under, and heaps on it that only add: swung both ways, it stood pinched thin in places
+float heaps(float v) { return .55 * (v + sqrt(v * v + .5)); }
 float piped(float u) { return TUBE * smoothstep(.2, .7, u) * (1. - smoothstep(1., 1.5, u)) - HOLLOW * smoothstep(1.05, 1.9, u) * (1. - .6 * smoothstep(3., 7., u)); }
 vec3 onPipe(vec2 q, float y, float high, float s, float one) {
     float r = length(q), t = s / one, mass = smoothstep(LETGO.x, LETGO.y, t), at = mix(min(y / high, 1.), 1., mass), climbed = GOESUP * at * (.55 + .45 * at * at * at * at * at);       // throws it takes from the foot to that height
@@ -57,13 +59,13 @@ float footed(vec3 x, float by) {
 vec3 rolling(vec3 x) {
     if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s > OVER_) return vec3(0);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
     vec3 wide_ = (textureLod(NOISE, vec3(mat2(.8, .6, -.6, .8) * a / (256. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= max(.016 * wide_.y + .025, 0.); if (s <= 0.) return vec3(0, s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
-    float y = (x.y - CREST.y) / k, high = 25. + HUMPS * (2.2 * wide_.x + 1.3 * wide_.y) + SWELLS * smoothstep(2., 26., s / (k * PEAK)), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = 1. - smoothstep(1.1, 1.6, s / PEAK) * smoothstep(8., 16., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
+    float y = (x.y - CREST.y) / k, high = 25. + HUMPS * heaps(2.2 * wide_.x + 1.3 * wide_.y) + SWELLS * smoothstep(2., 26., s / (k * PEAK)), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = 1. - smoothstep(1.1, 1.6, s / PEAK) * smoothstep(8., 16., y - high);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
     if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     // the noise is a tile: read along its side it showed one figure again and again along the front. Turned askew to it, and a second, wider reading turned the other way
     vec3 one_ = mat3(.79, .36, -.49, -.21, .92, .33, .57, -.16, .81) * named, two_ = mat3(.62, -.31, .72, .47, .88, -.03, -.63, .36, .69) * named;
     float n = dot((textureLod(NOISE, one_ / (88. * k) + .137, 0.) - .64) * 4.6, vec4(.5, .45, .3, .18)) + .75 * (textureLod(NOISE, two_ / (230. * k) + .41, 0.).x - .64) * 4.6; READ(2); n *= .75 + .3 * wide_.z;
-    return vec3(clamp((high * faced(s / (k * .5)) + piped(s / (k * PEAK)) + stays * (5.5 * wide_.z + 3. * wide_.x) * (1. + smoothstep(3., 12., s / (k * PEAK))) + n * (1.7 + .6 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
+    return vec3(clamp((high * faced(s / (k * .5)) + piped(s / (k * PEAK)) + stays * (5.5 * wide_.z + 3. * wide_.x) * (1. + smoothstep(3., 12., s / (k * PEAK))) + (n > 0. ? n : mix(.35, 1., stays) * n) * (1.7 + .6 * stays) - y) / SOFTLY, 0., 1.), drawnRoll(x.xz, s) * over_, n);
 }
 // How the lump seen at a place goes, m/s, for the join with the last frames: by the air of the wide cells, which hardly moves, they drew every lump out into an upright strand. w: how far it is the roll's
 vec4 rolls(vec3 x) {
@@ -84,5 +86,5 @@ float shady(vec2 q) { return SHADY / max(SUN.y + 25. / (PEAK * ROLL.w) * dot(SUN
 #endif
 float crossed(vec3 x, float lump) {
     vec2 a = x.xz - ROLL.xy; float t = (ROLL.z - length(a)) / (ROLL.w * PEAK); vec2 w = (textureLod(NOISE, vec3(a / (10.24 * CREST.x), .37), 0.).yz - .64) * 4.6; READ(1);
-    return smoothstep(.55, .95, t + LINED * smoothstep(.35, .7, t) * (w.x + w.y + .25 * lump));      // no lower than the upper third of the face: under it single lumps stood as gold specks
+    return smoothstep(.55, .95, t + LINED * smoothstep(.35, .7, t) * min(w.x + w.y + .25 * lump, 0.));      // no lower than the upper third of the face: under it single lumps stood as gold specks
 }
