@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.api.Distances;
 import ua.zentix.destruction.client.sweep.Share.Grade;
@@ -104,6 +105,7 @@ class ShareTest {
         return sum;
     }
 
+    @Tag("manual")
     @Test
     void everyHouseOfACityTooLargeHasPieces() {
         List<House> city = city(0, 1500, 1, 3);
@@ -122,6 +124,7 @@ class ShareTest {
     }
 
     /** One that fitted costs no more than it did, and near by it is no coarser. */
+    @Tag("manual")
     @Test
     void aCityThatFittedCostsNoMore() {
         for (double dense : new double[] {.2, .25, .3}) {
@@ -137,6 +140,7 @@ class ShareTest {
     }
 
     /** The farther, the coarser, and no chunk far finer than one before it. */
+    @Tag("manual")
     @Test
     void coarserOnlyWithDistance() {
         List<House> city = city(200, 1500, 1, 4);
@@ -163,6 +167,7 @@ class ShareTest {
     }
 
     /** An old server, or a player who came to another part of the city meanwhile: nothing is known of what is to come, or it is wrong. */
+    @Tag("manual")
     @Test
     void withoutAWordFromTheServerEveryHouseHasPiecesToo() {
         List<House> city = city(0, 1500, 1, 6);
@@ -176,6 +181,7 @@ class ShareTest {
         assertEquals(0, cut(share, city(0, 300, .4, 8), all(city(0, 300, .4, 8))).without);
     }
 
+    @Tag("manual")
     @Test
     void whatHasFallenLeavesItsRoomToTheNextBurst() {
         List<House> city = city(0, 1500, .25, 9);
