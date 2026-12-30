@@ -47,6 +47,8 @@ pixels. The layer itself: `client-fx.md`. Nuclear balls light the world in `fx_n
 - Shadow rays run at half resolution (`fx_heat_shadow`, RGBA16F visibility codes plus scene distance); the light pass
   takes the nearest-distance sample of four, so an edge never takes the background's visibility. Full-frame shadow
   rays at a night Grad salvo: 2.7–3.3 ms GPU, 0.27 without.
+- Loops over sources end at how many there are (`HeatCount`), never at a constant: a fixed end the compiler writes out source by source, two and three times the
+  code, past the 32 KB a card's instruction cache holds (`tools/amd_shader_check.py --only heat`).
 
 ## Shimmer
 - Along hot-gas columns on their own axis (`HeatPass.Frame.hot`/`plume` upward, `exhaust` along a jet): Kolmogorov

@@ -17,6 +17,9 @@ uniform mat4 HeatJetCore;
 uniform mat4 HeatJetFlame;
 uniform mat4 HeatJetTail;
 
+// how many there are: balls, jets, columns of hot gas, fronts (they fill their columns from the first on)
+uniform vec4 HeatCount;
+
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 // Lambertian sphere face illuminance per surface brightness unit (HeatPass.ballGain).
@@ -113,12 +116,12 @@ vec3 heatJet(int i, vec3 p, vec3 n, out vec3 target) {
 // from ballSeen/jetSeen (0..1, visibility pass)
 vec3 heatLight(vec3 p, vec3 n, vec4 ballSeen, vec4 jetSeen) {
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < int(HeatCount.x); i++) {
         vec3 direct;
         vec3 lit = heatBall(i, p, n, direct);
         sum += lit - direct * (1.0 - ballSeen[i]);
     }
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < int(HeatCount.y); i++) {
         vec3 target;
         vec3 direct = heatJet(i, p, n, target);
         sum += direct * jetSeen[i];

@@ -78,7 +78,7 @@ float heatBlocked(vec3 p, vec3 q) {
 // horizontal; disk share above edge at height y is chord-width integral 2√(1 − y²); second-kind Gauss–Chebyshev
 // quadrature along vertical diameter, nodes 0 and ±r·cos(π/4), weights ½ and ¼. Edge from below: visible center implies upper
 // node visible, test lower; hidden center implies lower hidden, test upper (two rays, shares 0, ¼, ¾, 1). Ray ends
-// at ball edge facing point (no occluders inside ball)
+// at ball edge facing point (no occluders inside ball). Returns the share's code, 0…3
 float heatBallSeen(vec3 from, vec3 b, float r) {
     vec3 v = b - from;
     float d = length(v);
@@ -89,8 +89,8 @@ float heatBallSeen(vec3 from, vec3 b, float r) {
     vec3 up = vec3(0.0, 1.0, 0.0) - v * v.y;
     if (dot(up, up) < 1e-4) up = vec3(1.0, 0.0, 0.0) - v * v.x;
     up = normalize(up) * (0.70710678 * r);
-    if (mid > 0.5) return 0.75 + 0.25 * heatBlocked(from, from + (b - up - from) * end);
-    return 0.25 * heatBlocked(from, from + (b + up - from) * end);
+    if (mid > 0.5) up = -up;
+    return 2.0 * mid + heatBlocked(from, from + (b + up - from) * end);
 }
 
 // Shadow-ray start: world point two pixel widths off face (at least 2 cm), making its cell air before face
@@ -98,32 +98,26 @@ vec3 heatLift(vec3 p, vec3 n, float pixel) {
     return p + n * max(0.02, 2.0 * pixel * length(p));
 }
 
-// Source direct-light visibility at p, normal n (pixel is pixel angle): shadow rays only for sources whose
-// direct light is at least WEBER of total face illumination (prior is linear skylight on face plus unshadowed
-// light from all sources); others get 1 (eye cannot resolve shadow below threshold)
-void heatShadows(vec3 p, vec3 n, float prior, float pixel, out vec4 ballSeen, out vec4 jetSeen) {
-    ballSeen = vec4(1.0);
-    jetSeen = vec4(1.0);
-    vec4 ballLum = vec4(0.0), jetLum = vec4(0.0);
+// Codes of the sources' direct-light visibility at p, normal n (pixel is pixel angle): balls 2 bits each (0, ¼, ¾, 1), jets 1 bit. Shadow rays only for sources
+// whose direct light is at least WEBER of total face illumination (prior is linear skylight on face plus unshadowed light from all sources); others are seen (eye
+// cannot resolve shadow below threshold). What is held while a ray walks costs registers: light is worked out again rather than kept
+void heatShadows(vec3 p, vec3 n, float prior, float pixel, inout float balls, inout float jets) {
+    int sources = int(max(HeatCount.x, HeatCount.y));
     float total = prior;
-    for (int i = 0; i < 4; i++) {
-        vec3 direct;
+    for (int i = 0; i < sources; i++) {
+        vec3 direct, target;
         total += dot(heatBall(i, p, n, direct), LUMA);
-        ballLum[i] = dot(direct, LUMA);
-        vec3 target;
-        vec3 jet = heatJet(i, p, n, target);
-        total += dot(jet, LUMA);
-        jetLum[i] = dot(jet, LUMA);
+        total += dot(heatJet(i, p, n, target), LUMA);
     }
-    float seen = max(SHADOW_SEEN, WEBER * total);
+    float seen = max(SHADOW_SEEN, WEBER * total), place = 1.0, bit = 1.0;
     vec3 from = heatLift(p, n, pixel);
-    for (int i = 0; i < 4; i++) {
-        if (ballLum[i] > seen) ballSeen[i] = heatBallSeen(from, HeatLights[i].xyz, HeatLights[i].w);
-        if (jetLum[i] > seen) {
-            vec3 target;
-            heatJet(i, p, n, target);
-            jetSeen[i] = heatBlocked(from, target);
-        }
+    for (int i = 0; i < sources; i++) {
+        vec3 direct, target;
+        heatBall(i, p, n, direct);
+        if (dot(direct, LUMA) > seen) balls -= place * (3.0 - heatBallSeen(from, HeatLights[i].xyz, HeatLights[i].w));
+        if (dot(heatJet(i, p, n, target), LUMA) > seen) jets -= bit * (1.0 - heatBlocked(from, target));
+        place *= 4.0;
+        bit *= 2.0;
     }
 }
 
@@ -131,15 +125,13 @@ void main() {
     ivec2 size = textureSize(Sampler1, 0);
     ivec2 px = min(ivec2(gl_FragCoord.xy) * 2, size - 1);
     float depth = pallScene(texelFetch(Sampler1, px, 0).r);
-    vec4 ballSeen = vec4(1.0), jetSeen = vec4(1.0);
+    float balls = 255.0, jets = 15.0;
     if (HeatFrame.z > 0.0 && depth < 1e8) {
         vec3 p = sceneAt(Sampler1, InvViewProj, PallForward, px, size);
         vec3 n = sceneNormal(Sampler1, InvViewProj, PallForward, px, size, p);
         vec3 open = PallOpenSky * faceShade(PallFaceShade, n);
         float prior = dot(vec3(pallLinear(open.r), pallLinear(open.g), pallLinear(open.b)), LUMA);
-        heatShadows(p, n, prior, HeatFrame.y, ballSeen, jetSeen);
+        heatShadows(p, n, prior, HeatFrame.y, balls, jets);
     }
-    vec4 b = step(vec4(0.125), ballSeen) + step(vec4(0.5), ballSeen) + step(vec4(0.875), ballSeen);
-    float balls = dot(b, vec4(1.0, 4.0, 16.0, 64.0)), jets = dot(step(vec4(0.5), jetSeen), vec4(1.0, 2.0, 4.0, 8.0));
     fragColor = vec4(balls, jets, depth, 1.0);
 }
