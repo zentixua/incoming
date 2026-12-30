@@ -60,7 +60,7 @@ public final class FlashAftermath {
     /** Maximum EMP arcs (nearest to the camera). */
     static final int MAX_ARCS = 48;
     /** Per tick no further chunk is searched for lamps once so many sections were inspected or so many chunks asked: all of them at once took the flash's own frame milliseconds. */
-    static final int SECTIONS_PER_TICK = 48, COLUMNS_PER_TICK = 128;
+    static final int SECTIONS_PER_TICK = 48, COLUMNS_PER_TICK = 256;
     /** Lamps no longer short out after this many ticks from the flash. */
     static final int ARC_WINDOW = 50;
     /** Bluish-white arc light and blue edge — as for the substation ({@code GridEffects}). */
@@ -136,7 +136,7 @@ public final class FlashAftermath {
             return lasts;
         }
 
-        /** Sections per tick: arcs at their lit lamps, nearest to the camera first, up to {@link #MAX_ARCS} total. */
+        /** The next chunks: arcs at their lit lamps, nearest to the camera first, up to {@link #MAX_ARCS} total. */
         private void scan(ClientLevel level, int t) {
             List<BlockPos> found = new ArrayList<>();
             for (int asked = 0, inspected = 0; asked < COLUMNS_PER_TICK && inspected < SECTIONS_PER_TICK && next < columns.length; asked++) {
