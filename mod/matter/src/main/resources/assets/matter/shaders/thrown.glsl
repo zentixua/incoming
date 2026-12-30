@@ -8,13 +8,6 @@ const float LASTS = .1, STAMPED = .4;
 vec4 thrown(int k, float r) { return course(k, r, 1); }
 // presentation: such a front comes in tongues, later by this at a place, in parts of the time its wind blows: great ones two or three crests wide, those as wide as its crest is high and small ones on them, or from afar its edge was a circle
 float late(vec2 q, float top) { return .08 * unoise(90, vec3(q / (1.6 * top), 0)) + .03 * unoise(91, vec3(q / (.5 * top), 0)); }
-// The tongues it stands up in, 0 between them to 1: two or three crests wide and as wide as its crest is high. s: age there in parts of the time its wind blows
-float tongues(vec2 q, float top, float s) { return smoothstep(.41, .67, .7 * unoise(17, vec3(q / (2.6 * top), 0)) + .3 * unoise(18, vec3(q / (.9 * top), s * 3.))); }
-// Flutes along its way, a third to a half of its crest wide (they part as the front widens) and three times as long, 0 to 1
-float flutes(vec2 q, float top) {
-    float r = max(length(q), 1.), o = log2(max(r / (.4 * top), 1.)), f = smoothstep(.3, .7, fract(o)); vec2 d = q / r * exp2(floor(o)); float along = r / (1.2 * top);
-    return mix(unoise(93, vec3(d, along)), unoise(93, vec3(2. * d, along)), f);
-}
 // No place is lower than LOW_ of the mean: from the ground a hollow stamped to nothing was a hole to the sky, where inside such a wave it is closed
 const float LOW_ = .55;
 // How high a front stamps its dust at a place, in parts of its crest: lumps .7 of a crest wide on swells of three and a half, or all would end at one height like a lid
