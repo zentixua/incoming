@@ -379,7 +379,7 @@ void main() {
     vec3 own = color.rgb;
     float closed = 0.0;           // a ball hides all behind it
     if (NukeOn > 0.5) {
-        // a ball or a shell in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
+        // a ball in front of the square dims it, and what the square covers is already their light: by the square's share of all they cover on the
         // frame, which reaches up to the world
         vec4 frame = texture(Sampler6, frag / ScreenSize);
         if (!pallValid(frame)) frame = vec4(0.0, 0.0, 0.0, 1.0);
