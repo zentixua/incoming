@@ -599,9 +599,9 @@ void main() {
             
 #ifdef VAST
             // the haze before the wave far off takes its rust: with the violet of an evening's air the crest was cream and the face slate
-            veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), (1. - .25 * smoothstep(.05, .5, SUN.y)) * min(wave_, 1.));
+            veil = mix(veil, dot(veil, vec3(.2126, .7152, .0722)) * mix(vec3(1.9, .82, .26), vec3(1.2, .97, .7), smoothstep(.05, .5, SUN.y)), .75 * min(wave_, 1.));
             // presentation: what lies before a wave a kilometre off and more hides it sooner than clean air: each row of its hills stands paler than the one before it, and its edges go into the air
-            air *= exp(-min(wave_, 1.) * (1. - smoothstep(4., 6., (EYE.y + d.y * s - CREST.y) / max(CREST.x, 1.))) * max(s - 700., 0.) / (3000. + .7 * s));
+            air *= exp(-min(wave_, 1.) * (1. - smoothstep(4., 6., (EYE.y + d.y * s - CREST.y) / max(CREST.x, 1.))) * max(s - 700., 0.) / 3500.);
 #endif
             if (FOG.y > 0.) air *= 1. - smoothstep(FOG.x, FOG.y, s * (FOG.z > .5 ? max(length(d.xz), abs(d.y)) : 1.)); sc = mix(veil, sc, air);
 #if defined(VAST) && !defined(FRONT)

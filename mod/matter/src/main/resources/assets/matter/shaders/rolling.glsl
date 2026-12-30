@@ -29,7 +29,7 @@ const float SOFTLY = 2.5, LEFT_ = 1.1, OVER_ = 1.6;                    // presen
 // Whether any of it is drawn there: by the eye nobody asks the noise for nothing
 bool drawn_(vec2 x) { return distance(x, EYE.xz) > HANDS - WIDELY; }
 // Far from the eye it is drawn all the way in to the stem: there the cells are as wide as a crest is high and hold a slab
-float afar(vec2 x) { return smoothstep(250., 500., distance(x, EYE.xz)); }
+float afar(vec2 x) { return smoothstep(350., 800., distance(x, EYE.xz)); }
 // The dust rises towards the stem, that draws it in: how much of MOUND at a share of the way the front has run
 #ifndef MOUND
 #define MOUND 85.                                                     // m, by a crest of 25 m
@@ -42,7 +42,7 @@ float mound(float share) { float m = clamp(1.12 - share / .85, 0., 1.); return m
 float sunk_ = 0.;                                                     // of the ray, once: how far the front has gone down where it passes, m by a crest of 25 m
 void ends(vec3 d) {
     vec2 a = ROLL.xy - EYE.xz, e = d.xz * inversesqrt(dot(d.xz, d.xz) + 1e-6); float m = clamp((ROLL.z - abs(a.x * e.y - a.y * e.x)) / max(ENDS * ROLL.z, 1.), 0., 1.);
-    sunk_ = 25. * (1. - sqrt(m * (2. - m)) * (.5 + .5 * m)) * smoothstep(200., 500., dot(a, e)) * smoothstep(0., 150., length(a) - ROLL.z);      // far off alone, and until the front is over the eye
+    sunk_ = 25. * (1. - sqrt(m * (2. - m)) * (.5 + .5 * m)) * smoothstep(350., 800., dot(a, e)) * smoothstep(0., 400., length(a) - ROLL.z);      // far off alone, and until the front is over the eye
 }
 float drawnRoll(vec2 x, float s) { float a = afar(x), in_ = 1. - s * ROLL.w / ROLL.z; return smoothstep(HANDS - WIDELY, HANDS + WIDELY, distance(x, EYE.xz)) * (1. - smoothstep(LEFT_, OVER_, s * (1. - .97 * a))) * smoothstep(.35, .55, in_ + .3 * a); }      // nor in the inner half of the way the front has run: there stand the stem and the dust it draws in, the cells'
 // Which lump of the noise is seen at a place. A lump is named by when it left the foot of the face, not by where: on the face it rides with the front and climbs, quick at the foot, slow at the crest; there it is let go, stays where it is in the world
@@ -78,7 +78,7 @@ float footed(vec3 x, float by) {
 vec3 rolling(vec3 x) {
     if (CREST.x <= 0. || !drawn_(x.xz)) return vec3(0); vec2 a = x.xz - ROLL.xy; float r = length(a), k = CREST.x / 25., s = (ROLL.z - r) / ROLL.w; if (s < -.8 || s * (1. - .97 * afar(x.xz)) > OVER_) return vec3(0); float hill = mound(r / ROLL.z);      // the first tongues of the cells run ahead of the drawn face, and were specks on the ground before it
     vec2 way_ = normalize(EYE.xz - ROLL.xy); vec3 wide_ = (textureLod(NOISE, vec3(mat2(.8, .6, -.6, .8) * (a - way_ * dot(a, way_) * (1. - 1. / LYING)) / (400. * k), .37), 0.).xyz - .64) * 4.6; READ(1); s -= max(.016 * wide_.y + .025, 0.); if (s <= 0.) return vec3(0, s < -.3 ? -drawnRoll(x.xz, 0.) : drawnRoll(x.xz, 0.), 0);
-    float y = (x.y - CREST.y) / k + sunk_, high = 25. + HUMPS * heaps(2.9 * wide_.x) + SWELLS * smoothstep(2., 26., s / (k * PEAK)) + MOUND * hill * (1. + .45 * (1. - hill) * wide_.x), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = hill > .3 || distance(x.xz, EYE.xz) < 500. + 60. * wide_.y ? 1. - smoothstep(.9, 1.3, s / PEAK) * smoothstep(1., 6., y - high) : 1.;      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
+    float y = (x.y - CREST.y) / k + sunk_, high = 25. + HUMPS * heaps(2.9 * wide_.x) + SWELLS * smoothstep(2., 26., s / (k * PEAK)) + MOUND * hill * (1. + .45 * (1. - hill) * (wide_.x + .6 * wide_.z)), stays = clamp(s / (.83 * PEAK) - 1., 0., 1.); float over_ = 1. - smoothstep(.9, 1.3, s / PEAK) * smoothstep(1., 6., y - high) * max(1. - .4 * sunk_, 0.);      // what the cells hold over the mass is seen: hidden, the dust further behind hung over a gap of sky
     if (y > high + 10.) return vec3(0, drawnRoll(x.xz, s) * over_, 0);
     vec3 named = onPipe(a, y * k, high * k, s, k * .5);
     // the noise is a tile: read along its side it showed one figure again and again along the front. Turned askew to it, and a second, wider reading turned the other way
