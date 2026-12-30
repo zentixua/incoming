@@ -156,7 +156,7 @@ public final class MatterEngine {
 
     /**
      * The finest level whose cells a step of {@code dt} s, cut into {@code parts}, can carry the matter through: the gas goes at most {@link #EXACTLY} of them in a part. Far past that the ways of the matter cross and cells give more than they hold: with cells of 2 m left in steps of 3 s
-     * two bricks made a tenth of all the smoke there was ({@code run.sh slow … gaps=7.4 still=1 bursts=.3}). {@code crossing}: by level, cells a second that its fastest gas crosses; in wider cells it crosses as many fewer.
+     * two bricks made a twentieth of all the smoke there was ({@code run.sh slow … gaps=7.4 still=1 bursts=.3}). {@code crossing}: by level, cells a second that its fastest gas crosses; in wider cells it crosses as many fewer.
      */
     static int carried(double[] crossing, double dt, double parts, int deep) {
         for (int l = 0; l < deep - 1; l++) {
@@ -170,9 +170,12 @@ public final class MatterEngine {
     /** Of a cell of the level, the side that gas crosses first, m, as {@link #crossed} counts it. */
     private static double across(int l) { return Math.max(Math.min(MatterGrid.ACROSS[l], MatterGrid.UP[l]), FINEST); }
 
-    /** Before a long step the cells too fine for it go, all at once, and their parents take what they hold. Left to go as any that are finer than asked for, they stayed for several such steps. The walls of a room keep theirs. */
+    /** Whether a step is so long that its parts and its cells are {@link #EXACTLY}'s. */
+    private static boolean lasts(double dt) { return dt > Matter.LONGEST_STEP + 1e-3; }
+
+    /** Before a long step the cells too fine for it go, all at once, and their parents take what they hold. Left to go as any that are finer than asked for, they stayed for several such steps. The walls of a room keep theirs, and so does a great burst's air ({@link #shared(double[], int[], double)}): its cloud stood a tenth lower. */
     private void widen(float dt) {
-        least = 0; if (dt <= Matter.LONGEST_STEP + 1e-3f || bare()) return;
+        least = 0; if (shared || !lasts(dt) || bare()) return;
         least = carried(crossing, dt, most(), grid.deep); if (least == 0) return;
         for (int l = 0; l < least; l++) for (Brick b : List.copyOf(grid.levels.get(l))) if (levelFor(b) > l && grid.loose(b)) grid.drop(b);
         // the readings are of the cells there were: from here on their gas goes through the wider ones
@@ -976,7 +979,7 @@ public final class MatterEngine {
     double leads() { return 2 * grid.slots * each / LOOKS * .05; }
 
     /** The same where no step goes: true once all of it is there. */
-    boolean ahead() { began = false; empty = true; if (soonVast) { vast = true; deepen(); } boolean all = look(LOOKS); waves.anew(); return all; }
+    boolean ahead() { began = false; empty = true; least = 0; if (soonVast) { vast = true; deepen(); } boolean all = look(LOOKS); waves.anew(); return all; }
 
     /** What is to come has to be told again. */
     boolean unsaid() { return waves.lost; }
@@ -1007,7 +1010,7 @@ public final class MatterEngine {
     private int seen;
 
     /** What was made for events to come is not wanted, and no step goes that would let it go. */
-    void clear() { if (!empty) return; empty = false; unroom(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
+    void clear() { if (!empty) return; empty = false; least = 0; unroom(); tight = 1; aside = BEGINS; far = 1; gaveFading = gaveOther = looked = -1e9; givers.clear(); soon = List.of(); waves.forget(); works.drop(); for (int l = 0; l < grid.deep; l++) for (Brick b : List.copyOf(grid.levels.get(l))) grid.drop(b); }
 
     /** No matter was given to the bricks there are. */
     private boolean empty;
@@ -1024,9 +1027,9 @@ public final class MatterEngine {
 
     /** Begins the step to {@code dt} later, with what the causes give meanwhile; the one before is finished first. Violent moments are cut into shorter parts. */
     public void begin(float dt, List<Release> now) {
-        work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); widen(dt); end = time + dt;
+        work(1); began = vast || began && grid.deep > MatterGrid.SHALLOW; vast |= soonVast && !soon.isEmpty(); deepen(); shared = vast && time > thrownSmall + THROWS; widen(dt); end = time + dt;
         // of its own cells: fast air far off, in cells of a hundred metres, asks for no shorter steps of the fine ones here
-        shared = vast && time > thrownSmall + THROWS; double hard = shared ? shared(crossing, crossers, dt) : crossed * dt / CROSSES;
+        double hard = shared ? shared(crossing, crossers, dt) : crossed * dt / CROSSES; if (!shared && lasts(dt)) hard = Math.max(hard, crossed * dt / EXACTLY);
         if (!owed.isEmpty()) { owed.addAll(now); now = owed; owed = new ArrayList<>(); }      // the oldest first
         if (bare() && gaveOther < time - dt) gaveOther = -1e9; if (bare()) givers.clear();       // the first matter of a new cloud: what gave the last one is gone, and the origin may have moved since
         // what is fresh is known, and has its own cells, before it is asked how it fits them: by the cells of the old smoke a blast's fire stood as a plume of sixty metres down the wind, and its cloud rose without that heat
