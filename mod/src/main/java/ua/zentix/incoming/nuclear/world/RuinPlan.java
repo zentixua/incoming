@@ -978,9 +978,8 @@ public final class RuinPlan {
                 idx = states.size();
                 states.add(now);
             }
-            boolean slow = throughWorld(old, now);
-            boolean light = !slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now);
-            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (slow ? SLOW : 0) | (light ? LIGHT : 0);
+            boolean slow = throughWorld(old, now), light = !slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now);
+            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (light ? LIGHT : 0) | (slow ? SLOW : 0);
         }
         return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), Olds.of(was.toArray(NO_STATES), n), NONE, NO_HEIGHTS, null, null, null, null, null, NO_LONGS, null);
     }
