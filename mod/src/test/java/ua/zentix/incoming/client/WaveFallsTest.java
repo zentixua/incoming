@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The ruins the client puts into its own chunk take every block the server sends after them. */
 class WaveFallsTest {
@@ -52,5 +54,37 @@ class WaveFallsTest {
             }
             for (int i = 1; i < kinds; i++) assertEquals(Block.stateById(1 + i), own.getBlockState(i & 15, i >> 8, i >> 4 & 15));
         }
+    }
+
+    /** A chunk that comes after its blow is asked whether its houses stand in it: they are taken out then, and ruins a little other than foreseen are left as they came. */
+    @Test
+    void aHouseIsToldFromRuins() {
+        LevelChunkSection ruin = section(1), house = section(1), other = section(1);
+        for (int i = 0; i < 4096; i++) ruin.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        for (int i = 0; i < 4096; i++) {
+            other.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 || i >> 8 == 4 && i % 16 == 0 ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState());
+            house.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : (i & 15) == 0 ? Blocks.BRICKS : Blocks.AIR).defaultBlockState());
+        }
+        assertTrue(RuinsAhead.houses(new LevelChunkSection[] {house}, new LevelChunkSection[] {ruin}));
+        assertFalse(RuinsAhead.houses(new LevelChunkSection[] {other}, new LevelChunkSection[] {ruin}), "a heap a block higher is no house");
+        assertFalse(RuinsAhead.houses(new LevelChunkSection[] {ruin}, new LevelChunkSection[] {ruin}));
+    }
+
+    /** A copy from the disk begins below what changes: the ground under it is neither a house nor taken away. */
+    @Test
+    void groundUnderACopyStays() {
+        LevelChunkSection deep = section(1), top = section(1), ruin = section(1);
+        for (int i = 0; i < 4096; i++) {
+            top.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : (i & 15) == 0 ? Blocks.BRICKS : Blocks.AIR).defaultBlockState());
+            ruin.setBlockState(i & 15, i >> 8, i >> 4 & 15, (i >> 8 < 4 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
+        var copy = List.of(new ua.zentix.incoming.compat.LodSections.Section(-3, ruin, null, null));
+        LevelChunkSection[] house = {deep, top, section(1)};
+        LevelChunkSection[] left = RuinsAhead.left(house, -4, copy);
+        assertEquals(deep, left[0]);
+        assertEquals(ruin, left[1]);
+        assertEquals(null, left[2]);
+        assertTrue(RuinsAhead.houses(new LevelChunkSection[] {deep, top}, RuinsAhead.left(new LevelChunkSection[] {deep, top}, -4, copy)));
+        assertFalse(RuinsAhead.houses(new LevelChunkSection[] {deep, ruin}, RuinsAhead.left(new LevelChunkSection[] {deep, ruin}, -4, copy)), "stone deep down is no house");
     }
 }

@@ -218,6 +218,9 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #ifndef TR
 #define TR .45
 #endif
+#ifndef FRAY
+#define FRAY .7
+#endif
 #ifndef GAIN
 #define GAIN 1.25
 #endif
@@ -225,7 +228,7 @@ float great(float cell, vec3 p, float dust) { return 0.; }
 #define KEY .1
 #endif
 #ifndef SELF
-#define SELF .25
+#define SELF .32
 #endif
 const float FULLY = .5;      // FULLY: extinction, 1/m, of dust that shades wholly
 #endif
@@ -401,7 +404,7 @@ void main() {
 #endif
 #if defined(VAST) && !defined(FRONT)
                 // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
-                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x - TR * FULLY * told_.y * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
                 // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
                 if (told_.y > .1) { float few_ = max(.25, .008 * s); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
 #endif
@@ -447,7 +450,7 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
                 if (told_.y > 0.) {
-                    vec3 at_ = EYE + d * s - fl.xyz * age, near3 = min(e_ / FULLY * vec3(grained(at_ + SUN * 1.6, high).x, grained(at_ + SUN * 4.5, high).x, grained(at_ + SUN * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
+                    vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, told_.y); fold = mix(fold, exp(.45 * (1.4 - self_)), told_.y); li.y = mix(li.y, min(sky0 * fold, 1.), told_.y); }
 #endif
 

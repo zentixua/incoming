@@ -67,6 +67,22 @@ public final class MatterGame {
     private static final OurSurroundings OURS = new OurSurroundings();
     public static final Matter MATTER = new Matter(OURS);
 
+    /** The last of the game's loading: the smoke's programs, behind its bar. A driver that meets them anew, after an installation, an update of the mod or its own, needs seconds, which would else stop the picture in the world. */
+    public static java.util.concurrent.CompletableFuture<Void> loaded(net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier barrier, net.minecraft.server.packs.resources.ResourceManager resources,
+            net.minecraft.util.profiling.ProfilerFiller prepares, net.minecraft.util.profiling.ProfilerFiller applies, java.util.concurrent.Executor background, java.util.concurrent.Executor game) {
+        return barrier.wait(net.minecraft.util.Unit.INSTANCE).thenComposeAsync(u -> {
+            var all = MATTER.loaded();
+            // a driver that knows them needs a second or less, and there is nothing to tell
+            java.util.concurrent.CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS, Minecraft.getInstance()).execute(() -> {
+                if (all.isDone()) return;
+                ua.zentix.incoming.Incoming.LOG.info("The game's loading waits for the smoke's programs, once after an update");
+                // the loading screen's font has Latin letters only, and its smallest window room for some 50
+                var bar = net.neoforged.fml.loading.progress.StartupNotificationManager.addProgressBar("Incoming: preparing smoke, once after an update", 0); all.thenRun(bar::complete);
+            });
+            return all;
+        }, game);
+    }
+
     /** The libraries' parts put their matter into this engine, never into a second one. */
     public static void share() {
         ua.zentix.scene.view.FxViews.keep(ua.zentix.incoming.client.fx.layer.LayerView::new);
@@ -217,7 +233,8 @@ public final class MatterGame {
         // the sea is known by its height too, where the client has neither chunk nor map of it yet
         Detonated of = new Detonated(d, a.overWater(), a.overWater() ? Ground.WATER : OurLand.surface(level, (int) Math.floor(d.burst().x), (int) Math.floor(d.burst().z)), a.cap());
         // the ball's light by the exposure the ball itself is shown with; the engine multiplies by the view's, which knows nothing of the detonation
-        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(Cause.NUKE, s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
+        Detonated.Given given = of.give((s, at, ground, seed, kept) -> by(d, add(Cause.NUKE, s, at, ground, late, seed, kept)), () -> NukeLight.frameExposure() / Math.max(MatterPass.exposure, 1e-9),
+                age -> NukeLight.ceiling(age) / Math.max(MatterPass.exposure, 1e-9), m -> ClientNuclear.strikeAt(d.id(), m), a::overWater);
         CLOUDS.put(d.id(), given.cloud().relieves(() -> NukeBall.fills(d, ClientNuclear.age(d.id()))));
         HAZE.add(new Haze(d.id(), given.wave(), Long.MAX_VALUE)); if (given.fires() != null) HAZE.add(new Haze(d.id(), given.fires(), d.gameTime()));
         if (MATTER.failed()) return;

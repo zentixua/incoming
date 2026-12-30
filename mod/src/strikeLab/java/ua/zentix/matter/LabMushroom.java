@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "state", "states", "where", "ages", "slice", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
-            "quarter", "breaks", "opens", "apart", "last", "tell");                                                                                                                             // a quarter of real blocks in the land
+            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -70,7 +70,7 @@ final class LabMushroom {
         LabPlay play = new LabPlay(lab, eye); LabPlay.Air air = play.air; Matter matter = play.matter; MatterSettings m = air.settings; air.settings = new MatterSettings(m.bricks(), m.few(), LabScenes.f(set, "angle", m.angle()), m.budget());
         Aged aged = new Aged(); play.ticks = aged::tick; java.util.function.DoubleSupplier age = () -> aged.at(play.part()); air.stirred = ago -> Detonated.stirred(d, age.getAsDouble() - ago); air.wind(new Wind(d.windDir(), d.windSpeed()));
         // the burst is at 0 of the clock
-        Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(s, at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); if (LabScenes.f(set, "burst", 1) <= 0) { given.wave().stop(); given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } play.begin(ox, oz, burst);
+        String[] dye = set.containsKey("dye") ? set.get("dye").split("/") : null; Detonated.Given given = of.give((s, at, ground, seed, kept) -> matter.add(dye == null ? s : LabAir.dyed(s, dye), at, ground, 0, seed).wide().clock(age), () -> 1, a -> a, () -> of.sea()); if (LabScenes.f(set, "burst", 1) <= 0) { given.wave().stop(); given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } if (LabScenes.f(set, "alone", 0) > 0) { given.cloud().stop(); if (given.fires() != null) given.fires().stop(); } play.begin(ox, oz, burst);
         // strikes=second/weapon/dx/dz,...: they come that far from the burst, and the pictures look at the last of them from the eye
         float[] struckAt = null;
         for (String one : set.getOrDefault("strikes", "").split(",")) if (!one.isEmpty()) {
@@ -102,6 +102,8 @@ final class LabMushroom {
             if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0 && play.matter.engine.running() instanceof double[] f) { System.out.printf(Locale.ROOT, "front %.0f m out at %.2f s, %.0f m/s%n", f[0], t, f[1]); LabScenes.ages(e, X, Z, Math.atan2(east, south), base, f[1], f[0] / f[1]); relief(e, X, Z, east, south, base, f[0]); }
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f, rolls %.2f, %.0fs", e.tight(), e.rolled(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
+            // air=: so many seconds apart the air and the dust round the eye go to a file (LabAir), told apart by dye=
+            if (set.containsKey("air") && Math.floor((t + 1e-3) / LabScenes.f(set, "air", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "air", 1))) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
             for (String at : set.getOrDefault("states", "").split(":")) if (!at.isEmpty() && Math.abs(t - Float.parseFloat(at)) < dt / 2) LabState.save(e, "mushroom@" + ox + ":" + oz + ":" + burst, new File(out, "mushroom-" + at + ".state"));
             // run=: so many steps before a shot are drawn, per= frames each, on the past of the frames before, as the game draws; what the shot then shows standing still is what it should look like
             if (run > 0 && set.containsKey("cams") && shot < shots.length && t > Float.parseFloat(shots[shot]) - (run - .5) * dt) {
@@ -143,6 +145,10 @@ final class LabMushroom {
         System.out.println(); javax.imageio.ImageIO.write(i, "png", to);
     }
 
+    private static Map<Long, double[]> before = Map.of();
+    /** The front's in the default world, m/s. */
+    private static final double SPEED = 206;
+
     /** How uneven the top of the dust is behind the front, on the way to the eye: columns 8 m wide, the height with half a depth of dust over it, by how far behind the front. */
     private static void relief(MatterEngine e, float X, float Z, float east, float south, int base, double front) {
         var m = volume(e.m); int W = e.ax * MatterEngine.PAD, H = e.ay * MatterEngine.PAD; Map<Long, java.util.TreeMap<Double, Double>> columns = new java.util.HashMap<>();
@@ -152,9 +158,19 @@ final class LabMushroom {
                 double px = (b.x * 16 + x + .5) * g, pz = (b.z * 16 + z + .5) * g, Y = (b.y * 16 + y + .5) * h - base, r = Math.hypot(px - X, pz - Z); if (Y < 0 || Y > 80 || r > front || r < front - 400 || Math.abs((px - X) * south - (pz - Z) * east) > 200) continue;
                 int i = 4 * (((b.slot / (e.ax * e.ay) * MatterEngine.PAD + z + 1) * H + b.slot / e.ax % e.ay * MatterEngine.PAD + y + 1) * W + b.slot % e.ax * MatterEngine.PAD + x + 1); double d = (m.get(i + 1) + m.get(i + 2)) * g * g * h / 64;
                 if (d > 0) columns.computeIfAbsent(((long) Math.floor(px / 8) << 32) ^ ((long) Math.floor(pz / 8) & 0xffffffffL), k -> new java.util.TreeMap<>(java.util.Comparator.reverseOrder())).merge(Y, d, Double::sum); } }
-        List<List<Double>> tops = new ArrayList<>(); for (int i = 0; i < 8; i++) tops.add(new ArrayList<>()); double depth = 0; int n = 0;
-        for (var c : columns.entrySet()) { double px = ((int) (c.getKey() >> 32) + .5) * 8, pz = (c.getKey().intValue() + .5) * 8, sum = 0, top = 0; for (var y : c.getValue().entrySet()) { sum += y.getValue(); if (top == 0 && sum > .5) top = y.getKey(); } depth += sum; n++; tops.get(Math.clamp((int) ((front - Math.hypot(px - X, pz - Z)) / 50), 0, 7)).add(top); }
+        List<List<Double>> tops = new ArrayList<>(); for (int i = 0; i < 8; i++) tops.add(new ArrayList<>()); double depth = 0; int n = 0; Map<Long, double[]> now = new java.util.HashMap<>();
+        for (var c : columns.entrySet()) { double px = ((int) (c.getKey() >> 32) + .5) * 8, pz = (c.getKey().intValue() + .5) * 8, sum = 0, top = 0, last = 0, over = 0;
+            // between the cells the depth goes evenly
+            for (var y : c.getValue().entrySet()) { over = sum; sum += y.getValue(); if (top == 0 && sum > .5) { top = y.getKey() + (last > 0 ? (last - y.getKey()) * (.5 - (.5 - over) / y.getValue()) : 0); } last = y.getKey(); }
+            depth += sum; n++; now.put(c.getKey(), new double[]{top, front - Math.hypot(px - X, pz - Z)}); tops.get(Math.clamp((int) ((front - Math.hypot(px - X, pz - Z)) / 50), 0, 7)).add(top); }
         StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "relief, m (P10 P50 P90), depth %.1f:", depth / Math.max(n, 1))); for (int i = 0; i < 8; i++) { var l = tops.get(i); if (l.size() < 9) continue; l.sort(null); s.append(String.format(Locale.ROOT, " %d m %.0f %.0f %.0f |", i * 50 + 25, l.get(l.size() / 10), l.get(l.size() / 2), l.get(l.size() * 9 / 10))); } System.out.println(s);
+        // the mass .3 to 1.6 s behind the front, as the reference's was measured: how many places rose and sank by over 1 m since the last time, a quarter of a second ago, and how deep the hollows are within 20 m
+        double rose = 0, sank = 0; List<Double> hollows = new ArrayList<>(); int seen = 0;
+        for (var c : now.entrySet()) { double[] v = c.getValue(), old = before.get(c.getKey()); if (v[1] < .3 * SPEED || v[1] > 1.6 * SPEED) continue;
+            if (old != null && old[1] > 0) { seen++; if (v[0] - old[0] > 1) rose++; if (v[0] - old[0] < -1) sank++; }
+            double low = v[0], high = v[0]; int round = 0; for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { double[] o = now.get(((c.getKey() >> 32) + i << 32) ^ ((long) (c.getKey().intValue() + j) & 0xffffffffL)); if (o != null) { round++; low = Math.min(low, o[0]); high = Math.max(high, o[0]); } } if (round == 9) hollows.add(high - low); }
+        hollows.sort(null); if (seen > 20 && hollows.size() > 20) System.out.printf(Locale.ROOT, "ALIVE .3 to 1.6 s behind: rose %.0f %%, sank %.0f %%, crest to hollow within 20 m %.1f m (half of places), %.1f (a tenth), of %d places%n", 100 * rose / seen, 100 * sank / seen, hollows.get(hollows.size() / 2), hollows.get(hollows.size() * 9 / 10), seen);
+        before = now;
     }
 
     /** The dust within 25 m of the eye by height over the ground: its mean extinction, 1/m, and the share of places with next to none. */

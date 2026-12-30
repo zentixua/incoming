@@ -287,10 +287,13 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   fifth of itself and grows to whole at the ball's distance (presentation): a tree trunk stands before the ball, not behind a disc of light.
 - **Far smoke and dust** take no less of the ball's light than the land beside them (`Detonated.beyond`): by the light of its skin alone, an eightieth of the land's at 4.5 s of 15 kt,
   dust stood dark blue by night over orange land. What they lack is a second light at the ball's place that the cloud's own smoke does not get: with one light for both the cap turned white.
+- **Under the wave's dust** land, water, creatures and the hand take the ball's light through that dust (`ballDust`): by the depth and top the wave itself has where its wind has just done lifting (`UnderDust`, the
+  engine's `Front`), as grey light comes through a cloud, 1 / (1 + 3/4 (1 - g) t), evenly while the wind lifts it. Before the front and over the layer it is 1. Presentation: by its own albedo
+  the dust left black land. The eye's exposure does not follow it, or the dust would glow. Estimates: grass's dust everywhere, the height of the ground under the eye for the whole view, each ball by its own wave.
 - **In a room** the ball lights the block's own colour, found by the light Minecraft itself put on that face (its light map at the sky and block light before it,
   `faceLight`): by the open sky's, planks of a dim room were almost black and the light through a window was a dull stain on them.
 - **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a
-  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), each ball by its own age,
+  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), and on smoke and dust (`Detonated.wide`: a wide light whose own surface has the ceiling), each ball by its own age,
   whatever hides it from the eye meanwhile. Any other value changes nothing.
 - **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
   open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.

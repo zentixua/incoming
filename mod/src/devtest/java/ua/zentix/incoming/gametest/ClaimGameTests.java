@@ -308,6 +308,38 @@ public final class ClaimGameTests {
         });
     }
 
+    /** What hung on a wall goes with it as the ruins are written, not when the game next looks for the wall; on a claim it stays. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_hung", skyAccess = true)
+    public static void aPictureGoesWithItsWall(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        BlockPos centre = NuclearGameTests.CENTER;
+        LevelChunk home = level.getChunkAt(h.absolutePos(centre)), beside = level.getChunkAt(h.absolutePos(centre.east(16)));
+        var kept = hang(level, glassIn(h, home));
+        var gone = hang(level, glassIn(h, beside));
+        h.assertTrue(kept.survives() && gone.survives(), "the frames do not hang");
+        Handler.install(h, new LongOpenHashSet(new long[]{home.getPos().toLong()}));
+        StrikeGameTests.afterTest(h, () -> {
+            kept.discard();
+            NuclearStrikes.resetForTest(level);
+        });
+        Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(centre)), 1, false, null, 0.1f);
+        h.onEachTick(() -> {
+            if (scarred(level, beside, d)) h.assertTrue(gone.isRemoved(), "it hangs in the air without its wall");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(scarred(level, home, d) && scarred(level, beside, d), "ruins not done yet");
+            h.assertFalse(kept.isRemoved(), "the frame on the claimed wall is gone");
+        });
+    }
+
+    /** An item frame on the north side of a block. */
+    private static net.minecraft.world.entity.decoration.ItemFrame hang(ServerLevel level, BlockPos wall) {
+        var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, wall.north(), net.minecraft.core.Direction.NORTH);
+        level.addFreshEntity(frame);
+        return frame;
+    }
+
     /**
      * A claim placed after the flash keeps the wave out: the first question (the flash layer) is allowed, the chunk is
      * claimed, the second question (the ruins) is refused and stored; a claim lifted after a refusal keeps the chunk denied.
