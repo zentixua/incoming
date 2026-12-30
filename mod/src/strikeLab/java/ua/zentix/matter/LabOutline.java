@@ -10,7 +10,7 @@ final class LabOutline {
     private LabOutline() {}
 
     /** Half the width and the height of what is looked at, and half its depth along the sight, m. */
-    private static final int WIDE = 120, HIGH = 200, DEEP = 120;
+    private static final int WIDE = 300, HIGH = 200, DEEP = 120;
 
     /** One line: how high and wide it is where it takes half of the light, over how many m its edge fades ({@code edge}), the longest upright piece of its sides ({@code cut}), its amounts and the cells it lies in. */
     static String of(MatterEngine e, float x, float base, float z) {
