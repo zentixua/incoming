@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.pathfinder.Path;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.incoming.nuclear.MobPanic;
 
 import java.util.List;
 import java.util.Set;
@@ -42,6 +43,11 @@ public final class Headway {
         return now - since >= LONG || now - alone >= SECOND;
     }
 
+    /** Not by its navigation alone: of two who jam a doorway one stops first, and has no way in the tick the other asks. */
+    private static boolean underWay(PathfinderMob mob) {
+        return !mob.getNavigation().isDone() || Frights.goal(mob) instanceof FrightGoal g && g.onTheWay() || MobPanic.fleeing(mob);
+    }
+
     private static boolean at(PathfinderMob mob, BlockPos cell) {
         return Math.hypot(cell.getX() + 0.5 - mob.getX(), cell.getZ() + 0.5 - mob.getZ()) <= OFF;
     }
@@ -69,7 +75,7 @@ public final class Headway {
         while (i < p.getNodeCount() - 1 && at(mob, p.getNodePos(i))) i++;
         if (!at(mob, p.getNodePos(Math.max(0, i - 1)))) return;
         BlockPos next = p.getNodePos(i);
-        if (!next.equals(spared) && beside(mob).stream().anyMatch(m -> !m.getNavigation().isDone())) {
+        if (!next.equals(spared) && beside(mob).stream().anyMatch(Headway::underWay)) {
             spared = next;
             return;
         }

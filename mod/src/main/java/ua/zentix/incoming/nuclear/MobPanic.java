@@ -137,7 +137,7 @@ public final class MobPanic {
         return f != null && f.from != null && f.until > mob.level().getGameTime();
     }
 
-    /** Whether mob is fleeing now: flee goal active (for tests). */
+    /** Whether mob is fleeing now: flee goal active. */
     public static boolean fleeing(Mob mob) {
         for (WrappedGoal w : mob.goalSelector.getAvailableGoals()) if (w.isRunning() && w.getGoal() instanceof Flee) return true;
         return false;
