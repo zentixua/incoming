@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -148,11 +149,15 @@ final class Front {
     }
 
     private boolean free(BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below()) && !hangs(p.below());
+        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below()) && !besideHanging(p);
     }
 
-    /** Sand or powder that hangs in the air is no firm ground: the fire goes out by the game's own hand, and at that change beside it all of it would come down. */
-    private boolean hangs(BlockPos p) {
-        return level.getBlockState(p).getBlock() instanceof FallingBlock && FallingBlock.isFree(level.getBlockState(p.below()));
+    /** Whether sand or powder that hangs in the air is under the place or beside it: the fire goes out by the game's own hand, and at that change all of it would come down. */
+    private boolean besideHanging(BlockPos p) {
+        for (Direction d : Direction.values()) {
+            BlockPos q = p.relative(d);
+            if (level.isLoaded(q) && level.getBlockState(q).getBlock() instanceof FallingBlock && FallingBlock.isFree(level.getBlockState(q.below()))) return true;
+        }
+        return false;
     }
 }
