@@ -24,22 +24,17 @@ final class BallMeter {
 
     static final int W = 32, H = 18;
     private static final int SLOTS = 3;
-    /** Between two questions, ns: the exposure itself goes at {@code NukeExposure.ADAPT_S}. */
-    private static final long APART = 40_000_000;
     private static final long[] FENCE = new long[SLOTS];
     private static final int[] BUFFER = new int[SLOTS], OF = new int[SLOTS];
     private static final Matrix4f NONE = new Matrix4f().zero();
     private static final float[] SEEN = new float[W * H];
     private static int picture = -1, frame, next;
-    private static long asked;
     private static boolean broken;
 
     /** With {@code s} set up to draw the frame in the balls' light: the same program, its answer into the small picture. The caller's framebuffer, viewport and blending are put back. */
     static void ask(ShaderInstance s, NukePass.Frame f, int width, int height) {
         arrived();
-        long now = System.nanoTime();
-        if (broken || now - asked < APART || FENCE[next] != 0) return;
-        asked = now;
+        if (broken || !NukeLight.meterDue() || FENCE[next] != 0) return;
         int drawn = GlStateManager._getInteger(GL30C.GL_DRAW_FRAMEBUFFER_BINDING), read = GlStateManager._getInteger(GL30C.GL_READ_FRAMEBUFFER_BINDING), bound = GL11C.glGetInteger(GL21C.GL_PIXEL_PACK_BUFFER_BINDING);
         int[] at = new int[4];
         GL11C.glGetIntegerv(GL11C.GL_VIEWPORT, at);

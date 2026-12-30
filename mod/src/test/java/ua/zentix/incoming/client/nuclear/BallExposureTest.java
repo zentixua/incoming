@@ -75,6 +75,9 @@ class BallExposureTest {
             NukeLight.update(0, 1, 0);
             for (int i = 1; i <= 60; i++) NukeLight.update(i / 60., 1, 1000);
             double before = NukeLight.frameExposure();
+            float[] field = new float[576];
+            Arrays.fill(field, (float) NukeLight.FIELD);
+            NukeLight.metered(field, NukeLight.meterOf());
             NukeLight.metered(dark, NukeLight.meterOf() - 1);
             NukeLight.update(61 / 60., 1, 1000);
             assertEquals(1, NukeLight.frameExposure() / before, .02, "another world's answer");
@@ -118,6 +121,28 @@ class BallExposureTest {
         assertTrue(Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/fx/layer/NukePass.java")).contains("float day = (float) NukeLight.day(); s.safeGetUniform(\"BallFilm\")"), "with the player's Flash setting");
     }
 
+    /** The meter goes by the show's time, not the clock on the wall: a video export and play ask at the same moments; the first answer after a replay's jump is taken whole, held or not. */
+    @Test
+    void anExportIsAsBrightAsPlay() {
+        NukeLight.reset();
+        try {
+            float[] dark = new float[576];
+            Arrays.fill(dark, (float) NukeLight.FIELD / 5);
+            NukeLight.update(5, 1, 1000);
+            double before = NukeLight.frameExposure();
+            assertTrue(NukeLight.meterDue());
+            NukeLight.metered(dark, NukeLight.meterOf());
+            assertTrue(NukeLight.frameExposure() > 2 * before, "a held moment too");
+            assertTrue(!NukeLight.meterDue(), "the same moment again");
+            NukeLight.update(5.02, 1, 1000);
+            assertTrue(!NukeLight.meterDue());
+            NukeLight.update(5.05, 1, 1000);
+            assertTrue(NukeLight.meterDue());
+        } finally {
+            NukeLight.reset();
+        }
+    }
+
     /** A camera's picture beside the player's own (a screen in the world) keeps its measure to itself. */
     @Test
     void anotherViewDoesNotTouchThePlayersMeter() {
@@ -129,6 +154,7 @@ class BallExposureTest {
             NukeLight.metered(dark, NukeLight.meterOf());
             for (int i = 1; i <= 60; i++) NukeLight.update(i / 60., 1, 1000);
             double own = NukeLight.frameExposure();
+            int asked = NukeLight.meterOf();
             NukeLight.ViewState other = new NukeLight.ViewState();
             other.swap();
             NukeLight.update(1, 1, 1000);
@@ -137,6 +163,11 @@ class BallExposureTest {
             assertEquals(own, NukeLight.frameExposure(), 0);
             NukeLight.update(61 / 60., 1, 1000);
             assertEquals(1, NukeLight.frameExposure() / own, .02);
+            float[] bright = new float[576];
+            Arrays.fill(bright, 1);
+            NukeLight.metered(bright, asked);
+            NukeLight.update(1.5, 1, 1000);
+            assertTrue(NukeLight.frameExposure() < own, "the player's own answer still counts");
         } finally {
             NukeLight.reset();
         }

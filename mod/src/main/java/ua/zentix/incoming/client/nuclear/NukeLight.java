@@ -41,6 +41,11 @@ public final class NukeLight {
     private static double told = 1, shown = 1;
     /** The show the meter is asked in: an answer of the world before is none. */
     private static int show;
+    /** No answer in this show yet: the first is taken whole, so that a replay put to a moment, held there too, is as bright as in play. */
+    private static boolean first = true;
+    /** Game time of the meter's last question, s, and between two of them: by the show's own time, so that a video export, whose frames take as long as they take, asks at the same moments as play. */
+    private static double asked = Double.NaN;
+    private static final double APART = 0.04;
     /**
      * Share of the flash the frame follows by day (presentation, marked): the frame's exposure is the unflashed one times
      * r^{@value}, r = flash exposure / unflashed exposure (DESIGN fireball-light §4.1). A frame fully adapted to the ball's light
@@ -173,17 +178,26 @@ public final class NukeLight {
         // a rebuilt state (seek, world entry, sync, respawn) takes the adaptation of an eye that watched the light since it began
         slow = Double.isNaN(last) ? (x > ABOVE_DAY ? 1 - Math.exp(-Math.max(lasting, 0) / SLOW_UP_S) : 0) : adapt(slow, x, dt);
         // no ball's light: the next one starts by the field's measure, and no late answer is its own
-        if (fire <= 0) { told = 1; show++; }
+        if (fire <= 0) { told = 1; show++; first = true; }
         shown = Double.isNaN(last) ? told : FlashLight.follow(shown, told, dt, NukeExposure.ADAPT_S);
         last = now;
     }
 
-    /** For the meter's next question ({@code BallMeter}). */
-    public static int meterOf() { return show; }
+    /** Whether the meter is to be asked in this frame. */
+    public static boolean meterDue() { return first || !(Math.abs(last - asked) < APART); }
+
+    /** For the meter's question of this frame ({@code BallMeter}). */
+    public static int meterOf() {
+        asked = last;
+        return show;
+    }
 
     /** The meter's answer to a question asked in {@code of}: what each place of the picture gives back ({@code ballMetered} in {@code fx_nuke}), below 0: no land there. */
     public static void metered(float[] places, int of) {
-        if (of == show) told = back(places);
+        if (of != show) return;
+        told = back(places);
+        if (first) shown = told;
+        first = false;
     }
 
     /** What the land in these places gives back against {@link #FIELD}, by the logarithmic mean. */
@@ -440,6 +454,8 @@ public final class NukeLight {
         slow = 0;
         told = shown = 1;
         show++;
+        first = true;
+        asked = Double.NaN;
         setting = 1;
         reached = 1;
         prepared = false;
@@ -455,6 +471,8 @@ public final class NukeLight {
         private double day = 1;
         private double sky = 1;
         private double slow, reached = 1, told = 1, shown = 1;
+        private int show;
+        private boolean first = true;
         private boolean prepared;
         private double preparedAt = Double.NaN;
 
@@ -483,6 +501,12 @@ public final class NukeLight {
             double oldtold = NukeLight.told;
             NukeLight.told = told;
             told = oldtold;
+            int oldshow = NukeLight.show;
+            NukeLight.show = show;
+            show = oldshow;
+            boolean oldfirst = NukeLight.first;
+            NukeLight.first = first;
+            first = oldfirst;
             double oldshown = NukeLight.shown;
             NukeLight.shown = shown;
             shown = oldshown;
