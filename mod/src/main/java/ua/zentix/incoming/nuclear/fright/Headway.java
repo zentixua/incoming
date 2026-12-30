@@ -3,6 +3,7 @@ package ua.zentix.incoming.nuclear.fright;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.pathfinder.Path;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
@@ -22,6 +23,9 @@ public final class Headway {
     private double x, z;
     /** Since when it is where it is, and since when with nobody beside it and no water about it. */
     private long since, alone;
+    /** The cell last left open because others pushed there too. */
+    @Nullable
+    private BlockPos spared;
 
     public void begin(PathfinderMob mob, long now) {
         x = mob.getX();
@@ -38,21 +42,31 @@ public final class Headway {
         return now - since >= LONG || now - alone >= SECOND;
     }
 
+    /** A new fright: what it learnt of the ways before counts no more. */
+    public void forget() {
+        spared = null;
+    }
+
     private static List<PathfinderMob> beside(PathfinderMob mob) {
         return mob.level().getEntitiesOfClass(PathfinderMob.class, mob.getBoundingBox().inflate(0.3, 0, 0.3), m -> m != mob);
     }
 
     /**
      * It came to a stop: the cell it does not get into goes to {@code shut}. One pushed off its way only has to find it again from where it is; one held
-     * up by others who run too as well: they will be gone, and the door they stand in may be the only one.
+     * up beside others who are on a way too as well: they will be gone, and the door they jam may be the only one. A second time at the same cell
+     * it is the cell: nobody gets in there.
      */
-    public static void stopped(PathfinderMob mob, Set<BlockPos> shut) {
+    public void stopped(PathfinderMob mob, Set<BlockPos> shut) {
         Path p = mob.getNavigation().getPath();
         if (p == null || p.isDone()) return;
         // measured, not by the cell it is in: one who steps aside before a doorway it does not fit through is over the cell's edge half the time
         BlockPos was = p.getNodePos(Math.max(0, p.getNextNodeIndex() - 1));
         if (Math.hypot(was.getX() + 0.5 - mob.getX(), was.getZ() + 0.5 - mob.getZ()) > OFF) return;
-        for (PathfinderMob other : beside(mob)) if (!other.getNavigation().isDone()) return;
-        shut.add(p.getNextNodePos());
+        BlockPos next = p.getNextNodePos();
+        if (!next.equals(spared) && beside(mob).stream().anyMatch(m -> !m.getNavigation().isDone())) {
+            spared = next;
+            return;
+        }
+        shut.add(next);
     }
 }

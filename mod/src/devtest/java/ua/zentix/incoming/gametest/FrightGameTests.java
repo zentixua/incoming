@@ -561,6 +561,8 @@ public final class FrightGameTests {
                         double way = came[i] - runs(v, d);
                         h.assertTrue(dropped[0], "the swimmer did not swim");
                         Incoming.LOG.info("GameTest fright corner way {} {}: {}", nanos, i, Math.round(way));
+                        // on land they need 60-80 ticks, the swimmer 145-170; twice held up in a jam at the door (Headway: 60 ticks each) is the most
+                        h.assertTrue(way < (v == swimmer ? 300 : 200), "hides only " + Math.round(way) + " ticks after it could run: " + i);
                         h.assertTrue(!goal(v).cowering() && inside(h, v), "a free one hides outside the house: " + i + " " + goal(v) + " at " + h.relativePos(v.blockPosition()));
                     }
                     for (int i = 0; i < pool.size(); i++) h.setBlock(pool.get(i), dry.get(i));
@@ -595,24 +597,28 @@ public final class FrightGameTests {
                     Headway headway = new Headway();
                     headway.begin(v, 0);
                     int now = 0;
-                    for (; now <= 40; now++) h.assertFalse(headway.none(v, now), "gives up while another wedges it, after " + now);
+                    for (; now <= 25; now++) h.assertFalse(headway.none(v, now), "gives up while another wedges it, after " + now);
                     java.util.Set<BlockPos> shut = new java.util.HashSet<>();
-                    Headway.stopped(v, shut);
+                    headway.stopped(v, shut);
                     h.assertTrue(shut.isEmpty(), "the cell another runner stands in is given up for good: " + shut);
+                    headway.stopped(v, shut);
+                    h.assertTrue(shut.size() == 1, "two push for ever at an opening neither gets into");
+                    shut.clear();
+                    headway.forget();
                     other.discard();
-                    for (; now < 60; now++) h.assertFalse(headway.none(v, now), "gives up as soon as it is free, after " + now);
+                    for (; now < 45; now++) h.assertFalse(headway.none(v, now), "gives up as soon as it is free, after " + now);
                     h.assertTrue(headway.none(v, now), "one alone stands on without headway");
-                    Headway.stopped(v, shut);
+                    headway.stopped(v, shut);
                     h.assertTrue(shut.size() == 1, "one alone does not give up the cell it cannot get into");
                     // a step aside, over the edge of its cell but still before the same doorway
                     shut.clear();
                     v.moveTo(h.absoluteVec(new Vec3(28.7, 12, 33.03)));
-                    Headway.stopped(v, shut);
+                    headway.stopped(v, shut);
                     h.assertTrue(shut.size() == 1, "one that has stepped aside tries the same doorway again");
                     // a whole cell off its way it was pushed: it only has to find the way again
                     shut.clear();
                     v.moveTo(h.absoluteVec(new Vec3(28.5, 12, 33.5)));
-                    Headway.stopped(v, shut);
+                    headway.stopped(v, shut);
                     h.assertTrue(shut.isEmpty(), "one pushed off its way gives up a cell of it: " + shut);
                     v.discard();
                 })

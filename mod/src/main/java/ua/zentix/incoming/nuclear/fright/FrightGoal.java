@@ -130,6 +130,7 @@ public final class FrightGoal extends Goal {
         this.fright = fright;
         beat = Beat.COVER;
         shut.clear();
+        headway.forget();
         balks = 0;
         balked = detour = exposed = false;
         blown = bidden = pulled = heard = false;
@@ -474,7 +475,7 @@ public final class FrightGoal extends Goal {
             return false;
         }
         if (!headway.none(mob, now)) return false;
-        Headway.stopped(mob, shut);
+        headway.stopped(mob, shut);
         halt();
         balks++;
         return true;
@@ -692,6 +693,7 @@ public final class FrightGoal extends Goal {
         }
         beat = Beat.LEAVE;
         shut.clear();
+        headway.forget();
         since = now;
         looks = next = 0;
         blown = false;
