@@ -1,6 +1,7 @@
 package ua.zentix.scene.light;
 
 import java.util.Arrays;
+import ua.zentix.base.api.Curves;
 import ua.zentix.matter.MatterPicture;
 
 /**
@@ -56,7 +57,7 @@ final class FarAir {
             // a cloud, a star or a drop of rain is not the air: the middle half by brightness
             Arrays.sort(in, 0, m); double[] c = new double[3]; int from = m / 4, to = Math.max(m - m / 4, from + 1);
             for (int i = from; i < to; i++) for (int k = 0; k < 3; k++) c[k] += s[4 * (int) in[i] + 1 + k] / (double) (to - from) / light;
-            double good = Math.min(m / 16., 1) * (1 - smooth(0, HIGHEST / 2, low));
+            double good = Math.min(m / 16., 1) * (1 - Curves.smooth(0, HIGHEST / 2, low));
             // over a hill stands the sky and not the horizon, darker by a tenth at 2 degrees: while a better look is remembered a worse one is not asked
             if (good < .02 || good < WORSE * known[w]) continue;
             double a = known[w] < .02 ? 1 : 1 - Math.exp(-seconds / SOON);
@@ -96,7 +97,6 @@ final class FarAir {
         return s.toString();
     }
 
-    private static double smooth(double from, double to, double x) { double t = Math.clamp((x - from) / (to - from), 0, 1); return t * t * (3 - 2 * t); }
     private static float luma(float[] s, int i) { return (float) luma(s[4 * i + 1], s[4 * i + 2], s[4 * i + 3]); }
     static double luma(double r, double g, double b) { return .2126 * r + .7152 * g + .0722 * b; }
 }

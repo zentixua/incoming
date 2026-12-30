@@ -210,16 +210,10 @@ public final class NukeMoment {
         }
     }
 
-    private static final double[] CENTRE = new double[3];
-
     private static Moment moment(ClientNuclear.Active a, Camera camera, Vec3 at, float partial, double age, double wave, boolean met, boolean asleep) {
         FlashLight.Eye light = NukeLight.camera(a);
-        MushroomModel.Shape shape = NukeBall.shape(a, partial);
-        Vec3 ball = a.d.burst();
-        if (shape != null) {
-            NukeBall.centre(a, shape, CENTRE);
-            ball = new Vec3(CENTRE[0], CENTRE[1], CENTRE[2]);
-        }
+        NukeBall.Now now = NukeBall.now(a, partial);
+        Vec3 ball = now == null ? a.d.burst() : now.centre();
         Vec3 to = ball.subtract(at);
         double distance = Math.max(to.length(), 1e-6);
         // the camera's own vectors: read, never changed
