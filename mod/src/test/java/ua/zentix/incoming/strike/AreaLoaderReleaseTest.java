@@ -1,5 +1,6 @@
 package ua.zentix.incoming.strike;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
@@ -50,6 +51,9 @@ class AreaLoaderReleaseTest {
         var field = ServerChunkCache.class.getDeclaredField("chunkMap");
         field.setAccessible(true);
         field.set(chunks, map);
+        var unloads = ChunkMap.class.getDeclaredField("pendingUnloads");
+        unloads.setAccessible(true);
+        unloads.set(map, new Long2ObjectLinkedOpenHashMap<>());
         when(level.getServer()).thenReturn(server);
         when(level.getChunkSource()).thenReturn(chunks);
         when(map.getDistanceManager()).thenReturn(mock(DistanceManager.class));
