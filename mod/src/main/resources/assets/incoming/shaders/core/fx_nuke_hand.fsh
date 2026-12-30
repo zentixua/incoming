@@ -3,9 +3,7 @@
 #moj_import <incoming:pall.glsl>
 #moj_import <incoming:nuke.glsl>
 #moj_import <incoming:scene.glsl>
-#moj_import <incoming:ball_air.glsl>
 #moj_import <incoming:ball_light.glsl>
-#moj_import <incoming:ball_shown.glsl>
 
 // The balls' light on the first-person hand and what it holds, which vanilla draws after the layer and into a cleared depth buffer (client/fx/layer/NukePass:
 // hand): by its own depth, with the same laws as the world. Under a shader pack the hand is in the world's depth and fx_nuke lights it.

@@ -2,16 +2,13 @@
 // flash/fire light): position, neighbor-derived normal, Minecraft face shade, lit pixel channel. World distance map
 // (SceneDepth), inverse view/projection, gaze and face shade passed as parameters; requires pall.glsl (pallScene,
 // pallLinear) before this file.
-// Way from the eye through pixel at to the plane one block ahead of it: a distance along the gaze times this is the place
-vec3 sceneWay(mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size) {
-    vec4 farPoint = invViewProj * vec4((vec2(at) + 0.5) / vec2(size) * 2.0 - 1.0, 1.0, 1.0);
-    return farPoint.xyz / dot(farPoint.xyz, forward);
-}
-
-// World position behind pixel at (eye-relative): depth is distance along view
+// World position behind pixel at (eye-relative): Sampler1 is distance along view
 vec3 sceneAt(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec2 size) {
     ivec2 c = clamp(at, ivec2(0), size - 1);
-    return sceneWay(invViewProj, forward, c, size) * pallScene(texelFetch(depth, c, 0).r);
+    vec2 ndc = (vec2(c) + 0.5) / vec2(size) * 2.0 - 1.0;
+    vec4 farPoint = invViewProj * vec4(ndc, 1.0, 1.0);
+    vec3 dir = normalize(farPoint.xyz / farPoint.w);
+    return dir * (pallScene(texelFetch(depth, c, 0).r) / max(dot(dir, forward), 1e-3));
 }
 
 // A step to a neighbour, a the shorter of r and l: where both lead off to something else (a lone texel of a leaf, a pane's bar) it says
@@ -75,28 +72,6 @@ vec3 sceneNormal(sampler2D depth, mat4 invViewProj, vec3 forward, ivec2 at, ivec
     n = mix(n, n * n * n, clamp((coarse - 0.02) * 10.0, 0.0, 1.0));
     n *= inversesqrt(max(dot(n, n), 1e-20));
     return mix(n, -n, step(0.0, dot(n, p)));
-}
-
-// How far off a face a place on it may be found at distance z, blocks: a third of a pixel's width, so that one pixel past an edge is off it, and the depth buffer's grain (sceneNormal)
-float sceneSlack(mat4 invViewProj, vec3 forward, ivec2 size, float z) {
-    vec4 near = invViewProj * vec4(0.0, 0.0, -1.0, 1.0), far = invViewProj * vec4(0.0, 0.0, 1.0, 1.0), top = invViewProj * vec4(0.0, 1.0, 1.0, 1.0);
-    vec3 middle = far.xyz / far.w;
-    float reach = dot(middle, forward), pixel = z * 2.0 * length(top.xyz / top.w - middle) / (reach * float(size.y));
-    return 1e-4 + 0.3 * pixel + 1.5 * step(z, reach * 0.3) * z * z / (max(dot(near.xyz / near.w, forward), 1e-3) * 16777216.0);
-}
-
-// A normal in two numbers, 0 to 1, and back (octahedral: Cigolle et al. 2014, A Survey of Efficient Representations for Independent Unit Vectors)
-vec2 sceneFolded(vec3 n) {
-    vec2 f = n.xy / max(abs(n.x) + abs(n.y) + abs(n.z), 1e-9);
-    if (n.z < 0.0) f = (1.0 - abs(f.yx)) * (step(vec2(0.0), f) * 2.0 - 1.0);
-    return f * 0.5 + 0.5;
-}
-
-vec3 sceneUnfolded(vec2 kept) {
-    vec2 f = kept * 2.0 - 1.0;
-    vec3 n = vec3(f, 1.0 - abs(f.x) - abs(f.y));
-    if (n.z < 0.0) n.xy = (1.0 - abs(f.yx)) * (step(vec2(0.0), f) * 2.0 - 1.0);
-    return normalize(n);
 }
 
 // Minecraft face shade for axis nearest normal n (ClientLevel.getShade): already in world pixel, while ball face light

@@ -1,17 +1,14 @@
 # /// script
 # dependencies = ["pyopengl", "numpy", "glfw", "pillow"]
 # ///
-"""The nuclear ball's light on the world as shipped (fx_nuke_half, _sort, _even, fx_nuke) against every pixel worked out for itself, on Mesa llvmpipe: no game, display or GPU.
+"""What a nuclear ball's light on the world (fx_nuke) reads and draws, on Mesa llvmpipe: no game, display or GPU.
 
-    uv run tools/ball_price_gl.py [<commit>] [--size 1280x800] [--shots <folder>] [--time]
+    uv run tools/ball_price_gl.py [<commit>] [--size 1280x800] [--shots <folder>]
     WINDOW=1 xvfb-run -a uv run tools/ball_price_gl.py …     # a machine without libEGL (the cloud)
 
-A made-up town, trees with holes in their crowns, poles and plants, drawn with a real 24-bit depth buffer, then lit by the shipped passes in the order of NukePass. A line a view: how far
-the picture is from fx_nuke alone, or from the fx_nuke of <commit> (steps of 255), which share of the pixels is worked out in full, and the texture reads a pixel of the frame in all passes of
-the light against one pass that does it all. The pixels off are nearly all of plants,
-whose crossed leaves stand between two of the game's face shades: worked out alone each takes one or the other by chance. Reads and pixels are counts, the same on every machine;
-milliseconds are measured in the game; --time adds those of this processor, a rough sum of all arithmetic and reads. Exit 1 when a count passes its limit or the
-picture is off."""
+A made-up town, trees with holes in their crowns, poles and plants, drawn with a real 24-bit depth buffer, then lit by the shipped passes in the order of NukePass. A line a view: how far the
+picture is from that by the fx_nuke of <commit> (HEAD), in steps of 255, and the texture reads a pixel of each. Reads are a count, the same on every machine; milliseconds are measured in the
+game. Exit 1 when a view reads more than its limit or the picture is more than a step off."""
 import importlib.util
 import os
 import re
@@ -29,8 +26,8 @@ from OpenGL.GL.shaders import compileShader  # noqa: E402
 
 ROOT = HERE.parents[1]
 SHADERS = "mod/src/main/resources/assets/incoming/shaders/"
-# of the light's passes together: reads a pixel against the one pass for all, pixels worked out in full, pixels more than 3 steps off, mean difference
-MOST_READS, MOST_FULL, MOST_OFF, MOST_MEAN = .85, .12, .03, .4
+# reads a pixel, mean over a view of town: 19 to 25 when this was written
+MOST_READS = 26
 args = sys.argv[1:]
 
 
@@ -45,9 +42,7 @@ def option(name, other):
 
 W, H = map(int, option("--size", "1280x800").split("x"))
 SHOTS = option("--shots", None)
-TIME = "--time" in args
-args = [a for a in args if a != "--time"]
-COMMIT = args[0] if args else None
+COMMIT = args[0] if args else "HEAD"
 
 
 def text(name, commit=None):
@@ -90,10 +85,7 @@ def program(name, commit=None, counts=False):
     code = expand(text(f"core/{name}.fsh", commit), commit)
     if counts:
         code = code.replace("texelFetch(", "countFetch(").replace("textureLod(", "countLod(").replace("#version 150", "#version 150" + COUNT, 1)
-        out = "fragData[0]" if "fragData[" in code else "fragColor"
-        # x: reads, y: this pixel is this program's
-        code = code.replace("discard;", f"{{ {out} = vec4(reads, 0.0, 0.0, 0.0); gone = true; return; }}").replace("void main() {", "bool gone = false;\nvoid told() {")
-        code += f"\nvoid main() {{ told(); if (!gone) {out} = vec4(reads, 1.0, 0.0, 0.0); }}\n"
+        code = code.replace("void main() {", "void told() {") + "\nvoid main() { told(); fragColor = vec4(reads); }\n"
     return link(VERTEX, code)
 
 
@@ -280,10 +272,9 @@ def main():
     g.glBufferData(g.GL_ARRAY_BUFFER, quad.nbytes, quad, g.GL_STATIC_DRAW)
     g.glEnableVertexAttribArray(0)
     g.glVertexAttribPointer(0, 3, g.GL_FLOAT, False, 0, None)
-    linear, names = link(VERTEX, LINEAR), ("fx_nuke_shadow", "fx_nuke_soft", "fx_nuke_half", "fx_nuke_sort", "fx_nuke_even", "fx_nuke")
+    linear, names = link(VERTEX, LINEAR), ("fx_nuke_shadow", "fx_nuke_soft", "fx_nuke")
     P = {n: program(n) for n in names}
-    C = {n: program(n, counts=True) for n in names[2:]}
-    old, oldC = (program("fx_nuke", COMMIT), program("fx_nuke", COMMIT, True)) if COMMIT else (P["fx_nuke"], C["fx_nuke"])
+    old, now = [(program("fx_nuke", c), program("fx_nuke", c, True)) for c in (COMMIT, None)]
     top = base.tops(b)
     heights = [base.texture(30, levels=m) for m in base.maps(top)]
     shapes = picture(8, 128, g.GL_RGBA32F, g.GL_RGBA, np.zeros((128, 8, 4), np.float32))
@@ -300,7 +291,7 @@ def main():
     clear = picture(W, H, g.GL_RGBA16F, g.GL_RGBA, np.broadcast_to(np.array([0, 0, 0, 1], np.float32), (H, W, 4)).copy())
     h, w = (H + 1) // 2, (W + 1) // 2
     failed = []
-    print(f"{W}x{H}, against {'fx_nuke of ' + COMMIT if COMMIT else 'fx_nuke alone'}\n{'view':16} {'age':>4} | {'largest':>7} {'99.9 %':>6} {'over 3':>7} {'mean':>5} | {'in full':>7} | reads a pixel: one pass, all passes (half, sort, even, full)")
+    print(f"{W}x{H}, against fx_nuke of {COMMIT}\n{'view':16} {'age':>4} | largest  mean | reads a pixel: then, now")
     for view, eye, yaw, pitch in VIEWS:
         eye = np.array(eye)
         V, forward = look(yaw, pitch)
@@ -346,64 +337,34 @@ def main():
             g.glDisable(g.GL_BLEND)
             draw(P["fx_nuke_shadow"], target([raw]), w, h, {"Sampler0": none, "Sampler1": far, "Sampler2": heights[0], "Sampler5": heights[1], "Sampler6": heights[2], "Sampler7": shapes}, solids, common)
             draw(P["fx_nuke_soft"], target([soft]), w, h, {"Sampler1": far, "Sampler2": raw, "Sampler5": none}, solids, common)
-            half = [picture(w, h, g.GL_RGBA16F, g.GL_RGBA, how=g.GL_LINEAR), picture(w, h, g.GL_RGBA16F, g.GL_RGBA, how=g.GL_LINEAR), picture(w, h, g.GL_RGBA16, g.GL_RGBA)]
-            sort = picture(w, h, g.GL_RGBA8, g.GL_RGBA)
-            forHalf, forSort = {"Sampler1": far, "Sampler2": game, "Sampler5": soft}, {"Sampler1": far, "Sampler2": half[2], "FxGlass": none}
-            draw(P["fx_nuke_half"], target(half), w, h, forHalf, solids, common)
-            draw(P["fx_nuke_sort"], target([sort]), w, h, forSort, solids, common)
-            shared = {"Sampler0": clear, "Sampler1": far, "FxGlass": none, "Sampler3": none, "Sampler4": none, "Sampler6": sees, "Sampler7": sort}
-            forFull, forEven = shared | {"Sampler2": game, "Sampler5": soft, "Sampler9": frame}, shared | {"Sampler5": half[0], "Sampler2": half[1], "Sampler9": frame}
+            given = {"Sampler0": clear, "Sampler1": far, "Sampler2": game, "Sampler3": none, "Sampler4": none, "Sampler5": soft, "Sampler6": sees, "Sampler9": frame, "FxGlass": none}
 
-            def shown(passes):
+            def shown(p):
                 out = picture(W, H, g.GL_RGBA8, g.GL_RGBA)
-                g.glBindFramebuffer(g.GL_READ_FRAMEBUFFER, target([frame]))
                 to = target([out])
                 g.glBindFramebuffer(g.GL_READ_FRAMEBUFFER, target([frame]))
                 g.glBindFramebuffer(g.GL_DRAW_FRAMEBUFFER, to)
                 g.glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, g.GL_COLOR_BUFFER_BIT, g.GL_NEAREST)
                 g.glEnable(g.GL_BLEND)
                 g.glBlendFuncSeparate(g.GL_ONE, g.GL_SRC_ALPHA, g.GL_ZERO, g.GL_ONE)
-                for p, t, more in passes:
-                    draw(p, to, W, H, t, solids, common | more)
+                draw(p, to, W, H, given, solids, common)
                 g.glDisable(g.GL_BLEND)
                 return np.round(read([out], W, H)[..., :3] * 255)
 
-            def counted(p, t, wide, tall, more, outs=1):
-                kept = [picture(wide, tall, g.GL_RGBA32F, g.GL_RGBA) for _ in range(outs)]
-                draw(p, target(kept), wide, tall, t, solids, common | more)
-                return read(kept, wide, tall)[..., :2]
-            before = shown([(old, forFull, {"BallEven": 0})])
-            after = shown([(P["fx_nuke_even"], forEven, {}), (P["fx_nuke"], forFull, {"BallEven": 1})])
+            def counted(p):
+                kept = picture(W, H, g.GL_RGBA32F, g.GL_RGBA)
+                draw(p, target([kept]), W, H, given, solids, common)
+                return read([kept], W, H)[..., 0]
+            before, after, then, here = shown(old[0]), shown(now[0]), counted(old[1]), counted(now[1])
             off = np.abs(after - before).max(-1)
-            whole = counted(oldC, forFull, W, H, {"BallEven": 0})
-            parts = [counted(C["fx_nuke_half"], forHalf, w, h, {}, 3), counted(C["fx_nuke_sort"], forSort, w, h, {}), counted(C["fx_nuke_even"], forEven, W, H, {}), counted(C["fx_nuke"], forFull, W, H, {"BallEven": 1})]
-            each = [p[..., 0].sum() / (W * H) for p in parts]
-            one, all_, full = whole[..., 0].sum() / (W * H), sum(each), parts[3][..., 1].mean()
-            assert (parts[2][..., 1] + parts[3][..., 1] == 1).all(), "every pixel is written by one of the two programs"
-            print(f"{view:16} {age:4} | {off.max():7.0f} {np.percentile(off, 99.9):6.0f} {100 * (off > 3).mean():6.2f}% {off.mean():5.2f} | {100 * full:6.1f}% | {one:5.1f} {all_:5.1f}  ({', '.join(f'{e:.1f}' for e in each)})")
-            if TIME:
-                import time
-
-                def took(passes):
-                    best = 1e9
-                    for _ in range(4):
-                        g.glFinish()
-                        start = time.perf_counter()
-                        for p, to, wide, tall, t, more in passes:
-                            draw(p, to, wide, tall, t, solids, common | more)
-                        g.glFinish()
-                        best = min(best, time.perf_counter() - start)
-                    return best * 1e3
-                screen = target([picture(W, H, g.GL_RGBA8, g.GL_RGBA)])
-                print(f"{'':22} ms here: one pass {took([(old, screen, W, H, forFull, {'BallEven': 0})]):.0f}, now {took([(P['fx_nuke'], screen, W, H, forFull, {'BallEven': 0})]):.0f}; half {took([(P['fx_nuke_half'], target(half), w, h, forHalf, {})]):.0f}, "
-                      f"sort {took([(P['fx_nuke_sort'], target([sort]), w, h, forSort, {})]):.0f}, even {took([(P['fx_nuke_even'], screen, W, H, forEven, {})]):.0f}, full {took([(P['fx_nuke'], screen, W, H, forFull, {'BallEven': 1})]):.0f}")
+            assert here.max() > 15, "the land is lit"
+            print(f"{view:16} {age:4} | {off.max():7.0f} {off.mean():5.2f} | {then.mean():5.1f} {here.mean():5.1f}")
             if SHOTS:
                 from PIL import Image
                 Path(SHOTS).mkdir(parents=True, exist_ok=True)
-                for name, image in (("one", before), ("shipped", after), ("off", np.minimum(np.repeat(off[..., None], 3, -1) * 8, 255)), ("full", np.repeat(parts[3][..., 1:2] * 255, 3, -1))):
+                for name, image in (("then", before), ("now", after), ("off", np.minimum(np.repeat(off[..., None], 3, -1) * 80, 255))):
                     Image.fromarray(image[::-1].astype(np.uint8)).save(Path(SHOTS) / f"{view.replace(' ', '_')}_{age}_{'veil' if veil else 'plain'}_{name}.png")
-            assert whole[..., 0].max() > 15, "the one pass lights the land"
-            for ok, what in ((all_ <= MOST_READS * one, "reads"), (full <= MOST_FULL, "pixels in full"), ((off > 3).mean() <= MOST_OFF and off.mean() <= MOST_MEAN, "picture")):
+            for ok, what in ((here.mean() <= MOST_READS, "reads"), (off.max() <= 1, "picture")):
                 if not ok:
                     failed.append(f"{view} at {age} s: {what}")
     if failed:

@@ -23,7 +23,7 @@ class NukeLightGentleTest {
     /** A light in linear whites under a ceiling: {@code ballGentle} by the shader's own {@code ballHeld}. */
     private static double held(double light, double ceiling) {
         try {
-            String glsl = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/ball_air.glsl")).replaceAll("//[^\\n]*", "");
+            String glsl = Files.readString(Path.of("src/main/resources/assets/incoming/shaders/include/ball_light.glsl")).replaceAll("//[^\\n]*", "");
             return ceiling <= 0 ? light : light * GlslFunction.parse(glsl.intern(), "ballHeld").call(Map.of("most", light, "ceiling", ceiling));
         } catch (IOException e) {
             throw new IllegalStateException(e);

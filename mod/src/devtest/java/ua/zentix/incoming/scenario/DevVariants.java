@@ -15,9 +15,9 @@ import java.util.function.Consumer;
 /** {@code variants}: the light of a nuclear ball held at one moment ({@code /tick freeze}) and drawn in several ways in turn ({@link BallTimes.Way}), what each costs in one table: what no pass's timer shows is found by leaving parts out. */
 final class DevVariants extends DevTake {
     private static final BallTimes.Way[] WAYS = {BallTimes.Way.AT_ONCE, BallTimes.Way.NO_RAYS, BallTimes.Way.ONE_STEP, BallTimes.Way.NO_MEAN, BallTimes.Way.BODIES_KEPT, BallTimes.Way.NO_FILTER,
-            BallTimes.Way.NO_READING, BallTimes.Way.EVERY_PIXEL, BallTimes.Way.NO_METER, BallTimes.Way.EACH, BallTimes.Way.RESTED, BallTimes.Way.CARRIED, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
+            BallTimes.Way.NO_READING, BallTimes.Way.NO_METER, BallTimes.Way.EACH, BallTimes.Way.RESTED, BallTimes.Way.CARRIED, BallTimes.Way.OFF, BallTimes.Way.SHIPPED, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.OFF};
     /** Of a burst that goes on: these in turn, {@link #TURN} s each, over and over; the first {@link #SKIP} s of a turn are not counted. */
-    private static final BallTimes.Way[] LIVE = {BallTimes.Way.OFF, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.EVERY_PIXEL, BallTimes.Way.NO_METER, BallTimes.Way.NO_READING};
+    private static final BallTimes.Way[] LIVE = {BallTimes.Way.OFF, BallTimes.Way.AT_ONCE, BallTimes.Way.SHIPPED, BallTimes.Way.NO_METER, BallTimes.Way.NO_READING};
     private static final double TURN = .3, SKIP = .1;
     /** Between two ways, s: the last one's frames leave the card, and its clock settles. */
     private static final double SETTLE = 1.5;
@@ -102,7 +102,7 @@ final class DevVariants extends DevTake {
         picture(mc, k + "_" + WAYS[k].name().toLowerCase(Locale.ROOT));
         row(WAYS[k], frames / t, m, drew / 1e6 / Math.max(frames, 1), waited / 1e6 / Math.max(frames, 1), c[2] == 0 ? 0 : c[0] / c[2], c[2] == 0 ? 0 : c[1] / c[2], a);
         if (k + 1 < WAYS.length) { next(now); return false; }
-        return end(table + "card: the whole frame on it, first call to last; draws, waits: the processor in the frame's drawing and between two frames; all ms a frame. at_once is the light with all its rays every frame, each way below it leaves one thing out of that; shipped asks one ray a texel in turn; every_pixel is shipped without the light's half resolution, no_meter without the light meter");
+        return end(table + "card: the whole frame on it, first call to last; draws, waits: the processor in the frame's drawing and between two frames; all ms a frame. at_once is the light with all its rays every frame, each way below it leaves one thing out of that; shipped asks one ray a texel in turn; no_meter is shipped without the light meter");
     }
 
     private void picture(Minecraft mc, String name) {

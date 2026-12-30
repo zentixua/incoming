@@ -30,7 +30,7 @@
 #                         filter, off …): FPS, card, processor and the card's clock of each in one table, about a minute,
 #                         and a picture of each: mod/run/client/shots/way_*.png
 #                         --live: the burst goes on, the ways in turns of .3 s for --each s from that age (--age 0 --each 9)
-#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), every_pixel (no half resolution), no_meter, off, … shipped
+#   tools/dev_client.sh way <name>              a nuclear ball's light in one of those ways until the next word: open (no roof counts), no_meter, off, … shipped
 #   tools/dev_client.sh film <name> '<command>' <seconds> [--from flash|now] [--fps 30] [--rate 4]
 #                         a clip mod/run/client/shots/<name>.mp4, a frame at each exact second of the effect: the world runs at
 #                         <rate> ticks/s meanwhile, so it shows the look, never the speed

@@ -20,9 +20,8 @@ paths:
   - A ray that begins inside solid blocks goes on until it has come out: as the wave breaks a wall the blocks are the rubble's a frame or two before the picture is.
   - `Solids` codes stay under a half for all but whole blocks: ordinary fire takes over a half for solid.
   - A frozen sandbox reads the land over several frames: `wait` before `snap` after a far jump of the camera.
-- The light itself is worked out at half resolution (`fx_nuke_half`), each pixel takes it from the texels on its own face (`fx_nuke_sort`, `fx_nuke_even`), and what lies on none (edges, corners, water, panes, the
-  hand) goes through `fx_nuke` pixel by pixel. A change of the light goes into the includes both read (`ball_light.glsl`, `ball_face.glsl`), then `uv run tools/ball_price_gl.py`. Same moment in game: ways `every_pixel` and `shipped`.
-- The light meter (`BallMeter`) is read without a change of number format, by the card's own copy into memory mapped for good, and has a timer of its own (`meter`): a reading the driver has to wait for shows up in whatever pass is timed round it.
+- The light meter (`BallMeter`) is read as the card holds it, by the card's own copy into memory mapped for good, and has a timer of its own (`meter`). Read with a change of number format into a buffer mapped each time, it cost
+  1-2 ms a frame and single frames of 25, and that stood under the name of the pass it was timed with (RTX 4070 Ti SUPER). The world's light itself at half resolution was no cheaper than at full (.32 against .30 ms).
 - One ray a texel a frame, the mean of the last frames by the texel's place in the world (`BallShadow.frames`); fast frames let every second square rest (`rests`). Flicker is judged at the ways `each`
   and `rested` of `dev_client.sh way`, held, picture against picture: on a slow machine `shipped` drops its memory between frames. What it costs: `tools/dev_client.sh variants` (held, and `--live`), by pass `probe`.
 - A card runs neighbouring pixels in step: which ray a texel asks is chosen before the loop. A loop over all four that skips three costs near all four, as each neighbour asks another one.

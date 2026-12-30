@@ -287,9 +287,6 @@ In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`;
   [Teardown](https://juandiegomontoya.github.io/teardown_breakdown.html), one jittered ray and the frame before). A denoiser of the shelf costs what our filter does or more
   ([SIGMA](https://github.com/NVIDIA-RTX/NRD), .40 ms on an RTX 4080 at 1440p). Not taken yet, the next step if the rays are still dear: squares sorted before the rays, rays only where the answer is open
   ([AMD's classifier](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/classifier/)).
-- **The light at half resolution.** Light, shade and haze run evenly over a face, the colours of blocks do not: the first are worked out for every fourth pixel (`fx_nuke_half`) and laid on the frame's own
-  colours at full resolution (`fx_nuke_even`), as in inferred lighting
-  ([Kircher, Lawrance 2009](https://faculty.digipen.edu/~gherron/references/References/DeferredShading/inferred_lighting_paper.pdf): light at a lower resolution, a filter that knows the edges). A pixel takes the light only of texels whose face it lies on (`fx_nuke_sort`); where it lies on none, or two faces meet, it is worked out for itself by `fx_nuke`.
 - **One answer all round** is not laid together: the filter passes it on and says so in its alpha, and the composite reads one texel there for eight.
 - **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
   they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is

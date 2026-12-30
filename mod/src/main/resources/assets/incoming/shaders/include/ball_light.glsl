@@ -1,10 +1,39 @@
-// Light of the nuclear balls on the world's faces (fx_nuke, fx_nuke_half, fx_nuke_hand); after pall.glsl, nuke.glsl and ball_air.glsl.
+// Light of the nuclear balls on the world's faces (fx_nuke, fx_nuke_hand); after pall.glsl and nuke.glsl.
 
+// the strongest balls and caps at the eye: place from it and radius; light on a white wall at the surface, the frame's exposure in it, and the air's extinction
+uniform mat4 PallBalls;
+uniform mat4 PallBallLight;
 // ceiling of each one's light, 0: none
 uniform vec4 BallHeld;
 // the dust of each one's wave (UnderDust): how far its edge is from ground zero, length behind it where the wind still lifts, optical depth from above, top; height of the ground at the eye from it
 uniform mat4 BallDust;
 uniform float BallGround;
+// how the lit frame is brought to the screen, of the day (NukeLight.day): x, by the film curve of a shader pack that drew it (packLit); y, its bright end drawn together (ballShown). 0 by night and with the flash switched off
+uniform vec2 BallFilm;
+// outdoor air near the eye (scene/view/OpenAir)
+uniform sampler3D PallOpen;
+uniform vec4 PallOpenAt;
+uniform vec3 PallOpenWrap;
+
+// Share of outdoor air at p from the eye; past the window, where the ray to it leaves it: the ray goes through air, so a long adit stays closed
+float nukeOpen(vec3 p) {
+    if (PallOpenAt.w < 0.5) return 1.0;
+    vec3 e = -PallOpenAt.xyz, t = vec3(1e9);
+    if (abs(p.x) > 1e-6) t.x = (step(0.0, p.x) * PALL_OPEN_SIZE.x - e.x) / p.x;
+    if (abs(p.y) > 1e-6) t.y = (step(0.0, p.y) * PALL_OPEN_SIZE.y - e.y) / p.y;
+    if (abs(p.z) > 1e-6) t.z = (step(0.0, p.z) * PALL_OPEN_SIZE.z - e.z) / p.z;
+    vec3 q = clamp(e + p * clamp(min(min(t.x, t.y), t.z), 0.0, 1.0), vec3(0.5), PALL_OPEN_SIZE - 0.5);
+    // the engine's light, or what stands for it while a wall breaks (OpenAir.late)
+    vec2 light = texelFetch(PallOpen, (ivec3(floor(q)) + ivec3(PallOpenWrap)) % ivec3(PALL_OPEN_SIZE), 0).ra;
+    return max(light.x, light.y);
+}
+
+// What a light whose strongest channel is most is taken by to stay under a ceiling: one share for all channels, so the hue stays. Each channel held by itself turns orange light
+// white, then green, in rings
+float ballHeld(float most, float ceiling) {
+    return 1.0 / sqrt(1.0 + most * most / (ceiling * ceiling));
+}
+
 // A ball's light for a player who switched the flash off (NukeLight.GENTLE): brought under the ceiling most as a whole, so that no land near the ball is white; most 0: as it is
 vec3 ballGentle(vec3 light, float most) {
     if (most <= 0.0) return light;
@@ -48,6 +77,12 @@ vec3 ballLight(vec3 p, vec3 n, vec4 seen, float open, float traced) {
     return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
 }
 
+// presentation: how much more red a green thing gives back in the balls' light than its colour under the sky says: on film of a burst over a field the grass is golden, and by
+// the block's own colour under orange light it was lime. world is the pixel, linear
+float ballGold(vec3 world) {
+    return 1.0 + 0.9 * max(world.g - world.r, 0.0) / max(world.r, 1e-3);
+}
+
 // The balls in level water at p, seen from the eye, linear on white: a path of light toward the eye. The slopes of small waves are spread evenly round zero (Cox and Munk 1954,
 // mean square .04: a fresh breeze, est.), the disc spreads them more; Fresnel by Schlick. Light on a white wall is E, so of a mirror E·F·exp(-tan²/s)/(4·s·cos·cos⁴)
 vec3 ballGlitter(vec3 p, vec4 seen, float open, float traced) {
@@ -66,4 +101,22 @@ vec3 ballGlitter(vec3 p, vec4 seen, float open, float traced) {
         sum += ballGentle(PallBallLight[i].rgb * (ballDust(BallDust[i], length(l.xz), p.y - BallGround) * nukeBallFalloff(d2, b.w * b.w) * exp(-PallBallLight[i].w * d) * mix(open, seen[i], traced) * mirror * exp(-slope / spread) / (4.0 * spread * max(toEye.y, 0.15) * up * up * up * up)), BallHeld[i]);
     }
     return ballGentle(sum, step(1e-9, dot(BallHeld, vec4(1.0))) * 0.7);
+}
+
+// Light on the lit world to the screen, linear: washed toward white far over it (PALL_CROSS, pallWashWhite); by day the bright end is drawn together under white (pallPeak), by night cut off
+// there, hue kept both ways. own: what of it was there without the balls: that stays as it is, or snow and far haze would grow dull with the first light of a ball and jump back with the last
+vec3 ballShown(vec3 lit, vec3 own) {
+    float drawn = BallFilm.y * smoothstep(0.0, 0.3, 1.0 - dot(own, PALL_LUMA) / max(dot(lit, PALL_LUMA), 1e-6));
+    lit += vec3(PALL_CROSS * max(dot(lit, PALL_LUMA) - 1.0, 0.0));
+    lit = pallWashWhite(lit);
+    return mix(lit / max(max(max(lit.r, lit.g), lit.b), 1.0), pallPeak(lit), drawn);
+}
+
+// A shader pack's finished frame has been through its film curve: what it shows as f stands for more light than f, and more of the light does not make it so many times as bright. So the light
+// is taken back through the curve, the ball's added there, and shown through it again; multiplied as a plain colour, sunlit land was one flat orange at white. The curve is x / (1 + x)
+// (Reinhard et al. 2002, eq. 3): t times the light then shows t f / (1 + (t - 1) f), Photon's own curve (Lottes 2016) within .06 from a third of white on, .1 in darker land (BallExposureTest).
+// own: the frame's channel at the frame's exposure, as the sky beside it has it; block: what the frame would show under one white; added: the ball's light, whites. All linear
+float packLit(float own, float block, float added) {
+    float light = own / max(1.0 - own, 0.004) + added * block / max(1.0 - block, 0.25);
+    return light / (1.0 + light);
 }
