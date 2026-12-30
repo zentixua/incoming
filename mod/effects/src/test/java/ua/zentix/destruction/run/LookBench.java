@@ -29,9 +29,9 @@ final class LookBench {
         }
     }
 
-    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; and twelve glazed towers wall to wall, 430,000. */
+    /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; twelve glazed towers wall to wall, 430,000; and the first with floors of boards, which burn. */
     private enum Place {
-        QUARTER(30, 24), TOWERS(41, 46);
+        QUARTER(30, 24), TOWERS(41, 46), BOARDED(30, 24);
 
         /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
         final int x, z;
@@ -42,7 +42,11 @@ final class LookBench {
         }
 
         Dense town() {
-            if (this == QUARTER) return Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
+            if (this != TOWERS) {
+                Dense t = Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
+                if (this == BOARDED) for (int i = 0; i < t.all.length; i++) if (i % t.h + t.y0 > 0 && t.all[i] == Stuffs.CONCRETE) t.all[i] = Stuffs.BOARDS;
+                return t;
+            }
             Dense one = Dense.of(Buildings.lobby(30, Stuffs.CONCRETE), 0, 0, 0, 26, 120, 36);
             Town none = new Town();
             Stuff[] all = new Stuff[108 * 121 * 111];
@@ -70,12 +74,16 @@ final class LookBench {
     /** What the event takes in this tick; false: there is no more of it. */
     private static boolean event(Collapse c, Dense t, Place p, String scene, int tick) {
         int x = p.x, z = p.z;
-        boolean q = p == Place.QUARTER;
-        if (!scene.equals("salvo") && tick > 0) return false;
+        boolean q = p != Place.TOWERS;
+        if (scene.startsWith("fire")) return fire(c, scene.equals("fire") ? 1 : 12, tick);
+        if (scene.equals("embers")) return embers(c, t, tick);
+        if (scene.equals("burning") && tick >= 100) return embers(c, t, tick - 100);
+        if (!scene.equals("salvo") && tick > 0) return scene.equals("burning");
         switch (scene) {
             // a block or two of a wall or a floor that bear nothing much
             case "nothing" -> box(c, t, q ? 30 : 30, q ? 9 : 11, q ? 24 : 45, q ? 31 : 31, q ? 9 : 11, q ? 24 : 45);
-            case "tnt" -> ball(c, t, q ? 24 : x, 1, q ? 30 : z, 2.6);
+            // "burning": and then a fire, which finds that the building was looked at already
+            case "tnt", "burning" -> ball(c, t, q ? 24 : x, 1, q ? 30 : z, 2.6);
             case "corner" -> ball(c, t, q ? 24 : 27, 1, q ? 24 : 37, 3.4);
             case "half" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 30 : 40, 2, q ? 37 : 73);
             case "foot" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 37 : 53, 2, q ? 37 : 73);
@@ -88,6 +96,24 @@ final class LookBench {
             default -> throw new IllegalArgumentException(scene);
         }
         return true;
+    }
+
+    /** Boards of floors burn through one after another, a tenth of their strength at a time, each on a floor of its own; nothing else is broken. */
+    private static boolean fire(Collapse c, int blocks, int tick) {
+        for (int i = 0; i < blocks; i++) {
+            int t = tick - i * 60;
+            if (t >= 0 && t <= 300 && t % 30 == 0) c.weakened(27 + i % 4, 3 + 4 * (i % 9), 28 + i % 5, t == 300 ? 0 : 1 - t / 300f);
+        }
+        return tick < 300 + blocks * 60;
+    }
+
+    /** Blocks here and there in four houses that char and stay: every one loses half its strength in half a minute, and nothing comes of it. */
+    private static boolean embers(Collapse c, Dense t, int tick) {
+        for (int i = 0; i < 40; i++) {
+            int at = tick - i * 25, x = 1 + (i * 37 + 5) % 60, z = 1 + (i * 53 + 11) % 60, y = 3 + 4 * (i * 7 % 8);
+            if (at >= 0 && at <= 300 && at % 60 == 0 && t.at(x, y, z).solid()) c.weakened(x, y, z, 1 - at / 600f);
+        }
+        return tick < 1300;
     }
 
     private static void ball(Collapse c, Cells t, int x, int y, int z, double r) {

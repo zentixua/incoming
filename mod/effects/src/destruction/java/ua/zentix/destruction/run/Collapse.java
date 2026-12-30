@@ -126,7 +126,16 @@ public final class Collapse {
     /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. */
     private static final int NEAR = 16;
     /** For tests. */
-    boolean asksNear = true;
+    boolean asksNear = true, keepsNear = true;
+    /**
+     * The near look by which all stood when it was last asked, with all that was weak then, and between which corners that lay: the next answer asks it only what has burnt since. Null: to be made anew.
+     */
+    private @Nullable Frame near;
+    private int[] burnt = corners();
+    /** What it has been told of. */
+    private final LongOpenHashSet told = new LongOpenHashSet();
+    /** Times such a look was made, for the bench and the tests. */
+    int nears;
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
@@ -368,6 +377,7 @@ public final class Collapse {
             asks = true;
         }
         before = after;
+        near = null;
         if (solids != null) solids.changed();
         // what the frame knows is no longer what stands
         if (other && frame != null) tore = due = true;
@@ -422,6 +432,7 @@ public final class Collapse {
      */
     private void drop(LongOpenHashSet places) {
         if (places.isEmpty()) return;
+        near = null;
         if (why != null) why.accept(places.size() + " blocks have lost their hold and come down");
         int n = 0;
         int[] x = new int[places.size()], y = x.clone(), z = x.clone();
@@ -447,6 +458,7 @@ public final class Collapse {
             if (first.at(x, y, z).form() == Stuff.Form.VOID) stood.put(key(x, y, z), was[i]);
             if (now.get(x, y, z) == Changed.NONE && at(x, y, z).equals(was[i])) now.put(x, y, z, EMPTY);
         }
+        near = null;
         if (falls) drop(Frame.beside(this::at, first, this::kept, this::loose, at, why));
     }
 
@@ -608,6 +620,7 @@ public final class Collapse {
                 } else {
                     weak.remove(k);
                     pending.remove(k);
+                    if (near != null) near.remove(x, y, z);
                 }
             }
             return;
@@ -664,6 +677,7 @@ public final class Collapse {
                 sz[c++] = old.z[i];
             }
             looks++;
+            near = null;
             frame = Frame.around(new Cells() {
                 @Override
                 public Stuff at(int x, int y, int z) {
@@ -736,13 +750,17 @@ public final class Collapse {
     /** What the events have taken since the last look, by material, and between which corners. */
     private String gone() {
         Map<String, Integer> what = new TreeMap<>();
-        int[] c = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        int[] c = corners();
         for (int i = 0; i < px.size(); i++) {
             Stuff s = pending.get(key(px.getInt(i), py.getInt(i), pz.getInt(i)));
             what.merge(s == null ? "weakened" : s.name(), 1, Integer::sum);
             corners(c, px.getInt(i), py.getInt(i), pz.getInt(i));
         }
         return "an event took " + what + (px.isEmpty() ? "" : box(c)) + (tore ? ", the world or the ground has changed" : "");
+    }
+
+    private static int[] corners() {
+        return new int[]{Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
     }
 
     private static void corners(int[] c, int x, int y, int z) {
@@ -760,7 +778,7 @@ public final class Collapse {
 
     private void tell(Frame.Loose l) {
         if (why == null) return;
-        int[] c = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        int[] c = corners();
         for (int i : l.nodes()) corners(c, frame.x[i], frame.y[i], frame.z[i]);
         why.accept(l.nodes().length + " blocks let go" + box(c) + ", of " + frame.n + " looked at: " + l.why());
     }
@@ -950,18 +968,37 @@ public final class Collapse {
      * This one only answers that nothing gives. Where a single bond does the building is looked at as far as ever, as it stood before; what was taken is kept for that, or for the next question.
      */
     private boolean stands() {
+        boolean known = near != null && keepsNear;
+        for (long k : weak.keySet()) {
+            int x = keyX(k), y = keyY(k), z = keyZ(k);
+            known &= told.contains(k) || x >= burnt[0] && y >= burnt[1] && z >= burnt[2] && x <= burnt[3] && y <= burnt[4] && z <= burnt[5] && near.at(x, y, z) >= 0;
+        }
+        // that something gives is said only by a look from the beginning
+        if (known && bears()) return true;
         int n = weak.size(), i = 0;
         int[] x = new int[n], y = new int[n], z = new int[n];
+        burnt = corners();
+        told.clear();
         for (long k : weak.keySet()) {
             x[i] = keyX(k);
             y[i] = keyY(k);
-            z[i++] = keyZ(k);
+            z[i] = keyZ(k);
+            corners(burnt, x[i], y[i], z[i++]);
         }
-        Frame near = Frame.around((bx, by, bz) -> {
+        nears++;
+        near = Frame.around((bx, by, bz) -> {
             Stuff s = pending.get(key(bx, by, bz));
             return s == null ? at(bx, by, bz) : s;
         }, x, y, z, n, NEAR);
-        for (i = 0; i < n; i++) near.weaken(x[i], y[i], z[i], weak.get(key(x[i], y[i], z[i])));
+        if (bears()) return true;
+        near = null;
+        return false;
+    }
+
+    /** Whether nothing gives in {@link #near} for all that is weak by now. */
+    private boolean bears() {
+        for (var w : weak.long2FloatEntrySet()) near.weaken(keyX(w.getLongKey()), keyY(w.getLongKey()), keyZ(w.getLongKey()), w.getFloatValue());
+        told.addAll(weak.keySet());
         while (!near.gave() && near.step(LOOKS * DT)) {}
         return !near.gave();
     }
