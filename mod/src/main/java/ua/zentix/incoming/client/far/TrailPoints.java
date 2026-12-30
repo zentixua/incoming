@@ -41,11 +41,12 @@ final class TrailPoints {
     /** Share of the point's matter the volume has ({@code FarFlightView.share}), 0…1; the trail carries the rest. */
     final float[] engine = new float[CAPACITY];
     /**
-     * Axis bends ({@code TrailModel.wander}) at the knots k and the next ({@code FarFlightView.knotAfter}), ages in ticks (x, y, z —
-     * six numbers per point): the frame interpolates, each knot computed once. bendAge is k (−1 — not computed).
+     * The point's law at two knots of its age ({@code FarFlightView.knotAfter}), between which the frame draws lines: {@link #KNOT} numbers each, the axis's bend (x, y, z), rise, σ, m,
+     * extinction per metre of trail, m, and albedo. knotAge is the first knot, ticks (−1 — not computed).
      */
-    final int[] bendAge = new int[CAPACITY];
-    final float[] bend = new float[6 * CAPACITY];
+    final int[] knotAge = new int[CAPACITY];
+    static final int KNOT = 7;
+    final float[] knots = new float[2 * KNOT * CAPACITY];
     /** Stability class at birth: used for lifetime and spreading alike. */
     final float[] stability = new float[CAPACITY];
     /**
@@ -103,7 +104,7 @@ final class TrailPoints {
         ground[i] = 0;
         clearance[i] = Float.POSITIVE_INFINITY;
         engine[i] = 0;
-        bendAge[i] = -1;
+        knotAge[i] = -1;
         last[i] = false;
         // trail resumed (path present again) — previous end is no longer an end
         if (holds(prev)) last[index(prev)] = false;
@@ -157,6 +158,12 @@ final class TrailPoints {
      */
     void age(long ticks) {
         for (long s = first; s < next; s++) birth[index(s)] -= ticks;
+    }
+
+    /** No volume carries a part of any trail any more: each point is whole, and its law is worked out anew. */
+    void whole() {
+        Arrays.fill(engine, 0);
+        Arrays.fill(knotAge, -1);
     }
 
     /** Projectile trail vanishes immediately (all-clear: flight ended without explosion). */

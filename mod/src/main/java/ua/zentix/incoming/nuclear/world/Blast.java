@@ -59,8 +59,8 @@ import java.util.List;
  * Reach: each block decision reads at most 16 blocks away, neighboring-chunk width in window.
  */
 record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<BlockState> treeLogs) {
-    /** {@code Direction.values()} copies its array on every call; loops over neighbours read this one. */
-    private static final net.minecraft.core.Direction[] DIRECTIONS = net.minecraft.core.Direction.values();
+    /** Steps to the six neighbours, in the order of {@link Direction}: down, up, then along z, along x. */
+    static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
     /** Pressure penetration depth through opening, blocks. */
     static final int SKY_DEPTH = 4;
     /**
@@ -76,6 +76,8 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
     private static final int SEEN = 7;
     /** Toppling slenderness threshold and maximum thickness. */
     private static final int SLENDER = 4, MAX_TOPPLE = 6;
+    /** Lever arm taken at most, blocks. */
+    private static final int TALLEST = 64;
     /** The wave is one over a cell of this many blocks, as a power of two. */
     private static final int GRAIN = 2;
     /** Blocks deep the strength law takes for a plate; thicker is a mass, which the wave does not bend. */
@@ -124,7 +126,11 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                 /** Clear window glass and panes ({@link ModTags#SHATTERS} blocking no light; not tinted): the pulse passes, {@code RuinPlanner.GLASS} of it. */
                 GLAZING = 1 << 28,
                 /** A falling block passes it ({@link FallingBlock#isFree}: air, fire, liquid, replaceable). */
-                FREE = 1 << 29;
+                FREE = 1 << 29,
+                /** Wave-breakable anywhere; a log depends on whether it is a standing tree trunk ({@code Solver#breakable}). */
+                BREAKABLE = 1 << 30,
+                /** Held by the block beside it, though it bears or is a leaf by its shape ({@link Collapse#attached}). */
+                ATTACHED = 1 << 31;
         /** Flash fuel class ({@link Kindling#of}) in two bits from here: 0 none, else {@link #FUELS}[value − 1]. */
         static final int FUEL_SHIFT = 26;
         static final ua.zentix.incoming.nuclear.model.PulseIgnition.Fuel[] FUELS = {ua.zentix.incoming.nuclear.model.PulseIgnition.Fuel.PAPER,
@@ -152,11 +158,6 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         /** Opaque to heightmap {@code RuinPlan.HEIGHTMAP_TYPES[type]}. */
         boolean opaque(int type) {
             return (flags & OPAQUE << type) != 0;
-        }
-
-        /** Wave-breakable anywhere; a log depends on whether it is a standing tree trunk ({@code Solver#breakable}). */
-        boolean breakable() {
-            return !fixed && !log && stuff.form() != Stuff.Form.VOID && stuff.form() != Stuff.Form.FIRM;
         }
     }
 
@@ -273,10 +274,13 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         if (FallingBlock.isFree(st)) flags |= Props.FREE;
         var fuel = Kindling.of(st);
         if (fuel != null) flags |= (java.util.Arrays.asList(Props.FUELS).indexOf(fuel) + 1) << Props.FUEL_SHIFT;
+        Stuff stuff = fixed ? FIRM : Materials.of(st);
+        if (!fixed && !log && stuff.form() != Stuff.Form.VOID && stuff.form() != Stuff.Form.FIRM) flags |= Props.BREAKABLE;
+        if (Collapse.attached(st)) flags |= Props.ATTACHED;
         return new Props(r, st.isAir(), full, bearing, span, liquid, waterlogged, leaves, log, fixed, fixed && destroy < 0, destroy >= 1, st.is(BlockTags.MINEABLE_WITH_AXE),
                 flags, st.getLightBlock(at, BlockPos.ZERO),
                 LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.UP), LightEngine.getOcclusionShape(at, BlockPos.ZERO, st, Direction.DOWN),
-                RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, fixed ? FIRM : Materials.of(st));
+                RuinPlan.normal(st), FlashChar.material(st) | FlashChar.hash(st.getBlock()) << 2, stuff);
     }
 
     /** Block whose block entity holds items: probe a detached instance once per state (constructors take no world). */
@@ -303,9 +307,9 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
 
     /** Solver buffers per thread: one solver takes them at a time; nested solver uses its own. */
     private static final class Buffers {
-        byte[] sky = new byte[0];
-        long[] gone = new long[0];
+        byte[] air = new byte[0];
         long[] trunk = new long[0];
+        WaveLoad[] loads = new WaveLoad[0];
         boolean busy;
     }
 
@@ -315,9 +319,9 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
     static void releaseBuffers() {
         Buffers b = BUFFERS.get();
         if (b.busy) return;
-        b.sky = new byte[0];
-        b.gone = new long[0];
+        b.air = new byte[0];
         b.trunk = new long[0];
+        b.loads = new WaveLoad[0];
     }
 
     /**
@@ -341,7 +345,9 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         /** Third round ({@link Blast#remnants}): every window chunk's breaches count as breaches. */
         int[] remnants(Blast[] blasts, int margin) {
             skyAir();
-            IntArrayList breaks = new IntArrayList();
+            int all = 0;
+            for (Blast b : blasts) if (b != null) all += b.removed().length;
+            IntArrayList breaks = new IntArrayList(all);
             for (int k = 0; k < 9; k++) {
                 if (blasts[k] == null) continue;
                 int bx = (k % 3) << 4, bz = (k / 3) << 4;
@@ -349,8 +355,9 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                     int wx = bx + (c & 15), wz = bz + ((c >> 4) & 15), y = w.minY + ((c >>> RuinPlan.SECTION_SHIFT) << 4) + ((c >> 8) & 15);
                     if (!inside(wx, y, wz)) continue;
                     int i = idx(wx, y, wz);
-                    set(gone, i);
-                    breaks.add(i);
+                    air[i] |= GONE;
+                    // farther out nothing beside it is asked about
+                    if (wx >= LO - ROUND_ONE - 1 && wx <= HI + ROUND_ONE && wz >= LO - ROUND_ONE - 1 && wz <= HI + ROUND_ONE) breaks.add(i);
                 }
             }
             trunks(false);
@@ -370,12 +377,17 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         final int yb, yt, h;
         /** Lowest top within {@link #SKY_DEPTH} + 1: no sky openings below. */
         final int[] lowTop = new int[SIDE * SIDE];
-        /** Sky-connected air depth (1…{@link #SKY_DEPTH}); above column top, sky without stored entry. */
-        final byte[] sky;
-        final long[] gone;
+        /**
+         * Air the wave is in, by {@link #idx}: 0 none; from 1 how deep under the sky ({@link #SKY_DEPTH}, then what breaches let in), 1 over the
+         * column's top; negative ({@link #GONE}) what is broken.
+         */
+        final byte[] air;
+        static final byte GONE = Byte.MIN_VALUE;
         /** Logs of standing tree trunks ({@link #trunks}): a trunk falls only whole, never block by block. */
         final long[] trunk;
-        /** Thread buffers {@link #sky}, {@link #gone} and {@link #trunk} ({@link #BUFFERS}). */
+        /** Horizontal distance from the burst by column, blocks, where decisions are made. */
+        final double[] away = new double[SIDE * SIDE];
+        /** Thread buffers {@link #air}, {@link #trunk} and {@link #loads} ({@link #BUFFERS}). */
         final Buffers pooled;
         private final boolean spread;
         final List<long[]> trees = new ArrayList<>();
@@ -419,32 +431,37 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
             this.yt = Math.min(w.maxY - 1, maxTop + 1);
             this.h = Math.max(1, yt - yb + 1);
             this.spread = w.spread(yb, yt);
-            int n = SIDE * SIDE * h, words = (n + 63) >> 6;
+            int n = SIDE * SIDE * h, words = (n + 63) >> 6, cells = LOADS * LOADS * ((yb + h - 1 >> GRAIN) - (yb >> GRAIN) + 1);
             Buffers b = BUFFERS.get();
-            if (b.busy) {
-                this.sky = new byte[n];
-                this.gone = new long[words];
-                this.trunk = new long[words];
-                this.pooled = null;
-            } else {
-                if (b.sky.length < n) b.sky = new byte[n];
-                if (b.gone.length < words) b.gone = new long[words];
-                if (b.trunk.length < words) b.trunk = new long[words];
-                java.util.Arrays.fill(b.sky, 0, n, (byte) 0);
-                java.util.Arrays.fill(b.gone, 0, words, 0L);
-                java.util.Arrays.fill(b.trunk, 0, words, 0L);
-                this.sky = b.sky;
-                this.gone = b.gone;
-                this.trunk = b.trunk;
-                b.busy = true;
-                this.pooled = b;
+            // a solver inside another one on this thread has its own
+            if (b.busy) b = new Buffers();
+            if (b.air.length < n) b.air = new byte[n];
+            else java.util.Arrays.fill(b.air, 0, n, (byte) 0);
+            if (b.trunk.length < words) b.trunk = new long[words];
+            else java.util.Arrays.fill(b.trunk, 0, words, 0L);
+            if (b.loads.length < cells) b.loads = new WaveLoad[cells];
+            this.air = b.air;
+            this.trunk = b.trunk;
+            this.loads = b.loads;
+            b.busy = true;
+            this.pooled = b;
+            for (int wz = 0; wz < SIDE; wz++) {
+                for (int wx = 0; wx < SIDE; wx++) {
+                    if (!w.has(wx, wz)) continue;
+                    for (int y = Math.max(yb, topOr(wx, wz) + 1); y < yb + h; y++) air[idx(wx, y, wz)] = 1;
+                    if (wx >= LO - ROUND_ONE && wx < HI + ROUND_ONE && wz >= LO - ROUND_ONE && wz < HI + ROUND_ONE) {
+                        away[wz * SIDE + wx] = Math.hypot(burst.x - (w.x0 + wx + 0.5), burst.z - (w.z0 + wz + 0.5));
+                    }
+                }
             }
         }
 
         /** Return buffers to shared storage. */
         void close() {
             if (spread) w.fold();
-            if (pooled != null) pooled.busy = false;
+            // nothing of this burst stays with the thread
+            java.util.Arrays.fill(loads, null);
+            pooled.busy = false;
         }
 
         int topOr(int wx, int wz) {
@@ -469,17 +486,14 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         }
 
         boolean isGone(int wx, int y, int wz) {
-            return inside(wx, y, wz) && bit(gone, idx(wx, y, wz));
+            return inside(wx, y, wz) && air[idx(wx, y, wz)] < 0;
         }
 
         /** Sky-connected air: above column top, within {@link #SKY_DEPTH} inside, or breach. */
         boolean open(int wx, int y, int wz) {
             if (wx < 0 || wx >= SIDE || wz < 0 || wz >= SIDE) return false;
-            if (y >= w.maxY) return true;
-            if (y > w.top(wx, wz)) return w.has(wx, wz);
-            if (y < yb || y > yt) return false;
-            int i = idx(wx, y, wz);
-            return sky[i] > 0 || bit(gone, i);
+            if (y >= yb && y < yb + h) return air[idx(wx, y, wz)] != 0;
+            return y >= w.maxY || y > w.top(wx, wz) && w.has(wx, wz);
         }
 
         Blast run(boolean blockDamage, boolean treeFall) {
@@ -487,32 +501,30 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                 skyAir();
                 trunks(treeFall);
                 IntArrayList round = new IntArrayList();
-                for (int wz = LO - ROUND_ONE; wz < HI + ROUND_ONE; wz++) {
-                    for (int wx = LO - ROUND_ONE; wx < HI + ROUND_ONE; wx++) {
-                        int t = w.top(wx, wz);
-                        if (t == Integer.MIN_VALUE || !w.has(wx, wz)) continue;
-                        int low = Math.max(yb, Math.min(t, lowTop[wz * SIDE + wx]) - SKY_DEPTH - 1);
-                        for (int y = Math.min(t, yt); y >= low; y--) {
+                // layer by layer, as the blocks lie in memory
+                for (int y = yt; y >= yb; y--) {
+                    for (int wz = LO - ROUND_ONE; wz < HI + ROUND_ONE; wz++) {
+                        for (int wx = LO - ROUND_ONE; wx < HI + ROUND_ONE; wx++) {
+                            int t = w.top(wx, wz);
+                            if (y > t || y < Math.min(t, lowTop[wz * SIDE + wx]) - SKY_DEPTH - 1 || air[idx(wx, y, wz)] != 0 || !w.has(wx, wz)) continue;
                             Props p = w.props(wx, y, wz);
-                            if (p.air() || isGone(wx, y, wz)) continue;
-                            if (!breakable(p, wx, y, wz)) continue;
-                            decide(wx, y, wz, p, round, true);
+                            if (!p.air() && breakable(p, wx, y, wz)) decide(wx, y, wz, p, round, true);
                         }
                     }
                 }
-                for (int i = 0; i < round.size(); i++) set(gone, round.getInt(i));
+                for (int i = 0; i < round.size(); i++) air[round.getInt(i)] |= GONE;
                 // first-round breaches admit wave into all connected air (halls, floors, core behind facade);
                 // second round inside chunk: blocks beside breaches and this air
                 IntArrayList second = new IntArrayList();
                 aroundBreaks(round, 0, second);
-                for (int i = 0; i < second.size(); i++) set(gone, second.getInt(i));
+                for (int i = 0; i < second.size(); i++) air[second.getInt(i)] |= GONE;
             }
             // broken positions inside chunk use plan keys
             IntArrayList out = new IntArrayList();
             for (int y = yb; y <= yt; y++) {
                 for (int wz = LO; wz < HI; wz++) {
                     for (int wx = LO; wx < HI; wx++) {
-                        if (!bit(gone, idx(wx, y, wz))) continue;
+                        if (air[idx(wx, y, wz)] >= 0) continue;
                         out.add(((y - w.minY) >> 4) << RuinPlan.SECTION_SHIFT | (y & 15) << 8 | (wz - LO) << 4 | (wx - LO));
                     }
                 }
@@ -529,34 +541,31 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
          * are needed by neither chunk nor collapse (shorter support paths); 48×48 tower window costs tens of ms per unit.
          */
         void aroundBreaks(IntArrayList breaks, int margin, IntArrayList out) {
-            IntArrayList reach = new IntArrayList(breaks);
-            for (int q = 0; q < reach.size(); q++) {
-                int c = reach.getInt(q), wx = c % SIDE, wz = (c / SIDE) % SIDE, y = c / (SIDE * SIDE) + yb;
-                int dc = bit(gone, c) ? 0 : sky[c];
-                for (Direction dir : DIRECTIONS) {
-                    int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-                    if (nx < LO - ROUND_ONE || nx >= HI + ROUND_ONE || nz < LO - ROUND_ONE || nz >= HI + ROUND_ONE) continue;
-                    if (!inside(nx, ny, nz) || ny > w.top(nx, nz)) continue;
-                    int n = idx(nx, ny, nz);
-                    // sky position already visited (air depth marked on first visit)
-                    if (bit(gone, n) || sky[n] != 0 || !w.air(nx, ny, nz)) continue;
-                    sky[n] = (byte) Math.min(Byte.MAX_VALUE, dc + 1);
-                    reach.add(n);
-                }
-            }
+            IntArrayList reach = new IntArrayList(breaks), beside = new IntArrayList();
             long[] seen = new long[(SIDE * SIDE * h + 63) >> 6];
             for (int q = 0; q < reach.size(); q++) {
                 int c = reach.getInt(q), wx = c % SIDE, wz = (c / SIDE) % SIDE, y = c / (SIDE * SIDE) + yb;
-                for (Direction dir : DIRECTIONS) {
-                    int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-                    if (nx < LO - margin || nx >= HI + margin || nz < LO - margin || nz >= HI + margin || ny < yb || ny > yt) continue;
+                int dc = Math.max(0, air[c]);
+                for (int k = 0; k < 6; k++) {
+                    int nx = wx + DX[k], ny = y + DY[k], nz = wz + DZ[k];
+                    if (nx < LO - ROUND_ONE || nx >= HI + ROUND_ONE || nz < LO - ROUND_ONE || nz >= HI + ROUND_ONE || ny < yb || ny > yt) continue;
                     int n = idx(nx, ny, nz);
-                    if (bit(gone, n) || bit(seen, n)) continue;
-                    set(seen, n);
+                    // broken, or air the wave is in already (marked on the first visit)
+                    if (air[n] != 0) continue;
                     Props p = w.props(nx, ny, nz);
-                    if (p.air() || !breakable(p, nx, ny, nz)) continue;
-                    decide(nx, ny, nz, p, out, false);
+                    if (p.air()) {
+                        air[n] = (byte) Math.min(Byte.MAX_VALUE, dc + 1);
+                        reach.add(n);
+                    } else if (!bit(seen, n)) {
+                        set(seen, n);
+                        if (nx >= LO - margin && nx < HI + margin && nz >= LO - margin && nz < HI + margin && breakable(p, nx, ny, nz)) beside.add(n);
+                    }
                 }
+            }
+            // only now: each decision sees all of that air
+            for (int q = 0; q < beside.size(); q++) {
+                int c = beside.getInt(q), wx = c % SIDE, wz = (c / SIDE) % SIDE, y = c / (SIDE * SIDE) + yb;
+                decide(wx, y, wz, w.props(wx, y, wz), out, false);
             }
         }
 
@@ -565,29 +574,29 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
          * tall thing it is part of ({@link #topple}); broken positions into {@code out}. The two loads: {@link WaveLoad}.
          */
         void decide(int wx, int y, int wz, Props p, IntArrayList out, boolean first) {
+            int sides = 0;
+            for (int k = 0; k < 6; k++) if (open(wx + DX[k], y + DY[k], wz + DZ[k])) sides |= 1 << k;
+            if (sides == 0) return; // no wave beside it
             int x = w.x0 + wx, z = w.z0 + wz;
-            double cx = x + 0.5, cy = y + 0.5, cz = z + 0.5;
-            double ux = burst.x - cx, uy = burst.y - cy, uz = burst.z - cz, len = Math.max(1e-6, Math.sqrt(ux * ux + uy * uy + uz * uz));
+            double ux = burst.x - (x + 0.5), uy = burst.y - (y + 0.5), uz = burst.z - (z + 0.5), len = Math.max(1e-6, Math.sqrt(ux * ux + uy * uy + uz * uz));
             // the front meets walls upright (Mach stem) and roofs at the slope of its ray
-            double vy = uy / len, hl = Math.hypot(ux, uz);
+            double vy = uy / len, hl = away[wz * SIDE + wx];
             double ex = hl < 1e-6 ? 0 : ux / hl, ez = hl < 1e-6 ? 0 : uz / hl;
             double facing = -2;
             boolean room = false, through = false;
-            for (Direction dir : DIRECTIONS) {
-                if (!open(wx + dir.getStepX(), y + dir.getStepY(), wz + dir.getStepZ())) continue;
-                facing = Math.max(facing, dir.getAxis() == Direction.Axis.Y ? dir.getStepY() * vy : dir.getStepX() * ex + dir.getStepZ() * ez);
-                switch (behind(wx, y, wz, dir)) {
-                    case ROOM -> room = true;
-                    case WAVE -> through = true;
-                    default -> { }
-                }
+            for (int k = 0; k < 6; k++) {
+                if ((sides & 1 << k) == 0) continue;
+                facing = Math.max(facing, k < 2 ? DY[k] * vy : DX[k] * ex + DZ[k] * ez);
+                if (room && through) continue;
+                Behind behind = behind(wx, y, wz, k);
+                room |= behind == Behind.ROOM;
+                through |= behind == Behind.WAVE;
             }
-            if (facing < -1) return; // no wave beside it
             // a pane spans its own cell whatever stands behind it: before a mass it closes the air of that cell
             boolean pane = p.stuff().form() == Stuff.Form.PANE;
             if (pane && !through) room = true;
             if (!room && !through && hl < 1e-6) return;
-            WaveLoad load = load(x, y, z);
+            WaveLoad load = load(wx, y, wz);
             if (room || through) {
                 atX = x;
                 atZ = z;
@@ -612,32 +621,28 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                 }
             }
             if (p.leaves() || hl < 1e-6 || !p.full()) return;
-            int height = 0;
-            while (height < 64 && y + height + 1 <= w.maxY - 1 && !w.air(wx, y + height + 1, wz)) height++;
-            if (height >= SLENDER) topple(wx, y, wz, p, load, ex, ez, height, out, first);
+            for (int k = 1; k <= SLENDER; k++) if (w.air(wx, y + k, wz)) return;
+            topple(wx, y, wz, p, load, ex, ez, out, first);
         }
 
         /** Loads by {@link #GRAIN}-block cells of the world, so any chunk's solver takes the same for the same block. */
-        private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<WaveLoad> loads = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
-        private long loadAt = Long.MIN_VALUE;
-        private WaveLoad loadLast;
+        private final WaveLoad[] loads;
+        private static final int LOADS = SIDE >> GRAIN;
 
-        WaveLoad load(int x, int y, int z) {
-            long at = BlockPos.asLong(x >> GRAIN, y >> GRAIN, z >> GRAIN);
-            if (at == loadAt && loadLast != null) return loadLast;
-            loadAt = at;
-            loadLast = loads.get(at);
-            if (loadLast == null) {
+        WaveLoad load(int wx, int y, int wz) {
+            int i = (((y >> GRAIN) - (yb >> GRAIN)) * LOADS + (wz >> GRAIN)) * LOADS + (wx >> GRAIN);
+            WaveLoad l = loads[i];
+            if (l == null) {
                 double half = (1 << GRAIN) / 2.0;
-                loads.put(at, loadLast = d.load(new Vec3((x >> GRAIN << GRAIN) + half, (y >> GRAIN << GRAIN) + half, (z >> GRAIN << GRAIN) + half)));
+                loads[i] = l = d.load(new Vec3(w.x0 + (wx >> GRAIN << GRAIN) + half, (y >> GRAIN << GRAIN) + half, w.z0 + (wz >> GRAIN << GRAIN) + half));
             }
-            return loadLast;
+            return l;
         }
 
-        /** What lies behind the plate the wave presses from {@code from}: nothing thin, a closed room, or the wave again. */
-        Behind behind(int wx, int y, int wz, Direction from) {
+        /** What lies behind the plate the wave presses from neighbour {@code from}: nothing thin, a closed room, or the wave again. */
+        Behind behind(int wx, int y, int wz, int from) {
             for (int k = 1; k < THICK; k++) {
-                int bx = wx - from.getStepX() * k, by = y - from.getStepY() * k, bz = wz - from.getStepZ() * k;
+                int bx = wx - DX[from] * k, by = y - DY[from] * k, bz = wz - DZ[from] * k;
                 if (open(bx, by, bz)) return Behind.WAVE;
                 if (!isGone(bx, by, bz) && w.props(bx, by, bz).stuff().solid()) continue;
                 return Behind.ROOM;
@@ -658,7 +663,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         public Stuff at(int x, int y, int z) {
             if (Math.abs(x - atX) > SEEN || Math.abs(z - atZ) > SEEN) return Stuff.UNKNOWN;
             int wx = x - w.x0, wz = z - w.z0;
-            return isGone(wx, y, wz) ? Stuff.AIR : w.props(wx, y, wz).stuff();
+            return y >= yb && y <= yt && air[idx(wx, y, wz)] < 0 ? Stuff.AIR : w.props(wx, y, wz).stuff();
         }
 
         /** Add position to fracture if breakable (liquid and unbreakable blocks inside element remain). */
@@ -673,7 +678,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
          * trunk, which falls only whole ({@link #trunks}).
          */
         boolean breakable(Props p, int wx, int y, int wz) {
-            if (p.breakable()) return true;
+            if (p.is(Props.BREAKABLE)) return true;
             return p.log() && !p.fixed() && !(inside(wx, y, wz) && bit(trunk, idx(wx, y, wz)));
         }
 
@@ -683,7 +688,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
          * bends it off ({@link WaveLoad#bendsOff}) or it is too tall to stand now that what braced it is gone ({@link WaveLoad#standsAlone}). The strength law sees a plate up to {@link #THICK} deep between its
          * supports; a tower or a free wall as tall as it stands is this.
          */
-        void topple(int wx, int y, int wz, Props p, WaveLoad load, double ex, double ez, int height, IntArrayList out, boolean first) {
+        void topple(int wx, int y, int wz, Props p, WaveLoad load, double ex, double ez, IntArrayList out, boolean first) {
             boolean alongX = Math.abs(ex) >= Math.abs(ez);
             int step = alongX ? (ex > 0 ? -1 : 1) : (ez > 0 ? -1 : 1);
             double cos = alongX ? Math.abs(ex) : Math.abs(ez);
@@ -697,7 +702,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
             int bx = alongX ? wx + step * run : wx, bz = alongX ? wz : wz + step * run;
             if (!open(bx, y, bz)) return; // no sky behind: mass, slope
             // lever arm only height where element stands alone with air behind: wall pier supports floor above story
-            height = freeHeight(wx, y, wz, bx, bz, height);
+            int height = freeHeight(wx, y, wz, bx, bz);
             if (height < SLENDER * run) return;
             // beyond breaches (second/third rounds), only column topples: core, corner, pier; crosswalls and floors
             // support wide walls
@@ -727,13 +732,13 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         }
 
         /**
-         * Free height above position (at most {@code limit}): column blocks standing (not removed), with air or breach
+         * Free height above position (at most {@link #TALLEST}): column blocks standing (not removed), with air or breach
          * behind in column {@code bx, bz}. A floor or lintel behind braces it and ends the lever arm, unless the floor itself
          * hangs on this column alone: its far edge, once the front is gone, is free.
          */
-        int freeHeight(int wx, int y, int wz, int bx, int bz, int limit) {
+        int freeHeight(int wx, int y, int wz, int bx, int bz) {
             int k = 0;
-            while (k < limit) {
+            while (k < TALLEST) {
                 int yy = y + k + 1;
                 if (isGone(wx, yy, wz) || w.air(wx, yy, wz)) break;
                 if (!isGone(bx, yy, bz) && !w.air(bx, yy, bz) && braced(bx, yy, bz, Integer.signum(bx - wx), Integer.signum(bz - wz))) break;
@@ -787,14 +792,14 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                     int t = w.top(wx, wz);
                     if (t == Integer.MIN_VALUE || !w.has(wx, wz)) continue;
                     int low = Math.max(yb, Math.min(t, lowTop[wz * SIDE + wx]) - 1);
-                    for (Direction dir : Direction.Plane.HORIZONTAL) {
-                        int nx = wx + dir.getStepX(), nz = wz + dir.getStepZ();
+                    for (int k = 2; k < 6; k++) {
+                        int nx = wx + DX[k], nz = wz + DZ[k];
                         if (nx < 0 || nx >= SIDE || nz < 0 || nz >= SIDE || !w.has(nx, nz)) continue;
                         // column positions above neighbor's top see sky sideways
                         for (int y = Math.max(low, topOr(nx, nz) + 1); y <= Math.min(t, yt); y++) {
                             int i = idx(wx, y, wz);
-                            if (sky[i] != 0 || !w.air(wx, y, wz)) continue;
-                            sky[i] = 1;
+                            if (air[i] != 0 || !w.air(wx, y, wz)) continue;
+                            air[i] = 1;
                             queue.add(i);
                         }
                     }
@@ -802,15 +807,15 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                 }
             }
             for (int q = 0; q < queue.size(); q++) {
-                int i = queue.getInt(q), depth = sky[i];
+                int i = queue.getInt(q), depth = air[i];
                 if (depth >= SKY_DEPTH) continue;
                 int wx = i % SIDE, wz = (i / SIDE) % SIDE, y = i / (SIDE * SIDE) + yb;
-                for (Direction dir : DIRECTIONS) {
-                    int nx = wx + dir.getStepX(), ny = y + dir.getStepY(), nz = wz + dir.getStepZ();
-                    if (!inside(nx, ny, nz) || ny > w.top(nx, nz)) continue;
+                for (int k = 0; k < 6; k++) {
+                    int nx = wx + DX[k], ny = y + DY[k], nz = wz + DZ[k];
+                    if (!inside(nx, ny, nz)) continue;
                     int n = idx(nx, ny, nz);
-                    if (sky[n] != 0 || !w.air(nx, ny, nz)) continue;
-                    sky[n] = (byte) (depth + 1);
+                    if (air[n] != 0 || !w.air(nx, ny, nz)) continue;
+                    air[n] = (byte) (depth + 1);
                     queue.add(n);
                 }
             }
@@ -842,7 +847,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
                             for (int i = 0; i < height; i++) if (inside(wx, y + i, wz)) set(trunk, idx(wx, y + i, wz));
                             break;
                         }
-                        for (int i = 0; i < height; i++) set(gone, idx(wx, y + i, wz));
+                        for (int i = 0; i < height; i++) air[idx(wx, y + i, wz)] |= GONE;
                         if (wx >= LO && wx < HI && wz >= LO && wz < HI) {
                             double dx = x - burst.x, dz = z - burst.z;
                             Direction dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : (dz > 0 ? Direction.SOUTH : Direction.NORTH);
@@ -868,7 +873,7 @@ record Blast(RuinWindow.Stamp stamp, int[] removed, List<long[]> trees, List<Blo
         }
 
         boolean nearLeaves(int wx, int y, int wz) {
-            for (Direction dir : DIRECTIONS) if (w.props(wx + dir.getStepX(), y + dir.getStepY(), wz + dir.getStepZ()).leaves()) return true;
+            for (int k = 0; k < 6; k++) if (w.props(wx + DX[k], y + DY[k], wz + DZ[k]).leaves()) return true;
             return false;
         }
     }
