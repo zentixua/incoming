@@ -227,6 +227,7 @@ public final class BlockWriter {
     public List<BlockPos> explodedOn(UUID craft, BlockWindow decided, List<BlockPos> at, Explosion explosion) {
         List<BlockPos> asked = on(craft, at), done = new ArrayList<>(asked.size());
         Grains.during(level, () -> done.addAll(explode(decided, asked, explosion, this::there)));
+        for (BlockPos p : done) Hung.changed(level, p);
         return done;
     }
 
@@ -261,6 +262,7 @@ public final class BlockWriter {
             // the sound and bits of a few are enough for all of them
             if (done.size() < HEARD) level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, p, Block.getId(was));
             Shots.changedAround(level, p);
+            Hung.changed(level, p);
             done.add(p);
         }
         for (Drop d : drops) Block.popResource(level, d.at, d.stack);

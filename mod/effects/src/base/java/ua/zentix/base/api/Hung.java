@@ -38,8 +38,8 @@ public final class Hung {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> e.getServer().getAllLevels().forEach(Hung::look));
     }
 
-    /** What is there has changed: what hung on it is looked at by the end of the tick. */
-    static void changed(ServerLevel level, BlockPos at) {
+    /** What is there has changed: what hung on it is looked at by the end of the tick. {@link BlockWriter} says it itself; for a change past it. A craft's block by its place in the plot. */
+    public static void changed(ServerLevel level, BlockPos at) {
         level.getData(CHANGED).add(SectionPos.asLong(at));
     }
 
@@ -68,9 +68,12 @@ public final class Hung {
         return new AABB(in.getMinBlockX(), level.getMinBuildHeight(), in.getMinBlockZ(), in.getMaxBlockX() + 1, level.getMaxBuildHeight(), in.getMaxBlockZ() + 1);
     }
 
-    /** Whether its wall can be looked at: asked of a chunk that is not in memory the server would load it at once, and the client has air there. The game looks itself later. */
+    /**
+     * Whether its wall can be looked at: asked of a chunk that is not in memory the server would load it at once, and the client has air there. The game looks itself later. Two blocks out: a frame
+     * that loses its thing tells the comparators, through a block beside it.
+     */
     private static boolean ready(Level level, BlockAttachedEntity e) {
-        AABB wall = e.getBoundingBox().inflate(1);
+        AABB wall = e.getBoundingBox().inflate(2);
         for (int x = Mth.floor(wall.minX) >> 4; x <= Mth.floor(wall.maxX) >> 4; x++) for (int z = Mth.floor(wall.minZ) >> 4; z <= Mth.floor(wall.maxZ) >> 4; z++) {
             if (level.getChunkSource().getChunkNow(x, z) == null) return false;
         }
