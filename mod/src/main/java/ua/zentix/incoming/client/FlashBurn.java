@@ -102,7 +102,6 @@ final class FlashBurn {
             // the blow took it burnt already, from what was made in flight
             fallen++;
             blocks(level, chunk, p, rest, masks);
-            heights(chunk, p);
         } else if (made != null && (!ours || stays != null) && !near(chunk.getPos())) {
             ready++;
             put(level, chunk, p, made, stays, masks);
@@ -110,6 +109,7 @@ final class FlashBurn {
             atOnce++;
             blocks(level, chunk, p, p.cells(), masks);
         }
+        if (stays != null) heights(chunk, p);
         BurntChunk.Colour colour = made == null ? BurntChunk.Colour.ANEW : made.colour(chunk.getSections());
         if (colour == BurntChunk.Colour.ANEW && p.levels().length > 0) {
             anew++;

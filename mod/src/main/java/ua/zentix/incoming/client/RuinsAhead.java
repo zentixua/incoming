@@ -1164,13 +1164,12 @@ public final class RuinsAhead {
         Twin t = of(x, z, strike);
         LevelChunk live = t == null ? null : live(level, t);
         if (live == null || t.bare == null || t.gone == null || t.stage != STANDS) return false;
+        last(t);
         sides(t);
         boolean two = false;
         for (boolean s : t.split) two |= s;
         if (!two) return false;
         t.stage = BARE;
-        // nobody looks at it from now on, and the flash may have marked it otherwise than foreseen a moment ago
-        t.marks = marks(t);
         lost(t);
         // its ruins may be here already
         if (!t.arrived) {
@@ -1249,8 +1248,14 @@ public final class RuinsAhead {
         if (t != null) whole(t);
     }
 
+    /** Nobody looks at the chunk from now on ({@link #look}), and the flash may have marked it otherwise than foreseen a moment ago. The ruins, once here, brought marks of their own. */
+    private static void last(Twin t) {
+        if (!t.arrived) t.marks = marks(t);
+    }
+
     private static void whole(Twin t) {
         int was = t.stage;
+        if (was == STANDS) last(t);
         t.stage = WHOLE;
         release(t);
         lost(t);
