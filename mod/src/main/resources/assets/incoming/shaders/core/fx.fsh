@@ -33,6 +33,26 @@ uniform float FxPixel;
 const float TUBE_MODE = 52.0 / 127.0;
 const int TUBE_NODES = 4;
 
+// What comes of a ball's light to a place c (from the axis, in sigmas) of a wide trail, `to` the unit way to the ball: through the smoke between, and round it from the lit air and ground (the engine's KEY and ROUND_, light.csh)
+const float TUBE_ROUND = 0.2;
+float tubeLit(vec3 c, float centre, vec3 axis, vec3 to) {
+    vec3 side = to - axis * dot(to, axis);
+    float f = length(side);
+    return mix(TUBE_ROUND, 1.0, exp(-0.42 * tubeOut(c, centre, side / max(f, 1e-4), f)));
+}
+
+// The light of flames and fireballs at a place of the tube, p from the eye: `wide`, how far the trail is so wide (16 to 48 m) that it has a lit side and a shaded one; folds: what its hollows keep. What the eye sees of thick smoke is its
+// near side: a ball behind it lights the far one, and an ICBM's trail before the fire of its own strike shone pink all over; and by one light for all of it, it stood under a nuclear flash as an even orange patch
+vec3 tubeBalls(vec3 p, vec3 c, float centre, vec3 axis, float wide, float folds) {
+    vec3 sum = vec3(0.0), to;
+    for (int i = 0; i < 4; i++) {
+        vec3 add = ballAt(i, p, to);
+        if (wide > 0.0) add *= mix(1.0, folds * tubeLit(c, centre, axis, to), wide);
+        sum += add;
+    }
+    return sum;
+}
+
 // The tube's smoke along the ray `way` (unit) up to `world` along it: light in display values, cover; at: how far along the ray it is seen. Its
 // smoke is taken at a few places that stand for an equal share of what is seen each, near to far, each with its own clump, shade and light: the law of the
 // matter engine's picture (matter/march.csh), with what the engine reads from its cells worked out from the line
@@ -77,7 +97,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
     float dim = 0.6 * clamp(1.2 - 2.0 * TubeSun.y, 0.0, 1.0) * smoothstep(0.0, 0.05, TubeSun.y) * TubeSunC.g / (TubeSunC.g + TubeSkyC.g + 1e-4);
     vec4 sum = vec4(0.0);
     // each place stands for an equal share of what is seen, not of the smoke: by shares of the smoke the first one lay deep in a dense column, in its own shade
-    float through = 1.0, full = 1.0 - exp(-depth), begin = 0.0;
+    float through = 1.0, full = 1.0 - exp(-depth), begin = 0.0, folds = 0.0;
     for (int i = 0; i < TUBE_NODES; i++) {
         if (i >= nodes) break;
         float reached = -log(1.0 - full * (float(i) + 0.5) / float(nodes)), end = depth;
@@ -106,6 +126,7 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
         float sun = tubeOut(c, centre, sunSide, sunF) * beam;
         sun = max(sun + more, 0.25 * sun) + 0.9 * pit;
         float open = (0.28 * exp(-0.42 * tubeOut(c, centre, upSide, upF)) + 0.72 * exp(-0.3 * centre * exp(-0.5 * out2))) * min(exp(-0.4 * more - 0.6 * pit), 1.2);
+        folds += cover * exp(-0.9 * pit);
         sum += cover * vec4(dot(phase, exp(-sun * vec4(1.0, 0.4, 0.16, 0.064))), open * (1.0 - dim * (1.0 - exp(-sun))),
                 exp(-0.42 * tubeOut(c, centre, -upSide, upF)), s);
         through -= cover;
@@ -114,7 +135,9 @@ vec4 tubeSmoke(vec3 way, float world, float pixel, bool coverOnly, out float at)
     at = sum.w / max(cover, 1e-5);
     if (coverOnly) return vec4(0.0, 0.0, 0.0, cover);
     // the light of flames and fireballs, at the place the smoke is seen: one for a whole piece lit pieces by the flame alone, as clots
-    vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire = balls(way * at, thick * smoothstep(16.0, 48.0, 2.355 * wide));
+    vec3 place = way * at - tubeA.xyz;
+    float run = dot(place, axis), q = clamp(run / len, 0.0, 1.0), sigma = mix(tubeA.w, tubeB.w, q);
+    vec3 lamps = tubeGlow + tubeSky * TubeOpen, fire = tubeBalls(way * at, (place - axis * run) / sigma, mix(tubeAt.w, tubeOn.w, q) * 0.39894228 / sigma, axis, smoothstep(16.0, 48.0, 2.355 * wide), folds / max(cover, 1e-5));
     vec3 glow = tubeGlow + max(pow(pow(lamps, vec3(0.4545455)) + fire / max(1.0, dot(fire, LUMA)), vec3(2.2)) - lamps, vec3(0.0));
     vec3 soft = tubeAlbedo / (1.25 - 0.25 * tubeAlbedo), below = TubeSunC * max(TubeSun.y, 0.0) / 1.6 + TubeSkyC;
     vec3 light = tubeSky * (tubeAlbedo / max(gives, 1e-3) * 1.7 * TubeSunC * sum.x + soft * 1.35 * (TubeSkyC * sum.y + below * (vec3(0.20, 0.19, 0.14) * sum.z
