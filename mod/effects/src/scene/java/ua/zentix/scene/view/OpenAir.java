@@ -44,7 +44,7 @@ import java.util.Arrays;
  * <p>
  * Window uses 16³ sections, wrapped modulo texture size (world section (x, y, z) always uses the same texture slot): eye
  * enters a neighbouring section — fill only newly included sections; reread {@link #REFRESH} sections per frame
- * in rotation (light changes as the shock wave breaks walls and roofs): entire window in 100 frames; a held section whose light
+ * in rotation (light changes as the shock wave breaks walls and roofs), {@link #TURN} apart at least: entire window in 100 frames, 1.7 s; a held section whose light
  * layer the engine replaced is read again at once, nearest first ({@link #changed}). A frame reads at most
  * {@link #FILL} sections from the light engine, nearest the eye first ({@link #plan}): a fresh window (the first pall frame
  * of a detonation, a teleport) read all its sections (216 then) in one frame, 349 ms with cold code in a 300 kt repro; sections still
@@ -56,8 +56,9 @@ public final class OpenAir {
     /** Window, blocks: horizontal and vertical (multiples of 16). */
     public static final int SIZE_XZ = 160, SIZE_Y = 64;
     private static final int SX = SIZE_XZ / 16, SY = SIZE_Y / 16;
-    /** Sections refreshed per frame. */
-    static final int REFRESH = 4;
+    /** Sections refreshed per frame, those of a chunk, and the least time between two such turns, ns: at more frames a second the window need not be read more often. */
+    static final int REFRESH = SY;
+    static final long TURN = 1_000_000_000L / 60;
     /** Sections read from the light engine per frame at most: new ones nearest the eye first, then the refresh. */
     static final int FILL = 12;
     /** Sections in the window. */
@@ -68,7 +69,7 @@ public final class OpenAir {
     private static ByteBuffer section;
     /** One section in texture order before upload. */
     private static final byte[] VOXELS = new byte[TEXEL * 4096];
-    /** This frame's window sections (x, y, z order), and those to read ({@link #plan}): window indices. */
+    /** This frame's window sections (chunk by chunk, so the four of one that are read in a frame share its {@link #SURFACE}), and those to read ({@link #plan}): window indices. */
     private static final long[] KEYS = new long[SECTIONS];
     private static final int[] DUE = new int[FILL];
     /** Sections waiting (not yet read), window index and squared distance to the eye section, for {@link #plan}. */
@@ -109,8 +110,10 @@ public final class OpenAir {
          * section without its own layer.
          */
         final Object[] skySeen = new Object[SECTIONS], lampsSeen = new Object[SECTIONS];
-        final MovingLight.Box moving = new MovingLight.Box();
+        MovingLight.Box moving = new MovingLight.Box();
         int refreshAt;
+        /** When the rotation had its last turn, ns. */
+        long turned = System.nanoTime() - TURN;
         /** Lower world window corner (blocks), and whether this frame has a window. */
         int x0, y0, z0;
         boolean ready;
@@ -156,7 +159,7 @@ public final class OpenAir {
         if (!level.dimensionType().hasSkyLight() || !ensure()) return view.ready = false;
         if (level != view.world.get()) {
             Arrays.fill(view.stored, Long.MIN_VALUE);
-            view.moving.had = false;
+            view.moving = new MovingLight.Box();
             view.world = new WeakReference<>(level);
         }
         view.eye = eye;
@@ -177,8 +180,8 @@ public final class OpenAir {
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, view.texture);
         int i = 0;
         for (int sx = sx0; sx < sx0 + SX; sx++)
-            for (int sy = sy0; sy < sy0 + SY; sy++)
-                for (int sz = sz0; sz < sz0 + SX; sz++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
+            for (int sz = sz0; sz < sz0 + SX; sz++)
+                for (int sy = sy0; sy < sy0 + SY; sy++) KEYS[i++] = SectionPos.asLong(sx, sy, sz);
         if (nothingHeld(KEYS, view.stored)) blank(level);
         int held = 0, renewed = 0;
         for (int k = 0; k < SECTIONS && !copies; k++) {
@@ -199,13 +202,23 @@ public final class OpenAir {
             copies = true;
             ua.zentix.base.Base.LOG.info("Outdoor air: the light engine hands out a new layer on every read; changed sections wait for the rotation");
         }
+        surfaceOf = null;
         int n = plan(KEYS, view.stored, ex >> 4, ey >> 4, ez >> 4, view.refreshAt, DUE);
         // the nearest come first; what is left keeps the light it has for some frames more
         long began = System.nanoTime();
+        boolean turn = began - view.turned >= TURN;
+        // counted from the turn that was due, not from this frame: frames a hair shorter than a turn would halve the rate
+        if (turn) view.turned = Math.max(view.turned + TURN, began - TURN);
+        boolean reread = false;
         for (int k = 0; k < n && (k == 0 || System.nanoTime() - began < TIME); k++) {
             long key = KEYS[DUE[k]];
             int sx = SectionPos.x(key), sy = SectionPos.y(key), sz = SectionPos.z(key), slot = slot(sx, sy, sz);
-            if (view.stored[slot] == key) view.refreshAt = (DUE[k] + 1) % SECTIONS;
+            if (view.stored[slot] == key) {
+                // those held already come last; a turn ends with its chunk, so one cut short does not set all later ones across two
+                if (!turn || reread && view.refreshAt % SY == 0) break;
+                reread = true;
+                view.refreshAt = (DUE[k] + 1) % SECTIONS;
+            }
             load(level, sky, block, sx, sy, sz, slot, false);
             view.stored[slot] = key;
         }
@@ -218,6 +231,8 @@ public final class OpenAir {
             load(level, sky, block, sx, sy, sz, slot, true);
             view.stored[slot] = ~key;
         }
+        // a chunk is not kept past the frame
+        surfaceOf = null;
         // light carried by entities (LambDynamicLights) over the light engine's, after the sections it overlays were refreshed
         MovingLight.overlay(view.moving, ex, ey, ez);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, 0);
@@ -375,19 +390,40 @@ public final class OpenAir {
             view.lampsSeen[slot] = block.getDataLayerData(at);
         }
         int tx = Math.floorMod(sx, SX) * 16, ty = Math.floorMod(sy, SY) * 16, tz = Math.floorMod(sz, SX) * 16;
+        // most sections the rotation reads are as they were: the texture has them. One never sent holds nobody knows what
+        boolean other = view.stored[slot] == Long.MIN_VALUE;
         int lamps = 0;
         for (int z = 0; z < 16; z++) {
             for (int y = 0; y < 16; y++) {
-                int from = TEXEL * ((z * 16 + y) * 16);
-                System.arraycopy(VOXELS, from, view.mirror, TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx), TEXEL * 16);
+                int from = TEXEL * ((z * 16 + y) * 16), to = TEXEL * (((tz + z) * SIZE_Y + ty + y) * SIZE_XZ + tx);
+                if (Arrays.mismatch(VOXELS, from, from + TEXEL * 16, view.mirror, to, to + TEXEL * 16) >= 0) {
+                    System.arraycopy(VOXELS, from, view.mirror, to, TEXEL * 16);
+                    other = true;
+                }
                 if (!placeholder) for (int b = 1; b < TEXEL * 16; b += TEXEL) if (VOXELS[from + b] != 0) lamps++;
             }
         }
         view.lit += lamps - view.litOf[slot];
         view.litOf[slot] = lamps;
+        if (!other) return;
         section.clear();
         section.put(VOXELS).flip();
         send(tx, ty, tz, 16, 16, 16, section);
+        view.moving.sent(sx, sy, sz);
+    }
+
+    /** World heights of a chunk's columns, x + 16 z: what dust lies on ({@link ua.zentix.base.api.DustTop#top}) and the game's own top. Of {@link #surfaceOf}, for one frame. */
+    private static final int[] SURFACE = new int[256], TOP = new int[256];
+    private static net.minecraft.world.level.chunk.LevelChunk surfaceOf;
+
+    private static void surface(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        if (chunk == surfaceOf) return;
+        surfaceOf = chunk;
+        int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            SURFACE[z << 4 | x] = ua.zentix.base.api.DustTop.top(chunk, x0 + x, z0 + z);
+            TOP[z << 4 | x] = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+        }
     }
 
     /** To the card through memory it is not using: queued frames still read the window's texture. */
@@ -430,13 +466,14 @@ public final class OpenAir {
         var states = chunk.getSection(level.getSectionIndexFromSectionY(sy));
         int tx = Math.floorMod(sx, SX) * 16, ty = Math.floorMod(sy, SY) * 16, tz = Math.floorMod(sz, SX) * 16;
         int evenSky = data == null ? 0 : data.get(0, 0, 0), evenLamp = lamps == null ? 0 : lamps.get(0, 0, 0);
+        surface(chunk);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 // sections without their own data take skylight from the column above (SkyLightSectionStorage): same at every column height
                 int column = data == null ? sky.getLightValue(pos.set(sx * 16 + x, sy * 16, sz * 16 + z)) : evenSky;
                 // the smoke's and dust's surface in this column (leaves and air pass): open above it
-                int surface = ua.zentix.base.api.DustTop.top(chunk, sx * 16 + x, sz * 16 + z) - sy * 16;
-                int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - sy * 16;
+                int surface = SURFACE[z << 4 | x] - sy * 16;
+                int top = TOP[z << 4 | x] - sy * 16;
                 for (int y = 0, k = TEXEL * (z * 256 + x), cell = z << 4 | x; y < 16; y++, k += TEXEL * 16, cell += 256) {
                     int s = skies == null ? column : nibble(skies, cell);
                     v[k] = (byte) (s * 17);

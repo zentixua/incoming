@@ -65,7 +65,7 @@ Flame, thrust, hot nozzle, spent boosters and the trail; how its smoke is drawn:
   (`LaunchJet.column`) is laid after the jet leaves the ground (else empty below ~38 m), rises linearly by heat (not physical; else
   folds).
 - Break-up is the law's (`TrailModel.torn`, intact while τ₀ ≥ `INTACT`; beside the engine's part also `FarFlightView.handed`). A ball behind a trail over 16-48 m wide lights its far side only
-  (`balls`, `fx_balls.glsl`): an ICBM's column shone pink all over before its own strike.
+  (`tubeBalls`, `fx.fsh`): an ICBM's column shone pink all over before its own strike.
 - Shahed-136 and cruise-missile trails only while the booster burns (`FarLookTest`). Matter nearer the nozzle than the
   torch is still flame (`TrailModel.emerged`, by path flown). Matter per metre is the real flow over the real path
   (`Trail.inverseSpeed`, `FarFlightViewTest.gradTrailCoversTheRealBurnPath`); the Grad's burnout section is laid at game

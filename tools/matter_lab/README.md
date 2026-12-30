@@ -47,6 +47,8 @@ How close, on the CPU, matter of the same cells: a Shahed and a missile at .4 s 
 
 The scenes below that try the engine itself (`surge`, `rooms`, `bodies`, `bench` and such) step it by themselves: they judge its laws, not a take.
 
+- **A strike after a burst:** `states=119`, then `state=… strikes=120/grad/0/4870 dist=5000 azimuth=0 stand=2 shots=121,123,130`, and the same alone with `burst=0 strikes=1/… shots=1,3,10` (its seconds run from the strike): a line `OUTLINE` a shot, how high and wide its smoke is, over how many m its edge fades, the longest upright piece of its left and right side, its cells and `tight`.
+
 ## The engine itself
 `run.sh` runs the mod's engine and picture without the game: `mod/matter/src/lab` is the engine's own lab, built without Incoming (`MatterLab`, `LabExamples`), `StrikeLab` and `LabScenes` in `mod/src/strikeLab` add our strikes; `NOBUILD=1` skips Gradle.
 ```sh
@@ -57,7 +59,7 @@ tools/matter_lab/run.sh puff /tmp/p finest=4 dt=2 minutes=15   # one cloud in th
 tools/matter_lab/run.sh view /tmp/v state=/tmp/m/strike-2.0.state view=near,mid,far,inside light=day,low,night,dull,back width=1280
                        # light also noon, evening, dark: the game's own light and display (judge colour by these)
                        # house also room, pit, top, cell (a strike in a closed room: given against held); crop=30: field of view; eye=0:14:-70:0:12:0:70: eye, target, field of view; frames=8; on=1.5: go on first; save=<file>
-                       # ball=x:y:z:radius:r:g:b: a fire among the matter. States of one call are of one scene
+                       # ball=x:y:z:radius:r:g:b[:kept:core],…: fires among the matter; vast=1 on=.05: lit as beside a great cloud. States of one call are of one scene
 tools/matter_lab/run.sh film /tmp/f state=… move=turn|walk|still     # frame by frame, how far from a 64-frame picture
 tools/matter_lab/run.sh film /tmp/f state=… live=1                   # 60 frames a second, the matter goes on
                        # move=pan degrees=120: a second; eye= as in view; truth=20: the last instant again, 20 frames of full rays
