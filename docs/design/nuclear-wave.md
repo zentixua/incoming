@@ -31,6 +31,12 @@ The cells hold all the dust and move it. At 2 m by the eye and a third of a cres
 
 - **An eye in the dust sees no clear way out.** The grains take a fixed amount from every cell, the fog mixed into the air beside a lump; three seconds behind the front the murk is thinner than that, and the sky stood open over a player. Half of a cell's dust stays within 20 m of an eye under the crest (`INMURK`). An eye over the crest gets no such floor: it made smooth balls of the billows.
 - **One front has the drawn roll:** the one nearest to the eye in time, by its arrival there, coming or gone by (`Waves.away`). Any other is shown by its cells alone, pale and flat from afar.
+- **What only the drawn dust has fades toward the eye.** Far behind the front it rises in hills (`SWELLS`) and toward the stem in a mound (`MOUND`), and no cell stands so high: the two begin 300 m from the eye on the burst's side and are whole at 1000. Where the roll goes over into the cells they are of one height, and of one light (`banked`), or a dark band lies there, seen from a hill.
+- **Over water** the front goes on with the dust of its shore for 600 m and is white spray by 1200; on land it is of earth again within some tens of metres (`Front.Water`, `Waves.Wave.cross`). Matter and roll ask the same number. Ground the client knows nothing of is neither: the wall goes on as it was.
+- **Once the front has gone over the eye the law lets go** (`Waves.holds`): one second and the wind's time there after it has passed, over half as long again. The matter was stamped by the same law and has come to rest by it, so the
+  cells hold what is seen; of the drawn bank there was only a ruled pale strip along the horizon. From then on, and in any picture without a front, the march is a program without the law (`CALM`): the same picture with 112 registers and
+  34 KB of code for 128 and 58. On a card the law cost a third of the march there although it was hardly asked. The rust that lies on the stem and the cap while the bank is drawn fades with it.
+- **A lump tells the join of the frames which way it goes** (`rolls`), or each climbing one was drawn out into a strand. But no lump of the foot was under the ground a frame ago: there the last picture had no dust, and land and sky shone through the foot in every other frame.
 - **The roll stands on one height of the ground**, that on the way to the eye: over hills its sides are drawn too high or too low.
 
 ## Cost
