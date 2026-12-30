@@ -2105,7 +2105,8 @@ public final class Frame {
     private boolean outgrows(int i, double much) {
         int way = ways.way[i];
         if (!here[i] || way <= STUB * WAY || way == Integer.MAX_VALUE || way <= (lone[i] + much) * WAY) return false;
-        return way > WAY || lone[i] == 0 && !stump(i);
+        // what stood right on its hold was no half of a span: a canopy that has lost its post hangs on its wall
+        return way > WAY || lone[i] == 0 && far[i] > 0 && !stump(i);
     }
 
     private boolean stump(int i) {
@@ -2171,8 +2172,8 @@ public final class Frame {
                 int i = q[k], b = i;
                 all += weighs[i];
                 // planks between two beams: their way goes to the beam first and along it, and they are as much of the span as it
-                while (b >= 0 && !leads[b] && way[b] * 2 >= way[i]) b = ways.from(b);
-                if (b >= 0 && leads[b] && way[b] * 2 >= way[i]) over += weighs[i];
+                while (b >= 0 && !leads[b] && way[b] * 3 >= way[i] * 2) b = ways.from(b);
+                if (b >= 0 && leads[b] && way[b] * 3 >= way[i] * 2) over += weighs[i];
             }
             if (over * 2 >= all) for (int k = 0; k < t; k++) spanned[q[k]] = true;
         }
