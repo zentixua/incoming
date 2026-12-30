@@ -20,7 +20,21 @@ repositories {
     }
 }
 
-apply from: rootProject.file('gradle/minecraft.gradle')
+neoForge {
+    // as in mod/build.gradle
+    if (project.hasProperty('noRecompile')) {
+        enable {
+            version = project.neo_version
+            disableRecompilation = true
+        }
+    } else {
+        version = project.neo_version
+    }
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+}
 
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
