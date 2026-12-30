@@ -268,7 +268,7 @@ def half_edges():
 if __name__ == "__main__":
     context()
     programs = {}
-    for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx", "fx_heat", "fx_probe", "fx_water"):
+    for name in ("scene_see", "scene_depth", "fx_half_depth", "fx_half_composite", "fx", "fx_plain", "fx_heat", "fx_probe", "fx_water"):
         p = link(name)
         programs[name] = p
         active = [g.glGetActiveUniform(p, i)[0].decode()

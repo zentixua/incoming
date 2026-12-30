@@ -66,6 +66,10 @@ final class HalfPass {
     private static Plan PLAN = new Plan();
     /** Per sorted quad: may draw at half resolution, and its tiles x0, y0, x1, y1 (inclusive; x0 > x1 — off screen). */
     private static boolean[] soft = new boolean[0];
+    /** They are this frame's. */
+    private static boolean screened;
+    /** A frame of the warm-up ({@code FxLayer.rehearse}): each program draws, however little. */
+    static boolean rehearsing;
     private static int[] tiles = new int[0], trails = new int[0];
     private static int[] VIEWPORT = new int[4];
     /** Last frame: quads by kind and lays, for the scenario line. */
@@ -390,15 +394,15 @@ final class HalfPass {
     }
 
     /**
-     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) with layer shader s onto the bound w×h frame:
+     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) onto the bound w×h frame:
      * full-resolution quads and smoke behind its tile's cut onto the frame, smoke in front of it into the target, then the
      * target onto the frame. {@code scene} is the world distance texture; {@code viewProjection} maps the quads'
      * eye-relative vertices to clip space. The layer's state is restored afterwards.
      */
-    static void draw(FxQuads q, ShaderInstance s, int scene, Matrix4fc viewProjection, int w, int h) {
+    static void draw(FxQuads q, LayerPrograms s, int scene, Matrix4fc viewProjection, int w, int h) {
         int n = q.size();
         lastLow = lastFull = lastFlushes = 0;
-        planned = false;
+        planned = screened = false;
         if (n == 0) return;
         Plan plan = PLAN;
         if (usable(scene, w, h)) {
@@ -410,6 +414,7 @@ final class HalfPass {
             plan.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
             q.screen(viewProjection, w, h, TILE, WIDE, soft, tiles, trails);
             plan.classify(soft, tiles, trails, n);
+            screened = true;
         }
         // nothing for the target (or no target): the layer as it always drew, without the half pass's fixed cost
         if (!usable(scene, w, h) || !plan.any || !begin(scene, w, h)) {
@@ -460,6 +465,24 @@ final class HalfPass {
             GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
             layerBlend();
         }
+    }
+
+    /**
+     * Sorted places from..to of the frame's quads in runs for the layer's two programs ({@link LayerPrograms#runs}): a tube counts only where it draws in this pass
+     * ({@code split} as in {@link FxQuads#drawRange}), and a stretch without one is worth a program of its own from as many pixels
+     * as a quarter of the frame has; {@code pixel}: how many of the frame's one of the pass is across. Another program costs the processor some 20 µs.
+     */
+    static void runs(FxQuads q, int from, int to, int split, float pixel, LayerPrograms.Run run) {
+        if (to <= from) return;
+        if (q.tubes() == 0 || !screened) {
+            run.draw(q.tubes() > 0, from, to);
+            return;
+        }
+        int here = split == 1 ? Plan.FRAME | Plan.FRAME_BEHIND : split == 2 ? Plan.TARGET | Plan.TARGET_FRONT : -1;
+        int[] t = tiles;
+        LayerPrograms.runs(from, to, k -> trails[k] != 0 && (PLAN.where[k] & here) != 0 && t[4 * k] <= t[4 * k + 2],
+                k -> (PLAN.where[k] & here) == 0 ? 0 : Math.max(0, t[4 * k + 2] - t[4 * k] + 1) * Math.max(0, t[4 * k + 3] - t[4 * k + 1] + 1),
+                rehearsing ? 0 : (int) (PLAN.tilesX * PLAN.tilesY / 4 * pixel * pixel), run);
     }
 
     private static void layerBlend() {
@@ -612,7 +635,7 @@ final class HalfPass {
      * their tiles' cuts, the rest into the target, laid onto the frame; samples of the target count four frame pixels.
      * false — this frame drew no half-resolution smoke (the parts draw as usual).
      */
-    static boolean drawParts(FxQuads q, ShaderInstance s, LayerTimes.PartClock clock) {
+    static boolean drawParts(FxQuads q, LayerPrograms s, LayerTimes.PartClock clock) {
         if (!planned) return false;
         int n = q.size(), rows = rectRows(n);
         int main = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -628,16 +651,17 @@ final class HalfPass {
                     for (int k = r[i]; k < r[i] + r[i + 1] && !target; k++) target = (PLAN.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0;
                 }
                 int[] before = clip(r, 0, PLAN.late), after = clip(r, PLAN.late, n);
+                ShaderInstance program = FxQuads.program(s, p);
                 clock.begin(p);
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
                 GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
                 layerBlend();
-                q.passBegin(s, -1, 1, cuts[ring], TILE, rects[ring], 0);
+                q.passBegin(program, -1, 1, cuts[ring], TILE, rects[ring], 0);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
-                q.passBegin(s, -1, 0, -1, TILE, -1, 0);
+                q.passEnd(program, rects[ring]);
+                q.passBegin(program, -1, 0, -1, TILE, -1, 0);
                 FxQuads.multiDraw(after);
-                q.passEnd(s, -1, TILE);
+                q.passEnd(program, -1);
                 clock.half(p);
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, accumFbo);
                 GlStateManager._viewport(0, 0, width, height);
@@ -646,9 +670,9 @@ final class HalfPass {
                 RenderSystem.enableBlend();
                 RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                         GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-                q.passBegin(s, depth, 2, cuts[ring], TILE, rects[ring], rows);
+                q.passBegin(program, depth, 2, cuts[ring], TILE, rects[ring], rows);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
+                q.passEnd(program, rects[ring]);
                 clock.halfDone(p);
                 if (target) flush(main, lastScene);
                 clock.end(p, quads, r.length / 2);
@@ -723,6 +747,7 @@ final class HalfPass {
         private Plan PLAN = new Plan();
         private boolean[] soft = new boolean[0];
         private int[] tiles = new int[0], trails = new int[0];
+        private boolean screened;
         private int[] VIEWPORT = new int[4];
         private int lastLow;
         private int lastFull;
@@ -791,6 +816,9 @@ final class HalfPass {
             boolean[] oldsoft = HalfPass.soft;
             HalfPass.soft = soft;
             soft = oldsoft;
+            boolean oldscreened = HalfPass.screened;
+            HalfPass.screened = screened;
+            screened = oldscreened;
             int[] oldtiles = HalfPass.tiles;
             HalfPass.tiles = tiles;
             tiles = oldtiles;
