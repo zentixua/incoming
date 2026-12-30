@@ -8,11 +8,11 @@ import java.util.List;
  * a brick beside another's took its right, and a launch's few passed theirs on along the whole trail.
  */
 final class Givers {
-    /** Sources nearer than this to one of their kind are one, m; and how many of each kind are remembered at most ({@link #crowd}): trails never crowd a strike out. */
+    /** Sources nearer than this to one of their kind are one, m; and how many of each kind are remembered at most ({@link #crowd}): trails never crowd a blast out. */
     private static final float ONE = 8; private static final int MOST = 256;
     /** A cloud grows to about so many radii of its source (est.). */
     private static final float GROWS = 4;
-    /** The matter of one that does not give way rises: so fast, m/s, up to so many radii of its source (est., a Shahed's strike is 64 m high at 6 s and 96 m at 9 s). */
+    /** The matter of one that does not give way rises: so fast, m/s, up to so many radii of its source (est., a blast of 50 kg is 64 m high at 6 s and 96 m at 9 s). */
     private static final float RISES = 11, HIGH = 24;
     /** So long after a source last gave its cloud is told by it, s: a trail's is thin by then; another's stands for minutes. */
     private static final float TRAIL = 60, CLOUD = 600;
@@ -26,14 +26,14 @@ final class Givers {
     static final float FRESH = 60;
     /**
      * A fresh cloud counts by how much of the view it will fill: it is near if the radius known of it is so much of its distance (est.). Grown it is some eight such radii high ({@link #HIGH}, {@link #GROWS}), so a sixth of a radian: the
-     * smallest strike's within 600 m, a burst of 15 kt within 50 km. By that distance for all alike a great burst two kilometres off was not near: it stood in the cells an evening's smoke had left, and had no cap.
+     * smallest blast's within 600 m, a burst of 15 kt within 50 km. By that distance for all alike a great burst two kilometres off was not near: it stood in the cells an evening's smoke had left, and had no cap.
      */
     private static final float SEEN = .02f;
     /** With a fresh cloud near, what is so many times farther off than it, and no nearer than so many m, gives way unless it is fresh too (est.). What a front lifted
-     * gives way beside the eye as well: it lies over the whole land, and a strike in the dust of a burst had cells fifteen times wider than its own. */
+     * gives way beside the eye as well: it lies over the whole land, and a blast in the dust of a burst had cells fifteen times wider than its own. */
     private static final float AFAR = 4, LEAST = 300;
 
-    /** What is farther than so many m from every cloud that keeps its cells is old for sure, wherever it came from: a strike half a km off had the haze about it in cells of its own. */
+    /** What is farther than so many m from every cloud that keeps its cells is old for sure, wherever it came from: a blast half a km off had the haze about it in cells of its own. */
     private static final float AROUND = 64;
 
     /** Some cloud is known no more, but its matter may still hang there, old for sure: without this nothing gave way ten minutes after the last source, and a blast had the cells the haze had left it. Till the air is clean. */
@@ -45,7 +45,7 @@ final class Givers {
         float r = GROWS * (float) Math.cbrt(s.volume()) * .6f, x = s.x() + mid(s.shape().ax(), s), y = s.y() + mid(s.shape().ay(), s), z = s.z() + mid(s.shape().az(), s);
         List<Giver> of = s.aside() ? asides : others;
         for (Giver g : of) { float off = square(g.x - x, g.y - y, g.z - z); if (off < ONE * ONE) {
-            // it covers all it gave: a strike seven metres from an old fire was no fresh matter by its own place, was born in the cells of the old dust, sixteen times its own, and lost its throw
+            // it covers all it gave: a blast seven metres from an old fire was no fresh matter by its own place, was born in the cells of the old dust, sixteen times its own, and lost its throw
             g.r = Math.max(g.r, (float) Math.sqrt(off) + r); g.given = time; float until = time + FRESH - s.age(); if (until > time && !fresh(g)) g.begun = time; g.until = Math.max(g.until, until); return;
         } }
         Giver g = new Giver(); g.x = x; g.y = y; g.z = z; g.r = r; g.begun = g.given = time; g.until = time + FRESH - s.age(); of.add(g); crowd(of);
@@ -55,7 +55,7 @@ final class Givers {
 
     /**
      * Of too many trails the oldest makes room; of all else what is no longer fresh and farthest from the eye, for matter no known cloud is near gives way anyway. By age alone a burning city, whose
-     * fires are new clouds every few metres of wind, crowded a strike beside the eye out within seconds. A front that still runs stays: it tells of itself anew each step, and would be fresh again.
+     * fires are new clouds every few metres of wind, crowded a blast beside the eye out within seconds. A front that still runs stays: it tells of itself anew each step, and would be fresh again.
      */
     private void crowd(List<Giver> of) {
         if (of.size() <= MOST) return; if (of == asides) { of.removeFirst(); return; }

@@ -15,7 +15,8 @@ description = '''Common laws of blasts, destruction and fires. A library: it doe
 [[mixins]]
 config = "zentix_effects.mixins.json"
 
-# not required: without it a new chunk may lose its animals and joined fences beside a mod that loads chunks when it hears an explosion
+# not required: without it a new chunk may lose its animals and joined fences beside a mod that loads chunks when it hears an explosion, and sand and powder
+# that hung in the air fall when a change of ours is made beside them
 [[mixins]]
 config = "zentix_effects.base.mixins.json"
 

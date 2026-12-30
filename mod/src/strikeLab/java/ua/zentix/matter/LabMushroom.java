@@ -34,9 +34,9 @@ final class LabMushroom {
     private static final java.util.Set<String> WORDS = java.util.Set.of("kt", "hob", "surface", "size", "x", "z", "base", "wind", "windz", "winddir", "windspeed", "seed", "wave", "visibility", "fires", "earth", "sea", "eyes", "ball",       // the burst
             "relief", "town", "map", "origin", "pit", "read", "view", "storm", "ends", "blind",                                                                                                                // the land, its fires
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
-            "strikes", "burst", "end", "state", "states", "where", "ages", "slice", "since", "cost",
-            "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "film", "past", "count", "define",
-            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "second", "afloat");                                                                                                                             // a quarter of real blocks in the land
+            "strikes", "ages", "slice", "second", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
+            "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
+            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -89,6 +89,14 @@ final class LabMushroom {
         if (set.containsKey("light")) lab.light = MatterLab.Light.of(set.get("light"));
         lab.haze = LabScenes.f(set, "haze", lab.haze); String[] shots = set.getOrDefault("shots", "3,6,12,20,30,45,60,90,120,180,240,300").split(","); int shot = 0, n = 0, run = (int) LabScenes.f(set, "run", 0), drawn = 0; long t0 = System.nanoTime();
         while (shot < shots.length && Float.parseFloat(shots[shot]) <= air.now) shot++;
+        // film=: so many seconds from a state on, fps= a second, frame after frame with its past, as the game draws them; cams= its first word
+        if (set.containsKey("film")) {
+            String[] c = set.getOrDefault("cams", "700/50").split(",")[0].split("/"); float[] from = {X + far * east, base + LabScenes.f(set, "stand", 30), Z + far * south, X, base + Float.parseFloat(c[0]), Z, Float.parseFloat(c[1])}; double began = air.now; float fps = LabScenes.f(set, "fps", 60);
+            for (int k = 0; k < LabScenes.f(set, "film", 1) * fps; k++) javax.imageio.ImageIO.write(play.frame(began + k / fps, from, LabScenes.f(set, "shine", 1)), "png", new File(out, String.format("f%03d.png", k)));
+            // truth=: the last instant again, so many frames of full rays: what it should have shown
+            int truth = (int) LabScenes.f(set, "truth", 0); if (truth > 0) { lab.relight = false; lab.screen().forget(); e.picture.keep = 64; e.picture.sparse = 1; BufferedImage i = null; for (int k = 0; k < truth; k++) i = lab.frame(from, from, k, 0, k == truth - 1); javax.imageio.ImageIO.write(i, "png", new File(out, "truth.png")); }
+            return;
+        }
         List<Emitter> all = given.cloud().source().emitters(); float up = base + LabScenes.f(set, "stand", 30);
         LabAfloat afloat = LabScenes.f(set, "afloat", 0) > 0 ? new LabAfloat(e, X, Z, base) : null;
         for (float t = (float) air.now; t < end - 1e-3; ) {
