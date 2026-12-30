@@ -61,6 +61,7 @@ for opt in "${@:2}"; do
     vista) BESIDE+=(vista moonlight) ;;
     dh) BESIDE+=(distanthorizons) ;;
     voxy) BESIDE+=(sodium voxy roxy forgified-fabric-api) ;;
+    sodium) BESIDE+=(sodium) ;;
     lss) BESIDE+=(lss) ;;
     gpu) GPU=1 ;;
     *) echo "unknown parameter: $opt (there are shaders, dh, voxy, lss, vista, gpu)" >&2; exit 2 ;;

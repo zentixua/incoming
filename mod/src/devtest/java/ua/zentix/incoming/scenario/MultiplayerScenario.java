@@ -67,7 +67,7 @@ final class MultiplayerScenario {
             // a player is in the menu for a while: the engine meets its programs there
             if (burst > 0 && leftAt < 0 && tick < 1000) return;
             // the server might not be up yet, and after logging out, wait for a pause and log in again
-            boolean away = leftAt >= 0 && (burst > 0 ? System.currentTimeMillis() - flash < burst * 1000L : tick - leftAt < (house ? 10 : 200));
+            boolean away = leftAt >= 0 && (burst > 0 ? step == 1 && System.currentTimeMillis() - flash < AT[cycle] : tick - leftAt < (house ? 10 : 200));
             if (!away && mc.screen != null && !(mc.screen instanceof ConnectScreen) && ((house || burst > 0) && leftAt >= 0 || tick - lastConnect > 200)) connect(mc);
             if (tick > 12_000) finish(mc, "didn't login to the server");
             return;
@@ -108,16 +108,27 @@ final class MultiplayerScenario {
         if (rejoins == 1 && t == 1000) finish(mc, "done");
     }
 
+    /** Cycles: a missile of 30 s, out, in again so long after (or before) its flash; then what the client has, and what one has who enters anew. */
+    private static final long[] AT = {-3300, -3000, -2700};
+    private int cycle, step;
     private void burstStep(Minecraft mc, int t) {
-        if (rejoins == 0 && t == 60) for (String c : new String[]{"gamemode spectator @a", "time set noon", "gamerule doDaylightCycle false", "tp @a 0 -58 2500 180 -12"}) cmd(mc, c);
-        if (rejoins == 0 && t == 120) {
-            cmd(mc, "incoming nuke now at 0 -60 0 15 air");
-            flash = System.currentTimeMillis();
-        }
-        if (rejoins == 0 && t == 130) leave(mc);
-        if (rejoins > 0 && System.currentTimeMillis() - flash > (burst + 60) * 1000L) finish(mc, "done");
+        int x = 3000 * cycle;
+        if (step == 0 && t == 20) for (String c : new String[]{"gamemode spectator @a", "time set noon", "gamerule doDaylightCycle false", "gamerule randomTickSpeed 0", "gamerule doMobSpawning false", "tp @a " + x + " -50 700 180 -5"}) cmd(mc, c);
+        if (step == 0 && t == 80) { cmd(mc, "incoming nuke at " + x + " -60 0 15"); flash = System.currentTimeMillis() + 30_000; return; }
+        if (step == 0 && flash > 0 && t > 80 && System.currentTimeMillis() - flash > -14_000) { step = 1; leave(mc); return; }
+        if (step == 1 && t == 1) Incoming.LOG.info("SCENARIO mp cycle {} in the world {} ms from the flash", cycle, System.currentTimeMillis() - flash);
+        if (step == 1 && System.currentTimeMillis() - flash > 25_000) { Incoming.LOG.info("SCENARIO mp cycle {} state {}", cycle, LeakCheck.state()); ground(mc, "stayed"); step = 2; leave(mc); return; }
+        if (step == 2 && t == 60) { ground(mc, "entered anew"); step = 0; flash = 0; joinedAt = tick; if (++cycle == AT.length) finish(mc, "done"); }
     }
-
+    private void ground(Minecraft mc, String when) {
+        long hash = 0; int n = 0, burnt = 0; var at = mc.player.blockPosition(); var biomes = new java.util.TreeMap<String, Integer>(); var kinds = new java.util.TreeMap<String, Integer>();
+        for (BlockPos p : BlockPos.betweenClosed(at.getX() - 70, -61, at.getZ() - 70, at.getX() + 70, -58, at.getZ() + 70)) {
+            var s = mc.level.getBlockState(p); n++; if (s.is(net.minecraft.world.level.block.Blocks.FIRE)) s = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            kinds.merge(s.toString(), 1, Integer::sum); hash = hash * 31 + p.asLong() * 17 + s.toString().hashCode();
+            if (p.getY() == -60) { String b = mc.level.getBiome(p).unwrapKey().map(k -> k.location().toString()).orElse("?"); biomes.merge(b, 1, Integer::sum); hash = hash * 31 + b.hashCode(); }
+        }
+        Incoming.LOG.info("SCENARIO mp cycle {} ground {}: {} {} {}", cycle, when, Long.toHexString(hash), kinds, biomes);
+    }
     /** What is in the sky where the burst is, each time it changes: the screen before the world, the ball and the cloud, tenths. */
     private void sky() {
         Minecraft mc = Minecraft.getInstance();

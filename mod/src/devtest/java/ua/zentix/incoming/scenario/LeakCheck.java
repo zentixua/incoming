@@ -91,11 +91,11 @@ final class LeakCheck {
 
     private enum Phase { TITLE, MENU, OPENING, WORLD, LEAVING, DONE }
 
-    private final int rounds = Math.max(1, Integer.getInteger("incoming.leak.rounds", 2));
-    private final int gap = Math.max(1, Integer.getInteger("incoming.leak.gap", 200));
-    private final long settleNanos = Math.max(0, Integer.getInteger("incoming.leak.settle", 20)) * NANOS;
+    private final int rounds = Math.max(1, Integer.getInteger("incoming.leak.rounds", 3));
+    private final int gap = Math.max(1, Integer.getInteger("incoming.leak.gap", 3));
+    private final long settleNanos = Math.max(0, Integer.getInteger("incoming.leak.settle", 6)) * NANOS;
     private final boolean heapDump = Boolean.getBoolean("incoming.leak.heapdump");
-    private final List<String> commands = ScenarioCommands.split(System.getProperty("incoming.leak.commands", ""));
+    private final List<String> commands = ScenarioCommands.split("time set noon;gamerule doDaylightCycle false;incoming nuke at ~ ~ ~-700 15");
     /** A copy of the player's world; without her - the world of the script. */
     private final String world = System.getProperty("incoming.world");
 
@@ -109,7 +109,31 @@ final class LeakCheck {
     private Path dir;
     private OldObjects jfr;
 
+    private long flash;
+    private boolean asked;
+    private long ordered;
+    private void frame() {
+        Minecraft mc = Minecraft.getInstance();
+        if (phase != Phase.WORLD || mc.level == null || asked) return;
+        long level = mc.level.getGameTime(); if (flash == 0) { if (ordered == 0 || ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().stream().noneMatch(a -> a.d.gameTime() > ordered)) return; flash = System.nanoTime(); }
+        long after = (System.nanoTime() - flash) / 1_000_000, wait = new long[] {250, 700, 0, 0}[Math.min(round - 1, 3)];
+        if (after < wait) return;
+        asked = true;
+        Incoming.LOG.info("SCENARIO leak round {} leaves {} ms after the flash was heard of; {}", round, after, state());
+        phase = Phase.LEAVING;
+        mc.tell(() -> { leave(mc); since = System.nanoTime(); phase = Phase.MENU; flash = 0; ordered = 0; asked = false; Incoming.LOG.info("SCENARIO leak after leaving: {}", state()); });
+    }
+    static String state() {
+        try {
+            Class<?> b = Class.forName("ua.zentix.incoming.client.BurntAhead"), f = Class.forName("ua.zentix.incoming.client.FlashBurn");
+            var land = b.getDeclaredField("LAND"); land.setAccessible(true);
+            var said = f.getDeclaredMethod("describe"); said.setAccessible(true);
+            return "land " + ((Map<?, ?>) land.get(null)).size() + "; " + said.invoke(null);
+        } catch (ReflectiveOperationException e) { return e.toString(); }
+    }
+
     LeakCheck() {
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> frame());
         NeoForge.EVENT_BUS.addListener(this::onTick);
     }
 
@@ -148,7 +172,7 @@ final class LeakCheck {
             Incoming.LOG.warn("SCENARIO leak: recording JFR has not started - there will be no sampling of old objects", ex);
         }
         Incoming.LOG.info("SCENARIO leak start: visits {}, world {}, commands {} via {} tick, in menu {} s, snapshot of heap {}; Java {}, collector {}, heap up to {} MB, JFR {}",
-                rounds, world == null ? ClientScenario.WORLD + " (script world)" : world, commands.size(), gap, settleNanos / NANOS, heapDump,
+                rounds, world == null ? ClientScenario.WORLD : world, commands.size(), gap, settleNanos / NANOS, heapDump,
                 Runtime.version(), ManagementFactory.getGarbageCollectorMXBeans().stream().map(GarbageCollectorMXBean::getName).collect(Collectors.joining(", ")),
                 Runtime.getRuntime().maxMemory() >> 20, jfr == null ? "no" : paths ? "writes, with paths to the roots" : "writes, without paths to the roots");
     }
@@ -247,9 +271,9 @@ final class LeakCheck {
         }
         worldTicks++;
         for (int i = 0; i < commands.size(); i++) {
-            if (worldTicks == START + i * gap) run(mc, commands.get(i));
+            if (worldTicks == START + i * gap) { run(mc, commands.get(i)); if (i == commands.size() - 1) ordered = mc.level.getGameTime(); }
         }
-        if (worldTicks < START + Math.max(1, commands.size()) * gap) return;
+        if (worldTicks < 3600) return;
         phase = Phase.LEAVING;
         gc();
         Incoming.LOG.info("SCENARIO leak world {}: a bunch of live {} MB{}, chunks from the client {}", round, heapUsedMb(), pools(),
