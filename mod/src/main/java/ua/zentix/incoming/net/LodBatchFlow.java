@@ -44,7 +44,6 @@ public final class LodBatchFlow {
     private final long[] baseByBucket = new long[BASE_HISTORY];
     private final double[] rateByBucket = new double[2];
     private long bucketStart = Long.MIN_VALUE, cycleStart = Long.MIN_VALUE;
-    private long lastDelayNanos = -1;
 
     public LodBatchFlow(long min, long max, int batch, long targetNanos) {
         this(min, min, max, batch, targetNanos);
@@ -124,7 +123,6 @@ public final class LodBatchFlow {
         double gain = GAIN_CYCLE[(int) ((now - cycleStart) / base % GAIN_CYCLE.length)];
         long bdp = (long) (gain * rate * (base + targetNanos) / 1e6);
         window = Math.clamp(Math.min(bdp, flight + (long) ALLOWED_INCREASE * batch), min, max);
-        lastDelayNanos = delay;
         if (LodDiag.ON) LodDiag.log("flow window=%d base=%d ms delay=%d ms rate=%.0f/ms sample=%.0f/ms flight=%d", window, base / 1_000_000, delay / 1_000_000, rate, bytesPerMs, flight);
     }
 
@@ -134,10 +132,5 @@ public final class LodBatchFlow {
 
     public long window() {
         return window;
-    }
-
-    /** Mark-to-acknowledgement time of the last acknowledgement, -1 before the first. */
-    public long lastDelayNanos() {
-        return lastDelayNanos;
     }
 }

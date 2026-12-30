@@ -83,8 +83,10 @@ class PropagationTest {
         assertEquals(19.6, 1000 * Propagation.alpha(6, 1.0), 0.1);
         Propagation.Path clear = Propagation.Path.over(1000, 2, Propagation.Weather.NIGHT);
         Propagation.Path wet = Propagation.Path.over(1000, 2, new Propagation.Weather(0, 0, 0, 0, 1));
-        assertEquals(1000 * (Propagation.alpha(6, 0.7) - Propagation.alpha(6, 1.0)),
-                Propagation.attenuation(6, clear) - Propagation.attenuation(6, wet), 1e-9);
+        double[] dry = new double[Propagation.BANDS], damp = new double[Propagation.BANDS];
+        Propagation.level(100, Spectrum.of(0, 0, 0, 0, 0, 0, 0, 0), clear, dry);
+        Propagation.level(100, Spectrum.of(0, 0, 0, 0, 0, 0, 0, 0), wet, damp);
+        assertEquals(1000 * (Propagation.alpha(6, 0.7) - Propagation.alpha(6, 1.0)), damp[6] - dry[6], 1e-9);
         // table for 1%: within the humidity of the world near the earth (70–100%) - as a formula
         for (double h = 0.7; h <= 1.0; h += 0.0137) {
             for (int b = 0; b < Propagation.BANDS; b++) {

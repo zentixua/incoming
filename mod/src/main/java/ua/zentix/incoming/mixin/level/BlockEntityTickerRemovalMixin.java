@@ -1,7 +1,8 @@
 package ua.zentix.incoming.mixin.level;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import org.spongepowered.asm.mixin.Final;
@@ -43,17 +44,17 @@ public abstract class BlockEntityTickerRemovalMixin {
     @Unique
     private final ReferenceOpenHashSet<TickingBlockEntity> incoming$removed = new ReferenceOpenHashSet<>();
 
-    @WrapOperation(method = "tickBlockEntities",
+    @ModifyExpressionValue(method = "tickBlockEntities",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/TickingBlockEntity;isRemoved()Z"))
-    private boolean incoming$noteRemoved(TickingBlockEntity ticker, Operation<Boolean> isRemoved) {
-        boolean removed = isRemoved.call(ticker);
+    private boolean incoming$noteRemoved(boolean removed, @Local TickingBlockEntity ticker) {
         if (removed) incoming$removed.add(ticker);
         return removed;
     }
 
-    @WrapOperation(method = "tickBlockEntities", at = @At(value = "INVOKE", target = "Ljava/util/Iterator;remove()V"))
-    private void incoming$removeLater(Iterator<TickingBlockEntity> iterator, Operation<Void> remove) {
-        // left for the one pass at the end of the loop
+    /** Left for the one pass at the end of the loop. */
+    @WrapWithCondition(method = "tickBlockEntities", at = @At(value = "INVOKE", target = "Ljava/util/Iterator;remove()V"))
+    private boolean incoming$removeLater(Iterator<TickingBlockEntity> iterator) {
+        return false;
     }
 
     @Inject(method = "tickBlockEntities", at = @At("TAIL"))
