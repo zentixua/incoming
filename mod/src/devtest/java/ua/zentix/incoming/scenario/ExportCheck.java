@@ -55,7 +55,7 @@ final class ExportCheck {
     private long started;
     private Vec3 eye;
     private Path saved;
-    private Seen played, jumped, wentOn, exported;
+    private Seen played, jumped, wentOn, there, exported;
 
     ExportCheck() {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::tick);
@@ -112,7 +112,7 @@ final class ExportCheck {
             pause(true);
             played = Seen.now();
             Incoming.LOG.info("SCENARIO export played: {}", played);
-            if (played.ash < 20) fails.add("no ash to compare: " + played.ash);
+            if (played.ash < 200) fails.add("no ash to compare: " + played.ash);
         });
         run(() -> FarLandCheck.seek(at - PLAYED));
         steps.add(() -> inStep > 60);
@@ -128,6 +128,19 @@ final class ExportCheck {
             pause(true);
             wentOn = Seen.now();
             Incoming.LOG.info("SCENARIO export went on: {}", wentOn);
+            FarLandCheck.seek(at - PLAYED);
+        });
+        steps.add(() -> inStep > 60);
+        run(() -> {
+            FarLandCheck.seek(at);
+            mc.player.moveTo(eye.x, eye.y + 8, eye.z + 60, -90, 5);
+        });
+        steps.add(() -> inStep > 60);
+        run(() -> {
+            // how much ash is round an eye depends on the ground under it: the video's own place in the replay is what it is held against
+            there = Seen.now();
+            Incoming.LOG.info("SCENARIO export from the video's place: {}", there);
+            mc.player.moveTo(eye.x, eye.y, eye.z, -90, 5);
             // the video begins while the replay stands elsewhere: at its own tick Flashback prepares nothing
             FarLandCheck.seek(at - PLAYED);
         });
@@ -139,8 +152,14 @@ final class ExportCheck {
             // the clocks against the jump to the same tick: a slow machine plays past it
             if (Math.abs(exported.age - jumped.age) > 1) fails.add("the show's age");
             if (Math.abs(exported.day - jumped.day) > 20) fails.add("the time of day");
-            for (Seen s : List.of(jumped, wentOn, exported)) if (s.ash < played.ash * .6 || s.ash > played.ash * 1.6) fails.add("ash " + s.ash + " for " + played.ash);
+            alike(jumped, played);
+            alike(wentOn, played);
+            alike(exported, there);
         });
+    }
+
+    private void alike(Seen is, Seen as) {
+        if (is.ash < as.ash * .6 || is.ash > as.ash * 1.6) fails.add("ash " + is.ash + " for " + as.ash);
     }
 
     private void run(Runnable what) {
