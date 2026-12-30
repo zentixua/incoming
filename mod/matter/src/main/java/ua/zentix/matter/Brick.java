@@ -46,6 +46,8 @@ final class Brick {
     boolean body;
     /** Height, engine metres, over which every cell and face of it and its apron is wholly open air. */
     float clear = Float.POSITIVE_INFINITY;
+    /** Height, engine metres, over which no face of it and its apron is wholly shut: lower than {@link #clear}, for a wide cell that the ground cuts is not open, yet nothing in it stops a look. */
+    float shut = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
     /** Coarser cells are asked for where it is. */
