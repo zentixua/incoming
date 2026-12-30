@@ -16,6 +16,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Hung;
 import ua.zentix.incoming.claim.NuclearClaims;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterGround;
@@ -303,6 +304,7 @@ public final class CraterJob {
                 old.onRemove(level, p, now, false);
                 now.onPlace(level, p, old, false);
             }
+            Hung.fall(level, chunk.getPos());
         }
     }
 
