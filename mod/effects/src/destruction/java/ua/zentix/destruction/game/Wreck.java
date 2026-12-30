@@ -373,8 +373,8 @@ public final class Wreck {
     }
 
     /**
-     * After a failure: what the laws had told is written, what is in the air by then goes to bits, nothing is left half done. What they changed in the step that
-     * failed was never told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
+     * After a failure that leaves no other end: what the laws had changed by then is written, what is in the air goes to bits, nothing is left half done. Of a fall that was let go
+     * the last step is not told, so the world's own count ({@link #aloft}) says what is in the air: a piece that settled in that step is no piece any more.
      */
     private void abandon() {
         if (run != null && !stuck && !halted.get()) untold();

@@ -66,8 +66,33 @@ class GreatFallTest {
         }
         assertEquals(0, air.size(), "blocks nobody has");
         assertFalse(c.active());
+        assertStands(c);
+        c.free();
+    }
+
+    /** The very look at what stood on the foot meets an error: the end looks once more, and the house does not stand on nothing. */
+    @Test
+    void anErrorInTheLookLeavesNoHouseInTheAir() {
+        Town t = Buildings.flats();
+        boolean[] fails = new boolean[1];
+        Collapse c = new Collapse((x, y, z) -> {
+            if (fails[0] && y == 20) throw new IllegalStateException("for a test");
+            return t.at(x, y, z);
+        }, 0, 0, 0, 48, 3000, 1);
+        c.open();
+        for (int x = 0; x < 37; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 12; z++) c.remove(x, y, z, 0, 0, 0, true);
+        c.close();
+        fails[0] = true;
+        assertThrows(IllegalStateException.class, c::step);
+        fails[0] = false;
+        c.taken();
+        c.finish();
+        assertStands(c);
+        c.free();
+    }
+
+    private static void assertStands(Collapse c) {
         for (int x = -10; x < 47; x++) for (int z = -10; z < 22; z++) for (int y = 1; y < 36; y++)
             if (c.at(x, y, z).solid()) assertTrue(c.at(x, y - 1, z).solid(), "hangs at " + x + " " + y + " " + z);
-        c.free();
     }
 }
