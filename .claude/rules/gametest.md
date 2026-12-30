@@ -162,7 +162,7 @@ Unit tests (`mod/src/test`, including `PayloadIdsTest`, `RecipeTagsTest`, `Climb
 - Rubble lies where the fall's physics puts it: a claim about a few pieces sums several far-apart houses (`brickRoofFallsIntoTheRoom`).
 - Hits aim by spec miss (`WeaponSpec.Route#miss`, Shahed axial σ 3 m): compare with `aimPoint`, not the target.
 - After a blast, rubble or fire may fill a broken block's spot: assert the block is gone, not air. In nuclear ruins a broken full block lands back on
-  its cell as itself for 12 % of positions (`RuinPlanner.leavesRubble`): a lone test block sits where it leaves none
+  its cell as itself for 12 % of positions (`RuinPlans.leavesRubble`): a lone test block sits where it leaves none
   (`blastBreaksLightKeepsMasonryFellsTrees`); plan each step over the untouched chunk (`minedPlankMakesPlanStaleBeforeTheFlash`).
 - `BlastBody.hit` loses health by per-body fate (`BlastBody.fate`, body UUID + wave id): record the throw (`push`) to
   prove a hit (`craftBlocksGoRightAfterDamage`).

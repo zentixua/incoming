@@ -36,6 +36,7 @@ import ua.zentix.incoming.nuclear.world.NuclearPrep;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.RuinWorkers;
 import ua.zentix.incoming.nuclear.world.ScarQueue;
 import ua.zentix.base.api.WorkClock;
@@ -80,7 +81,7 @@ public final class RuinBackgroundGameTests {
                     for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
                 }
                 LevelChunk chunk = level.getChunk(c.x, c.z);
-                RuinPlan server = RuinPlanner.planFresh(level, d, chunk, false), background = RuinPlanner.planFresh(level, d, chunk, true);
+                RuinPlan server = RuinPlans.planFresh(level, d, chunk, false), background = RuinPlans.planFresh(level, d, chunk, true);
                 String diff = server.differs(background);
                 h.assertTrue(diff == null, "chunk background " + c + " not the same as in the server thread:" + diff);
                 diff = flashDiffers(server, background);
@@ -249,18 +250,18 @@ public final class RuinBackgroundGameTests {
                     for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
                 }
                 LevelChunk chunk = level.getChunk(c.x, c.z);
-                RuinPlan memory = RuinPlanner.planFresh(level, d, chunk, true), disk = RuinPlanner.planFromDisk(level, d, chunk);
+                RuinPlan memory = RuinPlans.planFresh(level, d, chunk, true), disk = RuinPlans.planFromDisk(level, d, chunk);
                 String diff = memory.differs(disk);
                 h.assertTrue(diff == null, "chunk plan " + c + " from disk is not the same as from a chunk in memory:" + diff);
                 diff = flashDiffers(memory, disk);
                 h.assertTrue(diff == null, "fumes flash plan chunk " + c + " from the disk is not the same as from the chunk in memory:" + diff);
                 // the world of 1.17 after the update: the blocks are in place, the bottom of the world is generated upon loading - the same plan
-                RuinPlan retrogen = RuinPlanner.planFromDisk(level, d, chunk, RuinBackgroundGameTests::asRetrogen);
+                RuinPlan retrogen = RuinPlans.planFromDisk(level, d, chunk, RuinBackgroundGameTests::asRetrogen);
                 diff = memory.differs(retrogen);
                 if (diff == null) diff = flashDiffers(memory, retrogen);
                 h.assertTrue(diff == null, "chunk plan " + c + " s additional generation under zero is not the same as for a chunk in memory:" + diff);
                 // map from the editor: there are no height maps on disk - they are counted in blocks, like vanilla when loading
-                RuinPlan noHeights = RuinPlanner.planFromDisk(level, d, chunk, tag -> {
+                RuinPlan noHeights = RuinPlans.planFromDisk(level, d, chunk, tag -> {
                     tag.remove("Heightmaps");
                     return tag;
                 });
@@ -284,7 +285,7 @@ public final class RuinBackgroundGameTests {
                 for (int rz : new int[]{24, 40}) {
                     ChunkPos c = new ChunkPos(h.absolutePos(new BlockPos(rx, 1, rz)));
                     LevelChunk chunk = level.getChunk(c.x, c.z);
-                    RuinPlan memory = RuinPlanner.planFresh(level, d, chunk, true), disk = RuinPlanner.planFromDisk(level, d, chunk);
+                    RuinPlan memory = RuinPlans.planFresh(level, d, chunk, true), disk = RuinPlans.planFromDisk(level, d, chunk);
                     String diff = memory.differs(disk);
                     if (diff == null) diff = flashDiffers(memory, disk);
                     h.assertTrue(diff == null, "chunk plan " + c + " over the light's work (no layer plan) from the disk is not the same as from the chunk in memory:" + diff);
@@ -638,7 +639,7 @@ public final class RuinBackgroundGameTests {
                         }
                     }
                     int[] window = new int[2];
-                    plan[0] = RuinPlanner.planWithWindow(level, d, chunk, window);
+                    plan[0] = RuinPlans.planWithWindow(level, d, chunk, window);
                     h.assertTrue(plan[0].changedBlocks() > 0, "the building is not destroyed: there is nothing to compare");
                     h.assertFalse(plan[0].needsNeighbours(level, chunk), "plan X needs neighbors - this is not the case");
                     h.assertTrue(plan[0].waitsNeighbours(level, chunk) == 0, "the queue would be waiting for neighbors X");
@@ -691,11 +692,11 @@ public final class RuinBackgroundGameTests {
         Detonation d = NuclearGameTests.detonation(h, NuclearGameTests.CENTER, 0, 15, 0.05f);
         level.setBlock(spot, depot.defaultBlockState(), 3);
         h.assertTrue(level.getBlockState(spot).hasBlockEntity(), "the stand has no block entity");
-        RuinPlan withDepot = RuinPlanner.planWithWindow(level, d, chunk, new int[2]);
+        RuinPlan withDepot = RuinPlans.planWithWindow(level, d, chunk, new int[2]);
         h.assertTrue(withDepot.neighbourRadius(level, chunk) == RuinPlanner.REACH,
                 "stand Create in the middle of the chunk: replacement awaits neighbors of the radius " + withDepot.neighbourRadius(level, chunk) + ", not " + RuinPlanner.REACH);
         level.setBlock(spot, Blocks.CHEST.defaultBlockState(), 3);
-        RuinPlan withChest = RuinPlanner.planWithWindow(level, d, chunk, new int[2]);
+        RuinPlan withChest = RuinPlans.planWithWindow(level, d, chunk, new int[2]);
         h.assertTrue(withChest.neighbourRadius(level, chunk) == 0, "chest in the middle of the chunk: replacement awaits radius neighbors " + withChest.neighbourRadius(level, chunk));
         h.assertTrue(withChest.apply(level, chunk, d, new ua.zentix.incoming.nuclear.world.ColumnScar.Budget(false)), "the plan is outdated");
         h.assertFalse(level.getBlockState(spot).is(Blocks.CHEST), "the chest has not been removed: this is not the case");
@@ -936,7 +937,7 @@ public final class RuinBackgroundGameTests {
                             Vec3 at = Vec3.atCenterOf(base.offset(8, 2, 8));
                             h.fail(String.format(java.util.Locale.ROOT, "the layer did not burn anything: the case is not the same (light near the field %.0f cal/cm², %.1f psi, the ball is on the %.1f block above; trace without ruins - %d places)",
                                     f.detonation().fluence(at), f.detonation().psi(at), f.detonation().burst().y - at.y,
-                                    RuinPlanner.testScorch(level, f.detonation(), chunk).changedBlocks()));
+                                    RuinPlans.scorch(level, f.detonation(), chunk).changedBlocks()));
                         }
                         restore(level, chunk, before[0]);
                     }
@@ -1140,7 +1141,7 @@ public final class RuinBackgroundGameTests {
                     }
                     Detonation d = NuclearGameTests.atPsi(h, NuclearGameTests.CENTER, true, h.relativePos(base.offset(8, 4, 8)), 6);
                     int[] window = new int[2];
-                    RuinPlan disk = RuinPlanner.planWithWindow(level, d, chunk, window);
+                    RuinPlan disk = RuinPlans.planWithWindow(level, d, chunk, window);
                     int inMemory = 0;
                     for (int dx = -RuinPlanner.REACH; dx <= RuinPlanner.REACH; dx++) {
                         for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) {
@@ -1151,7 +1152,7 @@ public final class RuinBackgroundGameTests {
                     h.assertTrue(window[0] == side * side - 1 - inMemory, "window neighbors read from disk " + window[0] + ", not in memory "
                             + (side * side - 1 - inMemory));
                     h.assertTrue(window[1] > 0, "all neighbors of the window were found on the disk - the case was not reproduced");
-                    RuinPlan server = RuinPlanner.planFresh(level, d, chunk, false);
+                    RuinPlan server = RuinPlans.planFresh(level, d, chunk, false);
                     h.assertTrue(disk.changedBlocks() > 0, "the building is not destroyed: there is nothing to compare");
                     String diff = disk.differs(server);
                     if (diff == null) diff = flashDiffers(disk, server);
