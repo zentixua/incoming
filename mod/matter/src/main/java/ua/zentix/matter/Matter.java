@@ -1031,7 +1031,7 @@ public final class Matter {
 
     /** Length of the last step looked at, s. */
     private float taken = STEP;
-    /** Checks: every step is so long, s, whatever is in the air; 0: as this class says. */
+    /** Checks: every ordinary step is so long, s, whatever is in the air; 0: as this class says. */
     float held;
 
     /** The air's time at which the step under way was begun; the moment of this frame, engine time. */

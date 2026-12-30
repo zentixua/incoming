@@ -20,6 +20,9 @@ record LabShape(double t, float[][] deep, double[] room) {
     /** Under this height, m, lies the dust of the wave. */
     private static final double FOOT = 200;
 
+    /** Two seeds of one burst, or 60 and 15 frames a second, part by less (.046 and .019 of the outline of 100 kt at 10 s; est. for others). */
+    private static final double APART = .06;
+
     static LabShape of(MatterEngine e, double t, double x0, double z0, double base) {
         float[][] deep = new float[2][SIDE * SIDE]; double[] room = new double[SIDE]; java.nio.FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(e.ax * MatterEngine.PAD * e.ay * MatterEngine.PAD * e.az * MatterEngine.PAD * 4); float[] sum = new float[all.capacity() / 4];
         for (int half = 0; half < 2; half++) { GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, half == 0 ? e.m : e.n); GL11C.glGetTexImage(GL12C.GL_TEXTURE_3D, 0, GL11C.GL_RGBA, GL11C.GL_FLOAT, all); for (int i = 0; i < sum.length; i++) sum[i] += half == 0 ? all.get(4 * i) + all.get(4 * i + 1) + all.get(4 * i + 2) : all.get(4 * i); }
@@ -30,6 +33,7 @@ record LabShape(double t, float[][] deep, double[] room) {
                 if (b.child[(x >> 3) + 2 * (y * up >> 4) + 4 * (z >> 3)] != null) continue;
                 float s = sum[b.slot % e.ax * MatterEngine.PAD + 1 + x + e.ax * MatterEngine.PAD * (b.slot / e.ax % e.ay * MatterEngine.PAD + 1 + y + e.ay * MatterEngine.PAD * (b.slot / (e.ax * e.ay) * MatterEngine.PAD + 1 + z))]; if (!(s > 0)) continue;
                 double low = (b.y * 16 + y) * h - base, east = (b.x * 16 + x) * w - x0 + SIDE * STEP / 2, south = (b.z * 16 + z) * w - z0 + SIDE * STEP / 2;
+                if (s > THIN && low + h > SIDE * STEP) throw new IllegalStateException("the cloud is higher than the " + SIDE * STEP + " m that are measured");
                 lay(deep[0], east, w, low, h, s * w); lay(deep[1], south, w, low, h, s * w);
                 if (s > THIN) for (int j = (int) Math.max(low / STEP, 0); j < SIDE && j * STEP < low + h; j++) room[j] += w * w * Math.max(Math.min(low + h, (j + 1) * STEP) - Math.max(low, j * STEP), 0);
             }
@@ -65,10 +69,21 @@ record LabShape(double t, float[][] deep, double[] room) {
         int one = 0, both = 0; for (int s = 0; s < 2; s++) for (int j = (int) (FOOT / STEP); j < SIDE; j++) for (int i = 0; i < SIDE; i++) { boolean a = plain(s, i, j), b = o.plain(s, i, j); if (a != b) one++; if (a || b) both++; } return both == 0 ? 0 : one / (double) both;
     }
 
+    /** Says how far this is from the same moment of another run; false: farther than two seeds of one burst are. */
+    boolean like(LabShape o) {
+        double off = apart(o); boolean good = off < APART; System.out.printf(Locale.ROOT, "%s: at %.2f s, the other at %.2f: %.1f %% of the outline is of one alone; top %+.1f %%, cap %+.1f, stem %+.1f, room %+.1f%n", good ? "like" : "FAILED like", t, o.t, 100 * off,
+                100 * (top() / o.top() - 1), 100 * (cap() / o.cap() - 1), 100 * (stem() / o.stem() - 1), 100 * (room_() / o.room_() - 1)); return good;
+    }
+
+    static LabShape read(File from) throws IOException {
+        java.nio.FloatBuffer d = java.nio.ByteBuffer.wrap(java.nio.file.Files.readAllBytes(from.toPath())).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer(); float[][] deep = new float[2][SIDE * SIDE]; double[] room = new double[SIDE];
+        for (float[] f : deep) d.get(f); for (int i = 0; i < SIDE; i++) room[i] = d.get(); return new LabShape(d.hasRemaining() ? d.get() : Double.NaN, deep, room);
+    }
+
     @Override public String toString() { return String.format(Locale.ROOT, "SHAPE %.2f s: top %.0f m, cap %.0f, stem %.0f, room %.3f km3", t, top(), cap(), stem(), room_()); }
 
     void write(File to) throws IOException {
-        java.nio.ByteBuffer d = java.nio.ByteBuffer.allocate(4 * (2 * SIDE * SIDE + SIDE)).order(java.nio.ByteOrder.LITTLE_ENDIAN); for (float[] f : deep) for (float v : f) d.putFloat(v); for (double v : room) d.putFloat((float) v);
+        java.nio.ByteBuffer d = java.nio.ByteBuffer.allocate(4 * (2 * SIDE * SIDE + SIDE + 1)).order(java.nio.ByteOrder.LITTLE_ENDIAN); for (float[] f : deep) for (float v : f) d.putFloat(v); for (double v : room) d.putFloat((float) v); d.putFloat((float) t);
         try (DataOutputStream o = new DataOutputStream(new FileOutputStream(to))) { o.write(d.array()); }
     }
 }
