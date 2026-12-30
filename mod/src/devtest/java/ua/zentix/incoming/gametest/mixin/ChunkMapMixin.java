@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Round every platform the game half makes some hundreds of chunks of its flat world, and writes each to the disk when the test is over: a quarter of the
- * server's time. Nothing has touched one that never was whole, and the generator makes the same again. (Whole ones: {@code GameTestSelection}.)
+ * Round every platform the game half makes some hundreds of chunks of its flat world, and writes each to the disk when the test is over: a sixth of the whole
+ * run. The generator makes the same again. A test that needs a half-made chunk on the disk puts it there ({@code RegionFiles.write}); whole ones are written as ever.
  */
 @Mixin(ChunkMap.class)
 abstract class ChunkMapMixin {

@@ -32,11 +32,6 @@ public final class GameTestSelection {
         List<String> order = new ArrayList<>();
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> select(e, only, order));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlastLog::onStart);
-        // a flat chunk just made is as the generator makes it again: not written to the disk until something changes it (mixin/ChunkMapMixin: the half made)
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.level.ChunkEvent.Load e) -> {
-            if (e.isNewChunk() && e.getLevel() instanceof net.minecraft.server.level.ServerLevel l && l.getServer() instanceof GameTestServer
-                    && l.getChunkSource().getGenerator() instanceof net.minecraft.world.level.levelgen.FlatLevelSource) e.getChunk().setUnsaved(false);
-        });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> {
             if (!(e.getServer() instanceof GameTestServer)) return;
             if (!order.isEmpty()) arrange(e.getServer(), order);
