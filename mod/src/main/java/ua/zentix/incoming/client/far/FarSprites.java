@@ -33,7 +33,7 @@ import java.util.Arrays;
  * air is in the opacity ({@link Sight}: L = L₀·t + sky·(1 − t)).
  * <p>
  * Textures ({@code tools/gen_particles.py}, on the layer's sheet): disc {@code far/disc} — solid, soft edge; halo
- * {@code far/glow} — Gaussian, without core; trails — its middle row; fireball — frames {@code fx/particle/fireball},
+ * {@code far/glow} — Gaussian, without core; trails — its middle row; fireball — frames {@code textures/fireball},
  * fire — baked frames. How much of the square the texture covers is how much light it carries — the
  * factors
  * {@link #DISC}, {@link #GLOW}, {@link #FIREBALL} convert the radius of a disc of the same luminous flux

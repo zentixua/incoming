@@ -5,7 +5,7 @@
 
   uv run tools/bake_fx/pack.py <bake folder> [<texture folder>]
 
-Fireball: fireball_00…47 (256×256, straight alpha: the layer atlas premultiplies it), their motion vectors fireballv_00…47
+Fireball (its pictures go to the blast library, mod/effects/src/blast, which draws them too): fireball_00…47 (256×256, straight alpha: the layer atlas premultiplies it), their motion vectors fireballv_00…47
 (128×128: R, G = 0.5 + displacement/(2·{FIREBALL_FLOW}) in 256-frame pixels to the next frame; A is 1), and fireball.json:
 - frames: {BURN_FRAMES} evenly spaced in simulation burn time (0…t, last at the very end of burning); the rest are cooling,
   evenly spaced in simulation time up to the last frame with luminous flame; each frame has time in burn fractions ("burn")
@@ -150,7 +150,7 @@ def smooth(values, sigma):
     return gaussian_filter1d(v, sigma, mode="nearest")
 
 
-def fireball(src, out):
+def fireball(src, out, pictures):
     meta = json.load(open(os.path.join(src, "meta.json")))
     files = sorted(f for f in os.listdir(src) if f.startswith("f_") and f.endswith(".npy"))
     fps, burn_s = meta["fps"], meta["burn_s"]
@@ -268,7 +268,7 @@ def fireball(src, out):
         luminance = screen @ np.array([0.2126, 0.7152, 0.0722])
         screen *= np.minimum(1, pa / np.maximum(luminance, 1e-9))[..., None]
         tiles.append((screen, pa))
-        save_rgba(screen, pa, os.path.join(out, f"fireball_{k:02d}.png"))
+        save_rgba(screen, pa, os.path.join(pictures, f"fireball_{k:02d}.png"))
     # motion vectors to the next frame (like billows of smoke): Farneback across the frame on a gray background - both flame and soot; the mixture of
     #  frames in the shader goes along them, and the fire flows instead of appearing double. Different frames of adjacent frames are also movement
     fire, burn, kelv, flows = [], [], [], []
@@ -286,7 +286,7 @@ def fireball(src, out):
         small = np.clip(small, -FIREBALL_FLOW, FIREBALL_FLOW)
         enc = np.stack([0.5 + small[..., 0] / (2 * FIREBALL_FLOW), 0.5 + small[..., 1] / (2 * FIREBALL_FLOW),
                         np.full(small.shape[:2], 0.5)], -1)
-        save_rgba(enc, np.ones(small.shape[:2]), os.path.join(out, f"fireballv_{k:02d}.png"))
+        save_rgba(enc, np.ones(small.shape[:2]), os.path.join(pictures, f"fireballv_{k:02d}.png"))
     for k, i in enumerate(picks):
         screen, pa = tiles[k]
         yy, xx = np.mgrid[0:FIREBALL_TILE, 0:FIREBALL_TILE]
@@ -482,7 +482,8 @@ if __name__ == "__main__":
     bake = sys.argv[1]
     dest = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "../../mod/src/main/resources/assets/incoming/textures/fx/particle")
     if os.path.isdir(os.path.join(bake, "fireball")):
-        fireball(os.path.join(bake, "fireball"), dest)
+        library = os.path.join(os.path.dirname(__file__), "../../mod/effects/src/blast/resources/assets/zentix_effects/textures/fireball")
+        fireball(os.path.join(bake, "fireball"), dest, dest if len(sys.argv) > 2 else library)
     if os.path.isdir(os.path.join(bake, "flame")):
         flame(os.path.join(bake, "flame"), dest)
     if os.path.isdir(os.path.join(bake, "nukeball")):
