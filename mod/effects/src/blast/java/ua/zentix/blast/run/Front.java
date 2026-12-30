@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import ua.zentix.base.api.BlockWindow;
@@ -147,6 +148,11 @@ final class Front {
     }
 
     private boolean free(BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below());
+        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender(level, p.below()) && !hangs(p.below());
+    }
+
+    /** Sand or powder that hangs in the air is no firm ground: the fire goes out by the game's own hand, and at that change beside it all of it would come down. */
+    private boolean hangs(BlockPos p) {
+        return level.getBlockState(p).getBlock() instanceof FallingBlock && FallingBlock.isFree(level.getBlockState(p.below()));
     }
 }
