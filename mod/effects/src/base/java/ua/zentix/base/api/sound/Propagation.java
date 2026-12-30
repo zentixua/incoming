@@ -208,7 +208,6 @@ public final class Propagation {
         return background(w) + min;
     }
 
-
     /**
      * Ear level from a source of power {@code lw} and octave spectrum {@code shape}: total (A) and each octave
      * (A, in {@code out}, which may be {@code null}), dB.

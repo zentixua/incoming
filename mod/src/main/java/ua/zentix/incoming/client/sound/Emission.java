@@ -33,8 +33,8 @@ record Emission(double time, double x, double y, double z, double distance, doub
      * Noisy part at the ear after an open-air path: source sound power, A-level at ear, margin above background
      * in the best octave ({@link Propagation#margin}) and high fraction (4 kHz octave relative to all sound).
      */
-    record Heard(double power, double level, double margin, double highs) {
-        static final Heard SILENT = new Heard(Noise.SILENT, Noise.SILENT, Double.NEGATIVE_INFINITY, 1);
+    record Heard(double level, double margin, double highs) {
+        static final Heard SILENT = new Heard(Noise.SILENT, Double.NEGATIVE_INFINITY, 1);
     }
 
     /** Audible from time te: projectile data must exist for it ({@link FlightTrack#covers}). */
@@ -67,7 +67,7 @@ record Emission(double time, double x, double y, double z, double distance, doub
             Spectrum spectrum = noise.spectrum(part);
             double[] bands = new double[Propagation.BANDS];
             double level = Propagation.level(lw, spectrum, path(distance), bands);
-            h = new Heard(lw, level, Propagation.margin(bands, weather), highs(lw, spectrum, level, bands));
+            h = new Heard(level, Propagation.margin(bands, weather), highs(lw, spectrum, level, bands));
         }
         parts[part.ordinal()] = h;
         return h;
