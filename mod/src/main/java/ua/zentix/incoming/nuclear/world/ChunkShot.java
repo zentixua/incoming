@@ -171,17 +171,17 @@ public final class ChunkShot {
         return s;
     }
 
-    /** Blocks without a gap that are land and no roof or platform ({@link #ground}). */
-    private static final int LAND = 16;
     /** {@link #ground}, once asked for; {@link Integer#MIN_VALUE} before (any thread: all find the same). */
     private int ground = Integer.MIN_VALUE;
 
     /**
-     * Top of the chunk's lowest land, {@link Integer#MAX_VALUE} for an empty chunk. Where its lowest columns end in a roof or a platform, that is what lies
-     * under the air below them; over the void the platform is the land.
+     * Top of the chunk's lowest land, {@link Integer#MAX_VALUE} for an empty chunk. Land is a mass ({@link Collapse#MASS} blocks without a gap, or fewer down to
+     * the bottom of the world): where the lowest columns end in less, a roof, a platform or the thin ceiling of a cave, it is what lies under the air below
+     * them; over the void the platform is the land.
      */
     int ground() {
-        if (ground != Integer.MIN_VALUE) return ground;
+        int known = ground;
+        if (known != Integer.MIN_VALUE) return known;
         int[] tops = new int[256];
         int low = Integer.MAX_VALUE;
         for (int c = 0; c < 256; c++) {
@@ -192,7 +192,7 @@ public final class ChunkShot {
         for (int c = 0; c < 256; c++) {
             if (tops[c] != low) continue;
             int y = low, run = 0;
-            for (; y >= minY && run < LAND; y--) run = bears(c, y) ? run + 1 : 0;
+            for (; y >= minY && run < Collapse.MASS; y--) run = bears(c, y) ? run + 1 : 0;
             if (run > 0) land = Math.min(land, y + run);
         }
         return ground = land;

@@ -64,7 +64,7 @@ final class Collapse {
     final int yb, yt, h;
     /**
      * Ground of each of the window's nine chunks: the lowest land ({@link ChunkShot#ground}) of the chunk and the eight around it, below the chunk's own
-     * breaks; all load-bearing blocks of the chunk at or below it are ground/support. Nothing here may depend on the window: every plan that sees a block
+     * breaks; all load-bearing blocks of the chunk at or below it are ground/support. Nothing here may depend on the window (the lowest layer worked on, {@link #yb}, still does): every plan that sees a block
      * has to find the same ground for it, or one lets fall what held up what the other left standing.
      */
     private final int[] surface = new int[9];
@@ -454,7 +454,7 @@ final class Collapse {
     @org.jetbrains.annotations.Nullable
     private byte[] cubes;
     /** Side of the solid cube, blocks, from which ground is a mass and not a plate: thicker than the wave's law breaks through. */
-    private static final int MASS = Blast.THICK + 1;
+    static final int MASS = Blast.THICK + 1;
 
     /** Whether the block was part of a solid mass before the wave: some cube of {@link #MASS} blocks holds it. */
     private boolean mass(int wx, int y, int wz) {
