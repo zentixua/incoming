@@ -82,8 +82,8 @@ strikes: `client-smoke.md`; the effects layer: `client-fx.md`.
 
 ## Water blast
 - `fx/smoke/WaterBlast`: size Swisdak 1978 table 14 (charge and reduced depth; reduced safety margin, est.), time ballistic
-  √(2H'/g). H and R are the visible plume. The column and its mist are the explosions library's (`WaterBlast` there, at full height), clods
-  are particles (`Fx.drop`), the wave and foam the decal's.
+  √(2H'/g). H and R are the visible plume. The column, its drops and mist are the explosions library's (`WaterBlast` there, at full height),
+  no particles; the wave and foam are the decal's.
 - Surface and depth from the client's chunk (`FarBlasts.water`; no chunk: contact charge on deep water); jets start at
   the surface, not at a submerged charge.
 - Foam and wave ring: `WaterDecal` (group speed capped at √(gD)). Ordinary foam is lace in the decal's noise, opacity ≤ 0.6

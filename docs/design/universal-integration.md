@@ -47,7 +47,7 @@ What the sample shows:
 - No sampled comment mentions permissions, claims or admin controls. That is a finding about these comments, not
   proof that server owners do not need them.
 - The damage complaint is outside this proposal: blasts carry real charges by design (AGENTS.md concept, no damage
-  sliders). Section 8 notes where it touches integration.
+  sliders). "We do not do" notes where it touches integration.
 - Most YouTube comments react to one showcase, not to play; Discord, Telegram, TikTok and Russian-language video
   were not searched.
 
