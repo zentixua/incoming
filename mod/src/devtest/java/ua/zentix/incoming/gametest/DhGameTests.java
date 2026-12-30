@@ -35,6 +35,7 @@ import ua.zentix.incoming.nuclear.world.FarLods;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.warhead.Warheads;
 
@@ -190,7 +191,7 @@ public final class DhGameTests {
                         level.setBlock(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, c.getBlockAt(x, 0, z)), detector, 2);
                     }
                 }
-                RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+                RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
                 ProtoChunk before = FarLods.testCopy(level, chunk, null);
                 ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
                 h.assertTrue(copy != null, "the plan did not match the copy of the chunk " + c);
@@ -251,7 +252,7 @@ public final class DhGameTests {
             for (int dz = -RuinPlanner.REACH; dz <= RuinPlanner.REACH; dz++) level.getChunk(c.x + dx, c.z + dz);
         }
         LevelChunk chunk = level.getChunk(c.x, c.z);
-        RuinPlan plan = RuinPlanner.planFresh(level, d, chunk, false);
+        RuinPlan plan = RuinPlans.planFresh(level, d, chunk, false);
         h.assertTrue(plan.changedBlocks() > 0, "the wave broke nothing in " + c);
         ProtoChunk copy = FarLods.testCopy(level, chunk, plan);
         h.assertTrue(copy instanceof ua.zentix.incoming.compat.LodSections.DiskCopy, "the copy of " + c + " is not a disk copy");
@@ -714,7 +715,11 @@ public final class DhGameTests {
         heavyZoneLods(h, false);
     }
 
-    /** A whole section consumes the send budget: every due tick must still advance exactly one section. */
+    /**
+     * A whole section consumes the send budget: every due tick must still advance exactly one section. Chunks that come into the world before their turn are
+     * the world's to show and their copies are dropped: how many the ruins behind the wave load meanwhile depends on the machine, one whole section is
+     * loaded here every time.
+     */
     @GameTest(template = "range", timeoutTicks = 6000, batch = "dh_front_budget", skyAccess = true, manualOnly = true)
     public static void heavyZoneLodsYieldBySectionWhenBudgetExhausted(GameTestHelper h) {
         heavyZoneLods(h, true);
@@ -763,6 +768,7 @@ public final class DhGameTests {
         int[] stage = {0}, strike = {0};
         long[] since = {0};
         Detonation[] det = {null};
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet world = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         // counting copies - while the preparation is alive (the zone behind the wave has ended - it no longer exists)
         long[][] stats = {null};
         h.onEachTick(() -> {
@@ -790,6 +796,10 @@ public final class DhGameTests {
                                 + IncomingConfig.SERVER.nukeEffectsScale.get());
                         h.assertTrue(prepared[0] && s != null && s[0] > 0 && s[12] == 0 && s[13] == 0, "copies are not ready to be detonated: "
                                 + (s == null ? "no preparation" : "collected " + s[0] + ", read " + s[12] + ", waiting to be read " + s[13]));
+                        if (exhaustedBudget) {
+                            ChunkPos last = lastSection(det[0], area);
+                            for (int k = 0; k < 16; k++) level.getChunk(last.x + k % 4, last.z + k / 4);
+                        }
                         stage[0] = 2;
                         return;
                     }
@@ -807,7 +817,12 @@ public final class DhGameTests {
                 case 2 -> {
                     long[] s = w.prep().frontStats(strike[0]);
                     if (s != null) stats[0] = s;
+                    for (ChunkPos c : area) if (!copies.containsKey(c.toLong()) && level.getChunkSource().getChunkNow(c.x, c.z) != null) world.add(c.toLong());
                     if (now < det[0].gameTime() + 200) return;
+                    if (exhaustedBudget) {
+                        h.assertTrue(stats[0][5] > 0, "no chunk came into the world before its copy went: the check is of nothing");
+                        copies.keySet().removeAll(world);
+                    }
                     check(h, det[0], copies, stats[0], exhaustedBudget);
                     h.succeed();
                     stage[0] = 3;
@@ -818,23 +833,40 @@ public final class DhGameTests {
         });
     }
 
-    /** Checking {@link #heavyZoneLodsGoWithTheFront}: zone copies - on time, by section, once; return minus the arrival of the front - in the log. */
-    private static void check(GameTestHelper h, Detonation d, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<LongArrayList> copies, long[] s, boolean exhaustedBudget) {
-        // zone, like preparation: chunks up to 5 psi near the ground and another 16 blocks
+    /** Zone, like preparation: chunks up to 5 psi near the ground and another 16 blocks. */
+    private static double heavy(Detonation d) {
         double lo = 0, hi = d.radiusMax();
         for (int i = 0; i < 40; i++) {
             double r = (lo + hi) / 2;
             if (d.psi(new Vec3(d.burst().x + r, d.groundY() + 1, d.burst().z)) >= 5) lo = r;
             else hi = r;
         }
-        double heavy = lo + 16;
+        return lo + 16;
+    }
+
+    /** From the burst to the nearest point of the chunk, blocks. */
+    private static double from(Detonation d, ChunkPos c) {
+        double x = Math.max(c.getMinBlockX(), Math.min(d.burst().x, c.getMaxBlockX() + 1)), z = Math.max(c.getMinBlockZ(), Math.min(d.burst().z, c.getMaxBlockZ() + 1));
+        return Math.hypot(x - d.burst().x, z - d.burst().z);
+    }
+
+    /** First chunk of the zone's section whose turn comes last: the nearest go first. */
+    private static ChunkPos lastSection(Detonation d, List<ChunkPos> area) {
+        java.util.Map<ChunkPos, Double> near = new java.util.HashMap<>();
+        double heavy = heavy(d);
+        for (ChunkPos c : area) if (from(d, c) <= heavy) near.merge(new ChunkPos(Math.floorDiv(c.x, 4) * 4, Math.floorDiv(c.z, 4) * 4), from(d, c), Math::min);
+        return near.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).orElseThrow().getKey();
+    }
+
+    /** Checking {@link #heavyZoneLodsGoWithTheFront}: zone copies - on time, by section, once; return minus the arrival of the front - in the log. */
+    private static void check(GameTestHelper h, Detonation d, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<LongArrayList> copies, long[] s, boolean exhaustedBudget) {
+        double heavy = heavy(d);
         LongArrayList offsets = new LongArrayList();
         int zone = 0, sent = 0, sections = 0;
         java.util.Map<Long, Long> sectionTick = new java.util.HashMap<>();
         for (var e : copies.long2ObjectEntrySet()) {
             ChunkPos c = new ChunkPos(e.getLongKey());
-            double x = Math.max(c.getMinBlockX(), Math.min(d.burst().x, c.getMaxBlockX() + 1)), z = Math.max(c.getMinBlockZ(), Math.min(d.burst().z, c.getMaxBlockZ() + 1));
-            if (Math.hypot(x - d.burst().x, z - d.burst().z) > heavy) continue;
+            if (from(d, c) > heavy) continue;
             zone++;
             LongArrayList ticks = e.getValue();
             h.assertTrue(ticks.size() == 1, "chunk copy " + c + " left " + ticks.size() + " times: " + ticks);
@@ -853,6 +885,7 @@ public final class DhGameTests {
             sent++;
         }
         if (exhaustedBudget) {
+            h.assertTrue(sections >= 15, "only " + sections + " sections went as copies");
             long[] delivery = sectionTick.values().stream().mapToLong(Long::longValue).sorted().toArray();
             for (int i = 0; i < delivery.length; i++) {
                 h.assertTrue(delivery[i] == d.gameTime() + i, "exhausted send budget must advance one whole section per tick: "

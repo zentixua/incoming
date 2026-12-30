@@ -713,10 +713,11 @@ final class LabScenes {
             LabState.load(lab.engine, new File(s)); MatterPicture p = lab.engine.picture;
             lab.engine.law.windX = 3; lab.engine.law.windZ = 1;
             float[] from = camera(h.scene(), views[0], 0); lab.engine.eye(from[0], from[1], from[2]);
+            lab.engine.vast |= f(set, "vast", 0) > 0;       // as beside a great cloud: with on=.05 the light is that one's (light.csh, DARK)
             for (int n = Math.round(f(set, "on", 0) / .05f); n > 0; n--) on(lab.engine, h.scene(), .05f);
             if (set.containsKey("save")) LabState.save(lab.engine, h.scene(), new File(set.get("save")));
             lab.frames = (int) f(set, "frames", 8); lab.width = (int) f(set, "width", 960); lab.height = lab.width * 9 / 16; p.detail = f(set, "detail", 1); p.sparse = (int) f(set, "sparse", p.sparse); p.keep = (int) f(set, "keep", 24);
-            if (set.containsKey("ball")) { String[] b = set.get("ball").split(":"); float[] v = new float[7]; for (int i = 0; i < 7; i++) v[i] = Float.parseFloat(b[i]); lab.ball = new MatterPicture.Ball(v[0], v[1], v[2], v[3], v[4], v[5], v[6]); }
+            if (set.containsKey("ball")) { List<MatterPicture.Ball> all = new ArrayList<>(); for (String one : set.get("ball").split(",")) { String[] b = one.split(":"); float[] v = new float[9]; for (int i = 0; i < b.length; i++) v[i] = Float.parseFloat(b[i]); all.add(new MatterPicture.Ball(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8])); } lab.lamps = all; }
             for (String v : views) for (String l : lights) {
                 lab.light = MatterLab.Light.of(l); float[] c = camera(h.scene(), v, 0);
                 if (set.containsKey("eye")) { String[] g = set.get("eye").split(":"); for (int i = 0; i < 7; i++) c[i] = Float.parseFloat(g[i]); }

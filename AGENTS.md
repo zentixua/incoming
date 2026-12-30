@@ -57,8 +57,11 @@ cd mod && ./gradlew runScenarioSweep                          # flight; runScena
   has seen the real thing calls ours plausible; flicker, vanishing, film, cut edges and plastic never pass.
 - **A clean number never clears a fault that is seen or heard; a verdict holds only for what was run:** that build, view and settings.
 
-**Work and merge.** Branch, code, draft PR, one independent review by a fresh session, squash on green `Итог`. Serious findings (wrong behaviour,
+**Work and merge.** Branch, code, draft PR (CI builds only a ready one), one independent review by a fresh session, ready, squash on green `Итог`. Serious findings (wrong behaviour,
 crash, data loss, tick or frame budget breach) block, the rest is fixed without another round. Commits end with your agent's `Co-Authored-By:`.
+- **GitHub stops the whole account at about 500 writes an hour** (pull requests, comments, reviews, merges; all sessions together), for everybody at once. One pull
+  request for a batch of small changes; commits gathered into one push; state and report are edits of the pull request's description, a comment only for what
+  someone must answer, several answers in one. Refused for "secondary rate limit": wait ten minutes, never retry in a loop. Subscribed to a pull request, do not poll it.
 
 **Artem** (in game ZentixUA) is the author and host. Chat in Russian, briefly. Do not control his computer or ask him to test for us. His ideas are
 a player's wishes: critique them, propose better ones. Only what team.md reserves for his word is asked; the rest is ours, recorded in the PR.
@@ -95,6 +98,7 @@ The whole workshop, so look here before making anything of your own, a script fo
 | What each system costs the server, by scenes or in a recording of a real game | `tools/server_bench.py` | header |
 | Who holds the memory, a leak | Eclipse Memory Analyzer: `tools/heap.sh` | `deep-debug` |
 | What happened in a player's game | log: `tools/logscan.py`; Flashback replay as tables: `tools/replayscan/`; a copy of the pack: `tools/prod_client.py` | `deep-debug`; its README; `rigs.md` |
+| A long frame inside one GL call; what a change of the window's size makes anew | `tools/gl_calls/run.sh` | header |
 | Right here, wrong on another driver: memory read unwritten | `tools/gl_rubbish/run.sh` | header |
 | Shaders on AMD, on macOS's limits, one term alone, without a game | `tools/amd_shader_check.py`, `tools/shader_samplers_gl.py`, `tools/*_gl.py` | `tools.md` |
 | Behaviour and laws, a regression test | GameTest, unit tests, the flight sweep (`runScenarioSweep`) | `gametest.md`, `unit-tests.md` |

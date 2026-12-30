@@ -27,6 +27,8 @@ class ServerCost {
         OURS.put(i + "nuclear.fright.", "fright of mobs");
         OURS.put(i + "nuclear.MobPanic", "fright of mobs");
         OURS.put("ua.zentix.destruction.", "falls");
+        // an item of the game's that a fall left, with a tick of ours: beside the others
+        OURS.put("ua.zentix.destruction.game.Heap", "entities of the game: items on the ground");
         OURS.put("ua.zentix.fire.", "fires");
         OURS.put("ua.zentix.fires.", "fires");
         OURS.put("ua.zentix.explosions.", "warheads");
@@ -274,6 +276,7 @@ class ServerCost {
         }
         if (entity != null) return new Found(switch (entity) {
             case "ItemEntity" -> "entities of the game: items on the ground";
+            case "PrimedTnt" -> "entities of the game: lit TNT";
             case "FallingBlockEntity" -> "entities of the game: falling blocks";
             case "ServerPlayer", "Player" -> "network";
             default -> "entities of the game: mobs and the rest";

@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.nuclear.world.RuinPlan;
+import ua.zentix.incoming.nuclear.world.RuinWrite;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
@@ -126,10 +126,10 @@ public final class EdgeGuardGameTests {
                 chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES).update(p.getX() & 15, p.getY(), p.getZ() & 15, Blocks.STONE.defaultBlockState());
             }
             BlockState log = Blocks.OAK_LOG.defaultBlockState();
-            RuinPlan.placeLog(level, edge.asLong(), log);
+            RuinWrite.placeLog(level, edge.asLong(), log);
             h.assertFalse(Terrain.ready(level, east.x, east.z), "the log in the second block from the edge loaded the neighboring chunk " + east);
             h.assertTrue(chunk.getBlockState(edge.above()).isAir(), "the log was delivered to an unprepared neighbor");
-            RuinPlan.placeLog(level, inner.asLong(), log);
+            RuinWrite.placeLog(level, inner.asLong(), log);
             h.assertTrue(chunk.getBlockState(inner.above()).is(Blocks.OAK_LOG), "the log in the middle of the chunk is not placed");
         } finally {
             level.getChunkSource().removeRegionTicket(HOLD, c, 0, c);

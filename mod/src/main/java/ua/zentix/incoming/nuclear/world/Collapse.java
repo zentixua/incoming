@@ -63,10 +63,11 @@ final class Collapse {
     final Blast[] blasts = new Blast[9];
     final int yb, yt, h;
     /**
-     * Lowest original window surface (column support top), below every break: all load-bearing blocks at or below it are
-     * ground/support.
+     * Ground of each of the window's nine chunks: the lowest land ({@link ChunkShot#ground}) of the chunk and the eight around it, below the chunk's own
+     * breaks; all load-bearing blocks of the chunk at or below it are ground/support. Nothing here may depend on the window (the lowest layer worked on, {@link #yb}, still does): every plan that sees a block
+     * has to find the same ground for it, or one lets fall what held up what the other left standing.
      */
-    final int surface;
+    private final int[] surface = new int[9];
     final long[] gone;
     /** Logs of trunks felled whole ({@link #markFelled()}), null none. */
     @org.jetbrains.annotations.Nullable
@@ -107,25 +108,18 @@ final class Collapse {
         }
         // fracture may extend below lowest support (underwater breach, leaves above ravine)
         int broken = Integer.MAX_VALUE;
-        for (int k = 0; k < 9; k++) {
-            if (blasts[k] == null || blasts[k].removed().length == 0) continue;
-            int c = blasts[k].removed()[0];
-            broken = Math.min(broken, w.minY + ((c >>> RuinPlan.SECTION_SHIFT) << 4) + ((c >> 8) & 15));
-        }
+        for (Blast b : blasts) if (b != null) broken = Math.min(broken, lowest(b));
         low = Math.min(low, broken);
         if (low == Integer.MAX_VALUE) low = high;
-        int ground = Integer.MAX_VALUE;
-        for (int wz = 0; wz < SIDE; wz++) {
-            for (int wx = 0; wx < SIDE; wx++) {
-                int s = w.solid(wx, wz);
-                if (s != Integer.MIN_VALUE && w.has(wx, wz)) ground = Math.min(ground, s);
-            }
+        for (int k = 0; k < 9; k++) {
+            ChunkShot[] around = new ChunkShot[9];
+            for (int n = 0; n < 9; n++) around[n] = g.at(k % 3 + n % 3 - 2, k / 3 + n / 3 - 2);
+            int ground = ChunkShot.ground(around);
+            // never at or above a break: what is taken for ground cannot fall
+            int cut = blasts[k] == null ? Integer.MAX_VALUE : lowest(blasts[k]);
+            if (cut <= ground) ground = cut - 1;
+            surface[k] = ground == Integer.MAX_VALUE ? w.minY - 1 : ground;
         }
-        // never at or above a break: under a roof wider than the window the lowest column top is the roof, and the
-        // stories below it, taken for ground, could not fall (Zearth 250 kt, 07.11.2026: skyscraper walls hung in
-        // one-block bands up to 180 blocks above the rubble)
-        if (broken != Integer.MAX_VALUE) ground = Math.min(ground, broken - 1);
-        this.surface = ground == Integer.MAX_VALUE ? w.minY - 1 : ground;
         this.yb = Math.max(w.minY, low - 16);
         this.yt = Math.min(w.maxY - 1, Math.max(high, yb) + 1);
         this.h = yt - yb + 1;
@@ -154,6 +148,18 @@ final class Collapse {
     }
 
     // ---------------------------------------------------------------- positions
+
+    /** Height of the lowest block a fracture broke; {@link Integer#MAX_VALUE} — none. */
+    private int lowest(Blast b) {
+        if (b.removed().length == 0) return Integer.MAX_VALUE;
+        int c = b.removed()[0];
+        return w.minY + ((c >>> RuinPlan.SECTION_SHIFT) << 4) + ((c >> 8) & 15);
+    }
+
+    /** Top of the ground in the column ({@link #surface}). */
+    private int surface(int wx, int wz) {
+        return surface[(wz >> 4) * 3 + (wx >> 4)];
+    }
 
     int idx(int wx, int y, int wz) {
         return ((y - yb) * SIDE + wz) * SIDE + wx;
@@ -343,7 +349,7 @@ final class Collapse {
                 // free: height without a neighbour now; was: the longest part of it that had none before
                 int foot = 0, free = 0, bare = 0, was = 0;
                 double thick = Double.MAX_VALUE;
-                for (int y = Math.max(yb, surface + 1); y <= yt + 1; y++) {
+                for (int y = Math.max(yb, surface(wx, wz) + 1); y <= yt + 1; y++) {
                     if (y <= yt && standing(wx, y, wz) && slender(wx, y, wz, at)) {
                         if (free++ == 0) foot = y;
                         thick = Math.min(thick, at.thick);
@@ -393,7 +399,7 @@ final class Collapse {
         int wx = i % SIDE + dir.getStepX(), wz = (i / SIDE) % SIDE + dir.getStepZ(), y = i / (SIDE * SIDE) + yb + dir.getStepY();
         if (!standing(wx, y, wz)) return true;
         int m = idx(wx, y, wz);
-        if (held.contains(m) || y <= surface || y == yb || props(wx, y, wz).anchored() || wx < LO - C || wx >= HI + C || wz < LO - C || wz >= HI + C) return false;
+        if (held.contains(m) || y <= surface(wx, wz) || y == yb || props(wx, y, wz).anchored() || wx < LO - C || wx >= HI + C || wz < LO - C || wz >= HI + C) return false;
         if (own.add(m)) part.add(m);
         return part.size() <= SCRAP;
     }
@@ -694,7 +700,7 @@ final class Collapse {
 
     /**
      * Traversal from supports by distance (up 0, sideways/down +1, up to {@link #C}; beyond {@link #INF}). Ground supports: all
-     * load-bearing blocks at window bottom no higher than lowest original window surface ({@link #surface}), plus indestructible blocks. After
+     * load-bearing blocks at window bottom no higher than their chunk's ground ({@link #surface}), plus indestructible blocks. After
      * strike falling block ({@link #falls}) supports nobody: traversal never passes through it; collapse cascades in one
      * traversal (positions are taken by ascending distance, the first distance is final).
      *
@@ -706,13 +712,18 @@ final class Collapse {
         IntArrayList level = buffers.level, next = buffers.next;
         level.clear();
         next.clear();
-        // ground supports below the top ground layer only reach other ground supports: marked, not traversed
-        int ground = SIDE * SIDE * (Math.max(yb, Math.min(surface, yt)) - yb + 1), top = ground - SIDE * SIDE;
+        int least = Integer.MAX_VALUE, most = yb;
+        for (int k : surface) {
+            least = Math.min(least, k);
+            most = Math.max(most, k);
+        }
+        // ground supports below the top layer that is ground in every chunk only reach other ground supports: marked, not traversed
+        int top = SIDE * SIDE * (Math.max(yb, Math.min(least, yt)) - yb), all = top + SIDE * SIDE, ground = SIDE * SIDE * (Math.min(most, yt) - yb + 1);
         for (int wd = 0; wd < standing.length; wd++) {
             long bits = standing[wd] & (wd << 6 < ground ? -1L : fixed[wd]);
             for (; bits != 0; bits &= bits - 1) {
                 int i = wd << 6 | Long.numberOfTrailingZeros(bits);
-                if (i >= ground && !bit(fixed, i)) continue;
+                if (i >= all && i / (SIDE * SIDE) + yb > surface(i % SIDE, (i / SIDE) % SIDE) && !bit(fixed, i)) continue;
                 dist[i] = 0;
                 if (i >= top || bit(fixed, i)) level.add(i);
             }

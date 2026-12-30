@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.RetryOptions;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -49,7 +52,9 @@ import ua.zentix.incoming.nuclear.world.ColumnScar;
 import ua.zentix.incoming.grid.GridLights;
 import net.minecraft.world.level.block.state.BlockState;
 import ua.zentix.incoming.nuclear.world.RuinPlan;
+import ua.zentix.incoming.nuclear.world.RuinWrite;
 import ua.zentix.incoming.nuclear.world.RuinPlanner;
+import ua.zentix.incoming.nuclear.world.RuinPlans;
 import ua.zentix.incoming.nuclear.world.CraterJob;
 import ua.zentix.incoming.nuclear.world.NuclearWorld;
 import ua.zentix.incoming.nuclear.world.NukeSeen;
@@ -187,7 +192,7 @@ public final class NuclearGameTests {
         }
         // trunks that fell into a neighboring chunk - after the ruins of all chunks (as in a queue)
         for (RuinPlan plan : plans) {
-            for (int k = 0; k < plan.outsideCount(); k++) RuinPlan.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
+            for (int k = 0; k < plan.outsideCount(); k++) RuinWrite.placeLog(level, plan.outsidePos(k), plan.outsideState(k));
         }
         return plans;
     }
@@ -241,7 +246,7 @@ public final class NuclearGameTests {
         // a plank whose position sends its rubble nowhere: on the ground, own rubble lands back on its cell
         for (int dx = 0; dx < 7 && planks == null; dx++) {
             BlockPos p = CENTER.south(18).east(dx % 2 == 0 ? dx / 2 : -(dx + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) planks = p;
         }
         h.assertTrue(planks != null, "every plank position on the row leaves its own rubble");
         h.setBlock(glass, Blocks.GLASS);
@@ -377,13 +382,58 @@ public final class NuclearGameTests {
      */
     @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_tower_floating", skyAccess = true, manualOnly = true)
     public static void concreteTowerOnFloatingPadFalls(GameTestHelper h) {
+        floatingTowerFalls(h);
+        h.succeed();
+    }
+
+    /**
+     * The same on the one site found where neighbouring chunks took different ground for the same pier (one place in 87): one chunk's window lay within the platform,
+     * the next one's reached the land below it; one felled the pier, the other left hanging what had leaned on it ({@code Collapse.surface}).
+     */
+    @GameTest(template = "range", timeoutTicks = 200, batch = "nuke_tower_floating_ground", skyAccess = true, manualOnly = true)
+    public static void chunksAgreeOnTheGroundUnderAFloatingPad(GameTestHelper h) {
+        var site = new GameTestInfo(h.testInfo.getTestFunction(), Rotation.NONE, h.getLevel(), RetryOptions.noRetries());
+        site.setNorthWestCorner(new BlockPos(-6970444, h.absolutePos(BlockPos.ZERO).getY() + 1, -13478972));
+        site.prepareTestStructure().placeStructure();
+        floatingTowerFalls(new GameTestHelper(site));
+        h.succeed();
+    }
+
+    /**
+     * A house over the middle of a hall 29 blocks wide, eight blocks of land between them, where the wave breaks glass and no walls: the land over the hall is
+     * ground, and the house stands. Taken for a roof, it left the house without support, and one broken window felled it whole ({@code ChunkShot.ground}).
+     */
+    @GameTest(template = "range", timeoutTicks = 60, batch = "nuke_house_over_hall", skyAccess = true, manualOnly = true)
+    public static void houseOverAHallStands(GameTestHelper h) {
+        // in the middle of a chunk: the chunks around it lie within the platform
+        BlockPos c = chunkCorner(h).offset(8, 0, 8);
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-14, -11, -14), c.offset(14, -9, 14))) h.setBlock(p, Blocks.AIR);
+        int walls = 0, panes = 0;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 5, 3))) {
+            int dx = Math.abs(p.getX() - c.getX()), dz = Math.abs(p.getZ() - c.getZ()), y = p.getY() - c.getY();
+            if (Math.max(dx, dz) < 3 && y < 5) continue;
+            boolean pane = y == 2 && dx + dz == 3;
+            h.setBlock(p, pane ? Blocks.GLASS : Blocks.GRAY_CONCRETE);
+            if (pane) panes++;
+            else walls++;
+        }
+        scarAll(h, atPsi(h, new BlockPos(2, 12, 2), true, c, 1.2), new ColumnScar.Budget(false));
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, 0, -3), c.offset(3, 5, 3))) {
+            if (h.getBlockState(p).is(Blocks.GRAY_CONCRETE)) walls--;
+            if (h.getBlockState(p).is(Blocks.GLASS)) panes--;
+        }
+        h.assertTrue(panes > 0, "no window broke: the test checks nothing");
+        h.assertTrue(walls == 0, "the house over the hall lost " + walls + " blocks of its walls");
+        h.succeed();
+    }
+
+    private static void floatingTowerFalls(GameTestHelper h) {
         BlockPos c = chunkCorner(h);
         Detonation d = detonation(h, CENTER, Yield.optimalBurstHeight(15) * 0.3, 15, 0.3f, false);
         h.assertTrue(h.getBlockState(BlockPos.ZERO.offset(5, 0, 5)).isAir(), "there is no air under the platform: the test does not check anything");
         int built = tower(h, c, true);
         scarAll(h, d, new ColumnScar.Budget(false));
         towerFell(h, d, c, built, "concrete without backfill");
-        h.succeed();
     }
 
     private static int tower(GameTestHelper h, BlockPos c) {
@@ -1568,12 +1618,12 @@ public final class NuclearGameTests {
     @GameTest(template = "range", timeoutTicks = 40, batch = "nuke_stale_plan", skyAccess = true, manualOnly = true)
     public static void minedPlankMakesPlanStaleBeforeTheFlash(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        // a plank whose own rubble does not land back on its cell (RuinPlanner.leavesRubble): there the
+        // a plank whose own rubble does not land back on its cell (RuinPlans.leavesRubble): there the
         // plank is not in the plan at all
         BlockPos plank = null;
         for (int dz = 0; dz < 7 && plank == null; dz++) {
             BlockPos p = CENTER.west(8).south(dz % 2 == 0 ? dz / 2 : -(dz + 1) / 2);
-            if (!RuinPlanner.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
+            if (!RuinPlans.leavesRubble(h.absolutePos(p), Blocks.OAK_PLANKS.defaultBlockState())) plank = p;
         }
         h.assertTrue(plank != null, "every plank position on the row leaves its own rubble");
         h.setBlock(plank, Blocks.OAK_PLANKS);
@@ -2070,7 +2120,7 @@ public final class NuclearGameTests {
         chunk.setBlockEntity(be);
         try {
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "placing the dispenser loaded the west neighbour: the check would prove nothing");
-            RuinPlan.changed(level, be);
+            RuinWrite.changed(level, be);
             h.assertTrue(source.getChunkNow(cp.x - 1, cp.z) == null, "marking the landed container changed loaded the west neighbour chunk");
         } finally {
             chunk.removeBlockEntity(at);
