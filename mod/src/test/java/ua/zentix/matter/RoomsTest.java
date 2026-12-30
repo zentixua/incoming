@@ -109,10 +109,17 @@ class RoomsTest {
     /** A wall that nobody could tell the two sides of asks for no cells, and smoke in it does not wait for any; between the two bounds it stays as it was, or a room would come and go with every reading. */
     @Test
     void aWallThatPartsNothingSeenKeepsNoCells() {
-        MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false); double[] contrast = {.5};
+        MatterBlocks b = house(0, 1, false); Rooms rooms = new Rooms(); rooms.add(b, 3.5, .5, 3.5, 0, false); double[] contrast = {.5}, at = {1};
         for (double[] c : new double[][]{{.5, 1}, {.03, 1}, {.01, 0}, {.03, 0}, {.06, 1}}) {
-            contrast[0] = c[0]; assertEquals((int) c[1], rooms.now(b, r -> true, (r, born) -> contrast[0], 1, 0, 0, 0, 1024).size(), "a contrast of " + c[0]); assertTrue(rooms.beyond.isEmpty(), "nothing waits");
+            contrast[0] = c[0]; assertEquals((int) c[1], rooms.now(b, r -> true, (r, born) -> contrast[0], at[0]++, 0, 0, 0, 1024).size(), "a contrast of " + c[0]); assertTrue(rooms.beyond.isEmpty(), "nothing waits");
         }
+    }
+
+    /** In clean air a wall counts whatever stands behind it, thick or thin; in dust only for smoke over that, seen through what lies before it. */
+    @Test
+    void onlyDustOutsideMakesAWallNothing() {
+        for (double smoke : new double[]{0, 1, 1e6}) assertEquals(1, MatterEngine.told(smoke, 0, 0));
+        assertEquals(0, MatterEngine.told(0, 100, 0)); assertTrue(MatterEngine.told(100, 100, 1) > Rooms.SEEN); assertTrue(MatterEngine.told(1e6, 100, 4) < Rooms.UNSEEN);
     }
 
     /** What a room was given counts for it alone, and fades. */

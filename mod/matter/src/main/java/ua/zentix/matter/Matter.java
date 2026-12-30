@@ -53,7 +53,7 @@ public final class Matter {
     /** Seconds of one step of the flow while an event is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
     /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from 2 s on within 1 % (lab, 15 s), and a blast's
-     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). Gas that is fast for longer, a great burst's or a jet's, keeps them longer ({@link MatterEngine#violent}). */
+     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). Gas that is fast for longer, a jet's or a great burst's where most of its cells need it, keeps them longer ({@link MatterEngine#violent}). */
     static final double EARLY = 2, GREAT = 4;
 
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */

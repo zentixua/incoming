@@ -595,8 +595,9 @@ public final class MatterEngine {
     /** The widest cells for a box by the walls of the rooms it meets, m. */
     private float held(float x, float y, float z, float s, float t) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && r.meets(x, y, z, s, t)) cell = r.cell(); return cell; }
 
-    /** The widest cells for what is born in a room's own air: what lies only in the box of a room, as a street round a corner, has nothing to keep behind its walls. */
-    private float born(Release s) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && !Double.isNaN(within(r, s))) cell = r.cell(); return cell; }
+    /** The widest cells for what is born in a room: in its air or, under a roof, in a wall or ceiling of it. What lies only in the box of a room, as a street round a corner, has nothing to keep behind its walls. */
+    private float born(Release s) { float cell = Float.MAX_VALUE; for (Rooms.Room r : rooms) if (r.cell() < cell && bornIn(r, s)) cell = r.cell(); return cell; }
+    static boolean bornIn(Rooms.Room r, Release s) { return !Double.isNaN(within(r, s)) || s.roofed() && r.meets(s.x(), s.y(), s.z(), 0, 0); }
 
     /** Whether the brick's parent has cells too wide for the walls of a room there: it can't take what the brick holds. */
     private boolean walls(Brick b) { if (rooms.isEmpty() || b.level + 1 >= grid.deep) return false; float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; return MatterGrid.ACROSS[b.level + 1] > held(b.x * s, b.y * t, b.z * s, s, t); }
@@ -644,28 +645,42 @@ public final class MatterEngine {
     /** Extinction of the soot and fine dust in a brick's own cells at the last reading, 1/m, a mean. */
     private static double thick(Brick b) { double s = MatterGrid.ACROSS[b.level] * 16.; return (b.soot + b.dust) / (s * s * MatterGrid.UP[b.level] * 16 * Math.max(8 - b.kids, 1) / 8); }
 
-    /** Optical depth of the matter between two places, by the means of the bricks there. */
-    private double between(double ax, double ay, double az, double bx, double by, double bz) {
-        double dx = bx - ax, dy = by - ay, dz = bz - az, far = Math.sqrt(dx * dx + dy * dy + dz * dz), sum = 0; int n = (int) Math.clamp(Math.ceil(far / 8), 1, 64);
-        for (int i = 0; i < n; i++) { double f = (i + .5) / n; Brick b = leaf(ax + f * dx, ay + f * dy, az + f * dz); if (b != null) sum += thick(b) * far / n; }
+    /** Whether a brick has cells of the room's: what it holds may be the room's own. */
+    private static boolean own(Brick b, Rooms.Room r) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; return MatterGrid.ACROSS[b.level] <= r.cell() && r.meets(b.x * s, b.y * t, b.z * s, s, t); }
+
+    /** Optical depth of the matter from a place to the middle of a room, by the means of the bricks on the way but for the room's own. */
+    private double before(double ax, double ay, double az, Rooms.Room r) {
+        double dx = (r.x0() + r.x1()) / 2 - ax, dy = (r.y0() + r.y1()) / 2 - ay, dz = (r.z0() + r.z1()) / 2 - az, far = Math.sqrt(dx * dx + dy * dy + dz * dz), sum = 0; int n = (int) Math.clamp(Math.ceil(far / 8), 1, 64);
+        for (int i = 0; i < n; i++) { double f = (i + .5) / n; Brick b = leaf(ax + f * dx, ay + f * dy, az + f * dz); if (b != null && !own(b, r)) sum += thick(b) * far / n; }
         return sum;
     }
 
+    /** Extinction of the air outside a room, 1/m: that of the clearest of its four sides, at the first brick there that is not its own. */
+    private double outside(Rooms.Room r) {
+        double mx = (r.x0() + r.x1()) / 2, my = (r.y0() + r.y1()) / 2, mz = (r.z0() + r.z1()) / 2, least = Double.POSITIVE_INFINITY;
+        for (int k = 0; k < 4; k++) for (double d = 4; ; d += 8) {
+            Brick b = leaf(k == 0 ? r.x0() - d : k == 1 ? r.x1() + d : mx, my, k == 2 ? r.z0() - d : k == 3 ? r.z1() + d : mz); if (b != null && own(b, r) && d < 72) continue;
+            least = Math.min(least, b == null || own(b, r) ? 0 : thick(b)); break;
+        }
+        return least;
+    }
+
     /**
-     * How plainly an eye tells what a room's walls hold back from the air outside, 0 to 1: the contrast of the room's own smoke over what stands round the house, less what the matter before it takes (Koschmieder: contrast goes with exp of the optical depth).
-     * A house in dust as thick as its own smoke parts nothing, nor does one that nobody sees through the dust. {@code born}: smoke and dust given in it of late, m²; what its own cells hold counts where that is more.
+     * How plainly an eye tells what a room's walls hold back from a great burst's dust outside, 0 to 1 ({@link #told}). Without such dust every wall counts. {@code born}: smoke and dust given in it of late, m²; what its own cells hold over the air outside counts where that is more.
      */
     double shows(Rooms.Room r, double born) {
-        double mx = (r.x0() + r.x1()) / 2, my = (r.y0() + r.y1()) / 2, mz = (r.z0() + r.z1()) / 2, out = 0, in = born; int n = 0;
-        for (int k = 0; k < 4; k++) { Brick b = leaf(k == 0 ? r.x0() - BESIDE : k == 1 ? r.x1() + BESIDE : mx, my, k == 2 ? r.z0() - BESIDE : k == 3 ? r.z1() + BESIDE : mz); if (b != null) out += thick(b); n++; } out /= n;
-        double held = 0; for (Brick b : grid.at) if (b != null && !b.empty && MatterGrid.ACROSS[b.level] <= r.cell()) { float s = MatterGrid.ACROSS[b.level] * 16, t = MatterGrid.UP[b.level] * 16; if (r.meets(b.x * s, b.y * t, b.z * s, s, t)) held += Math.max(b.soot + b.dust - out * s * s * t * Math.max(8 - b.kids, 1) / 8, 0); }
-        in = Math.max(in - out * r.many(), held); for (Release w : shut) if (!Double.isNaN(within(r, w))) in += w.amounts().soot() + w.amounts().fine();        // what waits for its cells is in no brick
-        if (!(in > 0)) return 0;
-        double own = 1 - Math.exp(-in / Math.pow(r.many(), 2 / 3.)), before = between(eyeX, eyeY, eyeZ, mx, my, mz); for (float[] o : others) before = Math.min(before, between(o[0], o[1], o[2], mx, my, mz));
-        return own * Math.exp(-before);
+        if (!vast) return 1; double out = outside(r), held = 0, waits = 0;
+        for (Brick b : grid.at) if (b != null && !b.empty && own(b, r)) { double s = MatterGrid.ACROSS[b.level] * 16.; held += Math.max(b.soot + b.dust - out * s * s * MatterGrid.UP[b.level] * 16 * Math.max(8 - b.kids, 1) / 8, 0); }
+        for (Release w : shut) if (!Double.isNaN(within(r, w))) waits += w.amounts().soot() + w.amounts().fine();        // what waits for its cells is in no brick
+        double before = before(eyeX, eyeY, eyeZ, r); for (float[] o : others) before = Math.min(before, before(o[0], o[1], o[2], r));
+        return told(Math.max(born - out * r.many(), held) + waits, out * r.many(), before);
     }
-    /** So far from a room's walls the air outside is asked, m. */
-    private static final float BESIDE = 4;
+
+    /**
+     * The contrast of a room's smoke with the air outside: {@code more}, m², is what it holds over a like room of that air, which holds {@code out}; and exp of the optical depth {@code before} the eye takes of it (Koschmieder). In clean air it is whole however little or much smoke there is;
+     * a house in dust as thick as its own smoke parts nothing, nor does one that nobody sees through the dust.
+     */
+    static double told(double more, double out, double before) { return (out <= 0 ? 1 : more <= 0 ? 0 : more / (more + out)) * Math.exp(-before); }
 
     /** Whether there is matter in the cells of a room. */
     boolean holds(Rooms.Room r) {
