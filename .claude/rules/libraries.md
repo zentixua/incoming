@@ -2,6 +2,7 @@
 paths:
   - "mod/effects/**"
   - "mod/sandbox/**"
+  - "mod/gradle/common.gradle"
   - "mod/gradle/library.gradle"
   - "mod/settings.gradle"
   - "mod/gradle/world_mod.gradle"
@@ -15,7 +16,7 @@ paths:
 
 Who does what, imports, shared types and calls: `docs/design/modules.md`. The engine: `matter.md`. Here: how they are built.
 
-- Each library is a Gradle project, its jar nested in Incoming's by `jarJar project(...)`. A nested jar of the same project gets its hash for a version, and the
+- What every project of the build has alike is in `gradle/common.gradle`. Each library is a Gradle project, its jar nested in Incoming's by `jarJar project(...)`. A nested jar of the same project gets its hash for a version, and the
   loader could not merge the copies two mods carry. The plugin writes the nested range without an upper bound: the upper bound is `libraries_range` in each mod's `mods.toml`.
 - Do not give `jarJar project(...)` a version block: ModDevGradle ends in a StackOverflowError.
 - Loader ids `zentix_matter`, `zentix_effects` (fixed: world files and recorded packets carry them); one version, `libraries_version`. The loader takes the newest copy in the game (`clean_install.py --beside` runs one mod with newer ones). Packets are registered with `Base.version()`: another library on the other side is refused at login.
