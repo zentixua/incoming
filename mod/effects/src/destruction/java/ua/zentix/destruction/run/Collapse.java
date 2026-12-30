@@ -126,6 +126,8 @@ public final class Collapse {
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
+    /** Places of what came down for having no hold: x, y, z each. The frame need not know them. */
+    private final IntArrayList dropped = new IntArrayList();
     /** Blocks that left a cell so far, and how many had when it was last asked whether all that is left stands. */
     private int moves, stands;
     /** The front has passed, the look at what it did is still to come. */
@@ -402,6 +404,9 @@ public final class Collapse {
             z[n] = keyZ(k);
             s[n] = at(x[n], y[n], z[n]);
             if (frame != null) frame.remove(x[n], y[n], z[n]);
+            dropped.add(x[n]);
+            dropped.add(y[n]);
+            dropped.add(z[n]);
             n++;
         }
         fallen(x, y, z, s, 0, 0);
@@ -414,12 +419,19 @@ public final class Collapse {
             if (first.at(x, y, z).form() == Stuff.Form.VOID) stood.put(key(x, y, z), was[i]);
             if (now.get(x, y, z) == Changed.NONE && at(x, y, z).equals(was[i])) now.put(x, y, z, EMPTY);
         }
-        if (falls) drop(Frame.hangs(this::at, first, this::kept, at, why));
+        if (falls) drop(Frame.beside(this::at, first, this::kept, this::loose, at, why));
     }
 
     private LongOpenHashSet hangs() {
         // what others built since stands or falls with what it is joined to
-        return frame.hangs(this::at, first, this::kept, why);
+        return frame.hangs(this::at, first, this::kept, this::loose, dropped.toIntArray(), why);
+    }
+
+    /** Rubble, of this fall or of the one that went down with its server. */
+    private boolean loose(int x, int y, int z) {
+        if (now.get(x, y, z) >= 0) return true;
+        Stuff was = stood.isEmpty() ? null : stood.get(key(x, y, z));
+        return was != null && now.get(x, y, z) == Changed.NONE;
     }
 
     private boolean kept(int x, int y, int z) {
@@ -445,7 +457,7 @@ public final class Collapse {
             py.add(y);
             pz.add(z);
         }
-        LongOpenHashSet more = Frame.hangs(this::at, first, this::kept, at, why);
+        LongOpenHashSet more = Frame.beside(this::at, first, this::kept, this::loose, at, why);
         for (long k : more) {
             pending.putIfAbsent(k, at(keyX(k), keyY(k), keyZ(k)));
             px.add(keyX(k));

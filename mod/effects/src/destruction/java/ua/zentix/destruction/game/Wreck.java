@@ -943,7 +943,7 @@ public final class Wreck {
                 Stuff s = glass.get(new BlockPos(x, y, z));
                 return s != null ? s : now.at(x, y, z);
             };
-            Frame.each(Frame.hangs(now, before, (x, y, z) -> !glass.containsKey(new BlockPos(x, y, z)), at, null), (x, y, z) -> still.add(x, y, z, 0, 0, 0, true, false));
+            Frame.each(Frame.beside(now, before, (x, y, z) -> !glass.containsKey(new BlockPos(x, y, z)), (x, y, z) -> false, at, null), (x, y, z) -> still.add(x, y, z, 0, 0, 0, true, false));
         }
     }
 

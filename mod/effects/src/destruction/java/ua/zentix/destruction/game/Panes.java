@@ -338,7 +338,7 @@ public final class Panes {
         for (int i = 0; i < r.size; i++) {
             glass.add(BlockPos.asLong(at[3 * i] = r.x[i], at[3 * i + 1] = r.y[i], at[3 * i + 2] = r.z[i]));
         }
-        return !Frame.hangs((x, y, z) -> glass.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : cells.at(x, y, z), cells, (x, y, z) -> true, at, null).isEmpty();
+        return !Frame.beside((x, y, z) -> glass.contains(BlockPos.asLong(x, y, z)) ? Stuff.AIR : cells.at(x, y, z), cells, (x, y, z) -> true, (x, y, z) -> false, at, null).isEmpty();
     }
 
     private static final Direction[] DOWN_LAST = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN};

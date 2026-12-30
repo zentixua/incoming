@@ -3,6 +3,7 @@ package ua.zentix.destruction.law;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -435,12 +436,14 @@ public final class Frame {
         boolean at(int x, int y, int z);
     }
 
+    private static final Looked NOWHERE = (x, y, z) -> false;
+
     /**
      * Where a look stops the rest of the building holds what was looked at, but only if it stands itself: the half of a bridge that has lost its other end hangs on what
      * is looked at, and is added to it. Unknown places hold.
      */
     private static void beyond(Cells cells, Ground ground, LongArrayList at, Looked looked) {
-        Hold hold = new Hold(cells, (x, y, z) -> ground.is(x, y, z) || cells.at(x, y, z) == Stuff.UNKNOWN, looked);
+        Hold hold = new Hold(cells, (x, y, z) -> ground.is(x, y, z) || cells.at(x, y, z) == Stuff.UNKNOWN, looked, NOWHERE);
         for (int i = 0, n = at.size(); i < n; i++) {
             int x = Ground.x(at.getLong(i)), y = Ground.y(at.getLong(i)), z = Ground.z(at.getLong(i));
             if (!holds(cells.at(x, y, z)) || ground.is(x, y, z)) continue;
@@ -456,15 +459,19 @@ public final class Frame {
     /** Finds of one place after another whether it has a way to what holds. */
     private static final class Hold {
         private final Cells cells;
-        private final Looked firm, not;
+        private final Looked firm, not, loose;
         private final LongOpenHashSet held = new LongOpenHashSet(), hangs = new LongOpenHashSet();
         /** For each place without a hold, of how many it is joined to. */
         private final Long2IntOpenHashMap sizes = new Long2IntOpenHashMap();
         private LongOpenHashSet way = new LongOpenHashSet();
         private final LongArrayList open = new LongArrayList();
 
-        /** {@code firm}: what holds; {@code not}: where no way goes. */
-        Hold(Cells cells, Looked firm, Looked not) {
+        /** How each place on the way was come to. */
+        private final Long2LongOpenHashMap from = new Long2LongOpenHashMap();
+
+        /** {@code firm}: what holds; {@code not}: where no way goes; {@code loose}: rubble, which bears what lies on it and holds nothing beside it or under it. */
+        Hold(Cells cells, Looked firm, Looked not, Looked loose) {
+            this.loose = loose;
             this.cells = cells;
             this.firm = firm;
             this.not = not;
@@ -484,24 +491,39 @@ public final class Frame {
             if (way.size() > 4096) way = new LongOpenHashSet();
             else way.clear();
             open.clear();
+            this.from.clear();
             way.add(from);
             open.add(from);
-            boolean stands = false;
+            boolean stands = false, rubble = false;
+            long last = from;
             while (!open.isEmpty() && !stands) {
                 long p = open.popLong();
                 int px = Ground.x(p), py = Ground.y(p), pz = Ground.z(p);
                 stands = way.size() > MOST || firm.at(px, py, pz);
+                last = p;
+                boolean lies = loose.at(px, py, pz);
+                rubble |= lies;
                 // down is the last of the sides, so the first to be gone on by
                 for (int k = 17; k >= 0 && !stands; k--) {
                     int[] o = k < 6 ? SIDE[k == 0 ? 5 : k - 1] : EDGE[k - 6];
                     int nx = px + o[0], ny = py + o[1], nz = pz + o[2];
                     long q = Ground.key(nx, ny, nz);
                     Stuff c = cells.at(nx, ny, nz);
+                    if (c != Stuff.UNKNOWN && !(o[0] == 0 && o[1] < 0 && o[2] == 0) && (lies || loose.at(nx, ny, nz))) continue;
                     stands = c == Stuff.UNKNOWN || held.contains(q);
-                    if (!stands && holds(c) && !not.at(nx, ny, nz) && way.add(q)) open.add(q);
+                    if (!stands && holds(c) && !not.at(nx, ny, nz) && way.add(q)) {
+                        open.add(q);
+                        this.from.put(q, p);
+                    }
                 }
             }
-            (stands ? held : hangs).addAll(way);
+            if (!stands) hangs.addAll(way);
+            else if (!rubble) held.addAll(way);
+            // what bears a heap is not borne by it: only the way itself is known to hold
+            else for (long p = last; ; p = this.from.get(p)) {
+                held.add(p);
+                if (p == from) break;
+            }
             if (!stands) for (long p : way) sizes.put(p, way.size());
             return stands ? null : way;
         }
@@ -515,25 +537,24 @@ public final class Frame {
     /**
      * What this fall left without a hold: asked once all is still, of all that stands beside what has gone, whoever was to hold it, the ground, the building beyond the look.
      * The way to the land is looked for in the world as it is now, and for what has none in the world as it was before the event ({@code was}): what had none then either
-     * hung there, and holds itself and what lies on it. Empty: everything stands.
+     * hung there, and holds itself and what lies on it. Empty: everything stands. {@code rubble}: what lies loose now; {@code more}: places emptied beside those of the look, {@code x, y, z} each.
      */
-    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, @Nullable Consumer<String> tells) {
-        IntArrayList at = new IntArrayList();
+    public LongOpenHashSet hangs(Cells now, Cells was, Kept kept, Kept rubble, int[] more, @Nullable Consumer<String> tells) {
+        IntArrayList at = new IntArrayList(more);
         // leaves held nothing: what stands beside those that went has lost no hold
         for (int i = 0; i < n; i++) if (!here[i] && holds(stuff[i])) {
             at.add(x[i]);
             at.add(y[i]);
             at.add(z[i]);
         }
-        return hangs(now, was, kept, at.toIntArray(), tells);
+        return beside(now, was, kept, rubble, at.toIntArray(), tells);
     }
 
     /** The same beside any places a fall has emptied, {@code x, y, z} each. */
-    public static LongOpenHashSet hangs(Cells now, Cells was, Kept kept, int[] at, @Nullable Consumer<String> tells) {
+    public static LongOpenHashSet beside(Cells now, Cells was, Kept kept, Kept rubble, int[] at, @Nullable Consumer<String> tells) {
         LongOpenHashSet all = new LongOpenHashSet();
         Ground land = new Ground(now, NOTHING, BOTTOM, WIDE), old = new Ground(was, NOTHING, BOTTOM, WIDE);
-        Looked no = (px, py, pz) -> false;
-        Hold hold = new Hold(now, land::lies, no), held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, no);
+        Hold hold = new Hold(now, land::lies, NOWHERE, rubble::at), held = new Hold(was, (px, py, pz) -> old.what(px, py, pz) == Ground.LAND, NOWHERE, NOWHERE);
         for (int i = 0; i < at.length; i += 3) for (int k = 0; k < 18; k++) {
             int[] o = k < 6 ? SIDE[k] : EDGE[k - 6];
             LongOpenHashSet more = hold.lost(at[i] + o[0], at[i + 1] + o[1], at[i + 2] + o[2]);

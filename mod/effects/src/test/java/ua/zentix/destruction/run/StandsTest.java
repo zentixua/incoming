@@ -276,7 +276,8 @@ class StandsTest {
     /** What the question at the end of a fall finds comes down, and nothing else: a rock without its foot is no reason to judge the damaged houses beside it anew, whose thousands of blocks came down after a long quiet. */
     @Test
     void theEndOfAFallTakesOnlyWhatHangs() {
-        int[][] holes = {{1, 6, 3}, {1, 12, 7}, {2, 4, 7}};
+        // in the last ones a block of rubble comes to lie beside the rock: it holds nothing from there
+        int[][] holes = {{1, 6, 3}, {1, 12, 7}, {2, 4, 7}, {1, 4, 3}};
         for (int[] h : holes) {
             Town t = Buildings.flats(), other = Buildings.flats();
             for (int x = 0; x < 37; x++) for (int y = 0; y < 36; y++) for (int z = 0; z < 12; z++) if (other.at(x, y, z) != Stuff.AIR) t.set(x, y, z + 15, other.at(x, y, z));
@@ -292,7 +293,7 @@ class StandsTest {
                 if (before[0] < 0 && s.contains("lost their hold")) before[0] = c.count;
             };
             run(c);
-            assertTrue(before[0] > 1000, "nothing was found at the end");
+            assertTrue(before[0] > 1000, "a rock hangs, and the end of the fall did not find it: " + hangs(c::at, 60, 60));
             assertEquals(6 * 6 * 11, c.count - before[0], "blocks that went with the rock, hole " + h[1] + " x " + h[2]);
             c.free();
         }
