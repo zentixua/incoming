@@ -93,7 +93,7 @@ const float AWAY = .4;
 // evening sky alone the dark face was blue-black under a gold crest. In the light and not in the dust, which by day is a grey brown (GroundWave)
 // presentation, as the sample stands: how far it is on the front's face, which looks away from the burst and lacks DARKS of its light; how far it is the wave's own dust; and what the drawn roll has over its light: the face FACES; the murk
 // behind the crest a bright band from afar, nearest to the crest most, and by the eye held down (MURKY), or it lay on the body as pale patches; and on the crest a thin rim (RIMS), where the dust is thin on the way to the burst (RIMT)
-float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, LIFTS = .02, DIMS = .7, FACES = .4, MURKY = -.4, RIMS = 1., RIMT = 4.;
+float face_ = 0., wave_ = 0., rim_ = 0.; const float DARKS = .1, LIFTS = .02, DIMS = .7, FACES = .4, MOST_ = .4, MURKY = -.4, RIMS = 1., RIMT = 4.;
 const vec3 BROWNS = vec3(1.25, .62, .22); const float ROUNDS = 1.7;
 const float GRAINS = .4, UNDER = .4, DEEP_ = .13, TOPS = 1., LIT_ = 1.5;
 // Matter denser than this over the way to the sun, optical depth, shades its folds as if it were as dense as this: the shade goes by the fold's slope. By the whole depth, ten in a cell
@@ -547,6 +547,11 @@ void main() {
 #endif
 #ifdef VAST
                 gl *= mix(vec3(1), BROWNS, laid);
+#endif
+
+#ifdef VAST
+                // presentation: how much of the ball's light the shade of a wave holds has an end (MOST_): under a ball that fills the sky the dark face grew as bright as its crest
+                { float in_ = laid * (1. - min(pow(fold, 2.), 1.)), much_ = dot(gl, vec3(.2126, .7152, .0722)) / MOST_; gl *= inversesqrt(1. + in_ * much_ * much_); }
 #endif
                 READ(1); }
             vec4 ph = whole(phases);
