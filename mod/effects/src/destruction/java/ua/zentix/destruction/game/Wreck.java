@@ -161,7 +161,7 @@ public final class Wreck {
     private final Reference2DoubleOpenHashMap<Block> owed = new Reference2DoubleOpenHashMap<>();
     /** Blocks in the air by their numbers, and the cell each left ({@link Aloft}). */
     private final Int2LongOpenHashMap aloft = new Int2LongOpenHashMap();
-    /** Round the pieces as the last job left them; null: not asked for yet. */
+    /** Round the pieces as the last job left them; null: there were none, or it failed. */
     private @Nullable AABB room;
     /** The pieces as the last job left them, for the save of a chunk that comes while the next is at work; what the job at work has made of them; and by block how it flies, null until a chunk asks. */
     private @Nullable Flying flying, made;
@@ -501,7 +501,6 @@ public final class Wreck {
         int waited = Math.max(0, waits - 1);
         waits = 0;
         ahead = false;
-        room = null;
         laws(WorkBudget::background, () -> {
             long t = System.nanoTime();
             boolean due = run.due();
@@ -529,6 +528,7 @@ public final class Wreck {
     private void laws(Function<Supplier<byte[]>, CompletableFuture<byte[]>> on, Supplier<byte[]> work) {
         began = 0;
         worker = null;
+        room = null;
         job = on.apply(() -> {
             if (halted.get()) throw new IllegalStateException("the fall was let go");
             worker = Thread.currentThread();
