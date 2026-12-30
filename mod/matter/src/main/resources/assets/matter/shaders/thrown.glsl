@@ -34,7 +34,7 @@ float paced(vec2 q, float top) { return .82 + .36 * unoise(92, vec3(q / (.45 * t
 // The face is round: the front's edge runs so many crests ahead of the place where it stands full
 const float ROUND_ = 1.28;
 // Dust stands in the round face up to this share of its height: the air in it carries it over the crest
-const float FACE = .8;
+const float FACE = .62;
 // The roll's own air at an age and a height, in parts of the throw: x ahead, y up. s: age in throws, already paced; at: height in crests, high: stands().
 // Its ages are the reference's (docs/design/wave-passport.md): the air at the ground is torn ahead, at once goes up the face, is held at the crest, sinks a little behind it and stands: the dust stays where it was torn up.
 // presentation: its pace and its speeds are the reference's, by the lumps followed there: before the crest they gain on it at 23 m/s of a throw of 50, behind it they sink at up to 10.
@@ -48,10 +48,11 @@ vec2 rolled(float s, float at, float high) {
     float ahead = 1.29 + dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(-.8772, -1.149, -1.346, -2.228)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, 1.)), vec4(-1.652, -.4516, -.09375, .03));
     float turns = dot(clamp(s - vec4(.086, .143, .23, .386), vec4(0), vec4(.057, .087, .156, .184)), vec4(2.807, 3.448, .3205, -.6522)) + dot(clamp(s - vec4(.57, .8, 1.11, 1.43), vec4(0), vec4(.23, .31, .32, .5)), vec4(-.7826, -.4516, -.1563, -.04));
     float held = .4 + dot(clamp(s - vec4(0., .043, .714, 1.14), vec4(0), vec4(.043, .357, .426, .57)), vec4(4.884, .08403, -.5399, -.7193));
-    float up = .41 + dot(clamp(s - vec4(0., .07143, .2857, .4), vec4(0), vec4(.07143, .2143, .1143, .1143)), vec4(2.8, -.2333, -.35, -.875)) + dot(clamp(s - vec4(.5143, .6286, .7714, .9714), vec4(0), vec4(.1143, .1429, .2, .3143)), vec4(-2.012, -1.33, -.45, .2864));
-    float climbs = smoothstep(.29, .46, s) * (1. - smoothstep(.64, .93, s)), r = at / high;
+    // the way up is its own: thrown up at once, spent after a throw, then a little down
+    float up = .3 + dot(clamp(since - vec4(0., .1, .3, 1.), vec4(0), vec4(.1, .2, .7, .5)), vec4(3.6, -.2, -.72, -.32));
+    float r = at / high;
     float x = RUNS * ahead * (1. - held * smoothstep(HELD.x, HELD.y, r)) - turns * (min(at, 1.2 * high) - .45 * high);
-    float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.08 - r) / .8, 0., 1.) : 1.) + climbs * clamp(6.25 * at, 0., 1.) * (.48 * (1. - r) - .42 * min(r, 1.3))
-            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.24, .54, since) * (1. - smoothstep(1.6, 3.2, since));
+    float y = CLIMBS * up * min(5. * at, 1.) * (up > 0. ? clamp((1.35 - r) / .6, 0., 1.) : 1.)
+            - SINKS * smoothstep(SUNK.x, SUNK.y, r) * smoothstep(.9, 1.3, since) * (1. - smoothstep(1.6, 3.2, since));
     return vec2(x, y) * (1. - smoothstep(1.25, 1.7, r));
 }
