@@ -23,10 +23,14 @@ import net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import ua.zentix.base.Base;
+import ua.zentix.base.api.CleanAir;
+import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.OwnSources;
 import ua.zentix.scene.sound.SoundFilters;
+import ua.zentix.scene.sound.SoundTrace;
+import ua.zentix.scene.sound.SoundPhysicsRates;
 import ua.zentix.scene.view.FrameBlend;
 import ua.zentix.scene.view.FxViews;
 import ua.zentix.scene.view.LodDepth;
@@ -40,22 +44,29 @@ public final class SceneClient {
     public SceneClient(IEventBus mod, ModContainer container) {
         SmokeSetting.register(container);
         views();
+        CleanAir.watch(Scene::clean);
         mod.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(Envelopes.INSTANCE));
         mod.addListener(SceneClient::shaders);
         LodDepth.init();
         mod.addListener((SoundEngineLoadEvent e) -> {
             SoundFilters.engineLoaded();
             Ear.engineLoaded();
+            SoundPhysicsRates.apply();
         });
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> SoundPhysicsRates.apply());
         NeoForge.EVENT_BUS.addListener(SoundFilters::onSound);
         NeoForge.EVENT_BUS.addListener(SoundFilters::onStream);
+        NeoForge.EVENT_BUS.addListener(SoundTrace::onSound);
+        NeoForge.EVENT_BUS.addListener(SoundTrace::onStream);
         NeoForge.EVENT_BUS.addListener(OwnSources::frame);
         NeoForge.EVENT_BUS.addListener(OwnSources::onSource);
         SoundFilters.simple(Senses.HEARING);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> Senses.tick());
         // after every law of hearing has moved
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post e) -> {
-            if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) SoundFilters.loops();
+            if (Minecraft.getInstance().level == null || Minecraft.getInstance().isPaused()) return;
+            SoundFilters.loops();
+            SoundTrace.tick();
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload e) -> {
             if (e.getLevel() instanceof ClientLevel level) Glow.unload(level, e.getChunk().getPos().x, e.getChunk().getPos().z);
@@ -81,7 +92,7 @@ public final class SceneClient {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && ShaderPack.on()) FrameBlend.agree();
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientTickEvent.Post e) -> FxViews.resumePrimary());
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> FxViews.clear());
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ClientPlayerNetworkEvent.LoggingOut e) -> { FxViews.clear(); PackAir.forget(); });
     }
 
     private static void shaders(RegisterShadersEvent e) {

@@ -42,7 +42,8 @@ public final class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<BomberEntity>> BOMBER =
             projectile("bomber", EntityType.Builder.of(BomberEntity::new, MobCategory.MISC).sized(6.0f, 1.5f), 32);
     public static final DeferredHolder<EntityType<?>, EntityType<BunkerBusterEntity>> BUNKER_BUSTER =
-            projectile("bunker_buster", EntityType.Builder.of(BunkerBusterEntity::new, MobCategory.MISC).sized(0.8f, 0.8f), 24);
+            // as far as the B-2: one of them an entity and the other a far flight, the bomb is drawn ahead of the nose
+            projectile("bunker_buster", EntityType.Builder.of(BunkerBusterEntity::new, MobCategory.MISC).sized(0.8f, 0.8f), 32);
 
     public static final DeferredHolder<EntityType<?>, EntityType<IcbmEntity>> ICBM =
             projectile("icbm", EntityType.Builder.of(IcbmEntity::new, MobCategory.MISC).sized(2.0f, 2.0f), 32);

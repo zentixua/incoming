@@ -32,7 +32,9 @@ public final class Fx {
         /** Ash flakes and paper scraps: flat, tumbling (compressed axis), lit by the world. */
         FLAKE(true, false, FxBudget.ASH),
         /** Water drops and clumps of a water blast: lit by the world, covering, drawn as a streak along their motion. */
-        DROP(true, false, FxBudget.SPRAY);
+        DROP(true, false, FxBudget.SPRAY),
+        /** A wisp of fine dust, nearly clear: lit by the world, soft where it meets a wall. */
+        VEIL(true, false, FxBudget.VEIL);
 
         /** World-lit (smoke, dust), or emissive (fire, sparks, flash, ball — also receive {@code FxBloom}). */
         final boolean lit;
@@ -95,6 +97,11 @@ public final class Fx {
         return new Spec(Kind.FIREBALL).alpha(1).fadeIn(0).fadeFrom(0.55f).drag(0.94f).wind(0.3f);
     }
 
+    /** A wisp of dust a crack lets go: it sinks a few tenths of a metre a second, grows and thins away. Smoke and dust of any size are the matter engine's: this is a pinch it has no cells for. */
+    public static Spec veil(int color) {
+        return new Spec(Kind.VEIL).color(color, color).fadeIn(6).fadeFrom(0.35f).drag(0.93f).gravity(0.0013f).wind(0).spin(0).smooth();
+    }
+
     /**
      * Ash flakes and paper scraps ({@code paper}): fall slowly, swirl and tumble; drift — {@link Spec#drift}.
      */
@@ -135,6 +142,7 @@ public final class Fx {
                 case FIRE -> fire().size(0.8f, 1.6f).life(20).rise(0.01f);
                 case SPARK -> spark().life(30).gravity(0.04f);
                 case DROP -> drop().life(30);
+            case VEIL -> veil(0xB0B0B0);
                 case FLASH -> flash().size(4, 6).life(4);
                 case RING -> ring().size(1, 20).life(20);
                 case FIREBALL -> fireball().size(5, 5.5f).life(16);
@@ -370,9 +378,9 @@ public final class Fx {
         }
 
         /**
-         * Smooth even nearby, without a faint rim: billow belongs to a smooth trail ribbon, rather than a separate cloud. Nearest-texel
+         * Smooth even nearby, without a faint rim: billow belongs to a smooth trail, rather than a separate cloud. Nearest-texel
          * sampling with a 0.1 cutoff would leave only a bright, hard-edged centre of a faint billow — white flakes
-         * on the ribbon.
+         * on the trail.
          */
         public Spec smooth() {
             smooth = true;
@@ -382,8 +390,8 @@ public final class Fx {
         /**
          * Billow from a chain spaced by {@code gap} blocks along path {@code (dx, dy, dz)} (trail volume billows: one per nozzle
          * path per tick). Visible only when overlapping neighbours on screen — looking along the trail; from the side, a screen gap
-         * between billows makes it fade, leaving only the ribbon ({@link FxParticle#chainShare}). Otherwise young billows,
-         * smaller than one tick's path, would form a chain of light dots on a thin ribbon. Step 0 disables the rule.
+         * between billows makes it fade, leaving only the trail ({@link FxParticle#chainShare}). Otherwise young billows,
+         * smaller than one tick's path, would form a chain of light dots on a thin trail. Step 0 disables the rule.
          */
         public Spec chain(double dx, double dy, double dz, double gap) {
             double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -412,7 +420,7 @@ public final class Fx {
 
         /**
          * The particle burns and sheds smoke as its own trail of {@code into} (a {@code Puffs.trail} source one strike's pieces
-         * share, drawn as a ribbon like every smoke trail): soot {@code soot} kg/s and convected heat {@code heat} W until life
+         * share, drawn as a tube like every smoke trail): soot {@code soot} kg/s and convected heat {@code heat} W until life
          * fraction {@code until}.
          */
         public Spec smoke(ua.zentix.incoming.client.fx.smoke.Puffs into, double soot, double heat, float until) {

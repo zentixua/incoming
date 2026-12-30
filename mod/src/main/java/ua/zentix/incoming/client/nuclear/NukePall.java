@@ -25,8 +25,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Client pall after the shock wave ({@link PallField}): the frame's nuclear light for the effects layer ({@link #frame}: fireballs, Wilson
- * clouds and the storms' fires for {@link NukePass}), and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
+ * Client pall after the shock wave ({@link PallField}): the frame's nuclear light for the effects layer ({@link #frame}: fireballs and
+ * the storms' fires for {@link NukePass}), and what pall does at the camera — muffles sound ({@link #muffle}) and sheds ash ({@link NukeAsh}). No separate packet:
  * the field follows the detonation model.
  */
 public final class NukePall {
@@ -34,8 +34,8 @@ public final class NukePall {
     static final double MUFFLE_PER_SIGMA = 25;
 
     private static final NukePass.Frame FRAME = new NukePass.Frame();
-    /** Slot dust-wall parameters ({@link BlastWall#slot}): the Wilson cloud for the frame, the head at the camera. */
-    private static final float[] WALL = new float[BlastWall.SLOT], WALL_TICK = new float[BlastWall.SLOT];
+    /** Slot dust-wall parameters ({@link BlastWall#slot}): the head at the camera. */
+    private static final float[] WALL_TICK = new float[BlastWall.SLOT];
     /** Sun through the air for {@link #sky} (client thread). */
     private static final double[] THROUGH_AIR = new double[3];
     /** Frame light ({@link #frame}). */
@@ -44,6 +44,10 @@ public final class NukePall {
     private static volatile float sigma, mist, muffle;
     /** Vertical dust optical depth at camera, above and below down to ground (pall and wall head; {@link #describe}). */
     private static volatile float tauUp, tauDown;
+    /** Height of the ground under the camera, this tick's and the last's: it follows the land evenly, or the light under the dust would jump at a cliff. NaN: not asked yet. */
+    private static double ground = Double.NaN, groundWas;
+    private static final double GROUND_FOLLOWS = .1;
+    private static final int BESIDE = 12;
     private static volatile double earX, earY, earZ;
 
     private NukePall() {}
@@ -53,8 +57,11 @@ public final class NukePall {
      * enabled (Sound Physics Remastered does not override it: it has no dust knowledge).
      */
     static boolean muffles() {
-        return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed() && IncomingConfig.CLIENT.soundMuffling.get();
+        return dusty() && IncomingConfig.CLIENT.soundMuffling.get();
     }
+
+    /** Whether the wave's dust is on screen. */
+    private static boolean dusty() { return IncomingConfig.CLIENT.effectsQuality.get() != IncomingConfig.Client.EffectsQuality.OFF && !ua.zentix.incoming.client.matter.MatterPass.failed(); }
 
     /** Client tick: pall at camera — sound and ash. */
     static void tick(ClientLevel level, Vec3 cam, @Nullable Sightline.Heights heights) {
@@ -63,6 +70,7 @@ public final class NukePall {
         if (all.isEmpty()) {
             unmuffle();
             sigma = mist = tauUp = tauDown = 0;
+            ground = Double.NaN;
             NukeAsh.tick(level, cam, 0, 0, null);
             return;
         }
@@ -70,6 +78,17 @@ public final class NukePall {
         // ash and wind from the detonation with densest camera pall
         ClientNuclear.Active nearest = null;
         double under = heights == null ? Double.NaN : heights.at(Mth.floor(cam.x), Mth.floor(cam.z));
+        ClientNuclear.Active by = all.getFirst();
+        for (ClientNuclear.Active a : all) if (a.d.burst().distanceToSqr(cam) < by.d.burst().distanceToSqr(cam)) by = a;
+        // the lowest of the columns round the eye: a roof or a tree one stands on is not the ground
+        double stands = under;
+        for (int i = 0; i < 4 && heights != null; i++) {
+            double beside = heights.at(Mth.floor(cam.x) + (i < 2 ? BESIDE : -BESIDE), Mth.floor(cam.z) + (i % 2 == 0 ? BESIDE : -BESIDE));
+            if (!(beside >= stands)) stands = Double.isNaN(beside) ? stands : beside;
+        }
+        if (Double.isNaN(stands)) stands = by.d.groundY() + by.ground.at(cam.x, cam.z);
+        groundWas = Double.isNaN(ground) ? stands : ground;
+        ground = groundWas + (stands - groundWas) * GROUND_FOLLOWS;
         for (ClientNuclear.Active a : all) {
             double ticks = a.ticks(0);
             Detonation d = a.d;
@@ -145,6 +164,7 @@ public final class NukePall {
     static void reset() {
         unmuffle();
         sigma = mist = tauUp = tauDown = 0;
+        ground = Double.NaN;
         FRAME.clear();
         NukeAsh.reset();
     }
@@ -170,7 +190,7 @@ public final class NukePall {
     }
 
     /**
-     * The frame's nuclear light, null: none. Drawn are up to four detonations with a ball or a Wilson cloud, the nearest to the camera; two storms' fires on the
+     * The frame's nuclear light, null: none. Drawn are up to four detonations with a ball, the nearest to the camera; two storms' fires on the
      * surfaces; the balls that light the world, also from behind the viewer.
      */
     @Nullable
@@ -185,7 +205,8 @@ public final class NukePall {
         light(level, eye, partial, f);
         openSky(level, f.openSky, f.faceShade);
         double open = 0.2126 * PallLight.linear(f.openSky.x) + 0.7152 * PallLight.linear(f.openSky.y) + 0.0722 * PallLight.linear(f.openSky.z);
-        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight);
+        f.ballsLit = NukeBall.balls(all, eye, partial, air, f.exposure, open, f.balls, f.ballLight, f.ballUnder, f.ballHeld, dusty() ? f.ballDust : null);
+        f.ballGround = (float) (Double.isNaN(ground) ? eye.y : Mth.lerp(partial, groundWas, ground) - eye.y);
         flash(all, eye, partial, f);
         List<ClientNuclear.Active> near = new ArrayList<>(all);
         near.sort(Comparator.comparingDouble(a -> a.d.burst().distanceToSqr(eye)));
@@ -194,17 +215,7 @@ public final class NukePall {
         near.removeIf(a -> !shown(a, partial));
         f.drawn = Math.min(near.size(), NukeBall.BALLS);
         // farthest first
-        double high = 0;
-        for (int i = 0; i < f.drawn; i++) {
-            ClientNuclear.Active a = near.get(f.drawn - 1 - i); NukeBall.write(a, i, eye, partial, f);
-            // without a shell the column stays empty: its numbers are the shell's
-            if (!a.wall.slot(a.seconds(partial), WALL) || WALL[18] <= 0) continue;
-            float y = (float) (a.d.groundY() - eye.y) + WALL[19];
-            f.shell.setColumn(i, COLUMN.set(y, WALL[16], WALL[17], WALL[18]));
-            high = Math.max(high, y + 0.85 * WALL[16]);
-        }
-        // the sun at a low angle is brighter up there than at the eye: the highest shell's, for all of them
-        if (high > 0) { SKY.sunAt(SKY.eyeUp + high, BEAM); f.sunLight.set(BEAM[0], BEAM[1], BEAM[2]); }
+        for (int i = 0; i < f.drawn; i++) NukeBall.write(near.get(f.drawn - 1 - i), i, eye, partial, f);
         boolean flashed = f.flash.x < 1 || f.flash.z > 0;
         return f.drawn > 0 || f.ballsLit || fires || flashed ? f : null;
     }
@@ -222,9 +233,8 @@ public final class NukePall {
                 level.getShade(Direction.EAST, true));
     }
 
-    /** The detonation still has its fireball, or a Wilson cloud round it. */
+    /** The detonation still has its fireball. */
     private static boolean shown(ClientNuclear.Active a, float partial) {
-        if (a.wall.wilsonReach(a.seconds(partial)) > 0) return true;
         ua.zentix.incoming.nuclear.model.MushroomModel.Shape s = NukeBall.shape(a, partial);
         return s != null && NukeBall.left(s.t(), a.d) > 0;
     }
@@ -355,7 +365,6 @@ public final class NukePall {
     static final double VEIL_FLOOR = 0.002;
     /** Copy of the composite's {@code FLASH_VEIL}: Stiles–Holladay 10·E/θ² over a white wall E/π is 31.4·F/θ², × this. */
     static final double FLASH_VEIL = 0.35;
-    private static final double[] BEAM = new double[3];
     private static final org.joml.Vector4f COLUMN = new org.joml.Vector4f();
 
     /**
@@ -394,8 +403,8 @@ public final class NukePall {
         }
         // the eye's veil only while it can show: its peak (at the ball's disc) above VEIL_FLOOR of white, else the composite
         // skips its per-pixel term (+0.24 ms at 1080p while it runs, RTX 4060 under the shader pack)
-        boolean veil = f.ballsLit && veilPeak(f) >= VEIL_FLOOR;
-        f.flash.set((float) NukeLight.daylight(), veil ? (float) NukeLight.day() : 0, amber, 0);
+        boolean veil = f.ballsLit && NukeLight.reached() > 0 && veilPeak(f) >= VEIL_FLOOR;
+        f.flash.set((float) NukeLight.daylight(), veil ? (float) (NukeLight.day() * NukeLight.reached()) : 0, amber, 0);
         f.amber.set((float) toward.x, (float) toward.y, (float) toward.z);
     }
 

@@ -26,14 +26,15 @@ class FireballLightTest {
         // 15 kt at 2 km, 0.5 s: the ball's light ~158 noons, eye exposure 1/159 of the unflashed one
         double r = 1 / 159.0;
         double daylight = NukeLight.daylightGain(r, 1), ball = NukeLight.ballGain(r, 1);
-        assertEquals(Math.sqrt(r), daylight, 1e-12, "by day the ordinary light steps back by the square root");
+        assertEquals(Math.sqrt(r) / (1 + (1 / Math.sqrt(r) - 1) / NukeLight.BLINDING), daylight, 1e-12, "by day the ordinary light steps back by the square root, and further where that leaves the lit side far over white");
+        assertEquals(1, NukeLight.daylightGain(0.8, 1) / Math.sqrt(0.8), 0.03, "a light no stronger than the day: the square root");
         // one exposure (review 3, M1): the ball's light in eye units (× E = E0·r) and the daylight (× E0) reach the same frame
         // exposure, for any follow share, any day share
         double e0 = 1, e = e0 * r;
         assertEquals(e0 * NukeLight.daylightGain(r, 1), e * NukeLight.ballGain(r, 1), 1e-12, "by day: one frame exposure");
         // at night both keep the earlier exposures (daylight unflashed, the ball's light at the eye's)
         assertEquals(1, NukeLight.daylightGain(r, 0) * NukeLight.ballGain(r, 0), 1e-12);
-        assertTrue(ball * 158 * r > 10, "faces toward the ball blow out white (" + ball * 158 * r + " whites)");
+        assertTrue(ball * 158 * r > 3 && ball * 158 * r < NukeLight.BLINDING, "faces toward the ball blow out white (" + ball * 158 * r + " whites)");
         // at night nothing changes: the dark-adapted view already takes the ball's light in full
         assertEquals(1, NukeLight.daylightGain(r, 0), 1e-12);
         assertEquals(1, NukeLight.ballGain(r, 0), 1e-12);
@@ -85,6 +86,47 @@ class FireballLightTest {
         assertTrue(late[2] > late[1] && late[0] > late[1], "then violet (Feynman's purple splotch)");
     }
 
+    /** The violet stain hung over a street as a lamp: with a bright core of its own, at its whole light. */
+    @Test
+    void theVioletStainIsHardlySeen() {
+        assertEquals(0, NukeFlash.late(0.5f), "the white and orange image is whole");
+        assertEquals(1, NukeFlash.late(3));
+        float before = 0;
+        for (float t = 0; t < 4; t += 0.05f) {
+            assertTrue(NukeFlash.late(t) >= before, "it only fades");
+            before = NukeFlash.late(t);
+        }
+        float[] violet = NukeFlash.afterColour(8);
+        assertTrue(0.6f * NukeFlash.LATE * violet[2] < 0.06f, "at most a few steps in a hundred of the screen's light");
+    }
+
+    /** One share for all channels: an orange light stays orange however strong, and never passes the ceiling. */
+    @Test
+    void aHeldLightKeepsItsHue() throws IOException {
+        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", "");
+        GlslFunction held = GlslFunction.parse(light, "ballHeld");
+        double before = 0;
+        for (double most = 0.001; most < 1e5; most *= 1.5) {
+            double shown = most * held.call(java.util.Map.of("most", most, "ceiling", 0.4));
+            assertTrue(shown < 0.4 + 1e-9 && shown >= before, "light " + most + " shown " + shown);
+            before = shown;
+        }
+        assertEquals(1, held.call(java.util.Map.of("most", 0.01, "ceiling", 0.4)), 1e-3, "a faint light is left as it is");
+    }
+
+    /** No ray is asked of a face turned away from the whole disc (fx_nuke_shadow): it must take none of the beam, or a sealed cave is lit; a face to the ball takes all of it. */
+    @Test
+    void aFaceTurnedAwayTakesNoBeam() throws IOException {
+        String light = Files.readString(SHADERS.resolve("include/ball_light.glsl")).replaceAll("//[^\n]*", "");
+        GlslFunction faces = GlslFunction.parse(light, "ballFaces");
+        for (double wide : new double[]{0.01, 0.07, 0.5}) {
+            for (double nv = -1; nv < -wide; nv += 0.05) assertEquals(0, faces.call(java.util.Map.of("nv", nv, "wide", wide)), "nv " + nv);
+            for (double nv = 0; nv <= 1; nv += 0.05) assertEquals(1, faces.call(java.util.Map.of("nv", nv, "wide", wide)), "nv " + nv);
+        }
+        assertTrue(light.contains("* ballFaces(nv, wide)"));
+        assertTrue(Files.readString(SHADERS.resolve("core/fx_nuke_shadow.fsh")).contains("dot(n, b.xyz - p) < -b.w"), "the same border as the rays'");
+    }
+
     @Test
     void creativePlayersHaveEyesSpectatorsAreCameras() throws IOException {
         String flash = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukeFlash.java"));
@@ -102,24 +144,25 @@ class FireballLightTest {
         assertTrue(renderer.contains("shown, 1 - NukeLight.daySky(), GLARE)"));
         assertFalse(renderer.contains("1 - NukeLight.day()"));
         String pall = Files.readString(Path.of("src/main/java/ua/zentix/incoming/client/nuclear/NukePall.java"));
-        assertTrue(pall.contains("veil ? (float) NukeLight.day() : 0"), "the composite's veil carries the setting");
+        assertTrue(pall.contains("veil ? (float) (NukeLight.day() * NukeLight.reached()) : 0"), "the composite's veil carries the setting, and is none for an eye no light reaches");
     }
 
     @Test
     void theVeilCopyMatchesTheShader() throws IOException {
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         assertTrue(composite.contains("const float FLASH_VEIL = " + (float) NukePall.FLASH_VEIL + ";"), "NukePall.veilPeak copies flashVeil");
-        assertTrue(composite.contains("float k = FLASH_VEIL * 31.4 / (th * th)"));
+        assertTrue(composite.contains("float k = FLASH_VEIL * 31.4 / mix(theta * theta + disc * disc, th * th, near)"));
     }
 
     @Test
     void theEyesVeilStaysOffTheBallAndOutOfTheNight() throws IOException {
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
-        assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind) * PallFlash.y;"), "the veil by day only");
+        assertTrue(composite.contains("vec3 veil = flashVeil(dir, behind, dist) * PallFlash.y;"), "the veil by day only");
         assertTrue(composite.contains("max(min(behind * 3.0, 1.0), smoothstep(disc * 1.15, disc * 1.3, theta))"),
                 "in the eye: over the shell and smoke, not over the ball, whose rim would stand round the engine's fire in it, and with no dark ring round its torn edge");
-        assertTrue(composite.contains("return min(veil, vec3(FLASH_VEIL_PEAK));") && composite.contains("const float FLASH_VEIL_PEAK = 0.3;"),
-                "under the ball's on-screen brightness: its pattern stays readable");
+        assertTrue(composite.contains("return veil * ballHeld(max(max(veil.r, veil.g), veil.b), FLASH_VEIL_PEAK);") && composite.contains("const float FLASH_VEIL_PEAK = 0.4;"),
+                "under the ball's on-screen brightness: its pattern stays readable; as a whole, or its orange turns white and green in rings");
+        assertTrue(composite.contains("k *= mix(FLASH_VEIL_NEAR, 1.0, near);"), "thin over what stands before the ball");
         assertTrue(composite.contains("laid.rgb += held * (1.0 - shown) * flashAmber(dir);"),
                 "the amber dome is ball light: only the sky under it dims");
     }
@@ -128,7 +171,7 @@ class FireballLightTest {
      * A world lit far above white washes toward white, never to neon: at 4.5 km from 1 Mt by day the ball's light holds the
      * world at tens of whites for seconds (the frame's exposure follows the flash by the square root), and the hue-kept
      * ceiling with the added {@code CROSS} share alone showed dark green leaves as neon green and shaded red earth as pink
-     * stripes, the same colour at every brightness. Copy of {@code ballLitWorld}'s steps after the relight (leaves, earth and
+     * stripes, the same colour at every brightness. Copy of {@code ballShown}'s steps after the relight (leaves, earth and
      * hazy distance as a shader pack draws them, the warm ball light).
      */
     @Test
@@ -137,8 +180,9 @@ class FireballLightTest {
         GlslFunction over = GlslFunction.parse(pall, "pallOverWhite");
         String composite = Files.readString(SHADERS.resolve("core/fx_nuke.fsh"));
         String heat = Files.readString(SHADERS.resolve("core/fx_heat.fsh"));
-        String lighting = body(composite, "vec3 ballLitWorld(");
-        int cross = lighting.indexOf("lit += vec3(PALL_CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("vec3 shown = ");
+        String lighting = body(Files.readString(SHADERS.resolve("include/ball_light.glsl")), "vec3 ballShown(");
+        assertTrue(body(composite, "vec3 ballLitWorld(").contains("vec3 lit = ballShown("), "the nuclear world goes to the screen by it");
+        int cross = lighting.indexOf("lit += vec3(PALL_CROSS"), wash = lighting.indexOf("lit = pallWashWhite(lit);"), display = lighting.indexOf("return mix(");
         assertTrue(cross >= 0 && cross < wash && wash < display, "the nuclear world: CROSS, then the wash, then the display");
         assertTrue(heat.contains("lit += vec3(CROSS * max(dot(lit, LUMA) - 1.0, 0.0));") && !heat.contains("pallWashWhite(lit"),
                 "conventional world light keeps its look (a few whites at most)");
@@ -190,8 +234,8 @@ class FireballLightTest {
             double f = new double[]{80, 17.9}[i], r = 1 / (1 + f), sqrt = f * r * NukeLight.ballGain(r, 1, 0);
             assertTrue(kt[i] > 0.8 * sqrt, "a 15 kt flash keeps nearly its square-root look: " + kt[i] + " against " + sqrt);
         }
-        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0) / Math.pow(0.01, NukeLight.FOLLOW_DAY), 1e-12, "no slow share: the square root");
-        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1), 1e-12, "fully adapted: the lasting share");
+        assertEquals(1, NukeLight.daylightGain(0.01, 1, 0) / Math.pow(0.01, NukeLight.FOLLOW_DAY) * (1 + 9 / NukeLight.BLINDING), 1e-12, "no slow share: the square root");
+        assertEquals(Math.pow(0.01, NukeLight.FOLLOW_LASTING), NukeLight.daylightGain(0.01, 1, 1) * (1 + (Math.pow(0.01, NukeLight.FOLLOW_LASTING - 1) - 1) / NukeLight.BLINDING), 1e-12, "fully adapted: the lasting share");
         assertEquals(1, NukeLight.daylightGain(0.01, 0, 1), 1e-12, "the night as before");
         double a = 1;
         for (int i = 0; i < 60 * 20; i++) a = NukeLight.adapt(a, 0, 1 / 60.0);

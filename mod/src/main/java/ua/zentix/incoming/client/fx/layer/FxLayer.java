@@ -23,12 +23,15 @@ import ua.zentix.scene.view.SeeThrough;
 import ua.zentix.scene.view.ShaderPack;
 import ua.zentix.incoming.client.far.FarBlasts;
 import ua.zentix.incoming.client.far.FarRenderer;
+import ua.zentix.scene.light.PackAir;
 import ua.zentix.scene.light.Sight;
+import ua.zentix.incoming.client.aim.SightPass;
 import ua.zentix.incoming.client.far.FarView;
 import ua.zentix.incoming.client.fx.smoke.SmokeClock;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.client.matter.MatterPass;
 import ua.zentix.incoming.client.nuclear.NukePall;
+import ua.zentix.incoming.client.nuclear.NukeRings;
 import ua.zentix.incoming.client.nuclear.NukeWater;
 import ua.zentix.incoming.client.render.FarDraw;
 import ua.zentix.scene.light.WorldLight;
@@ -73,8 +76,8 @@ public final class FxLayer {
      * links it and sets up driver buffers and targets — on a laptop 35 ms in the frame of the first distant blast for the quads alone.
      */
     private static int rehearsed;
-    /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the ring on water. */
-    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, WATER_PASS = 5, PASSES = 6;
+    /** The passes in turn: the quads and a source's probe; smoke at half resolution; the glow; light on the world; the balls; the mist round them; the ring on water. */
+    private static final int QUADS_PASS = 0, HALF_PASS = 1, GLOW_PASS = 2, HEAT_PASS = 3, NUKE_PASS = 4, RINGS_PASS = 5, WATER_PASS = 6, SIGHT_PASS = 7, PASSES = 8;
 
     /**
      * Layer frame time on the render thread (collection, sorting, submission) per second: the sum, the longest; the
@@ -114,6 +117,12 @@ public final class FxLayer {
             Incoming.LOG.error("Source probe shader failed to load: glare of hidden distant fire is not dimmed", ex);
         }
         try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_rings"), DefaultVertexFormat.POSITION), RingPass::loaded);
+        } catch (IOException ex) {
+            RingPass.shader = null;
+            Incoming.LOG.error("Condensation ring shader failed to load: no mist round a nuclear burst", ex);
+        }
+        try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_water"), DefaultVertexFormat.POSITION), s -> WaterDecal.shader = s);
         } catch (IOException ex) {
             WaterDecal.shader = null;
@@ -125,6 +134,14 @@ public final class FxLayer {
         } catch (IOException ex) {
             NukePass.ball = NukePass.frame = null;
             Incoming.LOG.error("Nuclear light shaders failed to load: no fireball, no light of it on the world", ex);
+        }
+        try {
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_shadow"), DefaultVertexFormat.POSITION), s -> BallShadow.rays = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_soft"), DefaultVertexFormat.POSITION), s -> BallShadow.soft = s);
+            e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_nuke_hand"), DefaultVertexFormat.POSITION), s -> NukePass.hand = s);
+        } catch (IOException ex) {
+            BallShadow.rays = BallShadow.soft = null;
+            Incoming.LOG.error("Shaders of the nuclear ball's shadows failed to load: its light has none", ex);
         }
         try {
             e.registerShader(new ShaderInstance(e.getResourceProvider(), Incoming.id("fx_heat"), DefaultVertexFormat.POSITION), s -> HeatPass.shader = s);
@@ -170,6 +187,7 @@ public final class FxLayer {
             lastCleanCpu = cleanCpu / 1e6;
             lastCollected = collected;
             NukePass.second();
+            RingPass.second();
             GPU.second();
             HEAT.second();
             FxBloom.second();
@@ -288,7 +306,7 @@ public final class FxLayer {
         QUADS.nearestTexels(true);
         FxPool.INSTANCE.collect(new FxFrame(view, FRUSTUM, FOG), QUADS, view.partial());
         QUADS.nearestTexels(false);
-        FarRenderer.collect(view, QUADS, LIGHTS, PROBES, sunLight(level, view.partial(), SUN)[3]);
+        FarRenderer.collect(view, QUADS, LIGHTS, PROBES);
         // flames of fires and burning debris light the smoke and particles around
         ua.zentix.incoming.client.fx.FireSmoke.lights(view, LIGHTS);
         ua.zentix.incoming.client.fx.Exhaust.lights(view, LIGHTS);
@@ -301,14 +319,24 @@ public final class FxLayer {
         if (warmup == HEAT_PASS && !hot) hot = HeatPass.rehearse(heat);
         // occluders at the eye — for the shadow of direct light (world blocks, not frame depth): while any source
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
-        HeatPass.solids(heat, level, view.camera());
+        boolean blocks = HeatPass.solids(heat, level, view.camera());
         if (warmup < PASSES) rehearse(warmup, view);
+        FrameChain.mark("layer, gathering");
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
-        if (!FxViews.secondary()) NukePass.seen(false);
+        FrameChain.mark("nuclear, gathering");
+        BallShadow.prepare(level, view.camera(), nuke != null && nuke.ballsLit, blocks);
+        FrameChain.mark("light: reading blocks");
+        if (!FxViews.secondary()) NukePass.frame();
         // the pass's first draw compiles its programs: with nothing in it the frame stays as it is
         if (nuke == null && warmup == NUKE_PASS) nuke = NukePass.NONE;
+        RingPass.Frame rings = NukeRings.frame(level, view.camera(), view.partial());
+        // its noise may still be in the making: this pass waits for it
+        if (warmup == RINGS_PASS && !RingPass.ready()) warmup = PASSES;
+        if (rings == null && warmup == RINGS_PASS) rings = RingPass.NONE;
+        if (!FxViews.secondary()) MatterPass.drawn();
         lastQuads = QUADS.size();
-        if (QUADS.size() == 0 && nuke == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
+        boolean aimed = !FxViews.secondary() && SightPass.wanted();
+        if (QUADS.size() == 0 && !aimed && nuke == null && rings == null && !WaterDecal.active() && !hot && !MatterPass.wants() && !ua.zentix.incoming.client.WaveFalls.drawn) {
             if (!FxViews.secondary()) {
                 SeeThrough.drew(false);
                 SceneDepth.quiet();
@@ -326,6 +354,8 @@ public final class FxLayer {
         var frame = mc.getMainRenderTarget();
         SceneDepth.clouds(VIEW, (float) (level.effects().getCloudHeight() - view.camera().y), FOG.start, FOG.end, FOG.shape == com.mojang.blaze3d.shaders.FogShape.CYLINDER);
         int scene = SceneDepth.update(e.getProjectionMatrix(), FxViews.depth(frame.getDepthTextureId()), FxViews.width(frame.width), FxViews.height(frame.height), !FxViews.secondary());
+        // the pack's picture before anything of ours lies on it: the colour of its far air is what far smoke fades to
+        if (!FxViews.secondary()) PackAir.look(level, scene, VIEW_PROJECTION, frame.width, frame.height, view.partial(), FOG.thick(view.world())[1] > 0);
         LayerTimes.mark(LayerTimes.Pass.DEPTH);
         // from here the layer is hidden by the opaque world, not by see-through blocks in front of it
         SceneDepth.bindLayer();
@@ -338,8 +368,12 @@ public final class FxLayer {
             // the nearest surface: fx_water reads the distance texture's g)
             if (WaterDecal.active()) WaterDecal.draw(e, view, scene, FOG);
             LayerTimes.mark(LayerTimes.Pass.WATER);
+            // the sight's zone lies on the land too
+            if (warmup == SIGHT_PASS && scene >= 0) SightPass.rehearse(e, scene);
+            if (aimed) SightPass.draw(e, scene, FxViews.width(frame.width), FxViews.height(frame.height));
+            LayerTimes.mark(LayerTimes.Pass.SIGHT);
             // fireballs, Wilson clouds and their light — before the quads: they lie on it, dimmed by what is in front of them (fx.vsh)
-            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
+            boolean nuclear = nuke != null && NukePass.draw(nuke, scene, VIEW, e.getProjectionMatrix(), view.camera(), view.partial(), FOG.haze(view.range(), HAZE)) && nuke != NukePass.NONE;
             NukePass.Frame front = nuclear ? nuke : NukePass.NONE;
             boolean among = front.drawn > 0;
             if (!FxViews.secondary()) NukePass.seen(among);
@@ -354,6 +388,9 @@ public final class FxLayer {
             LayerTimes.mark(LayerTimes.Pass.HEAT);
             // matter engine: over the frame, under the quads
             if (MatterPass.wants()) MatterPass.draw(level, scene, SceneDepth.see() ? SceneDepth.glass() : 0, among ? NukePass.picture() : 0, VIEW_PROJECTION, view.camera(), view.partial(), view.exposure(), FOG.color, FOG.thick(view.world()));
+            FrameChain.mark("smoke");
+            // mist round a burst stands behind its cloud and before it: over the engine's picture, by its depth
+            if (rings != null) RingPass.draw(rings, scene, front, VIEW, e.getProjectionMatrix());
             int seen = PROBES.update(scene, front, VIEW, e.getProjectionMatrix(), view.pixel());
             LayerTimes.mark(LayerTimes.Pass.PROBES);
             RenderSystem.setShader(() -> s);
@@ -378,8 +415,8 @@ public final class FxLayer {
             FxAtlas.Sprite glow = FxAtlas.glow();
             s.safeGetUniform("FxGlow").set(glow.u0(), glow.v0(), glow.u1(), glow.v1());
             s.safeGetUniform("FxBalls").set(LIGHTS.balls);
-            sun(s, level, view.partial());
-            // particles and ribbons take world light from the light map: at its sky share — the substance's tint in air
+            if (QUADS.tubes() > 0) TubePass.light(s, level, view, FOG);
+            // particles take world light from the light map: at its sky share — the substance's tint in air
             // (WorldLight.open)
             Vector3f fix = FarView.fix(view.sky(), WorldLight.lightmap(light, SKY_MAP), SKY_FIX);
             s.safeGetUniform("FxSkyFix").set(fix.x(), fix.y(), fix.z());
@@ -402,7 +439,9 @@ public final class FxLayer {
             RenderSystem.disableCull();
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             // soft smoke with no detail finer than two pixels at half resolution, the rest in order at full (HalfPass)
-            if (QUADS.prepare()) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
+            boolean quads = QUADS.prepare();
+            if (quads) TubePass.bind(s);
+            if (quads) HalfPass.draw(QUADS, s, scene, VIEW_PROJECTION, GlStateManager.Viewport.width(), GlStateManager.Viewport.height());
             s.safeGetUniform("FxGlowPass").set(0f, 1f);
             LayerTimes.mark(LayerTimes.Pass.QUADS);
             if (drained) LayerTimes.parts(QUADS, s);
@@ -446,13 +485,13 @@ public final class FxLayer {
 
     /**
      * An invisible quad before the eye (no light, no occluder) that sends the frame through {@code pass}: the quads' own with a source's
-     * probe, which the quad takes; the half-resolution target (a veil wide on screen); the glow (a glowing quad of no light, too large
+     * probe, which the quad takes; the half-resolution target (a glare wide on screen); the glow (a glowing quad of no light, too large
      * for spots). Each pass writes back exactly what was there, so the frame stays the same.
      */
     private static void rehearse(int pass, FarView view) {
         Vector3f f = view.forward(), l = view.left(), u = view.up();
         if (pass == QUADS_PASS) QUADS.seenBy(PROBES.add(f.x() * 16, f.y() * 16, f.z() * 16, 1));
-        FxQuads.Part was = QUADS.part(pass == HALF_PASS ? FxQuads.Part.VEIL : FxQuads.Part.OTHER);
+        FxQuads.Part was = QUADS.part(pass == HALF_PASS ? FxQuads.Part.GLARE : FxQuads.Part.OTHER);
         if (pass == GLOW_PASS) QUADS.emission(1);
         QUADS.quad(16);
         for (int i = 0; i < 4; i++) {
@@ -465,52 +504,6 @@ public final class FxLayer {
         QUADS.seenBy(0);
     }
 
-    /** Share of direct sunlight in a clear day's light ({@link #sun}). */
-    static final float DAY_DIRECT = 0.8f;
-
-    /**
-     * Direct light on the smoke ribbons ({@code FxSun}): the direction to the sun by day or the moon by night in the
-     * world, and the share of direct light in sky light — 0.8 on a clear day (direct against diffuse sky on a
-     * horizontal patch: hourly diffuse fraction 0.17–0.2 at clearness index 0.75–0.8, Erbs, Klein & Duffie 1982; less
-     * toward the horizon), at night from the moon — 0.5 (⚠ estimate), in rain — a fifth (clouds scatter).
-     */
-    private static void sun(ShaderInstance s, ClientLevel level, float partial) {
-        float[] sun = sunLight(level, partial, SUN);
-        s.safeGetUniform("FxSun").set(sun[0], sun[1], sun[2], sun[3]);
-    }
-
-    /** {@link #sun}'s scratch (render thread). */
-    private static final float[] SUN = new float[4];
-
-    /**
-     * {@link #sun} into {@code into}: x, y, z toward the sun (moon at night), w — share of direct light; returns
-     * {@code into}.
-     */
-    public static float[] sunLight(ClientLevel level, float partial, float[] into) {
-        float a = level.getTimeOfDay(partial) * net.minecraft.util.Mth.TWO_PI;
-        float x = -net.minecraft.util.Mth.sin(a), y = net.minecraft.util.Mth.cos(a);
-        float key = y >= 0 ? DAY_DIRECT : 0.5f;
-        if (y < 0) {
-            x = -x;
-            y = -y;
-        }
-        key *= net.minecraft.util.Mth.clamp(y / 0.1f, 0, 1) * (1 - 0.8f * level.getRainLevel(partial));
-        into[0] = x;
-        into[1] = y;
-        into[2] = 0;
-        into[3] = key;
-        return into;
-    }
-
-    /**
-     * {@link #sunLight} by day; at night none (w = 0): the ribbons' shade across their tube ({@code FarSprites}) is the sun's.
-     */
-    public static ua.zentix.incoming.client.far.FarView.Sun daySun(ClientLevel level, float partial) {
-        float[] s = sunLight(level, partial, new float[4]);
-        boolean day = net.minecraft.util.Mth.cos(level.getTimeOfDay(partial) * net.minecraft.util.Mth.TWO_PI) >= 0;
-        return new ua.zentix.incoming.client.far.FarView.Sun(s[0], s[1], s[2], day ? s[3] : 0);
-    }
-
     /**
      * Layer frame time over the last second — for the scenario and bench line; GPU time by pass and part — {@link
      * LayerTimes} (reading the line keeps the probe on).
@@ -519,7 +512,7 @@ public final class FxLayer {
         return String.format(Locale.ROOT, "quads %d, %.3f ms (longest in the second %.3f; without GC %.3f, CPU %.3f; frames with GC %d), "
                 + "GPU %.3f ms (longest %.3f, %d frames; heat pass %.3f, longest %.3f, %d frames — %s; %s), depth: %s; %s", lastQuads, lastMean, lastMax,
                 lastClean, Math.max(0, lastCleanCpu), lastCollected, GPU.lastMean, GPU.lastMax, GPU.lastFrames, HEAT.lastMean, HEAT.lastMax,
-                HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe());
+                HEAT.lastFrames, HeatPass.describe(), FxBloom.describe(), SceneDepth.describe(), LayerTimes.describe() + "; " + HalfPass.describe() + "; " + RingPass.describe());
     }
 
     /** F3 version line, read once when F3 first opens (class init runs without a mod list in unit tests). */

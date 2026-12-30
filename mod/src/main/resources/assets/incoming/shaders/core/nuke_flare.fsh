@@ -11,7 +11,7 @@ uniform vec2 ScreenSize;
 // the matter engine's picture (MatterPass.bindFront: its own texture unit), and how far it is shown, 0 none
 uniform sampler2D MatterSeen;
 uniform float MatterFrontOn;
-// fireballs and Wilson clouds of the frame (NukePass.seen): what they let through in alpha
+// fireballs of the frame (NukePass.seen): what they let through in alpha
 uniform sampler2D NukeSeen;
 uniform float NukeSeenOn;
 
@@ -27,13 +27,14 @@ void main() {
     // presentation: over smoke and dust the eye's own image reads as a lamp shining through them, so they hide it
     if (MatterFrontOn > 0.0) {
         vec2 at = gl_FragCoord.xy / ScreenSize, step_ = vec2(ScreenSize.y / ScreenSize.x, 1.0);
-        float open = textureLod(MatterSeen, at, 0.0).a;
-        // and what flies before the smoke hides it as the smoke round it does, or a torn piece near the eye glowed violet in brown haze
+        float open = clamp(textureLod(MatterSeen, at, 0.0).a, 0.0, 1.0), around = 0.0;
+        // and what flies before the smoke hides it as the smoke round it does, or a torn piece near the eye glowed violet in brown haze. By how much of the air round it is
+        // smoke, not by its darkest place: that stamped a gap between two trunks, with smoke behind it, all over the ground, a copy for each of these twelve
         for (int i = 0; i < 12; i++) {
             float turn = 2.39996 * float(i);
-            open = min(open, textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (0.03 + 0.05 * float(i / 6)), 0.0).a);
+            around += clamp(textureLod(MatterSeen, at + step_ * vec2(cos(turn), sin(turn)) * (0.03 + 0.05 * float(i / 6)), 0.0).a, 0.0, 1.0);
         }
-        a *= mix(1.0, clamp(open, 0.0, 1.0), MatterFrontOn);
+        a *= mix(1.0, open * smoothstep(0.0, 0.6, around / 12.0), MatterFrontOn);
     }
     // nor does it lie on the ball: on the part of it the engine's fire has not filled it stood as a white ring round a greyer disc.
     // Softly, by the mean around, so the sky beside the ball has no edge of it

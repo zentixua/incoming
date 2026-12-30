@@ -156,6 +156,11 @@ public final class Blast {
         double[] cuts = new double[Cut.values().length];
         for (Cut c : Cut.values()) cuts[c.ordinal()] = c.depth(kg, Cut.INSIDE);
         double cx = x + ax * deep, cy = y + ay * deep, cz = z + az * deep, far = cuts[Cut.EARTH.ordinal()] + 1, least = 1, ex = 0, ey = 0, ez = 0;
+        // the hole itself goes as far as its material lets it
+        for (int i = 0; i < contact.size; i++) if (!contact.crater[i]) {
+            double dx = contact.x[i] + .5 - cx, dy = contact.y[i] + .5 - cy, dz = contact.z[i] + .5 - cz;
+            far = Math.max(far, Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5);
+        }
         for (int i = 0; i < LOOKS; i++) {
             double up = 1 - 2 * (i + .5) / LOOKS, flat = Math.sqrt(1 - up * up), turn = i * Math.PI * (3 - Math.sqrt(5)), wx = flat * Math.cos(turn), wz = flat * Math.sin(turn), used = 0;
             for (double d = 0; d < far && used < least; d += STEP) {
@@ -202,6 +207,8 @@ public final class Blast {
      * and worlds of several kinds: what the compiler has not met here it would compile again at the first blast.
      */
     public static void warm() {
+        // its table of colours takes a tenth of a second, which the first blast would take from the tick
+        Fireball.burns(1);
         Stuff soil = Stuff.of(Material.SOIL, 1), glass = Stuff.of(Material.GLASS, 1), boards = Stuff.of(Material.BOARDS, 1), brick = Stuff.of(Material.BRICK, 1);
         Blast b = new Blast();
         long until = System.nanoTime() + 4_000_000_000L;
@@ -223,13 +230,27 @@ public final class Blast {
         return (HashCommon.mix(Room.key(x, y, z)) >>> 40) / (double) (1 << 24) < SCATTERED;
     }
 
+    /** How near the ground a charge lies on it, m. */
+    public static final double LIES = .3;
+
+    /** Size of the crater of a charge {@code high} m over the ground in that of one that lies on it. */
+    public static double digs(double kg, double high) {
+        return high <= LIES ? 1 : Math.max(0, 1 - high / (OVER * Math.cbrt(kg)));
+    }
+
+    /** The same of what it throws out. */
+    public static double dug(double kg, double high) {
+        double size = digs(kg, high);
+        return size * size * size;
+    }
+
     /** A charge that hangs over bare ground digs too, the less the higher. Walls and floors take only what the wave gives them. */
     private void dig(Cells cells, double x, double y, double z, double kg, double crater) {
         double high = OVER * Math.cbrt(kg);
         for (int by = Charge.floor(y); y - by - 1 < high; by--) {
             Stuff s = cells.at(Charge.floor(x), by, Charge.floor(z));
             if (!s.solid() && !water(s)) continue;
-            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * Math.min(1, 1 - (y - by - 1) / high), contact);
+            if (s.natural()) Opening.contact(cells, x, by + 1.05, z, 0, -1, 0, 0, kg, crater * digs(kg, y - by - 1), contact);
             return;
         }
     }

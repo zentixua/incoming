@@ -36,6 +36,7 @@ public final class StrikeWarm {
     public static void run() {
         long start = System.nanoTime();
         int classes = classes();
+        ua.zentix.incoming.client.fx.layer.TubeNoise.texels();
         double laws = laws();
         Incoming.LOG.info("A strike's code made ready in {} s: {} classes{}", String.format(Locale.ROOT, "%.1f", (System.nanoTime() - start) / 1e9), classes,
                 Double.isNaN(laws) ? " (a law gave no number)" : "");

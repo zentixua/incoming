@@ -1,6 +1,7 @@
 package ua.zentix.incoming.client.nuclear;
 
 import ua.zentix.base.api.BlackBody;
+import ua.zentix.fire.Fires;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import ua.zentix.incoming.client.fx.BlastTime;
 import ua.zentix.incoming.client.fx.layer.HeatPass;
 import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.TerrainTiles;
@@ -77,10 +79,12 @@ public final class FireStorms {
     static void tick(List<ClientNuclear.Active> all) {
         ClientLevel level = Minecraft.getInstance().level;
         for (ClientNuclear.Active a : all) {
+            a.storm.putOut(level != null && Fires.outSince(level, a.d.gameTime()));
             double was = a.storm.gate();
             a.storm.gate(was + GATE_RATE * (a.storm.trust() - was));
         }
-        if (level != null && level.getGameTime() % GIVE_TICKS == 0 && level.getGameTime() != given) { given = level.getGameTime(); for (ClientNuclear.Active a : all) smoke(a, given); }
+        long now = BlastTime.ticks();
+        if (level != null && gives(now, given)) { given = now; for (ClientNuclear.Active a : all) smoke(a, level.getGameTime() / GIVE_TICKS * GIVE_TICKS); }
         if (level == null || !ClientNuclear.surveys()) return;
         // fuel survey: FireStorm.TICK_BUDGET cells for all storms together in even shares, the youngest first (what one
         // leaves goes to the older); surveyed zones read nothing
@@ -100,15 +104,18 @@ public final class FireStorms {
     }
 
     /** The burning cells give their heat and smoke to the air this often, ticks. */
-    private static final int GIVE_TICKS = 40;
-    /** World time at which they last gave: a frozen world ticks on at one time, and would be given the same smoke every tick. */
-    private static long given = Long.MIN_VALUE;
+    static final int GIVE_TICKS = 40;
+    /** When they last gave, by the air's clock, which the smoke goes by: the world's time is the server's, set a tick on or back, and a piece whose tick was passed over left the storm without smoke for two seconds. */
+    private static long given = -GIVE_TICKS;
 
-    /** Heat and smoke of the cells that burn now, to the matter engine: the columns are the air's. */
-    private static void smoke(ClientNuclear.Active a, long time) {
+    /** Whether the next piece is told of at {@code now}, the last having been at {@code given}: as the last one ends; at once by a clock that has begun anew. */
+    static boolean gives(long now, long given) { return now >= given + GIVE_TICKS || now < given; }
+
+    /** Heat and smoke of the cells that burn now, to the matter engine: the columns are the air's. {@code piece}: the same for all who look, and far from the next one's, for each column adds its own number. */
+    private static void smoke(ClientNuclear.Active a, long piece) {
         FireStorm s = a.storm; double gate = s.gate(); if (!enabled || s.cells() == 0 || gate < .01) return;
         s.refresh(a.ticks(0)); if (s.version() == 0) return;
-        long seed = a.d.seed() + time;
+        long seed = a.d.seed() + piece;
         MatterGame.columns(a.d, give(a.d, s.map(), s.side(), s.cell(), s.whirls(), gate, a.ticks(0) / 20, GIVE_TICKS / 20., seed), seed);
     }
 

@@ -2,6 +2,7 @@ package ua.zentix.destruction.game;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,8 +22,11 @@ final class Seen implements Cells {
     private final boolean[] open;
     /** Answers by section, made when first asked for; one thread reads. */
     private final Stuff[][] stuff;
+    /** The fall was let go: whoever still reads for it stops. Every law reads here in its loops, so here a law that does not end is ended. */
+    private final AtomicBoolean halted;
 
-    Seen(ServerLevel level, BlockPos at, int reach, BlockWriter writer) {
+    Seen(ServerLevel level, BlockPos at, int reach, BlockWriter writer, AtomicBoolean halted) {
+        this.halted = halted;
         cx = at.getX() - reach >> 4;
         cz = at.getZ() - reach >> 4;
         wide = Math.max((at.getX() + reach >> 4) - cx, (at.getZ() + reach >> 4) - cz) + 1;
@@ -68,6 +72,7 @@ final class Seen implements Cells {
 
     @Override
     public Stuff at(int x, int y, int z) {
+        if (halted.get()) throw new IllegalStateException("the fall was let go");
         int i = (x >> 4) - cx, j = (z >> 4) - cz, k = (y >> 4) - bottom;
         if (i < 0 || j < 0 || i >= wide || j >= wide || k < 0 || !open[i + j * wide]) return Stuff.UNKNOWN;
         if (k >= tall) return Stuff.AIR;

@@ -613,4 +613,31 @@ class TerrainTilesTest {
             }
         }, true);
     }
+
+    /** The sight rests a kilometre off: its ground is read before the land round the player, and nothing twice. */
+    @Test
+    void theGroundUnderTheSightIsReadFirst() {
+        List<TerrainTiles.Key> round = TerrainTiles.around(0, 0), all = TerrainTiles.withSight(round, 1000, 330, 30);
+        assertEquals(new TerrainTiles.Key(0, 15, 5), all.get(0));
+        assertEquals(round.size() + 9, all.size());
+        assertTrue(all.containsAll(round));
+        assertEquals(round.size(), TerrainTiles.withSight(round, 10, 10, 30).size(), "near the player it is known already");
+        int side = 2 * TerrainTiles.SIGHT_RADIUS + 1;
+        assertEquals(round.size() + side * side, TerrainTiles.withSight(round, 5000, 0, 500).size(), "a wide zone has its limit");
+    }
+
+    /** What the zone in the sight lies on is read to the block: a coarse tile, which other surveys take, is no ground for it, and a tile on order is not a read one. */
+    @Test
+    void theSightTakesOnlyWhatIsReadToTheBlock() {
+        TerrainTiles.Layer layer = layer();
+        layer.create(new TerrainTiles.Key(2, 1, 0)).columns = filled((x, z) -> 80);
+        TerrainTiles.Tile t = layer.create(new TerrainTiles.Key(0, 4, 0));
+        assertFalse(TerrainTiles.read(layer, 4, 0));
+        assertTrue(Double.isNaN(TerrainTiles.ground(layer, 4 * TerrainTiles.SIZE + 5, 3)));
+        t.columns = filled((x, z) -> 64 + x);
+        t.builtAt = 1;
+        assertTrue(TerrainTiles.read(layer, 4, 0));
+        assertEquals(69, TerrainTiles.ground(layer, 4 * TerrainTiles.SIZE + 5, 3));
+        assertFalse(TerrainTiles.read(layer, 5, 0));
+    }
 }

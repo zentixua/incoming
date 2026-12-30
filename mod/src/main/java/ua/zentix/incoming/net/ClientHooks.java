@@ -38,6 +38,17 @@ public interface ClientHooks {
 
     default void openRemote() {}
 
+    /** Where flight {@code id} is drawn now as a far flight, or by the client's last entity of it; null: not drawn. */
+    @org.jetbrains.annotations.Nullable
+    default net.minecraft.world.phys.Vec3 drawnFlight(java.util.UUID id) {
+        return null;
+    }
+
+    /** Its bank there, degrees; NaN: not drawn. */
+    default float drawnBank(java.util.UUID id) {
+        return Float.NaN;
+    }
+
     default void nuclearReview(S2C.NuclearReview p) {}
 
     default void secondKey(S2C.SecondKey p) {}
@@ -64,6 +75,9 @@ public interface ClientHooks {
     /** Network thread. */
     default void ruinAhead(S2C.RuinAhead p) {}
 
+    /** The land in sight, or all of it, has come as the flash left it. */
+    default void flashDone(S2C.FlashDone p) {}
+
     default void nukeCancelled(S2C.NukeCancelled p) {}
 
     default void radiation(S2C.Radiation p) {}
@@ -86,6 +100,8 @@ public interface ClientHooks {
 
     /** Chunk into Voxy LOD; network thread. */
     default void voxyChunk(S2C.VoxyChunk p) {}
+
+    default void chunksStand(S2C.ChunksStand p) {}
 
     default void chunksSent(S2C.ChunksSent p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}
     default void lodBatchFinished(S2C.LodBatchFinished p, net.neoforged.neoforge.network.handling.IPayloadContext context) {}

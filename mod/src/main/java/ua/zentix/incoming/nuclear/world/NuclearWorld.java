@@ -532,6 +532,11 @@ public final class NuclearWorld {
         return scars.withholds(chunk, level.getGameTime());
     }
 
+    /** Ruins of this chunk are still to be written ({@link ScarQueue#coming}). */
+    public boolean ruinsComing(long chunk) {
+        return scars.coming(chunk);
+    }
+
     /**
      * Whether players far away were already given this chunk's ruins, which the world is yet to apply: a copy of it as it still stands, only scorched or with its lamps out, would put the
      * houses up again in their far picture. It goes with the ruins.
@@ -642,7 +647,8 @@ public final class NuclearWorld {
      * GameTest {@code flashLayerBeatsABusyLane}). Returns {@link System#nanoTime} at each stage start and at the end.
      * <ol>
      * <li>{@code seenRuins} — ruins a player sees, due this tick, before the crater: its columns would take the whole lane
-     * for seconds after a large ground burst, and the wave would pass intact chunks in view ({@link ScarQueue#workSeen});</li>
+     * for seconds after a large ground burst, and the wave would pass intact chunks in view ({@link ScarQueue#workSeen}); in the first ticks of a burst the
+     * burnt land in sight goes before them, the picture is white ({@link FlashScorch#workWhite});</li>
      * <li>{@code urgentFlash} — flash layers players see whose deadline is near ({@link FlashScorch#workUrgent}): ahead of
      * seen ruins due now, glass in view stayed whole 3 ticks after the wave (GameTest seenRuinsKeepUpWithCrater); after
      * craters and unseen ruins the layer got nothing until the wave (15 kt, full host pack: 904 of 915 chunks late);</li>
@@ -721,8 +727,17 @@ public final class NuclearWorld {
             blast.dropHits();
         }
         lastFrontNanos = System.nanoTime() - frontStart;
-        if (now % 1200 == 0) scars.retainBudgets(events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet()));
-        long[] at = afterFront(() -> scars.workSeen(level, now, clock), () -> {
+        if (now % 1200 == 0) scars.retainBudgets(events);
+        long[] at = afterFront(() -> {
+            for (FlashScorch job : scorches) {
+                try {
+                    job.workWhite(level, now, clock);
+                } catch (RuntimeException e) {
+                    Incoming.LOG.error("Flash scorch of detonation #{} failed with an exception (white pass)", job.detonation().id(), e);
+                }
+            }
+            scars.workSeen(level, now, clock);
+        }, () -> {
             for (FlashScorch job : scorches) {
                 try {
                     job.workUrgent(level, now, clock);

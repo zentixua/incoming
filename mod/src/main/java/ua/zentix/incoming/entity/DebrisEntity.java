@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.base.api.Craft;
 import ua.zentix.fire.Fires;
 import ua.zentix.incoming.warhead.StrikeWiring;
@@ -227,7 +228,7 @@ public class DebrisEntity extends Entity {
         }
 
         if (level().isClientSide) return;
-        if (isHot() && age > burnFor) entityData.set(DATA_HOT, false);
+        if (isHot() && (age > burnFor || Fires.outSince(level(), level().getGameTime() - age))) entityData.set(DATA_HOT, false);
         // below the world (a kept wreck whose floor was dug to the void included): gone, as vanilla's below-world check
         if (getY() < level().getMinBuildHeight() - 16) {
             discard();
@@ -324,7 +325,8 @@ public class DebrisEntity extends Entity {
         if (state.hasProperty(BlockStateProperties.WATERLOGGED) && level.getFluidState(pos).getType() == Fluids.WATER) {
             state = state.setValue(BlockStateProperties.WATERLOGGED, true);
         }
-        level.setBlock(pos, state, 3);
+        BlockState lies = state;
+        BlockWriter.logged(level, pos, () -> StrikeWiring.cause(rules, owner, getType()), () -> level.setBlock(pos, lies, 3));
     }
 
     /**

@@ -64,7 +64,7 @@ vec4 before(vec2 uv, float g, float e, vec4 c) {
 // cost more than all the rest of this pass.
 const int BESIDE = 11;                                       // half pixels that eight pixels ask for: four apart and three to each side
 shared vec4 met[BESIDE * BESIDE], rows[8 * BESIDE]; shared float weighed[8 * BESIDE]; shared uint asked;
-vec2 halfPlace(vec2 q) { return (min(q, PIX.xy - 1.) + .5) / PIX.xy * vec2(textureSize(PIC, 0)) - .5; }
+vec2 halfPlace(vec2 q) { return (min(q, PIX.xy - 1.) + .5) / PIX.xy * vec2(HALVED) - .5; }
 void gather(ivec2 first) {                                   // all of a group together
     ivec2 low = ivec2(floor(halfPlace(vec2(first)) + .5)) - 3; int me = int(gl_LocalInvocationIndex), beyond = imageSize(PARTED).x / 3 * 2;
     for (int k = me; k < BESIDE * BESIDE; k += 64) {
@@ -89,7 +89,7 @@ vec4 beforeFace(vec2 uv, ivec2 first, float g, float e, vec4 c) {
 // one to the coarse front volume, and flames shone through smoke in patches. The amount, not its share of the whole: a ray that ends at a
 // block behind the flame has nothing but what is before it, and beside one that goes on drew the block's edge through the flame.
 vec4 beforeFlame(ivec2 q, vec2 uv, float g, int layer, float e, vec4 c) {
-    vec2 at = (vec2(q) + .5) * .5 - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
+    vec2 at = (vec2(q) + .5) * (vec2(HALVED) / PIX.xy) - .5, s = vec2(0); float sum = 0.; ivec2 m = ivec2(floor(at + .5));
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         ivec2 p = m + ivec2(i, j); if (any(lessThan(p, PARTS.xy)) || any(greaterThanEqual(p, PARTS.zw)) || !rayed(p)) continue;
         vec4 v = imageLoad(PARTED, p + ivec2(layer * (imageSize(PARTED).x / 3), 0)); if (!(v.y >= 0.)) continue;
@@ -114,19 +114,24 @@ float shaded(vec3 at) {
 // the ruins above it stood clean, sharp and grey on the brown like a cutting. How far over the dust, m, beside it by a low sun less; the most it covers. It is of the surface, not of the matter's picture: in that a pane or a spark before a ruin was veiled with it.
 const float HAZY = 100., DUSTY = .8;
 uniform vec3 SUNC, SKYC;                                     // march.csh
-// Share of the open sky the matter over a place hides, by the shadow's widest square, five looks some way apart: near by it hides all of it, from high above little. The square is
-// seen along the sun, so by a low one it tells of what stands beside, not above, and is not asked. By the sun's shadow alone ruins in brown dust kept all the sky's light, and stood grey as if cut from paper.
+// Share of the open sky the matter over a place hides, five looks some way apart: near by it hides all of it, from high above little. By the shadow's widest square but one, and towards its edge over into the widest. The
+// widest alone has 11 to 51 m of land in a texel and reads the matter in cells of 16 to 128 m, twice as wide each time it grows past some size: clear land had the haze of dust a hundred metres off, and by one such step it leapt
+// between dark and light within a few frames. The crossing is wide, for on land seen along the ground a narrow one is a line. The squares are
+// seen along the sun, so by a low one they tell of what stands beside, not above, and are not asked. By the sun's shadow alone ruins in brown dust kept all the sky's light, and stood grey as if cut from paper.
 // With it the matter's colour there, and how near the place is to it.
 float roofed(vec3 at, out float amid, out vec3 hue) {
     float hid = 0.; amid = 0.; vec3 all = vec3(0);
     for (int o = 0; o < 2; o++) if (SHARE[o] > 0. && AT[4 * o + 3].w > 0.) for (int i = 0; i < 5; i++) {
-        int k = 4 * o + 3; vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
-        h /= AT[k].w; if (max(abs(h.x), abs(h.y)) > .99) continue;
-        vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
-        vec4 m = textureLod(SHADOW, uv, 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.;
-        vec4 h4 = textureLod(SHADOW, uv + vec2(.5, 0), 0.); all += SHARE[o] * h4.xyw;
-        if (h4.w > .001) amid += SHARE[o] * .2 * h4.w * exp(-max(max(h4.z - w * h4.w, w * h4.w - m.w), 0.) / (h4.w * HAZY * mix(.3, 1., smoothstep(.15, .5, SUN.y))));
-        hid += SHARE[o] * .2 * (1. - exp(-.42 * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.))) / (1. + up * up);
+        float left = .2 * SHARE[o];
+        for (int k = 4 * o + 2; k < 4 * o + 4 && left > 1e-4; k++) {
+            if (AT[k].w <= 0.) continue;
+            vec3 p = at - AT[k].xyz; vec2 h = vec2(dot(p, SU[o]), dot(p, SV[o])); if (i > 0) h += (i < 3 ? vec2(24, 0) : vec2(0, 24)) * float(2 * (i & 1) - 1);
+            h /= AT[k].w; float out_ = max(abs(h.x), abs(h.y)), on = left * (k == 4 * o + 3 ? step(out_, .99) : ON[k] * (1. - smoothstep(.6, .95, out_))); if (on <= 0.) continue;
+            left -= on; vec2 uv = vec2(h.x * .25 + .25, (h.y * .5 + .5 + float(k)) / 8.);
+            vec4 m = textureLod(SHADOW, uv, 0.), h4 = textureLod(SHADOW, uv + vec2(.5, 0), 0.); float w = AHEAD[k] - dot(p, SUN), up = max(w - m.y, 0.) / 150.; all += on * h4.xyw;
+            if (h4.w > .001) amid += on * h4.w * exp(-max(max(h4.z - w * h4.w, w * h4.w - m.w), 0.) / (h4.w * HAZY * mix(.3, 1., smoothstep(.15, .5, SUN.y))));
+            hid += on * (1. - exp(-.42 * m.z * clamp((w - m.x) / (m.y - m.x), 0., 1.))) / (1. + up * up);
+        }
     }
     all.xy /= max(all.z, 1e-6); hue = vec3(all.x, .5 * (all.x + all.y), all.y); return hid;
 }
@@ -137,8 +142,8 @@ uniform float LOWER;                                        // the height of a t
 uniform ivec4 AREA; uniform ivec2 FROM;                     // pixels that can show matter: first, one past the last; first pixel of the dispatch
 void main() {
     ivec2 q = ivec2(gl_GlobalInvocationID.xy) + FROM, first = ivec2(gl_WorkGroupID.xy) * 8 + FROM; bool beyond = any(greaterThanEqual(vec2(q), PIX.xy)); q = min(q, ivec2(PIX.xy) - 1);      // a group goes on together: gather
-    ivec2 n = textureSize(PIC, 0); vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
-    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(q >> 1) & NEAR) != 0u; if (matter) c = vec4(0);
+    ivec2 n = HALVED; vec2 uv = (vec2(q) + .5) / PIX.xy, f = uv * vec2(n) - .5, b = floor(f); f -= b;
+    vec3 d = ray(uv); float e = min(reach(texelFetch(DIST, q, 0).x, d), REACH), s = 0.; vec4 c = vec4(0, 0, 0, 1); bool matter = all(greaterThanEqual(q, AREA.xy)) && all(lessThan(q, AREA.zw)) && (tileOf(ivec2(uv * vec2(HALVED))) & NEAR) != 0u; if (matter) c = vec4(0);
     if (matter) {
         // Another surface behind matters only as far as the matter reaches it (`off`), and not where the matter hides both: then the half pixel counts as the one whose surface is nearest to this pixel's
         vec4 v[4]; vec2 a[4]; float off[4]; int own = 0;

@@ -29,6 +29,12 @@ final class Brick {
     boolean claimed;
     /** It held no matter at the last reading. Never so before the first. */
     boolean empty;
+    /** The card has its record and its cells ({@link MatterGrid#settle}). */
+    boolean known;
+    /** Soot and fine dust in its own cells at the last reading, m². */
+    double soot, dust;
+    /** Contrast of the plainest ray from the eye through it ({@code sheer.csh}), and how fast its matter goes for that ({@link Leaving#pace}). */
+    double contrast = 1; int thin;
     /** What its blocks let through was read; its cells while they wait to be sent. */
     boolean opened;
     java.nio.ByteBuffer cells;
@@ -42,8 +48,13 @@ final class Brick {
     float clear = Float.POSITIVE_INFINITY;
     /** Its blocks were read ({@link MatterGrid#read}) and leave no air in it, nor in a finer brick there: it need not be kept. */
     boolean full;
+    /** Coarser cells are asked for where it is. */
+    boolean fine;
     /** Its matter gives way to all other ({@link Givers}). */
     boolean aside;
+    /** And that for being old and far ({@link Givers#far}). */
+    boolean far;
+    int way() { return far ? 2 : aside ? 1 : 0; }
     /** Made for what is to come ({@link MatterEngine#ahead}): no step has asked for it yet, and no matter has come. */
     boolean ahead;
 
@@ -78,5 +89,8 @@ final class Brick {
         out[at + 9] = octant; out[at + 10] = kids; out[at + 11] = grain;
         for (int i = 0; i < 8; i++) out[at + 12 + i] = child[i] == null ? -1 : child[i].slot;
         for (int i = 0; i < 27; i++) out[at + 20 + i] = near[i] == null ? -1 : near[i].slot;
+        out[at + THIN] = thin;
     }
+    /** Where {@link #thin} stands in the record. */
+    static final int THIN = 47;
 }

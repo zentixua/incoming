@@ -39,23 +39,10 @@ class MatterTest {
     void aSlowCardGivesUpFineStepsOfThePast() {
         assertTrue(Matter.keepsUp(2.9, 0)); assertFalse(Matter.keepsUp(3.1, 6));
         assertTrue(Matter.keepsUp(5, 16)); assertFalse(Matter.keepsUp(11, 1000));
-        assertFalse(Matter.letGo(.9, .07, 10)); assertFalse(Matter.letGo(.9, .03, 40)); assertTrue(Matter.letGo(.4, .07, 40)); assertFalse(Matter.letGo(.4, .3, 40)); assertTrue(Matter.letGo(1.1, .02, 5));
+        assertFalse(Matter.letGo(.9, .07, .07, 10, true)); assertFalse(Matter.letGo(.9, .03, .03, 40, true)); assertTrue(Matter.letGo(.4, .07, .07, 40, true)); assertFalse(Matter.letGo(.4, .3, .25, 40, true)); assertTrue(Matter.letGo(1.1, .02, .02, 5, false));
+        // with nothing young one long step makes up for it, and a window drawn once a second is always a second late
+        assertFalse(Matter.letGo(.9, .07, .07, 40, false)); assertFalse(Matter.letGo(1.05, 1, .25, 40, false));
         assertFalse(Matter.hopeless(29, 0)); assertTrue(Matter.hopeless(31, 31)); assertFalse(Matter.hopeless(40, 400));
-    }
-
-    /** A frame of the past stays well under the 250 ms at which the graphics watch would coarsen the matter for the session. */
-    @Test
-    void aFrameOfThePastTakesTheStepsTheCardManages() {
-        // the card's answer comes three frames late
-        for (double step : new double[] {5, 13, 33, 66}) {
-            int[] steps = {1, 1, 1, 1}; double worst = 0;
-            for (int i = 0; i < 200; i++) {
-                int next = Matter.steps(steps[3], i < 3 ? 0 : steps[0] * step);
-                System.arraycopy(steps, 1, steps, 0, 3); steps[3] = next; worst = Math.max(worst, next * step);
-            }
-            assertTrue(worst < 200, step + " ms a step: " + worst);
-        }
-        assertEquals(1, Matter.steps(1, 500)); assertEquals(10, Matter.steps(10, 5));
     }
 
     /** A player's log tells smoke that is lost from smoke that is not drawn, and does not fill up with it. */
@@ -77,9 +64,49 @@ class MatterTest {
         assertTrue(Matter.missed(new MatterSource(java.util.List.of(), wave), false, 5));
     }
 
+    /** After the command that clears the air an event goes on from its present age, for a joiner from its age at the command; one that began after it gives everything. */
+    @Test
+    void whatWasClearedIsNotGivenAgain() {
+        assertEquals(0, Matter.cleared(90, Double.POSITIVE_INFINITY), "never cleared"); assertEquals(90, Matter.cleared(90, 0), "cleared now: only what comes from now on");
+        assertEquals(60, Matter.cleared(90, 30), "told of it 30 s later: nothing of its first minute"); assertEquals(0, Matter.cleared(29, 30), "it began after"); assertEquals(0, Matter.cleared(30.1, 30), "or in the same moment");
+    }
+
     /** Who has just come sees the cloud at once, as it stands for the others; one that took long to work out does not leap into an empty sky. */
     @Test
     void aQuickPastIsShownAtOnce() { assertTrue(Matter.atOnce(0)); assertTrue(Matter.atOnce(2.5)); assertFalse(Matter.atOnce(3)); assertFalse(Matter.atOnce(18)); }
+
+    /** A burst the player saw begin is no joiner's past, though the game stood still for a second after it: its dust was hidden for as long as that past took. */
+    @Test
+    void whatWasSeenToBurstIsNotRunUnseen() {
+        assertFalse(Matter.past(.9, false)); assertTrue(Matter.past(1.1, false)); assertFalse(Matter.past(1.9, true)); assertTrue(Matter.past(2.1, true));
+    }
+
+    /** With a nuclear flash hundreds of fires begin. The first of a session took all the time there is to begin any, and the burst's own dust came after theirs, seconds late. */
+    @Test
+    void aGreatBurstWaitsForNoFire() {
+        assertFalse(Matter.waits(true, 290, 60_000_000)); assertTrue(Matter.waits(false, 1, 60_000_000)); assertFalse(Matter.waits(false, 1, 1_000_000)); assertFalse(Matter.waits(false, 0, 60_000_000));
+        double burst = Matter.turn(true, Double.NaN, 0, .25), waited = Matter.turn(false, Double.NaN, -.1, 3), burning = Matter.turn(false, .1, Double.NaN, 5);
+        assertTrue(burst < waited && burst < burning && waited < Matter.turn(false, Double.NaN, Double.NaN, 3));
+    }
+
+    /** The first dust of a great burst comes after so many seconds, not frames: a longer frame gives it more, within a limit, and only until it is there. */
+    @Test
+    void theFirstDustDoesNotWaitForTheFrames() {
+        assertEquals(7_000_000, Matter.blind(true, .01)); assertEquals(15_000_000, Matter.blind(true, .045), 10); assertEquals(20_000_000, Matter.blind(true, .3)); assertEquals(7_000_000, Matter.blind(false, .3));
+        assertEquals(4, Matter.volumes(5_000_000)); assertEquals(12, Matter.volumes(50_000_000)); assertEquals(100, Matter.volumes(5_000_000_000L));
+    }
+
+    /** On a card that takes long the ball had gone out by its own law and the cloud was still computed unseen: an empty sky for half a minute. */
+    @Test
+    void aLongPastIsShownAsItGoesWhereNothingStandsInForIt() {
+        assertFalse(Matter.opens(20, false), "a ball stands there"); assertTrue(Matter.opens(1.1, true)); assertFalse(Matter.opens(.8, true), "it is whole in a moment");
+    }
+
+    /** One that begins late among smoke that is seen leaves what stood in for it as long to go as it was late; one that was not late, and one whose past ran unseen, is there at once. */
+    @Test
+    void aLateCloudComesUpAsLongAsItWasLate() {
+        assertEquals(1, Matter.up(0, 0)); assertEquals(0, Matter.up(0, .9)); assertEquals(.5, Matter.up(.45, .9), 1e-12); assertEquals(1, Matter.up(2, .9));
+    }
 
     /** While a cloud rises the air's ground is the one under it, whatever gives last: a wall that falls on a hill took a third of the air out of the stem. */
     @Test

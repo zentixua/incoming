@@ -84,11 +84,17 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **Keep away from walls and windows.** The wave hurts mostly by throwing you against something hard and with glass
   from windows between you and the burst. A wall right behind you reflects the wave and at least doubles the pressure
   on your lungs. A house that collapses buries those inside: dig yourself out before you suffocate.
-- **The wave deafens.** At 15 kt it dulls sound out to about 4 km, and closer in everything sounds as if your ears
-  were stuffed with cotton. Hearing comes back over game hours: up to 16 beyond 1.5 km, two game days at 1 km. Within about 2 km your ears
-  ring faintly right after the wave, for a few seconds, up to about half a minute close in; you hear it only when it is quiet. From 5 psi
-  (about 1.1 km) eardrums can tear, and everything stays dull for 4–8 game weeks. Death restores your hearing; logging
-  out and back in does not.
+- **You hear the wave as it passes.** It comes at its own speed, after the flash and after the ground (below): then one heavy blow, the push of
+  air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
+- **The ground comes first.** A burst on the ground sends a push through it faster than sound goes through the air: a dull thud under your feet, under a second after the flash at 1.5 km,
+  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
+- **In a mine only the ground is heard.** Neither the blow nor the wind of the wave comes down there: a push from below (if the burst touched the ground), grit pattering from a ceiling of earth or rock, a second
+  and heavier push as the wave passes overhead, and the last crumbs. Near a cave mouth the wave is heard the weaker, the farther you stand from daylight.
+- **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
+  world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
+  a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
+  beyond 1.5 km, two game days at 1 km. From 5 psi (about 1.1 km) eardrums can tear, and the slight dullness lasts 4–8 game weeks.
+  Death restores your hearing; logging out and back in does not.
 - **Do not look at the fireball.** Its light reaches only those who can see it, under open sky or through a window, and
   burns the side of the body that faces it.
 - **Burns** depend on the yield: the pulse of a bigger burst is longer, and skin takes more of it. At 15 kt in clear weather
@@ -144,12 +150,29 @@ suit stops all of it. It does not lower a dose you already took or remove dust a
 The Geiger Counter still shows the dose rate around you; with the suit your dose grows more slowly. Incoming adds no
 suit of its own.
 
+## What you hear at the flash
+
+In life a far burst is silent until its wave comes. In the **cinematic** style (the default) you hear it as in a film, as one sound with a beginning and an
+end: a heavy blow with the light; a few seconds of near deafness with a thin ringing; then hearing returns as the fireball shows: the ringing sinks, frays
+and dissolves, and out of it the roar of the cloud opens, from the lowest sounds up, and dies away over some twenty seconds. If the wave comes while it still sounds, it draws back for half a second, like a breath, and the wave strikes; the
+wind, the rain and the voices around you do not. If the wave is far, there is quiet before it. A second burst within minutes brings less of it. The switches are
+**Blow at the flash** (`flash_strike`), **Deafness from the flash** (`flash_deafness`) and **Roar of the cloud** (`mushroom_roar`); the ringing also needs
+**Hearing damage** (`nuke_tinnitus`). Only you hear it, and it injures nobody. The **realistic** style has none of it. In both, the game's music breaks off at the
+flash and stays away for some minutes; a jukebox plays on.
+
+The blow of the wave is the same in every style, and in the open the strongest sound of all: the ground rumbles as it nears, falls quiet for a moment, then one hard, heavy blow,
+the push of air with dust and stones in it, and a long fall into the rumble of the mushroom. A larger burst pushes longer. The farther you are, the duller it
+is, down to one deep push that rolls away for seconds; from very far its thunder comes back once more. In the **gentle** style, or with
+**Hearing damage** off, it is softer, closes no ears and leaves no ringing.
+
 ## What happens
 
-The siren warns players near the target. The flash comes first. By day, for a second or two, the fireball outshines the
-sun: everything facing it is lit white, the ordinary daylight steps back behind it, and the air around it glows. A large
+The siren warns players near the target. The flash comes first. By day the fireball outshines the
+sun: everything facing it is lit white, then golden, the ordinary daylight steps back behind it, and the air around it glows.
+Houses, trees, hills, mobs and you yourself cast long shadows away from it, sharp at the foot and softer farther off; through a window its light falls into a room as a patch, and a closed room stays dark.
+At 15 kt this light goes out with the fire you see, by about the ninth second. A larger
 burst shines for many seconds: your eyes adjust to it, so the land and dust it lights keep their colour and detail
-while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange.
+while the daylight sky behind them dims. Then the day returns, and the fireball rises into a mushroom cloud: it breaks into white lumps, dark smoke closes over them, and fire burns on in its folds to about the tenth second at 15 kt. At night the fireball lights the land orange, with the same shadows.
 Then the wave reaches the ground around it, breaking buildings and throwing up dust. The sound reaches you with the wave.
 With Sodium installed you see houses in the hard-hit zone break into pieces as the wave passes them; through Voxy also far beyond your render distance.
 It takes some preparation, so it works after a flight; a burst without warning, or a game without Sodium, changes houses to ruins at once.

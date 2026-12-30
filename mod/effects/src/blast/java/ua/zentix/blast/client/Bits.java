@@ -32,10 +32,10 @@ final class Bits {
     /** Lumps leave the crater by the law its dust does. */
     static void crater(Shown.Seen s, Vec3 at, long seed) {
         Minecraft mc = Minecraft.getInstance();
-        if (!s.digs() || at.distanceTo(mc.gameRenderer.getMainCamera().getPosition()) > SEEN) return;
+        if (!(s.digs() > 0) || at.distanceTo(mc.gameRenderer.getMainCamera().getPosition()) > SEEN) return;
         RandomSource r = RandomSource.create(seed);
         double hole = .325 * Math.cbrt(s.kg());
-        int n = (int) Math.min(MOST, LUMPS * Math.pow(s.kg(), 2 / 3.));
+        int n = (int) Math.min(MOST, LUMPS * Math.pow(s.kg() * s.digs(), 2 / 3.));
         // a turf is thin: what flies is the soil under it
         BlockState of = s.ground().is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : s.ground();
         for (int i = 0; i < n; i++) {

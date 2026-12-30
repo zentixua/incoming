@@ -21,7 +21,7 @@ public final class StrikeLab {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms")) { MatterLab.main(args); return; }
+        if (args[0].equals("examples") || args[0].equals("bodies") || args[0].equals("rooms") || args[0].equals("hour") || args[0].equals("puff")) { MatterLab.main(args); return; }
         MatterLab.window(); com.mojang.blaze3d.systems.RenderSystem.initRenderThread(); File out = new File(args[1]); out.mkdirs(); Map<String, String> set = MatterLab.settings(args);
         light("noon", .02f, 1, .02f, 1); light("evening", .98f, .1736f, .02f, 1); light("dark", .98f, -.17f, .02f, 0); light("behind", -.49f, .208f, -.85f, 1); light("setting", -.49f, .08f, -.85f, 1); light("dusk", -.49f, .0247f, -.85f, 1);
         if (set.containsKey("count")) MatterPicture.defines = new String[]{"COUNT"};
@@ -29,9 +29,11 @@ public final class StrikeLab {
         if (set.containsKey("define")) MatterPicture.defines = Stream.concat(Arrays.stream(MatterPicture.defines), Arrays.stream(set.get("define").split(","))).toArray(String[]::new);
         switch (args[0]) {
             case "bench" -> LabBench.run(out, set);
+            case "weak" -> LabWeak.run(out, set);
             case "sums" -> LabBench.sums(out, set);
             case "fall" -> LabScenes.fall(out, set);
             case "tunnel" -> LabScenes.tunnel();
+            case "walls" -> LabWalls.run(out, set);
             case "pieces" -> LabScenes.pieces();
             case "vast" -> LabScenes.vast();
             case "corner" -> LabScenes.corner();
@@ -48,16 +50,20 @@ public final class StrikeLab {
             case "mirror" -> LabScenes.mirror(set);
             case "unheard" -> LabScenes.unheard(set);
             case "hills" -> LabScenes.hills();
+            case "gap" -> LabScenes.gap(out, set);
             case "late" -> LabScenes.late(out, set);
             case "view" -> LabScenes.view(out, set);
             case "check" -> LabScenes.check(set);
             case "seam" -> LabScenes.seam(out, set);
+            case "raid" -> LabRaid.run(out, set);
             case "mushroom" -> LabMushroom.run(out, set);
+            case "swept" -> LabSwept.run(out, set);
             case "joined" -> LabMushroom.joined(set);
             case "grounds" -> LabMushroom.grounds(set);
             case "same" -> LabSame.run(set);
             case "storm" -> LabMushroom.storm(out, set);
             case "film" -> LabScenes.film(out, set);
+            case "town" -> LabScenes.town(out, set);
             case "fire" -> LabScenes.fire(out, set);
             default -> LabScenes.run(args[0], out, set);
         }

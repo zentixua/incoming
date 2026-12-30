@@ -23,11 +23,10 @@ import ua.zentix.incoming.nuclear.flash.FlashChar;
 import ua.zentix.incoming.nuclear.model.ThermalModel;
 import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.util.Palettes;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.work.ChunkDelivery;
 
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Future;
 
 /**
@@ -45,8 +44,8 @@ import java.util.concurrent.Future;
  * snapshots (detonation
  * ruin cache: same snapshots as ruins) and background layer plan ({@link RuinWorkers}: visible priority for visible
  * chunks); one unit per ready layer writes it like ruins ({@link RuinPlan#applyFlash}: directly to sections, same-tick
- * section packets to players, Distant Horizons LODs). A chunk is applied no earlier than light at its ground point
- * nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
+ * section packets to players, Distant Horizons LODs). A chunk players see is applied at once, one nobody sees no earlier than light at its
+ * ground point nearest the ball reaches ignition threshold ({@link Detonation#flashTicks}): immediately near epicenter, near pulse
  * end at the edge (15 kt — 1.24 s, 1 Mt — 10 s). What the light sets burning burns from then on ({@link NukeFires}).
  * <p>
  * A layer only counts before its deadline: near ground zero the wave follows the flash within ticks (15 kt ground burst at
@@ -57,10 +56,10 @@ import java.util.concurrent.Future;
  * Order alone did not fix it: the layer ran last in the nuclear lane, on what pulse, front, ruins and craters left, and
  * their heavy units (crater column 3–5 ms, ruin swaps) kept the lane's estimate above the remainder (DIAG, 15 kt at 1.5 km,
  * wave 0.35: first layer unit on tick 104, written layers a median 122 ticks after ignition; full host pack, ruins ending
- * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So player-visible chunks run right after the
+ * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So the chunks players look at run, in the first second, right after the
  * ruins players see due this tick and before craters and unseen ruins ({@link #workUrgent}): those whose deadline is within
  * {@link #URGENT_TICKS} first, then the rest. When only the near deadlines ran there, the ground of the whole view burnt square by
- * square seconds after the flash, right before the dust wall. Unseen chunks use what ruins leave
+ * square seconds after the flash, right before the dust wall. All others use what ruins leave
  * ({@link #work}): their layer's timing shows to no one, while
  * unseen front ruins lagged 5 ticks behind it (GameTest {@code ruinsPreparedDuringFlightFallWithFront}). Layer units have their own clock estimate
  * ({@link #KIND}): a 0.2 ms layer unit is not refused for a crater column's.
@@ -78,6 +77,15 @@ public final class FlashScorch {
      * under load (est.).
      */
     static final int URGENT_TICKS = 20;
+    /** So long the land in sight goes before the ruins, ticks: the white hides both (15 kt at 740 m by day: .45 s). */
+    static final int WHITE_TICKS = 10;
+    /**
+     * Until then it still goes first, but takes only {@link #SHARED_NANOS} of a tick. After that nothing hurries: what is planned is written ({@link #LATER_NANOS} a tick),
+     * and the rest waits for what the ruins leave ({@link #work}), or comes with them. A city's layers took a quarter of the threads that plan its ruins for ten seconds, and
+     * the wave wrote over them within four.
+     */
+    static final int SHARED_TICKS = 20;
+    static final long SHARED_NANOS = 10_000_000, LATER_NANOS = 3_000_000;
     /** Unit kind in the nuclear lane clock ({@link WorkClock#canStart(int)}): one chunk's snapshot or write, 0.1–0.5 ms. */
     static final int KIND = 1;
     /**
@@ -105,8 +113,29 @@ public final class FlashScorch {
     private int nextUrgent;
     private boolean[] seen;
     private int next, seenCount;
+    /** Of the seen ones, the first this many are where a player looks ({@link ChunkDelivery#inSight}): they lead {@link #order}. */
+    private int sightCount;
+    /** Chunks whose layer went out of date before it was written, once each: planned anew ({@link #place}). */
+    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet again = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+    /** Of the seen chunks, those whose burnt land has gone to their viewers ({@link #tell}). */
+    private final java.util.BitSet out = new java.util.BitSet();
+    /** Tick each chunk was written: the few blocks that go one by one leave with the world's next tick. */
+    private long[] written;
+    /** Chunks that went whole, or go so: none of their blocks waits for the world's next tick. */
+    private final java.util.BitSet whole = new java.util.BitSet();
+    /** {@link #workWhite} is at work. */
+    private boolean white;
+    /** The burst is no older than {@link #SHARED_TICKS}. */
+    private boolean fresh;
+    /** {@link #stepBack} is done. */
+    private boolean back;
+    /** Of a tick for the passes before the ruins planned ahead, ns; the tick, and {@link #nanos} at its start. */
+    private long most = Long.MAX_VALUE, tick = Long.MIN_VALUE, before;
+    /** By player: how many chunks had gone out at the last word to them, {@link #ALL} after the last one. */
+    private final java.util.Map<java.util.UUID, Integer> told = new java.util.HashMap<>();
+    private static final int ALL = -1;
     /** Layers submitted to background: chunk index in {@link #order} → task. In submission order. */
-    private final Map<Integer, Build> building = new LinkedHashMap<>();
+    private final it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<Build> building = new it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap<>();
     private int applied, stale, late, gone, waiting, skipped, failures, blocks, fires, kept;
     /** Late chunks (“after the wave”): nearest and farthest ground range from epicenter, blocks. */
     private double lateNear = Double.MAX_VALUE, lateFar;
@@ -164,7 +193,7 @@ public final class FlashScorch {
      * threshold, no slope gain: {@link ThermalModel#ignite}), face char (light at ball height); capped at ruin radius — no wave
      * ruins beyond it.
      */
-    static double reach(Detonation d) {
+    public static double reach(Detonation d) {
         double lo = 0, hi = d.ruinRadius();
         for (int i = 0; i < 40; i++) {
             double r = (lo + hi) / 2;
@@ -188,8 +217,8 @@ public final class FlashScorch {
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         ScarQueue scars = NuclearWorld.get(level).scars();
         ColumnScar.Budget budget = fixedBudget != null ? fixedBudget : scars.budget(level, d);
-        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, false)) return false;
-        if (!retryReading(level, ctx, now, clock, Long.MAX_VALUE, false)) return false;
+        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, Integer.MAX_VALUE)) return false;
+        if (!retryReading(level, ctx, clock, Long.MAX_VALUE, Integer.MAX_VALUE)) return false;
         while (next < order.length) {
             if (started[next]) {
                 next++;
@@ -198,7 +227,7 @@ public final class FlashScorch {
             if (start(level, ctx, next, clock) == BUSY) return false;
             next++;
         }
-        if (!building.isEmpty() || !reading.isEmpty()) return false;
+        if (!building.isEmpty() || !reading.isEmpty() || !tell(level, now)) return false;
         Incoming.LOG.info("Nuclear detonation #{}: flash scorch — {} of {} chunks ({} seen by players) in {} ticks (pulse {} ticks), {} ms on the server thread; "
                         + "{} blocks, {} fires lit; {} stale, {} after the wave{}, {} unloaded, {} at aircraft without neighbours, {} over the memory limit, "
                         + "{} kept by claim protection, {} read window neighbours from disk first{}",
@@ -210,29 +239,151 @@ public final class FlashScorch {
     }
 
     /**
-     * Pass of what players see, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread):
-     * first unit (collection), writes whose light has come, chunks whose window finished reading, submissions. Chunks whose deadline is within
-     * {@link #URGENT_TICKS} go first, earliest deadline first; then the rest of the view, nearest player first. Unseen chunks wait for {@link #work}, after ruins.
+     * Pass of the land where players look, in the nuclear lane after seen ruins due this tick and before craters and unseen ruins (server thread), while the burst is young
+     * ({@link #SHARED_TICKS}): first unit (collection), writes, chunks whose window finished reading, submissions. Chunks whose deadline is within {@link #URGENT_TICKS} go
+     * first, earliest deadline first; then the others, nearest player first. Later only writes. All else waits for {@link #work}, after ruins.
      */
     public void workUrgent(ServerLevel level, long now, WorkClock clock) {
         if (order == null && !collect(level, clock)) return;
         RuinContext ctx = NuclearWorld.get(level).ruins(level, d, now);
         ScarQueue scars = NuclearWorld.get(level).scars();
         ColumnScar.Budget budget = fixedBudget != null ? fixedBudget : scars.budget(level, d);
-        if (!write(level, ctx, scars, budget, now, clock, now + URGENT_TICKS, true)) return;
-        if (!retryReading(level, ctx, now, clock, now + URGENT_TICKS, true)) return;
-        while (nextUrgent < byDeadline.length && ends[byDeadline[nextUrgent]] <= now + URGENT_TICKS) {
-            int k = byDeadline[nextUrgent];
-            if (!started[k] && start(level, ctx, k, clock) == BUSY) return;
-            nextUrgent++;
+        urgent(level, ctx, scars, budget, now, clock, sightCount);
+        if (only == null) ChunkDelivery.sendFlash(level);
+        tell(level, now);
+    }
+
+    /**
+     * The land in sight while the picture is white, before the ruins of the same burst: nobody sees them through it, and their look-ahead took the ticks it lasts.
+     * Then the two share the tick until {@link #SHARED_TICKS}.
+     */
+    public void workWhite(ServerLevel level, long now, WorkClock clock) {
+        if (now - d.gameTime() > SHARED_TICKS || order == null && !collect(level, clock)) return;
+        NuclearWorld world = NuclearWorld.get(level);
+        white = true;
+        try {
+            urgent(level, world.ruins(level, d, now), world.scars(), fixedBudget != null ? fixedBudget : world.scars().budget(level, d), now, clock, sightCount);
+        } finally {
+            white = false;
         }
-        // then the rest of the view, nearest player first ({@link #order}: seen chunks lead it): light marks the ground while the flash still whitens the frame
-        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, true)) return;
-        if (!retryReading(level, ctx, now, clock, Long.MAX_VALUE, true)) return;
-        while (next < seenCount) {
-            if (!started[next] && start(level, ctx, next, clock) == BUSY) return;
-            next++;
+    }
+
+    /** What {@link #list} and {@link #reach} compute, for nothing ({@link FlashRehearsal}). */
+    static void rehearse(ServerLevel level, Detonation d) {
+        FlashScorch flash = new FlashScorch(d);
+        flash.list(level);
+        // its queue of plans: classes of the library of collections
+        flash.building.put(0, new Build(java.util.concurrent.CompletableFuture.completedFuture(RuinPlan.EMPTY)));
+        for (var e : flash.building.int2ObjectEntrySet()) if (!e.getValue().task.isDone()) throw new IllegalStateException();
+        flash.building.int2ObjectEntrySet().iterator().next();
+        flash.building.remove(0);
+    }
+
+    /** The first {@code count} chunks of {@link #order}. false — no room this tick. */
+    private boolean urgent(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, int count) {
+        long age = now - d.gameTime();
+        fresh = age <= SHARED_TICKS;
+        if (tick != now) {
+            tick = now;
+            before = nanos;
         }
+        most = age <= WHITE_TICKS ? Long.MAX_VALUE : fresh ? SHARED_NANOS : LATER_NANOS;
+        try {
+            if (!fresh) {
+                stepBack();
+                return write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, count);
+            }
+            return urgentUpTo(level, ctx, scars, budget, now, clock, count);
+        } finally {
+            most = Long.MAX_VALUE;
+        }
+    }
+
+    /** The white is over: plans that still wait for a thread give their place to the ruins' and are asked for again when those leave room ({@link #work}). */
+    private void stepBack() {
+        if (back) return;
+        back = true;
+        for (var it = building.int2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (e.getValue().task.isDone() || RuinWorkers.started(e.getValue().task)) continue;
+            e.getValue().task.cancel(false);
+            started[e.getIntKey()] = false;
+            it.remove();
+        }
+        next = 0;
+    }
+
+    private boolean urgentUpTo(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, int count) {
+        if (!write(level, ctx, scars, budget, now, clock, now + URGENT_TICKS, count)) return false;
+        if (!retryReading(level, ctx, clock, now + URGENT_TICKS, count)) return false;
+        ctx.still(true);
+        try {
+            for (int i = nextUrgent; i < byDeadline.length && ends[byDeadline[i]] <= now + URGENT_TICKS; i++) {
+                int k = byDeadline[i];
+                if (k < count && !started[k] && start(level, ctx, k, clock) == BUSY) return false;
+                if (i == nextUrgent && started[k]) nextUrgent++;
+            }
+        } finally {
+            ctx.still(false);
+        }
+        if (!write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, count)) return false;
+        if (!retryReading(level, ctx, clock, Long.MAX_VALUE, count)) return false;
+        ctx.still(true);
+        try {
+            while (next < count) {
+                if (!started[next] && start(level, ctx, next, clock) == BUSY) return false;
+                next++;
+            }
+        } finally {
+            ctx.still(false);
+        }
+        // a pool of few threads, or of none free, has the rest: what is left of the lane goes into it before the land nobody looks at
+        for (var e : building.int2ObjectEntrySet()) {
+            int k = e.getIntKey();
+            if (k >= count || e.getValue().task.isDone()) continue;
+            if (!admits(clock, k)) return false;
+            long t0 = clock.begin();
+            boolean helped = RuinWorkers.help(e.getValue().task);
+            if (helped) nanos += clock.end(t0, KIND);
+        }
+        return write(level, ctx, scars, budget, now, clock, Long.MAX_VALUE, count);
+    }
+
+    /**
+     * Tells each player when none of the land they look at is still to come: their client then shows what has come together ({@code client/FlashSections}).
+     * Said anew after more has gone out, for who has turned round meanwhile; the last word says that all is there. A chunk that waits for its neighbours from disk,
+     * at the edge of the land, does not hold up the view. true — all told.
+     */
+    private boolean tell(ServerLevel level, long now) {
+        if (only != null) return true;
+        it.unimi.dsi.fastutil.ints.IntArrayList left = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        for (int k = 0; k < seenCount; k++) {
+            if (out.get(k)) continue;
+            // at its wave the chunk is the ruins' and comes with them
+            if (ends[k] < now || started[k] && (written[k] < now || whole.get(k)) && !building.containsKey(k) && !reading.contains(k) && !ChunkDelivery.waits(level, order[k])) out.set(k);
+            else left.add(k);
+        }
+        int gone = out.cardinality();
+        for (ServerPlayer p : level.players()) {
+            // also to who holds none of them: a client waits for the word from the burst on
+            Integer had = told.get(p.getUUID());
+            // what waits for a slow line comes one by one: the client shows it from time to time without a word
+            boolean all = left.isEmpty() && !ChunkDelivery.owesInSight(level, p);
+            if (had != null && (had == ALL || !all && had == gone) || looksAt(p, left) || ChunkDelivery.owesInSight(level, p)) continue;
+            told.put(p.getUUID(), all ? ALL : gone);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new S2C.FlashDone(d.id(), all));
+        }
+        return left.isEmpty();
+    }
+
+    /** Whether one of the chunks stands where the player looks. */
+    private boolean looksAt(ServerPlayer p, it.unimi.dsi.fastutil.ints.IntArrayList chunks) {
+        List<ServerPlayer> one = List.of(p);
+        for (int i = 0; i < chunks.size(); i++) {
+            int k = chunks.getInt(i);
+            if (!reading.contains(k) && ChunkDelivery.inSight(one, new ChunkPos(order[k]))) return true;
+        }
+        return false;
     }
 
     /** First unit: collect chunks ({@link #list}). false — no room this tick. */
@@ -246,27 +397,30 @@ public final class FlashScorch {
 
     /** Lane admission for a unit of chunk {@code k}: visible chunks get the visible extension ({@link ScarQueue#SEEN_BUSY_NANOS}). */
     private boolean admits(WorkClock clock, int k) {
+        if (nanos - before >= most) return false;
+        // the first unit of a session may take fifty times its like: by its estimate the lane then stood for ticks, and the white lasts ten. Without it a tick is over by a unit at most
+        if (white && k < sightCount) return !clock.workedThisTick() || !clock.overdueVisible(ScarQueue.SEEN_BUSY_NANOS);
         return seen[k] ? clock.canStartVisible(KIND, ScarQueue.SEEN_BUSY_NANOS) : clock.canStart(KIND);
     }
 
     /**
-     * Write ready layers whose light has come and whose deadline is no later than {@code until} (player-visible ones only
-     * when {@code seenOnly}); abandon stuck ones. The urgent pass ({@code seenOnly}) writes earliest deadline first: layers the
+     * Write ready layers whose light has come and whose deadline is no later than {@code until}, of the first {@code count} of {@link #order};
+     * abandon stuck ones. The urgent pass writes earliest deadline first: layers the
      * regular pass submitted nearest player first otherwise kept that order once urgent, and a 4 ms remainder spent on 19
      * later deadlines left the one due now to its ruins (review of #663). Without a deadline layers go in submission order.
      * false — lane refused a unit this tick.
      */
-    private boolean write(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, long until, boolean seenOnly) {
+    private boolean write(ServerLevel level, RuinContext ctx, ScarQueue scars, ColumnScar.Budget budget, long now, WorkClock clock, long until, int count) {
         it.unimi.dsi.fastutil.ints.IntArrayList ready = new it.unimi.dsi.fastutil.ints.IntArrayList();
-        for (Iterator<Map.Entry<Integer, Build>> it = building.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Integer, Build> e = it.next();
-            int k = e.getKey();
+        for (var it = building.int2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            int k = e.getIntKey();
             Build b = e.getValue();
             if (!b.task.isDone()) {
                 if (abandoned(b, k, now)) it.remove();
                 continue;
             }
-            if (due[k] > now || ends[k] > until || seenOnly && !seen[k]) continue;
+            if (due[k] > now || ends[k] > until || k >= count) continue;
             ready.add(k);
         }
         if (until != Long.MAX_VALUE) ready.sort((it.unimi.dsi.fastutil.ints.IntComparator) (x, y) -> Long.compare(ends[x], ends[y]));
@@ -282,18 +436,19 @@ public final class FlashScorch {
             } finally {
                 nanos += clock.end(t0, KIND);
             }
+            if (only == null && k < sightCount && i % ChunkDelivery.PER_TICK == ChunkDelivery.PER_TICK - 1) ChunkDelivery.sendFlash(level);
         }
         return true;
     }
 
     /**
-     * Chunks whose window neighbours were reading from disk ({@link #reading}) with deadline no later than {@code until}
-     * (player-visible only when {@code seenOnly}): those now complete start, in their order. false — lane refused.
+     * Chunks whose window neighbours were reading from disk ({@link #reading}) with deadline no later than {@code until},
+     * of the first {@code count} of {@link #order}: those now complete start, in their order. false — lane refused.
      */
-    private boolean retryReading(ServerLevel level, RuinContext ctx, long now, WorkClock clock, long until, boolean seenOnly) {
+    private boolean retryReading(ServerLevel level, RuinContext ctx, WorkClock clock, long until, int count) {
         for (int i = 0; i < reading.size(); ) {
             int k = reading.getInt(i);
-            if (ends[k] > until || seenOnly && !seen[k]) {
+            if (ends[k] > until || k >= count) {
                 i++;
                 continue;
             }
@@ -311,7 +466,8 @@ public final class FlashScorch {
      * needed.
      */
     private int start(ServerLevel level, RuinContext ctx, int k, WorkClock clock) {
-        RuinWorkers.Priority priority = seen[k] ? RuinWorkers.Priority.SEEN : RuinWorkers.Priority.NEAR;
+        // first of all only while it is about to be seen, else behind every ruin of the burst
+        RuinWorkers.Priority priority = fresh && k < sightCount ? RuinWorkers.Priority.FLASH : RuinWorkers.Priority.NEAR;
         if (!RuinWorkers.admit(priority) || !admits(clock, k)) return BUSY;
         started[k] = true;
         long key = order[k];
@@ -327,6 +483,12 @@ public final class FlashScorch {
         // near Sable craft, writing reads neighbors: without them, wait for ruins when neighbors arrive (queue waits)
         if (SableTerrain.watched(level, chunk) && !NuclearTickets.neighbourhoodLoaded(level, chunk.getPos(), 1)) {
             waiting++;
+            return DONE;
+        }
+        // planned in flight: only the write is left
+        RuinPlan foreseen = NuclearWorld.get(level).scars().planned(ctx, d, key);
+        if (foreseen != null && foreseen.layer != null && !again.contains(k)) {
+            building.put(k, new Build(java.util.concurrent.CompletableFuture.completedFuture(foreseen.layer)));
             return DONE;
         }
         // snapshots and layer plans retain memory until the wave: no new ones beyond the limit or with a tight heap
@@ -474,13 +636,17 @@ public final class FlashScorch {
         }
         int lit = plan.applyFlash(level, chunk, d, budget);
         if (lit < 0) {
-            stale++;
+            // the world changed since: once more, from the chunk as it is now
+            if (again.add(k)) reading.add(k);
+            else stale++;
             return;
         }
+        if (seen[k] && ChunkDelivery.flash(level, key)) whole.set(k);
         applied++;
         blocks += plan.changedBlocks();
         fires += lit;
         lastApplied = now;
+        written[k] = now;
         // chunk ruins no longer need snapshot (plan ready or building): only neighbors would hold it until wave — retake it
         if (scars.hasPlan(ctx, d, key)) ctx.dropShot(key);
     }
@@ -503,7 +669,7 @@ public final class FlashScorch {
         List<ServerPlayer> players = level.players();
         int n = in.size();
         double[] rank = new double[n];
-        boolean[] watched = new boolean[n];
+        boolean[] watched = new boolean[n], sight = new boolean[n];
         for (int i = 0; i < n; i++) {
             ChunkPos p = new ChunkPos(in.getLong(i));
             double best = Double.MAX_VALUE;
@@ -512,8 +678,9 @@ public final class FlashScorch {
                 best = Math.min(best, Math.hypot(p.getMiddleBlockX() + 0.5 - player.getX(), p.getMiddleBlockZ() + 0.5 - player.getZ()));
             }
             watched[i] = best < Double.MAX_VALUE || ScarQueue.seenInTest(p.toLong());
-            // visible before all invisible (offset greater than any world distance)
-            rank[i] = watched[i] ? (best < Double.MAX_VALUE ? best : 0) : 1e9 + NuclearPrep.horizontal(p, d);
+            sight[i] = watched[i] && (best == Double.MAX_VALUE || ChunkDelivery.inSight(players, p));
+            // in sight before the rest a player holds, those before all invisible (offsets greater than any world distance)
+            rank[i] = watched[i] ? (best < Double.MAX_VALUE ? best : 0) + (sight[i] ? 0 : 1e8) : 1e9 + NuclearPrep.horizontal(p, d);
         }
         Integer[] idx = new Integer[n];
         for (int i = 0; i < n; i++) idx[i] = i;
@@ -523,6 +690,7 @@ public final class FlashScorch {
         order = new long[n];
         due = new long[n];
         seen = new boolean[n];
+        written = new long[n];
         for (int j = 0; j < n; j++) {
             int i = idx[j];
             ChunkPos p = new ChunkPos(in.getLong(i));
@@ -530,6 +698,12 @@ public final class FlashScorch {
             seen[j] = watched[i];
             ends[j] = deadline(d, p);
             if (seen[j]) seenCount++;
+            if (sight[i]) sightCount++;
+            if (seen[j]) {
+                // presentation: by the law the far land would char up to the pulse's end, in squares, long after the white is gone; what burns is the same
+                due[j] = d.gameTime();
+                continue;
+            }
             // light at the chunk's ground point nearest the ball: ignition threshold reached there before the rest of the chunk
             double x = Mth.clamp(d.burst().x, p.getMinBlockX(), p.getMaxBlockX() + 1), z = Mth.clamp(d.burst().z, p.getMinBlockZ(), p.getMaxBlockZ() + 1);
             due[j] = d.gameTime() + (long) Math.ceil(d.flashTicks(d.fluence(new Vec3(x, d.groundY() + 1, z)), ThermalModel.ignite(d.yieldKt())));

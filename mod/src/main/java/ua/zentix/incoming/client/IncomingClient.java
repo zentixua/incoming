@@ -68,6 +68,7 @@ import ua.zentix.incoming.client.render.ScreenProjection;
 import ua.zentix.incoming.client.render.SpentBoosterRenderer;
 import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
 import ua.zentix.incoming.client.screen.NuclearHold;
@@ -103,9 +104,12 @@ public final class IncomingClient {
         ClientSounds.init();
         modBus.addListener(Fx::registerProviders);
         modBus.addListener(FxLayer::registerShaders);
+        modBus.addListener(ua.zentix.incoming.client.aim.SpreadZone::registerShaders);
         modBus.addListener(FarModels::registerShaders);
         modBus.addListener(NukeRenderer::registerShaders);
+        modBus.addListener((net.neoforged.neoforge.client.event.RegisterShadersEvent e) -> WaveFalls.load());
         modBus.addListener(IncomingClient::reloadListeners);
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (RegisterClientReloadListenersEvent e) -> e.registerReloadListener(ua.zentix.incoming.client.matter.MatterGame::loaded));      // behind all others, which it would hold
         modBus.addListener(IncomingClient::blockColors);
         TerrainTiles.init(modBus);
         // Voxy (via Roxy) and its classes are available at client setup; LOD Server Support overwrites chunks the mod
@@ -113,6 +117,8 @@ public final class IncomingClient {
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> {
             VoxyIngest.init();
             e.enqueueWork(ua.zentix.incoming.client.matter.MatterGame::share);
+            e.enqueueWork(() -> ua.zentix.incoming.client.matter.MatterGame.MATTER.load());
+            e.enqueueWork(FarLand::init);
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
@@ -120,6 +126,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
         NeoForge.EVENT_BUS.addListener(CameraShake::apply);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, CameraShake::hands);
         NeoForge.EVENT_BUS.addListener(Designator::fov);
         NeoForge.EVENT_BUS.addListener(Designator::turn);
         NeoForge.EVENT_BUS.addListener(Designator::renderWorld);
@@ -130,6 +137,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(IncomingClient::hideLayers);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, IncomingClient::liftMessage);
         NeoForge.EVENT_BUS.addListener(IncomingClient::messageDrawn);
+        NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.matter.Arrival::opening);
         NeoForge.EVENT_BUS.addListener(IncomingClient::login);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.hud.StyleHint::command);
         NeoForge.EVENT_BUS.addListener(IncomingClient::logout);
@@ -140,6 +148,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(ScreenProjection::capture);
         NeoForge.EVENT_BUS.addListener(NukeRenderer::render);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> FlashSections.light());
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> WaveFalls.frame(e.getPartialTick().getGameTimeDeltaPartialTick(true)));
         NeoForge.EVENT_BUS.addListener(WaveFalls::draw);
         ua.zentix.scene.Shadows.add((buffers, pose, view, eye) -> WaveFalls.shadows(pose.pose(), eye));
@@ -154,6 +163,7 @@ public final class IncomingClient {
         NeoForge.EVENT_BUS.addListener(NukeSky::fogColor);
         NeoForge.EVENT_BUS.addListener(NukeSky::fog);
         NeoForge.EVENT_BUS.addListener(AnimalSilence::onPlay);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ua.zentix.incoming.client.nuclear.FlashSounds::music);
         NeoForge.EVENT_BUS.addListener(ua.zentix.incoming.client.nuclear.FrightPose::drawn);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::angles);
         NeoForge.EVENT_BUS.addListener(ProjectileCamera::fov);
@@ -260,6 +270,7 @@ public final class IncomingClient {
         // flash traces update while paused too: replay can seek while paused
         ua.zentix.incoming.client.nuclear.FlashMarksClient.tick();
         VoxyIngest.tick();
+        FarLand.tick(mc.level);
         // runs while paused too: a pausing screen can be the one a hint teaches; it counts its time only unpaused
         ua.zentix.incoming.client.hud.FirstUseHints.tick(mc);
         if (mc.isPaused()) return;
@@ -408,12 +419,14 @@ public final class IncomingClient {
         NuclearHold.forget();
         RadarScope.reset();
         ClientNuclear.reset();
+        FlashSections.reset();
         ua.zentix.incoming.client.nuclear.FrightPose.reset();
         ua.zentix.incoming.client.nuclear.FlashMarksClient.reset();
         MapTarget.reset();
         MapPlayers.reset();
         MapScreen.reset();
         TerrainTiles.reset();
+        FarLand.reset();
         Replay.reset();
     }
 
@@ -594,6 +607,12 @@ public final class IncomingClient {
             int strike = p.strikeId() < 0 ? S2C.RuinAhead.sudden(p.detonation().id()) : p.strikeId();
             RuinsAhead.burst(strike, p.detonation());
             WaveFalls.burst(strike, p.detonation());
+            FlashSections.burst(p.detonation());
+        }
+
+        @Override
+        public void flashDone(S2C.FlashDone p) {
+            FlashSections.done(p.detonation(), p.all());
         }
 
         @Override
@@ -654,6 +673,17 @@ public final class IncomingClient {
         }
 
         @Override
+        public Vec3 drawnFlight(java.util.UUID id) {
+            double[] at = new double[3];
+            return ua.zentix.incoming.client.far.FarFlightView.drawnAt(id, 1, at) ? new Vec3(at[0], at[1], at[2]) : null;
+        }
+
+        @Override
+        public float drawnBank(java.util.UUID id) {
+            return ua.zentix.incoming.client.far.FarFlightView.drawnBank(id, 1);
+        }
+
+        @Override
         public void farFlights(S2C.FarFlights p) {
             // seek packets would arrive all at once as one tick's track points
             Replay.event("far", live -> {
@@ -707,6 +737,11 @@ public final class IncomingClient {
         @Override
         public void voxyChunk(S2C.VoxyChunk p) {
             VoxyIngest.accept(p);
+        }
+
+        @Override
+        public void chunksStand(S2C.ChunksStand p) {
+            RuinsAhead.stand(p.chunks());
         }
 
         @Override

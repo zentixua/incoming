@@ -27,13 +27,13 @@ import ua.zentix.scene.view.FxViews;
 
 /**
  * Soft quads at half resolution (off-screen particles, GPU Gems 3 ch. 23; low-resolution translucency of Unreal and
- * Unity): the layer's smoke ribbons, eye veil and glare in the eye (a smooth halo of pure light) at least {@link #WIDE}
+ * Unity): the layer's thin smoke and glare in the eye (a smooth halo of pure light) at least {@link #WIDE}
  * pixels across go into a half-resolution target, then onto the frame with depth-aware upsampling
- * ({@code fx_half_composite}): a wide ribbon runs its noise on four times the fragments at full resolution, and night glare
+ * ({@code fx_half_composite}): a wide trail runs its noise on four times the fragments at full resolution, and night glare
  * covers most of the frame. Narrower quads stay at full resolution.
  * <p>
  * Order stays the layer's far-to-near order on every tile ({@link Plan}): behind a tile's last full-resolution quad (fire,
- * a particle, a thin ribbon) the soft quads draw at full resolution in order, in front of it into the target, laid onto the
+ * a particle, a thin trail) the soft quads draw at full resolution in order, in front of it into the target, laid onto the
  * frame once after every full-resolution quad ({@link #flush}) — fire inside smoke stays behind the smoke in front of it
  * and in front of the smoke behind it. Hardware depth is absent in the target: smoke behind the world fades by the world
  * distance ({@code fx.fsh}, from a checkerboard min/max half-resolution copy, {@code fx_half_depth}), exactly as its soft
@@ -84,7 +84,7 @@ final class HalfPass {
 
     /**
      * Where each quad draws, per tile; pure, checked by {@code HalfPassTest}. A tile's cut is the sorted place of its last
-     * full-resolution quad (fire, particles, a thin ribbon; −1 — none). On a tile, a soft quad behind (or at) the cut
+     * full-resolution quad (fire, particles, a thin trail; −1 — none). On a tile, a soft quad behind (or at) the cut
      * draws in the frame in order, one in front of it into the target, and the target is laid onto the frame once, after
      * every full-resolution quad: each tile gets its full-resolution quads in order, then its half-resolution smoke in order
      * on top — the layer's order exactly. A quad over tiles with different cuts draws in both, each fragment by its tile.
@@ -134,7 +134,7 @@ final class HalfPass {
         }
 
         /**
-         * As {@link #classify(boolean[], int[], int)}, with each quad's trail ({@code trail[k]}: a ribbon's trail key, 0 — no
+         * As {@link #classify(boolean[], int[], int)}, with each quad's trail ({@code trail[k]}: a trail's trail key, 0 — no
          * trail; null — none at all): on every tile one trail draws in one pass ({@link #oneTrailOnePass}).
          */
         void classify(boolean[] soft, int[] t, @Nullable int[] trail, int n) {

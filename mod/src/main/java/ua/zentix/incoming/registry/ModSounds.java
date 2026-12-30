@@ -61,17 +61,34 @@ public final class ModSounds {
     // Nuclear strike: client sets volume and timbre from listener pressure at front arrival.
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_ALARM = register("nuke.alarm");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_LAUNCH = register("nuke.launch");
-    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_CRACK = register("nuke.crack");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_BOOM_FAR = register("nuke.boom_far");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_WIND = register("nuke.wind");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_GLASS = register("nuke.glass");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_TINNITUS = register("nuke.tinnitus");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_RAIN = register("nuke.rain");
-    // Aftermath: distant crack, burning-city rumble, wind into the fire, ruin collapses.
-    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_CRACK_FAR = register("nuke.crack_far");
+    // Aftermath: burning-city rumble, wind into the fire, ruin collapses.
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE = register("nuke.fire");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FIRE_WIND = register("nuke.fire_wind");
     public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_COLLAPSE = register("nuke.collapse");
+    // A flash before its wave (client/nuclear/FlashSounds): the blow, the stopped ears, returning hearing with the cloud's roar.
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_STRIKE = register("nuke.strike");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_HUM = register("nuke.hum");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_ROAR = register("nuke.roar");
+    /** Thin voices that tear off the ring as hearing returns, and their echo. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_MELT = register("nuke.melt");
+    /** The nuclear wave near, far and from very far ({@code client/nuclear/FrontLaw}). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_NEAR = register("nuke.front_near");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_FAR = register("nuke.front_far");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_FRONT_DULL = register("nuke.front_dull");
+    /** The ground before that wave ({@code client/nuclear/TremorSounds}): its rumble, the lowest of it and the body; the straight push and the one overhead in a mine; panes and dishes; grit of a ceiling. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_TREMBLE_LOW = register("nuke.tremble_low");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_TREMBLE = register("nuke.tremble");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_PUSH = register("nuke.push");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_PUSH_OVER = register("nuke.push_over");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_RATTLE = register("nuke.rattle");
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_CRUMBS = register("nuke.crumbs");
+    /** What comes back after a far wave. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> NUKE_THUNDER = register("nuke.thunder");
     public static final DeferredHolder<SoundEvent, SoundEvent> GEIGER_CLICK = register("geiger.click");
 
     // Blackout: substation failure (bang, arc, fading hum), district lights off/on, substation hum and sparks.

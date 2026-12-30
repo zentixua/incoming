@@ -64,18 +64,19 @@ class PresetTest {
     void theStylesRows() {
         assertEquals(Atmosphere.CINEMA, C.atmosphere.get());
         assertEquals(List.of(Atmosphere.CINEMA, Atmosphere.LIFE, Atmosphere.SOFT), C.style.choices());
-        style(true, Length.LONG, 1, 1, 1, true);
+        style(true, Length.LONG, 1, 1, 1, true, 2.2);
         C.style.choose(Atmosphere.LIFE, PresetTest::set);
-        style(false, Length.SHORT, 1, 1, 1, true);
+        style(false, Length.SHORT, 1, 1, 1, true, 1);
         C.style.choose(Atmosphere.SOFT, PresetTest::set);
-        style(false, Length.OFF, 0, .15, 0, false);
+        style(false, Length.OFF, 0, .15, 0, false, .5);
     }
 
-    private static void style(boolean film, Length gesture, double flash, double shake, double screen, boolean ears) {
+    private static void style(boolean film, Length gesture, double flash, double shake, double screen, boolean ears, double ground) {
         for (var v : List.of(C.flashStrike, C.flashDeafness, C.mushroomRoar, C.wideHaze)) assertEquals(film, v.get(), v.getPath().toString());
         for (var v : List.of(C.flashHand, C.flashEyes)) assertEquals(gesture, v.get(), v.getPath().toString());
         assertEquals(List.of(flash, shake, screen), List.of(C.flash.get(), C.cameraShake.get(), C.screenEffects.get()));
         assertEquals(ears, C.nukeTinnitus.get());
+        assertEquals(ground, C.groundTremor.get());
         // spares the ears of frightened voices too; what the mobs do is seen in every style
         assertEquals(ears, C.mobFlashVoices.get());
         assertEquals(true, C.mobFlashPose.get());

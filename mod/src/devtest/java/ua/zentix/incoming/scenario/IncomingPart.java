@@ -118,7 +118,7 @@ final class IncomingPart implements SandboxPart {
 
     @Override
     public boolean foreseen(Command c) {
-        return SandboxCommand.of(c).near();
+        return SandboxCommand.of(c).near() && SandboxCommand.of(c).cover() == null;
     }
 
     @Override
@@ -240,6 +240,7 @@ final class IncomingPart implements SandboxPart {
             double front = a.d.frontRadius(a.ticks(partial));
             line.accept(String.format(Locale.ROOT, "nuke: front %.0f m past the point, %.0f m past the eye; %.2f psi at the point", front - box.site().distanceTo(a.d.burst()),
                     front - eye.distanceTo(a.d.burst()), a.d.overpressureKpa(box.site()) / 6.895));
+            line.accept(a.tremble.describe());
             line.accept("near: " + ua.zentix.incoming.client.nuclear.NukeDust.describe());
         }
     }
@@ -322,7 +323,10 @@ final class IncomingPart implements SandboxPart {
                 }
                 if (c.flashCamera()) flashCameraSetup(c);
                 else box.placeCamera();
-                box.onSite(() -> prepare(c), c.flashCamera() ? 40 : built(c) ? 20 : 0, () -> !c.flashCamera() || lightCame(c), () -> strike(c));
+                dug = 0;
+                if (c.near() && c.gallery()) box.onSite(() -> box.onServer(server -> roofMine(server, BlockPos.containing(box.site()))), 10, this::mineReady, () -> strike(c));
+                else if (c.near() && c.yard()) box.onSite(() -> box.onServer(server -> buildYard(server, BlockPos.containing(box.site()))), 40, () -> true, () -> strike(c));
+                else box.onSite(() -> prepare(c), c.flashCamera() ? 40 : built(c) ? 20 : 0, () -> !c.flashCamera() || lightCame(c), () -> strike(c));
             }
             case LAUNCH, FLIGHT, APPROACH, INBOUND -> {
                 if (box.airReal()) box.sameAir();
@@ -371,7 +375,7 @@ final class IncomingPart implements SandboxPart {
 
     /** Something is built around the point before the strike. */
     private static boolean built(SandboxCommand c) {
-        return c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0;
+        return c.masonry() || c.town() || c.street() || c.substation() || c.block() || c.sealed() || c.on() != null || c.pit() > 0 || c.cover() != null;
     }
 
     /** What the client must have before the blast packet (dust ground and sound paths are at the client): paving instead of a lawn, a sealed room, a pit. */
@@ -389,6 +393,8 @@ final class IncomingPart implements SandboxPart {
         } else if (c.sealed()) {
             BlockPos o = BlockPos.containing(box.site().x, GROUND + 1, box.site().z);
             box.onServer(server -> buildSealed(server, o));
+        } else if (c.cover() != null) {
+            box.onServer(server -> cover(server, s, c.cover()));
         } else if (c.pit() > 0) {
             box.onServer(server -> digPit(server, BlockPos.containing(box.site()), c.pit()));
         } else if (c.on() != null) {
@@ -510,7 +516,7 @@ final class IncomingPart implements SandboxPart {
                     BlockPos o = BlockPos.containing(box.site());
                     console(server, "fill %d %d %d %d %d %d minecraft:gray_concrete".formatted(o.getX() - 48, GROUND, o.getZ() - 48, o.getX() + 48, GROUND, o.getZ() + 48));
                     buildTown(server, o);
-                } else {
+                } else if (c.cover() == null && !c.gallery() && !c.yard()) {
                     buildHouses(server, BlockPos.containing(box.site()));
                     furnish(server, BlockPos.containing(box.site()));
                 }
@@ -518,6 +524,7 @@ final class IncomingPart implements SandboxPart {
                 sameDetonationNumber(server);
                 sameGameTime(server, at);
             }
+            else if (box.airReal()) box.sameAir();
             console(server, String.format(Locale.ROOT, "incoming nuke now at %.1f %.1f %.1f %d %s", at.x, at.y, at.z, (int) c.number(0),
                     c.air() ? "air" : "ground"));
         }, begin);
@@ -531,7 +538,8 @@ final class IncomingPart implements SandboxPart {
 
     private void nukeCame(SandboxCommand c) {
         ua.zentix.incoming.client.nuclear.ClientNuclear.detonations().stream().filter(a -> !knownNukes.contains(a.d.id())).findFirst().ifPresent(a -> {
-            if (c.near()) frontAtHouses(a);
+            // behind a cover it is the flash that is looked at
+            if (c.near() && c.cover() == null) frontAtHouses(a);
             else box.begin();
         });
     }
@@ -835,6 +843,55 @@ final class IncomingPart implements SandboxPart {
         return new Vec3(NEAR_X0 + (long) k * NEAR_DX + 0.5, GROUND + 1, NEAR_Z0 + (long) k * NEAR_DZ + 0.5);
     }
 
+    /** Ticks since the gallery of {@code nuke … near … gallery} was dug; 0: not yet. */
+    private int dug;
+
+    /** Digs the gallery once its loose ceiling has settled in the rock, and waits until it is dark. */
+    private boolean mineReady() {
+        if (dug++ == 0) {
+            box.onServer(server -> digMine(server, BlockPos.containing(box.site())));
+            return false;
+        }
+        if (dug == 10) box.placeCamera();
+        Minecraft mc = Minecraft.getInstance();
+        return dug > 160 && mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())) == 0;
+    }
+
+    /** Two village houses west of the point; before them a gravel path, beds of earth and sand, a pond; a shelf of rock in the east. */
+    private static void buildYard(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY(), z = o.getZ();
+        for (String set : List.of("place template minecraft:village/plains/houses/plains_small_house_1 %d %d %d".formatted(x - 10, y, z - 4),
+                "place template minecraft:village/plains/houses/plains_small_house_3 %d %d %d".formatted(x - 12, y, z - 16),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 1, y - 1, z - 12, x + 1, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:coarse_dirt".formatted(x + 2, y - 1, z - 3, x + 6, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:sand".formatted(x + 7, y - 1, z, x + 12, y - 1, z + 14),
+                "fill %d %d %d %d %d %d minecraft:water".formatted(x + 3, y - 1, z - 9, x + 8, y - 1, z - 4),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x + 11, y, z - 12, x + 15, y + 4, z - 3),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x + 9, y + 4, z - 12, x + 10, y + 4, z - 3),
+                "fill %d %d %d %d %d %d minecraft:stone".formatted(x + 9, y + 3, z - 12, x + 10, y + 3, z - 3))) console(server, set);
+    }
+
+    /** Patches of earth, and of gravel at the far end, in the rock where the gallery's ceiling will be, 16 blocks under the point. Under gravel the game's own pale flakes fall all the time. */
+    private static void roofMine(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY() - 16, z = o.getZ();
+        for (String fill : List.of("fill %d %d %d %d %d %d minecraft:coarse_dirt".formatted(x - 2, y, z - 4, x + 1, y, z - 1),
+                "fill %d %d %d %d %d %d minecraft:dirt".formatted(x, y, z + 3, x + 2, y, z + 5),
+                "fill %d %d %d %d %d %d minecraft:gravel".formatted(x - 2, y, z - 10, x, y, z - 8))) console(server, fill);
+    }
+
+    /** A gallery under the point, its floor twenty blocks down, with torches and a lantern on a chain. It is dug without telling the gravel over it, as a cave lies under gravel. */
+    private static void digMine(MinecraftServer server, BlockPos o) {
+        int x = o.getX(), y = o.getY() - 20, z = o.getZ();
+        var level = server.overworld();
+        for (BlockPos p : BlockPos.betweenClosed(x - 2, y, z - 14, x + 2, y + 3, z + 14))
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+        for (String set : List.of("setblock %d %d %d minecraft:chain".formatted(x + 1, y + 3, z - 6),
+                "setblock %d %d %d minecraft:lantern[hanging=true]".formatted(x + 1, y + 2, z - 6),
+                "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z + 1),
+                "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z - 11), "setblock %d %d %d minecraft:wall_torch[facing=west]".formatted(x + 2, y + 2, z + 4),
+                "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z - 6), "setblock %d %d %d minecraft:wall_torch[facing=east]".formatted(x - 2, y + 2, z + 8))) console(server, set);
+    }
+
     /**
      * Houses and oaks of the {@code debris} scene (ClientScenario.debrisEvents): a stone brick house with glass panels
      * facing the viewer and the blast, and a plank roof; a plank house with glass; oaks — even crowns (in the scenario
@@ -872,6 +929,25 @@ final class IncomingPart implements SandboxPart {
                 "setblock %d %d %d minecraft:hay_block".formatted(x - 16, y + 1, z + 6),
                 "setblock %d %d %d minecraft:hay_block".formatted(x - 18, y + 1, z - 8),
                 "setblock %d %d %d minecraft:hay_block".formatted(x + 18, y + 1, z - 8))) console(server, c);
+    }
+
+    /**
+     * What stands between an eye at the point ({@code cam 2 1.62 0 0}) and the ball in the north: a ridge 50 blocks off, wide enough for the ray of light to meet it ({@code Sightline}), that hides a ball on the ground until it has
+     * grown, the wall of a house at arm's length, a closed room round the eye, the same room deep under the ground ({@code cam 2 -18.4 0 0}); {@code open}: nothing.
+     */
+    private static void cover(MinecraftServer server, BlockPos o, String what) {
+        int x = o.getX(), y = GROUND + 1, z = o.getZ();
+        switch (what) {
+            case "ridge" -> {
+                for (int i = 0; i < 10; i++) console(server, "fill %d %d %d %d %d %d minecraft:stone".formatted(x - 90 + 2 * i, y + i, z - 110 + i, x + 90 - 2 * i, y + i, z - 50 - i));
+            }
+            case "wall" -> console(server, "fill %d %d %d %d %d %d minecraft:stone_bricks".formatted(x - 6, y, z - 12, x + 6, y + 9, z - 4));
+            case "room", "mine" -> {
+                int floor = what.equals("mine") ? y - 20 : y;
+                console(server, "fill %d %d %d %d %d %d minecraft:stone_bricks hollow".formatted(x - 4, floor - 1, z - 3, x + 4, floor + 4, z + 7));
+            }
+            default -> { }
+        }
     }
 
     /** Savanna (cured grass) over a square of half-side {@code r} around {@code o}, like {@code /fillbiome} without its volume limit. */

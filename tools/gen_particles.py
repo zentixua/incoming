@@ -19,7 +19,7 @@
                 Only these: `uv run tools/gen_particles.py ash`.
   ../../far/disc — 32×32 soft-edged disc (projectile body, distant fireball and flash), ../../far/glow — 64×64 Gaussian
   halo (glint and veil around the flash and fireball, glow on clouds: broad soft light
-  without a core; trail ribbon uses the middle row); white, vertex supplies color and brightness.
+  without a core; a jet's strip uses the middle row); white, vertex supplies color and brightness.
 The effects layer puts particles, disc and halo on its own atlas with smoothing and mipmaps
 (client/fx/layer/FxAtlas).
 Requires Pillow and numpy.
@@ -196,7 +196,25 @@ def paper(n=16):
     return rgb, alpha
 
 
+def veil(n=64):
+    """Fine dust let go from a crack: a thin wisp drawn out downwards, denser at its head below, no edge anywhere (client/nuclear/GroundTremble)."""
+    global rng
+    rng = np.random.default_rng(1947)
+    v, u = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n), indexing="ij")
+    wide = 0.16 + 0.2 * smooth(-0.9, 0.7, v)
+    sway = 0.14 * np.sin(2.1 * v + 0.6)
+    body = np.exp(-((u - sway) ** 2) / (2 * wide ** 2)) * smooth(-0.95, -0.1, v) * smooth(0.95, 0.35, v)
+    alpha = blur(body * (0.15 + 1.3 * smooth(0.3, 0.75, fbm(n, 3, 4))), 1.1)
+    # nothing is left at the border: the layer cuts what is under a tenth close to the eye
+    alpha *= smooth(1.0, 0.72, np.maximum(np.abs(u), np.abs(v)))
+    return np.ones((n, n, 3)), alpha / alpha.max()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["veil"]:
+        save(*veil(), "veil")
+        print("ok")
+        sys.exit(0)
     if sys.argv[1:] == ["ash"]:
         save(*flake(), "flake")
         save(*paper(), "paper")
@@ -216,4 +234,5 @@ if __name__ == "__main__":
     save(*far_glow(), "../../far/glow")
     save(*flake(), "flake")
     save(*paper(), "paper")
+    save(*veil(), "veil")
     print("ok")

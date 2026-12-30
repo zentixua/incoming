@@ -5,7 +5,7 @@ Start, stop and options: the header of `tools/sandbox.sh`. Pitfalls: `.claude/ru
 - It lives until `stop` or `INCOMING_SANDBOX_IDLE` seconds (1800) without a command; on the card also until Artem's game starts.
 - Without a card the matter engine runs `INCOMING_MATTER=exact`: every step is taken before the frame. A frozen moment (`server tick
   freeze`, then `cam`, `time`, `pane`, `snap`) gives many frames of one cloud: a step costs seconds on the CPU, a standing frame 0.2 s.
-- `INCOMING_CPU_ONLY=1` draws `shaders` and `dh` on the CPU, for the picture only. Photon does not link there as it is (32 KB of shared
+- Without a card `shaders` and `dh` are drawn by the CPU, for the picture only. Photon does not link there as it is (32 KB of shared
   memory) and Iris then goes on without a pack, said only in the log: give a copy with halved samples in
   `program/d4a_generate_sky_sh.csh` through `INCOMING_SHADERPACK`.
 
@@ -34,15 +34,16 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   block ±48 m round the point, 6 deep.
 - `town [n]` / `field [n]`: a town block or grass with white/black concrete marker pairs along the street, faces
   4.5–59.5 m from the camera `cam 15 1.6 0 1.6`, n ≤ 12 rounds at once at the side-street crossings, none in the marker
-  street: the eye inside a B-2 ×12 salvo's dust; the shot log's `veil set` lists the veil Gaussians, from which the
-  law's transmittance to each marker follows.
+  street: the eye inside a B-2 ×12 salvo's dust.
 - `nuke <kt> [air|ground]`: `/incoming nuke now` at the scene's point (stand back with `--cam`); `… also <dx> <dz> <delay s>` (up to 15 groups) adds
   detonations of that yield (dx, dz) m from the first, delay s after it on the client's world-tick clock (crossing
-  waves, a nuke into old haze). `nuke <kt> … near [m] [dry]`: below. `nuke <kt> camera open|sealed|window|torch`:
+  waves, a nuke into old haze). `nuke <kt> … near [m] [dry|gallery|yard]`: below. `nuke <kt> camera open|sealed|window|torch`:
   below.
 - `moment life|cinema|soft`: the scene of a nuclear flash under this preset, its weights of every frame as `fx/out/moment.csv` until `moment off`: the wave foretold
-  beside the wave met, and each weight a take can be checked against. `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`.
-  `moment page|settings|all` opens the settings; `moment take <n>`: one recording of the arm for every flash; `moment world`: the wave at the default world's speed, not the real one.
+  beside the wave met, each weight a take can be checked against, how far the own arm is up and how loud the ring and the blow sound; beside it `moment-sounds.txt`, every sound that holds a channel in that frame, and `moment-jolt.csv`, the camera's
+  angles with the length of the running `audio.wav`.
+  `moment law <kt> <s to the wave>`: the clock's own table, `moment-law.csv`. `moment page|settings|all` opens the settings; `moment world`: the wave at the
+  default world's speed, not the real one; `moment take <n>`: one recording of the arm for every flash; `moment music` starts the game's own music.
 - `airburst`: SAM burst 30 m above the point. `sam`: a loaded SAM at the point and a Shahed from 1400 blocks north
   through it (time from the interceptor's rail exit (trail, rail-exit cloud, motor; `track on`
   follows it); starts at gameTime 6000 (same air for branch comparisons, time of day unchanged); `clear` removes it.
@@ -60,22 +61,30 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   launch rarely shows it, the booster tumbles in its own trail). `fire [side]`: a square netherrack fire (`clear`
   restores grass). `/fx surface <depth> [black|gray]`: saved partial damage on a fresh covering patch, no explosion
   (fracture/chip size by depth, 0 < depth ≤ 1).
+- `sight <spread> [lead s] [warm] [wide] [far]`: the binoculars go up over a new wood, are led across it for so many seconds (4) and rest; `warm`: up two seconds before; `wide`: little zoom, the edge of a wide zone in the frame. With `film` a picture;
+  without it the log gets the price, lines `SIGHT` (frame, render thread, card; reading and laying the ground). `sight 0`: the same way with no zone. `far` (sandbox started with `voxy` or `dh`; `sight 60 4 far`): a hill under a wood 800 blocks off that
+  only that mod has; the line `SIGHT far` then tells the place the sight took, the true one under the crosshair, blocks between them, whether the zone was drawn and when it came up. With `dh` first `hills 0`, and `pauseIfMovingQuickly` as below: the place is right then, but with its generator off Distant Horizons answers no read, so the zone lies on the crowns.
 - `scenery grass|dirt|sand|paved|forest`: identical dust-source geometry, a 97×97 platform of one ground, or a forest
   of identical oaks (permeable canopies, trunks, central clearing). `scenery house open|door|glass|broken`: a stone
   brick house 10 blocks east, downwind in the `standard` air; `scenery street`: two rows of houses along X. Remove `house 0` before switching, then `wait 80`
   for client block delivery.
+- `hills 0`, `wait 40`, `hills <chunks>` (start with `dh`): hills on both sides of the point and behind it in Distant Horizons alone, in about a minute, for a far cloud beside land as far as it is. The eye in the
+  south, `cam <m> <m> 0`. In `run/sandbox/config/DistantHorizons.toml` set `pauseIfMovingQuickly = false`, or a camera that was put elsewhere stops them.
 - `later <s>|now <x0> <y0> <z0> <x1> <y1> <z1> <block>`: the server fills a box at that effect second, or at once: a wall
   that opens, a pit dug under standing dust. Coordinates from the point, y 0 the first block above ground, within ±64,
   at most 4096 blocks; `later off` disarms and restores what it replaced.
 - `film <name> <fps> <from s> <to s>`: the next effect as `fx/out/<name>/clip.mp4`, each frame at its exact second (`FrameClock`): client and server go frame by
-  frame, sky clouds start the same. `walk <m/s> [from s] [until s]`: the camera goes straight ahead. Start with `--exact`, or a compositor shrinks the window.
+  frame, sky clouds start the same. `walk <m/s> [from s] [until s] [aside]`: the camera goes straight ahead, or to its right; `bob walk` with it: the view sways as a player's does,
+  `bob <phase>`: held at a phase of the step (with `server tick freeze`: what of ours shifts with it), `bob off`. Start with `--exact`, or a compositor shrinks the window.
 - `rejoin seek|join <s>`: the effect as a replay seek or a player joining at that second sees it.
 - The hard smoke scenes in one run, each frame at the same second for every branch: `tools/matter_scenes/` (README).
 - `arrival [count] [flash]`: a client-only 30-second terminal sequence (1–128 heads), warning and authoritative
   approach packets, no siren or boost sound; `flash` adds the unchanged 15 kt airburst for the first head.
   `--cam '2000 2 0 800'` frames the ground observer; capture 28–33 s (the burst at about 30), day/night, with WAV.
+- `nuke … near [m] open|ridge|wall|room|mine`: before an eye at `cam 2 1.62 0 0` nothing, a ridge that hides a ball on the ground until it has grown, a house's wall, a closed room,
+  the same 20 blocks down (`cam 2 -18.4 0 0`); its seconds are from the flash (`act`, `turn`).
 - Camera and view: `cam <distance> [height] [azimuth] [gaze]` relative to the point (azimuth like player yaw: 0 south,
-  90 west); `track on` follows a `launch`/`flight` projectile; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
+  90 west); `track on` follows a `launch`/`flight` projectile with the look, `track beside <x> <y> <z>` flies along that far off it; `zoom <k>` (FOV / k last, like Ok Zoomer; 1 none);
   `time day|night`; `stance stand|fly` (standing creative player without flight, or spectator, the default; check
   body/neck lean with `cam … 1.62 …`, then `wait 10` to land; in flight only impact tremor shows); `weather
   clear|rain` (then `wait 40` for client rain/humidity); `overlay on` (model values over the frame: effect time,
@@ -83,20 +92,20 @@ every form: `Words` (the sandbox's own, in any run), `SandboxCommand` (Incoming'
   classes as the log; with `near`, front relative to point/eye, pressure at the point, debris/dust streaks
   `NukeDust.describe`); `clear` removes everything (each part its own: Incoming's `IncomingClient.resetSession`, like a world exit).
 - `folk <ahead> <right> [turn] [main] [off] [slim,cape,iron,wings,sneak,boat]`: another player before the camera, of this client alone, facing the point (`folk off`); `act <second>
-  attack|use|slot|screen|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
+  attack|use|slot|screen|close|swing`: the player's own hands (`swing`: the others') at that second (`act off`); `view first|back|front`.
 - `air standard|light|<tick> [real]`: the game time `blast`, `raid`, `fire` and `sam` take their wind at (`Wind.at`;
   standard 6.6 m/s at 10 m, light 2.9 m/s, tick 20842100 is calm); it stays set until changed. `real`: server strikes and launches
   take it too, and `real` strikes a fixed seed (same crater and fragments every run).
 - `server <command>`: a server command as the console gives it (`tick freeze`, `tick rate 5`, `execute in
   minecraft:the_nether run tp @a 0 100 0`); `size <W>x<H>`: the window; `pause on|off`: the single-player pause (commands
-  and `wait` go on in it); `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
+  and `wait` go on in it); `hide on|off`: as a hidden window, the client ticks and draws nothing; `snap <name>`: the frame as it stands now, whatever runs, into `fx/out/snap/<name>.png`; `snap <name> <distance> [height] [azimuth] [gaze]` the same moment by another camera into a target of its own, as screens, cameras and mirrors of other mods draw it;
   `feed on|off` (start with `--beside vista,moonlight`): a television before `cam 45 2 0 9` with the picture of a camera 35 m east.
-- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `ground=`, `f3=0|1`, `key=…`).
+- `diag <key>=<value>`: one diagnostic, (`DiagSteps`: `log=N`, `rings=0|1`, `ground=`, `f3=0|1`, `packair=0|1`, `flown=1|0`, `key=…`).
 
 ## Nuclear effects near the camera: `nuke <kt> [air|ground] near [m] [dry]`
 At a fresh location a stone-brick house with glass panes
 and a plank roof, a glass-windowed plank house (dry fuel behind north windows, hay bales outside: `IncomingPart.furnish`),
-three oaks  (`dry`: a savanna site); the burst `m` north (default 2000). Effect time (`--at`) is front
+three oaks  (`dry`: a savanna site; `gallery`: instead of them a lit gallery 20 blocks down, its eye `--cam "8 -18.38 0 -18"` after `stance stand`; `yard`: two village houses, beds of gravel, earth and sand, a pond: `--cam "13 1.62 0 3"`); the burst `m` north (default 2000). Effect time (`--at`) is front
 arrival at the houses by the client detonation clock; frames from −10 s are allowed. Camera `--cam '60 15 0 5'`. The
 wave goes at the speed of sound (`TestScale`): a 15 kt front reaches houses 2 km away in ~4 game
 seconds, the whole scene ~6 (the epicentre ground loads at once, so the detonation comes on the command's tick, not

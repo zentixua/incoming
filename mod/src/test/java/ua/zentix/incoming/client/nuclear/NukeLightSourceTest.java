@@ -21,8 +21,8 @@ class NukeLightSourceTest {
             Map.entry("nuclear/NukeSky.java", new String[]{"NukeLight.camera(a).light() * NukeLight.frameExposure()"}),
             Map.entry("nuclear/NukePall.java", new String[]{"into.exposure = (float) NukeLight.frameExposure()", "f.exposure = SKY.exposure",
                     "float daylight = (float) NukeLight.daylight()", "f.flash.set((float) NukeLight.daylight()"}),
-            Map.entry("nuclear/NukeBall.java", new String[]{"FlashLight.source(s,", "FlashLight.temperature(s.t()", "BALL[0] * exposure", "NukeLight.frameExposure()"}),
-            Map.entry("nuclear/NukeRenderer.java", new String[]{"FlashLight.source(s,", "exposure = NukeLight.exposure()", "NukeLight.camera(a).seen()"}),
+            Map.entry("nuclear/NukeBall.java", new String[]{"FlashLight.world(s,", "FlashLight.temperature(s.t()", "BALL[0] * exposure", "NukeLight.frameExposure()"}),
+            Map.entry("nuclear/NukeRenderer.java", new String[]{"FlashLight.source(s,", "FlashLight.world(s,", "exposure = NukeLight.exposure()", "NukeLight.camera(a).seen()"}),
             Map.entry("fx/layer/NukePass.java", new String[]{"safeGetUniform(\"NukeExposure\").set(f.exposure, f.bodyExposure)",
                     "safeGetUniform(\"PallFlash\").set(f.flash.x"}));
 
@@ -63,6 +63,7 @@ class NukeLightSourceTest {
         assertTrue(fx.contains("NukeExposure.y * nukeBallGain(key * NukeExposure.y, NukeExposure.y)"), "film body must cancel frame exposure once");
         String composite = Files.readString(ROOT.resolve(SHADER + "core/fx_nuke.fsh"));
         assertTrue(composite.contains("flashOpening(nukeOpen(air))"), "torch-lit walls must use independent skylight");
+        assertTrue(composite.contains("max(cell.r, cell.a * step(cell.a, 0.998))"), "a wall behind fresh rubble keeps the light it was drawn in");
     }
 
     @Test

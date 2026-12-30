@@ -11,6 +11,7 @@
 #
 # RenderDoc in the game listens on every interface and has no setting for that, so the client gets a network of its own with nothing but
 # loopback in it: no servers, no hot swap (restart instead); `take` asks the client started last.
+# Not on a rented card: it is drawn through VirtualGL, which presents no frame to take.
 # Its process in dev_client.sh is RenderDoc's, not java: no `probe` under it.
 # INCOMING_RENDERDOC_HOME: where it lives (~/.cache/incoming-renderdoc).
 set -euo pipefail
@@ -58,7 +59,9 @@ s = socket.socket()
 fcntl.ioctl(s, 0x8914, struct.pack("16sh14x", b"lo", 1))  # SIOCSIFFLAGS, IFF_UP
 s.close()
 os.execvp(sys.argv[1], sys.argv[1:])' "$@" ;;
-  wrap) install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
+  wrap) source "$ROOT/tools/soft_gl.sh"
+    ! xvfb_on_card || { echo "the card is drawn through VirtualGL here, which presents no frame to RenderDoc: take it on a machine with nested KWin, or on the CPU of one without a card" >&2; exit 1; }
+    install; mkdir -p "$HOME_DIR/captures"; # -d: it starts a program in its own folder otherwise; the launch script expands $PWD
     echo "'$ROOT/tools/renderdoc.sh' alone $RD/bin/renderdoccmd capture -w -d \"\$PWD\" -c $HOME_DIR/captures/frame" ;;
   take) [ $# = 2 ] || [ $# = 3 ] || { echo "take <out.rdc> [frames]" >&2; exit 2; }
     RD_INTO=$(cat "$HOME_DIR/client.pid" 2>/dev/null) && [ -d "/proc/$RD_INTO" ] || { echo "no client under RenderDoc: export INCOMING_JAVA_WRAP before its start" >&2; exit 1; }
@@ -68,5 +71,5 @@ os.execvp(sys.argv[1], sys.argv[1:])' "$@" ;;
     [ "$what" = save ] && [ $# = 3 ] && set -- "$1" "$2" "$(realpath -m "$3")"
     run "$ROOT/tools/renderdoc_ask.py" "$what" "$file" "$@" ;;
   run) [ $# -ge 2 ] || { echo "run <script.py>" >&2; exit 2; }; shift; run "$@" ;;
-  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

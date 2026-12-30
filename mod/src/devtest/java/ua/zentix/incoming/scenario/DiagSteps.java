@@ -26,6 +26,8 @@ final class DiagSteps {
                     }
                 }
             }
+            // condensation rings of nuclear bursts drawn (1) or not (0): a pair for their cost
+            case "rings" -> ua.zentix.incoming.client.nuclear.NukeRings.enabled = v.equals("1");
             // presses one key mapping by its name (e.g. iris.keybind.toggleShaders: the shader pack off/on mid-run), as one click
             case "key" -> {
                 net.minecraft.client.KeyMapping hit = null;
@@ -55,10 +57,15 @@ final class DiagSteps {
                     logHooked = true;
                     net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
                         if (logEvery > 0 && ++logTick % logEvery == 0)
-                            Incoming.LOG.info("SCENARIO layer {}; {}", ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.fx.layer.NukePass.describe());
+                            Incoming.LOG.info("SCENARIO layer {}; {}; nuclear camera: {}", ua.zentix.incoming.client.fx.layer.FxLayer.describeTiming(), ua.zentix.incoming.client.fx.layer.NukePass.describe(),
+                                    ua.zentix.incoming.client.nuclear.NukeLight.describe());
                     });
                 }
             }
+            // far smoke in the colour of the shader pack's own air (1) or of the game's fog (0)
+            case "packair" -> ua.zentix.scene.light.PackAir.on = v.equals("1");
+            // every projectile as drawn, a line for each tick (1), until 0
+            case "flown" -> FlownTrace.set(v.equals("1"));
             // the F3 debug screen on (1) or off (0), as the player's view with F3 open
             case "f3" -> {
                 var overlay = Minecraft.getInstance().getDebugOverlay();

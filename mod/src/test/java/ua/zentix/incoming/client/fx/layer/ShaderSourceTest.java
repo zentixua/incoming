@@ -167,7 +167,7 @@ class ShaderSourceTest {
                         used.add(u);
                         // the layer binds these itself: 3D textures, the half-resolution tile cuts and quad
                         // rectangles (FxQuads.CUT_UNIT, RECT_UNIT), see-through surfaces (SceneDepth.GLASS_UNIT)
-                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("FxGlass") || u.equals("MatterSeen") || u.equals("MatterOthers")) continue;
+                        if (type.equals("sampler3D") || u.equals("HalfCut") || u.equals("HalfRect") || u.equals("TubeData") || u.equals("FxGlass") || u.equals("MatterSeen") || u.equals("MatterOthers")) continue;
                         if (!(type.startsWith("sampler") ? samplers : numbers).contains(u)) bad.add(name + ": " + file + " " + type + " " + u);
                     }
                 }
@@ -233,7 +233,7 @@ class ShaderSourceTest {
     void fireballLightsTheHand() throws IOException, URISyntaxException {
         Path core = Path.of(ShaderSourceTest.class.getResource("/assets/incoming/shaders/core").toURI());
         String main = blankComments(body(Files.readString(core.resolve("fx_nuke.fsh")), "void main("));
-        int light = main.indexOf("ballLight(p, n)"), hand = main.lastIndexOf("if (hand)");
+        int light = main.indexOf("ballLight(p, n, shades,"), hand = main.lastIndexOf("if (hand)");
         assertTrue(light >= 0 && hand > light, "the hand's pixel is written after the ball's light is known");
         assertTrue(main.substring(hand, main.indexOf("return;", hand)).contains("if (whole) fragColor = vec4(ballLit, 0.0);"), "the ball does not light the hand");
     }

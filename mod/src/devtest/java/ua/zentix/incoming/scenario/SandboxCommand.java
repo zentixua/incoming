@@ -155,7 +155,7 @@ record SandboxCommand(Verb verb, Command line) {
             case APPROACH -> {
                 need(1, 3);
                 weapon();
-                if (args().size() > 1 && !(number(1) >= 1 && number(1) <= 8)) throw new IllegalArgumentException("count 1–8");
+                if (args().size() > 1 && !(number(1) >= 1 && number(1) <= 40)) throw new IllegalArgumentException("count 1–40");
                 if (args().size() > 2 && !(number(2) >= 600 && number(2) <= 5000)) throw new IllegalArgumentException("from the point 600–5000 blocks");
             }
             case LAUNCH, FLIGHT, INBOUND -> {
@@ -181,7 +181,7 @@ record SandboxCommand(Verb verb, Command line) {
                     if (n > i && !SITES.contains(args().get(i))) i++;
                     if (n > i && SITES.contains(args().get(i))) i++;
                 }
-                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry|town]] [also <dx> <dz> <delay s>]...");
+                if (n > i) throw new IllegalArgumentException("nuke <kt> [air|ground] [near [meters] [dry|town|gallery|yard|open|ridge|wall|room|mine]] [also <dx> <dz> <delay s>]...");
                 if ((args().size() - n) % 4 != 0 || (args().size() - n) / 4 > ALSO_MAX) throw new IllegalArgumentException("also <dx> <dz> <delay s>, at most " + ALSO_MAX);
                 for (int g = n; g < args().size(); g += 4) {
                     if (!args().get(g).equals("also")) throw new IllegalArgumentException("also <dx> <dz> <delay s>");
@@ -216,7 +216,7 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case DIAG -> {
                 need(1, 1);
-                if (!args().getFirst().matches("[a-z]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
+                if (!args().getFirst().matches("[a-z0-9]+=\\S+")) throw new IllegalArgumentException("diag <key>=<value>");
             }
             case COLLAPSE -> {
                 need(1, 1);
@@ -228,8 +228,8 @@ record SandboxCommand(Verb verb, Command line) {
             }
             case MOMENT -> {
                 need(1, 3);
-                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|world|off|page|settings|all") : args().size() == 3 && args().getFirst().equals("law") || args().size() == 2 && args().getFirst().equals("take")))
-                    throw new IllegalArgumentException("moment life|cinema|soft|world|off|page|settings|all, moment law <kt> <s to the wave>, moment take <n>");
+                if (!(args().size() == 1 ? args().getFirst().matches("life|cinema|soft|world|off|page|settings|all|music") : args().size() == 3 && args().getFirst().equals("law") || args().size() == 2 && args().getFirst().equals("take")))
+                    throw new IllegalArgumentException("moment life|cinema|soft|world|off|page|settings|all|music, moment law <kt> <s to the wave>, moment take <n>");
                 if (args().size() == 3) { line.number(1); line.number(2); }
             }
             case REJOIN -> {
@@ -279,8 +279,25 @@ record SandboxCommand(Verb verb, Command line) {
         return near() && args().get(baseEnd() - 1).equals("town");
     }
 
+    /** The nuke near the camera: a lit gallery twenty blocks under the ground instead of houses. */
+    boolean gallery() {
+        return near() && args().get(baseEnd() - 1).equals("gallery");
+    }
+
+    /** The nuke near the camera: two village houses, bare ground of several kinds and a pond instead of the houses. */
+    boolean yard() {
+        return near() && args().get(baseEnd() - 1).equals("yard");
+    }
+
     /** What {@code nuke … near} may stand in place of the green field. */
-    private static final List<String> SITES = List.of("dry", "town");
+    private static final List<String> SITES = List.of("dry", "town", "gallery", "yard", "open", "ridge", "wall", "room", "mine");
+
+    /** {@code nuke … near … open|ridge|wall|room|mine}: what stands between the eye and a young ball ({@code IncomingPart.cover}); null: the houses, the savanna, the town, the gallery or the yard. */
+    @org.jetbrains.annotations.Nullable
+    String cover() {
+        String site = near() ? args().get(baseEnd() - 1) : "";
+        return SITES.indexOf(site) >= SITES.indexOf("open") ? site : null;
+    }
 
     /** At most this many {@code also} detonations: the dust wave draws 16 sources a frame. */
     static final int ALSO_MAX = 15;

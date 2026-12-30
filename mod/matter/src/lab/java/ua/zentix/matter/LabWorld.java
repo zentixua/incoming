@@ -84,7 +84,7 @@ final class LabWorld implements WorldBlocks {
 
     @Override
     public boolean solid(int level, int bx, int by, int bz) {
-        if (game) return level >= MatterGrid.SHALLOW ? (by + 1) * MatterGrid.UP[level] * 16 <= BOTTOM : deep(level, bx, bz, (int) ((by + 1) * MatterGrid.UP[level] * 16));
+        if (game) return GameBlocks.buried((int) ((by + 1) * MatterGrid.UP[level] * 16), BOTTOM, floor + 16, 63) || level < MatterGrid.SHALLOW && deep(level, bx, bz, (int) ((by + 1) * MatterGrid.UP[level] * 16));
         return (by + 1) * MatterGrid.UP[level] * 16 <= floor;
     }
 
@@ -139,6 +139,14 @@ final class LabWorld implements WorldBlocks {
 
     /** Steps for which a brick asked for is only guessed from the surfaces, as the game's are until they are read. */
     int late;
+    /** And for so many more a level, from cells of 4 m on. */
+    int coarser;
+    /** So much too high such a guess is, m: a chunk not there yet has the surface of the nearest one that is, a tower's roof. */
+    int over;
+    /** The guess has one height a chunk, that of its corner, as for one not there yet. */
+    boolean chunky;
+    /** Half of the bricks are read at once, the others up to so many steps later. */
+    int mixed;
     private int step; private final java.util.Map<java.util.List<Integer>, Integer> since = new java.util.HashMap<>();
 
     /** The chunks are gone, as those the player has left: a brick asked for now is solid up to {@code ground}, and those read before keep what they know. */
@@ -152,7 +160,10 @@ final class LabWorld implements WorldBlocks {
     @Override
     public boolean fill(int level, int bx, int by, int bz, ByteBuffer out) {
         if (hills != null && level < MatterGrid.SHALLOW && far != null) {
-            if (quarter) asked.add(java.util.List.of(level, bx, by, bz)); out.put(0, far.brick(level, bx, by, bz)); return true; }
+            if (quarter) asked.add(java.util.List.of(level, bx, by, bz));
+            // the game reads the coarse ones last
+            if (late > 0 && since.computeIfAbsent(java.util.List.of(level, bx, by, bz), k -> step + (coarser > 0 ? coarser * Math.max(level - 2, 0) : 0) + (mixed > 0 && (k.hashCode() * 0x9E3779B9 >>> 30) < 2 ? (k.hashCode() * 0x85EBCA77 >>> 8) % mixed : 0)) + late > step) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> over + (int) height((chunky ? x | 15 : x) + .5f, (chunky ? z | 15 : z) + .5f) : chunky ? (x, z) -> over + hills.applyAsInt(x | 15, z | 15) : hills, null, out); return false; }
+            out.put(0, far.brick(level, bx, by, bz)); return true; }
         if (hills != null) { GameBlocks.estimate(level, bx, by, bz, quarter ? (x, z) -> (int) height(x + .5f, z + .5f) : hills, null, out); return true; }
         if (level >= MatterGrid.SHALLOW) { GameBlocks.estimate(level, bx, by, bz, (x, z) -> (int) height(x + .5f, z + .5f), null, out); return true; }        // as the game: by the surface
         var b = java.util.List.of(level, bx, by, bz); boolean known = asked.contains(b) && !guessed.contains(b); asked.add(b);

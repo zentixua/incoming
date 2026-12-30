@@ -15,11 +15,13 @@ import net.minecraft.world.phys.Vec3;
  * Voice yielded its slot ({@link BlastVoices}) — one full-volume tick, then fades over {@link BlastVoices#FADE}
  * ticks ({@link Rumble#voice}: its power transitions to rumble in those same engine ticks) and goes away.
  */
-public final class MixedShot extends AbstractTickableSoundInstance implements SoundFilters.Muffled, BlastVoices.Sound {
+public final class MixedShot extends AbstractTickableSoundInstance implements SoundFilters.Muffled, BlastVoices.Sound, Loud {
     private final float gain, highs;
     private final DoubleSupplier mix;
     /** Ticks until recording end with margin: sound removes itself afterward. */
     private int life;
+    /** Hearing its filter was last set by. */
+    private float[] heard;
     /** Engine ticks since voice yielded; −1 — playing. */
     private int fading = -1;
 
@@ -43,7 +45,18 @@ public final class MixedShot extends AbstractTickableSoundInstance implements So
 
     @Override
     public float getVolume() {
-        return super.getVolume() * level();
+        return super.getVolume() * level() * Loudness.LIFT;
+    }
+
+    @Override
+    public float most() {
+        return Loudness.LIFT;
+    }
+
+    /** By its own volume, not the mix's: whether a barrage stands round the ear does not change with each hit. */
+    @Override
+    public float wide() {
+        return Loud.width(Math.min(1, volume) * Loudness.LIFT);
     }
 
     /** Current volume multiplier: mix × yielded voice fade. */
@@ -55,6 +68,7 @@ public final class MixedShot extends AbstractTickableSoundInstance implements So
     public void tick() {
         // engine tick: volume from getVolume, position unchanged; recording ended or voice faded — remove
         if (fading >= 0 && Rumble.voice(++fading, 0, BlastVoices.FADE) <= 0 || --life <= 0) stop();
+        else heard = SoundFilters.follow(this, gain, highs, heard);
     }
 
     @Override

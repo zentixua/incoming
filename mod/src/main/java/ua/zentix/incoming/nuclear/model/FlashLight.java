@@ -35,11 +35,41 @@ public final class FlashLight {
         return share * total + (1 - share) * Math.max(0, total - beam) * opening(skyLevel);
     }
 
-    /** Source-to-eye input shared by flash, afterimage, sky flash and dazzle; fluence remains cal/cm². */
-    public record Eye(double light, double peakLight, double fluence, double transmitted, boolean seen) {
-        public static final Eye DARK = new Eye(0, 0, 0, 0, false);
+    /** Openings through which a person indoors sees no white sky, and from which on it is the sky itself (est.): mid-room, and by a window. */
+    private static final double DIM = 0.2, BRIGHT = 0.5;
 
-        public double strength() { return Math.min(1, fluence / 2 + SKY_GLARE * transmitted); }
+    /**
+     * How much of the flash finds a person, 0..1 of what it is in the open (presentation): the seen share of the ball, and for the rest the sky and the land it whitens, which no hill
+     * and no house takes away from one under the open sky.
+     */
+    public static double finds(double seenShare, double skyLevel) {
+        double share = Math.clamp(seenShare, 0, 1), open = opening(skyLevel), x = Math.clamp((open - DIM) / (BRIGHT - DIM), 0, 1);
+        return share + (1 - share) * open * x * x * (3 - 2 * x);
+    }
+
+    /** Strength of a pulse on an eye, 0..1: of its energy, cal/cm², and of the sky it lights. */
+    private static double strength(double fluence, double transmitted) { return Math.min(1, fluence / 2 + SKY_GLARE * transmitted); }
+
+    /**
+     * What of the flash takes a person rather than the picture ({@link #finds}).
+     *
+     * @param strength  0..1, as {@link Eye#strength}
+     * @param peakLight at its peak, noon white = 1
+     */
+    public record Person(double strength, double peakLight) {
+        public static final Person DARK = new Person(0, 0);
+
+        /** {@code fluence}, {@code transmitted} and {@code peakLight}: with the ball in free sight. */
+        public static Person of(double finds, double fluence, double transmitted, double peakLight) {
+            return new Person(FlashLight.strength(fluence * finds, transmitted * finds), peakLight * finds);
+        }
+    }
+
+    /** Source-to-eye input shared by flash, afterimage, sky flash and dazzle; fluence remains cal/cm². */
+    public record Eye(double light, double peakLight, double fluence, double transmitted, boolean seen, Person person) {
+        public static final Eye DARK = new Eye(0, 0, 0, 0, false, Person.DARK);
+
+        public double strength() { return FlashLight.strength(fluence, transmitted); }
         public double peak(double beforeExposure) { return 1 + peakLight * beforeExposure; }
     }
 
@@ -105,6 +135,28 @@ public final class FlashLight {
     /** Escaping RGB and photopic luminance, noon white = 1. Cooling changes the spectrum, not only its amplitude. */
     public static void source(MushroomModel.Shape s, double yieldKt, boolean surface, double[] into) {
         BlackBody.light(temperature(s.t(), yieldKt, surface, s.capR()), into);
+    }
+
+    /**
+     * presentation: temperature the light on the world does not fall below, K, over the cloud's own roll-up time. By the law the skin's light is lost beside the sun two seconds after 15 kt,
+     * while its fire is plainly seen for ten: on film of a burst by day the field is lit as long as the fire burns. So the light goes with the seen fire: whole to about a third of the roll-up
+     * (4.5 s of 15 kt), a tenth of that at a half, nothing at three quarters. A megaton's own light is over this all its life.
+     */
+    private static final double HELD = 3050, HELD_END = 800, HELD_FOR = .58, HELD_FALL = 2.2;
+    /** How sharply the held light takes over from the law's: high, so that before it nothing changes. */
+    private static final double HELD_JOIN = 10;
+
+    /** Temperature of the light the ball throws on the world and into the eye, K: {@link #temperature}, held as above. One function for the land, bodies, the hand and the frame's exposure. */
+    public static double worldTemperature(double t, double yieldKt, boolean surface, double radius) {
+        double k = temperature(t, yieldKt, surface, radius);
+        if (t <= FireballModel.secondMaximumSeconds(yieldKt)) return k;
+        double held = HELD_END + (HELD - HELD_END) * Math.exp(-Math.pow(t / MushroomModel.rollUpSeconds(yieldKt, surface) / HELD_FOR, HELD_FALL));
+        return Math.pow(Math.pow(k, HELD_JOIN) + Math.pow(held, HELD_JOIN), 1 / HELD_JOIN);
+    }
+
+    /** {@link #source} of that light. */
+    public static void world(MushroomModel.Shape s, double yieldKt, boolean surface, double[] into) {
+        BlackBody.light(worldTemperature(s.t(), yieldKt, surface, s.capR()), into);
     }
 
     /** Log-space camera follow. dt and lag are game seconds; repeated/paused samples do not advance it. */

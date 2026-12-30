@@ -643,6 +643,12 @@ public final class ScarQueue {
         return jobs.containsKey(chunk);
     }
 
+    /** Its ruins are to be written soon: not where it waits for neighbours nobody may load for hours. */
+    public boolean coming(long chunk) {
+        Job j = jobs.get(chunk);
+        return j != null && !j.waitsNeighbours;
+    }
+
     /** For {@link NukeDiag}: current queued chunk job state (null no job). */
     @Nullable
     public String diagState(long chunk, long now) {
@@ -1024,19 +1030,24 @@ public final class ScarQueue {
      * detonation (chunk first loaded days later) scorches without ignition: fires would long be extinguished. So does one
      * whose fire would never go out ({@link Detonation#blockFire}: {@code doFireTick} off at detonation). One an operator's
      * clear ended ({@link NuclearEvents.Cleared}) ignites as it would have without the clear, unless it was already
-     * forgotten then ({@link NuclearEvents.Cleared#fires}).
+     * forgotten then ({@link NuclearEvents.Cleared#fires}). The count is saved with the detonation ({@link NuclearEvents#fires}):
+     * it goes on after a clear and after a restart.
      */
     ColumnScar.Budget budget(ServerLevel level, Detonation d) {
         NuclearEvents events = NuclearEvents.get(level);
         return budgets.computeIfAbsent(d.id(), k -> {
             NuclearEvents.Cleared c = events.cleared(k);
-            return new ColumnScar.Budget(d.blockFire() && !events.isPast(k) && (c == null || c.fires()));
+            return new ColumnScar.Budget(d.blockFire() && !events.isPast(k) && (c == null || c.fires()), events.fires(k), n -> events.countFires(k, n));
         });
     }
 
-    /** Fire counters only for remembered detonations. */
-    public void retainBudgets(java.util.Set<Integer> detonations) {
-        budgets.keySet().retainAll(detonations);
+    /**
+     * Fire counters only of detonations that light fires: the remembered ones, and those an operator's clear ended, whose ruins are
+     * still being placed.
+     */
+    void retainBudgets(NuclearEvents events) {
+        java.util.Set<Integer> detonations = events.detonations().stream().map(Detonation::id).collect(java.util.stream.Collectors.toSet());
+        budgets.keySet().removeIf(id -> !detonations.contains(id) && !events.clearedAlight(id));
         // summary only for prepared detonations (dropPrepared logs it), others forgotten
         preparedStats.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
         atDetonation.keySet().removeIf(id -> !detonations.contains(id) && !prepared.containsKey(id));
@@ -1436,6 +1447,7 @@ public final class ScarQueue {
             if (plan.apply(level, chunk, d, budget)) {
                 long took = System.nanoTime() - t0;
                 buried(level, d, free);
+                Hung.fall(level, chunk.getPos());
                 thrown(level, d, chunk, debris);
                 diagSource = "prepared";
                 appliedPrepared++;
@@ -1495,7 +1507,10 @@ public final class ScarQueue {
         if (plan != RuinPlan.EMPTY) NuclearWorld.get(level).beforeRuins(level, d, chunk);
         RuinPlan.Debris debris = debris(level, chunk, plan);
         boolean applied = plan.apply(level, chunk, d, budget);
-        if (applied) buried(level, d, free);
+        if (applied) {
+            buried(level, d, free);
+            Hung.fall(level, chunk.getPos());
+        }
         if (!applied && !server && NukeDiag.ON) Incoming.LOG.info("DIAG stale {} plan {}: {}", diagSource, chunk.getPos(), plan.staleCells(chunk, d));
         if (!applied && !server) {
             // background-build positions changed: rebuild from current chunk

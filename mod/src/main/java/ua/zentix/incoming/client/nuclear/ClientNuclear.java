@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.jetbrains.annotations.Nullable;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.client.matter.MatterGame;
 import ua.zentix.incoming.client.matter.source.Ground;
 import ua.zentix.incoming.client.matter.source.Mushroom;
@@ -47,8 +48,11 @@ public final class ClientNuclear {
     public static final class Active {
         public final Detonation d;
         public final boolean live;
-        /** The blast wave: its shock front and the Wilson cloud ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
+        /** The blast wave: its shock front ({@link BlastWall}; the dust it lofts is the matter engine's, {@link MatterGame#nuclear}). */
         public final BlastWall wall;
+        /** The dust its light comes through to the land. */
+        final UnderDust under;
+        private final java.util.concurrent.CompletableFuture<CondensationRings> rings;
         /** Water under burst ({@link NukeWater#resolve}): the column in the mushroom volume; the base surge is the matter engine's. */
         final BurstWater water;
         /**
@@ -74,7 +78,7 @@ public final class ClientNuclear {
         final long epoch = playbackEpoch;
         private double lastFrameAge = Double.NaN;
         private long lastFrameNanos;
-        private boolean discarded;
+        boolean discarded;
         /**
          * The last anchors the server told ({@link #ANCHORS}), or the estimate when it has not (a recording made before the
          * server sent them); null — neither yet.
@@ -83,6 +87,8 @@ public final class ClientNuclear {
         /** Counted jumps in this dimension when this client learned of the detonation: its estimate before the server says. */
         private final double jumpsAtEntry = ClientClock.counted();
         final NukeSounds.Schedule sounds;
+        /** The ground under the player before and as its wave comes. */
+        public final GroundTremble tremble;
         /** Its light as this eye has had it ({@link NukeMoment}). */
         final NukeMoment.Felt felt;
 
@@ -108,6 +114,8 @@ public final class ClientNuclear {
                 this.clock = new AgeClock(start, live);
             }
             this.wall = known == null ? new BlastWall(d) : known.wall;
+            this.under = known == null ? new UnderDust(d) : known.under;
+            this.rings = known == null ? CondensationRings.making(d, ua.zentix.incoming.client.fx.ClientAir.now().sea()) : known.rings;
             this.water = known == null ? new BurstWater() : known.water;
             this.pall = known == null ? new PallField(d) : known.pall;
             this.pall.clock(this::clockTicksAt);
@@ -117,8 +125,12 @@ public final class ClientNuclear {
             if (known == null) NukeWater.resolve(this, Minecraft.getInstance().level);
             this.ground = known == null ? new PallGround(d, pall, 0, net.minecraft.Util.backgroundExecutor()) : known.ground;
             this.sounds = new NukeSounds.Schedule(this);
+            this.tremble = new GroundTremble(this);
             this.felt = known == null ? new NukeMoment.Felt() : known.felt;
         }
+
+        /** The mist its wave leaves in moist air; null: still being made. It is asked for as the burst is told and the first ring is born a second later. */
+        @org.jetbrains.annotations.Nullable CondensationRings rings() { return rings.getNow(null); }
 
         /** Water lies under the burst, as far as this client can tell. */
         public boolean overWater() { return water.under() > .5; }
@@ -146,6 +158,9 @@ public final class ClientNuclear {
         public double ticks(float partialTick) {
             return clock.at(partialTick);
         }
+
+        /** Share of the ball's light the eye takes, eased ({@code NukeLight.ease}); below 0: not asked yet. */
+        double eyeShare = -1;
 
         /** Model seconds since detonation (world scale applied). */
         public double seconds(float partialTick) {
@@ -492,6 +507,10 @@ public final class ClientNuclear {
         if (known != null) known.sounds.stop();
         Active a = new Active(d, live, level.getGameTime());
         DETONATIONS.put(d.id(), a);
+        if (Trace.on()) {
+            Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            Trace.write("nuclear.told", d.burst(), d.arrivalTicks(ear.distanceTo(d.burst())) / 20, ear.distanceTo(d.burst()), "s after the burst its wave is due here, m: #%d, %s kt, age %.2f s%s", d.id(), d.yieldKt(), a.ticks(0) / 20, live ? "" : ", of the past");
+        }
         MatterGame.nuclear(a);
         if (live) {
             NukeLight.detonation(level);
@@ -632,6 +651,7 @@ public final class ClientNuclear {
         APPROACHES.reset();
         NukeFlash.reset();
         NukeMoment.reset();
+        WaveCrowd.reset();
         EyeShields.reset();
         Deafness.reset();
         NukeDust.reset();
@@ -646,6 +666,8 @@ public final class ClientNuclear {
     public static void respawned(ClientPlayerNetworkEvent.Clone e) {
         if (!e.getOldPlayer().isDeadOrDying()) return;
         Deafness.reset();
+        FlashSounds.reset();
+        TremorSounds.reset();
         CameraShake.reset();
         NukeFlash.respawned();
         NukeLight.reset();
@@ -723,8 +745,11 @@ public final class ClientNuclear {
             boolean surface = i % 2 == 0;
             // each round another one: a detonation's own tables are kept
             Detonation d = new Detonation(-1 - i, new Vec3(0, surface ? 64 : 564, 0), 64, 15, surface, 0, 0, 5, 20_000, 0, 1, false, 1);
-            new BlastWall(d, false);
+            new BlastWall(d);
+            if (i == 0) CondensationRings.warm();
+            new CondensationRings(d, 63);
             PallGround.warm(d, new PallField(d));
+            GroundTremble.warm(d);
             NuclearHaze.wave(d, false);
             Mushroom.of(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0, surface ? Ground.TURF : Ground.WATER);
             Mushroom.cap(d.yieldKt(), d.hobMetres(), surface, d.scale(), 1 / d.scale(), 2, 0);
@@ -735,6 +760,7 @@ public final class ClientNuclear {
         playbackEpoch++;
         held = false;
         stopAll();
+        FlashSounds.leave();
         DETONATIONS.clear();
         ANCHORS.clear();
         WARNINGS.clear();
@@ -757,6 +783,8 @@ public final class ClientNuclear {
 
     /** Stop all detonation sounds (detonations disappear or are replaced). */
     private static void stopAll() {
+        FlashSounds.reset();
+        TremorSounds.reset();
         for (Active a : DETONATIONS.values()) a.sounds.stop();
     }
 
@@ -876,6 +904,7 @@ public final class ClientNuclear {
             if (!held) a.tick();
             // the schedule plays sounds and the gust's puffs by age: nothing is due while it stands still
             if (!a.discarded && !held) a.sounds.tick();
+            if (!a.discarded && !held) a.tremble.tick();
             // terrain/water under pall: for rays without world behind and for matter (ceiling dimensions use ground
             // under epicenter)
             // water under epicenter before pall map: map fills unknowns from it
@@ -908,6 +937,8 @@ public final class ClientNuclear {
         NukeFlash.tick();
         EyeShields.tick(mc, level);
         Deafness.tick(level);
+        FlashSounds.tick();
+        TremorSounds.tick();
         NukePall.tick(level, eye, heights);
         Geiger.tick();
         // after every clock moved: a reader keeping a value for the tick reads it again from here on
@@ -929,6 +960,11 @@ public final class ClientNuclear {
     static double ticksOf(int id) {
         Active a = DETONATIONS.get(id);
         return a == null ? Double.NaN : a.ticks(0);
+    }
+
+    /** Whether this is still the detonation the client shows: not cleared, nor replaced by a seek or a new list from the server. */
+    static boolean shows(Active a) {
+        return !a.discarded && DETONATIONS.get(a.d.id()) == a;
     }
 
     public static List<Active> detonations() {

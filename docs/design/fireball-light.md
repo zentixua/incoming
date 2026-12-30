@@ -1,6 +1,6 @@
 # Design proposal: the first seconds of a nuclear burst — light, eyes, sound
 
-Status: proposal, not implemented. Nothing in the mod changes until Artem approves it.
+Status: 4.1, 4.2, the eye's veil of 4.3, 4.5 and 4.6 are in the mod; the lit air and corona of 4.3 and 4.4 are not. Section 3 is the state before all of them.
 Scope (Artem, 27.11.2026): the whole first-seconds experience of a nuclear burst, first of all the fireball's light,
 judged by AGENTS.md's concept: the picture is the judge, physics is the frame, presentation free within plausibility,
 nothing reality lacks. Target reaction: "wow, this is insane, run".
@@ -117,7 +117,7 @@ world, the air and the glow through one exposure. The eye's own after-effects ar
 it. No new physics: every change is in how the frame shows light the model already has (concept 3). Each is a fix of
 code that exists, not an effect painted on top.
 
-**Core (small):** 4.1–4.3. **Later, each on its own if wanted:** 4.4–4.6.
+**Core (small):** 4.1–4.3, then 4.5. 4.6. **Later, if wanted:** 4.4.
 
 ### Mock
 A throwaway probe branch, `fireball-light-probe`, never merged. Its last round draws 4.1 on the world and sky terms
@@ -178,16 +178,31 @@ The two reviews measured each round. Their findings are why the proposal reads a
   on the world (a few whites at most) keeps the hue-kept ceiling. Full adaptation turns the
   day black (mock round 2), none shows nothing (`main`). Its weight follows the sky's ambient light (`FarView.ambient`),
   1 by day and 0 at night.
+- **The frame is held by what the land on it gives back** (`NukeLight.metered`, `fx/layer/BallMeter`). By the square root alone what faces the ball stands at 25-60 whites and even its shade is white, so far over
+  white the frame follows further (`BLINDING`). How far is metered as cameras and games do it, by the logarithmic mean of the picture
+  ([Reinhard et al. 2002](https://users.cs.utah.edu/docs/techreports/2002/pdf/UUCS-02-001.pdf), eq. 1): `fx_nuke` answers in 32 by 18 places what share of the ball's light the land there gives back, read some frames
+  later without waiting. An open field is the measure (`FIELD`: .052 of a wall that faces the ball, as measured at 1000 m). Held by that wall alone, a street 490 m from 15 kt, whose walls stand along the light and
+  in shade and give back a quarter of what a field does, was nearly black under a ball that fills half the sky. The haze and the wave's dust before the land are left out: they show themselves instead of it.
+
+  | 15 kt on the ground, noon | whites on a wall that faces the ball: by the square root | held as a field | held as metered |
+  |---|---|---|---|
+  | field, 1000 m, .5 / 1 / 2 s | 42 / 13 / 9 | 5.9 / 2.9 / 2.9 | the same |
+  | street, 490 m, .5 / .6 / .75 s | 87 / 57 / 37 | 6.7 / 4.6 / 3.5 | 16 / 15 / 14 |
+- **To the screen.** By day the bright end is drawn together under white by one share for all channels (`pallPeak`, the curve of the
+  [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) tone mapper with an earlier knee): cut off at white, lit land lost its blocks. Only by what the ball adds: snow and far haze stay as they are at its first
+  and last light. By night, and with the flash switched off, it is cut off as before.
+- **Under a shader pack** the frame has been through the pack's film curve, so what it shows is no plain colour: the light is taken back through the curve, the ball's added, and both shown through it again
+  (`packLit`; x / (1 + x), Reinhard's eq. 3, which is within .06 of Photon's own curve from a third of white on). The daylight in the pixel is dimmed as the sky beside it is, and only what the ball adds bends the curve. Multiplied as a colour, Photon's sunlit dirt (.36 of white against .24 of Minecraft's own) was a flat orange
+  at the limit of red in a third of its pixels a second after the flash.
 - **Earlier complaint (18.10):** "in the first seconds the second sun gives sharp shadows across the entire map". The
   fix gave faces turned away scattered and ground-reflected light, so the world is white at the peak and a face toward
   the ball is 5–6 times a side face by 2 s (`NukeGlslTest.ballLightsWhatFacesAway`). 4.1 keeps that law: faces
   turned away get the same scattered light × r^−½. A new screen-level check holds the toward/away ratio on screen to
   the test's at its geometry (15 kt, 4 km). The old test checks the model, not the screen.
-- **Wilson shell:** dimming its sun and sky light with the sky would keep it as dark against the sky as now; only its
-  ball term can lift it. The exposure factor applies before `mushBallCap`, so the cap still holds the shell's ball
-  light under the ball's on-screen value. The shell lightens against the dimmed sky without merging into the ball
-  (the fix of "the shell merged with the sphere as a white disk at 0.5–1 s"). A check holds that the shell never
-  merges with the ball at 0.3–1.5 s for 1, 15 and 250 kt.
+- **Mist round the ball** (`fx_rings`): before the open sky it takes nothing of the sky away (mist gives back what it scatters), so it is never darker
+  than the sky beside it, by day, under the flash or under a shader pack; the sun's and the ball's light come on top, added as light. The ball's
+  light falls off in full and only then goes under 0.85 of what the picture shows of fire at that temperature (`NukeRings.shown`, fitted to night frames), so mist dims and reddens with it, and mist and ball never become one white disk
+  (`CondensationRingsTest.neverOutshinesTheBall`).
 - **Where:** `fx_nuke` (`relit`, the sky pixels), the engine's light on matter, `NukeLight`
   (the ratio and its weight), the hand, `FarView.exposure`.
 
@@ -199,7 +214,7 @@ The two reviews measured each round. Their findings are why the proposal reads a
   over the finished picture. It never lowers the frame's exposure: an exposure tail would hold the world dark while the
   ball's light falls fifty times within a second, which is how mock round 3 darkened the night. The pass draws:
   - a strong afterimage where the ball was on the retina: white-yellow first, then a coloured negative (Feynman's
-    purple). It is larger than the ball, follows the gaze, and grows from the existing retina spot;
+    purple), by then a faint stain without a core (`NukeFlash.LATE`): bright, it hung over a street as a violet lamp. It is larger than the ball, follows the gaze, and grows from the existing retina spot;
   - lifted blacks, lower contrast and colour, each at most a bounded share of B: Artem's "pale screen". The world
     always stays visible through it;
   - the bleached eye's own glow first: a white clearing that holds for 0.5 % of the dazzle time (at most 0.3 s) and
@@ -249,25 +264,61 @@ Where a cloud, the Wilson cloud, smoke, dust or terrain stands between the ball 
 not glow: crepuscular rays, as the sun makes. The pall's haze has a short march to carry it. Shafts behind vanilla
 clouds or terrain in clear air need new march steps, a new cost.
 
-### 4.5 Later: shadows of the second sun (physics)
-Status: not shipped. A screen-space march over the frame's depth was built and taken out in review: a caster off
-screen casts nothing, so a shadow came and went as the head turned (concept 2: the same in every view). The world-
-anchored parts below are the follow-up.
+### 4.5 Shadows of the second sun (physics)
+In the mod: `client/fx/layer/BallShadow`, `BallGround`, `Solids`, `SolidShapes`; shaders `fx_nuke_shadow`, `fx_nuke_soft`, `include/ball_shadow.glsl`.
 
-- **Cause:** direct light travels in straight lines from the ball (G&D §7.18). Anchored to the ground and to whatever
-  casts the shadow.
-- **Only the direct beam is shadowed.** The scattered fill of the 18.10 law stays, so the shadows are soft-filled,
-  never black, within the screen-level ratio of 4.1.
-- **One phenomenon with the scorch.** The server already computes this burst's shadows for the flash marks
-  (`FlashShadows`, `FlashMarks`), so the live shadow falls where the scorch silhouette is left:
-  - within the flash-mark range, the marks' masks drive the shadow on marked faces;
-  - beyond it, a march over a fine client height map toward the ball (the pall's map is too coarse for houses);
-  - near detail would need a world-anchored source too: a screen-space ray changes with the view (removed, above).
+- **Cause:** direct light travels in straight lines from the ball (G&D §7.18). Anchored to the world: a ray goes from the lit point over heights of
+  the land and through blocks kept on the card, never over the frame's depth. A march over the frame's depth was built and taken out: a caster off
+  screen casts nothing, so a shadow came and went as the head turned.
+- **What stands in the way.** Within about 78 blocks of the eye the blocks themselves: whole ones, leaves that thin the beam, part blocks by the
+  boxes of their own shape (slab, stairs, door, fence, snow, path); glass, water and plants let it through. Farther out the top of each column,
+  one block a texel to 480 blocks, then 4 to 896, then 16 to 3584: from the client's chunks, past them from the aiming map's relief. Out there
+  what hangs over air (a crown, an arch) is solid down to the ground.
+- **No seams.** Each of a shadow's rays leaves one map for the next at its own distance, so over 24 to 128 blocks one map gives way to the other
+  and nothing jumps as the player walks. The maps wrap; only new land is read, and changed land again (`GroundChanges`).
+- **One ray a frame.** While one ball shines a texel asks one of its four rays in turn and keeps the mean of the last 4 to 16 frames, found again by the texel's place in the world: the land and its
+  shadows stand still, so nothing drags behind a turned head. The mean is short while the ball grows, and never longer than .2 s of a broken house. Fewer places without the past showed as bands
+  (16 of 64: up to a fifth of the beam); asking the rest only where neighbours disagree saved nothing, for in a town by so wide a ball nearly all is half shade.
+- **Half of them rest.** From 40 FPS up, and once the ball changes slowly, every second square of eight texels carries its mean over without a ray (`BallShadow.rests`): as long a memory of half as many
+  answers. What the frame before did not show is asked at once, and no place rests twice running, whatever squares it crosses in a turn. The rays' order (`ballFirst`) spreads each frame's sixteen over the disc and goes round among groups, or a wide edge would pulse as a whole.
+- **What others do.** Ours is their common shape: one ray a texel, reuse in space and time, steps over empty land by a pyramid of its highest points
+  ([Tevs, Ihrke, Seidel 2008](https://pure.mpg.de/pubman/item/item_1325622_5/component/file_3590464/i3d08.pdf); the same idea in a sparse grid:
+  [HDDA](https://history.siggraph.org/learning/hierarchical-digital-differential-analyzer-for-efficient-ray-marching-in-openvdb-by-museth); in a game of voxels:
+  [Teardown](https://juandiegomontoya.github.io/teardown_breakdown.html), one jittered ray and the frame before). A denoiser of the shelf costs what our filter does or more
+  ([SIGMA](https://github.com/NVIDIA-RTX/NRD), .40 ms on an RTX 4080 at 1440p). Not taken yet, the next step if the rays are still dear: squares sorted before the rays, rays only where the answer is open
+  ([AMD's classifier](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/classifier/)).
+- **One answer all round** is not laid together: the filter passes it on and says so in its alpha, and the composite reads one texel there for eight.
+- **Soft edges.** Rays go to 64 places over the ball's disc: four a texel at half resolution, each texel of a four by four its own, laid together where
+  they lie on one surface. The edge is as wide as the disc makes it, 2R/d of the way from the caster. The disc's part under the burst's own ground is
+  mirrored above it: the light of a ball on the ground already counts whole.
+- **Mobs, players, the viewer's body:** up to three boxes each, the 16 nearest within 96 blocks, their cover of the disc counted exactly.
+- **Only the direct beam is shadowed,** and half of the haze's light, which comes from close round the ball (`nukeBallNear`). The rest of the
+  scattered light, the lit ground's and that of lit walls (`nukeBallBounce`) stay: a shade is dark and warm, never black.
+- **Presentation:** the ground takes a low light better than a plane would (`nukeBallRough`); green things turn golden in it (`ballGold`); the
+  light on the world is held as long as the fire is seen (`FlashLight.world`: whole to about a third of the roll-up, gone at three quarters, only ever
+  falling); by day the frame follows what lies far over white (`NukeLight.BLINDING`, 4.1), or the shade itself was white for the first two seconds.
+- **The hand:** vanilla draws it after the layer; `ItemInHandMixin` lights it there by its own depth, with what the eye sees of the ball.
+- **The eye's veil** (4.3) comes only from the part of a ball the eye sees: it shone through the roof of a shelter. It is held under its peak as a whole, hue
+  kept (`ballHeld`): held channel by channel, the orange light turned white, then green, in rings round the ball. Over what stands close before the eye it is a
+  fifth of itself and grows to whole at the ball's distance (presentation): a tree trunk stands before the ball, not behind a disc of light.
+- **Far smoke and dust** take no less of the ball's light than the land beside them (`Detonated.beyond`): by the light of its skin alone, an eightieth of the land's at 4.5 s of 15 kt,
+  dust stood dark blue by night over orange land. What they lack is a second light at the ball's place that the cloud's own smoke does not get: with one light for both the cap turned white.
+- **Under the wave's dust** land, water, creatures and the hand take the ball's light through that dust (`ballDust`): by the depth and top the wave itself has where its wind has just done lifting (`UnderDust`, the
+  engine's `Front`), as grey light comes through a cloud, 1 / (1 + 3/4 (1 - g) t), evenly while the wind lifts it. Before the front and over the layer it is 1. Presentation: by its own albedo
+  the dust left black land. The eye's exposure does not follow it, or the dust would glow. Estimates: grass's dust everywhere, the height of the ground under the eye for the whole view, each ball by its own wave.
+- **In a room** the ball lights the block's own colour, found by the light Minecraft itself put on that face (its light map at the sky and block light before it,
+  `faceLight`): by the open sky's, planks of a dim room were almost black and the light through a window was a dull stain on them.
+- **Flash off** (`flash` 0, for whom it blinds or harms): the light on the world rises evenly on screen over half a second and stays under half a
+  noon white, near the ball too (`NukeLight.GENTLE`, `ballGentle`), and on smoke and dust (`Detonated.wide`: a wide light whose own surface has the ceiling), each ball by its own age,
+  whatever hides it from the eye meanwhile. Any other value changes nothing.
+- **Without shadows** (the setting off, a program that failed) the light itself is the same, and the
+  open sky at a place says how much of it gets there; so it is too until the land and blocks round the eye are read.
+- **The scorch** (`FlashMarks`) is computed on the server by its own rays from the burst point; the live shadow is of the whole, rising ball and softer.
 
-### 4.6 Later: water, the second sun's glitter path (physics)
-Over water the ball's reflection draws a glitter path to the eye, as the sun does: white at the flash, orange as the
-ball cools. The release-candidate take shows only a peach tint on the water. The path is a term in the water decal
-(`fx/layer/WaterDecal`), with the sun glitter's wave-slope spread (Cox–Munk).
+### 4.6 Water, the second sun's glitter path (physics)
+In the mod (`ballGlitter`): the ball stands in level water as a path of light toward the eye, white at the flash, orange as the ball cools, by the slopes of small waves
+(Cox–Munk) and Fresnel, and with the shadows of what stands on the shore. Water, ice and glass roofs seen from above take the light through their own surface
+(`sceneLevel`), so a pond's bed is not shaded by its banks. Not under a shader pack or in another camera's view: there the frame does not say what is water.
 
 ### 4.7 Order and time (kept)
 The flash, the light, the heat and the fires come first, in silence. The sirens fade and the animals go quiet
@@ -316,8 +367,8 @@ the air blast, seconds later.
 | 4.2 eye overlay | one GUI post pass, ~0.1 ms (est., the shape of `Concussion`) | while the eyes recover |
 | 4.3 veil, aureole, corona | terms in the composite pass and the glare quad's shape | while the ball shines |
 | 4.4 shafts | new march steps through clear air | while the ball shines |
-| 4.5 shadows (follow-up) | flash-mark masks and a height-map march; not built | about 10 s per burst |
-| 4.6 glitter path | a term in the water decal | while the ball shines over water |
+| 4.5 shadows | half-resolution rays (one a texel and frame; steps in `tools/ball_shadow_gl.py`), one filter, about 24 MB of textures at 2560×1600; with four a frame 1.7-2.0 ms on an RTX 4060, now to be measured (`dev_client.sh variants`) | while the ball shines |
+| 4.6 glitter path | a term in the composite pass | while the ball shines over water |
 
 Each item is measured on the GPU during implementation (`tools/dev_client.sh probe`).
 

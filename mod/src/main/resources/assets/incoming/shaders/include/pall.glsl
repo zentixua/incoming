@@ -112,6 +112,21 @@ vec3 pallWashWhite(vec3 lit) {
     return vec3(pallOverWhite(lit.r, lum), pallOverWhite(lit.g, lum), pallOverWhite(lit.b, lum));
 }
 
+// The bright end of the lit world, linear: up to PALL_KNEE of white as it is, over it drawn together under white by the strongest channel, one share for all, so hue stays and what is
+// brighter is still seen brighter: cut off at white, all blocks of lit land were one flat colour. The curve of the Khronos PBR Neutral tone mapper (2024) with an earlier knee; toward
+// white it goes by pallWashWhite
+const float PALL_KNEE = 0.6;
+float pallUnder(float top) {
+    if (top <= PALL_KNEE) return top;
+    float room = 1.0 - PALL_KNEE;
+    return 1.0 - room * room / (top + room - PALL_KNEE);
+}
+
+vec3 pallPeak(vec3 lit) {
+    float top = max(max(lit.r, lit.g), lit.b);
+    return lit * (pallUnder(top) / max(top, 1e-6));
+}
+
 // Film-like shoulder: display values to 0.6 unchanged, brighter smoothly approach 1 (same slope at 0.6). Frame clips
 // above 1: at night fire-lit billows would merge into flat orange. Use brightest channel, scale others equally to
 // preserve hue (independent channels turned white mist pink in ball light)

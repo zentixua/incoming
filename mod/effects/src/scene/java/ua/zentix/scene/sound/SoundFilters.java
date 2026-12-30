@@ -19,9 +19,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent;
 import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent;
+import org.lwjgl.openal.AL;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.EXTEfx;
+import org.lwjgl.openal.EXTSourceRadius;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.api.sound.Air;
 
@@ -44,8 +46,7 @@ import java.util.WeakHashMap;
  * Our sound paths remain ours with Sound Physics Remastered: each sound plays 3 blocks from ear toward source
  * (or at its retarded audible position); our model computes path volume and highs, whereas it would see only
  * these 3 blocks — distant impact would sound near. So our direct filter replaces its filter ({@link #direct});
- * modpack and player need a 0 entry for every sound of ours in its {@code sound_rates.properties}
- * (README), preventing its reflections over our echoes. Our filter overwrites its new playing-sound evaluations
+ * its rate of every sound of ours is 0 ({@link SoundPhysicsRates}), preventing its reflections over our echoes. Our filter overwrites its new playing-sound evaluations
  * ({@code update_moving_sounds}) every tick ({@link #OWN}). Other sounds use its path: our hearing's filter
  * multiplies its filter ({@link Spr}); OpenAL source has one direct filter, and ours would otherwise remove
  * barriers from every sound for the pall's minutes.
@@ -194,6 +195,19 @@ public final class SoundFilters {
         float lowpassGain();
 
         float lowpassHighs();
+
+        /** What its law asks for now, for a recording ({@link SoundTrace}). */
+        default String law() {
+            return "";
+        }
+    }
+
+    static float hearingOf(SoundInstance sound) {
+        return BOTH.gain(sound);
+    }
+
+    static float highsOf(SoundInstance sound) {
+        return BOTH.highs(sound);
     }
 
     static float hearing(boolean before) {
@@ -371,6 +385,7 @@ public final class SoundFilters {
     }
 
     private static void start(SoundInstance sound, int source) {
+        if (sound instanceof Loud l && l.most() > 1) loud(source, l.most(), l.wide());
         float gain = 1, highs = 1;
         boolean own = sound instanceof Muffled;
         if (own) {
@@ -378,14 +393,14 @@ public final class SoundFilters {
             gain = m.lowpassGain();
             highs = m.lowpassHighs();
         }
-        gain *= BOTH.gain(sound);
+        gain *= BOTH.gain(sound) * Ear.under(sound);
         highs *= Math.max(0.01f, BOTH.highs(sound));
         boolean ours = gain < 0.999f || highs < 0.999f;
         // Sound Physics Remastered just set this sound's filter (at start of Channel.play, event immediately
         // afterward in the same sound-thread task)
-        float[] spr = !own && (ours || sound.isLooping()) ? Spr.now() : null;
-        // manage others' loops every tick during deafness (loops): their Sound Physics filter is needed later too
-        if (spr != null && sound.isLooping()) SPR_AT_START.put(sound, spr);
+        float[] spr = !own ? Spr.now() : null;
+        // others' sounds follow hurt hearing every tick while they play (loops): their Sound Physics filter is needed later too
+        if (spr != null) SPR_AT_START.put(sound, spr);
         float[] f = direct(own, gain, highs, soundPhysics(), spr);
         if (f == null) return;
         set(source, f[0], f[1]);
@@ -417,6 +432,17 @@ public final class SoundFilters {
         return spr != null ? new float[]{gain * spr[0], highs * spr[1]} : new float[]{gain, highs};
     }
 
+    /**
+     * For a playing one-shot of ours whose way does not change: its filter again when hearing has changed. {@code was} is what
+     * it returned last, null at first.
+     */
+    static float[] follow(SoundInstance sound, float gain, float highs, float @Nullable [] was) {
+        float g = BOTH.gain(sound), h = BOTH.highs(sound);
+        if (was != null && same(g, was[0], LOOP_STEP) && same(h, was[1], LOOP_STEP)) return was;
+        if (was != null || g < 0.999f || h < 0.999f) update(sound, gain, highs);
+        return new float[]{g, h};
+    }
+
     /** Each tick for playing sound: new filter parameters (engine flies away, hides behind hill). */
     public static void update(SoundInstance sound, float gain, float highs) {
         ChannelAccess.ChannelHandle handle = Minecraft.getInstance().getSoundManager().soundEngine.instanceToChannel.get(sound);
@@ -424,7 +450,10 @@ public final class SoundFilters {
         float g = gain * BOTH.gain(sound), h = highs * Math.max(0.01f, BOTH.highs(sound));
         // sound is ours ({@link Muffled}): path ours, Sound Physics start filter omitted ({@link #direct});
         // {@link #loops} overwrites its new evaluations after this tick
+        // a loop comes nearer and goes; a one-shot stays as wide as it began
+        float most = sound instanceof Loud l && sound.isLooping() ? l.most() : 1, wide = most > 1 ? ((Loud) sound).wide() : 0;
         handle.execute(channel -> {
+            if (most > 1) loud(channel.source, most, wide);
             set(channel.source, g, h);
             ownPath(sound, channel.source, new float[]{g, h});
         });
@@ -454,12 +483,12 @@ public final class SoundFilters {
                 });
                 continue;
             }
-            if (!sound.isLooping()) continue;
-            float g = BOTH.gain(sound), h = Math.max(0.01f, BOTH.highs(sound));
+            // one-shots too: the ear closes and opens within seconds, a long one would stay as it started
+            float g = BOTH.gain(sound) * Ear.under(sound), h = Math.max(0.01f, BOTH.highs(sound));
             boolean on = g < 0.999f || h < 0.999f;
             float[] was = LOOPS.get(sound);
             if (!on && was == null && !all) continue;
-            if (on && was != null && !soundPhysics() && Math.abs(g - was[0]) < LOOP_STEP && Math.abs(h - was[1]) < LOOP_STEP) continue;
+            if (on && was != null && !soundPhysics() && same(g, was[0], LOOP_STEP) && same(h, was[1], LOOP_STEP)) continue;
             if (on) LOOPS.put(sound, new float[]{g, h});
             else LOOPS.remove(sound);
             e.getValue().execute(channel -> {
@@ -470,6 +499,11 @@ public final class SoundFilters {
                 else if (filter > 0) AL10.alSourcei(channel.source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_NULL);
             });
         }
+    }
+
+    /** Whether two filter values are within {@code step}, or within a tenth of the smaller of them: a step of 0.005 at 0.005 is an audible jump. */
+    static boolean same(float a, float b, float step) {
+        return Math.abs(a - b) < Math.min(step, 0.1f * Math.min(a, b) + 1e-6f);
     }
 
     /** Hearing returned at once: next {@link #loops} restores filters to all others' loops. Client thread. */
@@ -532,6 +566,12 @@ public final class SoundFilters {
             direct = null;
             tried = true;
         }
+    }
+
+    /** A sound over its file ({@link Loud}): its bound in OpenAL (1 by default) and its width. A current context. */
+    static void loud(int source, float most, float radius) {
+        AL10.alSourcef(source, AL10.AL_MAX_GAIN, most);
+        if (AL.getCapabilities().AL_EXT_SOURCE_RADIUS) AL10.alSourcef(source, EXTSourceRadius.AL_SOURCE_RADIUS, radius);
     }
 
     private static void set(int source, float gain, float highs) {

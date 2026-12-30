@@ -10,6 +10,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.scene.view.NoZeros;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -69,7 +70,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
 
     /** Texture slot on the sheet (sheet fractions). */
     public record Sprite(float u0, float v0, float u1, float v1) {
-        /** Vertical midpoint (ribbon — halo middle row). */
+        /** Vertical midpoint (a jet's strip: the halo's middle row). */
         public float vMid() {
             return (v0 + v1) * 0.5f;
         }
@@ -80,7 +81,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private static final List<Slot> SLOTS = new ArrayList<>();
     private static final Sprite[] FIREBALL = new Sprite[FIREBALL_FRAMES],
             FIREBALL_MIRRORED = new Sprite[FIREBALL_FRAMES];
-    private static final Sprite RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
+    private static final Sprite VEIL, RING, FLASH, GLOW, DISC, SPARK, FLAKE, PAPER;
     /**
      * Flame frames ({@code fx/particle/flame_00…31}, {@value #FLAME_SIZE}² — {@code tools/bake_fx} flame-vdb: consecutive frames of a
      * steady fire, JangaFX "Small Campfire", CC0), a loop played at the simulation's own rate ({@code flame.json} "fps"), with their
@@ -120,8 +121,9 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     static {
-        // row 0 and the first eight cells of row 1 are free
+        // row 0 but its first cell, and the first eight cells of row 1, are free
         int x = 8 * CELL;
+        VEIL = slot("fx/particle/veil", 0, 0, CELL, CELL);
         FLASH = slot("fx/particle/flash", x, CELL, CELL, CELL);
         GLOW = slot("far/glow", x + CELL, CELL, CELL, CELL);
         DISC = slot("far/disc", x + 2 * CELL, CELL, 32, 32);
@@ -202,6 +204,11 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     /** Charred paper scrap. */
     public static Sprite paper() {
         return PAPER;
+    }
+
+    /** Wisp of fine dust. */
+    public static Sprite veil() {
+        return VEIL;
     }
 
     public static Sprite flash() {
@@ -315,7 +322,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     private static final Sprite WHITE = new Sprite((DISC.u0 + DISC.u1) / 2 - 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 - 1f / HEIGHT,
             (DISC.u0 + DISC.u1) / 2 + 1f / WIDTH, (DISC.v0 + DISC.v1) / 2 + 1f / HEIGHT);
 
-    /** Gaussian halo without a core (glare, veil, glow; ribbon — trail). */
+    /** Gaussian halo without a core (glare, veil, glow; its middle row: a jet's strip). */
     public static Sprite glow() {
         return GLOW;
     }
@@ -325,15 +332,31 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
         return id;
     }
 
-    /** Background thread: images into slots with their own mip levels, premultiplied alpha. */
-    @Override
-    protected NativeImage[] prepare(ResourceManager resources, ProfilerFiller profiler) {
+    /** The sheet and its copies, as the images are. */
+    static int[][] sheets(ResourceManager resources) {
         int[][] sheets = new int[MIPS + 1][];
         for (int l = 0; l <= MIPS; l++) sheets[l] = new int[(WIDTH >> l) * (HEIGHT >> l)];
         for (Slot s : SLOTS) place(resources, s, sheets);
+        return sheets;
+    }
+
+    /** What the card gets has no block of zeros, in any copy ({@link NoZeros}: NVIDIA 595.84). */
+    static void noZeros(int[][] sheets) {
+        for (int l = 0; l <= MIPS; l++) {
+            int[] sheet = sheets[l];
+            int w = WIDTH >> l;
+            NoZeros.speck(w, HEIGHT >> l, (x, y) -> sheet[y * w + x], (x, y, c) -> sheet[y * w + x] = c);
+        }
+    }
+
+    /** Background thread: images into slots with their own mip levels, premultiplied alpha. */
+    @Override
+    protected NativeImage[] prepare(ResourceManager resources, ProfilerFiller profiler) {
+        int[][] sheets = sheets(resources);
         fireball = read(resources, FIREBALL_LIGHT, FxAtlas::parseFire, Fireball.FALLBACK);
         flame = read(resources, FLAME_DATA, FxAtlas::parseFlame, Flame.FALLBACK);
         emission = emissionTable(sheets[0]);
+        noZeros(sheets);
         NativeImage[] levels = new NativeImage[MIPS + 1];
         for (int l = 0; l <= MIPS; l++) levels[l] = image(sheets[l], WIDTH >> l, HEIGHT >> l);
         return levels;
@@ -386,7 +409,7 @@ public final class FxAtlas extends SimplePreparableReloadListener<NativeImage[]>
     }
 
     /**
-     * Means over sheet slot (u0, v0)–(u1, v1) ({@link #emissionTable}): 4-pixel cells, at least one (ribbon row —
+     * Means over sheet slot (u0, v0)–(u1, v1) ({@link #emissionTable}): 4-pixel cells, at least one (a strip's row —
      * cell around it); out receives {@value #MEANS} numbers per slot pixel. Sheet not loaded yet — false.
      */
     public static boolean means(float u0, float v0, float u1, float v1, float[] out) {

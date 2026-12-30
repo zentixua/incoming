@@ -77,7 +77,7 @@ once, they left the smoke up to .7 s behind. The burst's own steps find them the
 
 ## 4. One step
 All levels step together at 1/20 s: coarse levels hold few bricks, and one clock needs no repair of the flow between steps of
-different length. A frame takes the steps that are due (at most three; more than 1 s late, or .3 s and a frame where the card already makes the frames slow, the past is let go), and a moment whose gas or
+different length. What a strike puts into the air lives in real time however slow the game is, so a frame takes the steps that are due (at most three), and where they are late one step makes up for all of it: up to .4 s long (.25 where the frames share its works), as far as the fastest air crosses two of its cells (`Matter.longer`); it costs what a short one does. Only what a card too slow for it is over 1 s and a frame and a half late, or, while something young bursts, .3 s and a frame, is let go. A client that draws nothing goes on in its ticks, and a gap in which not even a tick ran is crossed at once by a fixed number of long steps (`Matter.strides`), however long it was; one in which the wind takes everything farther than they reach, some kilometres, begins the clouds anew (`Matter.parts`). In the lab (`run.sh gap`: three oil fires and a burst's cloud) what is there after a gap of 5 to 60 s has the matter of an engine that ran through it within .3 %, its height within 7 %, its place and width within 6 %; after 180 s 3 %, 10 % and 3 %, in 58 steps instead of 1800 (`matter/gap.jpg`: after 10 and 180 s, left the one that ran). The cloud of a small nuclear burst (`kt=15`) after 5 s: all within 2 %. A step is halved in a room (`Matter.indoors`), and a moment whose gas or
 speed would cross more than six of its own cells (none counted under .7 m) is cut into up to six parts.
 The steps are twice as long once nothing seen is younger than 2 s (4 s while some air, a great burst's or a jet's, would need more parts than the step may have) and no front has still to pass the eye: of 15 kt in such steps from second 6 on, dust and widths by
 height at seconds 20 and 30 are within a few percent (measured in the lab with the step held), and from second 2 on its height at seconds 4 to 8 is within .5 % and the dust in the air the same (long steps from second 2 against from second 4); a step costs the same.
@@ -99,7 +99,33 @@ height at seconds 20 and 30 are within a few percent (measured in the lab with t
    no flow, the outer edge takes the coarse level's pressure, of its cells with air only (read with the ground's, it drew a draught along the ground wherever a level ends). Every cell with an open face has a pressure, however little air it holds, also when a byte rounds that to none: without one, air
    went in by the face and came out nowhere, 3 m/s faster each second (`run.sh hills`). No brick skips it: haze over a ridge without pressure piles up
    ×15 in half a minute (measured), with it ×1.0.
-6. **Settling:** coarse dust falls at its Stokes speed, lies down on upper faces and leaves the air.
+6. **Leaving:** what falls lies down, the air lays the rest down, and what nobody sees goes into the haze: "The account of matter" below.
+
+### The account of matter
+Every source of matter comes into one account, by kind, and leaves it by three laws: **born = in the air + settled + dispersed**. Each term is counted on the card where it happens (`account.glsl`, by `adv_m.csh`, `stray.csh` (over the outer border), `src_m.csh`, `wave.csh`) and stands
+in the `[matter]` line with what the account misses. A term can be split by cause by giving it more words. The laws are in `Leaving` and `leaving.glsl`, one set of numbers, and none asks for a cloud's age or for whose matter it is. What leaves in a time is a
+closed function of that time and of what the cell holds, so two steps take what one of their sum takes (`LeavingTest`).
+So they need not be asked at every step: each axis has them, with the mixing, about every .4 s for all the time since, and the rays from the eye are cast as rarely (`Shifts`), in different steps, as weather models call their slow physics (WRF: radiation every `radt` minutes, cumulus every `cudt`, the flow every few seconds; on the errors of such splitting Gross et al. 2018, Mon. Wea. Rev. 146, 3505). At every step they cost a card half as much again as the way of all
+matter; what goes on at every step is the way with the air and the fall of coarse dust and grains.
+
+- **Born** is what the sources gave to open air. A source whose place was refused a brick waits for the next step (`MatterEngine.placed`): given into no brick it was lost, a ninth to a quarter of an evening's smoke. `soot given=`, what was asked for, is more
+  only where there is no air.
+- **Settled.** Coarse dust and grains fall at their speeds. Fine dust is grains of 3, 15 and 40 µm; by Stokes' law with slip and drag they fall at .0007, .018 and .12 m/s, and take .71, .21 and .08 of the light. The large go first and what is left falls slower, so
+  the speed follows the density, .0137 m/s fresh and .0007 at last: one number a cell for the sizes, as one-moment schemes of weather models have it (Kessler 1969). Beside separate sizes the settled share is less than .08 off within an hour. So settling
+  alone never clears the air: seven tenths of what fine dust hides would hang for a day.
+- **Laid down.** Beside its fall the moving air lays fine dust down at .002 m/s and soot at .001 (est.: no primary source was read for these two). In the open that is little within an hour.
+- **Mixed.** The wind's eddies stir what is in cells wide enough to hold them, at least four to a wave. Those too small for the cells mix what is in them, by the variance of each one's motion times the time it lasts (Taylor 1921; `Gusts.mixes`), up to the top of the
+  mixed air, 900 to 1500 m (est.). In cells of 64 m no eddy was left, and an evening's haze stayed as deep as it came for as long as it was watched. One cloud in the wind (`run.sh puff`) is 101 m wide and 56 deep after 240 s; plumes over open land have 121 and 53
+  there (Briggs 1973). Cells of 1 m and less hold all the eddies, so near the eye nothing changes.
+- **Dispersed.** What is no longer seen goes into the world's own haze, a third of it in 24 s at most (`PASSES`, est., not physical: too slow for an eye coming nearer to see it go). Seen or not is asked of the whole way of a ray, never of a cell, for a thin sheet shows along its
+  length: 1024 rays for each twentieth of a second, all of .4 s at once, go from the eye all round, shared with the eyes of other views, through the finest cells (`sheer.csh`), with the world's air before what is far, and each brick has the plainest of the last seconds. Under a contrast of .02 (Koschmieder 1924) all of it goes, over .05 (the WMO's
+  for the meteorological optical range; Guide to Instruments and Methods of Observation, No. 8, vol. I, ch. 9) none, between them part. Matter past the 12 km to which it is drawn is not seen; 48 km while a cloud kilometres high is in the air. What a brick gives over a border where none is
+  beside it, for want of slots or for being fainter than is worth one, counts here too (`strayed`).
+
+The dust that shades the land after a great burst is far over that contrast, so it stays for the minutes its own law gives it; settling takes some 4 % of a layer 150 m deep in ten minutes.
+
+**The lasting check**, `run.sh hour`: play, ten quiet minutes, a late blast before the eye. It fails if over .6 of the matter is still in the air, if the store is still so short that cells are over 2 times wider than the setting's, if the account misses 1 %, or if the late blast has cells over 1.25 times wider than in clean
+air. How many bricks are held says little: the store gives what is free to finer cells of what is left. The short form is an evening's haze given at once (`minutes=0 haze=20`). CI, which has no display, goes through the hour with the laws alone (`HourTest`).
 
 **What levels know of each other's speed.** The laws at every edge between them, on all sides alike; two scenes hold them, an even wind and a town seen in a mirror (`run.sh even`, `run.sh mirror`). A fault here shows far off and late: a
 runaway in a storm, a mushroom that leans. So a new place where one level reads another is tried on those two first.
@@ -135,7 +161,7 @@ appears with its own (empty) air when 1 m cells come. A broken wall or a dug pit
 flows through it. Distant terrain without blocks gives the ground height. Doors need no rule: a door is a face.
 
 ### Air shut in, and blocks that change
-A blast in a house, its crater and the walls that fall after it are where a flow runs away first. Four laws keep it (`run.sh rooms`):
+A blast in a house, its crater and the walls that fall after it are where a flow runs away first. These laws keep it (`run.sh rooms`, `run.sh raid`):
 - **Shut air gives way.** Gas made in a room without an outlet has no pressure that solves it, so a pressure begun from the last step's grew unseen, and all of it acted in one step when a wall went (35 to 184 m/s). In a brick
   with such air (`Brick.under`) a cell that has a wall and a shut face over it takes the term of a pocket between bodies (`GIVE`, 1/16 1/m², at most 1/16 of the cell's own openings, `SHARE`; est., not physical). Air under open sky has none, on the ground beside a house or over a cave either.
   It gives way to the pressure over that of the level above there (`above.glsl`), never to the pressure's own height: 900 m from a burst of 15 kt that is 4000 everywhere, and by it every eave of a burning village
@@ -145,13 +171,17 @@ A blast in a house, its crater and the walls that fall after it are where a flow
 - **Levels hear of a fallen wall at different times,** the coarse ones last. Until then a coarse cell that knew a crack where a room has opened takes no more gas than its air would hold at the fine cells' rate (`TOLD`, `restrict.csh`): the
   whole room's gas in that crack had a pressure of 18 500 and drove 450 m/s out of it, the finer level began from that, and as a burst's front passed a quarter whose houses broke the air shot between them at 1140 m/s for some steps (`run.sh unheard`: 2075 m/s without it, 187 with it).
   Where a coarse level knows less air for good (a row of blocks parts a flat cell, or the widest levels stand on surfaces alone) it takes less gas too: only its first guess of the pressure is weaker, the fine cells keep their gas.
+- **One face, one openness.** Bricks are read at different times, changed and fine ones first; one not read yet is guessed, by one height for a chunk that is not there. So two that share a side may know other ground: open air met a wall that was there for one of them only, and each solved its own. Air and smoke came
+  out of such a wall, and where a level ends the coarser one's pressure drove the finer air at every step and was never relieved: five fires in a hilly town, wind 6 m/s, no blast, had 81 m/s and a leak of 10 1/s, in another soot grew by 17 % in 5 s. In players' games it was 270 to 1380 m/s, from the second a brick of the widest cells
+  was born beside the others. Now a face on a brick's side is open as far as the less open of the two has it, and at the end of a level it is shut where the coarser cells have it shut (`ends.csh`, `MatterEngine.agree`): 25 to 34 m/s while the ground is guessed, 20 as over known ground once it is read, no soot made. It runs only in steps in which bricks came,
+  went or were read; where all is read it shuts only a room apart at the end of its level, whose air no coarser cell keeps, and a strike on a field or in a house is the same to the byte.
 - **Torn air makes no matter.** Where the flow parts by more than half a cell in a step (`tears`, `stats.csh`) the next step keeps the ways of the matter in order there, as beside a body: else more is taken from a cell than it holds.
 - **Bricks come and go, matter stays.** A new brick shares each parent cell's matter out by the air of its own cells (`birth.csh`); by the parent's air it would be made or lost wherever the two know different ground, as where the player has left and blocks are only guessed. What lands in guessed ground goes to the nearest open cell. A brick that goes
   gives its parent all it holds, also the rooms its parent's averages leave out (`filled.csh`). Lab `far`: held stays within .5 % of given while the eye goes 3 km away and comes back.
 - **Filled cells give theirs away.** What a cell held when blocks came to stand in it goes to the nearest open cell, up to four cells away (`filled.csh`; where finer bricks hold the place, they give theirs; at the edge of a level a cell whose only way leads over it loses its own), and air stands still at a face that was shut.
 
 **Net:** `Runaway` looks at each reading and logs `[matter] RUNAWAY` at once: soot over 1.1 times what was given; soot that comes back, 1 % of what was given and 20 m² less missing than at a reading of the 10 s before (what a wall, the wind or a source without air took never returns); air over
-250 m/s for .4 s; or cells that hold no number. The line ends with where: the bricks of the fastest air and of the worst leak in the world's blocks, and what was given last nearest to them. The reading adds the cells up as exact numbers (`stats.csh`: whole 32s and 2⁻²⁴ parts of one in two counters): old smoke lies in cells of 64 m as a few millionths of a square metre in a cubic one, and counted in hundred-thousandths 1000 m² of it read as none and
+250 m/s for .4 s, where a great cloud rises over what its own law asks of its axis (`MatterEngine.asks`: 415 m/s ten seconds after 300 kt, more than sound), and that at least 340; or cells that hold no number. The line ends with where: the bricks of the fastest air and of the worst leak in the world's blocks, and what was given last nearest to them. The reading adds the cells up as exact numbers (`stats.csh`: whole 32s and 2⁻²⁴ parts of one in two counters): old smoke lies in cells of 64 m as a few millionths of a square metre in a cubic one, and counted in hundred-thousandths 1000 m² of it read as none and
 20 000 as 22 400 (`run.sh rooms … only=thin`). What each pass makes or loses, and which brick, `Balance` tells in the lab (`only=born`, `only=street`): in rounding, over 10 s of a raid 7 m² of soot in 85 000.
 
 ### Moving bodies
@@ -288,8 +318,8 @@ In the game, one missile and a Grad raid:
 call in: `Matter.add(source, at)`.
 
 Everything that smokes or raises dust goes through it: strikes, ground dust, collapse, ejecta, condensation, water blasts, launches, fires, the
-nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the Wilson shell are light and a
-thin shell, drawn by their law (`nuke-mushroom.md`).
+nuclear cloud, wave and fire storm. Trails and wisps thinner than a cell are drawn as lines (`ThinSmoke`); the fireball and the condensation rings are light and
+thin mist, drawn by their law (`nuke-mushroom.md`, `RingPass`).
 
 ## 11. Known risks
 | Risk | Answer |

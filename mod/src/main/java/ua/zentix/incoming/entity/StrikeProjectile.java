@@ -26,6 +26,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import ua.zentix.base.api.Trace;
 import ua.zentix.incoming.Incoming;
 import ua.zentix.incoming.entity.flight.ChunkHold;
 import ua.zentix.incoming.entity.flight.ProximityFuse;
@@ -41,6 +42,7 @@ import ua.zentix.base.api.Air;
 import ua.zentix.incoming.util.Local;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.util.TerrainSurvey;
+import ua.zentix.incoming.net.ClientHooks;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.strike.CameraLink;
@@ -271,6 +273,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Client: server positions, one per tick ({@link ArrivalQueue}); server-tick packets arrive unevenly. */
     private final ArrivalQueue arrivals = new ArrivalQueue();
+    /** Client: what the far view drew farther than this, blocks, from the nearest place the clock may start at is not made up, but jumped over: the server has moved it. */
+    private static final double SEEN_OFF = 8;
+    /** Client: from its path to where the far view drew it as it came, and its clock then ({@link #comeInFlight}). */
+    private Vec3 cameOff = Vec3.ZERO;
+    private double cameAt;
     /** Client: how it left its carrier in flight, while shown from there ({@link Release}). */
     @Nullable
     private Release released;
@@ -686,6 +693,9 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
     /** Client: bank at the previous and the current client tick ({@link #roll(float)}). */
     private float rollO, rollNow;
     private boolean rollSeen;
+    /** Client: bank the far view drew it with as it came less its own then, degrees ({@link #comeInFlight}); it goes by this share a tick. */
+    private float rollOff;
+    private static final float ROLL_OFF = 0.75f;
 
     /**
      * Last server-tick displacement, blocks/tick (synchronized on client). Actual motion for sound
@@ -804,7 +814,8 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         super.tick();
         if (level().isClientSide) {
             clientLerp();
-            float r = roll();
+            float r = roll() + rollOff;
+            rollOff *= ROLL_OFF;
             rollO = rollSeen ? rollNow : r;
             rollNow = r;
             rollSeen = true;
@@ -840,10 +851,17 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             holdTargetArea(level);
             surveyAhead(level);
             syncSpeed();
+            trace();
         } catch (RuntimeException e) {
             Incoming.LOG.error("Projectile {} {} at {} failed with an exception and was removed", getType().getDescriptionId(), getUUID(), blockPosition(), e);
             discard();
         }
+    }
+
+    /** Where it is, once a second, for a Java recording. */
+    private void trace() {
+        if (age % 20 == 0 && Trace.on()) Trace.write("strike.at", position(), 20 * speed, position().distanceTo(aimPoint()), "m/s, m to its target: %s %s%s, %s%s", weapon().getSerializedName(), Orders.brief(getUUID()), round == null ? "" : " round " + Orders.brief(round.round()),
+                flightPhase().getSerializedName(), virtual ? ", off-world" : "");
     }
 
     /**
@@ -869,6 +887,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             checkSiren(level);
             holdTargetArea(level);
             surveyAhead(level);
+            trace();
         } catch (RuntimeException e) {
             Incoming.LOG.error("Projectile {} {} off-world at {} failed with an exception and was removed", getType().getDescriptionId(), getUUID(), blockPosition(), e);
             discard();
@@ -886,6 +905,11 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
             return level.isPositionEntityTicking(here) && Terrain.ready(level, here);
         }
         return clearAhead(level, position());
+    }
+
+    /** Off-world it has come to its end; it bursts once in the world. */
+    protected final boolean arrived() {
+        return arrived;
     }
 
     /** Projectile can reenter here: entire forward path ready and ticking ({@link VirtualFlights#clearAhead}). */
@@ -1832,6 +1856,42 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         }
     }
 
+    /** Client: all the data that came with the entity are there. */
+    @Override
+    public void onSyncedDataUpdated(java.util.List<SynchedEntityData.DataValue<?>> changed) {
+        super.onSyncedDataUpdated(changed);
+        if (level().isClientSide && tickCount == 0 && arrivals.latest() == null) comeInFlight();
+    }
+
+    /**
+     * Client: it came flying, from a far flight as a rule. It goes on from where the far view drew it, without a stop ({@link ArrivalQueue#join}); what the
+     * far view was off its path (straight lines between packets) is made up over {@link Release#SEAT_TICKS}.
+     */
+    private void comeInFlight() {
+        Vec3 step = velocity();
+        double v2 = step.lengthSqr();
+        if (v2 < 1e-6 || flightPhase().onLauncher()) return;
+        Vec3 at = position(), seen = ClientHooks.get().drawnFlight(getUUID());
+        double ahead = seen == null ? 0 : Math.clamp(seen.subtract(at).dot(step) / v2, -ArrivalQueue.BACK, ArrivalQueue.MAX_DEBT);
+        arrivals.join(new ArrivalQueue.Sample(at.x, at.y, at.z, getYRot(), getXRot()), step, ahead);
+        Vec3 on = at.add(step.scale(ahead));
+        Vec3 off = seen == null ? Vec3.ZERO : seen.subtract(on);
+        if (off.lengthSqr() > SEEN_OFF * SEEN_OFF) off = Vec3.ZERO;
+        cameOff = off;
+        cameAt = ahead;
+        Vec3 is = on.add(off);
+        setPos(is);
+        xo = xOld = is.x;
+        yo = yOld = is.y;
+        zo = zOld = is.z;
+        float bank = ClientHooks.get().drawnBank(getUUID());
+        if (!Float.isNaN(bank)) {
+            rollOff = Mth.wrapDegrees(bank - roll());
+            rollO = rollNow = bank;
+            rollSeen = true;
+        }
+    }
+
     /**
      * Age/phase age sent with entity spawn: clients first seeing projectile mid-phase
      * (approaching, reentry) see animations (doors, wings, launcher exit) at same point as server.
@@ -1871,7 +1931,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
         ArrivalQueue.Sample s = arrivals.next(getX(), getY(), getZ(), getYRot(), getXRot());
         if (clientRail()) return;
         if (s == null) return;
-        Vec3 seat = released == null ? Vec3.ZERO : released.offset(arrivals);
+        Vec3 seat = released != null ? released.offset(arrivals) : Release.offset(cameOff, arrivals.shown() - cameAt);
         lerpPositionAndRotationStep(1, s.x() + seat.x, s.y() + seat.y, s.z() + seat.z, s.yRot(), s.xRot());
     }
 
@@ -1882,8 +1942,7 @@ public abstract class StrikeProjectile extends Entity implements IEntityWithComp
 
     /** Client: it came with the way it left its carrier ({@link Release}). */
     final void showRelease(CompoundTag tag) {
-        Release r = Release.load(tag);
-        if (r != null) released = r.begin(this, arrivals);
+        released = Release.told(released, tag, this, arrivals);
     }
 
     /** Where players who have no entity of it see it ({@code strike.FarFlights}): its position, but for one just released from a carrier. */

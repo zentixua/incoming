@@ -40,6 +40,8 @@ light and transmittance in front of a point (layer quads, probes, glass).
   where the flow has drawn the first one's lumps out: `torn` in `coords.csh` measures that on the carried coordinates themselves, at every node and step.
 - Why by place: one life for the whole cloud, by its fastest gas, let a jet of 7 m/s inside a burning house change the face of the calm smoke over it every
   0.2 to 0.3 s, a jerk 4 times a second. One long life for all draws out the caps of a burst.
+- A lump is as wide as six cells, so a turn goes by how wide the cells that hold matter are seen from the eye (`MatterPicture.seen`, in the mean over the view): up to twice the MEDIUM setting's angle as said here, wider ones live longer by the power 2/3 (`calmer`), as eddies do. While a great round cloud rises (`MatterEngine.rolls`) the pace is as ever. With one pace for all sizes a crowded
+  sky, whose cells were 64 times coarser, was one lump: every 1.6 s a part of the cloud was gone within .2 s, and it flowed on. `run.sh town` with `jumps.py patch=.25` holds it: .5 % of the picture's patches changed by over 6 levels within a third of a second, now .1 (.04 with no turns at all).
 - The cloud never changes its face at once. Each lump, some 6 m wide (from cells of 2 m on, as many cells), turns from one phase to the other at a moment of its own that goes with the gas
   (`moment` in `node.glsl`): at any time some are turning, most show one piece. The two mixed over the whole cloud all the while blur its caps; turned everywhere at
   once a fire's smoke jumped every 0.8 s. The turn goes on in every frame (`GOS`), not with the solutions, evenly in the time
@@ -173,6 +175,10 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
 - The detail is a third of the march on a card. It is left out behind nine tenths of cover, and its own shade where a sample gives under 3 %:
   a tenth of a brightness step of 255 near, two tenths in a raid. Measured dearer and not used: noise from coarser levels of the texture, one flat
   loop of samples, the tilings read by index, a brick's record kept from sample to sample.
+- **On a card that falls behind** the picture has fewer rays (`Screen.rays`, `Relief.rays`): fewer pixels in the same textures, down to half as many each way. The past goes on, read by its place on the screen (`LAST` in
+  `resolve.csh`), and detail finer than a pixel fades by its own law, so a change shows neither in shape nor in light, only in how sharp the folds are. Rays go first because that is seen least: longer steps of a ray eat thin smoke, and light refreshed later
+  stands still while the smoke moves. The front volume keeps its size, for others read it.
+  All rays and short steps on the left, a quarter of the rays on the right, below with steps of .1 s too (a missile after 1 and 2 s): ![weak card](weak-card.jpg)
 - The past is found by the matter's own motion, so the distance a ray reports is never behind the eye: a step back from a dense front stops where the march
   began, or a view from inside loses its past and shows dots. The motion is stored as an offset: a place in half floats is a fifth of a pixel
   off, and a still picture gathered that way breaks into blocks.
@@ -270,6 +276,11 @@ engine), when the player goes to another world or leaves, and when the engine is
   whole ball as white pillars.
 - **The world's fog.** Fog that begins well before the edge of the drawn world (under water, in lava, in the Nether, blindness) hides matter as it hides
   blocks (`FOG` in `march.csh`, `FxFrame.Fog.thick`); and takes its shadow from what is hidden too; fog that only closes the edge does not. A world without a sun has no shadow of the matter.
+- **The colour of a shader pack's air** (`PackAir`, `FarAir`; `-Dzentix.pack_air=false` leaves the game's fog colour). The pack's haze never touches the matter, and the game's fog colour, which a pack ignores, made of a far cloud
+  in rain a flat violet cut-out. So far matter fades to the light of the pack's own far air, read from the pack's finished picture before the layer draws: 96 x 54 of its pixels and which of them are sky, some 16 times a second,
+  some frames late and never waited for. It is the light of the lowest sky over the land, by sixteen ways round the eye in the world (`Sky.round`, `AIRS` in `march.csh`), so it is the same whichever way the eye turns; a look over a
+  hill, where the sky is darker, is left while a better one is remembered. What was read is kept as a share of the open sky's light and given up as that light changes: a dawn's horizon is no such share of the day's. How thick the air is stays ours (`Sight.Air`): a picture tells of the air over the land alone, and clouds' shadows on the land pass for air in it. In rain, with that thickness, the cap of a far cloud is one even patch of the horizon's light, a
+  little paler than the sky behind it: [rain and sunset, Photon and BSL, before and after](pack-air.jpg).
 - **Time.** The past is found by the time of the matter, not of the clock: with `/tick freeze`, a pause or a slow `/tick rate` the picture stands and
   sharpens. The past is dropped where the eye was put elsewhere (over 8 m in a frame and faster than 1000 m/s): a camera on a projectile keeps it.
   Where the sixteen pixels round the place it is taken from see the scene at one distance it is read by a curve (Catmull-Rom, `resolve.csh`): read evenly it is blurred anew by every frame, and slow far matter in motion lost a quarter of
@@ -282,4 +293,5 @@ engine), when the player goes to another world or leaves, and when the engine is
   left anew at its age; other sources and bodies are refused, and without a kept cloud nothing is held.
 - **Off.** Without OpenGL 4.3, after a stall of over a second (`MatterCost`, `GpuWatch`) or an error (a shader, no memory) the engine frees all
   and stays off until the game restarts: one log line `[matter] off for this session: <why>` and one chat line (`incoming.matter.*`), which
-  the guide's FAQ describes. No older model takes its place.
+  the guide's FAQ describes. No older model takes its place. After a stall, which may be another program's, only
+  the programs stay and nothing runs; it comes back in its coarsest cells after a minute (two the second time, never the third) once 600 frames in a row were under 50 ms (`MatterDraw.Rest`).

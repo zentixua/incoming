@@ -1,5 +1,6 @@
 package ua.zentix.incoming.client.fx;
 
+import ua.zentix.base.api.Trace;
 import ua.zentix.scene.sound.BlastEchoes;
 import ua.zentix.blast.client.BlastSound;
 import ua.zentix.scene.sound.Ear;
@@ -41,7 +42,7 @@ import ua.zentix.incoming.warhead.GroundMaterial;
 /**
  * What players see and hear in nearby explosions: flash from the cloud model ({@link CloudModel}), solid matter as particles —
  * fragments, sparks, soil clods, tongues of flame while fuel burns; the fireball is {@link FarBlasts}',
- * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud a ribbon. Sound, hearing effects and body impulse arrive together
+ * smoke and dust are the matter engine's ({@code client/matter}), the condensation cloud thin smoke ({@code ThinSmoke}). Sound, hearing effects and body impulse arrive together
  * with the shock front (17 blocks per tick). Underground bombs retain their previous visuals.
  */
 public final class BlastEffects {
@@ -57,6 +58,7 @@ public final class BlastEffects {
         if (level != null) Deafness.announce(p.seed(), level.getGameTime(), p.pos().x, p.pos().z, p.show());
         // one cloud per blast: shared by the billows, distant visuals and the flash with particles here
         CloudModel cloud = FarBlasts.add(p);
+        if (Trace.on()) Trace.write("blast.shown", p.pos(), BlastSource.of(p).chargeKg(), Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(p.pos()), "kg, m from the eye: %s", p.weaponType());
         // crater fuel: the server sends its block fire in a separate packet (fuelFire); in replays recorded before that packet and for
         // a blast without a server (sandbox), smoke and rumble remain at the impact point as before
         if (!p.fuelApart() && cloud != null && cloud.poolWatts > 0) legacyPool(p.pos(), cloud.pool);
@@ -785,8 +787,7 @@ public final class BlastEffects {
     }
 
     /**
-     * Fallen material: dust above it (its volume of material, no heat — near the ground, with the wind; drawn by the layer)
-     * and its sound. A strike's collapse ({@code fall} above 0) clatters as the nuclear ruins do ({@link StrikeClatter}: its
+     * Fallen material and its sound. A strike's collapse ({@code fall} above 0) clatters as the nuclear ruins do ({@link StrikeClatter}: its
      * mass falling its mean height); the surface subsiding into a bomb's cavity is a ground rumble.
      */
     public static void collapse(S2C.Collapse p) {
@@ -831,15 +832,15 @@ public final class BlastEffects {
                 Double.doubleToLongBits(pos.x * 17 + pos.z), gas, resent);
     }
 
-    /** The collapse's dust cloud, live or resent at its age ({@link FarBlasts.Resent}). */
+    /** What a collapse shows, live or resent at its age ({@link FarBlasts.Resent}); its dust only where a recording has no fall of its own. */
     public static void collapseCloud(S2C.Collapse p, FarBlasts.@Nullable Resent resent) {
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null) return;
         Vec3 pos = p.pos();
         GroundMaterial mat = GroundMaterial.byId(p.material());
         BlastSource none = new BlastSource(WeaponType.BUNKER, 0, 0, true, true);
-        double r = Math.cbrt(3 * p.volume() / (4 * Math.PI));
-        ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
+        // ground that sinks falls in the world, and the destruction library's blows give its dust
+        if (p.fall() > 0) ua.zentix.incoming.client.matter.MatterGame.collapse(mat, pos, p.volume(), p.fall(), resent == null ? 0 : resent.ticks(), Double.doubleToLongBits(pos.x * 13 + pos.z));
         FarBlasts.cloud(world, none, CloudModel.cold(none, FarBlasts.air(world, pos, resent)), pos, mat,
                 Double.doubleToLongBits(pos.x * 13 + pos.z), thud(BuriedBlast.collapseTnt(p.volume())), resent);
     }

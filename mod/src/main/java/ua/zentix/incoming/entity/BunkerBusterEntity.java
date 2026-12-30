@@ -36,10 +36,12 @@ import ua.zentix.incoming.strike.WeaponSpec;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.target.Target;
 import ua.zentix.base.api.Air;
+import ua.zentix.base.api.BlockWriter;
 import ua.zentix.incoming.util.Nbt;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.MaterialPath;
 import ua.zentix.incoming.warhead.Penetration;
+import ua.zentix.incoming.warhead.StrikeWiring;
 import ua.zentix.incoming.warhead.Warheads;
 
 import java.util.ArrayList;
@@ -63,6 +65,8 @@ public class BunkerBusterEntity extends StrikeProjectile {
      * B-2's, against the belly between the open doors (the model's belly at 0.93, the bomb's radius 0.4). Presentation.
      */
     private static final Vec3 BAY = new Vec3(0, BombDrop.DROP_BELOW - 1.4, 0);
+    /** Blocks it falls in the ticks it stays off-world with its B-2 ({@link Release#TOGETHER}: 25), and the clearance it comes into the world with. */
+    private static final double LOW = 40;
     /** Void sensor arms after this many meters of solid medium behind the bomb (as before: 4 blocks). */
     public static final double SENSOR_SOLID = 4;
     /** A softer medium (S at least this value) does not arm the void sensor ({@link #arms}). */
@@ -125,6 +129,16 @@ public class BunkerBusterEntity extends StrikeProjectile {
     @Override
     public boolean acceptsRetarget() {
         return false;
+    }
+
+    /**
+     * Dropped off-world, it comes into the world no sooner than its B-2 may ({@link Release#TOGETHER}), unless it comes to its end first or
+     * ground or a building stands in its way: off-world it would fly through.
+     */
+    @Override
+    public boolean canMaterialize(ServerLevel level) {
+        return (arrived() || flightPhase() != FlightPhase.TERMINAL || phaseAge() >= Release.TOGETHER
+                || getY() - LOW < reliefStraightAhead(level, Release.TOGETHER * speed)) && super.canMaterialize(level);
     }
 
     /** Ground entry point (for bore smoke and gas venting). */
@@ -423,7 +437,10 @@ public class BunkerBusterEntity extends StrikeProjectile {
         // path follows its penetration law either way)
         if (!Claims.allows(level, new ClaimQuery(level, bomb,
                 ModDamageTypes.source(level, ModDamageTypes.KINETIC, bomb, null), bomb.position()), p)) return;
-        ColumnScar.replace(level, p, s, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        BlockWriter.logged(level, p, () -> StrikeWiring.cause(bomb.rules(), bomb.ownerId(), bomb.getType()), () -> {
+            ColumnScar.replace(level, p, s, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            return true;
+        });
     }
 
     /** A 13.6 t body at hundreds of meters per second kills whoever is in this tick's bomb path (body impact). */

@@ -159,7 +159,7 @@ final class LabStrikes {
             List<Release> of = new ArrayList<>();
             if (k > 0 && age < dt && waves && age <= 1e-4) e.wave(source.wave(), x, z, age, 5 + k);
             for (Emitter m : source.emitters().subList(first, last)) { Release r = Release.of(m, x, base + hob, z, from, age + dt); if (r != null) of.add(r); }
-            pent[k] = Release.indoors(of, world, x, base + hob, z, pent[k], dt); now.addAll(of);
+            pent[k] = Release.indoors(of, world, x, base + hob, z, pent[k], dt, age); now.addAll(of);
         }
         for (Release r : now) { Amounts a = r.amounts(); given[0] += a.soot(); given[1] += a.fine(); given[2] += a.coarse(); given[3] += a.heat(); given[4] += a.mist(); given[5] += a.grains(); }
         return now;

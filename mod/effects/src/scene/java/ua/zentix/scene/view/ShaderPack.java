@@ -2,7 +2,9 @@ package ua.zentix.scene.view;
 
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.Base;
 
@@ -10,6 +12,8 @@ import ua.zentix.base.Base;
 public final class ShaderPack {
     @Nullable
     private static BooleanSupplier pack, sun;
+    @Nullable
+    private static Supplier<?> which;
 
     private ShaderPack() {}
 
@@ -33,6 +37,18 @@ public final class ShaderPack {
             Base.LOG.warn("Iris did not say whether it draws shadows", e);
             sun = () -> false;
             return false;
+        }
+    }
+
+    /** The pack as loaded: another object after another pack, or the same with other settings, is loaded; null: none, or Iris does not say (its public API does not tell). */
+    @Nullable
+    public static Object which() {
+        try {
+            if (which == null) which = MethodHandleProxies.asInterfaceInstance(Supplier.class, MethodHandles.publicLookup().unreflect(Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPack")));
+            return which.get() instanceof Optional<?> o ? o.orElse(null) : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            which = () -> null;
+            return null;
         }
     }
 

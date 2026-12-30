@@ -39,7 +39,7 @@ import java.util.List;
 
 /**
  * Nuclear strike visuals in the world (DESIGN-nuke §6): amber sky and black rain use their own
- * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall and Wilson cloud ({@link BlastWall}) are
+ * pass; the fireball, mushroom and water column ({@link NukeBall}), dust wall ({@link BlastWall}) and rings of mist ({@link NukeRings}) are
  * volumes in the effects layer pall pass; light around the ball uses particle lighting and glare with veiling light there ({@link #fireballs}).
  * <p>
  * The far clipping plane in 1.21.1 is 4 × render distance, while a 15 kt mushroom is 10 km tall. Everything
@@ -53,7 +53,7 @@ public final class NukeRenderer {
     private static final ResourceLocation RAIN = Incoming.id("textures/nuke/rain.png");
     private static final float[][] ICOSPHERE = Icosphere.build(3);
     /** Frame ball light ({@link BlackBody#light}), world-space cap center, glare parameters ({@link Sight#light}). */
-    private static final double[] BALL = new double[4], CENTRE = new double[3], GLARE = new double[5];
+    private static final double[] BALL = new double[4], CENTRE = new double[3], GLARE = new double[5], WORLD = new double[4];
     private static final double[] PICTURE = new double[4];
 
     /** Analytic circular glow ({@code nuke_flare}): flash afterimage. */
@@ -143,7 +143,7 @@ public final class NukeRenderer {
 
     /**
      * Light around the fireball and cap (DESIGN-nuke, step M2) — the mushroom volume draws their body ({@link NukeBall}): the ball
-     * lights frame particles and ribbons ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
+     * lights frame particles and trails ({@link FxLights}: dust and smoke near the ball), and produces glare and veiling light in the eye
      * ({@link FarSprites#eyeLight}), with body visibility probes (occlusion by terrain and buildings, with Distant Horizons LOD,
      * pall and dust wall, other mushrooms' caps and stems). Brightness is a black body at the cap's
      * visible outer temperature ({@link FlashLight#source}): while still a ball, it is brighter than the daytime sky for
@@ -171,15 +171,16 @@ public final class NukeRenderer {
             double dx = CENTRE[0] - cam.x, dy = CENTRE[1] - cam.y, dz = CENTRE[2] - cam.z, r = d.blocks(s.capR());
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
             // color: particle light is linear per unit brightness; glare and veiling light use screen color, with the brightest channel at 1
-            double bright = Math.max(BALL[3], 1e-12); float lr = (float) (BALL[0] / bright), lg = (float) (BALL[1] / bright), lb = (float) (BALL[2] / bright);
+            FlashLight.world(s, d.yieldKt(), d.surface(), WORLD);
+            double bright = Math.max(WORLD[3], 1e-12); float lr = (float) (WORLD[0] / bright), lg = (float) (WORLD[1] / bright), lb = (float) (WORLD[2] / bright);
             double top = Math.max(PICTURE[0], Math.max(PICTURE[1], PICTURE[2]));
             float cr = (float) Math.pow(PICTURE[0] / top, 1 / 2.2), cg = (float) Math.pow(PICTURE[1] / top, 1 / 2.2), cb = (float) Math.pow(PICTURE[2] / top, 1 / 2.2);
             double air = NukeBall.air(d, cam, view.range()).transmittance(d.metres(dist), d.metres(dy)), seen = PICTURE[3] * exposure * air;
             // ball fire on screen (fraction of white), with fire exposure: glare and veiling light do not exceed it
-            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt);
-            // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall
-            double framed = BALL[3] * NukeLight.frameExposure();
-            if (surface >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
+            double shown = NukeExposure.capShown(PICTURE[0] * adapt * air, PICTURE[1] * adapt * air, PICTURE[2] * adapt * air, adapt) * NukeLight.rise(a, view.partial());
+            // the ball's light on layer particles and smoke at the frame's one exposure, as on the world and the pall; in a mine none comes to them
+            double framed = WORLD[3] * NukeLight.frameExposure() * NukeLight.rise(a, view.partial()) * NukeLight.reached();
+            if (WORLD[3] * exposure >= 1e-3) lights.add(dx, dy, dz, r, framed, Math.min(1, Math.pow(framed, 1 / 2.2)), lr, lg, lb);
             // glare follows how the frame sees the surface: with ball exposure set by it through the air (fx_nuke_ball), and overexposure
             double body = PICTURE[3] * adapt * air;
             double exposed = body * NukeExposure.gain(body, adapt) * (FxViews.secondary() ? 1 : NukeFlash.overexposure(a, view.partial())) + NukeExposure.halo(PICTURE[3]);

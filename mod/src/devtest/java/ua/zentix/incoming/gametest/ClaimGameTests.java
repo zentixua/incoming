@@ -272,7 +272,16 @@ public final class ClaimGameTests {
         Map<BlockPos, BlockState> was = chunkBlocks(level, home);
         Handler handler = Handler.install(h, new LongOpenHashSet(new long[]{key}));
         StrikeGameTests.afterTest(h, () -> NuclearStrikes.resetForTest(level));
+        // a player whose client has shown the wave's work already and asks what the server knows
+        var viewer = new net.neoforged.neoforge.common.util.FakePlayer(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "claim-viewer"));
+        viewer.setChunkTrackingView(net.minecraft.server.level.ChunkTrackingView.of(home.getPos(), 4));
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(centre)), 1, false, null, 0.1f);
+        boolean[] waited = {false};
+        h.onEachTick(() -> {
+            if (scarred(level, home, d)) return;
+            if (ua.zentix.incoming.work.ChunkDelivery.standing(level, viewer, new long[] {key}).length == 0) waited[0] = true;
+            else h.assertFalse(waited[0], "said to stand while its ruins were still to be decided");
+        });
         h.succeedWhen(() -> {
             h.assertTrue(scarred(level, home, d) && scarred(level, beside, d), "ruins not done yet");
             h.assertTrue(h.getLevel().getBlockState(glassBeside).isAir(), "the unclaimed chunk kept its glass: the wave did not reach it");
@@ -283,6 +292,8 @@ public final class ClaimGameTests {
                 if (!now.equals(e.getValue())) changed.add(e.getKey().toShortString() + " " + e.getValue() + " -> " + now);
             }
             h.assertTrue(changed.isEmpty(), changed.size() + " blocks changed in the claimed chunk, first " + changed.subList(0, Math.min(8, changed.size())));
+            h.assertTrue(waited[0], "never said that ruins may come");
+            h.assertTrue(ua.zentix.incoming.work.ChunkDelivery.standing(level, viewer, new long[] {key}).length == 1, "the client is not told that the claimed chunk stands: its houses stay gone");
             NuclearClaims claims = NuclearClaims.get(level);
             h.assertTrue(claims.denied(d.id(), key), "the denial was not stored for the detonation");
             h.assertFalse(claims.denied(d.id(), beside.getPos().toLong()), "the unclaimed chunk was denied");
@@ -295,6 +306,38 @@ public final class ClaimGameTests {
             h.assertTrue(handler.queries == asked, "a stored denial asked the handlers again");
             h.assertTrue(handler.queriesWithEntities == 0, "a claim query for blocks carried entities");
         });
+    }
+
+    /** What hung on a wall goes with it as the ruins are written, not when the game next looks for the wall; on a claim it stays. */
+    @GameTest(template = "range", timeoutTicks = 3000, batch = "nuke_hung", skyAccess = true)
+    public static void aPictureGoesWithItsWall(GameTestHelper h) {
+        StrikeGameTests.gameSpeed(h);
+        ServerLevel level = h.getLevel();
+        BlockPos centre = NuclearGameTests.CENTER;
+        LevelChunk home = level.getChunkAt(h.absolutePos(centre)), beside = level.getChunkAt(h.absolutePos(centre.east(16)));
+        var kept = hang(level, glassIn(h, home));
+        var gone = hang(level, glassIn(h, beside));
+        h.assertTrue(kept.survives() && gone.survives(), "the frames do not hang");
+        Handler.install(h, new LongOpenHashSet(new long[]{home.getPos().toLong()}));
+        StrikeGameTests.afterTest(h, () -> {
+            kept.discard();
+            NuclearStrikes.resetForTest(level);
+        });
+        Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(centre)), 1, false, null, 0.1f);
+        h.onEachTick(() -> {
+            if (scarred(level, beside, d)) h.assertTrue(gone.isRemoved(), "it hangs in the air without its wall");
+        });
+        h.succeedWhen(() -> {
+            h.assertTrue(scarred(level, home, d) && scarred(level, beside, d), "ruins not done yet");
+            h.assertFalse(kept.isRemoved(), "the frame on the claimed wall is gone");
+        });
+    }
+
+    /** An item frame on the north side of a block. */
+    private static net.minecraft.world.entity.decoration.ItemFrame hang(ServerLevel level, BlockPos wall) {
+        var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, wall.north(), net.minecraft.core.Direction.NORTH);
+        level.addFreshEntity(frame);
+        return frame;
     }
 
     /**

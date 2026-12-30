@@ -120,6 +120,16 @@ versionRange = "[1.113,)"
 ordering = "NONE"
 side = "BOTH"
 
+# Neo-Ledger is optional: what blasts, falls and fires change goes into its block log (compat/ledger). Any version: with an
+# incompatible API the log stays without our blocks, with one log message.
+[[dependencies.${mod_id}]]
+modId = "ledger"
+type = "optional"
+reason = "Block log and rollback: blocks that blasts, collapses and fires move"
+versionRange = "[0,)"
+ordering = "NONE"
+side = "BOTH"
+
 # FTB Teams is optional: a party is one side for spotting, the SAM, targeting and launcher links
 # (compat/ftbteams); 2101.1.0, its first 1.21.1 build, has every API call the bridge makes.
 [[dependencies.${mod_id}]]
