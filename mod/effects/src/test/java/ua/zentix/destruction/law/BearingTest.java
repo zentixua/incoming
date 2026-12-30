@@ -38,6 +38,12 @@ class BearingTest {
         assertTrue(Bearing.bears(hung, 0, 4, 2), "the head of a post with a floor beside it");
     }
 
+    @Test
+    void whatHangsOnItAloneIsAskedAbout() {
+        Town two = new Town().set(0, 5, 0, Stuffs.GOODS).set(1, 5, 0, Stuffs.GOODS);
+        assertTrue(Bearing.bears(two, 0, 5, 0), "one of two in the air");
+    }
+
     /** Every block of the reference houses that is said to bear nothing, taken alone out of the whole. */
     @Test
     void theWholeLawSaysTheSame() {

@@ -8,7 +8,7 @@ import java.util.PriorityQueue;
  * second of a burning town, and none of them carries anything. Where this is not plain at a glance the answer is that it bears: then the frame decides.
  * <p>
  * It bears nothing if nothing lies on it, it stands on something itself, so it is no part of a span, and all that touches it stands on its own foot and has a way to the land without it, no
- * longer than one course of its material reaches ({@link Frame#course}): what is under it is then no beam that needs its depth. Or if it is joined to one block alone: nothing goes over it.
+ * longer than one course of its material reaches ({@link Frame#course}): what is under it is then no beam that needs its depth. Or if it is joined to one block alone that has such a way: nothing goes over it.
  */
 public final class Bearing {
     /** Blocks one question goes over; what is not known by then is left to the frame. */
@@ -20,12 +20,12 @@ public final class Bearing {
     public static boolean bears(Cells c, int x, int y, int z) {
         int joined = 0;
         for (int k = 0; k < 18; k++) if (joins(c, x, y, z, side(k))) joined++;
-        if (joined < 2) return false;
-        if (part(c.at(x, y + 1, z)) || !foot(c, x, y, z)) return true;
+        // at the end of what holds it, it is no part of a span; what hangs on it is found below
+        if (joined > 1 && (part(c.at(x, y + 1, z)) || !foot(c, x, y, z))) return true;
         // those beside it, and those a step higher that touch it along an edge
         for (int k = 0; k < 18; k++) {
             int[] o = side(k);
-            if (o[1] < 0 || !joins(c, x, y, z, o)) continue;
+            if (joined < 2 || o[1] < 0 || !joins(c, x, y, z, o)) continue;
             if (!foot(c, x + o[0], y + o[1], z + o[2])) return true;
         }
         Frame.Ground ground = new Frame.Ground(c);

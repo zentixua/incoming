@@ -331,7 +331,14 @@ public final class Collapse {
     public void refresh(Cells after, Own own) {
         boolean[] others = new boolean[1];
         now.each((x, y, z, b) -> {
-            if (pending.containsKey(key(x, y, z)) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) return b;
+            long k = key(x, y, z);
+            // asked about already, and all stood without it: somebody has built there since
+            if (b == EMPTY && !asks && weak.get(k) == 0 && !own.is(x, y, z, b) && after.at(x, y, z).solid()) {
+                weak.remove(k);
+                pending.remove(k);
+                return Changed.NONE;
+            }
+            if (pending.containsKey(k) || own.is(x, y, z, b) || b == EMPTY && after.at(x, y, z).form() == Stuff.Form.VOID) return b;
             if (b >= 0) rubble.rem(b);
             others[0] = true;
             return Changed.NONE;
@@ -366,6 +373,13 @@ public final class Collapse {
     /** Another fall beside this one has come to its end: what held here may have hung on what that one took. */
     public void again() {
         if (frame != null) tore = due = true;
+        // what stood without the burnt blocks may have stood on what the other fall took
+        else if (!weak.isEmpty()) asks = true;
+    }
+
+    /** Its laws were not at work for so long, s: nothing moved, and what waits for its time has waited. */
+    public void passes(float s) {
+        if (pieces.isEmpty() && open == 0) time += s;
     }
 
     /** What keeps it active, for the log. */

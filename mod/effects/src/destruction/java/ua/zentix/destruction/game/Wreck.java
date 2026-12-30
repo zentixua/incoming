@@ -188,6 +188,8 @@ public final class Wreck {
     private int rested;
     /** By {@link Falls#orders}, when its laws were last set to work. */
     long ordered;
+    /** Ticks it has waited for its turn since. */
+    private int waits;
     /** {@link #again} was asked for. */
     private boolean beside;
 
@@ -454,6 +456,7 @@ public final class Wreck {
     /** It is not its turn: that is no fall without end. */
     void waited() {
         told = ticks;
+        waits++;
     }
 
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
@@ -492,10 +495,14 @@ public final class Wreck {
         List<Hull> near = hulls;
         List<Runnable> now = orders;
         orders = new ArrayList<>();
+        // this tick is its turn
+        int waited = Math.max(0, waits - 1);
+        waits = 0;
         ahead = false;
         laws(WorkBudget::background, () -> {
             long t = System.nanoTime();
             boolean due = run.due();
+            run.passes(waited * STEPS * Collapse.DT);
             for (Runnable r : now) r.run();
             run.hulls(near);
             // blocks knocked out leave the world before the long look at what stood on them

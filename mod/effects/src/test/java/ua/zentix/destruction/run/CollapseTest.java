@@ -191,6 +191,35 @@ class CollapseTest {
         }
     }
 
+    private static ua.zentix.destruction.law.Cells posts(Stuff one, Stuff two) {
+        return (x, y, z) -> y < 0 ? Stuffs.SOIL : y == 6 && x >= 0 && x < 5 && z >= 0 && z < 3 ? Stuffs.BRICK : z == 1 && y < 6 && y >= 0 ? x == 2 ? one : x == 4 ? two : Stuff.AIR : Stuff.AIR;
+    }
+
+    /** One post burns and the slab stands on the other, which goes by another fall: asked again, the slab comes down. */
+    @Test
+    void aSlabWhosePostsWentToTwoFallsComesDown() {
+        Collapse c = new Collapse(posts(Stuffs.BRICK, Stuffs.LOG), 0, 0, 0, 48, 3000, 1);
+        for (int y = 0; y < 6; y++) c.weakened(4, y, 1, 0);
+        run("one post burnt", c);
+        assertEquals(0, c.looks, "it stands on the other");
+        c.refresh(posts(Stuff.AIR, Stuff.AIR), (x, y, z, b) -> false);
+        c.again();
+        run("the other taken by another fall", c);
+        assertTrue(c.count >= 21, c.count + " blocks came down");
+        c.free();
+    }
+
+    /** What is built where a post has burnt stands there for the fall too. */
+    @Test
+    void aPostBuiltAnewBears() {
+        Collapse c = new Collapse(posts(Stuffs.BRICK, Stuffs.LOG), 0, 0, 0, 48, 3000, 1);
+        for (int y = 0; y < 6; y++) c.weakened(4, y, 1, 0);
+        run("one post burnt", c);
+        c.refresh(posts(Stuffs.BRICK, Stuffs.BRICK), (x, y, z, b) -> false);
+        for (int y = 0; y < 6; y++) assertEquals(Stuffs.BRICK, c.at(4, y, 1));
+        c.free();
+    }
+
     /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
     @Test
     void aNearLookFellsWhatAWideOneDoes() {
