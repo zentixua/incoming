@@ -11,8 +11,8 @@ layout(binding = 2) uniform sampler3D S;
 // presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
 // The motion the hump gives the layer over it, at an age and height (crests): ahead in parts of the throw, and up in crests in the time the wind blows. Up it is one from WHOLE of a crest to the dust's top, so little air has to come in, and is spent at twice that height.
 // The air gets it as its place on the way changes, and with it as much room as that motion needs (u.w below): by a push alone the pressure undid it, by room alone it ran out behind and blew the dust back from the foot
-// presentation: LIFTS: the few sweeps of the pressure leave about half of the way up (est., by the lab); RUNS, SPENT_: how fast ahead and till when
-const float WHOLE = .3, LIFTS = 1.3, RUNS = .55, SPENT_ = .95;
+// presentation: LIFTS: the few sweeps of the pressure leave about half of the way up (est., by the lab); RUNS, SPENT_: how fast ahead and till when: dust that went up and down as fast as along stood as round pillars, and only what is carried on is drawn out
+const float WHOLE = .3, LIFTS = 1.3, RUNS = .8, SPENT_ = 1.5;
 vec2 rides(float s, float y, float high) {
     if (s <= 0. || s >= CLIMBS + SETTLES) return vec2(0); vec2 h_ = hump(s, high); float n = max(y, 0.) / h_.x, up = n < 1. ? min(max(y, 0.) / WHOLE, 1.) : max(2. - n, 0.);
     return vec2(RUNS * max(1. - s / SPENT_, 0.) * smoothstep(2., 1., n), LIFTS * h_.y * up);
@@ -32,6 +32,10 @@ vec3 slope(int seed, vec3 p) {
 vec3 eddies(vec3 x, float top, float cell, int seed) {
     vec3 p = x / (.5 * top), o = x / (.26 * top); vec2 told = 1. - smoothstep(.25, .55, cell / (vec2(.5, .26) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
     vec3 e = 3. * told.x * cross(slope(97 + seed, p), slope(98 + seed, p)) + 2. * told.y * cross(slope(99 + seed, o), slope(100 + seed, o)); return e / sqrt(1. + .25 * dot(e, e));
+}
+// The same in the frame of what lies along the front's way (lying): x across, z along it, gone: how far that air has been carried since the front was born
+vec3 laid(vec2 q, float y, float gone, float top, float cell, int seed) {
+    vec2 l = lying(q), dir = q / max(length(q), 1.); vec3 e = eddies(vec3(l.x, y, l.y - gone / LONG_), top, cell, seed); return vec3(dir.x * e.z - dir.y * e.x, e.y, dir.y * e.z + dir.x * e.x);
 }
 // presentation: the murk behind the front does not calm: whirls go on pushing the air of its dust, TURNS sets in turn in the time the wind blows, by STIRS throws in that time; from FROM on, they die at TO
 const float TURNS = .7, STIRS = .5, FROM = .35, TO = 6.;
@@ -71,7 +75,7 @@ void main() {
         if (age > FROM && age < TO && dust > .001 && at < 1.2) {
             float turn = age * TURNS, much = DTY * STIRS * min(dust * 20., 1.) * smoothstep(FROM, 2. * FROM, age) * (1. - smoothstep(.5 * TO, TO, age)) * (1. - smoothstep(.7, 1.2, at)); int n_ = 4 * int(turn);
             if (much > 0.) {
-                vec3 e = min(th.x, WILD) * mix(eddies(x, th.z, h.x, n_), eddies(x, th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn))); 
+                vec3 e = min(th.x, WILD) * mix(laid(q, x.y, 0., th.z, h.x, n_), laid(q, x.y, 0., th.z, h.x, n_ + 4), smoothstep(0., 1., fract(turn)));
                 for (int a = 0; a < 3; a++) if (open[a] > 0. && (only < 0 || a == only)) u[a] += much * e[a] * (a == 1 ? .3 : 1.);
             }
         }
@@ -84,7 +88,7 @@ void main() {
             if (sky < 0.) sky = sight(bi, x, x + vec3(0, 16. * h.y, 0)); if (sky == 0.) break;
             // the whirls ride with the air they are given to; uneven, by lumps a third of a crest wide
             vec3 dir = vec3(qa.x, 0, qa.y) / ra, p = x - (dir * AHEAD * th.x) * WAGE[k].y; float lump = clamp(1. + 2.4 * (unoise(99, p / (.35 * th.z)) - .5), .2, 1.5);
-            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .5 : 1.) * min(th.x, WILD) * eddies(p, th.z, h.x, 0)[a];
+            float to = dir[a] * AHEAD * th.x * (lump - 1. + whole_(th, h.x)) + dir[a] * RUNS * th.x * (1. - whole_(th, h.x)) + (a == 1 ? UP * th.y * lump * whole_(th, h.x) + (1. - whole_(th, h.x)) * u.y : 0.) + WHIRLS * (a == 1 ? .2 : 1.) * min(th.x, WILD) * laid(qa, x.y, AHEAD * th.x * WAGE[k].y, th.z, h.x, 0)[a];
             u[a] += (to - u[a]) * GRIP * in_ * low;
         }
     }
