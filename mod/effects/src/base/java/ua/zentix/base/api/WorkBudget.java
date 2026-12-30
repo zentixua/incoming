@@ -2,6 +2,7 @@ package ua.zentix.base.api;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
@@ -134,5 +135,18 @@ public final class WorkBudget {
      */
     public static <T> CompletableFuture<T> background(Supplier<T> task) {
         return CompletableFuture.supplyAsync(task, Lanes.THREADS);
+    }
+
+    /**
+     * For work on shared threads that can itself be cut into parts.
+     *
+     * @param threads the game's own, which may be busy: whoever asks must be able to do without
+     * @param help    how many of them one piece of work may ask for
+     * @param room    how many threads such work and its helpers may keep busy together
+     */
+    public record Helpers(Executor threads, int help, int room) {}
+
+    public static Helpers helpers() {
+        return Lanes.helpers();
     }
 }

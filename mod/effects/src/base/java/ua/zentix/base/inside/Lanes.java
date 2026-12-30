@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -64,6 +65,12 @@ public final class Lanes {
         t.setPriority(Thread.NORM_PRIORITY - 1);
         return t;
     });
+
+    public static WorkBudget.Helpers helpers() {
+        int cores = Runtime.getRuntime().availableProcessors();
+        boolean draws = FMLEnvironment.dist.isClient();
+        return new WorkBudget.Helpers(Util.backgroundExecutor(), Cores.help(cores, draws), Cores.room(cores, draws));
+    }
 
     /** A lane in this tick. */
     private static final class Run {

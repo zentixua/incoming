@@ -51,7 +51,7 @@ import ua.zentix.destruction.api.Destruction;
 /**
  * What a huge fall costs a dedicated server while it goes on and while its items lie: {@code LAB_HEAVY=<scene> ./gradlew runPartsServer}. Lived-in houses of
  * {@link #house} are blown up by the game's own explosions along two sides of the ground floor, two players walk near. {@code corner}: a house of 25 by 25 by 40;
- * {@code tower}: some 70 000 blocks; {@code five}: five houses at once; {@code cottage}: one TNT at a small wooden house, what a player's own demolition gives.
+ * {@code tower}: some 70 000 blocks; {@code five}: five houses at once; {@code city}: five towers at once, some 400 000 blocks; {@code cottage}: one TNT at a small wooden house, what a player's own demolition gives.
  * {@code LAB_AFTER}: seconds it goes on once the last piece lies, 300 without it. Prints ticks, items by whoever dropped them, entities and memory.
  */
 @Mod(Base.ID)
@@ -65,9 +65,10 @@ public final class Heavy {
         case "corner" -> new Plan(25, 25, 10);
         case "tower" -> new Plan(37, 37, 21);
         case "five" -> new Plan(29, 29, 18);
+        case "city" -> new Plan(37, 37, 25);
         default -> new Plan(9, 7, 1);
     };
-    private final int houses = SCENE.equals("five") ? 5 : 1;
+    private final int houses = SCENE.equals("five") || SCENE.equals("city") ? 5 : 1;
     private final List<ServerPlayer> players = new ArrayList<>();
     private final List<Double> ms = new ArrayList<>();
     private final Map<String, int[]> dropped = new TreeMap<>();

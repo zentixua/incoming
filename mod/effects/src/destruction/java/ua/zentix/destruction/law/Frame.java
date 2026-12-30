@@ -977,6 +977,14 @@ public final class Frame {
         tight = new double[m];
         this.ground = new double[n];
         hang(cells, ground.cut);
+        // what each of these finds the others do not ask for
+        Split.all(() -> limits(even), () -> (poise = new Poise(this)).next(true), this::reaches);
+        // nobody has to take a block for these to go
+        changed |= !ground.cut.isEmpty();
+    }
+
+    /** What every bond bears, by the load before the event. */
+    private void limits(double[] even) {
         solve(LAST, 1e-7);
         for (int e = 0; e < m; e++) {
             double f = stiff[e] * (u[b[e]] - u[a[e]]), k = Math.min(even[a[e]], even[b[e]]);
@@ -993,8 +1001,10 @@ public final class Frame {
             bears[e] = Math.max(bears[e], bore);
             if (kind[e] == 2) hangs[e] = Math.max(hangs[e], bore);
         }
-        poise = new Poise(this);
-        poise.next(true);
+    }
+
+    /** How far everything stands from what holds it before the event. */
+    private void reaches() {
         ways();
         boolean[] spanned = spanned();
         for (int i = 0; i < n; i++) {
@@ -1003,8 +1013,6 @@ public final class Frame {
             // what hung in the air hangs on
             lone[i] = spanned[i] && !Double.isInfinite(far[i]) ? 0 : far[i];
         }
-        // nobody has to take a block for these to go
-        changed |= !ground.cut.isEmpty();
     }
 
     private static final int OUTSIDE = -1;
@@ -1855,6 +1863,8 @@ public final class Frame {
     // ---- reach: load counts how much a bond carries, not how far; a block too far from all that holds it, and further than it stood, breaks off ----
 
     private static final int WAY = Reach.WAY;
+    /** Blocks a cut has changed that are asked about sooner than another thread wakes. */
+    private static final int FEW = 256;
 
     /**
      * Which part of its reach a step over each block of the run the given one is in takes. Glass and what is no glass are runs of their own: a wall is no deeper for the window over it.
@@ -1887,16 +1897,18 @@ public final class Frame {
             shares();
             ways = new Reach(this, false, share);
             glassy = new Reach(this, true, share);
-            ways.all();
-            glassy.all();
+            Split.all(ways::all, glassy::all);
         } else {
             for (int k = 0, c = frayed.size(); k < c; k++) {
                 int i = frayed.getInt(k);
                 while (i > 0 && up[i - 1] >= 0 && on[up[i - 1]] && stuff[i - 1].solid() && stuff[i].solid() && pane(i - 1) == pane(i)) i--;
                 share(i, frayed);
             }
-            ways.lost(frayed);
-            glassy.lost(frayed);
+            if (frayed.size() > FEW) Split.all(() -> ways.lost(frayed), () -> glassy.lost(frayed));
+            else {
+                ways.lost(frayed);
+                glassy.lost(frayed);
+            }
         }
         frayed.clear();
     }
@@ -2083,8 +2095,7 @@ public final class Frame {
         for (int i = 0; i < n && !any; i++) any = goes(i);
         if (!any && lonely(FARTHER) == null) return false;
         // of two ways as long as each other the one that is found from the beginning: where it breaks does not hang on what was cut before
-        ways.all();
-        glassy.all();
+        Split.all(ways::all, glassy::all);
         int[] way = new int[n], from = new int[n];
         for (int i = 0; i < n; i++) {
             way[i] = way(i);

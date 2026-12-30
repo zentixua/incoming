@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import ua.zentix.destruction.law.Buildings;
 import ua.zentix.destruction.law.Cells;
+import ua.zentix.destruction.law.Split;
 import ua.zentix.destruction.law.Stuff;
 import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
@@ -31,7 +32,7 @@ final class LookBench {
 
     /** Nine houses in rows on one slab over one cellar with a tower among them, 143,000 blocks; and twelve glazed towers wall to wall, 430,000. */
     private enum Place {
-        QUARTER(30, 24), TOWERS(41, 46);
+        QUARTER(30, 24), TOWERS(41, 46), TOWER(18, 18);
 
         /** The foot asked about: the low corner of the quarter's tower, one of a tower's four posts. */
         final int x, z;
@@ -42,6 +43,7 @@ final class LookBench {
         }
 
         Dense town() {
+            if (this == TOWER) return Dense.of(Buildings.core(37, 37, 40, 13, 6, 3, true), -8, -4, -8, 44, 164, 44);
             if (this == QUARTER) return Dense.of(Buildings.quarter(9, 5, 30), -8, -10, -8, 122, 124, 122);
             Dense one = Dense.of(Buildings.lobby(30, Stuffs.CONCRETE), 0, 0, 0, 26, 120, 36);
             Town none = new Town();
@@ -52,7 +54,10 @@ final class LookBench {
     }
 
     public static void main(String[] a) {
+        int help = Integer.getInteger("help", 0);
+        Split.with(java.util.concurrent.ForkJoinPool.commonPool(), help, 64);
         Physics.load(Path.of(a[0]));
+        if (Boolean.getBoolean("warm")) Warm.up();
         for (int i = 1; i < a.length; i++) {
             Place place = Place.valueOf(a[i]);
             Dense town = place.town();
@@ -79,6 +84,8 @@ final class LookBench {
             case "corner" -> ball(c, t, q ? 24 : 27, 1, q ? 24 : 37, 3.4);
             case "half" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 30 : 40, 2, q ? 37 : 73);
             case "foot" -> box(c, t, q ? 24 : 27, 0, q ? 24 : 37, q ? 37 : 53, 2, q ? 37 : 73);
+            // a heap of dynamite in the middle of the ground floor
+            case "heap" -> ball(c, t, p.x, 2, p.z, 9.5);
             // twelve small charges, one every six ticks, on floors here and there
             case "salvo" -> {
                 if (tick % 6 != 0 || tick >= 72) return tick < 72;
@@ -104,12 +111,13 @@ final class LookBench {
         c.close();
     }
 
+    static long[] L = new long[4]; static long F0, P0, Q0, M;
     private static void go(Dense town, Place place, String scene) {
         Collapse c = new Collapse(town, place.x, 0, place.z, 48, 3000, 7);
         int took = 0, ticks = 0, late = 0;
         long digest = 1, all = 0, longest = 0;
         boolean more = true;
-        for (; ticks < 2400 && (more || c.active()); ticks++) {
+        for (; ticks < Integer.getInteger("x.max", 2400) && (more || c.active()); ticks++) {
             int was = c.count;
             if (more) more = event(c, town, place, scene, ticks);
             took += c.count - was;
@@ -120,6 +128,8 @@ final class LookBench {
             longest = Math.max(longest, t);
             // as Wreck counts: a tick that finds the laws still at work is late
             late += (int) (t / 50_000_000);
+            if (Boolean.getBoolean("x.line")) { L[0] += t; L[1] = c.nsFrame - F0; L[2] = c.nsPhysics - P0; L[3] = c.nsPieces - Q0; M = Math.max(M, t);
+                if (ticks % 50 == 49) { System.out.printf("%4d-: %5.1f ms a tick, worst %4.0f; frame %5.1f physics %5.1f pieces %5.1f; %d pieces, late %d%n", ticks - 49, L[0] / 5e7, M / 1e6, L[1] / 5e7, L[2] / 5e7, L[3] / 5e7, c.pieces.size(), late); L[0] = M = 0; F0 = c.nsFrame; P0 = c.nsPhysics; Q0 = c.nsPieces; } }
             for (int b : c.left) digest = digest * 31 + b * 7919L + (c.cellX(b) * 31 + c.cellY(b)) * 31 + c.cellZ(b);
             for (Collapse.Rest r : c.rests) digest = digest * 31 + ((r.block() * 31L + r.x()) * 31 + r.y()) * 31 + r.z();
             for (Collapse.Crumb b : c.crumbs) digest = digest * 31 + b.block();
