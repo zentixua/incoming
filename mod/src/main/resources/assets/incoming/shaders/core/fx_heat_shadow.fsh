@@ -25,18 +25,18 @@ uniform sampler3D HeatSolids;
 uniform vec4 HeatSolidsAt;
 uniform vec3 HeatSolidsWrap;
 
-// Solids window, blocks; maximum shadow-ray cells (HeatPass.SHADOW_CELLS)
+// Solids window, blocks; maximum shadow-ray cells (HeatLaws.SHADOW_CELLS)
 const vec3 SOLIDS_SIZE = vec3(192.0, 96.0, 192.0);
 const int SHADOW_CELLS = 160;
 // below this light (linear screen, below sRGB step near black), skip invisible shadow
 const float SHADOW_SEEN = 3e-4;
 // also skip below this share of total face illumination: eye contrast threshold ~1–2 % (Blackwell, JOSA 36, 1946; higher
-// at night, so conservative threshold) (HeatPass.WEBER)
+// at night, so conservative threshold)
 const float WEBER = 0.02;
 
 out vec4 fragColor;
 
-// Path p to q (eye-relative) clear of occluder blocks (HeatPass.blocked): 1 yes, 0 no. Window cells along
+// Path p to q (eye-relative) clear of occluder blocks (HeatLaws.blocked): 1 yes, 0 no. Window cells along
 // segment in order (Amanatides, Woo 1987), outside-window part clear; world point's own cell is its face, not an
 // occluder. No integer division/branching per step: modular window via texture repeat (cell-center sampling, no
 // mipmaps), stepping axis via step at nearest face (GPU remainder by 192 and branching axis selection each
@@ -74,7 +74,7 @@ float heatBlocked(vec3 p, vec3 q) {
     return 1.0;
 }
 
-// Visible disk share of ball centered b, radius r, from from (HeatPass.ballSeen): near-ground occluder edge is almost
+// Visible disk share of ball centered b, radius r, from from (HeatLaws.ballSeen): near-ground occluder edge is almost
 // horizontal; disk share above edge at height y is chord-width integral 2√(1 − y²); second-kind Gauss–Chebyshev
 // quadrature along vertical diameter, nodes 0 and ±r·cos(π/4), weights ½ and ¼. Edge from below: visible center implies upper
 // node visible, test lower; hidden center implies lower hidden, test upper (two rays, shares 0, ¼, ¾, 1). Ray ends
