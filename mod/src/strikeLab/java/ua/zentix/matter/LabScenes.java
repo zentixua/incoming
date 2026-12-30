@@ -327,6 +327,41 @@ final class LabScenes {
         boolean good = worst < f(set, "off", .8f); System.out.printf(Locale.ROOT, "%s: steps by at most %.2f of 255 at the land's edge%n", good ? "brink" : "FAILED brink", worst); if (!good) System.exit(1);
     }
 
+    /**
+     * The outline of a smooth dense cloud that rises before the sky by {@code pace=} pixels of the half picture a frame, and by its gas only half as fast, as a young mushroom's cap: its past is always behind. The outline may be
+     * no stairs: of each row (and column over the top) the place where the cloud covers half, against a parabola through the six on both sides. Fails when more than {@code off=} % of them lie over half a pixel from it.
+     */
+    static void rim(File out, Map<String, String> set) throws Exception {
+        words(set, "soot detail pace frames off"); LabWorld w = new LabWorld(-64, -64, 128, 128, -16, 128); w.hills = (x, z) -> 0; w.far = ua.zentix.matter.blocks.LabCells.ground(w.hills); MatterLab lab = new MatterLab(w, 300, out); MatterEngine e = lab.engine;
+        for (double[] a : e.gusts.a) Arrays.fill(a, 0); float up = 70, far = 400; e.eye(0, up, 40);      // cells far under a pixel: the cloud itself has no steps
+         lab.width = 640; lab.height = 360; e.picture.detail = f(set, "detail", 0);
+        for (int k = 0; k < 6; k++) e.step(.05f, k > 0 ? List.of() : List.of(new Release(0, up, 0, Shape.ball(0, 0, 0, 16), new Amounts(f(set, "soot", 400000), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0, 7, Dust.GREY, false)));
+        // the eye sinks and looks along the level: that lifts the cloud before a sky that stands. Of the way since the frame before only half is told
+        int frames = (int) f(set, "frames", 32), rough = 0, all = 0; double sinks = f(set, "pace", 2) * 2 * Math.tan(Math.toRadians(10)) / (lab.height / 2.) * far; lab.screen();
+        for (int k = 0; k < frames; k++) {
+            float y = (float) (up - 6 + sinks * (frames - 1 - k)), before = (float) (y + sinks / 2); BufferedImage i = lab.frame(new float[]{0, y, far, 0, y + 6, 0, 20}, k == 0 ? null : new float[]{0, before, far, 0, before + 6, 0, 20}, k, 0, k >= frames - 16); if (k < frames - 16) continue;
+            if (k == frames - 1) ImageIO.write(i, "png", new File(out, "rim.png"));
+            float[] left = new float[4 * lab.width * lab.height]; org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, lab.screen.picture); org.lwjgl.opengl.GL11C.glGetTexImage(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_RGBA, org.lwjgl.opengl.GL11C.GL_FLOAT, left);
+            for (int side = 0; side < 3; side++) { int[] n = stairs(left, lab.width, lab.height, side); rough += n[0]; all += n[1]; }
+        }
+        double share = 100. * rough / Math.max(all, 1); boolean good = all > 500 && share < f(set, "off", 22); System.out.printf(Locale.ROOT, "%s: %.1f %% of %d places of the outline are over half a pixel off a smooth line%n", good ? "rim" : "FAILED rim", share, all); if (!good) System.exit(1);
+    }
+
+    /** Seen from the left, the right or above: places of a cloud's outline over half a pixel from a parabola through those round them, and all that were asked, only where the outline is no flatter than 1 in 1.6. */
+    private static int[] stairs(float[] left, int w, int h, int side) {
+        int lines = side < 2 ? h : w, deep = side < 2 ? w : h, by = 6, rough = 0, all = 0; double[] at = new double[lines];
+        for (int l = 0; l < lines; l++) {
+            at[l] = Double.NaN; double was = 0;
+            for (int d = 0; d < deep * 2 / 3; d++) { double cover = 1 - left[4 * ((side == 0 ? d : side == 1 ? w - 1 - d : l) + w * (side < 2 ? l : h - 1 - d)) + 3]; if (cover > .5) { if (d > 0) at[l] = d - (cover - .5) / (cover - was); break; } was = cover; }
+        }
+        for (int l = by; l < lines - by; l++) {
+            // least squares of a parabola over 2 by + 1 even places: its value in the middle
+            double sum = 0, squares = 0, n = 2 * by + 1, s2 = 0, s4 = 0; for (int k = -by; k <= by; k++) { sum += at[l + k]; squares += k * k * at[l + k]; s2 += k * k; s4 += Math.pow(k, 4); }
+            double off = at[l] - (s4 * sum - s2 * squares) / (n * s4 - s2 * s2); if (Double.isNaN(off) || Math.abs(at[l + by] - at[l - by]) > 1.6 * 2 * by) continue; all++; if (Math.abs(off) > .5) rough++;
+        }
+        return new int[]{rough, all};
+    }
+
     private static double grey(BufferedImage i, int x, int y) { int c = i.getRGB(x, y); return ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3.; }
 
     /** Mean light of the picture's square {@code half} m round a place beside and over its middle. */
