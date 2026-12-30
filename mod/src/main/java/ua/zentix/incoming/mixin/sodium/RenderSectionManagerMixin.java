@@ -27,10 +27,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
-import ua.zentix.incoming.client.SectionCount;
 import ua.zentix.incoming.client.sodium.SectionsAhead;
 
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -97,24 +94,12 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
         return incoming$store.building ? prepare.call(level, pos, incoming$store.copies(this.level, cache)) : prepare.call(level, pos, cache);
     }
 
-    @Inject(method = "scheduleRebuild", at = @At("HEAD"))
-    private void incoming$marked(int x, int y, int z, boolean byPlayer, CallbackInfo ci) {
-        SectionCount.marked(SectionPos.asLong(x, y, z));
-        BurntAhead.asked(x, y, z);
-    }
-
-    @Inject(method = "createRebuildTask", at = @At("RETURN"))
-    private void incoming$counted(RenderSection section, int frame, CallbackInfoReturnable<ChunkBuilderMeshingTask> ci) {
-        if (!incoming$store.building && ci.getReturnValue() != null) SectionCount.built(section.getPosition().asLong(), !section.isBuilt());
-    }
-
     @Inject(method = "submitSectionTask", at = @At("HEAD"), cancellable = true, require = 1)
     private void incoming$ready(@org.spongepowered.asm.mixin.injection.Coerce Object collector, RenderSection section, int type, UploadResourceBudget budget, boolean blocking, CallbackInfo ci) {
         if (section.isDisposed() || !ChunkUpdateTypes.isRebuild(type)) return;
         ChunkBuildOutput ready = incoming$store.take(level, section, frame);
         if (ready == null) return;
         buildResults.add(ChunkJobResult.successfully(ready));
-        SectionCount.ready(section.getPosition().asLong());
         // it is uploaded like any other
         budget.consume(0, ready.getResultSize());
         section.setRunningJob(null);
@@ -135,9 +120,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
         } finally {
             incoming$store.building = false;
         }
-        if (task == null) return;
-        SectionCount.ahead();
-        builder.scheduleTask(task, false, incoming$store.start(source), false);
+        if (task != null) builder.scheduleTask(task, false, incoming$store.start(source), false);
     }
 
     @Override
@@ -154,16 +137,6 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Override
     public void incoming$forget(long section) {
         incoming$store.forget(section);
-    }
-
-    @Override
-    public void incoming$forgetBurnt(long section) {
-        incoming$store.forgetBurnt(section);
-    }
-
-    @Override
-    public boolean incoming$holdsBurnt(long section) {
-        return incoming$store.holdsBurnt(section);
     }
 
     @Override

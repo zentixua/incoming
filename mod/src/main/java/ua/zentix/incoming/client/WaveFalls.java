@@ -611,7 +611,7 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe() + "; " + BurntAhead.describe() + "; " + SectionCount.describe());
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe());
         }
     }
 

@@ -44,7 +44,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -97,11 +96,6 @@ public final class RuinsAhead {
 
         /** The section will not be shown. */
         void incoming$forget(long section);
-
-        /** The same of the burnt picture alone. */
-        void incoming$forgetBurnt(long section);
-
-        boolean incoming$holdsBurnt(long section);
 
         /** The world's section changed though it is not drawn anew now: what is built beside it must not take an old copy of it. */
         void incoming$stale(int x, int y, int z);
@@ -200,13 +194,11 @@ public final class RuinsAhead {
     /** The houses stand; what falls is gone; the ruins with all that is new. */
     private static final int STANDS = 0, BARE = 1, WHOLE = 2;
 
-    /** What a section made ahead shows: the land the flash has burnt ({@link BurntAhead}), the time between the blow and the front, the ruins. */
-    public enum Picture { BURNT, BARE, WHOLE }
-
-    /** What a section was built from. {@code good}: nothing newer has come for it; {@code marks}: the flash's, as they were; {@code order}: the later begun has the greater. */
-    public record Source(Picture picture, BooleanSupplier good, @Nullable Object marks, long order) {
+    /** What a section was built from. {@code bare}: for the time between the blow and the front; {@code marks}: the flash's, as they were; {@code order}: the later begun has the greater. */
+    public record Source(Twin twin, int index, int version, boolean bare, @Nullable Object marks, long order) {
+        /** Nothing newer has come for it. */
         public boolean current() {
-            return good.getAsBoolean();
+            return twin.version[index] == version && TWINS.get(twin.chunk.getPos().toLong()) == twin;
         }
     }
 
@@ -215,8 +207,8 @@ public final class RuinsAhead {
     private static final ConcurrentLinkedQueue<Made> MADE = new ConcurrentLinkedQueue<>();
     /** Of the bare pictures: chunks whose sections are to be chosen, and sections to build. */
     private static final LongLinkedOpenHashSet BARE_WAITING = new LongLinkedOpenHashSet(), BARE_TODO = new LongLinkedOpenHashSet();
-    /** The picture of which a section is being started. */
-    private static Picture building = Picture.WHOLE;
+    /** A section of the bare picture is being started. */
+    private static boolean building;
     private static long order, looked;
 
     private record Got(S2C.RuinAhead packet, List<LodSections.Section> sections, long at) {}
@@ -289,7 +281,6 @@ public final class RuinsAhead {
             for (Twin t : TWINS.values()) repay(t);
         }
         GOT.clear();
-        BurntAhead.clear();
         TWINS.clear();
         WAITING.clear();
         TODO.clear();
@@ -308,7 +299,6 @@ public final class RuinsAhead {
     static void cancelled(List<Integer> strikes) {
         GOT.removeIf(g -> strikes.contains(g.packet.strike()));
         drop(t -> strikes.contains(t.strike));
-        BurntAhead.cancelled(strikes);
     }
 
     /** The strike burst: from now on the time of its wave is known. */
@@ -363,14 +353,12 @@ public final class RuinsAhead {
     }
 
     /** The flash has changed blocks or colours of this chunk, {@code masks} by section ({@link SectionMarks#bit}): as {@link #blockChanged} for each of them. */
-    static void burnt(LevelChunk chunk, int[] masks, boolean foreseen) {
+    static void burnt(LevelChunk chunk, int[] masks) {
         if (TWINS.isEmpty()) return;
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
         Twin own = twin(cx, cz);
         if (own != null) {
-            // its pictures were made with this
-            if (foreseen && own.colours != null) for (int i = 0; i < own.colours.length; i++) own.colours[i] = chunk.getSection(i).getBiomes();
-            if (!foreseen) own.stale = true;
+            own.stale = true;
             // what waits beside a chunk whose ruins are still to come has them already
             if (!own.arrived) return;
         }
@@ -388,7 +376,7 @@ public final class RuinsAhead {
         return SectionPos.asLong(t.chunk.getPos().x, t.chunk.getMinSection() + i, t.chunk.getPos().z);
     }
 
-    static void dirty(long s) {
+    private static void dirty(long s) {
         Minecraft.getInstance().levelRenderer.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
     }
 
@@ -402,82 +390,21 @@ public final class RuinsAhead {
     public static Source source(int x, int y, int z) {
         Twin t = twin(x, z);
         int i = t == null ? -1 : y - t.chunk.getMinSection();
-        if (building == Picture.BURNT) return BurntAhead.source(x, y, z, ++order);
-        if (i < 0 || i >= t.sections.length) return null;
-        int version = t.version[i];
-        long chunk = t.chunk.getPos().toLong();
-        FlashMarks marks = BurntAhead.marks(chunk, building == Picture.WHOLE);
-        return new Source(building, () -> t.version[i] == version && TWINS.get(chunk) == t, marks != null ? marks : FlashMarksClient.of(chunk), ++order);
+        return i < 0 || i >= t.sections.length ? null : new Source(t, i, t.version[i], building, FlashMarksClient.of(t.chunk.getPos().toLong()), ++order);
     }
 
     /** The chunk a section of the picture being built now is copied from; null: the world's own. */
     @Nullable
     public static LevelChunk blocks(int x, int z) {
         Twin t = twin(x, z);
-        LevelChunk of = t == null || building == Picture.BURNT ? null : building == Picture.WHOLE ? t.chunk : t.bareChunk;
-        // what the wave leaves alone has burnt by then too
-        return of != null ? of : BurntAhead.chunk(x, z);
+        return t == null ? null : !building ? t.chunk : t.bareChunk;
     }
 
-    /** Whether that chunk has the world's light: only blocks and colours are others in it. */
-    public static boolean litAsNow(int x, int z) {
-        Twin t = twin(x, z);
-        return t == null || building == Picture.BURNT || building == Picture.BARE && t.bareChunk == null;
-    }
-
-    /** The same section's light, where it is not the world's; null: full daylight. */
+    /** The same section's light; null: full daylight. */
     @Nullable
     public static LodSections.Section light(int x, int z, int index) {
         Twin t = twin(x, z);
-        return (building == Picture.BARE ? t.bare.sections() : t.sections)[index];
-    }
-
-    /** Whether anything is made ahead here. */
-    static boolean works() {
-        return ON && builder != null && !Replay.active();
-    }
-
-    /** Ticks since the last burst; under 0: none. */
-    static long burstAge(ClientLevel level) {
-        return burst == null ? -1 : level.getGameTime() - burst.gameTime();
-    }
-
-    static int burstStrike() {
-        return burstStrike;
-    }
-
-    static boolean twins(long chunk) {
-        return TWINS.containsKey(chunk);
-    }
-
-    /** What falls in this chunk is gone from it, or all of the wave's work is done. */
-    static boolean blown(int x, int z) {
-        Twin t = twin(x, z);
-        return t != null && t.stage != STANDS;
-    }
-
-    /** The chunk has not burnt as foreseen, and its pictures were made with that. */
-    static void anotherFlash(int x, int z) {
-        Twin t = twin(x, z);
-        if (t != null) t.stale = true;
-    }
-
-    static void stale(int x, int y, int z) {
-        if (builder != null) builder.incoming$stale(x, y, z);
-    }
-
-    static void forgetBurnt(long section) {
-        if (builder != null) builder.incoming$forgetBurnt(section);
-    }
-
-    static boolean holdsBurnt(long section) {
-        return builder != null && builder.incoming$holdsBurnt(section);
-    }
-
-    /** The chunk left the client, or is another one now. */
-    public static void left(ChunkPos at) {
-        anew(at);
-        BurntAhead.left(at);
+        return (building ? t.bare.sections() : t.sections)[index];
     }
 
     /** Once a frame, before the renderer asks for its sections. */
@@ -499,7 +426,7 @@ public final class RuinsAhead {
         long budget = Math.max(A_FRAME, frameTime / SHARE);
         for (Got g; (g = GOT.poll()) != null; news = now) put(level, g);
         settle(level, now);
-        BurntAhead.frame(level, now + budget);
+        if (TWINS.isEmpty()) return;
         for (Made m; System.nanoTime() - now < budget && (m = MADE.poll()) != null; ) made(level, m);
         if (Math.abs(level.getGameTime() - looked) >= LOOK) look(level, System.nanoTime() + budget);
         for (var it = WAITING.iterator(); it.hasNext() && System.nanoTime() - now < budget; ) {
@@ -517,31 +444,21 @@ public final class RuinsAhead {
         }
         long from = System.nanoTime();
         // what is seen first is built first
-        while (builder.incoming$room() && System.nanoTime() - from < budget) {
+        while (!(BARE_TODO.isEmpty() && TODO.isEmpty()) && builder.incoming$room() && System.nanoTime() - from < budget) {
             boolean bare = !BARE_TODO.isEmpty();
-            long s = bare ? BARE_TODO.removeFirstLong() : BurntAhead.next();
-            if (!bare && s != Long.MIN_VALUE) {
-                start(Picture.BURNT, s);
-                continue;
-            }
-            if (!bare && TODO.isEmpty()) break;
-            if (!bare) s = TODO.removeFirstLong();
+            long s = (bare ? BARE_TODO : TODO).removeFirstLong();
             Twin t = twin(SectionPos.x(s), SectionPos.z(s));
             if (t == null || (bare ? t.stage != STANDS || t.bare == null : t.arrived || t.stage == WHOLE)) continue;
-            start(bare ? Picture.BARE : Picture.WHOLE, s);
+            building = bare;
+            try {
+                builder.incoming$ahead(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
+            } finally {
+                building = false;
+            }
         }
         if (now - swept > SWEEP) {
             swept = now;
             sweep(level, now);
-        }
-    }
-
-    private static void start(Picture picture, long s) {
-        building = picture;
-        try {
-            FlashMarksClient.with(chunk -> BurntAhead.marks(chunk, picture == Picture.WHOLE), () -> builder.incoming$ahead(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s)));
-        } finally {
-            building = Picture.WHOLE;
         }
     }
 
@@ -688,9 +605,6 @@ public final class RuinsAhead {
             }
         }
         t.chosen = mine;
-        // where only the marks are others afterwards
-        FlashMarks before = BurntAhead.marks(at.toLong(), false), after = BurntAhead.marks(at.toLong(), true);
-        if (before != null && after != null) FlashMarksClient.differing(before, after, t.chunk.getMinSection(), mine);
         for (int i = 0; i < mine.length; i++) if (mine[i]) TODO.add(section(t, i));
     }
 
@@ -727,11 +641,9 @@ public final class RuinsAhead {
         // a flash changes hundreds of chunks at once: here only the blocks are copied, a section counts them all as it is made
         PalettedContainer<BlockState>[] stood = containers(t.sections.length);
         PalettedContainerRO<Holder<Biome>>[] biomes = biomes(stood.length);
-        // by the blow the flash has been here
-        LevelChunk burnt = BurntAhead.chunk(t.chunk.getPos().x, t.chunk.getPos().z), from = burnt != null ? burnt : live;
-        for (int i = 0; i < stood.length; i++) if (!from.getSection(i).hasOnlyAir()) {
-            stood[i] = WaveFalls.own(from.getSection(i).getStates());
-            biomes[i] = from.getSection(i).getBiomes();
+        for (int i = 0; i < stood.length; i++) if (!live.getSection(i).hasOnlyAir()) {
+            stood[i] = WaveFalls.own(live.getSection(i).getStates());
+            biomes[i] = live.getSection(i).getBiomes();
         }
         BitSet[] gone = t.gone;
         net.minecraft.Util.backgroundExecutor().execute(() -> {
@@ -861,7 +773,7 @@ public final class RuinsAhead {
             FlashMarks marks = FlashMarksClient.of(t.chunk.getPos().toLong());
             if (marks != t.marks) {
                 t.marks = marks;
-                if (marks != null && !BurntAhead.knew(t.chunk.getPos().toLong(), marks)) marked(t);
+                if (marks != null) marked(t);
             }
             if (t.gone == null) continue;
             boolean first = t.colours == null;
@@ -1038,7 +950,6 @@ public final class RuinsAhead {
             Said said = HIDDEN.remove(key);
             if (said == null) continue;
             WaveFalls.stays(key);
-            BurntAhead.stands(key);
             // what comes next is not to be hidden either
             if (t != null && said.strike == t.strike) t.kept = true;
             if (said.chunk == null || said.level != level || from == null || level.getChunkSource().getChunk(said.chunk.getX(), said.chunk.getZ(), false) == null) continue;
@@ -1163,7 +1074,7 @@ public final class RuinsAhead {
         t.own = null;
         t.stood = null;
         for (int i = 0; i < t.moved.length; i++) if (t.moved[i]) t.burnt.add(section(t, i));
-        SectionCount.by(SectionCount.Why.FALL, () -> release(t));
+        release(t);
         return true;
     }
 
@@ -1226,10 +1137,6 @@ public final class RuinsAhead {
     }
 
     private static void whole(Twin t) {
-        SectionCount.by(SectionCount.Why.RUINS, () -> ruins(t));
-    }
-
-    private static void ruins(Twin t) {
         int was = t.stage;
         t.stage = WHOLE;
         release(t);
@@ -1253,7 +1160,6 @@ public final class RuinsAhead {
             if (!later(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s), at.x, SectionPos.y(s), at.z)) dirty(s);
         }
         t.owed.clear();
-        BurntAhead.ruined(at.toLong(), (x, y, z) -> dirty(SectionPos.asLong(x, y, z)));
     }
 
     /** For the lab: the ruins themselves are here, nothing older comes after them. */
@@ -1289,12 +1195,8 @@ public final class RuinsAhead {
 
     /** A finished section was shown. One built before the flash had marked its chunk is drawn anew as soon as may be. */
     public static void shown(long section, Source of) {
-        if (of.picture == Picture.BURNT) {
-            BurntAhead.shown(section);
-            return;
-        }
         SHOWN.add(section);
-        boolean clean = of.picture == Picture.WHOLE && of.marks == null && FlashMarksClient.of(ChunkPos.asLong(SectionPos.x(section), SectionPos.z(section))) != null;
+        boolean clean = !of.bare && of.marks == null && FlashMarksClient.of(of.twin.chunk.getPos().toLong()) != null;
         if (clean) {
             LATER.putAndMoveToFirst(section, System.nanoTime());
             MARKED.add(section);

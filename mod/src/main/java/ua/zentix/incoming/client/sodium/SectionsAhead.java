@@ -19,7 +19,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.BurntAhead;
 import ua.zentix.incoming.client.RuinsAhead;
 import ua.zentix.incoming.mixin.sodium.BuiltSectionInfoAccess;
 
@@ -40,8 +39,8 @@ public final class SectionsAhead {
 
     /** A task of ours is being made: its blocks come from {@link #copies}. */
     public boolean building;
-    /** By section: for the ruins, for the time between the blow and the front, and for the land the flash has burnt ({@code RuinsAhead.Picture}). */
-    private final Long2ObjectOpenHashMap<Held> held = new Long2ObjectOpenHashMap<>(), bare = new Long2ObjectOpenHashMap<>(), burnt = new Long2ObjectOpenHashMap<>();
+    /** By section: for the ruins, and for the time between the blow and the front ({@code RuinsAhead.Source#bare}). */
+    private final Long2ObjectOpenHashMap<Held> held = new Long2ObjectOpenHashMap<>(), bare = new Long2ObjectOpenHashMap<>();
     private final ConcurrentLinkedQueue<Done> done = new ConcurrentLinkedQueue<>();
     private final AtomicInteger running = new AtomicInteger();
     /** Grows when all is dropped; read where a result comes in. */
@@ -84,7 +83,6 @@ public final class SectionsAhead {
             LevelChunk ruined = RuinsAhead.blocks(x, z);
             int i = y - level.getMinSection();
             if (ruined == null || i < 0 || i >= ruined.getSectionsCount()) return world.acquire(x, y, z);
-            if (RuinsAhead.litAsNow(x, z)) return new ClonedChunkSection(level, ruined, ruined.getSection(i), SectionPos.of(x, y, z));
             var s = RuinsAhead.light(x, z, i);
             reading = s == null ? new LodLight(null, BRIGHT) : new LodLight(s.blockLight(), s.skyLight());
             try {
@@ -141,11 +139,7 @@ public final class SectionsAhead {
 
     /** Of two builds of one section the one begun later is kept, whichever ends first. */
     void keep(long section, ChunkBuildOutput out, RuinsAhead.Source of) {
-        var all = switch (of.picture()) {
-            case BURNT -> burnt;
-            case BARE -> bare;
-            case WHOLE -> held;
-        };
+        var all = of.bare() ? bare : held;
         Held old = all.get(section);
         if (old != null && old.of.order() > of.order()) {
             free(out);
@@ -178,30 +172,11 @@ public final class SectionsAhead {
         if (before != null) forget(before.out);
     }
 
-    public boolean holdsBurnt(long section) {
-        return burnt.containsKey(section);
-    }
-
-    public void forgetBurnt(long section) {
-        Held h = burnt.remove(section);
-        if (h != null) forget(h.out);
-    }
-
     /** The finished section, if its time has come. */
     @Nullable
     public ChunkBuildOutput take(ClientLevel level, RenderSection section, int frame) {
-        if (held.isEmpty() && bare.isEmpty() && burnt.isEmpty()) return null;
+        if (held.isEmpty() && bare.isEmpty()) return null;
         long key = section.getPosition().asLong();
-        if (burnt.containsKey(key) && BurntAhead.due(section.getChunkX(), section.getChunkZ())) {
-            Held ready = burnt.remove(key);
-            bytes -= ready.out.getResultSize();
-            // the renderer made the section anew since
-            if (ready.out.render != section) {
-                free(ready.out);
-                return null;
-            }
-            return show(level, section, frame, ready);
-        }
         boolean early = bare.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), true);
         if (!early && !(held.containsKey(key) && RuinsAhead.due(section.getChunkX(), section.getChunkY(), section.getChunkZ(), false))) return null;
         Held ready = (early ? bare : held).remove(key), past = early ? null : bare.remove(key);
@@ -213,14 +188,9 @@ public final class SectionsAhead {
             free(out);
             return null;
         }
-        return show(level, section, frame, ready);
-    }
-
-    private ChunkBuildOutput show(ClientLevel level, RenderSection section, int frame, Held ready) {
-        ChunkBuildOutput out = ready.out;
         blockEntities(level, section, out);
         shown++;
-        RuinsAhead.shown(section.getPosition().asLong(), ready.of);
+        RuinsAhead.shown(key, ready.of);
         return new ChunkBuildOutput(section, frame, out.translucentData, out.info, out.meshes);
     }
 
@@ -255,10 +225,8 @@ public final class SectionsAhead {
         generation++;
         for (Held h : held.values()) free(h.out);
         for (Held h : bare.values()) free(h.out);
-        for (Held h : burnt.values()) free(h.out);
         held.clear();
         bare.clear();
-        burnt.clear();
         for (Done d; (d = done.poll()) != null; ) free(output(d.result));
         bytes = made = shown = 0;
     }
