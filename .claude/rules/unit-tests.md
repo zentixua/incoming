@@ -10,5 +10,5 @@ paths:
 - Unit tests share one JVM: a test calling `Bootstrap.bootStrap()` first stubs the mod list as `PackDocsTest` does (`if
   (LoadingModList.get() == null) LoadingModList.of(…)`), else `Blocks` fails and dozens of tests with it
   (`NoClassDefFoundError`).
-- No wall time (CI runners stall): counting clocks (`WorkClock.counting`); GameTest pitfalls and the unit tests
-  guarding GameTest contracts (`PayloadIdsTest`, `RecipeTagsTest`, `ClimbOutTest`): `gametest.md`.
+- No wall time (CI runners stall): counting clocks (`WorkClock.counting`); unit tests that guard
+  GameTest contracts (`PayloadIdsTest`, `RecipeTagsTest`, `ClimbOutTest`): `gametest.md`.
