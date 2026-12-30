@@ -69,6 +69,7 @@ public final class DestructionMod {
             if (e instanceof BlockEvent.EntityMultiPlaceEvent m) m.getReplacedBlockSnapshots().forEach(b -> Cracks.forget(l, b.getPos()));
             else Cracks.forget(l, e.getPos());
         });
+        bus.addListener(Cracks::onLoad);
         bus.addListener((ChunkEvent.Load e) -> {
             if (falls != null && e.getLevel() instanceof ServerLevel l && e.getChunk() instanceof LevelChunk c) falls.read(l, c);
         });

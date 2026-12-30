@@ -18,8 +18,8 @@ final class FarOrder {
     /** Side of a square, as a power of two, chunks; DH writes 4×4 of them at once and Voxy meshes by such squares too ({@code VoxyLods.TILE}). */
     static final int SIDE = 3;
     static final long NONE = Long.MIN_VALUE;
-    /** Squares looked over anew in a tick, for one player and for all together: those of a 20 kt burst within a second for one player, within ten for forty. */
-    private static final int LOOKED = 256, LOOKED_BY_ALL = 1024;
+    /** Squares looked over anew in a tick, for one player and for all together: those of a 20 kt burst within a second for one player, within some twenty for forty. */
+    private static final int LOOKED = 256, LOOKED_BY_ALL = 512;
     /** Heights remembered at most: ten such bursts. */
     private static final int HEIGHTS = 1 << 16;
     /** What a square is to the players, before its distance in chunks. */
@@ -121,8 +121,13 @@ final class FarOrder {
     }
 
     void clear() {
-        squares.clear();
+        empty();
         grounds.clear();
+    }
+
+    /** Nothing waits; how high the land is stays known. */
+    void empty() {
+        squares.clear();
         current = null;
         size = 0;
     }

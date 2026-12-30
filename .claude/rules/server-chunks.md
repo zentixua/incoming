@@ -60,12 +60,12 @@ Never reading unloaded chunks from tick: AGENTS.md.
 ## Chunk lifetime
 - `ChunkEvent.Load` fires once per in-memory lifetime; a view-edge chunk drops below full and returns without events,
   and a returned ticket revives a pending-unload chunk without `Load`. In-memory check: `NuclearTickets.inMemory`.
-  `Unload` fires only for a full `LevelChunk`; an edge `ImposterProtoChunk` leaves silently (clean by
+  `Unload` fires for a full `LevelChunk`; an edge `ImposterProtoChunk` leaves silently (clean by
   `getVisibleChunkIfPresent == null`, as `BlackoutWorld` does). Chunk-keyed queues remove entries only on
   `ChunkEvent.Unload` (a view-edge drop below full is not an unload).
 - Unticked fresh chunks keep block entities as pending data: change world blocks via `ColumnScar.replace`, which
   materializes them first (else "Tried to load a DUMMY block entity").
-- Never kill entities while iterating `level.getAllEntities()`: snapshot first.
+- Never kill entities while iterating `getAllEntities()`: snapshot.
 - `PalettedContainer.maybeHas` is exact only for small palettes: use `util/Palettes.contains` (Lithium reports
   zero-count entries).
 
@@ -80,9 +80,9 @@ Never reading unloaded chunks from tick: AGENTS.md.
   so vanilla never saves its changed light. `BlockLighting` saves changed wrapped neighbours itself, one per work unit,
   after its light fence (saving all eight cost 27.5 % of the server thread in a 500 kt settlement). Never promote the
   ring to FULL (recursively loads a dark city) or genuine ProtoChunks (they generate terrain outside the ruin plan).
-- Legacy recovery, only where an earlier version left strikes or outages (`onWorld`), borrows a saved FULL ring-1 once (else removing a ghost peak kills valid light from an unavailable
+- Legacy recovery, only where an earlier version left strikes or outages (`onWorld`), borrows a saved FULL ring-1 once (else removing a ghost peak kills valid light from an absent
   source); repair holds no tickets, never holds on enqueue. Both source and boundary checks are needed
   (`LateLightGameTests`, `light_late_*`). Sable plot chunks skip vanilla light leases.
 
 ## Diagnostics
-- "Can't keep up … N ms behind" is lag since the previous line, not one pause.
+- "Can't keep up … N ms behind" is lag since the last line, not one pause.

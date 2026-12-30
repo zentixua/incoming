@@ -861,6 +861,11 @@ public final class RuinPlan {
         return lit;
     }
 
+    /** Tests: something of the chunk is another for it, a block or a colour. */
+    boolean changesForTest() {
+        return changedBlocks() > 0 || biomes != null;
+    }
+
     /** All of this layer went to who holds the chunk as it was written: nothing of it waits for the world's next tick. */
     boolean toldWhole;
 

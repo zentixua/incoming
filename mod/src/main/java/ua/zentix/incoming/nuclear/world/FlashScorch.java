@@ -415,7 +415,7 @@ public final class FlashScorch {
         ChunkDelivery.Look look = ChunkDelivery.Look.of(p);
         for (int i = 0; i < chunks.size(); i++) {
             int k = chunks.getInt(i);
-            if (look.inSight(new ChunkPos(order[k])) && !reading.contains(k)) return true;
+            if (look.inSight(new ChunkPos(order[k])) && (partial.contains(k) || !reading.contains(k))) return true;
         }
         return false;
     }
@@ -431,13 +431,15 @@ public final class FlashScorch {
             long t0 = clock.begin();
             FlashTally.begin();
             if (in == null) gather(level);
-            int players = level.players().size(), some = Math.max(64, LOOKS_A_PIECE / Math.max(1, players));
             // a small one is all done at once
-            if (gathered || in.size() <= some) {
-                List<ChunkDelivery.Look> looks = new java.util.ArrayList<>(players);
+            if (ranked == in.size() && gathered) {
+                arrange();
+                FlashTally.lap(FlashTally.Part.ORDER);
+            } else if (gathered || in.size() <= LOOKED_AT) {
+                List<ChunkDelivery.Look> looks = new java.util.ArrayList<>();
                 for (ServerPlayer p : level.players()) looks.add(ChunkDelivery.Look.of(p));
-                rank(looks, some);
-                if (ranked == in.size()) arrange();
+                do rank(looks, LOOKED_AT); while (ranked < in.size() && System.nanoTime() - t0 < LIST_NANOS);
+                if (ranked == in.size() && in.size() <= LOOKED_AT) arrange();
             }
             gathered = true;
             tally.end(Long.MIN_VALUE, now - d.gameTime(), FlashTally.Part.LIST);
@@ -549,11 +551,14 @@ public final class FlashScorch {
             skipped++;
             return DONE;
         }
-        long t0 = clock.begin();
+        piece = clock.begin();
         FlashTally.begin();
         try {
             // one light for every path: the layer's window is the ruins' window; neighbors outside memory (view edge) are
             // read from disk first, in the background, and the ruins reuse those snapshots
+            // a window none of whose neighbours was asked for before is 25 snapshots, tens of milliseconds in one piece
+            while (!ctx.takeReads(level, WINDOW_NANOS)) if (!another(level, clock, k)) return BUSY;
+            partial.remove(k);
             if (ctx.requestWindow(level, chunk.getPos(), priority) > 0) {
                 if (!reading.contains(k)) {
                     reading.add(k);
@@ -561,16 +566,8 @@ public final class FlashScorch {
                 }
                 return READING;
             }
-            // a window none of whose neighbours was asked for before is 25 snapshots, tens of milliseconds in one piece
-            while (!ctx.takeWindow(level, chunk.getPos(), WINDOW_NANOS)) {
-                tally.end(key, age(level), FlashTally.Part.SNAPSHOT);
-                nanos += clock.end(t0, KIND);
-                t0 = clock.begin();
-                FlashTally.begin();
-                if (admits(clock, k)) continue;
-                if (!reading.contains(k)) reading.add(k);
-                return BUSY;
-            }
+            while (!ctx.takeWindow(level, chunk.getPos(), WINDOW_NANOS)) if (!another(level, clock, k)) return BUSY;
+            FlashTally.lap(FlashTally.Part.SNAPSHOT);
             RuinContext.Grid g = ctx.flashGrid(level, chunk.getPos(), true);
             building.put(k, new Build(RuinWorkers.submit(() -> {
                 RuinWorkers.checkStop();
@@ -579,11 +576,29 @@ public final class FlashScorch {
         } catch (RuntimeException ex) {
             failed(k, ex);
         } finally {
-            tally.end(key, age(level), FlashTally.Part.SNAPSHOT);
-            nanos += clock.end(t0, KIND);
+            tally.end(key, age(level), FlashTally.Part.PLAN);
+            nanos += clock.end(piece, KIND);
         }
         return DONE;
     }
+
+    /** When the piece of {@link #start} under way began. */
+    private long piece;
+
+    /** One piece of chunk {@code k}'s snapshots is done and another waits: begun if the lane has room, else the chunk stands with those that read. */
+    private boolean another(ServerLevel level, WorkClock clock, int k) {
+        tally.end(order[k], age(level), FlashTally.Part.SNAPSHOT);
+        nanos += clock.end(piece, KIND);
+        piece = clock.begin();
+        FlashTally.begin();
+        if (admits(clock, k)) return true;
+        if (!reading.contains(k)) reading.add(k);
+        partial.add(k);
+        return false;
+    }
+
+    /** Of {@link #reading}, those whose window is in memory and only half taken: the view waits for them. */
+    private final it.unimi.dsi.fastutil.ints.IntOpenHashSet partial = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
     /**
      * For tests: work until every layer is written or no longer needed ({@code now} as game time), waiting for
@@ -719,8 +734,9 @@ public final class FlashScorch {
         if (scars.hasPlan(ctx, d, key)) ctx.dropShot(key);
     }
 
-    /** Chunks times players held against each other in one piece of {@link #collect}: a millisecond or two before Java has compiled it (43 players over 1973 chunks at once: 40 ms). */
-    private static final int LOOKS_A_PIECE = 8192;
+    /** A piece of {@link #collect}, ns, and how many chunks are held against the players between two looks at the clock (43 players over 1973 chunks at once: 40 ms, before Java had compiled it). */
+    private static final long LIST_NANOS = 3_000_000;
+    private static final int LOOKED_AT = 64;
     /** While {@link #collect} goes on: the chunks, how many of them are ranked, {@link #gather} had a piece of its own, the tick of the last piece. */
     @Nullable
     private LongArrayList in;

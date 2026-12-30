@@ -78,6 +78,26 @@ public final class FarFirstGameTests {
 
     /** A chunk of that height as the game saves it: rock with ores, dirt, turf, grass, a few trees. */
     private static byte[] saved(ServerLevel level, int kind) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (DataOutputStream d = new DataOutputStream(new DeflaterOutputStream(out))) {
+            NbtIo.write(ChunkSerializer.write(level, chunk(level, kind)), d);
+        }
+        return out.toByteArray();
+    }
+
+    /** What the light changes of a chunk's ground: turf, grass and the colour of the land. */
+    private static long looks(net.minecraft.world.level.chunk.ChunkAccess chunk, int kind) {
+        int top = LOW + STEP * kind, n = 0;
+        net.minecraft.core.BlockPos.MutableBlockPos p = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int c = 0; c < 256; c++) {
+            if (chunk.getBlockState(p.set(c & 15, top, c >> 4)).is(Blocks.GRASS_BLOCK)) n++;
+            if (chunk.getBlockState(p.set(c & 15, top + 1, c >> 4)).is(Blocks.SHORT_GRASS)) n += 1000;
+        }
+        for (int c = 0; c < 16; c++) if (chunk.getNoiseBiome(c & 3, top >> 2, c >> 2).is(Biomes.PLAINS)) n += 1_000_000;
+        return n;
+    }
+
+    private static LevelChunk chunk(ServerLevel level, int kind) {
         LevelChunk chunk = new LevelChunk(level, new ChunkPos(0, 0));
         var biomes = level.registryAccess().registryOrThrow(Registries.BIOME);
         LevelChunkSection[] sections = chunk.getSections();
@@ -100,11 +120,7 @@ public final class FarFirstGameTests {
             }
         }
         Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (DataOutputStream d = new DataOutputStream(new DeflaterOutputStream(out))) {
-            NbtIo.write(ChunkSerializer.write(level, chunk), d);
-        }
-        return out.toByteArray();
+        return chunk;
     }
 
     /** Region files of the land round {@code c}; chunks of one kind point at the same bytes. */
@@ -183,13 +199,33 @@ public final class FarFirstGameTests {
             double aside = Math.abs(Mth.wrapDegrees(Math.toDegrees(Math.atan2(-dx, dz)) - yaw));
             if (aside < 51 && seen(ex, ey, ez, x, z)) view.add(p.toLong());
         }
+        // of those only what the light changes is waited for, and only a copy that shows it counts
+        long[] green = new long[KINDS];
+        DiskShots.Read[] land = new DiskShots.Read[KINDS];
+        for (int k = 0; k < KINDS; k++) {
+            LevelChunk c = chunk(level, k);
+            green[k] = looks(c, k);
+            land[k] = DiskShots.parse(level, c.getPos(), ChunkSerializer.write(level, c));
+        }
+        RuinContext ctx = new RuinContext(level, d);
+        int inView = view.size();
+        view.removeIf((long c) -> {
+            ChunkPos p = new ChunkPos(c);
+            DiskShots.Read l = land[kind(p.x, p.z)];
+            RuinPlan plan = RuinPlanner.scorch(ctx.scorchGrid(level, ChunkShot.fromDisk(new DiskShots.Read(p, l.minY(), l.states(), l.heights(), null, l.cured()), null, null), Blast.SERVER));
+            return !plan.changesForTest();
+        });
         Long2LongOpenHashMap came = new Long2LongOpenHashMap();
         RealTicks real = RealTicks.install();
         long[] from = {0};
         int[] twice = {0};
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap sent = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
         DhUpdates.testSink(level, (l, chunk) -> {
-            // the last one counts: a copy with dark lamps may have come before the wave did
-            if (from[0] != 0 && came.put(chunk.getPos().toLong(), System.nanoTime() - from[0]) != 0) twice[0]++;
+            int kind = kind(chunk.getPos().x, chunk.getPos().z);
+            // a copy with dark lamps may have come before the wave did
+            if (from[0] == 0) return;
+            if (sent.addTo(chunk.getPos().toLong(), 1) > 0) twice[0]++;
+            if (looks(chunk, kind) != green[kind]) came.putIfAbsent(chunk.getPos().toLong(), System.nanoTime() - from[0]);
         });
         look(level, eye, ey, yaw);
         StrikeGameTests.afterTest(h, () -> {
@@ -207,7 +243,8 @@ public final class FarFirstGameTests {
         long[] tick = {0, 0, 0};
         from[0] = System.nanoTime();
         FarLods.scorch(level, d, true);
-        Incoming.LOG.info("FAR FIRST ring {} chunks, in sight {}", ring.size(), view.size());
+        Incoming.LOG.info("FAR FIRST ring {} chunks, in sight {}, of them burnt {}", ring.size(), inView, view.size());
+        h.assertTrue(view.size() > 1000, "the light burns nothing in sight: the check means nothing");
         ua.zentix.incoming.util.RegionFiles.present(ua.zentix.incoming.util.RegionFiles.folder(level), hit.x, hit.z);
         long[] stats0 = FarLods.get(level).stats();
         h.onEachTick(() -> {
@@ -225,7 +262,7 @@ public final class FarFirstGameTests {
             if (s < tick[1] + 15) return;
             tick[1] += 15;
             long[] st = FarLods.get(level).stats();
-            Incoming.LOG.info(String.format(Locale.ROOT, "FAR FIRST %.0f s: in sight %.1f %% of %d; ring %.1f %% of %d; sent %d, scorched %d, unchanged %d, twice %d, reading %d, %d a tick; server tick %.2f ms", s,
+            Incoming.LOG.info(String.format(Locale.ROOT, "FAR FIRST %.0f s: in sight %.1f %% of %d; burnt in the ring %.1f %% of %d; sent %d, scorched %d, unchanged %d, twice %d, reading %d, %d a tick; server tick %.2f ms", s,
                     100.0 * count(view, came), view.size(), 100.0 * count(ring, came), ring.size(), st[0] - stats0[0], st[9] - stats0[9], st[2] - stats0[2], twice[0], st[8], FarLods.get(level).paceForTest(),
                     level.getServer().getAverageTickTimeNanos() / 1e6));
             if (s < LIMIT && count(view, came) < .97) return;

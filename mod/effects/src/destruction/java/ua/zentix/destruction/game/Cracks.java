@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import ua.zentix.base.Base;
@@ -64,6 +66,9 @@ public final class Cracks {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Base.ID);
     private static final Supplier<AttachmentType<Here>> HERE = ATTACHMENTS.register("cracks", () -> AttachmentType.builder(() -> new Here()).serialize(Here.CODEC, h -> !h.all.isEmpty()).build());
 
+    /** Chunks of a world in memory with something cracked in them; a few that have no more may stand among them till they are looked at. Not saved. */
+    private static final Supplier<AttachmentType<LongOpenHashSet>> WHERE = ATTACHMENTS.register("cracked_chunks", () -> AttachmentType.builder(() -> new LongOpenHashSet()).build());
+
     private record Seen(long at, int stage, double far) {}
 
     /** What a player was told: stage in the low four bits, the tick over them. */
@@ -89,7 +94,13 @@ public final class Cracks {
         Crack old = here.all.get(at.asLong());
         if (old != null && old.of == s && old.strain >= strain) return;
         here.all.put(at.asLong(), new Crack(Math.min(1, strain), s));
+        level.getData(WHERE).add(c.getPos().toLong());
         c.setUnsaved(true);
+    }
+
+    /** A chunk comes with the cracks it was saved with. */
+    public static void onLoad(ChunkEvent.Load e) {
+        if (e.getLevel() instanceof ServerLevel level && e.getChunk() instanceof LevelChunk c && c.hasData(HERE)) level.getData(WHERE).add(c.getPos().toLong());
     }
 
     /** Somebody put a block there: it is a new one. */
@@ -139,8 +150,15 @@ public final class Cracks {
 
     /** What is cracked in a chunk; a block that is another by now is forgotten. */
     private static List<Seen> cracked(ServerLevel level, long chunk) {
+        LongOpenHashSet where = level.getData(WHERE);
+        if (!where.contains(chunk)) return List.of();
         LevelChunk c = chunk(level, ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
-        if (c == null || !c.hasData(HERE)) return List.of();
+        // one at the edge of a view comes back without a word: it stays noted
+        if (c == null) return List.of();
+        if (!c.hasData(HERE) || c.getData(HERE).all.isEmpty()) {
+            where.remove(chunk);
+            return List.of();
+        }
         List<Seen> found = new ArrayList<>();
         boolean gone = false;
         for (var it = c.getData(HERE).all.long2ObjectEntrySet().iterator(); it.hasNext(); ) {

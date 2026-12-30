@@ -58,7 +58,7 @@ Voxy reader, depth, `VoxyLods` delivery and LSS's server store: `voxy.md`.
 - **What a player looks at and sees over the hills goes first** (`FarOrder`, squares of 8×8 chunks: in sight, hidden by land, aside; then the nearest). The height of a square comes from the first of its
   chunks read, the near horizon from loaded heightmaps; both only order. `FarPace`: 8 chunks a tick as ever, up to 20 for land in sight while the disk has read all that was begun and the pool
   takes it. `FarReads` hands the disk two reads at a time, so a player's own chunk waits behind two of ours, not a tick's worth. 20 kt from 4.3 km: 90 % of the
-  land in sight in 73 s (bench `far_first`), all 400 k in some 40 min. Only players with a far picture count (`DhUpdates.shows`): bots ask for nothing.
+  land in sight in 67 s (bench `far_first`), all 400 k in some 40 min. Only players with a far picture count (`DhUpdates.shows`): bots ask for nothing.
 - Heavy-zone chunk without final blocks on disk (`DiskStatus.State.PARTIAL`, absent, a 1.17 chunk): `FarZone` loads it
   for DH players, 5×5 squares, load-only non-ticking ticket (≤ 2 generating, ≤ 4 total, 2400-tick timeout); ruins go via
   loading and a mark; setting `nuclear.far_zone`.

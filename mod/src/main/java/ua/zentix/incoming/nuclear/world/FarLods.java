@@ -126,6 +126,9 @@ public final class FarLods {
         int next;
         /** Chunks a lamp request brought the trace to before their turn here. */
         final LongOpenHashSet given = new LongOpenHashSet();
+        /** Too far from every player when their turn came: offered again when somebody has moved. */
+        final it.unimi.dsi.fastutil.longs.LongArrayList left = new it.unimi.dsi.fastutil.longs.LongArrayList();
+        boolean told;
 
         Ring(ServerLevel level, Detonation d, double skip) {
             this.d = d;
@@ -334,21 +337,64 @@ public final class FarLods {
 
     /** Trace rings feed wave-reached chunks. */
     private void feedRings(ServerLevel level, long now) {
+        java.util.List<ChunkPos> viewers = null;
         for (Ring ring : rings) {
             long[] order = ring.order.getNow(null);
             if (order == null || ring.done()) continue;
+            if (viewers == null) viewers = viewers(level);
             for (int n = FEED_PER_TICK; n > 0 && ring.next < order.length; n--, ring.next++) {
-                if (ScarQueue.due(ring.d, new ChunkPos(order[ring.next])) > now) break;
-                if (!ring.given.remove(order[ring.next])) request(level, order[ring.next], SCORCH);
+                long chunk = order[ring.next];
+                if (ScarQueue.due(ring.d, new ChunkPos(chunk)) > now) break;
+                if (ring.given.remove(chunk)) continue;
+                if (!near(viewers, chunk)) {
+                    ring.left.add(chunk);
+                    continue;
+                }
+                refreshFor.remove(chunk);
+                queue(level, chunk, SCORCH);
             }
             if (ring.next >= order.length) {
-                Incoming.LOG.info("Far scorch of detonation #{}: all {} chunks to {} m handed to the LOD queue", ring.d.id(), order.length, Math.round(ring.reach));
+                if (!ring.told) Incoming.LOG.info("Far scorch of detonation #{}: all {} chunks to {} m handed to the LOD queue, but {} too far from every player", ring.d.id(), order.length,
+                        Math.round(ring.reach), ring.left.size());
+                ring.told = true;
                 ring.order = java.util.concurrent.CompletableFuture.completedFuture(new long[0]);
                 ring.next = 0;
                 ring.given.clear();
                 ring.given.trim();
             }
         }
+    }
+
+    /** Once in a while: somebody has come nearer, so the rings go once more through what was too far. */
+    private void offerLeft(ServerLevel level) {
+        if (rings.stream().allMatch(r -> r.left.isEmpty())) return;
+        int where = 1;
+        for (ChunkPos p : viewers(level)) where = 31 * where + java.util.Objects.hash(p.x >> FarOrder.SIDE, p.z >> FarOrder.SIDE);
+        if (where == stood) return;
+        stood = where;
+        for (Ring ring : rings) {
+            if (!ring.done() || ring.left.isEmpty()) continue;
+            ring.order = java.util.concurrent.CompletableFuture.completedFuture(ring.left.toLongArray());
+            ring.next = 0;
+            ring.left.clear();
+        }
+    }
+
+    /** Where the players of {@link #offerLeft} stood. */
+    private int stood;
+
+    /** Chunks of the players who have a far picture. */
+    private java.util.List<ChunkPos> viewers(ServerLevel level) {
+        java.util.List<ChunkPos> at = new java.util.ArrayList<>();
+        if (viewer != null) at.add(viewer);
+        for (ServerPlayer p : level.players()) if (DhUpdates.shows(p)) at.add(p.chunkPosition());
+        return at;
+    }
+
+    private static boolean near(java.util.List<ChunkPos> viewers, long chunk) {
+        int x = ChunkPos.getX(chunk), z = ChunkPos.getZ(chunk);
+        for (ChunkPos at : viewers) if (Math.max(Math.abs(at.x - x), Math.abs(at.z - z)) <= FAR_CHUNKS) return true;
+        return false;
     }
 
     /** Latest ring whose trace covers chunk (server thread); null if none. */
@@ -387,8 +433,9 @@ public final class FarLods {
         if (queued.isEmpty()) {
             // queues contain only removed requests
             ruinQueue.clear();
-            order.clear();
+            order.empty();
         }
+        if (level.getGameTime() % 100 == 0) offerLeft(level);
         // Voxy-only requests removed without read (loaded, plan timeout) discarded
         if (!refreshFor.isEmpty() && level.getGameTime() % 20 == 0) refreshFor.keySet().removeIf(c -> !queued.containsKey(c) && !reading.contains(c));
         if (queued.isEmpty() && reading.isEmpty() && scanning == 0 && !zone.busy() && !ringsFeeding()) return;
@@ -652,7 +699,8 @@ public final class FarLods {
         Ring ring = near != null && NuclearClaims.get(level).denied(near.d.id(), r.chunk) ? null : near;
         long revision = generation;
         if (ring != null) {
-            if (!ring.done()) ring.given.add(r.chunk);
+            // one read again for a single player (refresh) is still owed to the others
+            if (!ring.done() && !refreshFor.containsKey(r.chunk)) ring.given.add(r.chunk);
             DiskShots.readScorch(f, pos, reads).thenAccept(s -> shots.add(new Read(r.chunk, ring, s, lights, revision)));
             return true;
         }

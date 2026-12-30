@@ -42,6 +42,8 @@ Ruins, plans and their order: `nuclear-world.md`. Fires in general: `fire.md`.
   before the ruin tick; `urgentWritesEarliestDeadlineFirst`, `FlashScorchOrderTest`). In the white a unit is not refused by an estimate: the first of a session costs fifty times its like.
 - After `SHARED_TICKS`, and for land nobody looks at, a layer takes what the ruins leave (`work`, `Priority.NEAR`) or comes with them. Layers of a whole city in view took a
   quarter of the pool in its first ten seconds, for land the wave overwrote within four: compare with `nuke_city_lag`, three runs (it scatters: 0 to 2300 whole at 30 s).
+- No piece over a few ms, a crowd of players or not: the list goes chunk by chunk (`LIST_NANOS`), a window's 25 snapshots by `takeWindow`, the word to players over ticks (`TELL_NANOS`). While the white
+  lasts a piece of the list goes each tick, whatever the lane says: by its estimate a full server refused it for twenty. The layer's log line names the longest piece of each kind (`FlashTally`).
 - The layer has its own clock kinds: on a shared estimate it starved (`flashLayerBeatsABusyLane`, `nuke_flash_busy`); a
   kind refused by its own estimate halves per tick (`WorkClock.STARVED_DECAY`, `starvedKindRecovers`).
 - The first burst of a session is as fast as the second: `FlashRehearsal` reads the classes and burns a detached chunk at server start; in flight the layer is
