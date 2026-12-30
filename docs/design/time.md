@@ -62,12 +62,12 @@ Vanilla itself runs almost everything on ticks: crops, fire and mobs do not move
      there since it landed (S now − S at arrival). The same holds for black-rain deposit. S at any past real time comes
      from a saved history of the world clock per detonation (one sample a real minute until its last arrival, at
      most ~17 h).
-   - Fallout on the ground follows its law to the end. After the trace's last arrival above the radiation model's floor (15 kt: out to ~400 km,
-     ~17 h at most) a detonation keeps only a compact ground field (bounded cells, evaluated near players), dropped when its strongest cell falls
-     below that floor: years of world time at ground zero, as after a real surface burst.
+   - Fallout on the ground follows its law to the end. At day 7 of S a detonation is forgotten (`NuclearEvents.FORGET_AFTER_S`) and its fallout stays as a
+     ground field: the same law, read within its reach, dropped when its peak falls below the radiation model's floor. That is years of world time at
+     ground zero, as after a real surface burst.
 5. **The show is the strike's own phase, from its laws.**
    - A detonation's show lasts 20 min: Hiroshima's firestorm formed about 20 min after the burst.
-   - A conventional strike's show lasts until its cloud has stopped rising (the cloud law's apex, π/N: 2–5 min) and its
+   - A conventional strike's show lasts until its cloud has stopped rising (the cloud law's apex, π/N: 1.7–5 min) and its
      own crater fuel has burnt out (`FuelPool`: Shahed 2.5 min, missile 16 min), so a crater fire's fade (its last
      fifth, 192 s for a missile) is never compressed. The firestorm burns down on S by design: it lasts hours of world
      time.
