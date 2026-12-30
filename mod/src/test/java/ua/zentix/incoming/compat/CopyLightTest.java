@@ -7,6 +7,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import ua.zentix.incoming.Vanilla;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Sky light of a chunk copy: the short queue gives what passing every lit cell through it gives. */
+@ExtendWith(Vanilla.class)
 class CopyLightTest {
     private static final int SECTIONS = 8, HEIGHT = SECTIONS * 16;
 
