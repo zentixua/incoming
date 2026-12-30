@@ -9,20 +9,21 @@
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(binding = 2) uniform sampler3D S;
 // presentation: AHEAD, UP: speed of the ring's air in parts of the throw; WHIRLS: of its whirls; GRIP: the share of it the air takes in a step; DRAG: how fast the dusty layer loses its way, by the time the wind blows
-const float AHEAD = .6, UP = .4, WHIRLS = .6, GRIP = .8, DRAG = 1.3, WILD = 90.;
+const float AHEAD = .6, UP = .4, WHIRLS = 1.1, GRIP = .8, DRAG = 1.3, WILD = 90.;
 // presentation: the weight of the dust such a front raised, m/s2 by its extinction, never over free fall. It counts so many seconds after the front, up to four crests high and farther than so many crests
 // from the burst: the cloud and its stem have a law of their own (force.csh)
-const float HEAVY = 10.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
+const float HEAVY = 15.; const vec2 LADEN = vec2(14, 22), OFF = vec2(10, 30);
 // The slope of a smooth noise of values 0 to 1
 vec3 slope(int seed, vec3 p) {
     vec3 i = floor(p), f = p - i, w = f * f * (3. - 2. * f), d = 6. * f * (1. - f), g = vec3(0);
     for (int n = 0; n < 8; n++) { vec3 o = vec3(oct(n)), a = mix(1. - w, w, o), b = (2. * o - 1.) * d; g += vec3(b.x * a.y * a.z, a.x * b.y * a.z, a.x * a.y * b.z) * uhash(seed, ivec3(i) + oct(n)); }
     return g;
 }
-// Whirls about 1 strong, most of them nearly as wide as the crest is high: they turn whole billows over, where smaller ones only smear them. Without a source of their own, or the pressure would undo them
+// Whirls about 1 strong, a half and a quarter of a crest wide: wider ones do not turn over while one looks, they only lift a hill. Without a source of their own, or the pressure would undo them. No place has more
+// than 2: the product of two slopes has a long tail, and what stood in it rose as a tower.
 vec3 eddies(vec3 x, float top, float cell) {
-    vec3 p = x / (.8 * top), o = x / (.3 * top); vec2 told = 1. - smoothstep(.2, .45, cell / (vec2(.8, .3) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
-    return 3.8 * told.x * cross(slope(97, p), slope(98, p)) + 1.4 * told.y * cross(slope(99, o), slope(100, o));
+    vec3 p = x / (.5 * top), o = x / (.26 * top); vec2 told = 1. - smoothstep(.25, .55, cell / (vec2(.5, .26) * top));      // cells near half a whirl wide cannot tell it: there it only mixed
+    vec3 e = 3. * told.x * cross(slope(97, p), slope(98, p)) + 2. * told.y * cross(slope(99, o), slope(100, o)); return e / sqrt(1. + .25 * dot(e, e));
 }
 void main() {
     cell(); if (none() || covered()) return; ivec3 t = tex(bi, c); vec4 open = texelFetch(A, t, 0), u; vec3 h = CELL[br[bi].org.w], x = pos(bi, vec3(c) + .5); bool any_ = false; float sky = -1.; if (open.w <= 0.) return;

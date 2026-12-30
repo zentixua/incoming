@@ -34,6 +34,6 @@ const float HEAPED = 4.8;
 // presentation: and in narrower cells its ridges stand up to so many (MatterEngine.TALL)
 const float TALL = 2.2;
 // How much of that holds in cells so wide, 0 to 1. th: thrown()
-float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.4, 1., cell / th.z) : 0.; }
+float wide(vec4 th, float cell) { return th.y > 0. ? smoothstep(.8, 1.7, cell / th.z) : 0.; }
 // The highest it can stand in them, in crests
 float tallest(vec4 th, float cell) { return th.y > 0. ? mix(TALL, HEAPED, wide(th, cell)) : 1.; }

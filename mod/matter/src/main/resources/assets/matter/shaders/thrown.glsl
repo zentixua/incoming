@@ -3,7 +3,7 @@
 // hollows of a sixth of a crest and less lay under the rolls (hurl.csh), which swept them bare: one saw the sky from inside, and more dust only made it darker
 // The recipe of an effects artist's shockwave: a ring that runs out stamps its dust to its full height at once and throws the air there ONCE; one ordinary solve does the rest.
 // LASTS: how long it is over a place, in parts of the time the wind blows there; STAMPED: how high its dust stands then, in crests
-const float LASTS = .1, STAMPED = .36;
+const float LASTS = .1, STAMPED = .4;
 // By distance: how fast the air near the ground is driven ahead and up, m/s, and the crest, m. No up: it throws nothing.
 vec4 thrown(int k, float r) { return course(k, r, 1); }
 // presentation: such a front comes in tongues, later by this at a place, in parts of the time its wind blows: great ones two or three crests wide, those as wide as its crest is high and small ones on them, or from afar its edge was a circle
@@ -15,8 +15,10 @@ float flutes(vec2 q, float top) {
     float r = max(length(q), 1.), o = log2(max(r / (.4 * top), 1.)), f = smoothstep(.3, .7, fract(o)); vec2 d = q / r * exp2(floor(o)); float along = r / (1.2 * top);
     return mix(unoise(93, vec3(d, along)), unoise(93, vec3(2. * d, along)), f);
 }
+// No place is lower than LOW_ of the mean: from the ground a hollow stamped to nothing was a hole to the sky, where inside such a wave it is closed
+const float LOW_ = .55;
 // How high a front stamps its dust at a place, in parts of its crest: lumps .7 of a crest wide on swells of three and a half, or all would end at one height like a lid
 float stands(vec2 q, float top) {
     float n = .67 * unoise(94, vec3(q / (.72 * top), 0)) + .33 * unoise(95, vec3(q / (.35 * top), 0)), swell = unoise(96, vec3(q / (3.6 * top), 0));
-    float s = max(1. + 2.56 * (n - .5), .1) * mix(.6, 1.36, smoothstep(.25, .8, swell)); return s / (1. + max(s - 1., 0.) * .35);   // the highest lean back, or one alone stood up as a tower
+    float s = max(1. + 2.4 * (n - .5), LOW_) * mix(.6, 1.36, smoothstep(.25, .8, swell)); return s / (1. + max(s - 1., 0.) * .35);   // the highest lean back, or one alone stood up as a tower
 }
