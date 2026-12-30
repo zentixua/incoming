@@ -23,6 +23,8 @@ class CopyLightTest {
     @Test
     void skyLightIsThatOfEveryLitCellSpreading() {
         Random random = new Random(5);
+        // the one from the round before, with its cells and its light
+        CopyLight kept = new CopyLight();
         for (int round = 0; round < 12; round++) {
             byte[] opacity = new byte[SECTIONS * 4096];
             for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
@@ -32,8 +34,7 @@ class CopyLightTest {
                 if (random.nextInt(5) == 0) opacity[CopyLight.cell(x, 100 + random.nextInt(20), z)] = 15;
                 for (int y = top + 1; y < top + 4; y++) if (random.nextInt(3) == 0) opacity[CopyLight.cell(x, y, z)] = (byte) (1 + random.nextInt(3));
             }
-            CopyLight light = new CopyLight(SECTIONS);
-            light.skyLight(opacity, new int[opacity.length]);
+            CopyLight light = kept.ofOpacity(opacity);
             int[] all = every(opacity);
             for (int i = 0; i < all.length; i++) assertEquals(all[i], light.sky[i], "cell " + i + " of round " + round);
         }
@@ -56,7 +57,7 @@ class CopyLightTest {
                     chunk[s].setBlockState(i & 15, i >> 8, i >> 4 & 15, one, false);
                 }
             }
-            CopyLight light = CopyLight.of(chunk, true);
+            CopyLight light = new CopyLight().of(chunk, true);
             byte[] opacity = new byte[3 * 4096];
             int[] block = new int[3 * 4096];
             for (int i = 0; i < 2 * 4096; i++) {
@@ -64,8 +65,7 @@ class CopyLightTest {
                 opacity[i] = (byte) Math.clamp(s.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), 0, 15);
                 block[i] = Math.clamp(s.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), 0, 15);
             }
-            CopyLight sky = new CopyLight(3);
-            sky.skyLight(opacity, new int[opacity.length]);
+            CopyLight sky = new CopyLight().ofOpacity(opacity);
             assertArrayEquals(sky.sky, light.sky, states + " states");
             boolean brighter = true;
             while (brighter) {

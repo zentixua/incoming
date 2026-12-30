@@ -120,16 +120,24 @@ public final class LodSections {
         LevelLightEngine light = level.getLightEngine();
         boolean hasSky = level.dimensionType().hasSkyLight();
         LevelChunkSection[] sections = chunk.getSections();
-        FriendlyByteBuf out = new FriendlyByteBuf(Unpooled.buffer());
-        out.writeVarInt(chunk.getMinSection());
-        out.writeVarInt(sections.length);
+        FriendlyByteBuf out = begin(chunk.getMinSection(), sections.length);
         for (int i = 0; i < sections.length; i++) {
             SectionPos pos = SectionPos.of(chunk.getPos(), chunk.getMinSection() + i);
-            DataLayer sky = hasSky ? light.getLayerListener(LightLayer.SKY).getDataLayerData(pos) : null;
+            DataLayer block = light.getLayerListener(LightLayer.BLOCK).getDataLayerData(pos), sky = hasSky ? light.getLayerListener(LightLayer.SKY).getDataLayerData(pos) : null;
             // the light engine has no skylight layer above the terrain: skylight is 15 there (as vanilla reads it)
-            write(out, sections[i], light.getLayerListener(LightLayer.BLOCK).getDataLayerData(pos), sky, hasSky && sky == null);
+            boolean full = hasSky && (sky == null || sky.isDefinitelyFilledWith(15));
+            write(out, sections[i], packed(block), full ? null : packed(sky), full);
         }
         return bytes(out);
+    }
+
+    /** What thread has made copies keeps to make more of: the light and the bytes of a chunk. */
+    private static final ThreadLocal<Work> WORK = ThreadLocal.withInitial(Work::new);
+
+    private static final class Work {
+        final CopyLight light = new CopyLight();
+        final FriendlyByteBuf out = new FriendlyByteBuf(Unpooled.buffer(64 * 1024));
+        final byte[] block = new byte[DataLayer.SIZE], sky = new byte[DataLayer.SIZE];
     }
 
     /**
@@ -140,36 +148,43 @@ public final class LodSections {
      */
     public static byte[] ofCopy(ChunkAccess copy, boolean hasSky) {
         LevelChunkSection[] sections = copy.getSections();
-        CopyLight light = CopyLight.of(sections, hasSky);
+        Work work = WORK.get();
+        CopyLight light = work.light.of(sections, hasSky);
         int from = copy instanceof DiskCopy d ? from(d.disk, prints(sections), light::skyLit) : 0;
-        FriendlyByteBuf out = new FriendlyByteBuf(Unpooled.buffer());
-        out.writeVarInt(copy.getMinSection() + from);
-        out.writeVarInt(sections.length - from);
+        FriendlyByteBuf out = begin(copy.getMinSection() + from, sections.length - from);
         for (int i = from; i < sections.length; i++) {
-            boolean full = hasSky && light.fullSky(i);
-            write(out, sections[i], light.blockLayer(i), full ? null : light.skyLayer(i), full);
+            boolean full = light.fullSky(i);
+            write(out, sections[i], light.blockLayer(i, work.block) ? work.block : null, !full && light.skyLayer(i, work.sky) ? work.sky : null, full);
         }
         return bytes(out);
     }
 
-    private static void write(FriendlyByteBuf out, @Nullable LevelChunkSection section, @Nullable DataLayer block, @Nullable DataLayer sky, boolean fullSky) {
-        // a layer of all 15s needs no bytes; do not touch a live light engine layer (getData fills a uniform layer itself)
-        if (sky != null && sky.isDefinitelyFilledWith(15)) fullSky = true;
-        if (block != null) block = block.copy();
-        if (sky != null) sky = sky.copy();
+    /** The layer's bytes, null for a dark one. Not a live layer's own: {@code getData} fills a uniform one in place. */
+    private static byte @Nullable [] packed(@Nullable DataLayer layer) {
+        return layer == null || layer.isEmpty() ? null : layer.copy().getData();
+    }
+
+    /** This thread's buffer with the head of a chunk of {@code sections}, the lowest at height index {@code lowest}. */
+    private static FriendlyByteBuf begin(int lowest, int sections) {
+        FriendlyByteBuf out = WORK.get().out;
+        out.clear();
+        out.writeVarInt(lowest);
+        out.writeVarInt(sections);
+        return out;
+    }
+
+    /** A section with its light: null is dark; under the {@code open} sky there is no layer to send. */
+    private static void write(FriendlyByteBuf out, @Nullable LevelChunkSection section, byte @Nullable [] block, byte @Nullable [] sky, boolean open) {
         boolean blocks = section != null && !section.hasOnlyAir();
-        boolean hasBlock = block != null && !block.isEmpty();
-        boolean hasSky = !fullSky && sky != null && !sky.isEmpty();
-        out.writeByte((blocks ? BLOCKS : 0) | (hasBlock ? BLOCK_LIGHT : 0) | (hasSky ? SKY_LIGHT : 0) | (fullSky ? FULL_SKY : 0));
+        out.writeByte((blocks ? BLOCKS : 0) | (block != null ? BLOCK_LIGHT : 0) | (sky != null ? SKY_LIGHT : 0) | (open ? FULL_SKY : 0));
         if (blocks) section.write(out);
-        if (hasBlock) out.writeBytes(block.getData());
-        if (hasSky) out.writeBytes(sky.getData());
+        if (block != null) out.writeBytes(block);
+        if (sky != null) out.writeBytes(sky);
     }
 
     private static byte[] bytes(FriendlyByteBuf out) {
         byte[] b = new byte[out.readableBytes()];
         out.readBytes(b);
-        out.release();
         return b;
     }
 
