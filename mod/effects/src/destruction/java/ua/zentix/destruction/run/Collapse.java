@@ -232,6 +232,13 @@ public final class Collapse {
             if (frame != null) carry(x, y, z, -stuff[old].hold().weight());
             return old;
         }
+        int b = number(x, y, z, s);
+        left(b, x, y, z);
+        return b;
+    }
+
+    /** One more block of this fall; its number. */
+    private int number(int x, int y, int z, Stuff s) {
         if (count == stuff.length) {
             int n = count * 2;
             stuff = Arrays.copyOf(stuff, n);
@@ -246,7 +253,6 @@ public final class Collapse {
         fromX[count] = liesX[count] = x;
         fromY[count] = liesY[count] = y;
         fromZ[count] = liesZ[count] = z;
-        left(count, x, y, z);
         return count++;
     }
 
@@ -361,6 +367,7 @@ public final class Collapse {
     /** What keeps it active, for the log. */
     public String waits() {
         StringBuilder b = new StringBuilder("due ").append(due).append(", frame ").append(frame != null && !frame.quiet()).append(", craft ").append(hulls.size()).append(", pieces ").append(pieces.size());
+        if (solids != null) b.append(", ").append(solids.holds());
         for (Piece p : pieces.subList(0, Math.min(5, pieces.size())))
             b.append("; of ").append(p.size()).append(" for ").append(time - p.born).append(" s at ").append(p.at).append(", speed ").append(p.speed).append(", spin ").append(p.spin);
         for (Hull h : hulls) b.append("; craft at ").append(h.at()).append(", speed ").append(h.speed());
@@ -466,6 +473,48 @@ public final class Collapse {
         }
         drop(more);
         due = true;
+    }
+
+    /** Every piece as it is now. */
+    public Flying flying() {
+        return new Flying(pieces, x0, y0, z0);
+    }
+
+    /**
+     * A block that was in the air when the server of its fall went down, of the body that flies so, by the cell it left then: the world has given it up already. Its number; it
+     * counts as come from where it is now. {@link #fly} sets the body on its way.
+     */
+    public int enlist(Flying.Way way, int x, int y, int z, Stuff s) {
+        Vector3f c = way.centre(x, y, z, x0, y0, z0);
+        return number(floor(c.x) + x0, floor(c.y) + y0, floor(c.z) + z0, s);
+    }
+
+    /** Such a body flies on: its blocks by number, and the cells they left; {@code whole}: it was one, else it goes in parts as what loses its hold does. */
+    public void fly(Flying.Way way, int[] block, int[] x, int[] y, int[] z, boolean whole) {
+        int n = 0;
+        int[] all = new int[block.length], lx = x.clone(), ly = y.clone(), lz = z.clone();
+        for (int i = 0; i < block.length; i++) {
+            lx[i] -= way.x();
+            ly[i] -= way.y();
+            lz[i] -= way.z();
+            Stuff s = stuff[block[i]];
+            if (s.solid() && s.form() != Stuff.Form.PANE) {
+                all[n++] = i;
+                continue;
+            }
+            Vector3f c = way.centre(x[i], y[i], z[i], x0, y0, z0);
+            crumbs.add(new Crumb(block[i], c.x, c.y, c.z, 0, 0, 0));
+        }
+        if (n == 0) return;
+        Groups parts = new Groups(lx, ly, lz, all, n);
+        if (!whole && n > 2500) parts.shatter(n / 1200, rnd);
+        parts.connect();
+        Vector3f place = way.centre(way.x(), way.y(), way.z(), x0, y0, z0);
+        for (int g = 0; g < parts.count; g++) {
+            int[] pick = parts.of(g);
+            Vector3f arm = way.turn().transform(middle(block, lx, ly, lz, pick, pick.length));
+            piece(0, block, lx, ly, lz, pick, pick.length, place, 0, 0, 0, way.turn(), new Vector3f(way.spin()).cross(arm).add(way.speed()), way.spin());
+        }
     }
 
     /** Knocks a block out with a speed, m/s; {@code crushed}: only bits of it are left. False if nothing solid is there. */
@@ -668,7 +717,7 @@ public final class Collapse {
 
     /** Frees the native side; the event is over. */
     public void free() {
-        for (Piece p : pieces) solids.remove(p);
+        if (solids != null) for (Piece p : pieces) solids.remove(p);
         hulls(List.of());
         pieces.clear();
         if (solids != null) solids.close();
@@ -722,25 +771,36 @@ public final class Collapse {
         p.bornTurn.set(p.turn);
         p.bornSpeed.set(speed);
         p.bornSpin.set(spin);
-        solids().add(p);
         pieces.add(p);
         born.add(p);
+        if (fails == null) try {
+            if (spoilt) throw new IllegalStateException("no body for a test");
+            solids().add(p);
+        } catch (RuntimeException e) {
+            // what is on its way out of the building still becomes pieces, all of it: then the step ends with the error, and they can be laid down
+            fails = e;
+        }
     }
 
     /** A part of a piece goes on with the piece's own movement at that place. */
     private void part(Piece of, int[] pick, int n, float slow, float jitter) {
-        double w = 0, mx = 0, my = 0, mz = 0;
-        for (int i = 0; i < n; i++) {
-            double m = Math.max(.05, stuff[of.block[pick[i]]].hold().weight());
-            w += m;
-            mx += m * of.lx[pick[i]];
-            my += m * of.ly[pick[i]];
-            mz += m * of.lz[pick[i]];
-        }
-        Vector3f arm = of.turn.transform(new Vector3f((float) (mx / w) - of.cx, (float) (my / w) - of.cy, (float) (mz / w) - of.cz));
+        Vector3f arm = of.turn.transform(middle(of.block, of.lx, of.ly, of.lz, pick, n).sub(of.cx, of.cy, of.cz));
         Vector3f speed = new Vector3f(of.spin).cross(arm).add(of.speed).mul(slow).add(shake(jitter), 0, shake(jitter));
         Vector3f spin = new Vector3f(of.spin).add(shake(jitter), shake(jitter) * .7f, shake(jitter));
         piece(of.id, of.block, of.lx, of.ly, of.lz, pick, n, of.at, of.cx, of.cy, of.cz, of.turn, speed, spin);
+    }
+
+    /** Centre of mass of the picked blocks in their lattice. */
+    private Vector3f middle(int[] block, int[] lx, int[] ly, int[] lz, int[] pick, int n) {
+        double w = 0, mx = 0, my = 0, mz = 0;
+        for (int i = 0; i < n; i++) {
+            double m = Math.max(.05, stuff[block[pick[i]]].hold().weight());
+            w += m;
+            mx += m * lx[pick[i]];
+            my += m * ly[pick[i]];
+            mz += m * lz[pick[i]];
+        }
+        return new Vector3f((float) (mx / w), (float) (my / w), (float) (mz / w));
     }
 
     private float shake(float j) {
@@ -748,7 +808,7 @@ public final class Collapse {
     }
 
     private void drop(Piece p) {
-        solids.remove(p);
+        if (solids != null) solids.remove(p);
         gone.add(p);
     }
 
@@ -840,12 +900,13 @@ public final class Collapse {
         if (steps % LOOKS == 0 && open == 0 && !due && !asks && frame != null && moves != stands && still()) settled();
         long t1 = System.nanoTime();
         nsFrame += t1 - t0;
+        if (fails != null) throw fails;
         if (pieces.isEmpty()) return;
         for (Piece p : pieces) {
             if (p.drag > 0) solids.speed(p, p.speed.mul(Flight.kept(p.drag, p.speed, DT)));
             p.speedWas.set(p.speed);
             p.spinWas.set(p.spin);
-            solids.near(p.at.x, p.at.y, p.at.z, p.radius + 1.2f + p.speed.length() * DT);
+            solids.near(p, DT);
         }
         for (Hull h : hulls) solids.near(h.at().x, h.at().y, h.at().z, Math.min(HELD, h.radius()) + h.speed().length() * DT);
         solids.step(DT);
@@ -855,12 +916,28 @@ public final class Collapse {
         List<Piece> was = new ArrayList<>(pieces);
         pieces.clear();
         waiting = was.size();
-        for (Piece p : was) {
-            waiting--;
-            if (!lives(p)) drop(p);
-            else pieces.add(p);
+        try {
+            for (Piece p : was) {
+                waiting--;
+                if (fails == null && !lives(p)) drop(p);
+                else pieces.add(p);
+            }
+        } finally {
+            // of an error on the way: those not looked at yet are still in the air
+            if (waiting > 0) pieces.addAll(was.subList(was.size() - waiting, was.size()));
+            waiting = 0;
         }
         nsPieces += System.nanoTime() - t2;
+        if (fails != null) throw fails;
+    }
+
+    /** The physics had no body for a piece: nothing moves any more, {@link #finish} is all that is left to do. */
+    private RuntimeException fails;
+    private boolean spoilt;
+
+    /** For tests: the physics gives way at the next piece. */
+    public void spoil() {
+        spoilt = true;
     }
 
     /** The last event was left open and closed by itself; for the log. */
@@ -881,7 +958,14 @@ public final class Collapse {
     private boolean lives(Piece p) {
         solids.read(p);
         int s = p.size();
-        if (p.at.y < -400) return false;
+        if (p.at.y < -400) {
+            // out of the world: nothing to lie on, but not lost either
+            for (int k = 0; k < s; k++) {
+                Vector3f c = p.centre(k, new Vector3f());
+                crumbs.add(new Crumb(p.block[k], c.x, c.y, c.z, 0, 0, 0));
+            }
+            return false;
+        }
         // the blow: change of speed beyond gravity, at the middle and at the rim
         Vector3f d = new Vector3f(p.speed).sub(p.speedWas).add(0, G * DT, 0), change = new Vector3f(d);
         float blow = d.length();
@@ -1132,9 +1216,10 @@ public final class Collapse {
         return false;
     }
 
-    /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops. */
+    /** Stops the motion where it is and gives the end: pieces in the air drop, the rest falls by {@link Fall}. For a server that stops, and for a fall whose motion met an error. */
     public void finish() {
-        if (open > 0 || due || asks) {
+        // places still to be looked at without a look to come: the last one met an error
+        if (open > 0 || due || asks || !px.isEmpty()) {
             open = 0;
             due = false;
             looked = -100;
@@ -1166,6 +1251,7 @@ public final class Collapse {
         }
         // what lies nowhere went to bits
         for (int k : ends.values()) crumbs.add(new Crumb(k, liesX[k] - x0 + .5f, liesY[k] - y0 + .5f, liesZ[k] - z0 + .5f, 0, 0, 0));
+        ends.clear();
         List<Piece> last = new ArrayList<>(pieces);
         last.sort((p, q) -> Float.compare(p.at.y, q.at.y));
         for (Piece p : last) {
