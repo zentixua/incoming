@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ua.zentix.destruction.law.Buildings;
+import ua.zentix.destruction.law.Stuffs;
 import ua.zentix.destruction.law.Town;
 
 class TrackTest {
@@ -29,6 +30,43 @@ class TrackTest {
         for (int x = 0; x < 12; x++) for (int y = 0; y < 8; y++) for (int z = 0; z < 12; z++) c.remove(x, y, z, 0, 1, -4, false);
         c.close();
         return c;
+    }
+
+    /** A piece that leans is held where it is: who came while it did saw it sink three or four blocks before the next word of it. */
+    @Test
+    void whoComesLaterSeesHeldPiecesHeld() {
+        Collapse c = flats();
+        Track t = new Track(c, b -> 1);
+        Shown s = new Shown(5, 3, -7);
+        int held = 0;
+        for (int tick = 0; c.active() && tick < 400 && held < 5; tick++) {
+            for (int i = 0; i < 3; i++) c.step();
+            byte[] w = t.tick(.05f);
+            c.taken();
+            s.go(.05f);
+            s.read(w);
+            Shown late = new Shown(5, 3, -7);
+            late.read(t.whole());
+            for (Shown.Part p : s.parts.values()) {
+                assertEquals(p.flight.held, late.parts.get(p.id).flight.held, "piece " + p.id + " at tick " + tick);
+                if (p.flight.held) held++;
+            }
+        }
+        assertTrue(held > 0);
+        c.free();
+    }
+
+    /** Players take a block out of the cell it is told to have left: after a killed server that must not be one where a wall stands. */
+    @Test
+    void aBlockThatFliesOnIsTakenFromNoWall() {
+        Town t = new Town().box(0, 0, 0, 4, 5, 0, Stuffs.CONCRETE);
+        Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+        for (int left : new int[]{9, 5}) {
+            // it left that place, and flies in the wall now
+            int b = c.enlist(new Flying.Way(1, 2, left, 0, 0, 3 - left, 0, new Quaternionf(), new Vector3f(), new Vector3f()), 2, left, 0, Stuffs.CONCRETE);
+            assertTrue(!t.at(c.fromX[b], c.fromY[b], c.fromZ[b]).solid(), "taken from the wall at " + c.fromY[b]);
+        }
+        c.free();
     }
 
     @Tag("manual")
