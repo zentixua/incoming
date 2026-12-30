@@ -3,6 +3,7 @@ package ua.zentix.incoming.compat.computercraft;
 import dan200.computercraft.api.lua.LuaFunction;
 import dan200.computercraft.api.peripheral.IComputerAccess;
 import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.GameRegistries;
 import ua.zentix.incoming.defense.SamBlockEntity;
 import ua.zentix.incoming.info.Automation;
 import ua.zentix.incoming.launcher.FixedLauncherBlockEntity;
@@ -33,12 +34,7 @@ import static org.mockito.Mockito.when;
 class PeripheralsTest {
     @org.junit.jupiter.api.BeforeAll
     static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        // as PackDocsTest: NeoForge's feature flags read the mod list while blocks initialize
-        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
-            net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
-        }
-        net.minecraft.server.Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @Test

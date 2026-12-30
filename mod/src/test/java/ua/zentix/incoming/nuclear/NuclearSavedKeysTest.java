@@ -1,18 +1,14 @@
 package ua.zentix.incoming.nuclear;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
+import ua.zentix.incoming.GameRegistries;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -20,9 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class NuclearSavedKeysTest {
     @BeforeAll
     static void boot() {
-        SharedConstants.tryDetectVersion();
-        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
-        Bootstrap.bootStrap();
+        GameRegistries.start();
     }
 
     @Test
