@@ -48,8 +48,8 @@ Never reading unloaded chunks from tick: AGENTS.md.
   sleeping block entities have a dummy ticker with null `getPos()`: code iterating `Level.blockEntityTickers` checks
   null. Outer-class reference in mixins: `this$0`. `@Shadow` only members the target declares (no
   refMap, Mojang names).
-- All worlds make chunks on one small pool in turn; levels order only within a world. While the server thread waits for a chunk, our loads and the
-  survey give way (`work/GiveWay`; `tools/portal.py`).
+- All worlds make chunks on one small pool in turn; levels order only within a world. While the server thread waits for a chunk, all others give
+  way where we hold areas (`work/GiveWay`; `tools/portal.py`).
 - Release: vanilla drains 200 unloads a tick and saves the excess above 2000 at once (hundreds of released areas:
   6.8 s/tick). `AreaLoader.release` holds ready areas with a non-ticking release ticket and releases area by area at
   tick end under both caps (unloading and `toDrop`): one cap alone is not enough. Release tickets have no timeout.

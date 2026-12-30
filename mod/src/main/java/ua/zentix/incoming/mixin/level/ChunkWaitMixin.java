@@ -16,7 +16,7 @@ import ua.zentix.incoming.work.GiveWay;
 import java.util.function.BooleanSupplier;
 
 /**
- * The places where the server's thread waits for a chunk: what we ordered gives way meanwhile ({@link GiveWay}). No event covers it. Lithium writes
+ * The places where the server's thread waits for a chunk: the other chunks give way meanwhile where we hold areas ({@link GiveWay}). No event covers it. Lithium writes
  * {@code getChunk} anew and waits in a method of its own, {@code getChunkBlocking}: the priority puts this mixin after it.
  */
 @Mixin(value = ServerChunkCache.class, priority = 1500)

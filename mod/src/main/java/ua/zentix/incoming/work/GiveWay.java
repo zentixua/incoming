@@ -16,9 +16,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.LongPredicate;
 
 /**
- * While the server's thread stands and waits for one chunk, what our strikes ordered gives way to it: no new step of any other chunk begins in worlds where
- * we hold areas, and the survey of relief ({@code util/TerrainSurvey}) starts no new chunk. Nobody loses by it: with the server's thread every flight,
- * mob and player stands too.
+ * While the server's thread stands and waits for one chunk, all other chunks of the worlds where we hold areas give way to it, those of players there too:
+ * none begins a new step, and the survey of relief ({@code util/TerrainSurvey}) starts no new chunk there. With the server's thread every flight, mob and
+ * player stands, so what is late by it is late for nobody in game time.
  * <p>
  * Why it is needed. All worlds make their chunks on one small pool ({@code Util.backgroundExecutor}, processors less one), first come first served: a
  * chunk's order by ticket level holds only inside its own world. A player who steps through a portal asks for chunks nobody has made (the search for a portal,

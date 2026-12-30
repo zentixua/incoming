@@ -403,7 +403,7 @@ public final class TerrainSurvey {
 
     /**
      * Generator for chunks without disk heightmaps: at most {@link #GENERATOR_WORKERS} at once; next starts immediately
-     * after previous completion (from any thread). While the server's thread waits for a chunk none starts ({@link GiveWay}): the thread is the one that
+     * after previous completion (from any thread). While the server's thread waits for a chunk none starts in a world where we hold areas ({@link GiveWay}): the thread is the one that
      * makes it; the next world tick goes on.
      */
     private void pump(ServerLevel level) {
