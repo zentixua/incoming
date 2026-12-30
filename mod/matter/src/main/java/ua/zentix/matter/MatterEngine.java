@@ -718,7 +718,7 @@ public final class MatterEngine {
     }
 
     /** The highest heaps of thrown dust in wide cells, in crests ({@code waves.glsl}). */
-    static final float HEAPED = 4.8f;
+    static final float HEAPED = 1.3f;
     /** The highest ridges of it in narrower ones. */
     static final float TALL = 2.2f;
 
