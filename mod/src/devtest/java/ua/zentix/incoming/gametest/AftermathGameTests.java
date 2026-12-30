@@ -28,6 +28,8 @@ import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.NuclearStrikes;
 import ua.zentix.incoming.nuclear.NuclearWarhead;
 import ua.zentix.incoming.nuclear.flash.FlashSync;
+import ua.zentix.incoming.nuclear.world.NuclearWorld;
+import ua.zentix.incoming.registry.ModAttachments;
 import ua.zentix.incoming.strike.StrikeWorld;
 import ua.zentix.incoming.strike.WeaponType;
 import ua.zentix.incoming.warhead.Warheads;
@@ -80,7 +82,16 @@ public final class AftermathGameTests {
         Map<BlockPos, BlockState> was = RuleGameTests.snapshot(h);
         Detonation d = NuclearWarhead.detonate(level, Vec3.atBottomCenterOf(h.absolutePos(BLAST)), 1, false, null, .05f);
         double over = d.arrivalTicks(64) + 200;
-        h.startSequence().thenIdle((int) Math.ceil(over)).thenExecute(() -> compare(h, a, was, pig)).thenSucceed();
+        var house = new net.minecraft.world.level.ChunkPos(h.absolutePos(HOUSE));
+        // ruins are planned on background threads in wall time, and this server does not wait for them by itself
+        h.onEachTick(() -> BackgroundSettle.settle(level));
+        h.startSequence().thenIdle((int) Math.ceil(over))
+                .thenWaitUntil(() -> h.assertFalse(NuclearWorld.get(level).scars().ruinsPendingAround(d.id(), house, 2), "ruins are still to come"))
+                .thenExecute(() -> {
+                    // else nothing of this burst has come to the house, and that it stands says nothing
+                    h.assertTrue(level.getChunk(house.x, house.z).getExistingData(ModAttachments.CHUNK_SCAR).orElse(0) >= d.id(), "the wave's work has not been at the house");
+                    compare(h, a, was, pig);
+                }).thenSucceed();
     }
 
     /** Switched to FULL after the nuke, the world stays whole: a chunk planned anew is given nothing. */

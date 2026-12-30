@@ -82,7 +82,8 @@ vec4 ballEye() {
 // strength, flickering; a subpixel one takes the mean patch share (no distant shimmer). Absent closer than FLAME_NEAR (F[2].w), fades in to 1.5 times it:
 // nearer it looks like paint on blocks, where real vanilla fire burns. Also uniform fire glow on the surroundings (a burning city is orange at night).
 vec3 flames(sampler2D map, vec3 at, mat4 F, vec3 p, float dist, float pixel) {
-    if (F[0].x <= 0.0) return vec3(0.0);
+    // absent this near (near below)
+    if (F[0].x <= 0.0 || dist <= F[2].w) return vec3(0.0);
     float h = p.y - at.y;
     // world distance includes clouds: they do not burn
     if (h < -80.0 || h > 200.0 || p.y > F[3].w - 6.0) return vec3(0.0);
@@ -314,7 +315,9 @@ void main() {
     if (PallFlash.y > 0.0 && balls) {
         vec3 veil = flashVeil(dir, behind, dist) * PallFlash.y;
         if (dot(veil, PALL_LUMA) > 1e-4) {
-            vec3 now = laid.rgb + laid.a * texelFetch(Sampler9, full, 0).rgb;
+            vec3 now = laid.rgb;
+            // a lit pixel has the frame in it already
+            if (laid.a > 0.0) now += laid.a * texelFetch(Sampler9, full, 0).rgb;
             laid = vec4(pallDisplay(pallLinear(now.r) + veil.r), pallDisplay(pallLinear(now.g) + veil.g), pallDisplay(pallLinear(now.b) + veil.b), 0.0);
             // half a screen step of noise: the wide veil's 8-bit steps would show as rings over a dark frame
             laid.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;

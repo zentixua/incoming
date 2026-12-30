@@ -56,7 +56,8 @@ import java.util.concurrent.Future;
  * Order alone did not fix it: the layer ran last in the nuclear lane, on what pulse, front, ruins and craters left, and
  * their heavy units (crater column 3–5 ms, ruin swaps) kept the lane's estimate above the remainder (DIAG, 15 kt at 1.5 km,
  * wave 0.35: first layer unit on tick 104, written layers a median 122 ticks after ignition; full host pack, ruins ending
- * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So the chunks players look at run, in the first second, right after the
+ * every tick on the budget: tick 362, 904 of 915 chunks late, no fire lit). So the chunks players look at run, in the first second, before
+ * all ruins while the picture is white ({@link #workWhite}), then right after the
  * ruins players see due this tick and before craters and unseen ruins ({@link #workUrgent}): those whose deadline is within
  * {@link #URGENT_TICKS} first, then the rest. When only the near deadlines ran there, the ground of the whole view burnt square by
  * square seconds after the flash, right before the dust wall. All others use what ruins leave

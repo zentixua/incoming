@@ -66,10 +66,8 @@ public final class FallGameTests {
         // not from the test's own address: tests stand in a row, and their places would meet
         int again = TIMES.merge(number, 1, Integer::sum) - 1;
         if (again > 0 && Repeats.TIMES == 1) throw new IllegalStateException("two tests stand on place " + number);
-        // the place of the copy before is done with
-        if (again > 0) for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((ORIGIN + 200 * number >> 4) + x, (400 * (again - 1) >> 4) + z, false);
         BlockPos o = new BlockPos(ORIGIN + 200 * number, 0, 400 * again);
-        for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().setChunkForced((o.getX() >> 4) + x, (o.getZ() >> 4) + z, true);
+        Own.hold(test, (o.getX() >> 4) - 7, (o.getZ() >> 4) - 7, (o.getX() >> 4) + 9, (o.getZ() >> 4) + 9);
         for (int x = -7; x <= 9; x++) for (int z = -7; z <= 9; z++) test.getLevel().getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
         return new BlockPos(o.getX(), test.getLevel().getMinBuildHeight() + 4, o.getZ());
     }
@@ -614,6 +612,7 @@ public final class FallGameTests {
         }
         var falls = ua.zentix.destruction.DestructionMod.falls();
         long patience = falls.patience;
+        Own.after(test, () -> falls.patience = patience);
         int[] n = new int[3];
         test.startSequence().thenIdle(25).thenExecute(() -> {
             test.assertTrue(Destruction.falls(l, o, 1) && Destruction.falls(l, p, 1), "nothing falls yet");
@@ -653,13 +652,12 @@ public final class FallGameTests {
         Consumer<ExplosionEvent.Detonate> claim = e -> {
             if (e.getLevel() == l) e.getAffectedBlocks().removeIf(p -> p.closerThan(o, 150) && p.getX() >> 4 >= from);
         };
-        NeoForge.EVENT_BUS.addListener(claim);
+        Own.listen(test, ExplosionEvent.Detonate.class, claim);
         int before = 0;
         for (BlockPos p : BlockPos.betweenClosed(new BlockPos(from << 4, o.getY(), o.getZ()), o.offset(32, 19, 12))) if (!l.getBlockState(p).isAir()) before++;
         int stood = before;
         knock(l, o, o.offset(32, 2, 12), o);
         test.startSequence().thenIdle(10).thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, o, 60), "still falling")).thenExecute(() -> {
-            NeoForge.EVENT_BUS.unregister(claim);
             int after = 0;
             for (BlockPos p : BlockPos.betweenClosed(new BlockPos(from << 4, o.getY(), o.getZ()), o.offset(32, 19, 12))) if (!l.getBlockState(p).isAir()) after++;
             test.assertTrue(after >= stood, "protected blocks " + stood + " -> " + after);
@@ -942,7 +940,8 @@ public final class FallGameTests {
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 20000)
     public static void aRoofFallsOnACraft(GameTestHelper test) {
         ServerLevel l = test.getLevel();
-        if (!ModList.get().isLoaded("sable") || !Physics.ready()) {
+        if (Own.noCraft(test)) return;
+        if (!Physics.ready()) {
             test.succeed();
             return;
         }
@@ -1017,10 +1016,7 @@ public final class FallGameTests {
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void aBlowSlowsAFastCraft(GameTestHelper test) {
         ServerLevel l = test.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
-            test.succeed();
-            return;
-        }
+        if (Own.noCraft(test)) return;
         BlockPos at = place(test, 27).offset(2, 8, 2);
         l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
         l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),
@@ -1041,10 +1037,7 @@ public final class FallGameTests {
     @GameTest(template = "pad", batch = "falls", timeoutTicks = 1200)
     public static void theBlocksOfAFastCraftAreFound(GameTestHelper test) {
         ServerLevel l = test.getLevel();
-        if (!ModList.get().isLoaded("sable")) {
-            test.succeed();
-            return;
-        }
+        if (Own.noCraft(test)) return;
         BlockPos at = place(test, 28).offset(2, 12, -20);
         l.setBlock(at, Blocks.IRON_BLOCK.defaultBlockState(), 2);
         l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l),

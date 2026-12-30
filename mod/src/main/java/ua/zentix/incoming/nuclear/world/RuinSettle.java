@@ -580,9 +580,8 @@ final class RuinSettle {
     int waiting() { return ready.size(); }
     int loadingLimit() { return loadingLimit; }
     int reads() { return reading; }
-    /** For tests: the detonation in settlement (-1 none), scan cursor and layout size, pending entries, confirmed, loads. */
+    /** For tests: the detonation in settlement (-1 none), layout size, pending entries, confirmed, loads. */
     int detonationForTest() { return detonation == null ? -1 : detonation.id(); }
-    long cursorForTest() { return pass == null ? 0 : pass.cursor; }
     long totalForTest() { return order == null ? 0 : order.length; }
     int pendingForTest() { return entries.size(); }
     long settledForTest() { return settled; }

@@ -29,7 +29,6 @@
   "incoming.weapon.loiter.desc": "Lancet loitering munition: circles over the target, pick what to hit in its camera (%s), dives",
   "incoming.weapon.bunker": "B-2",
   "incoming.weapon.bunker.desc": "B-2 with a bunker buster: the bomb penetrates the ground and explodes underground",
-  "incoming.weapon.selected": "Weapon: %s",
   "incoming.target_mode.look": "Where I look",
   "incoming.target_mode.around_me": "Around me",
   "incoming.target_mode.player": "Player",
