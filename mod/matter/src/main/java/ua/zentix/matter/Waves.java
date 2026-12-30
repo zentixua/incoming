@@ -427,6 +427,9 @@ final class Waves {
         roomed = celled = 0; return true;
     }
 
+    /** The crest of the rolls that run in the step under way, m; 0: none does. */
+    float crest() { float most = 0; for (int k = 0; k < rolling; k++) most = Math.max(most, roll[6 * k + 5]); return most; }
+
     void use(MatterGl.Program q, double from, double until) {
         int n = 0;
         for (Wave w : waves) {

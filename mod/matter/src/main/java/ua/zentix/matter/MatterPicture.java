@@ -174,6 +174,7 @@ public final class MatterPicture {
     private final int lit, glow, flow, noise, seen, balls, shadowMap;
     /** The matter as light meets it ({@code look.csh}), in the solver's cells. */
     private final int looks;
+    final Grains grains;
     /** The phases of both pairs as the solutions left them. */
     private final int[] spots = new int[4];
     /** The same as they are at the time shown, one half ({@code place.csh}), and whether that is still so. */
@@ -264,11 +265,12 @@ public final class MatterPicture {
         MatterGl.Program make = program(9); make.use(); MatterGl.write(0, noise, GL11C.GL_RGBA8);
         MatterGl.run(NOISE / 8, NOISE / 8, NOISE / 8); MatterGl.barrier();
         seen = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 2 * half(), GL15C.GL_DYNAMIC_COPY);
+        grains = new Grains(e);
         balls = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, 16 + 64 * 32, GL15C.GL_DYNAMIC_DRAW);
         shadowMap = flat(GL30C.GL_RGBA16F, 2 * SHADOW, 2 * SHADOW * (NEAR + 1));
     }
 
-    void constants() { for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
+    void constants() { if (grains != null) grains.constants(); for (MatterGl.Program q : marches) e.pictured(q); for (MatterGl.Program q : new MatterGl.Program[]{coords, look, light, shade, resolve, composite, halves, halfNodes, place, raise, tiles}) e.pictured(q); }
 
     /** Bytes of one solution's part of {@link #seen}. */
     private long half() { return e.ax * e.ay * e.az * 32L; }
@@ -293,6 +295,7 @@ public final class MatterPicture {
     }
 
     void close() {
+        grains.close();
         MatterGl.free(carried); MatterGl.free(next); MatterGl.free(spots); MatterGl.free(places); MatterGl.free(lit, glow, flow, noise, shadowMap, looks); MatterGl.freeBuffers(seen, balls, counts);
     }
 
@@ -387,7 +390,7 @@ public final class MatterPicture {
             if (t.step(dt, whole, calmer * (i == 0 ? LONG : life(e.race, e.height)))) { first[i] = 1 + phase; begun |= 1 << 2 * i + phase; e.drawn(drawn, 32 * (2 * i + phase)); }
         }
         GL20C.glUniform4fv(coords.at("DRAWN"), drawn); GL20C.glUniform2i(coords.at("AGAIN"), first[0], first[1]); coords.f2("PIECE", piece[0], piece[1]); coords.f2("LIFEQ", pairs[1].turns.ended, (float) pairs[1].turns.second()); waves.use(coords, e.time, e.time + dt); MatterGl.read(0, e.u); MatterGl.read(1, e.a); MatterGl.read(3, e.m); MatterGl.read(4, e.n);
-        bind(next); nodes(coords, e.total);
+        bind(next); nodes(coords, e.total); if (waves.crest() > 0) grains.thrown(waves.crest()); grains.step(dt, waves);
         for (int k = 0; k < carried.length; k++) { int t = carried[k]; carried[k] = next[k]; next[k] = t; }
     }
 
@@ -447,7 +450,7 @@ public final class MatterPicture {
         GL15C.glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, seen);
         GL43C.glClearBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, GL30C.GL_R32UI, late * half(), half(), GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (ByteBuffer) null);
         GL42C.glMemoryBarrier(GL42C.GL_BUFFER_UPDATE_BARRIER_BIT | GL43C.GL_SHADER_STORAGE_BARRIER_BIT);
-        buffers(); prepareLight(e.total);
+        grains.gather(late); buffers(); prepareLight(e.total);
         light.i("TURN", turn > 3 ? -1 : turn); inside(light, e.total); all(); light.i("RIM", 2);
         for (int l = 1; l < e.grid.deep; l++) if (e.count[l] > 0) { light.i("OFS", e.offset[l]); over(e.count[l]); }     // where finer bricks are the light is theirs
         MatterGl.mark("light"); light.i("RIM", 1);
@@ -792,6 +795,7 @@ public final class MatterPicture {
             bodies(q, share, v); q.f("HARD", s.hard);
             float[] ease = ease(at(skins[1], skins[0], 1 - share, MatterEngine.SKIN)); for (int i = 0; i < 2; i++) q.f3("EASE[" + i + "]", ease[3 * i], ease[3 * i + 1], ease[3 * i + 2]);
             q.f("SLOPE", KNOB * (night > 0 ? 1 : s.hard));
+            if (!f) grains.tell(q);
             q.f("DETAIL", detail); if (!f && asked) {
                 GL20C.glUniform2i(q.at("GIVEN"), behind.shine == null ? 0 : 1, behind.among == 0 ? 0 : 1); if (behind.among != 0) GL20C.glUniform4fv(q.at("PLACES"), behind.places);
                 if (behind.shine != null) seen(3, behind.shine.at(), GL30C.GL_RGBA16F);

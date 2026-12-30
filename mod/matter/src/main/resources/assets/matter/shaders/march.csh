@@ -56,6 +56,9 @@ uint reads = 0u, backs = 0u, bare = 0u, clear = 0u;
 #define TILE
 #include tile
 #include detail
+#if defined(VAST) && !defined(FRONT)
+#include grained
+#endif
 const float WIDE = .7;                  // share of a broken cell's matter spread over its parent's
 const float LONG = .35, SHORT = .08;     // steps in cells
 #ifndef THIN
@@ -378,6 +381,10 @@ void main() {
                 // Nor by the eye, which stands in it: there the gaps were a clean floor under a ceiling of dust
                 e0 = max(e0, e * brown(a) * (1. - vast_) * max(VEIL * smoothstep(300., 600., s) * (1. - smoothstep(1., 5., (end - s) / size_)), .5 - .5 * smoothstep(20., 80., s)));
 #endif
+#if defined(VAST) && !defined(FRONT)
+                // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
+                vec2 told_ = grained(EYE + d * s - fl.xyz * age, high, j); e0 = mix(e0, e * told_.x, told_.y); nz *= 1. - told_.y;
+#endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
                 nz = mix(nz, knobs, vast); heat = -nz;
@@ -401,6 +408,9 @@ void main() {
                 { float n1 = billow(x0 + to, wa, size_, foot(mid)); more = (broken(e, fl.w, n1, got, k) - e) * min(deep_ * 1.6, HELD / fl.w);
 #ifdef VAST
                   slope = SLOPE * ripe * (knobs - nz) * k * min(fl.w * cell, 1.5); slope *= vast / (1. + abs(slope)); more *= 1. - vast;
+#endif
+#if defined(VAST) && !defined(FRONT)
+                  if (told_.y > 0.) { vec3 at_ = EYE + d * s - fl.xyz * age; more = mix(more, e * (1.8 * (grained(at_ + SUN * 1.2, high, j).x - 1.) + 3. * (grained(at_ + SUN * 3.6, high, j).x - 1.)), told_.y); }
 #endif
                   more *= FOLD / (FOLD + abs(more)); }
                 float pit = max(-nz

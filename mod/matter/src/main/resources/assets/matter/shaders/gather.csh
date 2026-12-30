@@ -1,0 +1,16 @@
+#include common
+#include page
+// The grains of a window (grains.csh) as the picture asks for them: how much denser the dust is here than its cell's mean, and how far there are grains to say so.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+layout(rg16f, binding = 0) uniform writeonly image3D O;
+layout(std430, binding = 7) readonly buffer Counts { uint sum[]; };
+layout(binding = 0) uniform sampler3D G;                            // the grains' density, 1 as they lie in the ground; its levels are their means over 2, 4, ... cells
+uniform int WHAT, LAYER; uniform ivec3 SIDE; uniform vec4 WINDOW; uniform float NORM;
+const float FAINT = .04;                                            // density at which a grain more or less says nothing
+void main() {
+    ivec3 c = ivec3(gl_GlobalInvocationID); if (any(greaterThanEqual(c, SIDE))) return;
+    if (WHAT == 0) { imageStore(O, c, vec4(float(sum[(c.z * SIDE.y + c.y) * SIDE.x + c.x]) * NORM)); return; }
+    vec3 uv = (vec3(c) + .5) / vec3(SIDE); float g = 0.; for (int n = 0; n < 8; n++) g += .125 * textureLod(G, uv + (vec3(oct(n)) - .5) / vec3(SIDE), 0.).r;
+    vec3 p = WINDOW.xyz + (vec3(c) + .5) * WINDOW.w; int b = finest(0, p); float cell = b < 0 ? 4. * WINDOW.w : CELL[br[b].org.w].x, m = textureLod(G, uv, max(log2(cell / WINDOW.w), 1.)).r;
+    imageStore(O, c + ivec3(0, 0, LAYER * SIDE.z), vec4(min((g + FAINT) / (m + FAINT), 8.), smoothstep(.02, .12, m), 0, 0));
+}

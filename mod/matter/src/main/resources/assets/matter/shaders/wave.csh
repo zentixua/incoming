@@ -5,6 +5,7 @@
 #include source
 #include waves
 #include thrown
+#include torn
 // The dust and heat the fronts lift from the ground they pass, in place.
 layout(rgba16f, binding = 0) uniform image3D O;
 layout(rgba16f, binding = 1) uniform image3D O2;
@@ -17,20 +18,6 @@ float lifted(float s) { float x = clamp(s, 0., 1.), y = 1. - x; return (.25 - ex
 // presentation: a front that throws tears its dust from the ground at its edge and stands it in the round face of its roll at once. This share of it comes after, evenly between these ages in throws, up to FLOOR crests: the roll lifts the air off
 // the ground, what comes in its place is clear, and who stood there saw bare ground round him. Given while the roll still lifts it was carried up with the rest, and the mass was as thin at the ground as at its top
 const float AFTER = .28, FLOOR = .2, WARM = .25; const vec2 GIVES = vec2(.25, 2.4);      // WARM: the ground's heat goes into the lowest quarter
-// presentation: that dust comes in lumps of a seventh to one and a half crests with clear hollows between them, from their birth: what is seen to rise and turn over is they, and at some depth of dust a metre a hollow only thinner is no hollow. The foot of the
-// face is whole. Cells that cannot hold a lump give its mean, and the detail draws it
-// The lumps are shreds, twice as long along the wave's way as across it, and lean with their height
-float clump(vec3 x, vec2 q, float at, float top, float cell) {
-    vec3 p = x * vec3(1., .6, 1.) / top; vec4 told = 1. - smoothstep(vec4(.3), vec4(.6), cell / (top * vec4(3.2, 1.5, .6, .28))); float lean = 1.7 * at * top; vec2 l = q * (1. + lean / max(length(q), 1.));
-    vec4 n = vec4(unoise(81, p / 1.6), unoise(82, p / .75), strips(83, l, .3 * top, .8 * top), 0.) - .5; if (told.w > 0.) n.w = strips(84, l, .14 * top, .4 * top) - .5;
-    return mix(1., 2.2 * smoothstep(-.03, .07, .27 * dot(told * n, vec4(1.1, 1.1, 1., .8))), told.x * smoothstep(.15, .5, at));
-}
-// presentation: a piece of the face comes later than its neighbours by up to so many throws, in patches a quarter of a crest high: without it whole tongues stood up at once, with an upright edge
-const float APART = .16;
-// Throws in which it comes there. Slower, the foot of the front was a strip of thin rags, ten metres wide, before a face that stood whole
-const float COMES = .05;
-// Share of the dust of a part of the face that has come up by age s, throws; at: its height in parts of the roll's; round_: throws the face takes to pass
-float risen(float s, float at, float round_) { return clamp((s - round_ * (1. - sqrt(max(1. - at * at, 0.)))) / COMES, 0., 1.); }
 // presentation: what is torn from under the turf is darker than the dust of its top: this share of its light at the foot of the face, all of it at the crest. By day, with the sun on both, the face and the mass behind it were of one tone, and the reference's
 // dark face was not to be read; the roll turns it over, and dark lumps lie among light ones
 const float SOIL = .5;
