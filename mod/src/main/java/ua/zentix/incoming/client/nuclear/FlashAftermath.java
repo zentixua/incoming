@@ -104,8 +104,8 @@ public final class FlashAftermath {
     }
 
     /**
-     * Which sections of a chunk may have a lit lamp, as they were looked at. A section's list of kinds only grows, or is another one: while it is the same and as long, no
-     * kind has come to it, and the answer stands.
+     * Which sections of a chunk may have a lit lamp, as they were looked at. Block by block a section's list of kinds only grows, or is another one: while it is the same and as long, no
+     * kind has come to it, and the answer stands. A chunk sent whole again may write into the same list: it is forgotten ({@link #arrived}).
      */
     static final class Lamps {
         private final Object[] kinds;
@@ -144,6 +144,11 @@ public final class FlashAftermath {
             LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
             if (chunk != null) LOOKED.put(ChunkPos.asLong(cx, cz), new Lamps(chunk.getSections()));
         }
+    }
+
+    /** A chunk came, new or once more: what was seen of it is of no use. */
+    public static void arrived(net.neoforged.neoforge.event.level.ChunkEvent.Load e) {
+        if (e.getLevel().isClientSide()) LOOKED.remove(e.getChunk().getPos().toLong());
     }
 
     /** No burst is on its way. */

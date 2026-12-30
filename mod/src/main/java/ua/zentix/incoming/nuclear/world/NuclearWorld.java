@@ -539,7 +539,8 @@ public final class NuclearWorld {
 
     /** This chunk is written down with its ruins, which come within seconds ({@link ScarQueue#savedWithRuins}). */
     public boolean savedWithRuins(ServerLevel level, long chunk) {
-        return scars.savedWithRuins(chunk, level.getGameTime());
+        // a frozen world's ruins do not come, its savings go on
+        return level.tickRateManager().runsNormally() && scars.savedWithRuins(chunk, level.getGameTime());
     }
 
     /**
