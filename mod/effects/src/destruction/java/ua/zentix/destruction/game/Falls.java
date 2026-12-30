@@ -288,6 +288,11 @@ public final class Falls {
         return all.stream().filter(w -> w.near(level, at, within)).mapToInt(Wreck::aloft).sum();
     }
 
+    /** For tests: how high the blocks in the air there are on average. */
+    public double height(ServerLevel level, BlockPos at, int within) {
+        return all.stream().filter(w -> w.near(level, at, within)).mapToDouble(Wreck::height).sum() / Math.max(1, aloft(level, at, within));
+    }
+
     /** For tests: whether the log has told of a step of the fall there that takes too long. */
     public boolean slow(ServerLevel level, BlockPos at) {
         for (Wreck w : all) if (w.near(level, at, 1)) return w.slow;

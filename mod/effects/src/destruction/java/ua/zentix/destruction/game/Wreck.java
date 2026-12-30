@@ -164,6 +164,8 @@ public final class Wreck {
     /** The pieces as the last job left them, for the save of a chunk that comes while the next is at work; what the job at work has made of them; and by block how it flies, null until a chunk asks. */
     private @Nullable Flying flying, made;
     private @Nullable Int2ObjectOpenHashMap<Flying.Way> ways;
+    /** How those flew that an earlier run left in the air, until the laws have taken them up: the server may go down again before. */
+    private final Int2ObjectOpenHashMap<Flying.Way> resumed = new Int2ObjectOpenHashMap<>();
     /** Chunks it took blocks from, or laid some in. */
     private final LongOpenHashSet holes = new LongOpenHashSet();
     /** Of all its events the largest share: they are one fall. */
@@ -526,6 +528,7 @@ public final class Wreck {
             unclosed();
         }
         flying = made;
+        resumed.clear();
         made = null;
         ways = null;
         most = Math.max(most, run.pieces.size());
@@ -731,7 +734,7 @@ public final class Wreck {
     /** How a block in the air flies, as the world has it now: one that has come down and is still to be written is on its last step. */
     Flying.@Nullable Way way(int block) {
         if (ways == null) {
-            ways = new Int2ObjectOpenHashMap<>();
+            ways = new Int2ObjectOpenHashMap<>(resumed);
             for (int i = 0; flying != null && i < flying.pieces.length; i++) {
                 Flying.Way way = null;
                 int[] of = flying.pieces[i].block;
@@ -757,6 +760,17 @@ public final class Wreck {
 
     int aloft() {
         return aloft.size();
+    }
+
+    /** For tests: the heights of all that is in the air, in one sum. */
+    double height() {
+        double sum = 0;
+        for (var e : aloft.int2LongEntrySet()) {
+            int x = BlockPos.getX(e.getLongValue()), y = BlockPos.getY(e.getLongValue()), z = BlockPos.getZ(e.getLongValue());
+            Flying.Way way = way(e.getIntKey());
+            sum += way == null ? y : way.centre(x, y, z, x, y, z).y + y;
+        }
+        return sum;
     }
 
     /** For tests: a law that never ends. */
@@ -1009,11 +1023,13 @@ public final class Wreck {
                 look(b[i], o.is());
                 // the server may go down again before they lie
                 aloft.put(b[i], o.at().asLong());
+                resumed.put(b[i], on);
                 Aloft.leaves(level, falls, id, b[i], o.at(), o.is(), cause.may());
             }
             orders.add(() -> run.fly(on, b, x, y, z, way != null));
         });
         known = run.count;
+        ways = null;
         if (!cause.may().falls()) return;
         // it may go down again before it has moved anything
         int[] at = new int[places.size() * 3];

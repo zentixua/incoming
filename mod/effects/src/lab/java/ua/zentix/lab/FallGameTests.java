@@ -131,6 +131,7 @@ public final class FallGameTests {
         BlockPos o = place(test, 90);
         var falls = ua.zentix.destruction.DestructionMod.falls();
         int[] high = new int[2], flew = new int[1];
+        double[] was = new double[1];
         var s = test.startSequence();
         for (int k = 0; k < 2; k++) {
             boolean killed = k == 1;
@@ -142,9 +143,16 @@ public final class FallGameTests {
                 }
                 knock(l, at, at.offset(12, 2, 12), at);
             });
-            if (killed) s = s.thenWaitUntil(() -> test.assertTrue(falls.aloft(l, at) > 3000, "in the air " + falls.aloft(l, at))).thenExecute(() -> flew[0] = falls.crash(l, at)).thenIdle(60);
+            if (killed) s = s.thenWaitUntil(() -> test.assertTrue(falls.aloft(l, at) > 3000, "in the air " + falls.aloft(l, at))).thenIdle(20).thenExecute(() -> {
+                was[0] = falls.height(l, at, 120);
+                flew[0] = falls.crash(l, at);
+            }).thenWaitUntil(() -> test.assertTrue(falls.aloft(l, at, 120) > 0, "nothing flies on")).thenExecute(() -> {
+                // from where they were, not from where they stood
+                double now = falls.height(l, at, 120);
+                test.assertTrue(Math.abs(now - was[0]) < .01, "in the air at " + was[0] + " on average, after the crash at " + now);
+            }).thenIdle(60);
             else s = s.thenIdle(5);
-            s = s.thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, at, 60), "still falling")).thenExecute(() -> {
+            s = s.thenWaitUntil(() -> test.assertTrue(!Destruction.falls(l, at, 120), "still falling")).thenExecute(() -> {
                 for (BlockPos p : BlockPos.betweenClosed(at.offset(-20, 0, -20), at.offset(32, 100, 32))) if (!l.getBlockState(p).isAir()) high[killed ? 1 : 0] = Math.max(high[killed ? 1 : 0], p.getY() - at.getY() + 1);
             });
         }
