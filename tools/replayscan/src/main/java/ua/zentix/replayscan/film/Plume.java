@@ -30,7 +30,7 @@ record Plume(int t, Vec3 pos, double size, Look look) {
     static final double SIZE = 16;
     /** Effects-layer wind, blocks/tick² ({@code Fx.WIND_X}, {@code WIND_Z}); column drift is 20 times stronger (drag 0,95). */
     static final double WIND_X = 0.0022, WIND_Z = 0.0011, DRIFT = 1 / (1 - 0.95);
-    /** Dense billow core fraction of half-size ({@code FxParticle.DENSE}). */
+    /** Dense billow core fraction of half-size. */
     static final double CORE = 0.7;
     /** Count a shape if its opacity exceeds this. */
     static final double SEEN = 0.3;
