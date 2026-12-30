@@ -20,8 +20,8 @@ record LabShape(double t, float[][] deep, double[] room) {
     /** Under this height, m, lies the dust of the wave. */
     private static final double FOOT = 200;
 
-    /** Two seeds of one burst, or 60 and 15 frames a second, part by less (.046 and .019 of the outline of 100 kt at 10 s; est. for others). */
-    private static final double APART = .06;
+    /** The share of the outline two runs of one burst may part by: 100 kt at 60 and 15 frames a second do by .009 at 10 s and .008 at 20, two seeds by .008 at 20. */
+    private static final double APART = .02;
 
     static LabShape of(MatterEngine e, double t, double x0, double z0, double base) {
         float[][] deep = new float[2][SIDE * SIDE]; double[] room = new double[SIDE]; java.nio.FloatBuffer all = org.lwjgl.system.MemoryUtil.memAllocFloat(e.ax * MatterEngine.PAD * e.ay * MatterEngine.PAD * e.az * MatterEngine.PAD * 4); float[] sum = new float[all.capacity() / 4];
@@ -69,7 +69,7 @@ record LabShape(double t, float[][] deep, double[] room) {
         int one = 0, both = 0; for (int s = 0; s < 2; s++) for (int j = (int) (FOOT / STEP); j < SIDE; j++) for (int i = 0; i < SIDE; i++) { boolean a = plain(s, i, j), b = o.plain(s, i, j); if (a != b) one++; if (a || b) both++; } return both == 0 ? 0 : one / (double) both;
     }
 
-    /** Says how far this is from the same moment of another run; false: farther than two seeds of one burst are. */
+    /** Says how far this is from the same moment of another run; false: farther than {@link #APART}. */
     boolean like(LabShape o) {
         double off = apart(o); boolean good = off < APART; System.out.printf(Locale.ROOT, "%s: at %.2f s, the other at %.2f: %.1f %% of the outline is of one alone; top %+.1f %%, cap %+.1f, stem %+.1f, room %+.1f%n", good ? "like" : "FAILED like", t, o.t, 100 * off,
                 100 * (top() / o.top() - 1), 100 * (cap() / o.cap() - 1), 100 * (stem() / o.stem() - 1), 100 * (room_() / o.room_() - 1)); return good;
