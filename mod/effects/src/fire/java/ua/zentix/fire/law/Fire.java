@@ -376,14 +376,14 @@ public final class Fire {
      * fire itself burns through it knows.
      */
     public void changed(int x, int y, int z) {
-        if (known.isEmpty() && !rooms.keeps()) return;
+        if (active.isEmpty() && known.isEmpty() && !rooms.keeps()) return;
         known.set(x, y, z, null);
         changes.at(x, y, z);
     }
 
     /** The same of all blocks of a chunk. */
     public void changed(int chunkX, int chunkZ) {
-        if (known.isEmpty() && !rooms.keeps()) return;
+        if (active.isEmpty() && known.isEmpty() && !rooms.keeps()) return;
         known.forget(chunkX, chunkZ);
         changes.chunk(chunkX, chunkZ);
     }

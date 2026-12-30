@@ -18,6 +18,8 @@ final class Known implements Place {
     /** By cube of 16. */
     private final Long2ObjectOpenHashMap<byte[]> cubes = new Long2ObjectOpenHashMap<>();
     private final List<byte[]> spare = new ArrayList<>();
+    /** The heights that were ever read, in cubes. */
+    private int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
     private long lastKey;
     private byte @Nullable [] last;
 
@@ -47,7 +49,10 @@ final class Known implements Place {
     /** The chunk is another, or its neighbours are. */
     void forget(int chunkX, int chunkZ) {
         last = null;
-        cubes.long2ObjectEntrySet().removeIf(e -> Place.x(e.getLongKey()) == chunkX && Place.z(e.getLongKey()) == chunkZ && forget(e.getValue()));
+        for (int y = low; y <= high; y++) {
+            byte[] cube = cubes.remove(Place.key(chunkX, y, chunkZ));
+            if (cube != null) forget(cube);
+        }
     }
 
     private boolean forget(byte[] cube) {
@@ -84,7 +89,11 @@ final class Known implements Place {
         Stuff s = place.at(x, y, z);
         // not in memory now: that may change without a word
         if (s == null) return null;
-        if (cube == null) cubes.put(lastKey, last = cube = spare.isEmpty() ? new byte[4096] : spare.removeLast());
+        if (cube == null) {
+            cubes.put(lastKey, last = cube = spare.isEmpty() ? new byte[4096] : spare.removeLast());
+            low = Math.min(low, y >> 4);
+            high = Math.max(high, y >> 4);
+        }
         cube[i] = (byte) (FIRST + s.ordinal());
         return s;
     }

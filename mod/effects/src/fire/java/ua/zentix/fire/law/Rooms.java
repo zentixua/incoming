@@ -39,7 +39,7 @@ final class Rooms {
         int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
         /** Too big to fill, or open to one that is. */
         boolean hall;
-        /** It cannot be kept: part of it was not in memory, or belongs to another now. */
+        /** It cannot be kept: part of it was not in memory or belongs to another now, or it is a hall only by the one it is open to. */
         boolean lost;
         /** Fuel lies burning in it. */
         boolean pools;
@@ -71,6 +71,8 @@ final class Rooms {
 
     /** Searches a room is kept for after the last fire in it. */
     private static final int KEPT = 10;
+    /** Places let go of at the end of one search, about: a town that has burnt down leaves its rooms bit by bit. */
+    private static final int LEAVE = 20_000;
 
     private final Place place;
     private final Changes changes;
@@ -228,8 +230,10 @@ final class Rooms {
         smoky = now;
         under = new Long2LongOpenHashMap();
         bare = new LongOpenHashSet();
+        int[] left = {LEAVE};
         kept.removeIf(a -> {
-            if (a.search == done || !a.lost && a.search > done - KEPT) return false;
+            if (left[0] <= 0 || a.search == done || !a.lost && a.search > done - KEPT) return false;
+            left[0] -= a.places.size();
             for (int i = 0; i < a.places.size(); i++) airs.remove(a.places.getLong(i), a);
             return true;
         });
@@ -239,6 +243,7 @@ final class Rooms {
         Air a = new Air();
         a.read = changes.step();
         a.search = search;
+        boolean byOther = false;
         blind = false;
         high = Integer.MIN_VALUE;
         // leaves and grass let gas by and take its soot
@@ -255,6 +260,7 @@ final class Rooms {
                 Air other = airs.get(key);
                 if (other != null && other.search == search) {
                     hall |= other.hall;
+                    byOther |= other.hall;
                     if (soft.contains(key)) a.touches(key, i, false);
                     continue;
                 }
@@ -273,7 +279,7 @@ final class Rooms {
             }
             a.hall = hall;
         }
-        a.lost = blind;
+        a.lost = blind || byOther;
         a.roofs = high;
         for (int i = 0; i < a.places.size() && !a.pools && !pools.isEmpty(); i++) a.pools = pools.contains(a.places.getLong(i));
         a.cells = new Cell[a.hall ? 0 : a.beside.size()];

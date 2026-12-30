@@ -8,7 +8,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Tells of every block of a world that becomes another, whoever changes it: for what is kept as long as nothing round it changes. The loader's events tell only of changes
- * that wake neighbours, not of a door or a trapdoor. Whole sections written past the world are told by whoever writes them. Server thread.
+ * that wake neighbours, not of a door or a trapdoor. Sections written past the world are not heard: whoever writes them tells those who keep something ({@code Fires.wrote}).
+ * Server thread.
  */
 public final class Became {
     /** Called for each change, thousands in a tick: answer at once, and change nothing. */

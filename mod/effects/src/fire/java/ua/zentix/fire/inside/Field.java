@@ -176,6 +176,11 @@ public final class Field implements Place, Fire.Told {
         show();
     }
 
+    public static void wrote(ServerLevel level, LevelChunk in) {
+        Field f = there(level);
+        if (f != null) f.fire.changed(in.getPos().x, in.getPos().z);
+    }
+
     public void gust(LevelChunk in, Predicate<BlockPos> stays) {
         fire.changed(in.getPos().x, in.getPos().z);
         if (!in.hasData(Burnt.TYPE)) return;
@@ -773,6 +778,8 @@ public final class Field implements Place, Fire.Told {
                 if (in.getData(Burnt.TYPE).cells.remove(key, c)) looks.add(key);
                 BlockPos p = BlockPos.of(key);
                 if (Stuffs.of(in.getBlockState(p)) == c.stuff) may.add(p);
+                // something was put there since it burnt through
+                else fire.changed(p.getX(), p.getY(), p.getZ());
             }
             List<BlockPos> all = List.copyOf(may);
             writer.filter(may);
