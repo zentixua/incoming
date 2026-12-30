@@ -1232,11 +1232,14 @@ public final class S2C {
     /**
      * Flashback replay-server tick end ({@link ua.zentix.incoming.compat.FlashbackReplay}): recording position and whether
      * seeking. Packets before marker were read this tick; replay only, absent during gameplay.
+     *
+     * @param snapshot the world was put up anew from a snapshot of the recording this tick: what ran before runs no more
      */
-    public record ReplayTick(int place, boolean seeking) implements CustomPacketPayload {
+    public record ReplayTick(int place, boolean seeking, boolean snapshot) implements CustomPacketPayload {
         public static final Type<ReplayTick> TYPE = new Type<>(Incoming.id("replay_tick"));
         public static final StreamCodec<ByteBuf, ReplayTick> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking, ReplayTick::new);
+                ByteBufCodecs.VAR_INT, ReplayTick::place, ByteBufCodecs.BOOL, ReplayTick::seeking,
+                StreamCodecs.trailing(ByteBufCodecs.BOOL, false), ReplayTick::snapshot, ReplayTick::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

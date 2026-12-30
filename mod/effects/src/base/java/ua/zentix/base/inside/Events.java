@@ -1,6 +1,7 @@
 package ua.zentix.base.inside;
 
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -64,17 +66,16 @@ public final class Events {
     public static void register(IEventBus bus) {
         ATTACHMENTS.register(bus);
         bus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar(Base.version())
-                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> began(c.player().level(), p))
-                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> changed(c.player().level(), p))
-                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> ended(c.player().level(), p.id)));
+                .playToClient(Began.TYPE, Began.CODEC, (p, c) -> hear(news -> began(c.player().level(), p)))
+                .playToClient(Changed.TYPE, Changed.CODEC, (p, c) -> hear(news -> changed(c.player().level(), p)))
+                .playToClient(Ended.TYPE, Ended.CODEC, (p, c) -> hear(news -> ended(c.player().level(), p.id))));
         // after the lanes of this tick: what they started and changed goes out at once
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ServerTickEvent.Post e) -> e.getServer().getAllLevels().forEach(Events::tell));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) p.server.getAllLevels().forEach(l -> held(l).forEach(v -> v.told.remove(p.getUUID())));
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
-            if (!(e.getLevel() instanceof Level level) || !level.isClientSide() || !level.hasData(KNOWN)) return;
-            for (int id : level.getData(KNOWN).events.keySet().toIntArray()) ended(level, id);
+            if (e.getLevel() instanceof Level level && level.isClientSide()) anew(level);
         });
     }
 
@@ -182,6 +183,21 @@ public final class Events {
     }
 
     // ---- client ----
+
+    private static Consumer<BooleanConsumer> line = told -> told.accept(true);
+
+    public static void through(Consumer<BooleanConsumer> one) {
+        line = one;
+    }
+
+    public static void hear(BooleanConsumer told) {
+        line.accept(told);
+    }
+
+    public static void anew(Level level) {
+        if (!level.hasData(KNOWN)) return;
+        for (int id : level.getData(KNOWN).events.keySet().toIntArray()) ended(level, id);
+    }
 
     private static final class Shown<S> implements Running.Shown<S> {
         private final int id;

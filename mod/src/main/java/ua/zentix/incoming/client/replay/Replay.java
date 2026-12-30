@@ -104,10 +104,12 @@ public final class Replay {
 
     /**
      * Replay server end-of-tick marker: prior events become live or past; first playback marker after seek calls
-     * {@code rewound} first (everything before seeking belongs to another recording position).
+     * {@code rewound} first (everything before seeking belongs to another recording position). Where the recording's world was put up
+     * anew ({@code snapshot}, or the place went back), {@code anew} comes before the events that waited: what runs at the new place is among them.
      */
-    public static void marker(int place, boolean seeking, Runnable seekStarted, Runnable rewound) {
+    public static void marker(int place, boolean seeking, boolean snapshot, Runnable seekStarted, Runnable anew, Runnable rewound) {
         openClock();
+        if (MARKERS.anew(place, snapshot)) anew.run();
         Markers.Verdict v = MARKERS.next(place, seeking);
         if (MARKERS.interrupted) seekStarted.run();
         if (v == Markers.Verdict.SETTLED) rewound.run();
@@ -180,9 +182,10 @@ public final class Replay {
         static final int STEP = 20;
         /**
          * Consecutive playback markers whose events are still past. First is last seek read or first tick after it.
-         * Second is needed because Flashback NeoForge Fixed accumulates packets from snapshot start rather than
-         * sending immediately, delivering at replay server tick end ({@code MixinReplayServer.catchUpNewViewers}) after
-         * the final read's marker: all seek-read packets arrive before the second marker.
+         * Second is needed because older versions of Flashback NeoForge Fixed accumulate packets from snapshot start rather
+         * than sending immediately, delivering at replay server tick end ({@code MixinReplayServer.catchUpNewViewers}) after
+         * the final read's marker: all seek-read packets arrive before the second marker. Newer ones (1.0.27) hand them out over
+         * many ticks, and the markers wait in the same line ({@link FlashbackReplay#onServerTick}).
          */
         static final int SETTLE = 2;
 
@@ -198,8 +201,15 @@ public final class Replay {
         /** Consecutive playback markers, up to {@code SETTLE + 1}. */
         private int streak;
         private int place;
-        private boolean interrupted;
+        private boolean interrupted, snapshot;
         long count;
+
+        /** Asked before {@link #next}. During a video's export the server says {@code snapshot} from the first one to the end. */
+        boolean anew(int place, boolean snapshot) {
+            boolean fresh = snapshot && !this.snapshot || count > 0 && place < this.place;
+            this.snapshot = snapshot;
+            return fresh;
+        }
 
         Verdict next(int place, boolean seeking) {
             int moved = place - this.place;
@@ -220,6 +230,7 @@ public final class Replay {
             streak = 0;
             place = 0;
             count = 0;
+            snapshot = false;
         }
     }
 }

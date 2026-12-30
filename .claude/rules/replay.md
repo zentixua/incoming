@@ -16,10 +16,17 @@ Flashback (0.39.10 is the last for 1.21.1; ARR, never redistribute) with Flashba
   packets at once; the fix mod also puts the last packet of each mod type into every snapshot. One-shot event packets
   (explosion, sound, flash, shake) must pass `Replay.event` in `IncomingClient.Hooks`, else they repeat on every seek.
 - Liveness: a replay-server end-of-tick marker (`compat/FlashbackReplay`, `ServerTickEvent.Post`) decides liveness; one
-  connection's packets arrive in order. Live only after three consecutive advancing markers (`Replay.Markers.SETTLE`):
-  the fix mod delivers packets gathered since snapshot start at replay-server tick end (`catchUpNewViewers`), after the
-  markers of all seek reads, so one marker lets seek explosions through as live. Client ticks cannot detect a seek (the
-  client ticks during it); in export the server stops between steps without clearing the snapshot marker.
+  connection's packets arrive in order. After a snapshot the fix mod holds the recording's packets in a line of its own and
+  hands them out by 128 a tick (1.0.27), so the marker takes its place in that line
+  (`flashbackNeoForgeFixed$deferUntilSnapshotDelivered`, public in the replay server): sent past it, it called past blasts and
+  the flash live. Live only after three consecutive advancing markers (`Replay.Markers.SETTLE`): older versions delivered
+  at tick end, after the markers. Client ticks cannot detect a seek (the client ticks during it); in export the server
+  stops between steps without clearing the snapshot marker.
+- The libraries know no replay. Their running events (`base/api/Running`: falls and their ticks, the explosions mod's blasts)
+  come through `Running.through`, which Incoming gives to `Replay.event`: what is not news moves the pieces and never touches the
+  world, which is at the new place already (`Shown.past`; cutting it took landed rubble away). Where the world is put up anew from a snapshot
+  (`S2C.ReplayTick.snapshot`, or the place went back) `Running.anew` ends what ran, or a fall hangs before its house. Known gaps: of
+  several falls begun before a snapshot only the last is in it; a past blast of the explosions mod counts its age from the jump.
 - Position: the nuclear show uses the editor's fractional position (`getPartialReplayTick`), or in export the frame's
   exact start tick plus fraction; a paused editor gives its held tick; render and tick consumers read it on demand. The
   integer marker only identifies live births and seek membership. A detonation packet judged live is the burst only

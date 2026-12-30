@@ -107,7 +107,7 @@ class WaveEventsTest {
             try {
                 for (int lead : new int[]{0, 19, 40, 106}) {
                     Replay.reset();
-                    Replay.marker(100, false, () -> {}, () -> {});
+                    Replay.marker(100, false, false, () -> {}, () -> {}, () -> {});
                     position[0] = 100;
                     ClientNuclear.detonation(new S2C.NukeDetonation(d, 0), true);
                     var active = ClientNuclear.detonations().getFirst();
@@ -137,7 +137,7 @@ class WaveEventsTest {
                     ClientNuclear.sync(new S2C.NukeSync(List.of(), List.of()));
                 }
                 Replay.reset();
-                for (int i = 97; i <= 100; i++) Replay.marker(i, false, ClientNuclear::seekStarted, ClientNuclear::rewound);
+                for (int i = 97; i <= 100; i++) Replay.marker(i, false, false, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
                 position[0] = 100;
                 ClientNuclear.detonation(new S2C.NukeDetonation(d, 0), true);
                 var old = ClientNuclear.detonations().getFirst();
@@ -152,15 +152,15 @@ class WaveEventsTest {
                 ClientNuclear.debris(packet, true); // visual and sound still await this crossing
                 assertTrue(old.events.pending());
                 assertTrue(NukeDust.describe().contains("places 1,"));
-                Replay.marker(100, true, ClientNuclear::seekStarted, ClientNuclear::rewound);
+                Replay.marker(100, true, false, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
                 position[0] = 100 + anchor;
                 for (int i = 0; i < 3; i++) { old.tick(); old.sounds.tick(); }
                 assertFalse(old.events.pending());
                 assertTrue(NukeDust.describe().contains("places 1,"));
                 verify(oldSound, never()).add(any());
                 when(level.getGameTime()).thenReturn(d.gameTime() + anchor);
-                Replay.marker((int) position[0], true, ClientNuclear::seekStarted, ClientNuclear::rewound);
-                Replay.marker((int) position[0], false, ClientNuclear::seekStarted, ClientNuclear::rewound);
+                Replay.marker((int) position[0], true, false, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
+                Replay.marker((int) position[0], false, false, ClientNuclear::seekStarted, () -> {}, ClientNuclear::rewound);
                 var rebuilt = ClientNuclear.detonations().getFirst();
                 assertTrue(rebuilt.epoch > old.epoch);
                 assertFalse(rebuilt.live);

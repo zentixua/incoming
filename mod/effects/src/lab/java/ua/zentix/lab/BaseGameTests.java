@@ -460,6 +460,25 @@ public final class BaseGameTests {
         t.succeed();
     }
 
+    /** A recording jumps back over the start of an event: it is not left running, and what is told of the new place comes after. */
+    @GameTest(template = "pad")
+    public static void aWorldToldAnewHasNoneOfTheOldEvents(GameTestHelper t) {
+        var seen = new ArrayList<Integer>();
+        Own.after(t, () -> WATCHER[0] = null);
+        WATCHER[0] = new Running.Watcher<>() {
+            @Override public void began(Running.Shown<Integer> e) { seen.add(e.id()); }
+            @Override public void ended(Running.Shown<Integer> e) { seen.remove((Integer) e.id()); }
+        };
+        EventsCheck.began(t.getLevel(), -11, NUMBER, cause(), Vec3.ZERO, 0, 1);
+        EventsCheck.began(t.getLevel(), -12, NUMBER, cause(), Vec3.ZERO, 0, 1);
+        Running.anew(t.getLevel());
+        t.assertTrue(seen.isEmpty(), "still running: " + seen);
+        EventsCheck.began(t.getLevel(), -12, NUMBER, cause(), Vec3.ZERO, 0, 1);
+        t.assertTrue(seen.equals(List.of(-12)), "told again: " + seen);
+        EventsCheck.ended(t.getLevel(), -12);
+        t.succeed();
+    }
+
     @GameTest(template = "pad")
     public static void unknownEventIsSkipped(GameTestHelper t) {
         t.assertTrue(EventsCheck.skipsUnknown(t.getLevel(), NUMBER, cause()), "a client without the type reads on");

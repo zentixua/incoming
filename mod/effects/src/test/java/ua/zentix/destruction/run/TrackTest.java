@@ -11,6 +11,7 @@ import java.util.Random;
 import java.util.Set;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3i;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,44 @@ class TrackTest {
             }
         }
         assertTrue(held > 0);
+        c.free();
+    }
+
+    /**
+     * A recording run to a moment within a fall: the pieces are where they are then, and nothing touches the world on the way, which is there already. The cells to clear at the end are those
+     * nothing has come to lie in: what clears each as it is left takes landed rubble away.
+     */
+    @Test
+    void pastMovesPiecesAndNothingElse() {
+        Collapse c = flats();
+        Track t = new Track(c, b -> 1);
+        Shown live = new Shown(5, 3, -7), jumped = new Shown(5, 3, -7);
+        int left = 0, laid = 0, again = 0;
+        Set<Vector3i> empty = new HashSet<>();
+        for (int tick = 0; c.active() && tick < 400; tick++) {
+            for (int i = 0; i < 3; i++) c.step();
+            byte[] w = t.tick(.05f);
+            c.taken();
+            for (Shown s : new Shown[]{live, jumped}) {
+                s.go(.05f);
+                s.read(w);
+            }
+            left += live.left.size();
+            laid += live.lies.size();
+            for (int i = 0; i < live.left.size(); i++) {
+                int b = live.left.getInt(i);
+                empty.add(new Vector3i(live.liesX[b], live.liesY[b], live.liesZ[b]));
+            }
+            for (Shown.Lies l : live.lies) if (empty.remove(new Vector3i(l.x(), l.y(), l.z()))) again++;
+            live.left.clear();
+            live.lies.clear();
+            jumped.past();
+            assertTrue(jumped.left.isEmpty() && jumped.lies.isEmpty() && jumped.bits.isEmpty() && jumped.blows.isEmpty(), "tick " + tick);
+        }
+        assertTrue(left > 0 && laid > 0 && again > 0, "the fall had it all: " + left + " left, " + laid + " came to lie, " + again + " of them where another had stood");
+        assertEquals(empty, jumped.holes.keySet());
+        assertEquals(live.parts.keySet(), jumped.parts.keySet());
+        for (Shown.Part p : live.parts.values()) assertEquals(p.at(new Vector3f()), jumped.parts.get(p.id).at(new Vector3f()));
         c.free();
     }
 

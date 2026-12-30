@@ -221,6 +221,62 @@ class ReplayTest {
         }
     }
 
+    /**
+     * Flashback NeoForge Fixed 1.0.27 hands out what it holds back after a snapshot over many ticks. The marker of a tick goes into the same line, so the past stays the past; sent past the line
+     * (as it was) it called it live. The first marker of a jump back says that the world is told anew, no other does.
+     */
+    @Test
+    void whatIsHandedOutLateIsStillPast() {
+        for (boolean inLine : new boolean[]{true, false}) {
+            Replay.Markers m = new Replay.Markers();
+            for (int i = 0; i < 4; i++) m.next(9000, false);
+            // what the replay server sends: events of ticks 1 to 380, a marker after the first 360 and after each of the last 20, then it stands at the place
+            List<int[]> line = new ArrayList<>(), sent = new ArrayList<>();
+            for (int t = 1; t <= 380; t++) {
+                line.add(new int[]{t});
+                if (t >= 360) (inLine ? line : sent).add(new int[]{t, t < 380 ? 1 : 0, t == 360 ? 1 : 0});
+            }
+            for (int tick = 0; !line.isEmpty(); tick++) {
+                List<int[]> now = line.subList(0, Math.min(tick == 0 ? 10 : 128, line.size()));
+                sent.addAll(now);
+                now.clear();
+                (inLine && !line.isEmpty() ? line : sent).add(new int[]{380, 0, 0});
+            }
+            int waiting = 0, live = 0, anew = 0;
+            for (int[] p : sent) {
+                if (p.length == 1) {
+                    waiting++;
+                    continue;
+                }
+                if (m.anew(p[0], p[2] == 1)) anew++;
+                if (m.next(p[0], p[1] == 1) == Replay.Markers.Verdict.LIVE) live += waiting;
+                waiting = 0;
+            }
+            assertEquals(1, anew);
+            if (inLine) assertEquals(0, live);
+            else assertTrue(live > 0, "the model shows the fault");
+        }
+    }
+
+    /** A video keeps the flag of its snapshot to the end; playing on is no new world; a jump far ahead with a snapshot is one. */
+    @Test
+    void worldIsToldAnewOnce() {
+        Replay.Markers m = new Replay.Markers();
+        assertTrue(anew(m, 0, true));
+        assertFalse(anew(m, 1, true));
+        assertFalse(anew(m, 2, false));
+        assertFalse(anew(m, 400, false));
+        assertTrue(anew(m, 9000, true));
+        assertFalse(anew(m, 9001, false));
+        assertTrue(anew(m, 9000, false));
+    }
+
+    private static boolean anew(Replay.Markers m, int place, boolean snapshot) {
+        boolean is = m.anew(place, snapshot);
+        m.next(place, false);
+        return is;
+    }
+
     /** During the pause, one tick forward is the progress of the repetition: its events are live. */
     @Test
     void singleStepIsLive() {

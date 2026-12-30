@@ -58,12 +58,12 @@ public class ReplayExportFramesProbeTest {
             var clock = new ClientNuclear.AgeClock(0, true, Replay::position, () -> birth);
             var wall = new BlastWall(new Detonation(7, Vec3.ZERO, 0, 15, true, 1000, 0, 0, 20000, 0, 1, false, 1));
             int marker = start;
-            Replay.marker(marker, false, () -> {}, () -> {});
+            Replay.marker(marker, false, false, () -> {}, () -> {}, () -> {});
             double[] sigma = new double[180];
             double previous = 0;
             for (int f = 0; f < sigma.length; f++) {
                 job.tick = f / 3.0;
-                while (marker < start + (int) job.tick) Replay.marker(++marker, false, () -> {}, () -> {});
+                while (marker < start + (int) job.tick) Replay.marker(++marker, false, false, () -> {}, () -> {}, () -> {});
                 double age = clock.at(job.tick % 1);
                 assertEquals(Math.max(0, start + job.tick - birth), age, "export frame " + f);
                 if (f > 30) assertTrue(age > previous, "held export frame " + f);
@@ -76,7 +76,7 @@ public class ReplayExportFramesProbeTest {
             for (int stride : new int[]{1, 4, 16}) {
                 for (int twelfths = 0; twelfths < 4 * sigma.length; twelfths += stride) {
                     editorTick[0] = start + twelfths / 12.0;
-                    Replay.marker((int) editorTick[0] + 1, twelfths == 0, () -> {}, () -> {});
+                    Replay.marker((int) editorTick[0] + 1, twelfths == 0, false, () -> {}, () -> {}, () -> {});
                     assertEquals(Math.max(0, editorTick[0] - birth), clock.at(0), "tick reader at next marker");
                     if (twelfths % 4 == 0)
                         assertEquals(sigma[twelfths / 4], wall.sigmas(clock.at(0.9) / 20, new double[3]));

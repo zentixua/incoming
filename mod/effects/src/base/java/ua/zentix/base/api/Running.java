@@ -1,11 +1,14 @@
 package ua.zentix.base.api;
 
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import ua.zentix.base.inside.Events;
@@ -63,6 +66,24 @@ public final class Running {
     /** Who shows events of a type on the client; registered once, at client setup. Called on the client's main thread. */
     public static <S> void watch(Type<S> type, Watcher<S> watcher) {
         Events.watch(type, watcher);
+    }
+
+    /**
+     * Client: who hands on what the server tells of these events and of what goes on in them ({@link #hear}): at once or later, in its order, and whether it is news. Not news: a recording run to
+     * another place tells what lies before that place, over a world that is there already. One at most, at client setup; without one everything is news, at once.
+     */
+    public static void through(Consumer<BooleanConsumer> line) {
+        Events.through(line);
+    }
+
+    /** Client: a part's own payload about an event ({@link Event#send}) goes the way the events go. */
+    public static void hear(BooleanConsumer told) {
+        Events.hear(told);
+    }
+
+    /** Client: none of the events shown goes on, for the world is told anew from another moment: what runs there comes again. */
+    public static void anew(Level level) {
+        Events.anew(level);
     }
 
     public interface Watcher<S> {

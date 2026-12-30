@@ -1,5 +1,7 @@
 package ua.zentix.incoming.compat;
 
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
@@ -23,7 +25,8 @@ import java.util.Collection;
  * During video export Flashback retains the snapshot flag until export ends — seeking there uses only {@code fastForwarding},
  * and the client detects position jumps itself. The client processes one connection's packets in order, so everything
  * arriving before the marker was read no later than that server tick; Flashback NeoForge Fixed accumulates packets from
- * snapshot start and sends them at replay-server tick end, after all read markers — so the client awaits another marker
+ * snapshot start and hands them out over the next replay-server ticks — the marker goes into the same line ({@link #onServerTick});
+ * versions without that line sent them at tick end, after all read markers, so the client awaits another marker
  * (deciding whether an event is live, {@code client.replay.Replay}).
  * <p>
  * Flashback has no mod API and is optional and client-only: access public replay-server methods and field through
@@ -36,8 +39,10 @@ public final class FlashbackReplay {
     private static volatile Class<?> serverClass;
     @Nullable
     private static Method place, rendering, viewers;
+    private static @Nullable Method line;
     @Nullable
     private static Field fastForwarding, exportJob;
+    private static @Nullable Field snapshot;
 
     private static Method partialPosition, exportPosition, settings, startTick, getConfig, metadata;
     private static Field internal, recent, identifier;
@@ -221,20 +226,39 @@ public final class FlashbackReplay {
         return c != null && c.isInstance(s);
     }
 
-    /** End of replay-server tick (and each seek read): send viewers a recording-position marker. */
+    /**
+     * End of replay-server tick (and each seek read): send viewers a recording-position marker. It speaks of the packets before it, so where the fix mod still holds those back
+     * (after a snapshot it hands them out by {@code MAX_CATCHUP_PACKETS_PER_TICK}) the marker takes its place behind them: sent past them, it called a blast of the past news.
+     */
     public static void onServerTick(ServerTickEvent.Post e) {
         MinecraftServer s = e.getServer();
         if (!isReplay(s)) return;
         try {
             boolean seeking = exportJob.get(null) != null ? fastForwarding.getBoolean(s) : !(boolean) rendering.invoke(s);
-            S2C.ReplayTick tick = new S2C.ReplayTick((int) place.invoke(s), seeking);
-            for (Object v : (Collection<?>) viewers.invoke(s)) {
+            S2C.ReplayTick tick = new S2C.ReplayTick((int) place.invoke(s), seeking, snapshot != null && snapshot.getBoolean(s));
+            Collection<?> all = (Collection<?>) viewers.invoke(s);
+            if (all.isEmpty() || waitsInLine(s, new ClientboundCustomPayloadPacket(tick))) return;
+            for (Object v : all) {
                 if (v instanceof ServerPlayer player) {
                     PacketDistributor.sendToPlayer(player, tick);
                 }
             }
         } catch (ReflectiveOperationException | RuntimeException ex) {
             off(ex);
+        }
+    }
+
+    /** The fix mod holds back what the recording said before this packet, and has taken it into the same line. */
+    static boolean waitsInLine(Object replayServer, Packet<?> packet) throws ReflectiveOperationException {
+        return line != null && (boolean) line.invoke(replayServer, packet);
+    }
+
+    /** The fix mod's line for packets of a recording, public in the replay server's class it is mixed into; null: a version without it, which sends them at once. */
+    static @Nullable Method line(Class<?> replayServer) {
+        try {
+            return replayServer.getMethod("flashbackNeoForgeFixed$deferUntilSnapshotDelivered", Packet.class);
+        } catch (NoSuchMethodException e) {
+            return null;
         }
     }
 
@@ -280,6 +304,14 @@ public final class FlashbackReplay {
             rendering = c.getMethod("doClientRendering");
             viewers = c.getMethod("getReplayViewers");
             fastForwarding = c.getField("fastForwarding");
+            line = line(c);
+            try {
+                snapshot = c.getDeclaredField("processedSnapshot");
+                snapshot.setAccessible(true);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                snapshot = null;
+                Incoming.LOG.warn("Flashback: a jump far ahead in a recording may leave a fall in the air ({})", e.toString());
+            }
             exportJob = Class.forName("com.moulberry.flashback.Flashback", false, FlashbackReplay.class.getClassLoader()).getField("EXPORT_JOB");
             try {
                 partialPosition = c.getMethod("getPartialReplayTick");

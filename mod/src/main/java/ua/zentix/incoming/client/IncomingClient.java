@@ -68,6 +68,7 @@ import ua.zentix.incoming.client.render.ScreenProjection;
 import ua.zentix.incoming.client.render.SpentBoosterRenderer;
 import ua.zentix.incoming.client.render.StrikeProjectileRenderer;
 import ua.zentix.incoming.client.render.WeaponModels;
+import ua.zentix.base.api.Running;
 import ua.zentix.incoming.client.replay.FarLand;
 import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.client.screen.MapScreen;
@@ -122,6 +123,8 @@ public final class IncomingClient {
             if (VoxyIngest.available() && net.neoforged.fml.ModList.get().isLoaded("lss")) LssVoxyWatch.subscribe();
         });
 
+        // falls and the libraries' other running events in a Flashback replay: past or live as our own
+        Running.through(told -> Replay.event("running", told));
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, IncomingClient::preTick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::tick);
         NeoForge.EVENT_BUS.addListener(IncomingClient::entityTick);
@@ -774,7 +777,9 @@ public final class IncomingClient {
 
         @Override
         public void replayTick(S2C.ReplayTick p) {
-            Replay.marker(p.place(), p.seeking(), ClientNuclear::seekStarted, IncomingClient::rewound);
+            Replay.marker(p.place(), p.seeking(), p.snapshot(), ClientNuclear::seekStarted, () -> {
+                if (Minecraft.getInstance().level != null) Running.anew(Minecraft.getInstance().level);
+            }, IncomingClient::rewound);
         }
     }
 }
