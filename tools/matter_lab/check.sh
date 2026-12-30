@@ -27,6 +27,11 @@ lab joined joined                       # who joins 4 s after a burst has its cl
 lab joined joined-ball ball=1            # where a ball stood in for it, it fades in
 lab grounds grounds                     # a burst's stem draws in as much air when something over other ground gives its matter beside it (.02)
 lab gap gap gaps=30                     # a gap of 30 s in the clock takes no more steps than any other, and what is there after it is what an engine has that ran through it
+export LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"
+lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another window, a step takes the card a quarter of a second: the smoke is as old as the clock (8 s behind without its law)
+lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
+lab slow slow-still gaps=37 still=1 card=.6 wind=4 seconds=3   # the client stood still: crossed within a second in sight
+unset LAB_OPTS
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
 lab mirror mirror                       # a town in the wind and its mirror image (.07 of the fastest air apart)
 lab hour hour minutes=0 haze=20 dt=8 finest=5   # an evening's haze leaves the air and the store in ten quiet minutes, and the account of all matter closes (1 %)

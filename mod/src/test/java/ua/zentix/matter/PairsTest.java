@@ -209,7 +209,7 @@ class PairsTest {
     private static double[] clock(double frame, int prepares, double card, double seconds) {
         long[] clock = {0}; Works works = new Works(() -> clock[0]); double end = 0, start = 0, behind = 0, taken = .05; int frames = (int) (seconds / frame);
         for (int k = 1; k <= frames; k++) {
-            double now = k * frame; long opened = clock[0]; if (Matter.letGo(now - start - end, frame, Math.min(frame, .25), card, false)) start = Matter.lets(start, now - end, taken);
+            double now = k * frame; long opened = clock[0]; boolean slips = Matter.slips(now - start - end, frame, Math.min(frame, .25), card, false);
             behind = Math.max(now - start - end - frame, 0); double late = behind;
             java.util.function.LongSupplier left = () -> Matter.slice(frame, late) - (clock[0] - opened); Runnable through = () -> works.go(1, Math.max(left.getAsLong(), 1_000_000), true, w -> w.run().run());
             boolean made = works.busy(); if (made) through.run();
@@ -217,7 +217,7 @@ class PairsTest {
                 if (i > 0) { through.run(); if (works.busy()) break; made = true; }
                 if (!Pairs.begins(now, start + end, 0) || !Pairs.another(made, left.getAsLong(), works.prepared())) break;
                 for (int j = 0; j < prepares; j++) works.prepare(() -> clock[0] += 1_000_000); for (double w : WORKS) works.add(new Works.Work(0, w, () -> {}, false)); works.begun(LIGHT);
-                end += taken = Matter.longer(now + .05 - start - end, 5);
+                end += taken = slips ? Matter.covers(now - start, end, frame) : Matter.longer(now + .05 - start - end, 5);
             }
             through.run(); clock[0] += 1_000_000;
         }
@@ -236,16 +236,15 @@ class PairsTest {
         }
     }
 
-    /** Two long frames close together while something young bursts on a slow card: what is let go never sets the clock back, or the air runs faster than time. */
+    /** Two long frames close together while something young bursts on a slow card: what is made up for never puts the air ahead of time by more than a step. */
     @Test
     void theAirNeverRunsFasterThanTime() {
         for (double frame : new double[]{1 / 15., .1}) for (int g = 20; g <= 60; g += 3) for (int h = 20; h <= 60; h += 3) for (int gap = 1; gap < 5; gap++) {
             double now = 0, start = 0, end = 0, taken = .05, pace = frame, from = 0, was = 0;
             for (int k = 0; k < 90; k++) {
                 double f = k == 30 ? g / 100. : k == 30 + gap ? h / 100. : frame; now += f;
-                if (Matter.letGo(now - start - end, f, pace, 40, true)) start = Matter.lets(start, now - end, taken);
                 pace += (Math.min(f, .25) - pace) * .1; double behind = Math.max(now - start - end - f, 0);
-                if (Pairs.begins(now, start + end, 0)) end += taken = behind > .2 ? Matter.longer(now + .05 - start - end, 5) : Pairs.begins(now, start + end + .05, 0) ? .1 : .05;
+                if (Pairs.begins(now, start + end, 0)) end += taken = Matter.slips(now - start - end, f, pace, 40, true) ? Matter.covers(now - start, end, f) : behind > .2 ? Matter.longer(now + .05 - start - end, 5) : Pairs.begins(now, start + end + .05, 0) ? .1 : .05;
                 if (k == 30 + gap) { from = end; was = now; }
             }
             assertTrue(end - from < now - was + 1, frame + " s a frame, two of " + g + " and " + h + " hundredths: " + (end - from) + " s of air in " + (now - was));
@@ -281,6 +280,44 @@ class PairsTest {
         for (double crossed : new double[]{0, 5, 15}) for (double away : new double[]{5, 30, 60, 180, 3600}) {
             double[] h = hidden(away, crossed); String is = away + " s hidden, " + crossed + " cells a second: " + java.util.Arrays.toString(h);
             assertTrue(h[0] < .11, is); assertTrue(h[1] <= 8, is); assertTrue(h[2] <= 1 + 1e-9, is); assertTrue(h[3] < .16, is);
+        }
+    }
+
+    /**
+     * The same where a step takes {@code spell} s of the clock, the card's or the thread's: five times a second as many begin as are done in {@link Load#FULL}, and none while the last is under way. The most the solver was behind once it goes, and the mean step, s.
+     */
+    private static double[] weak(double away, double spell, double crossed) {
+        double end = 0, done = 0, most = 0; int steps = 0;
+        for (double now = .2, last = 0; now < away; last = now, now += .2) {
+            if (now < done) continue; double behind = now - end - .2;
+            for (int k = 0; k < 6 && done < now + .08 && Pairs.begins(now, end, Matter.AWAY); k++) { double owed = now + Matter.AWAY + .05 - end; end += behind > .2 ? Math.max(owed, .1) : Matter.longer(Math.min(owed, .4), crossed); done = Math.max(now, done) + spell; steps++; }
+            if (now > 2) most = Math.max(most, now - end);
+        }
+        return new double[]{most, end / steps};
+    }
+
+    /** On a laptop whose steps took a third of a second each and brought a tenth, 37 s behind another window were 11 s of smoke: what should have gone still stood. */
+    @Test
+    void aHiddenGameKeepsPaceOnAWeakCard() {
+        for (double spell : new double[]{.01, .15, .35, .8}) for (double crossed : new double[]{5, 15, 30}) for (double away : new double[]{5, 37, 145}) {
+            double[] w = weak(away, spell, crossed); String is = away + " s hidden, " + spell + " s a step, " + crossed + " cells a second: " + java.util.Arrays.toString(w);
+            assertTrue(w[0] <= .21 + spell, is); assertTrue(spell > .1 || w[1] <= .4, is);
+        }
+    }
+
+    /** A step in sight that takes longer than it brings is as long as it takes: from any delay the solver is at the clock after one, and stays there; at half a second a step and more it is late by what that is over .4 s. */
+    @Test
+    void aStepAsLongAsItTakesKeepsTheClock() {
+        for (double spell : new double[]{.1, .2, .5, 1.2}) { double now = 40, end = 37.5; for (int k = 0; k < 20; k++) { end += Matter.covers(now, end, spell); now += spell; assertTrue(now - end < Math.max(spell - .4, 0) + .05 && end - now < .05, spell + " s a step: " + (now - end) + " s behind after " + k); } }
+    }
+
+    /** A card too slow for all strides of a gap takes fewer and longer ones: the crossing ends within a second or with the step that second ends in, or with as many as 6 s each need where that takes longer, where the clock is. */
+    @Test
+    void aGapIsCrossedInASecondOnAnyCard() {
+        for (double each : new double[]{.004, .04, .15, .4, .9}) for (double gap : new double[]{1.5, 5, 37, 145}) {
+            double[] s = Matter.strides(gap); double from = gap, now = gap, end = 0; int done = 0; String is = gap + " s, " + each + " s a step";
+            while (done < s.length) { double owed = now + .05 - end; s = Matter.fewer(s, done, now - from, owed, 6); end += s[done] * Matter.stretch(s, done, owed); done++; now += each; }
+            assertEquals(now - each + .05, end, 1e-6, is); assertTrue(now - from <= Math.max(Matter.CROSSES_IN + 2 * each, (Math.ceil(gap / 6) + Matter.ENDS + 2) * each), is + ": " + (now - from)); if (each < .03) assertEquals(Matter.strides(gap).length, done, is);
         }
     }
 

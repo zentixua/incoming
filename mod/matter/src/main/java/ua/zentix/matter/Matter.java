@@ -434,7 +434,7 @@ public final class Matter {
     private Swept.@Nullable Share takes(Event s, Front wave, double age, double t) { return wave.sweeps() ? s.took = swept.share(t - age, originX, originZ) : null; }
 
     /** The engine's time begins again: bodies that only waited for their blocks are gone. */
-    private void anew() { over = NONE; load.close(); leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
+    private void anew() { over = NONE; slips = working = false; lagging = 0; spell = 0; load.close(); leave(b -> b.stopping); for (Body b : bodies) b.held = null; grown.clear(); rooms.clear(); }
 
     /** Where the wind of the last {@code age} s took what hung in the air, m. */
     private Vec3 carried(ClientLevel level, double age) {
@@ -764,8 +764,8 @@ public final class Matter {
     private static final double SLOW = 250;
     /** Steps in a frame of the past at most; the card's time holds them ({@link Load}). */
     private static final int FAST = 10;
-    /** What the card is given in a frame. */
-    final Load load = new Load(Load.FENCES, System::nanoTime);
+    /** What the card is given in a frame, and the clock the thread's work of a step is held to; the lab has a card and a clock of its own ({@code LabSlow}). */
+    Load load = new Load(Load.FENCES, System::nanoTime); java.util.function.LongSupplier wall = System::nanoTime;
 
     /** Every event begins anew in a new engine. */
     private void afresh() {
@@ -816,10 +816,10 @@ public final class Matter {
 
     /** The rooms that hold matter keep cells their walls hold. A burst's are looked at again once it has broken what it breaks; a raid's hundreds take turns. */
     private void rooms(double t, double now, Vec3 eye) {
-        long began = System.nanoTime();
+        long began = wall.getAsLong();
         for (Event s : events) {
             double age = s.age(t, now); if (Double.isNaN(s.given) || age > s.source.end() || s.roomed > (s.sudden && age >= 1 ? 1 : 0)) continue;
-            if (!EXACT && !past && System.nanoTime() - began > SLICE / 2) break; room(s, age, t);
+            if (!EXACT && !past && wall.getAsLong() - began > SLICE / 2) break; room(s, age, t);
         }
         engine.rooms = rooms.now(blocks, r -> engine.holds(r) || engine.waits(r), t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); engine.beyond = rooms.beyond; MatterCalls.mark("rooms");
     }
@@ -910,13 +910,13 @@ public final class Matter {
     private boolean busy;
 
     /** Time a slow frame still has for preparing, ns: as {@link #SLICE}, up to twice {@link #LONG} while the matter falls behind. */
-    private long left(long opened) { return (busy ? blind : slice(rested ? 0 : frame, behind)) - (System.nanoTime() - opened); }
+    private long left(long opened) { return (busy ? blind : slice(rested ? 0 : frame, behind)) - (wall.getAsLong() - opened); }
 
     /** That, ns, in a frame of {@code frame} s: of one over a quarter of a second, as of a window without the focus that is drawn once a second, a fifth. */
     static long slice(double frame, double behind) { return frame > .25 ? (long) (2e8 * Math.min(frame, 1)) : (long) (LONG * Math.min(1 + behind / STEP, 2)); }
 
-    /** Goes on with the step in a slow frame: its passes all at once, but what prepares them only while the frame has time. */
-    private void through(long opened) { engine.through(Math.max(left(opened), 1_000_000)); }
+    /** Goes on with the step in a slow frame: its passes all at once, but what prepares them only while the frame has time. Where steps are as long as they take the parts of one need not come in one frame either. */
+    private void through(long opened) { engine.through(Math.max(left(opened), 1_000_000), () -> !slips || load.more(opened)); }
 
     /** Volumes of a new engine that a frame makes: the first matter comes some five frames later instead of stopping one for all of them. */
     private static final int VOLUMES = 4;
@@ -931,12 +931,24 @@ public final class Matter {
     /** The card's time for a frame, ms, over which steps that catch up would make slow frames slower still. */
     private static final double HEAVY = 20;
 
-    /** Whether the time the matter is {@code late}, s, in a frame of {@code frame} s is let go: a card or a thread that is too slow for it is not made slower. While something {@code young} bursts and frames of {@code pace} s are slow by the card's own doing that is
-     * soon, for two steps in each to catch up make them longer, and the matter later. Only the air's motion is lost: what the events give goes by the clock. With nothing young one long step makes up for it all ({@link #longer}). A leap of the clock is crossed ({@link #gap}). */
-    static boolean letGo(double late, double frame, double pace, double card, boolean young) { return late > 1 + 1.5 * frame || young && pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
+    /**
+     * Whether ordinary steps have fallen behind the clock: the matter is {@code late}, s, in a frame of {@code frame} s. While something {@code young} bursts and frames of {@code pace} s are slow by the card's own doing that is soon, for two steps in each to catch up make them longer, and the matter later.
+     * No time is let go for it: the steps get as long as the time they take ({@link #covers}). A leap of the clock is crossed ({@link #gap}).
+     */
+    static boolean slips(double late, double frame, double pace, double card, boolean young) { return late > 1 + 1.5 * frame || young && pace >= STEP && card > HEAVY && late > pace + 1.5 * LAG; }
 
-    /** Where the engine's zero goes when time is let go, from {@code start}, {@code present}: where it would stand were nothing late. As far as the picture goes on by itself, and never back, or the air would run faster than time. */
-    static double lets(double start, double present, double taken) { return Math.max(start, present - 2 * taken); }
+    /**
+     * Length, s, of a step from {@code end} on where a step takes {@code spell} s of the clock and ordinary ones bring less than that: up to the moment at which it will be done, {@link #LONGEST_STEP} ahead at most: a stall of the thread says nothing of the next step, and what begins meanwhile waits for its end. A step costs about the same however long it is, so whatever the card and the thread are the matter is no more than one step late. Its cells are as wide as the
+     * wind needs for it ({@link MatterEngine#crosses}), as in a gap; what they lose is seen less than smoke in slow motion, which stood for minutes after it should have gone.
+     */
+    static double covers(double now, double end, double spell) { return Math.max(now + Math.clamp(spell, STEP, LONGEST_STEP) - end, 2 * STEP); }
+
+    /** Ordinary steps do not keep up; steps in a row that began late and brought less than they took; the finest level of cells for such steps. */
+    private boolean slips; private int lagging, wide;
+    /** The least the solver was behind since it is, s, and the clock then: ordinary steps that bring it no nearer for a second only hold the delay. */
+    private double least, leastAt;
+    /** What the last step took from its beginning until all of it was given to the card, s, and whether that is still going on. */
+    private double spell; private boolean working;
 
     /** The longest step, s, and the cells of its own the fastest air may cross in one: to two of them the transport is as exact as in short ones ({@code docs/design/matter-engine.md}, section 1). */
     private static final double LONGEST_STEP = .4, CROSSES = 2;
@@ -953,14 +965,14 @@ public final class Matter {
 
     /**
      * Whether the clock went on by so much, {@code leap} s, since the matter was last moved on that this is crossed in {@link #strides} instead of ordinary steps. Never where the last frame did ({@code crossed}): on a card that takes a second for it the leap is that frame's own, and one would follow
-     * another for ever. Nor what the matter fell behind by itself: that is a card too slow for it ({@link #letGo}).
+     * another for ever. Nor what the matter fell behind by itself: that is a card too slow for it ({@link #slips}).
      */
     static boolean gap(double leap, boolean crossed) { return leap > 1 && !crossed; }
     private boolean crossed;
     /** The gap being crossed: its strides, how many of them are done, and the clock as it began. What a frame may give the card ({@link Load}) ends before they do on most: they go on in the next, and the picture stands meanwhile, for time made up is never seen. */
-    private double[] over = NONE; private int across; private double crossing;
-    /** So long, s, a gap is crossed at most; the rest of it is let go. */
-    static final double CROSSES_IN = 3;
+    private double[] over = NONE; private int across, strides; private double crossing;
+    /** So long, s, a gap is crossed at most, and the last of its steps: a card that cannot do them all by then takes fewer, each as much longer ({@link #fewer}). */
+    static final double CROSSES_IN = 1;
 
     /** What the lengths of the strides from {@code from} on are multiplied by, so that they end where the clock is by now, {@code owed} s ahead. */
     static double stretch(double[] all, int from, double owed) { double left = 0; for (int i = from; i < all.length; i++) left += all[i]; return owed / left; }
@@ -978,6 +990,15 @@ public final class Matter {
         return all;
     }
 
+    /** The strides of a gap after {@code done} of them took {@code spent} s: the same where the rest will be done in time too, else as many of them as will be, and one at least; the last ones are short here too. {@code owed}: what they are to bring, s; {@code longest}: how long one may be, s ({@link MatterEngine#longest}), whatever
+     * time that takes: of strides that the wind crosses its widest cells in smoke is made, a quarter of all in five of them for 37 s. */
+    static double[] fewer(double[] all, int done, double spent, double owed, double longest) {
+        int left = all.length - done, may = done == 0 ? left : (int) Math.max(done * (CROSSES_IN - spent) / Math.max(spent, 1e-3), Math.ceil(owed / longest) + (owed > longest ? ENDS : 0)); if (left <= may) return all;
+        int ends = Math.min(may / 2, ENDS), even = may - ends; double sum = even + 1 - Math.pow(.5, ends); double[] now = Arrays.copyOf(all, done + may);
+        for (int i = 0; i < may; i++) now[done + i] = owed / sum * Math.pow(.5, Math.max(i - even + 1, 0));
+        return now;
+    }
+
     /** Length of the last step looked at, s. */
     private float taken = STEP;
 
@@ -985,6 +1006,8 @@ public final class Matter {
     private double begunAt, moment;
     /** The moment shown is behind the clock and comes up to it little by little. */
     private boolean slowly;
+    /** The last solution that was shown before a gap or a hidden time, engine time: nobody sees the picture go on from there. It did, a little faster than time, on a card that was late as the window came back, and the solver waited for it to come through all of that time. */
+    private double before = Double.NaN;
 
     /** Whether the solver's solution is to be shown from now on. */
     boolean due() { return over == NONE && !engine.busy() && (past && engine.time() != engine.picture.to() || Pairs.due(moment, engine.picture.to(), engine.time())); }
@@ -1090,9 +1113,9 @@ public final class Matter {
             pastSince = now; pastFrom = engine.end(); spent = gained = 0; unbegun = true; for (Event s : events) s.shows = Double.NaN;
             Surroundings.Wind w = around.wind(level, now - first); engine.gusts.begin(seed, originX, originZ, start + engine.end() - first, w.x(), w.z());
         }
-        // the card is still at what it was given long ago: more of it would only come on top. In sight the time is let go like any a slow card loses; a leap, and what goes by unseen, is a gap to cross later
+        // the card is still at what it was given long ago: more of it would only come on top. In sight the steps after it make up for it; a leap, and what goes by unseen, is a gap to cross later
         if (!EXACT && !rested && !load.takes(seen, pace)) { if (past || seen && !gap(now - lastNow, false)) lastNow = now; return; }
-        long opened = System.nanoTime(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
+        long opened = wall.getAsLong(); MatterCalls.mark(null); blocks.frame(level, originX, originZ, eye); MatterCalls.mark("blocks");
         engine.eye((float) (eye.x - originX), (float) eye.y, (float) (eye.z - originZ));
         // a joiner's past runs unseen, a few steps a frame
         if (past && !EXACT && !rough && !keepsUp(spent, gained)) { rough = true; LOG.info("[matter] the past of a cloud goes on in coarse cells: {} s of it in {} s", Math.round(gained * 10) / 10., Math.round(spent * 10) / 10.); }
@@ -1101,27 +1124,28 @@ public final class Matter {
         float was_ = shown;
         // judged at the end of a frame: at its beginning a slow client's past is always a frame behind
         if (past && caught) { past = false; if (!open && atOnce(now - pastFirst) && events.stream().noneMatch(s -> s.stands != null && s.stands.getAsBoolean())) shown = 1; }
-        if (over != NONE && !EXACT && now - crossing > CROSSES_IN) { over = NONE; start = lets(start, now - engine.end(), STEP); }
         if (rested || over != NONE && now + STEP - start <= engine.end()) over = NONE;
-        if (over == NONE && !past && !rested && engine.bricksInUse() > 0 && gap(now - lastNow, crossed)) { over = strides(now + STEP - start - engine.end()); across = 0; crossing = now; }
-        boolean crosses = crossed = over != NONE; double stretch = crosses ? stretch(over, across, now + STEP - start - engine.end()) : 1;
+        if (over == NONE && !past && !rested && engine.bricksInUse() > 0 && gap(now - lastNow, crossed)) { over = strides(now + STEP - start - engine.end()); strides = over.length; across = 0; crossing = now; }
+        if (over != NONE && !EXACT && across < over.length) over = fewer(over, across, now - crossing, now + STEP - start - engine.end(), engine.longest());
+        boolean crosses = crossed = over != NONE; double stretch = crosses && across < over.length ? stretch(over, across, now + STEP - start - engine.end()) : 1;
         // and not before the first step: that one would have to lay all the way the front has gone since, in many times the bricks, and the dust would come later still
-        if (!past && !EXACT && !crosses && !unbegun && letGo(now - start - engine.end(), now - lastNow, pace, pass.cost().alone, events.stream().anyMatch(s -> !s.steady && early(s.age(now, now), false, 0)))) start = lets(start, now - engine.end(), taken);      // never back; as far as the picture went on without a new solution ({@link #show}), or it would jump back
+        boolean slipped = slips; if (past || EXACT || crosses || rested || seen && away) { slips = false; lagging = 0; } else if (!unbegun && slips(now - start - engine.end(), now - lastNow, pace, pass.cost().alone, events.stream().anyMatch(s -> !s.steady && early(s.age(now, now), false, 0)))) slips = true;
         engine.law.few = MatterMemory.few(around.settings().few(), engine.grid.slots, bricks); engine.law.angle = pass.cost().angle(); pass.cost().asides = engine.asides(); pass.cost().spare = engine.spare(); pass.cost().scarce = engine.tight() > 1; engine.dear = (float) pass.cost().aside; engine.cells = (float) pass.cost().coarser; int most = past ? FAST : seen ? MOST : 2 * MOST; float step;
         frame = Math.max(0, now - lastNow); shown = past ? 0 : Math.min(1, shown + (float) frame); lastNow = now;
-        long began = System.nanoTime();
+        long began = wall.getAsLong();
         if (past && open) shown = Math.min(1, was_ + (float) frame);
         step = taken;
         // one step at a time, and none while the last is on its way, or its preparation and its passes would come all in this frame; slow frames have to
         if (seen && !away) pace += (Math.min(frame, .25) - pace) * .1; away = !seen; boolean single = seen && !EXACT && !past && pace < STEP; double lead = seen ? Pairs.lead(single, pace, taken) : AWAY, late = Math.max(now + STEP + (single ? Pairs.WORK : 0) - start - engine.end(), 0); behind = Math.max(late - STEP - (single ? 0 : frame), 0);
-        boolean eases = Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && engine.busy(); if (made) through(opened);
+        if (!seen && !past && !EXACT && !crosses && behind > LAG) slips = true; if (behind <= LAG || slips) { least = Double.POSITIVE_INFINITY; leastAt = now; } else if (behind < least) { least = behind; leastAt = now; } else if (!past && !EXACT && !crosses && !unbegun && now - leastAt > 1) slips = true;
+        boolean eases = !slips && !crosses && Pairs.eases(single, pace, late); credit = Pairs.credit(credit, frame); busy = since(now, BUSY); blind = blind(since(now, WHITE) && events.stream().anyMatch(s -> s.vast && !s.steady && s.unseen > 0), rested ? 0 : frame); boolean whole = !single && !EXACT && !past; boolean made = whole && !crosses && engine.busy(); if (made) through(opened);
         // a solution that waits for its time is still in the solver's volumes
-        int stepped = engine.steps; if (crosses) { engine.work(1); stepped = engine.steps; engine.wait = true; made = false; behind = 0; }
-        if (crosses || (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = crosses ? across : 0; !crosses || k < over.length; k++) {
+        int stepped = engine.steps; if (crosses) { engine.wait = true; if (across > 0) engine.parts(() -> load.more(began)); else { engine.work(1); stepped = engine.steps; } made = false; behind = 0; }
+        if (crosses ? !engine.busy() && (across == 0 || load.more(began)) : (whole ? !engine.busy() : Pairs.free(single, engine.busy(), engine.bricksInUse() > 0 && engine.time() != engine.picture.to()))) for (int k = crosses ? across : 0; !crosses || k < over.length; k++) {
             if (whole && !crosses && k > 0) { through(opened); if (engine.busy() || !seen && !load.more(began)) break; made = true; }
             double t = start + engine.end(); boolean coarse = past && (rough || events.stream().noneMatch(s -> young(s.age(t, now))));
             // a step goes no farther than the air crosses in its smallest cells: a few of those round the eye alone kept the steps short where the card can pay for few
-            engine.law.finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; boolean violent = engine.violent(2 * STEP);
+            int finest = coarse ? 2 : pass.cost().rare() ? 1 : 0; engine.law.finest = slips ? Math.max(finest, wide) : finest; boolean violent = engine.violent(2 * STEP);
             // a client that cannot prepare so many steps takes longer ones: smoke in slow motion would be worse, and so would longer frames
             boolean early = events.stream().anyMatch(s -> !s.steady && early(s.age(t, now), violent, s.wave == null || s.source.wave() == null ? 0 : s.source.wave().passes(Math.hypot(s.at.x - eye.x, s.at.z - eye.z))));
             step = coarse || !past && !EXACT && behind > LAG || !early ? 2 * STEP : STEP;
@@ -1131,8 +1155,14 @@ public final class Matter {
             if (whole && step == STEP && Pairs.begins(now, t + STEP, 0)) step = 2 * STEP;
             // more than that as one too: a step costs the same however long it is, and smoke that is late hangs in the air for longer than it should. A burst's first moments only where they are late already
             if (!EXACT && step == 2 * STEP && events.stream().noneMatch(s -> s.sudden && s.age(t, now) < EARLY) && !past && (single ? !eases && behind > LAG : !early || behind > LAG)) step = (float) longer(Math.min(now + (seen ? STEP : AWAY + STEP) - t, single ? SHARED : LONGEST_STEP), engine.carries());
+            // ordinary steps that take longer than they bring never make up for what they owe, whatever takes the time: the card, or the thread that prepares them
+            if (!past && !EXACT && !crosses && !unbegun && Pairs.begins(now, t, lead)) {
+                lagging = behind > LAG && step < spell ? lagging + 1 : 0; slips |= lagging > 1; double all = seen ? covers(slowly ? Math.min(start + moment, now) : now, t, spell) : now + AWAY + STEP - t;
+                if (slips && seen && (all <= 2 * STEP + 1e-6 || all <= step && engine.crosses(all) <= finest)) slips = false;
+                if (slips) { step = (float) Math.max(step, all); wide = Math.max(engine.crosses(step), Math.min(wide, engine.crosses(1.3 * step))); engine.law.finest = Math.max(finest, wide); } else wide = 0;
+            }
             if (crosses) { step = (float) (over[k] * stretch); engine.then = (float) (over[Math.min(k + 1, over.length - 1)] * stretch); engine.law.finest = Math.max(engine.law.finest, engine.crosses(step)); }
-            else if (k > 0 && !EXACT && (!past && seen && (k + 1) * pass.cost().last > SLOW || System.nanoTime() - began > Load.FULL * 1e6)) break;
+            else if (k > 0 && !EXACT && (!past && seen && (k + 1) * pass.cost().last > SLOW || wall.getAsLong() - began > Load.FULL * 1e6)) break;
             if (!crosses && (!EXACT && k >= most || !Pairs.begins(now, t, lead) || whole && !Pairs.another(made, left(opened), engine.prepared()) || eases && !Pairs.affords(credit, frame, step))) break;
             credit = Math.max(credit - step, -STEP);
             MatterCalls.mark("pace"); List<Release> in = new ArrayList<>();
@@ -1147,8 +1177,8 @@ public final class Matter {
                 if (until <= 0) continue;
                 if (Double.isNaN(s.given)) {
                     // where many begin at once, what surrounds each takes its time: some begin a step later, and give at once what they owe
-                    if (first == 0) first = System.nanoTime();
-                    if (!EXACT && !past && waits(s.leads(), fresh++, System.nanoTime() - first)) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
+                    if (first == 0) first = wall.getAsLong();
+                    if (!EXACT && !past && waits(s.leads(), fresh++, wall.getAsLong() - first)) { if (Double.isNaN(s.due)) s.due = age; waiting = true; continue; }
                     MatterCalls.mark("events"); double met = Double.isNaN(s.due) ? age : Math.min(s.due, age); double swept = s.cleared(now); s.given = Math.max(past && !missed(s.source, s.burning != null, met) ? 0 : from(met), swept); s.begun = now; s.lag = past ? 0 : Math.clamp(s.age(now, now), 0, 1); blocks.stands(s.at.x - originX, s.at.y, s.at.z - originZ, s.ground); MatterCalls.mark("stands"); room(s, age, t); MatterCalls.mark("rooms");
                     Front wave = s.source.wave(); Vec3 way = Vec3.ZERO;
                     if (wave != null && met >= wave.end()) { if (wave.sweeps() && (s.wide || !inside(s, age, t))) takes(s, wave, age, t).unseen(wave, s.at.x - originX, from(s, age, t), s.at.z - originZ); wave = s.left == null || swept > 0 ? null : s.left.apply(met); if (wave != null && !wave.gives(Front.SEEN)) wave = null; if (wave != null) way = carried(level, met); }
@@ -1175,27 +1205,28 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            rooms(t, now, eye); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); unbegun = false; for (Event s : events) if (s.vast && Double.isNaN(s.shows) && s.given > 0) s.shows = engine.end(); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past || crosses) engine.work(1); if (crosses) across = k + 1;
-            if (!EXACT && (past || crosses && across < over.length) && !load.more(began)) break;
+            rooms(t, now, eye); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; working = true; engine.begin(step, in); unbegun = false; for (Event s : events) if (s.vast && Double.isNaN(s.shows) && s.given > 0) s.shows = engine.end(); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past) engine.work(1); else if (crosses) engine.parts(() -> load.more(began)); if (crosses) across = k + 1;
+            if (!EXACT && (past || crosses && across < over.length) && (engine.busy() || !load.more(began))) break;
             if (single && !crosses) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
         }
-        if (crosses) { boolean done = across == over.length; if (around.watched()) around.told(done ? "gap crossed" : "gap goes on", Arrays.stream(over).sum(), engine.steps - stepped, "s the clock leapt, steps in this frame"); engine.wait = EXACT; engine.law.finest = pass.cost().rare() ? 1 : 0; engine.then = 0; if (done) over = NONE; }
+        if (crosses) { boolean done = across == over.length && !engine.busy(); if (around.watched()) around.told(done ? "gap crossed" : "gap goes on", Arrays.stream(over).sum(), engine.steps - stepped, "s the clock leapt, steps in this frame"); engine.wait = EXACT; if (!engine.busy()) { engine.law.finest = pass.cost().rare() ? 1 : 0; engine.then = 0; } if (done) { over = NONE; slips = across < strides; } }
         if (over == NONE) taken = step; caught = now - start - engine.end() < 3 * STEP;
         MatterCalls.mark(null); blocks.read(); MatterCalls.mark("blocks");
         // blocks that went since the step began may be read before its later parts: the bodies they are now stand there from then on
         if (!past && bodies.stream().anyMatch(b -> b.held == null)) solids(now, engine.end());
         // the works of a step are shared by the frames until the next one is due; the matter moves on with its velocity meanwhile
-        if (whole) through(opened); else {
-            engine.slice = single ? Math.max((blinds(now) ? blind : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (System.nanoTime() - opened), 1_000_000) : 0; engine.work(eases ? Pairs.eased(now, frame, begunAt, taken) : single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
+        if (crosses) engine.slice = 0; else if (whole) through(opened); else {
+            engine.slice = single ? Math.max((blinds(now) ? blind : (long) Math.min(SLICE * (1 + behind / STEP), 2 * SLICE)) + 1_000_000 - (wall.getAsLong() - opened), 1_000_000) : 0; engine.work(eases ? Pairs.eased(now, frame, begunAt, taken) : single && slips ? 2 * (now + frame - begunAt) / taken : single ? Pairs.worked(now, frame, begunAt, start + engine.end() - step) : 1); engine.slice = 0;
         }
         // a cloud's first step is late by nature: whole in the burst's own frame it would hold that up
-        if (single && !eases && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
+        if (single && !eases && !slips && !crosses && engine.picture.lit() && !engine.preparing() && Pairs.hurries(late, STEP)) engine.work(1);
+        if (working && !engine.busy()) { spell = now + frame - begunAt; working = false; }
         if (!EXACT) load.sent();
         if (seen) showed(now);
         if (over != NONE) return;
-        double real = now - start; slowly = !EXACT && !past && (eases || slowly);
-        moment = slowly ? Pairs.shown(moment, real, engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
+        double real = now - start; if (crosses || !seen) { before = engine.picture.to(); slowly = false; } else slowly = !EXACT && !past && (eases || slips && !slipped || slowly);
+        moment = slowly ? Pairs.shown(moment, real, engine.picture.to() == before ? Double.NaN : engine.picture.to(), 2 * taken, frame) : real; slowly &= eases || moment < real - 1e-6;
         if (!past) drop(s -> !Double.isNaN(s.given) && s.over(s.given) && s.pent <= Release.NONE && (s.place == null || grown.add(s.place)));      // the past may begin again
         idle = events.isEmpty() && engine.bricksInUse() == 0 && !engine.busy();
         if (idle) { grown.clear(); rooms.clear(); engine.unroom(); blocks.clean(); engine.grid.forget(); ClientGas.close(); }       // no frame comes to free the blocks it read

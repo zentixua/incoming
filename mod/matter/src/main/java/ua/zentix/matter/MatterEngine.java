@@ -148,6 +148,9 @@ public final class MatterEngine {
     /** The finest level of whose cells the wind and the fastest gas of the last reading cross at most three in {@code dt} s: farther a sleeping block would not know of what comes ({@code wake.csh}), and a cell would give more than it holds. */
     int crosses(double dt) { double wind = ALOFT * Math.hypot(law.windX, law.windZ), way = Math.max(wind, Math.min(topSpeed, 10 + 3 * wind)) * dt / 3; int l = 0; while (l < grid.deep - 1 && MatterGrid.ACROSS[l] < way) l++; return l; }
 
+    /** The longest step of a gap crossed in few ({@link Matter#fewer}), s: the wind crosses at most three of the widest cells there are in it ({@link #crosses}), and no longer than those of a gap of two and a half minutes: in steps of 12 s fires made a tenth more smoke than they gave ({@code run.sh slow … still=1}). */
+    double longest() { return Math.min(6, 3 * MatterGrid.ACROSS[grid.deep - 1] / Math.max(ALOFT * Math.hypot(law.windX, law.windZ), 1)); }
+
     /** How far matter goes with the wind in {@link Matter#strides}, m, each over as many of the widest cells as a step can carry it. */
     static double follows(int deep) { return Matter.EVEN * CROSSES * MatterGrid.ACROSS[deep - 1]; }
 
@@ -803,7 +806,9 @@ public final class MatterEngine {
     private double parts;
 
     /** A part of a step still to be taken: matter first, then velocity, then pressure; frames share them out. */
-    private final Works works = new Works(System::nanoTime);
+    private final Works works = new Works(() -> this.wall.getAsLong());
+    /** {@link Matter#wall}. */
+    java.util.function.LongSupplier wall = System::nanoTime;
     /** What the works take on this card. */
     final Costs costs = new Costs();
 
@@ -845,8 +850,11 @@ public final class MatterEngine {
     /** Takes the works of the step that have their time at {@code share} of it, 0..1 ({@link Works#go}). */
     public void work(double share) { works.go(share, slice, false, this::take); }
 
+    /** All of them, or as many parts of the step as {@code on} lets. */
+    void parts(java.util.function.BooleanSupplier on) { works.go(1, 0, true, this::take, on); }
+
     /** Goes on with a step whose passes come all at once, for the frame is longer than a step: only what prepares it, or a part of it, keeps to {@code slice} ns. */
-    void through(long slice) { works.go(1, slice, true, this::take); }
+    void through(long slice, java.util.function.BooleanSupplier on) { works.go(1, slice, true, this::take, on); }
 
     /** What the render thread took to prepare the last step that is done, ns. */
     long prepared() { return works.prepared(); }
