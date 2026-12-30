@@ -286,6 +286,8 @@ final class MatterGl {
         org.lwjgl.system.MemoryUtil.memFree(none);
     }
 
+    /** Layers of maps, for a unit. */
+    static void reads(int unit, int array) { GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit); GL11C.glBindTexture(GL30C.GL_TEXTURE_2D_ARRAY, array); }
     static void read(int unit, int texture) {
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0 + unit);
         GL11C.glBindTexture(GL12C.GL_TEXTURE_3D, texture);
