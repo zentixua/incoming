@@ -25,6 +25,15 @@ final class Changes {
         if ((step & 63) == 0) for (var all : List.of(steps, chunks)) all.values().removeIf(s -> step - s > AGE + 32);
     }
 
+    private static long spread(long own) {
+        return own * 0x9E3779B97F4A7C15L >>> 59;
+    }
+
+    /** Whether a thing is to be let go of in this step because of its age; {@code own} as in {@link #holds}. */
+    static boolean due(long step, long own) {
+        return (step + spread(own * 31)) % AGE == 0;
+    }
+
     void at(int x, int y, int z) {
         steps.put(Place.key(x >> 2, y >> 2, z >> 2), step);
     }
@@ -44,7 +53,7 @@ final class Changes {
      * @param own any number that is the same for one thing, so that not all are read again at once
      */
     boolean holds(long read, long own, int x0, int y0, int z0, int x1, int y1, int z1) {
-        if (step - read > AGE + (own * 0x9E3779B97F4A7C15L >>> 59)) return false;
+        if (step - read > AGE + spread(own)) return false;
         for (int x = x0 >> 4; x <= x1 >> 4 && !chunks.isEmpty(); x++) for (int z = z0 >> 4; z <= z1 >> 4; z++) if (chunks.get(Place.key(x, 0, z)) >= read) return false;
         if (steps.isEmpty()) return true;
         for (int x = x0 >> 2; x <= x1 >> 2; x++) {

@@ -163,7 +163,7 @@ public final class Field implements Place, Fire.Told {
         if (!cause.may().burns() || !level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
         fresh();
         fire.off = false;
-        if (ready(at.getX(), at.getZ()) != null) {
+        if (ready(at.getX(), at.getZ())) {
             fire.light(at.getX(), at.getY(), at.getZ(), number(cause));
             return;
         }
@@ -478,7 +478,7 @@ public final class Field implements Place, Fire.Told {
     }
 
     /** Null where a change could not be written now: there the fire waits. */
-    private @Nullable LevelChunk ready(int x, int z) {
+    private @Nullable LevelChunk chunkReady(int x, int z) {
         int slot = slot(x >> 4, z >> 4);
         long at = ChunkPos.asLong(x >> 4, z >> 4);
         if (openAt[slot] == at && openIn[slot] == count) return open[slot];
@@ -500,12 +500,17 @@ public final class Field implements Place, Fire.Told {
 
     @Override
     public @Nullable Stuff at(int x, int y, int z) {
-        LevelChunk c = ready(x, z);
+        LevelChunk c = chunkReady(x, z);
         if (c == null) return null;
         Stuff s = Stuffs.of(c.getBlockState(spot.set(x, y, z)));
         if (!s.fuel() && s != Stuff.GLASS) return s;
         long key = BlockPos.asLong(x, y, z);
         return marks.may(key) && gone.containsKey(key) ? Stuff.AIR : !refused.isEmpty() && refused.contains(key) ? Stuff.STONE : s;
+    }
+
+    @Override
+    public boolean ready(int x, int z) {
+        return chunkReady(x, z) != null;
     }
 
     /** Rain and heat of the biome: a savanna is dry, a jungle wet (game numbers). */
@@ -605,7 +610,6 @@ public final class Field implements Place, Fire.Told {
         // those beside it cannot be changed now
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) fire.changed(c.getPos().x + x, c.getPos().z + z);
         if (!c.hasData(Burnt.TYPE)) return;
-        fire.unread();
         leaving = true;
         for (Cell x : new ArrayList<>(c.getData(Burnt.TYPE).cells.values())) {
             if (fire.at(x.x, x.y, x.z) == x) fire.take(x.x, x.y, x.z);
@@ -755,7 +759,7 @@ public final class Field implements Place, Fire.Told {
         Int2ObjectOpenHashMap<List<Cell>> by = new Int2ObjectOpenHashMap<>();
         for (int i = 0; i < PORTION && !due.isEmpty(); i++) {
             Cell c = due.poll();
-            if (gone.get(BlockPos.asLong(c.x, c.y, c.z)) == c && ready(c.x, c.z) != null) by.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(c);
+            if (gone.get(BlockPos.asLong(c.x, c.y, c.z)) == c && ready(c.x, c.z)) by.computeIfAbsent(c.by(), k -> new ArrayList<>()).add(c);
         }
         by.int2ObjectEntrySet().forEach(e -> {
             Cause cause = causes.get(e.getIntKey());
@@ -765,7 +769,7 @@ public final class Field implements Place, Fire.Told {
             for (Cell c : e.getValue()) {
                 long key = BlockPos.asLong(c.x, c.y, c.z);
                 gone.remove(key);
-                LevelChunk in = ready(c.x, c.z);
+                LevelChunk in = chunkReady(c.x, c.z);
                 if (in.getData(Burnt.TYPE).cells.remove(key, c)) looks.add(key);
                 BlockPos p = BlockPos.of(key);
                 if (Stuffs.of(in.getBlockState(p)) == c.stuff) may.add(p);
@@ -785,6 +789,9 @@ public final class Field implements Place, Fire.Told {
             taken = good;
             List<BlockPos> went = writer.set(portion);
             taken = LongSets.EMPTY_SET;
+            // one that stayed for all that is no air
+            went.forEach(p -> good.remove(p.asLong()));
+            for (long k : good) fire.changed(BlockPos.getX(k), BlockPos.getY(k), BlockPos.getZ(k));
             writer.wake(went);
         });
         show();

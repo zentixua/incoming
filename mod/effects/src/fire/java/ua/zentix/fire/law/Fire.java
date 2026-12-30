@@ -104,7 +104,7 @@ public final class Fire {
     private static final double SLOW = 3;
 
     private final Place place;
-    /** The same as the step under way has read it, until it begins to change blocks: whoever calls from outside asks the place itself. */
+    /** The same as this fire has read it: whoever calls from outside asks the place itself. */
     private final Known known;
     private final Changes changes = new Changes();
     private final Told told;
@@ -353,8 +353,8 @@ public final class Fire {
             Reach r = REACH[i];
             lean[i] = SHARE[i] * (wind < .1 ? 1 : Math.max(.03, 1 + (r.x * windX + r.z * windZ) / wind / r.far * Math.min(1.5, wind * .28)));
         }
-        known.forget();
         changes.next();
+        known.age(changes.step());
         burning.clear();
         living = false;
         start(outs ? Work.OUT : Work.TOUCH);
@@ -376,24 +376,23 @@ public final class Fire {
      * fire itself burns through it knows.
      */
     public void changed(int x, int y, int z) {
-        if (!active.isEmpty() || rooms.keeps()) changes.at(x, y, z);
+        if (known.isEmpty() && !rooms.keeps()) return;
+        known.set(x, y, z, null);
+        changes.at(x, y, z);
     }
 
     /** The same of all blocks of a chunk. */
     public void changed(int chunkX, int chunkZ) {
-        if (!active.isEmpty() || rooms.keeps()) changes.chunk(chunkX, chunkZ);
+        if (known.isEmpty() && !rooms.keeps()) return;
+        known.forget(chunkX, chunkZ);
+        changes.chunk(chunkX, chunkZ);
     }
 
     /** Nothing burns or smokes: nothing that was read is needed any more. */
     public void rest() {
-        known.forget();
+        known.clear();
         rooms.clear();
         changes.clear();
-    }
-
-    /** What was read of the place may be so no more. */
-    public void unread() {
-        known.forget();
     }
 
     /** Whether a step would change anything; smoke of a fire that is gone still has to go. */
@@ -426,7 +425,7 @@ public final class Fire {
             case TOUCH -> {
                 for (int end = Math.min(count, next + UNIT); next < end; next++) {
                     Cell c = active.get(next);
-                    if (c.dead || c.stage != Cell.Stage.BURNS || place.at(c.x, c.y, c.z) == null) continue;
+                    if (c.dead || c.stage != Cell.Stage.BURNS || !place.ready(c.x, c.z)) continue;
                     burning.add(c);
                     touch(c);
                 }
@@ -668,7 +667,7 @@ public final class Fire {
     private void change(Cell c) {
         double in = c.in;
         c.in = 0;
-        Stuff now = place.at(c.x, c.y, c.z);
+        Stuff now = place.ready(c.x, c.z) ? known.at(c.x, c.y, c.z) : null;
         if (now == null) {
             // not in memory: all of it waits, what burns too
             living |= c.stage == Cell.Stage.BURNS;
@@ -697,7 +696,7 @@ public final class Fire {
             if (unharmed) take(c.x, c.y, c.z);
             return;
         }
-        if (rain && place.rains(c.x, c.y, c.z) && !Rooms.covered(place, c.x, c.y, c.z)) c.wet = Math.min(1, c.wet + dt * .05);
+        if (rain && place.rains(c.x, c.y, c.z) && !Rooms.covered(known, c.x, c.y, c.z)) c.wet = Math.min(1, c.wet + dt * .05);
         if (c.stuff == Stuff.GLASS) glass(c, in);
         else if (c.stuff.fuel()) burn(c, in);
         c.wet = Math.max(0, c.wet - dt * .004);
@@ -712,7 +711,7 @@ public final class Fire {
         c.fuel -= dt / c.stuff.burns;
         // it looks the same for minutes, but a save must know how much is left
         if ((int) (was * 100) != (int) (c.fuel * 100)) told.changed(c);
-        Stuff under = place.at(c.x, c.y - 1, c.z);
+        Stuff under = known.at(c.x, c.y - 1, c.z);
         if (c.fuel <= 0) {
             take(c.x, c.y, c.z);
         } else if (under == Stuff.AIR) {
@@ -750,7 +749,7 @@ public final class Fire {
         c.ember = Math.max(0, c.ember - dt * (.007 + .004 * chance(c, 3)));
         if (c.stage == Cell.Stage.BURNT) return;
         // asked only where the answer matters
-        boolean open = (in > 0 || c.warmth > 0 || c.gas > .42 || c.heat > 1) && open(place, c);
+        boolean open = (in > 0 || c.warmth > 0 || c.gas > .42 || c.heat > 1) && open(known, c);
         double q = in * .25;
         if (open) {
             q = in + c.warmth;
@@ -774,6 +773,7 @@ public final class Fire {
 
     private void go(Cell c) {
         changes.at(c.x, c.y, c.z);
+        known.set(c.x, c.y, c.z, Stuff.AIR);
         take(c.x, c.y, c.z);
         told.gone(c);
     }
@@ -782,8 +782,8 @@ public final class Fire {
     private void fall(Cell c) {
         if (!told.spreads(c.by)) return;
         int y = c.y - 1;
-        while (y > c.y - FAR && place.at(c.x, y, c.z) == Stuff.AIR) y--;
-        Cell o = cell(c.x, y, c.z);
+        while (y > c.y - FAR && known.at(c.x, y, c.z) == Stuff.AIR) y--;
+        Cell o = cell(known, c.x, y, c.z);
         if (o == null || !o.stuff.fuel() || o.stage == Cell.Stage.BURNS || o.stage == Cell.Stage.BURNT) return;
         warm(c.x, y, c.z, BRAND * chance(c, 4) * o.stuff.catches, c.by);
     }
