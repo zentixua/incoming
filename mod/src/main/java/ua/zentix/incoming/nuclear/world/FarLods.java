@@ -544,8 +544,7 @@ public final class FarLods {
             done(r.chunk);
             return false;
         }
-        NuclearPrep.Arrived arrived = nuclear.prep().arrived(level, events, r.chunk, now);
-        RuinPlan plan = arrived == null ? null : arrived.plan();
+        RuinPlan plan = nuclear.prep().arrivedPlan(level, events, r.chunk, now);
         if (plan == null && ruins) {
             byte state = disk.get(r.chunk);
             if (state == 0 && scanning < SCANS) {
@@ -749,10 +748,5 @@ public final class FarLods {
     /** For tests: world squares ({@link FarZone#stats}): waiting, held, acquired, released, expired, abandoned, peak loading. */
     public long[] zoneStats() {
         return zone.stats();
-    }
-
-    /** For tests: await in-flight reads, headers, squares. */
-    public boolean busy() {
-        return !queued.isEmpty() || !reading.isEmpty() || scanning > 0 || zone.busy() || ringsFeeding();
     }
 }
