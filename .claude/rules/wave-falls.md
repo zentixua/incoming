@@ -54,7 +54,7 @@ paths:
 - **Whose wave.** Every `RuinAhead` tells its burst (`Of`): only the owner is sure to get a `NukeWarning`. A burst without a flight has a number of its own (`sudden`). The server notes far
   ruins as given and skips the same bytes later, so what the client could not use it reports back (`LOST`, `C2S.VoxyStale`). Squares are held by strike: one that ends lets go only of its own.
   A respawn sends the whole state again (`synced`): strikes go on, near ruins come anew and the same ones are not cut twice (`prints`).
-- **The card.** Without OpenGL 4.3 (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
+- **The card.** Without OpenGL 4.3 or on nouveau (`Sweep.able`) houses only change to their ruins. The room grows with what is cut; what a frame is drawn with is shared.
 - **Nothing is made at the blow.** What depends on no wave is one list (`Sweep.make`), made while the game loads (`load`): a driver may take 200 ms over a new program. `rehearse` draws nothing once with each program of the world, the game's own before
   a world is seen, a pack's in it; `warm` makes anew what a change of pack or a city took. It stays (50 MB); the list of corners (85 MB, 138 with a pack) waits for the first sign of a strike in this world (`expect`).
   Off: `-Dzentix.sweep.ahead=false`. A long first use on llvmpipe says nothing of a card.
