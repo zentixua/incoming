@@ -1,0 +1,149 @@
+package ua.zentix.incoming.client;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
+import net.minecraft.core.IdMapper;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.chunk.PalettedContainerRO;
+import net.neoforged.fml.loading.LoadingModList;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import ua.zentix.incoming.net.S2C;
+import ua.zentix.incoming.nuclear.flash.FlashMarks;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+/** Burnt land is made beside the render thread, which puts it in as it is: only what changed in the chunk meanwhile is written there. */
+class BurntChunkTest {
+    private static BlockState grass, turf, air, dirt, lamp, plank;
+    private static IdMapper<Holder<Biome>> biomes;
+    private static Holder<Biome> plains, singed;
+
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        if (LoadingModList.get() == null) LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        Bootstrap.bootStrap();
+        if (Block.BLOCK_STATE_REGISTRY.size() == 0) {
+            for (Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) block.getStateDefinition().getPossibleStates().forEach(Block.BLOCK_STATE_REGISTRY::add);
+        }
+        grass = Blocks.SHORT_GRASS.defaultBlockState();
+        turf = Blocks.GRASS_BLOCK.defaultBlockState();
+        air = Blocks.AIR.defaultBlockState();
+        dirt = Blocks.COARSE_DIRT.defaultBlockState();
+        lamp = Blocks.GLOWSTONE.defaultBlockState();
+        plank = Blocks.OAK_PLANKS.defaultBlockState();
+        biomes = new IdMapper<>();
+        biomes.add(plains = Holder.direct(null));
+        biomes.add(singed = Holder.direct(null));
+    }
+
+    private static PalettedContainer<Holder<Biome>> land(Holder<Biome> of) {
+        return new PalettedContainer<>(biomes, of, PalettedContainer.Strategy.SECTION_BIOMES);
+    }
+
+    /** Turf with grass on it, by section, and nothing over it. */
+    private static LevelChunkSection[] lawn() {
+        LevelChunkSection[] out = new LevelChunkSection[3];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = new LevelChunkSection(new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, air, PalettedContainer.Strategy.SECTION_STATES), land(plains));
+            if (i < 2) for (int c = 0; c < 256; c++) {
+                out[i].setBlockState(c & 15, 4, c >> 4, turf);
+                out[i].setBlockState(c & 15, 5, c >> 4, grass);
+            }
+        }
+        return out;
+    }
+
+    private static int cell(int section, int x, int y, int z, int state) {
+        return state << 20 | section << 12 | y << 8 | z << 4 | x;
+    }
+
+    private static S2C.FlashBurnt packet(int... cells) {
+        return new S2C.FlashBurnt(0, cells, List.of(dirt, air, lamp), new byte[0], new int[0], FlashMarks.EMPTY);
+    }
+
+    private static BurntChunk made(LevelChunkSection[] of, S2C.FlashBurnt p) {
+        PalettedContainerRO<Holder<Biome>>[] from = RuinsAhead.biomes(of.length);
+        for (int i = 0; i < from.length; i++) from[i] = of[i].getBiomes();
+        return BurntChunk.of(null, EmptyBlockGetter.INSTANCE, 0, 0, 0, of, from, p, null);
+    }
+
+    @Tag("regression")
+    @Test
+    void anUntouchedChunkTakesItsSectionsWhole() {
+        LevelChunkSection[] live = lawn(), was = live.clone();
+        S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0), cell(0, 3, 5, 7, 1), cell(0, 0, 4, 0, 0), cell(1, 8, 4, 8, 0));
+        BurntChunk made = made(live, p);
+        assertSame(turf, live[0].getBlockState(3, 4, 7), "the client's own is not touched before its time");
+        BurntChunk.Put put = made.put(live, p.cells());
+        assertEquals(0, put.since());
+        assertEquals(0, put.left().length);
+        assertEquals(4, made.straight());
+        assertNotSame(was[0], live[0]);
+        assertSame(was[2], live[2]);
+        assertSame(dirt, live[0].getBlockState(3, 4, 7));
+        assertSame(air, live[0].getBlockState(3, 5, 7));
+        assertSame(dirt, live[1].getBlockState(8, 4, 8));
+        // a plant less: only the map of all that is no air may fall there; the land is as high as it was
+        assertEquals(1, made.heights().length);
+        assertEquals(0, made.surface().length);
+        assertEquals(SectionMarks.around(4 << 8 | 7 << 4 | 3) | SectionMarks.around(5 << 8 | 7 << 4 | 3) | SectionMarks.around(4 << 8), made.masks()[0]);
+        int all = 0;
+        for (int c = 0; c < 4096; c++) if (!live[0].getBlockState(c & 15, c >> 8, c >> 4 & 15).isAir()) all++;
+        assertEquals(511, all);
+    }
+
+    @Test
+    void whatChangedSinceIsPutRightAndNoMore() {
+        LevelChunkSection[] live = lawn();
+        S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0), cell(0, 9, 4, 9, 0), cell(2, 1, 1, 1, 1));
+        BurntChunk made = made(live, p);
+        live[0].setBlockState(3, 4, 7, plank);
+        live[0].setBlockState(5, 9, 5, plank);
+        // the packet had nothing to do there as it was copied
+        live[2].setBlockState(1, 1, 1, plank);
+        BurntChunk.Put put = made.put(live, p.cells());
+        assertEquals(3, put.since());
+        // the packet's word is the later one, and is still to be written there
+        assertEquals(List.of(p.cells()[0], p.cells()[2]), java.util.Arrays.stream(put.left()).boxed().toList());
+        assertSame(plank, live[0].getBlockState(3, 4, 7));
+        assertSame(plank, live[0].getBlockState(5, 9, 5));
+        assertSame(dirt, live[0].getBlockState(9, 4, 9));
+    }
+
+    @Test
+    void whatGivesLightGoesTheGamesWay() {
+        LevelChunkSection[] live = lawn();
+        S2C.FlashBurnt p = packet(cell(0, 3, 5, 7, 2));
+        BurntChunk made = made(live, p);
+        assertEquals(0, made.straight());
+        assertEquals(1, made.put(live, p.cells()).left().length);
+        assertSame(grass, live[0].getBlockState(3, 5, 7));
+    }
+
+    @Test
+    void coloursThatCameSinceAreNotLost() {
+        LevelChunkSection[] live = lawn();
+        S2C.FlashBurnt p = packet(cell(0, 3, 4, 7, 0));
+        BurntChunk made = made(live, p);
+        live[0] = new LevelChunkSection(live[0].getStates(), land(singed));
+        BurntChunk.Put put = made.put(live, p.cells());
+        assertEquals(true, put.recolour());
+        assertSame(singed, live[0].getNoiseBiome(0, 0, 0));
+        assertSame(dirt, live[0].getBlockState(3, 4, 7));
+    }
+}

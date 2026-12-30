@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -36,7 +37,7 @@ public final class ClientGas {
     private static final Consumer<ChunkEvent.Load> CHUNK = e -> {
         if (bricks == null || e.getLevel() != level) return;
         bricks.chunkArrived(e.getChunk().getPos().x, e.getChunk().getPos().z);
-        ClientGas.tops.remove(e.getChunk().getPos().toLong());
+        arrived(e.getChunk());
     };
     private static final Consumer<LevelEvent.Unload> UNLOAD = e -> {
         if (e.getLevel() == level) close();
@@ -109,7 +110,26 @@ public final class ClientGas {
     /** First air over the ground at a block of a loaded chunk, whose {@link #tops} are {@code of}. */
     public static int top(LevelChunk chunk, int[] of, int x, int z) {
         int i = (z & 15) << 4 | x & 15;
-        return of[i] != UNREAD ? of[i] : (of[i] = land.top(chunk, x, z) + 1);
+        if (of[i] != UNREAD) return of[i];
+        read++;
+        return of[i] = land.top(chunk, x, z) + 1;
+    }
+
+    private static long read, again, kept;
+
+    /** For a log: heights of loaded ground asked of the blocks since the game began, and of chunks that came again those kept and those to be asked once more. */
+    public static String asked() { return read + " heights read so far, of chunks sent again " + kept + " kept and " + again + " dropped"; }
+
+    /** A chunk sent again has as a rule the ground it had: only what is another there is asked anew. */
+    private static void arrived(ChunkAccess chunk) {
+        int[] of = tops.get(chunk.getPos().toLong());
+        if (of == null) return;
+        boolean[] other = chunk instanceof LevelChunk c ? land.surface(c) : null;
+        for (int i = 0; i < 256; i++) if (of[i] != UNREAD) {
+            if (other != null && !other[i]) { kept++; continue; }
+            of[i] = UNREAD;
+            again++;
+        }
     }
 
     /** The kind of ground a block is, found once for each: a wave asks for thousands of places at once, and a look at a block's tags takes long. */
@@ -136,9 +156,9 @@ public final class ClientGas {
     /** A height not asked for yet. */
     public static final int UNREAD = Integer.MIN_VALUE;
 
-    /** Heights of a chunk column the client does not hold, for {@link #ground}: none read yet. */
+    /** Heights of a chunk column the client does not hold, for {@link #ground}: none read yet; the last two what its places share, borrowed from a chunk held, and whether it is no chunk's but the last event's ground ({@link #datum}). */
     public static int[] unread() {
-        int[] known = new int[17];
+        int[] known = new int[18];
         java.util.Arrays.fill(known, UNREAD);
         return known;
     }
@@ -154,10 +174,12 @@ public final class ClientGas {
      * its blocks are opened, and without its ground a far launch stood in the air 130 m over the sea level of a flat world and lost all it gave the ground.
      */
     public static void datum(@Nullable ClientLevel of, double y) {
-        if (!Double.isNaN(y)) { datum = (int) Math.round(y); told = new java.lang.ref.WeakReference<>(of); }
+        if (!Double.isNaN(y)) { if (datum != (int) Math.round(y)) datums++; datum = (int) Math.round(y); told = new java.lang.ref.WeakReference<>(of); }
     }
 
-    private static int datum;
+    private static int datum, datums;
+    /** Grows with each other ground told of: what stood on the one before is asked anew. */
+    public static int datums() { return datums; }
     /** The level it was told of. */
     private static java.lang.ref.WeakReference<ClientLevel> told = new java.lang.ref.WeakReference<>(null);
 

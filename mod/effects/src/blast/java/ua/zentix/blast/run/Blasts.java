@@ -595,7 +595,7 @@ public final class Blasts {
                 if (heap != null) for (long l : heap) {
                     BlockPos p = BlockPos.of(l);
                     if (blast != null && level.isLoaded(p) && level.getBlockState(p).is(Blocks.TNT))
-                        BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
+                        BlockWriter.changing(level, () -> BlockWriter.logged(level, p, () -> w.cause, () -> level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)));
                     g.until.remove(l);
                 }
                 if (blast == null) return;

@@ -42,16 +42,9 @@ public final class FarCopy extends SectionStorage {
         this.file = file;
     }
 
-    /** What Voxy opened for {@code instance} ({@code mixin/voxy/VoxyClientInstanceMixin}): in a replay its copy, unless the replay has a database of its own in its temporary world. */
-    public static Object over(Object storage, Object instance) {
-        if (!Replay.active()) return storage;
-        try {
-            return copy((SectionStorage) storage, ((VoxyClientInstance) instance).getStorageBasePath());
-        } catch (LinkageError | RuntimeException e) {
-            // Voxy holds a lock here and would keep it
-            Incoming.LOG.warn("Replay: Voxy differs from the one the mod knows ({}), far land stays as it is now", e.toString());
-            return storage;
-        }
+    /** The copy of what Voxy opened for {@code instance} ({@link FarLand#opened}), unless the replay has a database of its own in its temporary world. */
+    static Object over(Object storage, Object instance) {
+        return copy((SectionStorage) storage, ((VoxyClientInstance) instance).getStorageBasePath());
     }
 
     private static SectionStorage copy(SectionStorage storage, Path base) {

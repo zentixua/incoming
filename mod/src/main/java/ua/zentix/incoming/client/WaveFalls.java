@@ -69,6 +69,7 @@ import ua.zentix.destruction.client.sweep.Law;
 import ua.zentix.destruction.client.sweep.Share;
 import ua.zentix.destruction.client.sweep.Sweep;
 import ua.zentix.incoming.Incoming;
+import ua.zentix.incoming.client.fx.layer.NukePass;
 import ua.zentix.incoming.client.map.VoxyCells;
 import ua.zentix.incoming.client.nuclear.ClientNuclear;
 import ua.zentix.incoming.client.replay.Replay;
@@ -77,6 +78,7 @@ import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.world.Hung;
+import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.scene.view.ShaderPack;
 
 /**
@@ -109,6 +111,18 @@ public final class WaveFalls {
     private static double breaks(Detonation d, double distance) {
         double comes = d.arrivalTicks(distance) / 20;
         return comes - Math.min(AHEAD, comes * .45);
+    }
+
+    /** So long after a burst the picture is white (15 kt at 740 m by day: .44 s) and burnt land is kept back in any case ({@link FlashSections}), s. */
+    private static final double WHITE = .4;
+
+    /** The near house in this chunk breaks before anybody sees the land under it burnt. */
+    static boolean fallsUnseen(long chunk, int strike) {
+        for (Event e : EVENTS.values()) {
+            Standing s = e.d == null ? null : e.standing.get(chunk);
+            if (s != null && s.part.strike == strike && s.part.near != null && !s.blown && !s.voxy && s.breaks <= WHITE) return true;
+        }
+        return false;
     }
 
     private static void time(Event e, Standing s) {
@@ -511,7 +525,7 @@ public final class WaveFalls {
         for (Standing s : e.waiting) time(e, s);
         for (List<Standing> square : e.held.values()) for (Standing s : square) time(e, s);
         e.waiting.sort(Comparator.comparingDouble(s -> s.distance));
-        Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, at the rim {}, far {}, given ahead {}, {}; {}", strike, e.near, e.rim, e.far, e.given, VoxyHold.state(), e.sweep);
+        Incoming.LOG.info("Wave falls: burst #{}, chunks near {}, at the rim {}, far {}, given ahead {}, {}; {}; the ball's shadows: {}; the smoke's ground: {}", strike, e.near, e.rim, e.far, e.given, VoxyHold.state(), e.sweep, NukePass.land(), ClientGas.asked());
     }
 
     /** Before anything of the frame is drawn. */
@@ -599,7 +613,7 @@ public final class WaveFalls {
         if (System.nanoTime() - report > (COUNTED ? 500_000_000L : 5_000_000_000L) && !EVENTS.isEmpty()) {
             if (COUNTED) for (Event e : EVENTS.values()) if (e.d != null && e.sweep != null) Incoming.LOG.info("Wave falls: {} s, faces drawn {}; pieces {}", seconds(e, partial), e.sweep.drawn(), e.sweep.hidden());
             report = System.nanoTime();
-            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms, came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep);
+            for (Event e : EVENTS.values()) Incoming.LOG.info("Wave falls: near {}, far {}, late {}, waiting {}, to cut {}, changed {} in {} ms ({}), came standing after the blow {} chunks, single blocks kept back till the ruins {}, given ahead {}, {}; {}; {}; the ball's shadows: {}; the smoke's ground: {}; {}", e.near, e.far, e.late, e.left(), TODO.size(), ruined, ruining / 1_000_000, RuinsAhead.BLOWN, RuinsAhead.late, RuinsAhead.lateBlocks, e.given, VoxyHold.state(), Sweep.SHARE, e.sweep, NukePass.land(), ClientGas.asked(), FlashBurn.describe());
         }
     }
 
@@ -1080,7 +1094,8 @@ public final class WaveFalls {
         return new LevelChunkSection(own(to.getStates()), biomes);
     }
 
-    private static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
+    /** A copy that shares nothing with {@code of}. Any thread. */
+    static PalettedContainer<BlockState> own(PalettedContainer<BlockState> of) {
         var data = of.data;
         List<BlockState> kinds = new ArrayList<>();
         // the palette of all states is one for everybody
