@@ -1764,7 +1764,6 @@ public final class Frame {
     /** What the load works with, from the bonds as they are now, every block in its place; one that is gone since the places were given weighs nothing there and holds nothing. */
     private void fill() {
         if (v == null) {
-            v = new double[live + 1];
             r = new double[live + 1];
             p = new double[live + 1];
             ap = new double[live + 1];
@@ -1785,6 +1784,8 @@ public final class Frame {
             part = new int[live];
             again = new boolean[live];
             if (coarse == null) coarse = Coarse.of(n, x, y, z, m, a, b);
+            // last: it tells that the others are there, and the memory may have been full
+            v = new double[live + 1];
         }
         edges = 0;
         for (int q = 0; q < live; q++) {
