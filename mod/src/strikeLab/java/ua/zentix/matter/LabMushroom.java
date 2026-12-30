@@ -36,7 +36,7 @@ final class LabMushroom {
             "slots", "angle", "rolls", "stable",                                                                                                                                      // settings; trials of a law
             "strikes", "burst", "end", "film", "fps", "truth", "state", "states", "where", "since", "cost",
             "lag", "dist", "stand", "azimuth", "far", "shots", "cams", "eye", "crop", "yaw", "light", "haze", "shine", "run", "per", "past", "count", "define",
-            "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat");                                                                                                                             // a quarter of real blocks in the land
+            "hearths", "rooms", "tally", "small", "wide", "parts", "quarter", "breaks", "opens", "apart", "last", "tell", "dye", "air", "alone", "afloat");                                                                                                                             // a quarter of real blocks in the land
     /** What the scene had before it ran the game's code. */
     private static final java.util.Set<String> GAMES = java.util.Set.of("dt", "calm", "pace", "vast", "finest", "game", "turn", "keep", "fine", "lobed", "hotter", "stirs", "dust", "reach", "warm", "about", "owes", "water");
 
@@ -78,6 +78,8 @@ final class LabMushroom {
             var struck = LabStrikes.struck(new java.util.HashMap<>(Map.of("weapon", w[1], "ground", "turf")), 150, lab.world, sx, base, sz); var fire = new ua.zentix.incoming.client.fx.smoke.CloudModel(struck.source(), ua.zentix.base.api.SiteAir.STANDARD, false, struck.high());
             play.at(when, () -> { System.out.println("STRIKE " + w[1] + " at " + air.now); struck.give((q, where, over, seed, kept) -> matter.add(q, where, over, when, seed), there, base, fire); });
         }
+        // hearths=n: so many of the houses nearest to the eye burn inside from the flash on, a fire on each storey, told of as the game's are (Hearths); rooms=0: as if nothing were under a roof
+        matter.rooms.none = LabScenes.f(set, "rooms", 1) <= 0; List<Vec3> hearths = hearths(eye, (int) LabScenes.f(set, "hearths", 0)); double[] tally = set.containsKey("tally") ? java.util.Arrays.stream(set.get("tally").split(":")).mapToDouble(Double::parseDouble).toArray() : null; double burnt = .5, sums[] = new double[MatterGrid.LEVELS + 3];
         System.out.println("[matter] in the lab: " + of.words(eye)); System.out.printf(Locale.ROOT, "ball %.0f m, top wanted %.0f m; the engine's zero at %d %d%n", r * size, top, ox, oz);
         LabStorm storm = LabScenes.f(set, "storm", 0) > 0 ? new LabStorm(d) : null; double fed = air.now;
 
@@ -97,10 +99,12 @@ final class LabMushroom {
         for (float t = (float) air.now; t < end - 1e-3; ) {
             // the burning land gives every other second, as FireStorms does
             if (storm != null && air.now >= fed) { long seed = d.seed() + (long) (fed * 20); List<Emitter> fires = storm.give(fed, 2, seed); if (!fires.isEmpty()) matter.add(MatterSource.of(fires), of.at(), base, fed, seed).wide().vast().piece(); fed += 2; }
+            if (!hearths.isEmpty() && air.now >= burnt) { long seed = Math.round(burnt * 20); for (Vec3 h : hearths) matter.add(ua.zentix.incoming.client.matter.source.Fires.burning(1.6e6, 1.4e-9, 1.2, .5, seed), h, Math.floor(h.y), burnt, seed).piece(); burnt += .5; }
             if (set.containsKey("opens") && LabScenes.f(set, "opens", 0) <= air.now + 1e-4) { System.arraycopy(open, 0, world.block, 0, open.length); world.changed(0); set.remove("opens"); }
             if (set.containsKey("breaks")) falls(world, X, Z, base, (float) air.now, LabScenes.f(set, "breaks", 0), kt);
             float dt = play.step(); if (dt == 0) break; t = (float) (e.time() - burst); n++;
             if (LabScenes.f(set, "cost", 0) > 0) { if (MatterGl.watch == null) MatterGl.watch = new MatterGl.Watch(); else if (n % 10 == 1) System.out.println(LabBench.line("COST of a step", MatterGl.watch.sum(), 10)); }
+            if (tally != null && t > tally[0] && t <= tally[1]) { int[] by = e.bricksByLevel(); for (int l = 0; l < by.length; l++) sums[l] += by[l]; sums[MatterGrid.LEVELS] += e.tight(); sums[MatterGrid.LEVELS + 1]++; sums[MatterGrid.LEVELS + 2] += e.inParts; }
             if (afloat != null && t >= LabScenes.f(set, "afloat", 0)) afloat.step(ox, oz);
             if (LabScenes.f(set, "tell", 0) > 0) System.out.printf(Locale.ROOT, "%.2f speed %.0f, leak %.1f, bricks %d %s, tight %.2f %.0fs%s%n", t, e.topSpeed, e.worstDivergence, e.bricksInUse(), java.util.Arrays.toString(e.bricksByLevel()), e.tight(), (System.nanoTime() - t0) / 1e9, e.topSpeed > LabScenes.f(set, "tell", 0) ? " " + e.where(ox, oz, true) : "");
             if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
@@ -126,15 +130,29 @@ final class LabMushroom {
             else { lab.shoot(X, base + 2, Z - 1.7f * law, X, base + .5f * law, Z, 50); lab.shoot(X - 1.7f * law, base + 2, Z, X, base + .5f * law, Z, 50); }
             lab.save("mushroom", 4); if (lab.ends > 0) javax.imageio.ImageIO.write(lab.sheet.get(lab.sheet.size() - 1), "png", new File(out, "edge.png"));
         }
+        if (tally != null) {
+            double k = sums[MatterGrid.LEVELS + 1], span = tally[1] - tally[0], small = (sums[0] + sums[1] + sums[2]) / k, wide = sums[MatterGrid.LEVELS] / k; StringBuilder by = new StringBuilder(); for (int l = 0; l < MatterGrid.LEVELS; l++) by.append(String.format(Locale.ROOT, " %.1f", sums[l] / k));
+            boolean good = small <= LabScenes.f(set, "small", Float.POSITIVE_INFINITY) && wide >= LabScenes.f(set, "wide", 0) && sums[MatterGrid.LEVELS + 2] / span <= LabScenes.f(set, "parts", Float.POSITIVE_INFINITY);
+            System.out.printf(Locale.ROOT, "TALLY %.1f to %.1f s: bricks by level%s; of cells up to 2 m %.1f; tight %.2f; %.1f steps a second in %.1f parts%s%n", tally[0], tally[1], by, small, wide, k / span, sums[MatterGrid.LEVELS + 2] / span, good ? "" : ": FAILS"); if (!good) System.exit(1);
+        }
         if (afloat != null && !afloat.end()) System.exit(1);
     }
 
+    /** Fires on the floors of the houses nearest to the eye. */
+    private static List<Vec3> hearths(Vec3 eye, int houses) {
+        return HOUSES.stream().sorted(java.util.Comparator.comparingDouble(h -> Math.hypot(h[0] + h[3] / 2. - eye.x, h[2] + h[4] / 2. - eye.z))).limit(houses).flatMap(h -> java.util.stream.IntStream.range(0, h[5]).mapToObj(f -> new Vec3(h[0] + h[3] / 4. + .5, h[1] + 5 * f + 1.5, h[2] + h[4] / 2. + .5))).toList();
+    }
+
+    /** The houses of the last {@link #quarter}: the world's low corner, width and depth, storeys. */
+    private static final List<int[]> HOUSES = new ArrayList<>();
+
     /** A quarter of a city of real blocks in the land: {@code x:z:side:tall:seed}, its low corner at the world's x and z, houses with rooms, windows, doors, holes in their roofs, yards. */
     static LabWorld quarter(LabWorld land, String words, int ox, int oz, int base) {
-        String[] q = words.split(":"); int x0 = Integer.parseInt(q[0]) - ox, z0 = Integer.parseInt(q[1]) - oz, side = Integer.parseInt(q[2]), tall = Integer.parseInt(q[3]); java.util.Random r = new java.util.Random(Long.parseLong(q[4]));
+        HOUSES.clear(); String[] q = words.split(":"); int x0 = Integer.parseInt(q[0]) - ox, z0 = Integer.parseInt(q[1]) - oz, side = Integer.parseInt(q[2]), tall = Integer.parseInt(q[3]); java.util.Random r = new java.util.Random(Long.parseLong(q[4]));
         LabWorld w = new LabWorld(x0, z0, side, side, base - 16, base + tall + 8); w.ground = land.ground; w.game = true; w.view = land.view; w.hills = land.hills; w.box(x0, base - 16, z0, x0 + side, base, z0 + side, 1); w.box(x0, base, z0, x0 + side, base + tall + 8, z0 + side, 0);
         for (int x = x0 + 3; x < x0 + side - 24; x += 22 + r.nextInt(5)) for (int z = z0 + 3 + r.nextInt(4); z < z0 + side - 22; z += 19 + r.nextInt(5)) {
             int wx = 12 + r.nextInt(8), wz = 10 + r.nextInt(8), floors = 1 + r.nextInt(tall / 5);
+            HOUSES.add(new int[]{x + ox, base, z + oz, wx, wz, floors});
             for (int f = 0; f < floors; f++) {
                 int y = base + 5 * f; w.box(x, y, z, x + wx, y + 5, z + wz, 2); w.box(x + 1, y + (f == 0 ? 0 : 1), z + 1, x + wx - 1, y + 5, z + wz - 1, 0); w.box(x + wx / 2, y, z + 1, x + wx / 2 + 1, y + 5, z + wz - 1, 2); w.box(x + wx / 2, y + 1, z + 3, x + wx / 2 + 1, y + 3, z + 4, 0);
                 for (int i = 2; i < wx - 2; i += 3) if (r.nextInt(4) > 0) w.box(x + i, y + 2, z, x + i + 1, y + 4, z + (r.nextBoolean() ? wz : 1), 0); w.box(x + 2, y, z + 2, x + 3, y + 1, z + 4, 0);
