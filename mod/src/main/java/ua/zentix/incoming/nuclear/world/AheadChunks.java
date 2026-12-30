@@ -155,7 +155,7 @@ public final class AheadChunks {
             }
         }
         if (!burst) for (var of : burntTodo.entrySet()) {
-            if (level.getPlayerByUUID(of.getKey()) instanceof ServerPlayer p) burns(level, p, of.getValue(), d, plans);
+            if (level.getPlayerByUUID(of.getKey()) instanceof ServerPlayer p) burns(level, p, of.getValue(), d, plans, clock);
         }
         // the players' first ones in turn: the copies cost the tick the same for one player and for many
         int left = PER_TICK;
@@ -190,8 +190,8 @@ public final class AheadChunks {
         burntTodo.put(p.getUUID(), queue);
     }
 
-    private void burns(ServerLevel level, ServerPlayer p, LongArrayList queue, Detonation d, LongFunction<RuinPlan> plans) {
-        for (int n = 0; n < BURNT_PER_TICK && !queue.isEmpty() && ChunkLine.free(p); n++) {
+    private void burns(ServerLevel level, ServerPlayer p, LongArrayList queue, Detonation d, LongFunction<RuinPlan> plans, WorkClock clock) {
+        for (int n = 0; n < BURNT_PER_TICK && !queue.isEmpty() && ChunkLine.free(p) && (n < PER_TICK_BUSY || clock.canStart()); n++) {
             long key = queue.popLong();
             RuinPlan plan = plans.apply(key);
             LevelChunk chunk = plan == null || plan.layer == null ? null : level.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));

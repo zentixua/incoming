@@ -50,6 +50,10 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Shadow
     public abstract ChunkBuilderMeshingTask createRebuildTask(RenderSection render, int frame);
 
+    /** By the last list of what is drawn: the next is made when the camera moves. */
+    @Shadow
+    public abstract boolean isSectionVisible(int x, int y, int z);
+
     @Unique
     private final SectionsAhead incoming$store = new SectionsAhead();
 
@@ -139,8 +143,7 @@ public abstract class RenderSectionManagerMixin implements RuinsAhead.Builder {
     @Override
     public boolean incoming$seen(int x, int y, int z) {
         RenderSection section = sectionByPosition.get(SectionPos.asLong(x, y, z));
-        // of the last list of what is drawn: the next is made when the camera moves
-        return section != null && section.isBuilt() && section.getLastVisibleFrame() >= frame - 1;
+        return section != null && section.isBuilt() && isSectionVisible(x, y, z);
     }
 
     @Override
