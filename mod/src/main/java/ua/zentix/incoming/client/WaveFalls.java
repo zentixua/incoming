@@ -38,7 +38,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.LightLayer;
@@ -62,6 +62,7 @@ import net.minecraft.world.ticks.ProtoChunkTicks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import ua.zentix.base.api.Hung;
 import ua.zentix.destruction.api.Distances;
 import ua.zentix.destruction.client.sweep.Cells;
 import ua.zentix.destruction.client.sweep.Cut;
@@ -77,7 +78,6 @@ import ua.zentix.incoming.compat.LodSections;
 import ua.zentix.incoming.net.C2S;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.Detonation;
-import ua.zentix.incoming.nuclear.world.Hung;
 import ua.zentix.matter.blocks.ClientGas;
 import ua.zentix.scene.view.ShaderPack;
 
@@ -716,8 +716,8 @@ public final class WaveFalls {
 
     /** The server keeps this chunk as it is, on a claim. */
     static void stays(long chunk) {
-        List<HangingEntity> hung = UNHUNG.remove(chunk);
-        if (hung != null && world != null) for (HangingEntity e : hung) {
+        List<BlockAttachedEntity> hung = UNHUNG.remove(chunk);
+        if (hung != null && world != null) for (BlockAttachedEntity e : hung) {
             if (e.level() != world || world.getEntity(e.getId()) != null) continue;
             e.revive();
             world.addEntity(e);
@@ -1071,13 +1071,13 @@ public final class WaveFalls {
     }
 
     /** By chunk, the pictures and frames that went with their wall. The server lets them go when it writes the ruins; if it keeps the chunk they are back ({@link #stays}). */
-    static final Map<Long, List<HangingEntity>> UNHUNG = new HashMap<>();
+    static final Map<Long, List<BlockAttachedEntity>> UNHUNG = new HashMap<>();
 
     private static void unhung(ClientLevel level, ChunkPos at) {
-        List<HangingEntity> gone = Hung.loose(level, at);
+        List<BlockAttachedEntity> gone = Hung.loose(level, at);
         if (gone.isEmpty()) return;
         UNHUNG.computeIfAbsent(at.toLong(), k -> new ArrayList<>()).addAll(gone);
-        for (HangingEntity e : gone) level.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
+        for (BlockAttachedEntity e : gone) level.removeEntity(e.getId(), Entity.RemovalReason.DISCARDED);
     }
 
     /** Signs and chests whose block is gone: they would hang in the air, and the game would complain of each. */
