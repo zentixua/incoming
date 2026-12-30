@@ -980,6 +980,38 @@ public final class RuinPlan {
         return lit;
     }
 
+    /** Changes worked out from the chunk as it stands, to be written in the same moment ({@link #put}): the crater's ({@link CraterJob}). {@code at}: {@link BlockPos#asLong}, each place once. */
+    static RuinPlan of(LevelChunk chunk, LongArrayList at, List<BlockState> was, List<BlockState> with) {
+        int n = at.size(), minY = chunk.getMinBuildHeight();
+        int[] cells = new int[n];
+        List<BlockState> states = new java.util.ArrayList<>();
+        LongArrayList lightAt = new LongArrayList(n);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < n; k++) {
+            m.set(at.getLong(k));
+            BlockState old = was.get(k), now = with.get(k);
+            int idx = states.indexOf(now), y = m.getY() - minY;
+            if (idx < 0) {
+                idx = states.size();
+                states.add(now);
+            }
+            boolean slow = throughWorld(old, now);
+            if (!slow && LightEngine.hasDifferentLightProperties(chunk, m, old, now)) lightAt.add(at.getLong(k));
+            cells[k] = idx << STATE_SHIFT | y >> 4 << SECTION_SHIFT | (y & 15) << 8 | (m.getZ() & 15) << 4 | m.getX() & 15 | (slow ? SLOW : 0);
+        }
+        return new RuinPlan(cells, NO_LONGS, states.toArray(NO_STATES), was.toArray(NO_STATES), NONE, NONE, lightAt.toLongArray(), null, null, null, null, null, NO_LONGS, null);
+    }
+
+    /** A block entity or a place of interest: such a change goes through the world. */
+    static boolean throughWorld(BlockState old, BlockState now) {
+        return Blast.SERVER.get(old).is(Blast.Props.SLOW) || Blast.SERVER.get(now).is(Blast.Props.SLOW);
+    }
+
+    /** Write it now. Server thread; the chunk's neighbours are loaded. */
+    void put(ServerLevel level, LevelChunk chunk) {
+        write(level, chunk, System.nanoTime(), false, null, level.getGameTime(), false);
+    }
+
     /**
      * @param untouched chunk blocks same as plan snapshot ({@link #sameBlocks}) and all of the plan is written
      * @param standing  positions left as they are ({@link #standing})

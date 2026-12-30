@@ -1,31 +1,29 @@
 package ua.zentix.incoming.nuclear.world;
 
+import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
-import ua.zentix.incoming.claim.BlockGate;
 import ua.zentix.incoming.claim.NuclearClaims;
 import ua.zentix.incoming.nuclear.Detonation;
 import ua.zentix.incoming.nuclear.model.CraterGround;
 import ua.zentix.incoming.nuclear.model.CraterModel;
 import ua.zentix.incoming.registry.ModBlocks;
-import ua.zentix.incoming.registry.ModDataMaps;
 import ua.zentix.incoming.registry.ModTags;
 import ua.zentix.incoming.util.Terrain;
 import ua.zentix.incoming.warhead.GroundMaterial;
-import ua.zentix.incoming.warhead.MaterialPath;
-import ua.zentix.incoming.warhead.SurfaceBlocks;
-import ua.zentix.incoming.warhead.SurfaceDamage;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -39,8 +37,7 @@ import java.util.List;
  * Buildings and roof gardens are cut away with the bowl instead of moving it up; hills, knolls and lake beds keep their
  * own surface, and the rim lies on the same ground the bowl is cut from.
  * <p>
- * Visits chunks outward from center, one column per step under the shared time budget (the survey one chunk per
- * step). Chunks load in the background via tickets ({@link NuclearTickets}) — current and several ahead; work waits
+ * Visits chunks outward from center, one per step under the shared time budget, the survey too. Chunks load in the background via tickets ({@link NuclearTickets}) — current and several ahead; work waits
  * until ready. Chunk index and ground plane are world-saved, so after restart digging resumes at the same position
  * with the same ground (operations repeatable).
  */
@@ -51,27 +48,28 @@ public final class CraterJob {
     private static final double SURVEY_REACH = 1.15;
     /** How many blocks down to search for natural ground under buildings. */
     private static final int MAX_DEPTH = 96;
-    /** Same vanilla blast-proof boundary as the charge/breach rays (obsidian). */
-    private static final float BLAST_PROOF = 1200;
 
     private final Detonation d;
     private final BlockPos gz;
     private final int outer;
     private final List<ChunkPos> chunks = new ArrayList<>();
     private int next;
-    private int column;
-    private int samples;
     @Nullable
     private CraterModel.Soil soil;
     private List<BlockState> rim = List.of();
     /** Ground plane relative to the epicentre ({@link CraterGround#fit}); null — survey not finished. */
     @Nullable
     private double[] ground;
-    /** Bowl chunks for the survey (after the soil is known) and how many are read. */
-    @Nullable
-    private List<ChunkPos> survey;
+    /** Survey samples: place relative to the epicentre and height, and how many of {@link #chunks} are read. */
+    private final DoubleArrayList sx = new DoubleArrayList(), sz = new DoubleArrayList(), sh = new DoubleArrayList();
     private int surveyed;
-    private double[] sx = new double[0], sz = new double[0], sh = new double[0];
+    /**
+     * Chunks are kept loaded in squares of {@link #SQUARE}×{@link #SQUARE} with the chunks around them: each ticket has the game work out the levels of all chunks near it,
+     * and one for every chunk cost twice what the digging did. By the square's middle: how many of its chunks are still to be dug; the squares held.
+     */
+    private final Long2IntOpenHashMap undug = new Long2IntOpenHashMap();
+    private final LongOpenHashSet held = new LongOpenHashSet();
+    private static final int SQUARE = 3;
     /** The survey has just finished and its plane is not saved yet ({@link #surveyedGround}). */
     private boolean unsaved;
 
@@ -100,6 +98,7 @@ public final class CraterJob {
         }
         chunks.sort(Comparator.comparingDouble(this::nearest));
         this.next = Mth.clamp(startChunk, 0, chunks.size());
+        for (int i = next; i < chunks.size(); i++) undug.addTo(square(chunks.get(i)), 1);
         // a crater half dug before the survey existed: surveying now would read its own pit as the ground
         this.ground = ground != null ? ground.clone() : next > 0 ? new double[] {0, 0, Double.POSITIVE_INFINITY} : null;
     }
@@ -122,6 +121,11 @@ public final class CraterJob {
         return d;
     }
 
+    /** The crater and its rim lie within so many chunks of the epicentre's (bench). */
+    int reachChunks() {
+        return (outer >> 4) + 1;
+    }
+
     /** Chunks already dug (for persistence). */
     public int progress() {
         return next;
@@ -141,7 +145,7 @@ public final class CraterJob {
 
     public enum Step { PROGRESS, WAIT, DONE }
 
-    /** One column. WAIT — required chunk still loading, resume next tick. */
+    /** One chunk. WAIT — required chunk still loading, resume next tick. */
     public Step step(ServerLevel level, RandomSource random) {
         if (next >= chunks.size()) {
             release(level);
@@ -149,28 +153,46 @@ public final class CraterJob {
         }
         if (soil == null && !sampleSoil(level)) return Step.WAIT;
         if (ground == null) return survey(level);
-        for (int i = next; i < Math.min(chunks.size(), next + LOOKAHEAD); i++) NuclearTickets.hold(level, chunks.get(i), true);
         ChunkPos cp = chunks.get(next);
+        hold(level, next);
         if (!NuclearTickets.neighbourhoodLoaded(level, cp)) return Step.WAIT;
-        dig(level, cp.getMinBlockX() + (column & 15), cp.getMinBlockZ() + (column >> 4), random);
-        if (++column >= 256) {
-            column = 0;
-            NuclearTickets.hold(level, cp, false);
-            next++;
-        }
+        dig(level, level.getChunk(cp.x, cp.z), random);
+        next++;
+        undug.addTo(square(cp), -1);
+        letGo(level, cp);
         return Step.PROGRESS;
+    }
+
+    /** The middle of the chunk's square ({@link #undug}); the epicentre's chunk is one. */
+    private long square(ChunkPos p) {
+        ChunkPos c = new ChunkPos(gz);
+        return ChunkPos.asLong(c.x + Math.floorDiv(p.x - c.x + SQUARE / 2, SQUARE) * SQUARE, c.z + Math.floorDiv(p.z - c.z + SQUARE / 2, SQUARE) * SQUARE);
+    }
+
+    /** Ask for the chunk {@code from} and {@link #LOOKAHEAD} − 1 after it. */
+    private void hold(ServerLevel level, int from) {
+        for (int i = from; i < Math.min(chunks.size(), from + LOOKAHEAD); i++) {
+            long square = square(chunks.get(i));
+            if (held.add(square)) NuclearTickets.hold(level, new ChunkPos(square), true, SQUARE / 2 + 1);
+        }
+    }
+
+    /** Give up the chunk's square where nothing is left to dig. */
+    private void letGo(ServerLevel level, ChunkPos p) {
+        long square = square(p);
+        if (undug.get(square) == 0 && held.remove(square)) NuclearTickets.hold(level, new ChunkPos(square), false, SQUARE / 2 + 1);
     }
 
     /** Epicenter soil: determines crater radius, depth and rim material. */
     private boolean sampleSoil(ServerLevel level) {
-        ChunkPos c = new ChunkPos(gz);
-        NuclearTickets.hold(level, c, true);
+        ChunkPos c = chunks.getFirst();
+        hold(level, 0);
         if (!Terrain.ready(level, c.x, c.z)) return false;
         GroundMaterial mat = GroundMaterial.sample(level, gz);
         soil = mat.soil();
         rim = mat.debris();
-        // resume after restart: epicenter chunk already dug, no reason to hold it
-        if (next > 0) NuclearTickets.hold(level, c, false);
+        // resume after restart: the epicentre may be dug already
+        for (int i = 0; i < Math.min(chunks.size(), LOOKAHEAD); i++) letGo(level, chunks.get(i));
         return true;
     }
 
@@ -185,21 +207,14 @@ public final class CraterJob {
      */
     private Step survey(ServerLevel level) {
         double bowl = reach();
-        if (survey == null) {
-            survey = new ArrayList<>();
-            for (ChunkPos p : chunks) if (nearest(p) <= bowl) survey.add(p);
-            sx = new double[survey.size()];
-            sz = new double[survey.size()];
-            sh = new double[survey.size()];
-        }
-        if (surveyed >= survey.size()) {
+        if (surveyed >= chunks.size() || nearest(chunks.get(surveyed)) > bowl) {
             // no ground anywhere in the bowl (void): each column keeps its own, as before the survey
-            ground = samples == 0 ? new double[] {0, 0, Double.POSITIVE_INFINITY} : CraterGround.fit(sx, sz, sh, samples);
+            ground = sh.isEmpty() ? new double[] {0, 0, Double.POSITIVE_INFINITY} : CraterGround.fit(sx.elements(), sz.elements(), sh.elements(), sh.size());
             unsaved = true;
             return Step.PROGRESS;
         }
-        for (int i = surveyed; i < Math.min(survey.size(), surveyed + LOOKAHEAD); i++) NuclearTickets.hold(level, survey.get(i), true);
-        ChunkPos cp = survey.get(surveyed);
+        hold(level, surveyed);
+        ChunkPos cp = chunks.get(surveyed);
         if (!Terrain.ready(level, cp.x, cp.z)) return Step.WAIT;
         int[] heights = new int[256], at = new int[256];
         int n = 0;
@@ -215,215 +230,107 @@ public final class CraterJob {
         }
         if (n > 0) {
             int k = CraterGround.lowColumn(heights, n), i = at[k];
-            sx[samples] = cp.getMinBlockX() + (i & 15) + 0.5 - d.burst().x;
-            sz[samples] = cp.getMinBlockZ() + (i >> 4) + 0.5 - d.burst().z;
-            sh[samples] = heights[k];
-            samples++;
+            sx.add(cp.getMinBlockX() + (i & 15) + 0.5 - d.burst().x);
+            sz.add(cp.getMinBlockZ() + (i >> 4) + 0.5 - d.burst().z);
+            sh.add(heights[k]);
         }
-        // the epicentre chunk stays held: digging starts there
-        if (surveyed > 0) NuclearTickets.hold(level, cp, false);
         surveyed++;
         return Step.PROGRESS;
     }
 
-    private void dig(ServerLevel level, int x, int z, RandomSource random) {
-        double[] plane = ground;
-        Profile p = new Profile() {
-            @Override
-            public double depth(double r) {
-                return d.blocks(CraterModel.profileDepth(d.metres(r), d.yieldKt(), soil));
-            }
-
-            @Override
-            public double rim(double r) {
-                return d.blocks(CraterModel.rimHeight(d.metres(r), d.yieldKt(), soil));
-            }
-
-            @Override
-            public double ground(int x, int z) {
-                return plane == null ? Double.POSITIVE_INFINITY : CraterGround.at(plane, x + 0.5 - d.burst().x, z + 0.5 - d.burst().z);
-            }
-        };
-        digColumn(level, x, z, d.burst(), outer, d.seed() % 13, p, rim, ModBlocks.TRINITITE.get().defaultBlockState(), Mode.VAPORIZE, random,
-                NuclearClaims.gate(level, d));
+    /**
+     * One chunk of the crater: irregular edge ({@link CraterGround#edge}), depth and rim from each column's ground (its natural ground, or the ground under a building
+     * standing on it, {@link CraterGround#base}); everything above the bowl goes, an underwater pit fills with water, ejecta soil forms the rim. The columns are worked
+     * out first; the claims are asked about the chunk once, as for its ruins, and it is written at once by the same path ({@link RuinPlan#put}).
+     */
+    private void dig(ServerLevel level, LevelChunk chunk, RandomSource random) {
+        Cut cut = new Cut(chunk);
+        for (int column = 0; column < 256; column++) column(level, cut, column & 15, column >> 4, random);
+        int n = cut.at.size();
+        if (n == 0 || !NuclearClaims.get(level).allows(level, d, chunk.getPos().toLong(), cut.at.elements(), n)) return;
+        cut.write(level);
     }
 
-    /** How a crater column is applied to blocks. */
-    public enum Mode {
-        /** Nuclear: vaporizes everything above soil within the bowl too; depth rounded down to whole blocks. */
-        VAPORIZE,
-        /**
-         * Conventional charge: removes soil only (blast breaks buildings over the crater); depth and rim use whole blocks
-         * with random rounding by fractional part: a sub-block bowl has the law's volume on average.
-         */
-        DIG
-    }
+    /** What a chunk of the crater changes; nothing is written until all its columns are known. */
+    private static final class Cut {
+        final LevelChunk chunk;
+        final int minY;
+        final LongArrayList at = new LongArrayList();
+        final List<BlockState> was = new ArrayList<>(), with = new ArrayList<>();
+        final BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
-    /** Crater profile: bowl depth and rim height above natural ground, blocks, at radius r blocks from center. */
-    public interface Profile {
-        double depth(double r);
+        Cut(LevelChunk chunk) {
+            this.chunk = chunk;
+            this.minY = chunk.getMinBuildHeight();
+        }
 
-        double rim(double r);
+        BlockState get(int x, int y, int z) {
+            return chunk.getBlockState(m.set(x, y, z));
+        }
 
-        /**
-         * Ground plane under the crater at column ({@code x}, {@code z}) as a heightmap height (first air above): a
-         * column standing above it is checked for a building ({@link CraterGround#base}). Infinite — each column's own
-         * natural ground (conventional craters, whose bowl is smaller than a building).
-         */
-        default double ground(int x, int z) {
-            return Double.POSITIVE_INFINITY;
+        void change(int x, int y, int z, BlockState old, BlockState now) {
+            at.add(BlockPos.asLong(x, y, z));
+            was.add(old);
+            with.add(now);
+        }
+
+        void write(ServerLevel level) {
+            RuinPlan.of(chunk, at, was, with).put(level, chunk);
+            // what the game's own replacement tells the blocks: water begins to flow, a wire tells its neighbours. Those with a block entity were told by the world
+            for (int k = 0; k < at.size(); k++) {
+                BlockState old = was.get(k), now = with.get(k);
+                if (RuinPlan.throughWorld(old, now)) continue;
+                BlockPos p = BlockPos.of(at.getLong(k));
+                old.onRemove(level, p, now, false);
+                now.onPlace(level, p, old, false);
+            }
         }
     }
 
-    /**
-     * One crater column (nuclear and conventional share shape law, {@link CraterModel#bowl}, {@link CraterModel#rim}):
-     * irregular edge ({@link CraterGround#edge}), depth and rim from the column's ground (its natural ground, or the
-     * ground under a building standing on it, {@link Profile#ground}); remove everything above the bowl profile
-     * (underwater pit fills with water); ejecta soil {@code rimStates} forms the rim. Blocks change via
-     * {@link ColumnScar#replace}. Column chunk and neighbors must be ready.
-     *
-     * @param outer  horizontal distance beyond which the column is untouched, blocks
-     * @param phase  irregular-edge phase offset
-     * @param glaze  floor glazing material (nuclear — trinitite), null — none
-     * @param mode   nuclear or conventional crater ({@link Mode})
-     * @param gate   claim protection of the cause ({@link BlockGate}): a protected block stays with the column under it
-     */
-    public static void digColumn(ServerLevel level, int x, int z, net.minecraft.world.phys.Vec3 centre, double outer, double phase, Profile profile,
-                                 List<BlockState> rimStates, @Nullable BlockState glaze, Mode mode, RandomSource random, BlockGate gate) {
-        double dx = x + 0.5 - centre.x, dz = z + 0.5 - centre.z;
-        if (dx * dx + dz * dz > outer * outer) return;
-        double r = Math.hypot(dx, dz) / CraterGround.edge(Math.atan2(dz, dx), phase);
-        double depth = profile.depth(r);
-        double lift = profile.rim(r);
-        if (depth <= 0 && (mode == Mode.VAPORIZE ? lift < 1 : lift <= 0)) return;
+    private void column(ServerLevel level, Cut cut, int lx, int lz, RandomSource random) {
+        int x = cut.chunk.getPos().getMinBlockX() + lx, z = cut.chunk.getPos().getMinBlockZ() + lz;
+        double dx = x + 0.5 - d.burst().x, dz = z + 0.5 - d.burst().z;
+        if (dx * dx + dz * dz > (double) outer * outer) return;
+        double r = d.metres(Math.hypot(dx, dz) / CraterGround.edge(Math.atan2(dz, dx), d.seed() % 13));
+        double depth = d.blocks(CraterModel.profileDepth(r, d.yieldKt(), soil)), lift = d.blocks(CraterModel.rimHeight(r, d.yieldKt(), soil));
+        if (depth <= 0 && lift < 1) return;
 
         // heights as heightmaps: first air above a block
-        int top = Terrain.height(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        int ground = naturalSurface(level, x, z, top);
-        double plane = profile.ground(x, z);
-        // only where the bowl cuts: beyond it the rim is ejecta landing on whatever stands there
-        if (Double.isFinite(plane) && depth > lift) {
-            BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(x, 0, z);
-            ground = CraterGround.base(y -> layer(level, at.setY(y), level.getBlockState(at)), ground, plane, level.getMinBuildHeight());
+        int top = cut.chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz) + 1;
+        int ground = top;
+        for (int y = top - 1; y >= Math.max(cut.minY, top - MAX_DEPTH); y--) {
+            if (BlockResponse.of(cut.get(x, y, z)).kind() != BlockResponse.Kind.GROUND) continue;
+            ground = y + 1;
+            break;
         }
-        if (mode == Mode.DIG) ground = SurfaceBlocks.excavationTop(level, x, z, ground, top, centre.y);
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, 0, z);
+        double plane = CraterGround.at(this.ground, dx, dz);
+        // only where the bowl cuts: beyond it the rim is ejecta landing on whatever stands there
+        if (Double.isFinite(plane) && depth > lift) ground = CraterGround.base(y -> layer(level, cut.m, cut.get(x, y, z)), ground, plane, cut.minY);
         // resulting surface = natural ground + rim − bowl (overlap near edge)
         double relief = lift - depth;
-        BlockPos damagedPos = null;
-        double damagedDepth = 0;
-        // Context for resistance overrides: the excavation footprint, without executing a vanilla explosion.
-        // VAPORIZE does not query resistance and needs no context.
-        Explosion excavation = mode == Mode.DIG
-                ? new Explosion(level, null, centre.x, centre.y, centre.z, (float) outer, false, Explosion.BlockInteraction.DESTROY)
-                : null;
-        if (mode == Mode.DIG) {
-            BlockState surface = level.getBlockState(m.setY(ground - 1));
-            if (surface.getBlock().defaultDestroyTime() < 0 || surface.getExplosionResistance(level, m, excavation) >= BLAST_PROOF) return;
-            if (relief < 0) {
-                // Consume represented material depth layer by layer. Geometry and the saved remainder stay
-                // in block units, including a thin element buried under loose ground. A loose top consumes
-                // the same one random draw and uses the same rounding direction as the original soil law.
-                double left = -relief;
-                double rounding = SurfaceBlocks.cohesive(surface) ? Double.NaN : random.nextDouble();
-                int full = 0;
-                for (int y = ground - 1; y >= level.getMinBuildHeight() && left > 1e-9; y--) {
-                    BlockState layer = level.getBlockState(m.setY(y));
-                    if (layer.isAir() || !layer.getFluidState().isEmpty()
-                            || layer.getBlock().defaultDestroyTime() < 0
-                            || layer.getExplosionResistance(level, m, excavation) >= BLAST_PROOF) break;
-                    boolean cohesive = SurfaceBlocks.cohesive(layer);
-                    // Loose soil is bulk column volume; cohesive shapes contribute their actual chord.
-                    double occupied = cohesive ? MaterialPath.inside(layer.getCollisionShape(level, m), m,
-                            new Vec3(x + 0.5, y + 1, z + 0.5), new Vec3(0, -1, 0), 1) : 1;
-                    if (!(occupied > 0)) break;
-                    double thickness = occupied * ModDataMaps.Penetrability.of(layer).thickness();
-                    if (left + 1e-9 >= thickness) {
-                        left -= thickness;
-                        full++;
-                    } else {
-                        if (cohesive) {
-                            damagedPos = m.immutable();
-                            damagedDepth = left / thickness;
-                        } else if ((Double.isNaN(rounding) ? random.nextDouble() : rounding) >= 1 - left / thickness) {
-                            full++;
-                        }
-                        break;
-                    }
-                }
-                relief = -full;
-            } else if (relief > 0 && SurfaceBlocks.cohesive(surface)) {
-                // A fractional ejecta rim is rubble, not a randomly added whole metre on intact paving.
-                relief = Math.floor(relief);
-            } else {
-                double whole = Math.floor(relief);
-                relief = whole + (random.nextDouble() < relief - whole ? 1 : 0);
-            }
-        }
-        // the column's writes, asked of claim protection together (one question per column): removals from the top down,
-        // floor glazing, rim, partial damage
-        List<BlockPos> at = new ArrayList<>();
-        List<BlockState> was = new ArrayList<>(), with = new ArrayList<>();
-        int removals = 0;
-        boolean glazed = false;
         if (relief < 0) {
             // everything above bowl profile removed: buildings above soil and soil to profile; underwater pit fills with water
             int floor = Mth.floor(ground + relief);
-            BlockState fill = level.getBlockState(m.setY(ground)).getFluidState().isSource()
-                    ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+            BlockState air = Blocks.AIR.defaultBlockState(), fill = cut.get(x, ground, z).getFluidState().isSource() ? Blocks.WATER.defaultBlockState() : air;
             // crowns too: leaves that never wither would hang over the pit
-            int over = mode == Mode.VAPORIZE ? Math.max(top, Terrain.height(level, Heightmap.Types.MOTION_BLOCKING, x, z)) : ground;
+            int over = Math.max(top, cut.chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz) + 1);
             for (int y = over - 1; y >= floor; y--) {
-                BlockState s = level.getBlockState(m.setY(y));
+                BlockState s = cut.get(x, y, z);
                 if (y >= ground && !s.getFluidState().isEmpty()) continue; // water above the floor itself remains
-                if (mode == Mode.DIG && (s.getBlock().defaultDestroyTime() < 0 || s.getExplosionResistance(level, m, excavation) >= BLAST_PROOF)) break;
-                if (!s.isAir() && s.getBlock().defaultDestroyTime() >= 0) {
-                    at.add(m.immutable());
-                    was.add(s);
-                    with.add(y < ground ? fill : Blocks.AIR.defaultBlockState());
-                }
+                if (!s.isAir() && s.getBlock().defaultDestroyTime() >= 0) cut.change(x, y, z, s, y < ground ? fill : air);
             }
-            removals = at.size();
-            BlockState bottom = level.getBlockState(m.setY(floor - 1));
-            if (glaze != null && depth > lift && random.nextFloat() < 0.3f && !bottom.isAir() && bottom.getFluidState().isEmpty()
-                    && bottom.getBlock().defaultDestroyTime() >= 0) {
-                at.add(m.immutable());
-                was.add(bottom);
-                with.add(glaze);
-                glazed = true;
+            BlockState bottom = cut.get(x, floor - 1, z);
+            if (depth > lift && random.nextFloat() < 0.3f && !bottom.isAir() && bottom.getFluidState().isEmpty() && bottom.getBlock().defaultDestroyTime() >= 0) {
+                cut.change(x, floor - 1, z, bottom, ModBlocks.TRINITITE.get().defaultBlockState());
             }
-        } else if (relief >= 1 && !rimStates.isEmpty()) {
+        } else if (relief >= 1 && !rim.isEmpty()) {
             // rim: ejected soil lies over natural ground
-            int crest = Mth.floor(ground + relief);
+            int crest = Math.min(Mth.floor(ground + relief), cut.chunk.getMaxBuildHeight());
             for (int y = ground; y < crest; y++) {
-                BlockState s = level.getBlockState(m.setY(y));
-                if (!s.canBeReplaced()) continue;
-                at.add(m.immutable());
-                was.add(s);
-                with.add(rimStates.get(random.nextInt(rimStates.size())));
+                BlockState s = cut.get(x, y, z);
+                if (s.canBeReplaced()) cut.change(x, y, z, s, rim.get(random.nextInt(rim.size())));
             }
         }
-        if (damagedPos != null) at.add(damagedPos);
-        if (at.isEmpty()) return;
-        List<BlockPos> allowed = new ArrayList<>(at);
-        gate.filter(level, allowed);
-        java.util.Set<BlockPos> may = allowed.size() == at.size() ? null : new java.util.HashSet<>(allowed);
-        boolean whole = true;
-        for (int k = 0; k < was.size(); k++) {
-            boolean ok = may == null || may.contains(at.get(k));
-            if (k < removals || glazed && k == removals) {
-                // a protected block keeps itself and the column under it, as a blast-proof one does; no floor under it
-                if (!ok || !whole) {
-                    whole = false;
-                    continue;
-                }
-            } else if (!ok) {
-                continue;
-            }
-            ColumnScar.replace(level, at.get(k), was.get(k), with.get(k));
-        }
-        // Full blocks above the residual surface have now gone; its chips must not be hidden by those old blocks.
-        if (damagedPos != null && whole && (may == null || may.contains(damagedPos))) SurfaceDamage.mark(level, damagedPos, level.getBlockState(damagedPos), damagedDepth);
     }
 
     /**
@@ -437,21 +344,8 @@ public final class CraterJob {
         return CraterGround.Layer.BUILT;
     }
 
-    /** First air above natural ground (below buildings, trees and other above-ground objects). */
-    public static int naturalSurface(ServerLevel level, int x, int z, int top) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, 0, z);
-        for (int y = top - 1; y >= Math.max(level.getMinBuildHeight(), top - MAX_DEPTH); y--) {
-            if (BlockResponse.of(level.getBlockState(m.setY(y))).kind() == BlockResponse.Kind.GROUND) return y + 1;
-        }
-        return top;
-    }
-
-
     public void release(ServerLevel level) {
-        if (soil == null || ground == null) NuclearTickets.hold(level, new ChunkPos(gz), false);
-        if (ground == null && survey != null) {
-            for (int i = surveyed; i < Math.min(survey.size(), surveyed + LOOKAHEAD); i++) NuclearTickets.hold(level, survey.get(i), false);
-        }
-        for (int i = next; i < Math.min(chunks.size(), next + LOOKAHEAD); i++) NuclearTickets.hold(level, chunks.get(i), false);
+        for (long square : held) NuclearTickets.hold(level, new ChunkPos(square), false, SQUARE / 2 + 1);
+        held.clear();
     }
 }

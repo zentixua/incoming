@@ -220,8 +220,8 @@ public final class SurfaceGameTests {
 
     /**
      * Blocks removed by a model crater of radius {@code rc} and depth {@code depth} in one impact (at the column center),
-     * and variance of the random whole-block addition ({@code CraterJob.digColumn}, DIG mode: fractional part is added
-     * with its corresponding probability): {expectation, variance}.
+     * and variance of the random whole-block addition (the fractional part is added with its
+     * corresponding probability): {expectation, variance}.
      */
     static double[] lawBlocks(double rc, double depth) {
         double mean = 0, var = 0;

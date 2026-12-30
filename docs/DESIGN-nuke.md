@@ -426,8 +426,8 @@ So the trace behind distant ridges is stronger than real, mostly at the faint ou
 reading every chunk on the line from disk before planning (tens of reads per chunk).
 
 ### 3.5 Crater
-Separate `CraterJob`: survey of the chunks around the bowl (ground plane, `CraterGround.fit`), then rim-radius columns
-sorted outward, one at a time, cut to profile depth below the column's ground (`CraterGround.base`: the ground under a
+Separate `CraterJob`: survey of the chunks around the bowl (ground plane, `CraterGround.fit`), then the chunks of the rim's radius,
+sorted outward, a chunk at a time, each column cut to profile depth below the column's ground (`CraterGround.base`: the ground under a
 building, otherwise the column's natural ground); irregular non-periodic edge (`CraterGround.edge`); rim of ground material
 (mod `GroundMaterial`), ~30% trinitite on floor/walls. Same budget. Immediately after detonation, vanilla `level.explode`
 at center (`nuclear.core_power` 60) pushes Sable craft/nearby entities; everything else custom.

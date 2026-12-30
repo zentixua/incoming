@@ -33,8 +33,6 @@ public final class NuclearTickets {
      * remove a crater ticket on the same chunk.
      */
     private static final TicketType<UUID> SCAR = TicketType.create("incoming_nuclear_scar", Comparator.<UUID>naturalOrder());
-    /** Chunk and neighbors fully loaded (neighboring columns and crater edges too). */
-    private static final int RADIUS = 1;
 
     private NuclearTickets() {}
 
@@ -114,8 +112,9 @@ public final class NuclearTickets {
         return StrikeWorld.get(level).areas().holds(new AreaLoader.Area(ORIGIN, ChunkPos.ZERO, 0, new UUID(0L, 0L), false));
     }
 
-    public static void hold(ServerLevel level, ChunkPos pos, boolean hold) {
-        hold(level, TYPE, pos, hold);
+    /** The square of chunks within {@code radius} of {@code pos}, for the crater ({@link CraterJob}). */
+    static void hold(ServerLevel level, ChunkPos pos, boolean hold, int radius) {
+        hold(level, TYPE, pos, hold, radius);
     }
 
     /**
@@ -124,10 +123,6 @@ public final class NuclearTickets {
      */
     static void holdForScar(ServerLevel level, ChunkPos pos, boolean hold, int radius) {
         hold(level, SCAR, pos, hold, radius);
-    }
-
-    private static void hold(ServerLevel level, TicketType<UUID> type, ChunkPos pos, boolean hold) {
-        hold(level, type, pos, hold, RADIUS);
     }
 
     private static void hold(ServerLevel level, TicketType<UUID> type, ChunkPos pos, boolean hold, int radius) {
