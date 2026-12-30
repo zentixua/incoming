@@ -121,50 +121,6 @@ class BlastDamageTest {
         assertEquals(pc, BlastInjury.reflectedKpa(hi), 0.06 * pc, psi + " psi: floor " + BlastModel.psi(hi) + " psi incident");
     }
 
-    /** Gases 10 kg in the room 3×3×3: 2,25·(10/27)^0,72 MPa ≈ 1,1 MPa; without openings they hold, with a window 1 m² - ~0,13 s. */
-    @Test
-    void roomGasPressure() {
-        assertEquals(1101, BlastDamage.quasiStaticKpa(10, 27), 5);
-        assertTrue(Double.isInfinite(BlastDamage.ventSeconds(27, 0)));
-        assertEquals(0.132, BlastDamage.ventSeconds(27, 1), 0.002);
-        // shahed gases in the house 5×8×5 break the entire masonry of the walls (pressure is above the threshold, impulse - the curve has no limit)
-        double kpa = BlastDamage.quasiStaticKpa(50, 200);
-        assertTrue(BlastDamage.breaks(kpa, kpa * 1000 * BlastDamage.ventSeconds(200, 8), BlastModel.kpa(12 * 1.15)));
-    }
-
-    /**
-     * Below the UFC chart (about 0.03 kg/m³) the gases' energy bounds their pressure: a Lancet's breach share (0.44 kg)
-     * in a 100 m³ room gives 0.4 × 15 MJ/kg × 0.0044 kg/m³ = 26 kPa, below the masonry B level (the fit's 54 kPa is more
-     * than the gases hold), so brick walls stand; the Shahed's room keeps the fit.
-     */
-    @Test
-    void lightGasesInABigRoomStayWithinTheirEnergy() {
-        assertEquals(26.4, BlastDamage.quasiStaticKpa(0.44, 100), 0.1);
-        assertEquals(2250 * Math.pow(50 / 108.0, 0.72), BlastDamage.quasiStaticKpa(50, 108), 1e-9);
-        // continuous where the two meet, and never above the bound
-        for (double w = 0.01; w < 100; w *= 1.3) {
-            double kpa = BlastDamage.quasiStaticKpa(w, 100);
-            assertTrue(kpa <= 6000 * w / 100 + 1e-9 && kpa <= 2250 * Math.pow(w / 100, 0.72) + 1e-9, w + " kg: " + kpa);
-        }
-        double pc = BlastModel.kpa(12);
-        double lancet = BlastDamage.quasiStaticKpa(0.44, 100);
-        assertTrue(!BlastDamage.breaks(lancet, lancet * 1000 * BlastDamage.ventSeconds(100, 12), pc), "brick walls stand a Lancet's breach gases");
-    }
-
-    /**
-     * Gases fill a room with its windows and doorways (a 5×5×4 room with one window, or with a whole wall missing), not
-     * the air under an eave (a 24 m strip one block deep and 4 high, open along its length) or a 3×3×3 porch open on
-     * three sides: those vent within one sound crossing.
-     */
-    @Test
-    void onlyEnclosedSpacesHoldGas() {
-        assertTrue(BlastDamage.holdsGas(100, 1));
-        assertTrue(BlastDamage.holdsGas(100, 20));
-        assertTrue(BlastDamage.holdsGas(100, 0));
-        assertTrue(!BlastDamage.holdsGas(96, 104));
-        assertTrue(!BlastDamage.holdsGas(27, 27));
-    }
-
     /** A broken block at the threshold dampens the wave, deep in the zone it hardly interferes. */
     @Test
     void brokenBlockPassesTheRest() {

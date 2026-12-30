@@ -9,6 +9,7 @@ import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -19,13 +20,11 @@ import ua.zentix.matter.Surroundings.Lamps;
 import ua.zentix.scene.sound.Ear;
 import ua.zentix.scene.sound.Envelopes;
 import ua.zentix.scene.sound.Mix;
-import ua.zentix.scene.sound.MixedShot;
 import ua.zentix.scene.sound.SoundFilters;
 
 /** The player's ear, balance and eye, simple for now: sums of what the parts give, dying away. What is heard goes into the one mix ({@link Ear}). */
 final class Senses {
-    /** @param reach 0: the volumes are what comes to the ear */
-    private record Voice(List<Scene.Take> takes, Vec3 at, double reach, long seed, double due) {}
+    private record Voice(SoundEvent sound, float volume, float pitch, Vec3 at, double reach, long seed, double due) {}
     private record Flash(Vec3 at, double radius, double bright, double seconds, double born) {}
 
     private static final List<Voice> VOICES = new ArrayList<>();
@@ -75,8 +74,8 @@ final class Senses {
         }
     };
 
-    static void sound(List<Scene.Take> takes, Vec3 at, double reach, double in) {
-        VOICES.add(new Voice(takes, at, reach, SEEDS.nextLong(), clock + in * 20));
+    static void sound(SoundEvent sound, float volume, float pitch, Vec3 at, double reach, double in) {
+        VOICES.add(new Voice(sound, volume, pitch, at, reach, SEEDS.nextLong(), clock + in * 20));
     }
 
     static void flash(Vec3 at, double radius, double bright, double seconds) {
@@ -134,25 +133,20 @@ final class Senses {
 
     private static void play(Minecraft mc, Voice v) {
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
-        double far = eye.distanceTo(v.at), left = v.reach > 0 ? Math.pow(1 - Math.min(1, far / v.reach), 2) : 1;
-        List<MixedShot> shots = new ArrayList<>(v.takes.size());
-        Mix.Blast blast = null;
-        for (Scene.Take t : v.takes) {
-            float loud = (float) (t.volume() * left);
-            if (loud < .01) continue;
-            if (Envelopes.knows(t.sound().getLocation())) {
-                if (blast == null) blast = Ear.blast();
-                Mix.Layer layer = Ear.layer(t.sound(), loud, t.pitch(), v.seed, t.view() ? Mix.Kind.VIEW : Mix.Kind.APART);
-                blast.add(layer);
-                shots.add(Ear.shot(t.sound(), v.at, loud, t.pitch(), v.seed, blast, layer));
-                continue;
-            }
-            // a sound of the game: the mix does not know its files. The game's own falloff ends at 16 m, so it is played near, already as quiet as it comes
-            Vec3 from = far < 8 ? v.at : eye.add(v.at.subtract(eye).scale(8 / far));
-            mc.getSoundManager().play(new SimpleSoundInstance(t.sound().getLocation(), SoundSource.BLOCKS, Math.min(1, loud), t.pitch(), RandomSource.create(v.seed), false, 0,
-                    SoundInstance.Attenuation.NONE, from.x, from.y, from.z, false));
+        double far = eye.distanceTo(v.at);
+        float loud = (float) (v.volume * Math.pow(1 - Math.min(1, far / v.reach), 2));
+        if (loud < .01) return;
+        if (Envelopes.knows(v.sound.getLocation())) {
+            Mix.Blast blast = Ear.blast();
+            Mix.Layer layer = Ear.layer(v.sound, loud, v.pitch, v.seed, Mix.Kind.APART);
+            blast.add(layer);
+            Ear.play(blast, List.of(Ear.shot(v.sound, v.at, loud, v.pitch, v.seed, blast, layer)), v.at, v.pitch, true);
+            return;
         }
-        if (blast != null) Ear.play(blast, shots, v.at, v.takes.getFirst().pitch(), true);
+        // a sound of the game: the mix does not know its files. The game's own falloff ends at 16 m, so it is played near, already as quiet as it comes
+        Vec3 from = far < 8 ? v.at : eye.add(v.at.subtract(eye).scale(8 / far));
+        mc.getSoundManager().play(new SimpleSoundInstance(v.sound.getLocation(), SoundSource.BLOCKS, Math.min(1, loud), v.pitch, RandomSource.create(v.seed), false, 0,
+                SoundInstance.Attenuation.NONE, from.x, from.y, from.z, false));
     }
 
     static void camera(ViewportEvent.ComputeCameraAngles e) {

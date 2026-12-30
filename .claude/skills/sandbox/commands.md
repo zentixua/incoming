@@ -114,6 +114,15 @@ cancels the location shift (x k·2¹⁶, z k·2¹⁰ in `Long.hashCode(BlockPos.
 time 6000 (`Wind.at`; the world clock is rewound, so earlier block ticks wait longer: `clear` removes them). Trail noise
 and debris sampling still differ.
 
+## Houses falling before the nuclear wave (`StreetPart`)
+- `street <chunks> [rows] [wide] [floors of towers]`, `clear` (takes the dust away), `streetlaunch`, `fallsplay <s> [pace]` (pace 0 holds the moment).
+- `falls info|voxy|all|keep|far|blue|glass|late|sheer <n>|shake`: `far`: near houses as in the place of Voxy's, from the next strike on; `blue`: the next street has
+  stained windows; `glass`: four kinds, house by house; `shake`: holes in the stores packed; `-Dzentix.sweep.faces=<n>`: a smaller card.
+- `falls city [share with a house] [blocks from the burst]`: a city of 8 600 chunks falls before the camera again and again, no strike needed, its share of the card
+  and its worst frame in the log; with `voxy`, or fog hides it; `fallsplay <s> 0`, `falls city off`.
+- Voxy runs in the cloud too, on the processor: `MESA_GL_VERSION_OVERRIDE=4.6FC MESA_GLSL_VERSION_OVERRIDE=460 tools/sandbox.sh start voxy`. Its picture beside the pieces
+  in its place, same camera: `falls keep`, `street 70`, `snap a`, `streetlaunch 100 900 50`, after the burst `falls change`, `clear`, `time day`, `fallsplay 0 0`, `snap b`.
+
 ## Mobs under a flash: `fright <village|one|kinds|poses> <kt> [m] [site]`
 A real burst `m` north (default 2500) of a plains village with villagers in its streets, one villager before a house, one of each kind, or four
 that stand still (front, side, back) for the pose. The second 0 is the flash. A new site number each time: the ruins stay. Without one a village stands

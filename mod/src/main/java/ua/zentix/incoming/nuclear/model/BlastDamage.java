@@ -3,9 +3,9 @@ package ua.zentix.incoming.nuclear.model;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What a conventional charge's blast breaks: an equal-damage curve in pressure–impulse coordinates using Jarrett's law,
- * and explosion gas pressure in an enclosed room. Charge in kg TNT, pressure in kPa, impulse in Pa·s; surface explosion
- * ({@link BlastModel#surfaceOverpressureKpa}, {@link BlastModel#chemicalImpulse}).
+ * What a conventional charge's blast breaks: an equal-damage curve in pressure–impulse coordinates using Jarrett's law. Charge in
+ * kg TNT, pressure in kPa, impulse in Pa·s; surface explosion ({@link BlastModel#surfaceOverpressureKpa},
+ * {@link BlastModel#chemicalImpulse}).
  *
  * <p><b>Jarrett</b> (D. E. Jarrett, “Derivation of the British explosives safety distances”, Annals of the New York Academy
  * of Sciences 152, 1968): bomb damage-level radius for brick houses R = K·∛W / (1 + (3175/W)²)^⅙ (W — kg TNT, R — m;
@@ -31,28 +31,18 @@ import java.util.concurrent.ConcurrentHashMap;
  * §3.3). The two laws meet on a wall facing the burst: the B-level pressure (masonry 5.4 psi, concrete 10) is the
  * incident pressure whose normal reflection (the nuke's facing-wall load) is P_c within 6 %; a wall the wave runs
  * along takes the nuke's P_c incident.
- *
- * <p><b>Indoor gases</b> (UFC 3-340-02, 2008, fig. 2-152; power fit — estimate, ±30 % in the graph's middle):
- * P_qs ≈ 2.25·(W/V)^0.72 MPa, V — free volume, m³. Pressure lasts until gases escape through openings: decay time
- * τ = V / (C_d·A·c), C_d 0.6, c — 340 m/s (estimate: gas escaping an opening at sound speed); gas impulse is P_qs·τ.
- * Without openings τ is infinite — walls bear pressure alone. The fit covers the chart's range; below about 0.03 kg/m³
- * its 0.72 power would give more pressure than the gases hold: there P_qs is the energy bound (γ − 1)·Q·W/V, air γ 1.4
- * and Q the TNT heat of combustion, 15 MJ/kg (detonation 4.6 MJ/kg plus afterburning in the room's air; Cooper,
- * <i>Explosives Engineering</i>, 1996): the most any charge can raise a room's pressure.
  */
 public final class BlastDamage {
     /** Jarrett's impulse-to-pressure transition, kg TNT. */
     public static final double JARRETT_W = 3175;
     /** Jarrett levels: K, m/kg^⅓. */
-    public static final double JARRETT_A = 3.8, JARRETT_B = 5.6, JARRETT_CB = 9.6, JARRETT_CA = 28, JARRETT_D = 56;
+    public static final double JARRETT_A = 3.8, JARRETT_B = 5.6;
     /** Charge grid of the curve: 1 kg to 10⁷ kg, 20 nodes per decade. */
     private static final int PER_DECADE = 20, NODES = 7 * PER_DECADE + 1;
     /** “Infinitely large” charge — used to derive threshold K. */
     private static final double HUGE = 1e12;
     /** Glazing threshold, kPa (0.8 psi, {@code BlockResponse.FRAGILE_PSI}): the farthest any block breaks (class javadoc). */
     public static final double GLAZING_KPA = BlastModel.kpa(0.8);
-    /** Opening discharge coefficient and gas speed through it, m/s (est.). */
-    private static final double VENT_CD = 0.6, VENT_SPEED = 340;
 
     private static final ConcurrentHashMap<Double, Curve> WALL_CURVES = new ConcurrentHashMap<>(), TREE_CURVES = new ConcurrentHashMap<>();
 
@@ -124,34 +114,6 @@ public final class BlastDamage {
     public static double passes(double pKpa, double iPas, double pcKpa, boolean wall) {
         double need = impulseToBreak(pKpa, pcKpa, wall);
         return need >= iPas ? 0 : 1 - need / iPas;
-    }
-
-    /** Air's heat capacity ratio and TNT's heat of combustion, J/kg, for the gas energy bound (class javadoc). */
-    private static final double AIR_GAMMA = 1.4, TNT_COMBUSTION = 15e6;
-
-    /**
-     * Explosion gas pressure for {@code tntKg} in enclosed volume {@code volumeM3}, kPa: the UFC 3-340-02 fit (estimate),
-     * at most the gases' energy bound (class javadoc).
-     */
-    public static double quasiStaticKpa(double tntKg, double volumeM3) {
-        if (tntKg <= 0 || volumeM3 <= 0) return 0;
-        double density = tntKg / volumeM3;
-        return Math.min(2250 * Math.pow(density, 0.72), (AIR_GAMMA - 1) * TNT_COMBUSTION * density / 1000);
-    }
-
-    /** Gas pressure duration in volume {@code volumeM3} with openings {@code ventM2}, s (infinity — no openings). */
-    public static double ventSeconds(double volumeM3, double ventM2) {
-        return ventM2 <= 0 ? Double.POSITIVE_INFINITY : volumeM3 / (VENT_CD * ventM2 * VENT_SPEED);
-    }
-
-    /**
-     * Whether gases build a quasi-static pressure in {@code volumeM3} with {@code openM2} of openings standing when the
-     * charge goes off: they do when venting takes longer than one sound crossing of the space (V^1/3 / c, est.: the least
-     * time the reflections need to even the pressure out). A space open along a whole side (under an eave, a porch, a
-     * bridge: A/V^2/3 above 1/C_d, about 1.7) vents first and holds none.
-     */
-    public static boolean holdsGas(double volumeM3, double openM2) {
-        return ventSeconds(volumeM3, openM2) > Math.cbrt(volumeM3) / VENT_SPEED;
     }
 
     /** Equal-damage curve for threshold P_c: pressure decreases, impulse increases with charge. */
