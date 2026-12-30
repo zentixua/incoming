@@ -57,6 +57,8 @@ A change of a type changes this section in the same PR. SI units everywhere, pla
   vanilla `Explosion` (drop rule, the block's own reaction). `may` answers beforehand.
 - `Running`: the one list of running events: state to those near, late joiners included, each with its age; `send` for what moves every tick, `newcomers` for what a late joiner then gets (null: asked again on the next tick).
 - `WorkBudget`: one per server, sized by the mod that has a setting for it; a part registers a lane: a simple worker, or one with a queue (`UnitQueue`), its own `WorkClock` and an early window before the worlds tick; `background` for laws on a shot.
+- `Cores`: makes pools of background threads (`pool`), a new one always here: each has its own size and queue, together no more work at once than the server's thread, the picture and the game's own work leave cores for, what a player waits
+  for first. A task never waits for one of another pool.
 - `Air`, `Wind`, `Stability`, `LocalWind`, `StandardAtmosphere`: the one air of a world, the same on both sides without a packet; `Sea.of(level)`: where heights above the sea start (a client is told).
 - `Curves.smooth`: the one smoothstep. `Pois`: beds, bells and workplaces the world has no record of, written down before one goes.
 - `CleanAir`: all smoke and dust of a server taken away at once, for every player; nothing is ended, and who joins later is not shown what went. Its command `/clearsmoke` is the library's, one however many mods ask: a library alone gives a
