@@ -14,13 +14,8 @@ only: no caps, stems or outlines.
   (mass × mass extinction); heat as buoyancy, m⁴/s² (g·Q/(ρ·c_p·T)); gas, m³; push, m⁴/s (momentum over air density), with a part directed
   away from the axis. `Emitter.rate` gives them per second.
 - **Front** (`GroundWave` makes a detonation's, `LandBlast.wave` of the explosions library a charge's): by distance and kind of ground, the dust the blast wind lifts from a square metre, its arrival, duration and layer top.
-  A front may also throw the air near the ground (`ahead`, `up` by distance): a great unseen roll then goes with it. The law, the reference and what it was ported from: `docs/design/nuclear-wave.md`, `wave-passport.md`; in the shaders `thrown.glsl` (the roll's
-  shape and its air), `wave.csh` (its dust), `hurl.csh` (what it does to the flow). The flow there is a law plus what the solver makes of the rest: each step takes the roll of a step ago out of the carried air and puts in the roll of now, so nothing is pulled towards it and nothing lags behind. Its air is not free of sources:
-  what its sides differ by is told to the pressure (`u.w`), which else undoes it. What strays from it dies in half a throw (`DIES`), or the jump of the front, met between two steps, drives the whole mass on. The raised dust weighs threefold
-  what it would (`HEAVY`; presentation): else the whirls lift the layer to twice the crest and hide the stem.
-  `tools/matter_lab/check.sh` holds the order and the speeds (`run.sh surge check=1`).
-  What the roll's air gives and takes is less where walls stand beside it (`roomy`): held to that of open ground, a yard's air left through its slits and windows at 420 m/s, of 240 in the open, and each step was cut in parts
-  for it. Check: `run.sh surge town=1 check=1 law=1`.
+  A front may also throw the air near the ground (`ahead`, `up` by distance): then its dust is not lifted over the wind's time but stamped to its full height as the front passes, and the air there is thrown once. The law and the reference:
+  `docs/design/nuclear-wave.md`, `wave-passport.md`; in the shaders `thrown.glsl` (height and edge), `wave.csh` (the dust), `hurl.csh` (the throw, the weight and drag of the dust).
 - **Unevenness**: a weight by direction (for the wave: by place on the ground) from an integer hash of the seed, the same on every client. Where
   a ball throws more it reaches farther, not denser (radius × weight^⅓): a denser patch inside opaque matter is not seen. On the ground more is
   denser. presentation.
