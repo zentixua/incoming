@@ -21,19 +21,19 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   So are cracks and bits of blocks. A new way of drawing pieces joins it (`KINDS`).
 
 ## Laws
-- No building types, scripts or special cases: a wrong fall means a wrong law or `Material`. `FallTest` and `probe/destruction-law/gallery` must still hold after a change.
+- No building types, scripts or special cases: a wrong fall means a wrong law or `Material`. `FallTest` and `probe/destruction-law/gallery` must still hold.
 - `Frame` has two laws of strength. Load: how much a bond carries (`give`). Reach: how far a block is from what holds it, up and down free, sideways by the material and the height of the run it is in (`sag`, `REACH`); a span too long, and longer than it stood, goes. Boards and brick reach four blocks, concrete and logs six, glass, which bears itself alone, seven.
   What stood past its reach by two holds falls with one (`Frame.spanned`, `overhangs`); a thin link is no hold (`JOINS`), nor the next span behind the pier (`lonely`), a long span's stub has half (`STUB`). A half that hangs on the end of the look alone calls for a look to the other pier (`Frame.halves`).
 - A span breaks where its hold was lost (`Frame.breaks`), not everything on the same foot: a floor without its far wall goes whole, one beside it stays.
 - Storeys over a hole share its load: posts are stiffer than floors (`UPRIGHT`), or the hole climbs through the tower; side bonds have a share to spare. `UPRIGHT` and `SHEARS` go together: too much and a house stands over a pit half its size, too little and a hole in a floor fells a tower.
 - `Break`: a pulse that outlasts the plate's own movement (a nuclear wave, a gas explosion) takes the whole plate, a short one only
-  what it is strong enough for around it. Natural ground supports whatever is built into it, however the two materials differ.
-- A fall that weakening (heat, water) began takes no chunk ticket: a fire that loaded the chunks round it would burn on into them.
+  what it is strong enough for around it. Natural ground supports whatever is built into it.
+- A fall that weakening (heat, water) began takes no chunk ticket: a fire would load the chunks round it and burn on into them.
 - Only what was touched falls: `Frame` measures by the state before the event, so a player's building stands until it is hit. Balance too (`askew`).
-- Glass, doors and carpets bear only what nothing else bears (`Frame.IDLE`, `slight`), hold what has no other hold, or lets go when a front of them is gone (`BARED`), make no beam deeper: a house without its far windows is the house it was, a roof on glass walls goes with them.
+- Glass, doors, carpets bear only what nothing else bears (`Frame.IDLE`, `slight`), hold what has no other hold, or lets go when a front of them is gone (`BARED`), make no beam deeper: a house without its far windows is the house it was, a roof on glass walls goes with them.
 - Bonds are judged only by a load that is worked out (`noBondIsJudgedByHalfALoad`): what is missing of it looks like overload. Never cut the rounds short; `Coarse` keeps them to tens.
 - A building bears one moment at a time (`Frame.waits`, `PAST`): what strikes it while a load is worked out waits its turn.
-- A look goes over whole columns first and along paved ground one block at most: with `MOST` reached, streets are left out and not the top of a tower. Where it ends the rest holds only if that stands itself (`beyond`); a second look measures the building as it stood when the fall began, with what the first did to it (`Frame.suffered`, `Collapse.began`), or towers fall of themselves. What hung in the air before is held once in every `HELD` blocks. Two falls side by side look again at rest (`Falls.tick`).
+- A look goes over whole columns first, along paved ground one block at most: with `MOST` reached, streets are left out, not a tower's top. Where it ends the rest holds only if that stands itself (`beyond`); a second look measures the building as it stood when the fall began, with what the first did to it (`Frame.suffered`, `Collapse.began`), or towers fall of themselves. What hung in the air before is held once in every `HELD` blocks. Two falls side by side look again at rest (`Falls.tick`).
 - Sand, gravel and powder beside a change of ours (`base/inside/Grains`): the game drops them at any change beside them, each that falls sets off the next, and maps hang streets and roofs of powder in the air. What we change lets go only what stood on it. A part that changes blocks past `BlockWriter` does it in `BlockWriter.changing`.
 - Ground is ground by its place, never by its material: natural blocks that go down into the land, or beside themselves, as a cave's roof, unless they are a narrow piece among built blocks (`Frame.Ground`). A mass of stone that something built carries is a part of the building, however thick; one that nothing carries is its own ground (`floats`, `island`). No bond starts above its own limit.
 - A fall ends only when all it touched stands (`Collapse.settled`, `Frame.hangs`): what is beside a place it emptied must have a way down to the land as the world is now, for the frame never lets go what it took for ground. What has none, and had one before the event (`Collapse.first`), comes down, that alone.
@@ -53,13 +53,13 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   (`aBlockBlownOutDoesNotFlyFar`). A fall from a height is no throw.
 - Dust and sound come from `Collapse.Blow`, the energy lost in a contact, never from a guess at how a house falls. Every place that takes energy from a piece adds a blow, once: a crumb adds only what its piece has not told (`Piece.told`). Energy becomes dust in `client/Rubble` alone. Dust takes only the part that broke something (`Blow.broke`): a block that bounces on whole gives a tenth, or skipping blocks draw strips over the grass. A block torn out by an event breaks there and then: its blow has no sound of its own (`Collapse.remove`), and thrown soil gives none, the crater's dust is the blast's. One limit for all, `FINEST`.
 
-- Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. One block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger than that, for the look.
+- Strength of house walls is set by whole houses, not by a wall alone (`FacadeTest`, Jarrett): between floors and cross walls a front is several times stronger than the same wall free. A block of brick or stone is a wall 0.25 or 0.30 m thick; its heap is larger, for the look.
 
 ## Threads and order of a tick
 - `Wreck.order` starts the laws on a background thread after the tick, `collect` takes the result in the next one; in between nobody else touches `Collapse`, `Track` or `look`. Calls from the server thread go through `orders`.
-- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and the hole appear in one frame however late the blocks are written.
+- `ServerTickEvent.Post`: `Falls.tick` (HIGH) tells the players, then the budget's lane writes blocks in portions, then the base tells who began to watch. The client takes the blocks out itself when it is told, so a piece and its hole appear in one frame.
 - The load of a large building is worked out in portions (`Frame.step` with `work`): pieces in the air do not wait for it. What changes the building in between starts it anew, a press waits for the next one.
-  Balance (`Poise`), reach (`Reach`) and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
+  `Poise`, `Reach` and the way to the ground (`Footing`) are asked again only of what a cut changed: what changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways`, `footing` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
   A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench`. One that changes the last bit of a load: over seeds (`-Dseed`), one fall may differ by half.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
@@ -67,8 +67,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   a near look widened later counts what it let go as how the building always was, and a glazed tower came down whole. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Several large falls share the laws' threads (`Cores.laws`), one alone has help of idle cores (`law/Split`, `Cores.help`): the game's threads for our loops, Jolt's own for its step. Work is cut by its own size and put together in order, so how many help changes
   only how late a fall is (`aFallIsTheSameWithAnyNumberOfThreads`), while Jolt's buffers hold; a part changes only its own and reads no cells: `Seen` is one thread's.
-- The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box, never a ball).
-- An error in the laws ends the motion: the rest is laid down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
+- The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box).
+- An error in the laws lays the rest down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
 - What the front knocks out is told before the long look at what stood on it (`Collapse.due`, `wait`): a look at a big house takes ticks, and the blocks would hang in the blast.
 - Later events join a fall, so the world is looked at anew for them (`Wreck.refresh`, `Collapse.refresh`): a cell the fall has changed keeps the fall's answer only while the change waits to be written (`owed`) or the world shows the same.
 - A fall keeps the chunks round it that are in memory (`Falls.hold`, one level-33 ticket each): it loads nothing and makes nothing tick, or a ticking block beside a chunk still being made would stall the server.
