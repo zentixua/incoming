@@ -60,7 +60,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - The load of a large building is worked out in portions (`Frame.step` with `work`): pieces in the air do not wait for it. What changes the building in between starts it anew, a press waits for the next one.
   Balance (`Poise`), reach (`Reach`) and the way to the ground are asked again only when bonds or blocks went, and the first two only of what the cut changed: a new place that changes `on`, `here`, `left` or `touched` tells its blocks (`frayed`);
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
-  A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (a main class of the tests) before and after. `Collapse.WORK` is no such change: twice as much fells more of a glazed tower.
+  A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (in the tests). `Collapse.WORK` is no such change.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
 - Fire weakens a block of a house in every tick: those out of the frame wait for the next look (`Collapse.weak`), or for one they ask for themselves once one has lost a quarter of its strength, every second for a house, every five for a street (`Collapse.asked`).
 - Several large falls at once share the laws' threads (`Cores.laws`: two of four cores, then a third) and, from six cores on, Jolt's own (`Solids.shared`): how many there are changes only how late a fall is, not what comes of it, as long as Jolt's buffers for pairs and contacts hold.
