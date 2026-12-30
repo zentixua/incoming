@@ -415,7 +415,7 @@ public final class Field implements Place, Fire.Told {
 
     /**
      * Lets go of causes nothing carries and of writers of fires that are out, between two steps. In a world at war something always burns: waiting for the
-     * last flame would keep every strike since the start. Looked through each time they have doubled, so the price is spread over the strikes.
+     * last flame would keep every blast since the start. Looked through each time they have doubled, so the price is spread over the blasts.
      */
     private void forget() {
         if (held() < many) return;

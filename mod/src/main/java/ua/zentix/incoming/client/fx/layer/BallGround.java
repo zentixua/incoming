@@ -113,6 +113,7 @@ final class BallGround {
     /** Brings the maps round {@code eye}, {@code nanos} of reading at most and a tile at least. */
     static void update(ClientLevel level, Vec3 eye, long nanos) {
         if (level != world.get() || LANDS[0].texture < 0) {
+            packed();
             for (Land l : LANDS) { l.forget(); if (l.texture >= 0) blank(l); }
             world = new WeakReference<>(level); changesRead = GroundChanges.head();
         }
