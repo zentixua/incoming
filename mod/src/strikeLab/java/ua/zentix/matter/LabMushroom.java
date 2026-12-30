@@ -100,7 +100,7 @@ final class LabMushroom {
             // what stands round the eye, by height: extinction, 1/m
             if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0) round(e, base);
             if (LabScenes.f(set, "ages", 0) > 0 && n % 5 == 0 && play.matter.engine.running() instanceof double[] f) { System.out.printf(Locale.ROOT, "front %.0f m out at %.2f s, %.0f m/s%n", f[0], t, f[1]); LabScenes.ages(e, X, Z, Math.atan2(east, south), base, f[1], f[0] / f[1]); relief(e, X, Z, east, south, base, f[0]); }
-            if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f, rolls %.2f, %.0fs", e.tight(), e.rolled(), (System.nanoTime() - t0) / 1e9));
+            if (n % 5 == 0) lab.log(String.format(Locale.ROOT, "tight %.2f, %.0fs", e.tight(), (System.nanoTime() - t0) / 1e9));
             if (LabScenes.f(set, "where", 0) > 0 && n % 20 == 0 && t >= LabScenes.f(set, "since", 0)) { fastest(e); lowest(e, true); billows(e); }
             // air=: so many seconds apart the air and the dust round the eye go to a file (LabAir), told apart by dye=
             if (set.containsKey("air") && Math.floor((t + 1e-3) / LabScenes.f(set, "air", 1)) > Math.floor((t - dt + 1e-3) / LabScenes.f(set, "air", 1))) LabAir.write(e, t, (float) (eye.x - ox), base, (float) (eye.z - oz), new File(out, "air.bin"));
