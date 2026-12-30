@@ -504,10 +504,6 @@ public final class FlashSounds {
             volume = 0.001f;
         }
 
-        boolean going() { return step > 0; }
-
-        float level() { return power; }
-
         /** {@code loud}: by the cloud's size in the sky and the breath. */
         void lead(Vec3 ear, Vec3 way, double loud) {
             Vec3 at = ear.add(way.yRot((float) (side == 0 ? WIDE : -WIDE)).scale(3));
@@ -559,7 +555,7 @@ public final class FlashSounds {
         }
 
         @Override
-        void lead(Vec3 ear, Vec3 way, double loud) { if (!going()) volume = (float) (level() * loud); }
+        void lead(Vec3 ear, Vec3 way, double loud) { if (super.step == 0) volume = (float) (super.power * loud); }
 
         @Override
         public float lowpassHighs() { return 1; }

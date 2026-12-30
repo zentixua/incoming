@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import ua.zentix.incoming.Incoming;
-import ua.zentix.incoming.client.hud.Countdown;
 
 /**
  * The mod's interface kit: Minecraft's own widgets on dark bevelled panels. One font size, controls {@link #H} high,

@@ -1,6 +1,5 @@
 package ua.zentix.incoming.client.fx.layer;
 
-import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -47,31 +46,48 @@ final class HalfPass {
 
     @Nullable
     static ShaderInstance depthShader, composite;
-    private static int accum = -1, accumFbo = -1, depth = -1, depthFbo = -1, width, height, ring;
-    /**
-     * The see-through surface of each half-resolution pixel (RGBA8, {@code see.glsl}): taken from the frame pixel its
-     * distances come from ({@code fx_half_depth}), so smoke at a window's edge takes the tint of the place it is hidden by.
-     */
-    private static int glass = -1;
-    /** Tile cut textures (a ring: the one written this frame is not one a previous frame may still read). */
-    private static int[] cuts = {-1, -1, -1}, cutW = new int[3], cutH = new int[3];
-    private static FloatBuffer cutData = MemoryUtil.memAllocFloat(1);
-    /** Clip rectangles of quads split by tile, NDC (texel k % 1024, k / 1024), a ring as the cuts. */
-    private static int[] rects = {-1, -1, -1}, rectRows = new int[3];
-    private static FloatBuffer rectData = MemoryUtil.memAllocFloat(4);
+
+    /** What the pass keeps of one view of the world; another view has its own ({@link ViewState}). */
+    private static final class State {
+        int accum = -1, accumFbo = -1, depth = -1, depthFbo = -1, width, height, ring;
+        /**
+         * The see-through surface of each half-resolution pixel (RGBA8, {@code see.glsl}): taken from the frame pixel its
+         * distances come from ({@code fx_half_depth}), so smoke at a window's edge takes the tint of the place it is hidden by.
+         */
+        int glass = -1;
+        /** Tile cut textures (a ring: the one written this frame is not one a previous frame may still read). */
+        int[] cuts = {-1, -1, -1}, cutW = new int[3], cutH = new int[3];
+        FloatBuffer cutData = MemoryUtil.memAllocFloat(1);
+        /** Clip rectangles of quads split by tile, NDC (texel k % 1024, k / 1024), a ring as the cuts. */
+        int[] rects = {-1, -1, -1}, rectRows = new int[3];
+        FloatBuffer rectData = MemoryUtil.memAllocFloat(4);
+        boolean failed;
+        Plan PLAN = new Plan();
+        /** Per sorted quad: may draw at half resolution, and its tiles x0, y0, x1, y1 (inclusive; x0 > x1 — off screen). */
+        boolean[] soft = new boolean[0];
+        /** They are this frame's. */
+        boolean screened;
+        int[] tiles = new int[0], trails = new int[0];
+        int[] VIEWPORT = new int[4];
+        /** Last frame: quads by kind and lays, for the scenario line. */
+        int lastLow, lastFull, lastFlushes, lastScene = -1;
+        /** This frame drew through the plan (the drain frame's parts follow it). */
+        boolean planned;
+
+        void close() {
+            FxViews.textures(accum, depth, glass); FxViews.textures(cuts); FxViews.textures(rects);
+            FxViews.framebuffers(accumFbo, depthFbo);
+            org.lwjgl.system.MemoryUtil.memFree(cutData); org.lwjgl.system.MemoryUtil.memFree(rectData);
+        }
+    }
+
+    private static State S = new State();
+
     /** Unpack buffer of the cut and rectangle uploads (0 — not yet made); every view's uploads go through it. */
     private static int unpack;
     static final int RECT_ROW = 1024;
-    private static boolean failed;
-    private static Plan PLAN = new Plan();
-    /** Per sorted quad: may draw at half resolution, and its tiles x0, y0, x1, y1 (inclusive; x0 > x1 — off screen). */
-    private static boolean[] soft = new boolean[0];
-    private static int[] tiles = new int[0], trails = new int[0];
-    private static int[] VIEWPORT = new int[4];
-    /** Last frame: quads by kind and lays, for the scenario line. */
-    private static int lastLow, lastFull, lastFlushes, lastScene = -1;
-    /** This frame drew through the plan (the drain frame's parts follow it). */
-    private static boolean planned;
+    /** A frame of the warm-up ({@code FxLayer.rehearse}): each program draws, however little. */
+    static boolean rehearsing;
     /**
      * Render-thread time of the cut and rectangle uploads: mean and longest per half-pass draw (every view's) over the last
      * whole second; a second without draws reads 0.
@@ -279,86 +295,59 @@ final class HalfPass {
         }
     }
 
-    /** The half-resolution see-through surfaces ({@link #glass}); −1 — none made. */
+    /** The half-resolution see-through surfaces ({@link State#glass}); −1 — none made. */
     static int glass() {
-        return glass;
+        return S.glass;
     }
 
     /** The half pass can run this frame (shaders loaded, targets not failed, world distance present). */
     private static boolean usable(int scene, int w, int h) {
-        return !failed && depthShader != null && composite != null && scene >= 0 && w >= 4 && h >= 4;
+        return !S.failed && depthShader != null && composite != null && scene >= 0 && w >= 4 && h >= 4;
     }
 
-    /** Targets for a w×h frame and the half-resolution world distance from {@code scene}; false — no half pass this frame. */
+    /** PassTargets for a w×h frame and the half-resolution world distance from {@code scene}; false — no half pass this frame. */
     private static boolean begin(int scene, int w, int h) {
         if (!usable(scene, w, h)) return false;
         int hw = (w + 1) / 2, hh = (h + 1) / 2;
         int draw = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        if (hw != width || hh != height || accum < 0) {
-            if (accum < 0) {
-                accum = GlStateManager._genTexture();
-                depth = GlStateManager._genTexture();
-                glass = GlStateManager._genTexture();
-                accumFbo = GlStateManager.glGenFramebuffers();
-                depthFbo = GlStateManager.glGenFramebuffers();
-                for (int i = 0; i < cuts.length; i++) cuts[i] = GlStateManager._genTexture();
-                for (int i = 0; i < rects.length; i++) rects[i] = GlStateManager._genTexture();
+        if (hw != S.width || hh != S.height || S.accum < 0) {
+            if (S.accum < 0) {
+                S.accumFbo = GlStateManager.glGenFramebuffers();
+                S.depthFbo = GlStateManager.glGenFramebuffers();
+                for (int i = 0; i < S.cuts.length; i++) S.cuts[i] = GlStateManager._genTexture();
+                for (int i = 0; i < S.rects.length; i++) S.rects[i] = GlStateManager._genTexture();
             }
-            texture(accum, GL30.GL_RGBA16F, GL11.GL_RGBA, hw, hh);
+            S.accum = PassTargets.texture(S.accum, GL30.GL_RGBA16F, hw, hh, GL11.GL_NEAREST);
             // r: world distance (the soft edge), g: to the nearest surface, see-through or not (the composite's key)
-            texture(depth, GL30.GL_RG32F, GL30.GL_RG, hw, hh);
-            texture(glass, GL11.GL_RGBA8, GL11.GL_RGBA, hw, hh);
-            boolean ok = attach(accumFbo, accum) && attach(depthFbo, depth, glass);
+            S.depth = PassTargets.texture(S.depth, GL30.GL_RG32F, hw, hh, GL11.GL_NEAREST);
+            S.glass = PassTargets.texture(S.glass, GL11.GL_RGBA8, hw, hh, GL11.GL_NEAREST);
+            boolean ok = PassTargets.attach(S.accumFbo, S.accum) && PassTargets.attach(S.depthFbo, S.depth, S.glass);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
             if (!ok) {
                 Incoming.LOG.error("Effects layer: half-resolution smoke target {}×{} not created, smoke at full resolution", hw, hh);
-                failed = true;
+                S.failed = true;
                 return false;
             }
-            width = hw;
-            height = hh;
+            S.width = hw;
+            S.height = hh;
         }
         // world distance at half resolution, then an empty target
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, depthFbo);
-        GlStateManager._viewport(0, 0, width, height);
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, S.VIEWPORT);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.depthFbo);
+        GlStateManager._viewport(0, 0, S.width, S.height);
         RenderSystem.disableBlend();
         int was = RenderSystem.getShaderTexture(1);
         RenderSystem.setShaderTexture(1, scene);
         SceneDepth.bindSee(depthShader);
         fullScreen(depthShader);
         RenderSystem.setShaderTexture(1, was);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, accumFbo);
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.accumFbo);
         GlStateManager._colorMask(true, true, true, true);
         GlStateManager._clearColor(0, 0, 0, 1);
         GlStateManager._clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
-        GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
         return true;
-    }
-
-    private static void texture(int id, int internal, int format, int w, int h) {
-        GlStateManager._bindTexture(id);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, internal, w, h, 0, format, GL11.GL_FLOAT, null);
-    }
-
-    private static boolean attach(int fbo, int texture) {
-        return attach(fbo, texture, -1);
-    }
-
-    /** Framebuffer fbo draws into texture and (≥ 0) second into its second attachment. */
-    private static boolean attach(int fbo, int texture, int second) {
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
-        GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, texture, 0);
-        if (second >= 0) {
-            GlStateManager._glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT1, GlConst.GL_TEXTURE_2D, second, 0);
-            org.lwjgl.opengl.GL20.glDrawBuffers(new int[]{GL30.GL_COLOR_ATTACHMENT0, GL30.GL_COLOR_ATTACHMENT1});
-        }
-        return GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GlConst.GL_FRAMEBUFFER_COMPLETE;
     }
 
     private static void fullScreen(ShaderInstance s) {
@@ -384,82 +373,101 @@ final class HalfPass {
         q.order();
         boolean[] half = new boolean[n];
         int[] at = new int[4 * n], trail = new int[n];
-        PLAN.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
+        S.PLAN.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
         q.screen(viewProjection, w, h, TILE, WIDE, half, at, trail);
-        PLAN.classify(half, at, trail, n);
+        S.PLAN.classify(half, at, trail, n);
     }
 
     /**
-     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) with layer shader s onto the bound w×h frame:
+     * Draw the layer's quads (sorted and uploaded, {@link FxQuads#prepare}) onto the bound w×h frame:
      * full-resolution quads and smoke behind its tile's cut onto the frame, smoke in front of it into the target, then the
      * target onto the frame. {@code scene} is the world distance texture; {@code viewProjection} maps the quads'
      * eye-relative vertices to clip space. The layer's state is restored afterwards.
      */
-    static void draw(FxQuads q, ShaderInstance s, int scene, Matrix4fc viewProjection, int w, int h) {
+    static void draw(FxQuads q, LayerPrograms s, int scene, Matrix4fc viewProjection, int w, int h) {
         int n = q.size();
-        lastLow = lastFull = lastFlushes = 0;
-        planned = false;
+        S.lastLow = S.lastFull = S.lastFlushes = 0;
+        S.planned = S.screened = false;
         if (n == 0) return;
-        Plan plan = PLAN;
+        Plan plan = S.PLAN;
         if (usable(scene, w, h)) {
-            if (soft.length < n) {
-                soft = new boolean[Math.max(n, 2 * soft.length)];
-                tiles = new int[4 * soft.length];
-                trails = new int[soft.length];
+            if (S.soft.length < n) {
+                S.soft = new boolean[Math.max(n, 2 * S.soft.length)];
+                S.tiles = new int[4 * S.soft.length];
+                S.trails = new int[S.soft.length];
             }
             plan.begin((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
-            q.screen(viewProjection, w, h, TILE, WIDE, soft, tiles, trails);
-            plan.classify(soft, tiles, trails, n);
+            q.screen(viewProjection, w, h, TILE, WIDE, S.soft, S.tiles, S.trails);
+            plan.classify(S.soft, S.tiles, S.trails, n);
+            S.screened = true;
         }
         // nothing for the target (or no target): the layer as it always drew, without the half pass's fixed cost
         if (!usable(scene, w, h) || !plan.any || !begin(scene, w, h)) {
             q.drawRange(s, 0, n, -1, 0, -1, TILE);
-            lastFull = n;
+            S.lastFull = n;
             return;
         }
         int main = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, S.VIEWPORT);
         long t0 = System.nanoTime();
         uploadCut(plan);
         uploadRects(plan, n, w, h);
         long t1 = System.nanoTime();
         uploaded(t1 - t0, t1);
-        planned = true;
-        lastScene = scene;
+        S.planned = true;
+        S.lastScene = scene;
         try {
             // the frame's quads in order, then the target's: neither reads the other until the lay. One call each: every
             // quad clips to its rectangle for the pass (empty — dropped before raster), each fragment keeps its tile's side
             int rows = rectRows(n);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-            GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+            GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
             layerBlend();
             int late = plan.late;
-            q.drawRange(s, 0, late, -1, 1, cuts[ring], TILE, rects[ring], 0);
+            q.drawRange(s, 0, late, -1, 1, S.cuts[S.ring], TILE, S.rects[S.ring], 0);
             if (plan.any) {
-                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, accumFbo);
-                GlStateManager._viewport(0, 0, width, height);
+                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.accumFbo);
+                GlStateManager._viewport(0, 0, S.width, S.height);
                 // light adds over what is behind, transmittance multiplies
                 RenderSystem.enableBlend();
                 RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                         GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-                q.drawRange(s, 0, late, depth, 2, cuts[ring], TILE, rects[ring], rows);
+                q.drawRange(s, 0, late, S.depth, 2, S.cuts[S.ring], TILE, S.rects[S.ring], rows);
                 flush(main, scene);
-                lastFlushes = 1;
+                S.lastFlushes = 1;
             }
             // nearer than all smoke: over it, in order
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-            GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+            GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
             layerBlend();
             q.drawRange(s, late, n, -1, 0, -1, TILE);
             for (int k = 0; k < n; k++) {
-                if ((plan.where[k] & (Plan.FRAME | Plan.FRAME_BEHIND | Plan.LATE)) != 0) lastFull++;
-                if ((plan.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0) lastLow++;
+                if ((plan.where[k] & (Plan.FRAME | Plan.FRAME_BEHIND | Plan.LATE)) != 0) S.lastFull++;
+                if ((plan.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0) S.lastLow++;
             }
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-            GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+            GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
             layerBlend();
         }
+    }
+
+    /**
+     * Sorted places from..to of the frame's quads in runs for the layer's two programs ({@link LayerPrograms#runs}): a tube counts only where it draws in this pass
+     * ({@code split} as in {@link FxQuads#drawRange}), and a stretch without one is worth a program of its own from as many pixels
+     * as a quarter of the frame has; {@code pixel}: how many of the frame's one of the pass is across. Another program costs the processor some 20 µs.
+     */
+    static void runs(FxQuads q, int from, int to, int split, float pixel, LayerPrograms.Run run) {
+        if (to <= from) return;
+        if (q.tubes() == 0 || !S.screened) {
+            run.draw(q.tubes() > 0, from, to);
+            return;
+        }
+        int here = split == 1 ? Plan.FRAME | Plan.FRAME_BEHIND : split == 2 ? Plan.TARGET | Plan.TARGET_FRONT : -1;
+        int[] t = S.tiles;
+        LayerPrograms.runs(from, to, k -> S.trails[k] != 0 && (S.PLAN.where[k] & here) != 0 && t[4 * k] <= t[4 * k + 2],
+                k -> (S.PLAN.where[k] & here) == 0 ? 0 : Math.max(0, t[4 * k + 2] - t[4 * k] + 1) * Math.max(0, t[4 * k + 3] - t[4 * k + 1] + 1),
+                rehearsing ? 0 : (int) (S.PLAN.tilesX * S.PLAN.tilesY / 4 * pixel * pixel), run);
     }
 
     private static void layerBlend() {
@@ -470,21 +478,21 @@ final class HalfPass {
 
     /** This frame's tile cuts into the next texture of the ring (an upload never waits for a frame still drawing). */
     private static void uploadCut(Plan plan) {
-        ring = (ring + 1) % cuts.length;
+        S.ring = (S.ring + 1) % S.cuts.length;
         int count = plan.tilesX * plan.tilesY;
-        if (cutData.capacity() < count) {
-            MemoryUtil.memFree(cutData);
-            cutData = MemoryUtil.memAllocFloat(count);
+        if (S.cutData.capacity() < count) {
+            MemoryUtil.memFree(S.cutData);
+            S.cutData = MemoryUtil.memAllocFloat(count);
         }
-        FloatBuffer b = cutData;
+        FloatBuffer b = S.cutData;
         b.clear();
         b.put(plan.cut, 0, count).flip();
-        if (cutW[ring] != plan.tilesX || cutH[ring] != plan.tilesY) {
-            texture(cuts[ring], GL30.GL_R32F, GL11.GL_RED, plan.tilesX, plan.tilesY);
-            cutW[ring] = plan.tilesX;
-            cutH[ring] = plan.tilesY;
+        if (S.cutW[S.ring] != plan.tilesX || S.cutH[S.ring] != plan.tilesY) {
+            PassTargets.texture(S.cuts[S.ring], GL30.GL_R32F, plan.tilesX, plan.tilesY, GL11.GL_NEAREST);
+            S.cutW[S.ring] = plan.tilesX;
+            S.cutH[S.ring] = plan.tilesY;
         }
-        GlStateManager._bindTexture(cuts[ring]);
+        GlStateManager._bindTexture(S.cuts[S.ring]);
         GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
@@ -517,11 +525,11 @@ final class HalfPass {
      */
     private static void uploadRects(Plan plan, int n, int w, int h) {
         int rows = rectRows(n), floats = 4 * 2 * rows * RECT_ROW;
-        if (rectData.capacity() < floats) {
-            MemoryUtil.memFree(rectData);
-            rectData = MemoryUtil.memAllocFloat(floats);
+        if (S.rectData.capacity() < floats) {
+            MemoryUtil.memFree(S.rectData);
+            S.rectData = MemoryUtil.memAllocFloat(floats);
         }
-        FloatBuffer b = rectData;
+        FloatBuffer b = S.rectData;
         b.clear();
         for (int pass = 0; pass < 2; pass++) {
             int whole = pass == 0 ? Plan.FRAME : Plan.TARGET;
@@ -540,25 +548,22 @@ final class HalfPass {
             while (b.position() < 4 * (pass + 1) * rows * RECT_ROW) b.put(0);
         }
         b.flip();
-        if (rectRows[ring] < 2 * rows) {
-            int size = Math.max(2 * rows, 2 * rectRows[ring]);
-            GlStateManager._bindTexture(rects[ring]);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, RECT_ROW, size, 0, GL11.GL_RGBA, GL11.GL_FLOAT, null);
-            rectRows[ring] = size;
+        if (S.rectRows[S.ring] < 2 * rows) {
+            int size = Math.max(2 * rows, 2 * S.rectRows[S.ring]);
+            PassTargets.texture(S.rects[S.ring], GL30.GL_RGBA32F, RECT_ROW, size, GL11.GL_NEAREST);
+            S.rectRows[S.ring] = size;
         }
-        GlStateManager._bindTexture(rects[ring]);
+        GlStateManager._bindTexture(S.rects[S.ring]);
         upload(b, RECT_ROW, 2 * rows, GL11.GL_RGBA);
     }
 
     /** Lay the target onto the frame over the tiles holding its smoke (rows of adjacent tiles as one rectangle). */
     private static void flush(int main, int scene) {
         ShaderInstance c = composite;
-        Plan plan = PLAN;
-        int fw = VIEWPORT[2], fh = VIEWPORT[3];
+        Plan plan = S.PLAN;
+        int fw = S.VIEWPORT[2], fh = S.VIEWPORT[3];
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-        GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+        GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
         RenderSystem.enableBlend();
         // frame × transmittance + smoke light; the frame's alpha stays
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.SRC_ALPHA,
@@ -588,10 +593,10 @@ final class HalfPass {
         }
         int t0 = RenderSystem.getShaderTexture(0), t1 = RenderSystem.getShaderTexture(1), t2 = RenderSystem.getShaderTexture(2),
                 t3 = RenderSystem.getShaderTexture(3);
-        RenderSystem.setShaderTexture(0, accum);
-        RenderSystem.setShaderTexture(1, depth);
+        RenderSystem.setShaderTexture(0, S.accum);
+        RenderSystem.setShaderTexture(1, S.depth);
         RenderSystem.setShaderTexture(2, scene);
-        RenderSystem.setShaderTexture(3, cuts[ring]);
+        RenderSystem.setShaderTexture(3, S.cuts[S.ring]);
         c.safeGetUniform("HalfTile").set((float) TILE);
         c.setDefaultUniforms(VertexFormat.Mode.QUADS, RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(),
                 Minecraft.getInstance().getWindow());
@@ -612,8 +617,8 @@ final class HalfPass {
      * their tiles' cuts, the rest into the target, laid onto the frame; samples of the target count four frame pixels.
      * false — this frame drew no half-resolution smoke (the parts draw as usual).
      */
-    static boolean drawParts(FxQuads q, ShaderInstance s, LayerTimes.PartClock clock) {
-        if (!planned) return false;
+    static boolean drawParts(FxQuads q, LayerPrograms s, LayerTimes.PartClock clock) {
+        if (!S.planned) return false;
         int n = q.size(), rows = rectRows(n);
         int main = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int[][] runs = q.partRuns();
@@ -625,37 +630,38 @@ final class HalfPass {
                 boolean target = false;
                 for (int i = 0; i < r.length; i += 2) {
                     quads += r[i + 1];
-                    for (int k = r[i]; k < r[i] + r[i + 1] && !target; k++) target = (PLAN.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0;
+                    for (int k = r[i]; k < r[i] + r[i + 1] && !target; k++) target = (S.PLAN.where[k] & (Plan.TARGET | Plan.TARGET_FRONT)) != 0;
                 }
-                int[] before = clip(r, 0, PLAN.late), after = clip(r, PLAN.late, n);
+                int[] before = clip(r, 0, S.PLAN.late), after = clip(r, S.PLAN.late, n);
+                ShaderInstance program = FxQuads.program(s, p);
                 clock.begin(p);
                 GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-                GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+                GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
                 layerBlend();
-                q.passBegin(s, -1, 1, cuts[ring], TILE, rects[ring], 0);
+                q.passBegin(program, -1, 1, S.cuts[S.ring], TILE, S.rects[S.ring], 0);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
-                q.passBegin(s, -1, 0, -1, TILE, -1, 0);
+                q.passEnd(program, S.rects[S.ring]);
+                q.passBegin(program, -1, 0, -1, TILE, -1, 0);
                 FxQuads.multiDraw(after);
-                q.passEnd(s, -1, TILE);
+                q.passEnd(program, -1);
                 clock.half(p);
-                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, accumFbo);
-                GlStateManager._viewport(0, 0, width, height);
+                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, S.accumFbo);
+                GlStateManager._viewport(0, 0, S.width, S.height);
                 GlStateManager._clearColor(0, 0, 0, 1);
                 GlStateManager._clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
                 RenderSystem.enableBlend();
                 RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                         GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-                q.passBegin(s, depth, 2, cuts[ring], TILE, rects[ring], rows);
+                q.passBegin(program, S.depth, 2, S.cuts[S.ring], TILE, S.rects[S.ring], rows);
                 FxQuads.multiDraw(before);
-                q.passEnd(s, rects[ring], TILE);
+                q.passEnd(program, S.rects[S.ring]);
                 clock.halfDone(p);
-                if (target) flush(main, lastScene);
+                if (target) flush(main, S.lastScene);
                 clock.end(p, quads, r.length / 2);
             }
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main);
-            GlStateManager._viewport(VIEWPORT[0], VIEWPORT[1], VIEWPORT[2], VIEWPORT[3]);
+            GlStateManager._viewport(S.VIEWPORT[0], S.VIEWPORT[1], S.VIEWPORT[2], S.VIEWPORT[3]);
             layerBlend();
         }
         return true;
@@ -699,122 +705,19 @@ final class HalfPass {
     static String describe(long now) {
         second(now);
         return String.format(java.util.Locale.ROOT, "half-resolution smoke %d quads, full %d (a quad over both kinds of tiles counts in each), lays %d, "
-                + "uploads %.3f ms a draw (longest %.3f, all views)", lastLow, lastFull, lastFlushes, lastUploadMean, lastUploadMax);
+                + "uploads %.3f ms a draw (longest %.3f, all views)", S.lastLow, S.lastFull, S.lastFlushes, lastUploadMean, lastUploadMax);
     }
 
     /** Saved only for secondary views; swapping leaves the primary draw path and operation order unchanged. */
     public static final class ViewState {
-        private int accum = -1;
-        private int accumFbo = -1;
-        private int depth = -1;
-        private int depthFbo = -1;
-        private int glass = -1;
-        private int width;
-        private int height;
-        private int ring;
-        private int[] cuts = {-1, -1, -1};
-        private int[] cutW = new int[3];
-        private int[] cutH = new int[3];
-        private FloatBuffer cutData = MemoryUtil.memAllocFloat(1);
-        private int[] rects = {-1, -1, -1};
-        private int[] rectRows = new int[3];
-        private FloatBuffer rectData = MemoryUtil.memAllocFloat(4);
-        private boolean failed;
-        private Plan PLAN = new Plan();
-        private boolean[] soft = new boolean[0];
-        private int[] tiles = new int[0], trails = new int[0];
-        private int[] VIEWPORT = new int[4];
-        private int lastLow;
-        private int lastFull;
-        private int lastFlushes;
-        private int lastScene = -1;
-        private boolean planned;
+        private State own = new State();
 
-        void close() {
-            FxViews.textures(accum, depth, glass); FxViews.textures(cuts); FxViews.textures(rects);
-            FxViews.framebuffers(accumFbo, depthFbo);
-            org.lwjgl.system.MemoryUtil.memFree(cutData); org.lwjgl.system.MemoryUtil.memFree(rectData);
-        }
+        void close() { own.close(); }
 
         public void swap() {
-            int oldaccum = HalfPass.accum;
-            HalfPass.accum = accum;
-            accum = oldaccum;
-            int oldaccumFbo = HalfPass.accumFbo;
-            HalfPass.accumFbo = accumFbo;
-            accumFbo = oldaccumFbo;
-            int olddepth = HalfPass.depth;
-            HalfPass.depth = depth;
-            depth = olddepth;
-            int oldglass = HalfPass.glass;
-            HalfPass.glass = glass;
-            glass = oldglass;
-            int olddepthFbo = HalfPass.depthFbo;
-            HalfPass.depthFbo = depthFbo;
-            depthFbo = olddepthFbo;
-            int oldwidth = HalfPass.width;
-            HalfPass.width = width;
-            width = oldwidth;
-            int oldheight = HalfPass.height;
-            HalfPass.height = height;
-            height = oldheight;
-            int oldring = HalfPass.ring;
-            HalfPass.ring = ring;
-            ring = oldring;
-            int[] oldcuts = HalfPass.cuts;
-            HalfPass.cuts = cuts;
-            cuts = oldcuts;
-            int[] oldcutW = HalfPass.cutW;
-            HalfPass.cutW = cutW;
-            cutW = oldcutW;
-            int[] oldcutH = HalfPass.cutH;
-            HalfPass.cutH = cutH;
-            cutH = oldcutH;
-            FloatBuffer oldcutData = HalfPass.cutData;
-            HalfPass.cutData = cutData;
-            cutData = oldcutData;
-            int[] oldrects = HalfPass.rects;
-            HalfPass.rects = rects;
-            rects = oldrects;
-            int[] oldrectRows = HalfPass.rectRows;
-            HalfPass.rectRows = rectRows;
-            rectRows = oldrectRows;
-            FloatBuffer oldrectData = HalfPass.rectData;
-            HalfPass.rectData = rectData;
-            rectData = oldrectData;
-            boolean oldfailed = HalfPass.failed;
-            HalfPass.failed = failed;
-            failed = oldfailed;
-            Plan oldPLAN = HalfPass.PLAN;
-            HalfPass.PLAN = PLAN;
-            PLAN = oldPLAN;
-            boolean[] oldsoft = HalfPass.soft;
-            HalfPass.soft = soft;
-            soft = oldsoft;
-            int[] oldtiles = HalfPass.tiles;
-            HalfPass.tiles = tiles;
-            tiles = oldtiles;
-            int[] oldtrails = HalfPass.trails;
-            HalfPass.trails = trails;
-            trails = oldtrails;
-            int[] oldVIEWPORT = HalfPass.VIEWPORT;
-            HalfPass.VIEWPORT = VIEWPORT;
-            VIEWPORT = oldVIEWPORT;
-            int oldlastLow = HalfPass.lastLow;
-            HalfPass.lastLow = lastLow;
-            lastLow = oldlastLow;
-            int oldlastFull = HalfPass.lastFull;
-            HalfPass.lastFull = lastFull;
-            lastFull = oldlastFull;
-            int oldlastFlushes = HalfPass.lastFlushes;
-            HalfPass.lastFlushes = lastFlushes;
-            lastFlushes = oldlastFlushes;
-            int oldlastScene = HalfPass.lastScene;
-            HalfPass.lastScene = lastScene;
-            lastScene = oldlastScene;
-            boolean oldplanned = HalfPass.planned;
-            HalfPass.planned = planned;
-            planned = oldplanned;
+            State now = S;
+            S = own;
+            own = now;
         }
     }
 }
