@@ -117,6 +117,17 @@ public final class FxPool {
         return live[b.ordinal()];
     }
 
+    /** Live particles of a group within {@code radius} of a point. */
+    public int near(FxBudget b, double ex, double ey, double ez, double radius) {
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            FxParticle p = parts[i];
+            double dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
+            if (p.budget == b && dx * dx + dy * dy + dz * dz < radius * radius) n++;
+        }
+        return n;
+    }
+
     /** Particles denied group slots since game launch. */
     public long refused(FxBudget b) {
         return refused[b.ordinal()];

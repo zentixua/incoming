@@ -12,6 +12,8 @@ import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.particle.FxPool;
 import ua.zentix.incoming.nuclear.Detonation;
 
+import java.util.function.DoubleUnaryOperator;
+
 /**
  * Ash, scraps of paper and small litter falling around the camera after the nuclear wave — like weather: in a disk around
  * and above the camera, only under open sky (over a roof — onto the roof), carried by the detonation wind. Amount follows the pall above
@@ -25,18 +27,62 @@ public final class NukeAsh {
     /** Flakes per tick at the highest ash rate ("Particles: All" setting). */
     static final int MAX_PER_TICK = 14;
 
+    /** Ticks a flake is in the air or lies, at most; the ash of so long ago is still there. */
+    static final int LASTS = 420;
+    /** The ash that has been falling round the eye is not there yet: after a jump of a replay, at a video export's start, for who joins, or where the camera was put. */
+    private static boolean missing = true;
+    @Nullable
+    private static Vec3 was;
+
     private NukeAsh() {}
 
     /**
      * Tick: {@code rate} — ash above the camera 0..1; {@code sigma} — pall at the camera (small litter falls in dense
-     * dust); {@code a} — the detonation whose pall covers the camera (wind, paper).
+     * dust); {@code a} — the detonation whose pall covers the camera (wind, paper); {@code before} — the rate so many ticks ago.
      */
-    static void tick(ClientLevel level, Vec3 cam, double rate, double sigma, @Nullable ClientNuclear.Active a) {
+    static void tick(ClientLevel level, Vec3 cam, double rate, double sigma, @Nullable ClientNuclear.Active a, DoubleUnaryOperator before) {
+        if (leaves(was, cam)) missing = true;
+        was = cam;
         if (rate <= 0.01 || a == null || level.dimensionType().hasCeiling() || ClientNuclear.held()) return;
+        double ticks = a.ticks(0), dx = cam.x - a.d.burst().x, dz = cam.z - a.d.burst().z;
+        PallField.Water water = NukePall.water(a);
+        float density = Fx.density(cam);
+        if (missing) {
+            missing = false;
+            int[] born = fallen(before, density, FxPool.INSTANCE.near(FxBudget.ASH, cam.x, cam.y, cam.z, 2 * RADIUS));
+            // the youngest first: a full group refuses what lies on the ground by now
+            for (int back = 1; back < born.length; back++) fall(level, cam, a, born[back], back, sigma, born[back] == 0 ? 0 : a.pall.paperRate(dx, dz, ticks - back, water));
+        }
+        fall(level, cam, a, Math.round((float) (rate * MAX_PER_TICK * density)), 0, sigma, a.pall.paperRate(dx, dz, ticks, water));
+    }
+
+    /** Whether the eye was put to another place: what fell round it stays behind. No flight is so fast. */
+    static boolean leaves(@Nullable Vec3 was, Vec3 now) {
+        return was == null || was.distanceToSqr(now) > RADIUS * RADIUS;
+    }
+
+    /** Flakes born in each of the last {@link #LASTS} ticks, by how many ticks ago, without {@code here}, those that are there: the eye came back to its place soon. */
+    static int[] fallen(DoubleUnaryOperator before, float density, int here) {
+        int[] born = new int[LASTS];
+        double rate = 0;
+        for (int back = 1; back < LASTS; back++) {
+            if (back % 20 == 1) rate = before.applyAsDouble(back);
+            born[back] = rate <= 0.01 ? 0 : Math.round((float) (rate * MAX_PER_TICK * density));
+            int less = Math.min(here, born[back]);
+            born[back] -= less;
+            here -= less;
+        }
+        return born;
+    }
+
+    /** How far a particle of this weight and drag falls a tick in the end, blocks ({@code FxParticle}: the pull, the way, then the drag). */
+    static double falls(double gravity, double drag) {
+        return gravity / (1 - drag);
+    }
+
+    /** {@code n} flakes born {@code back} ticks ago, where they are by now. */
+    private static void fall(ClientLevel level, Vec3 cam, ClientNuclear.Active a, int n, int back, double sigma, double paper) {
         Detonation d = a.d;
-        double ticks = a.ticks(0);
-        double paper = a.pall.paperRate(cam.x - d.burst().x, cam.z - d.burst().z, ticks, NukePall.water(a));
-        int n = Math.round((float) (rate * MAX_PER_TICK * Fx.density(cam)));
         // drift follows the detonation wind, weaker near the ground (as with dust)
         double wind = d.blocks(d.windSpeed()) / 20.0 * PallField.DRIFT;
         double wx = Math.cos(d.windDir()) * wind, wz = Math.sin(d.windDir()) * wind;
@@ -53,23 +99,44 @@ public final class NukeAsh {
             boolean isPaper = RANDOM.nextDouble() < paper * 0.25;
             boolean debris = !isPaper && sigma > PallField.SIGMA_DENSE * 0.3 / d.scale() && RANDOM.nextFloat() < 0.15f;
             Fx.Spec s = Fx.flake(isPaper);
-            float drag = isPaper ? 0.88f : debris ? 0.94f : 0.9f;
+            float drag = isPaper ? 0.88f : debris ? 0.94f : 0.9f, gravity = isPaper ? 0.0025f : debris ? 0.012f : 0.004f;
             double ax = wx * (1 - drag) / drag, az = wz * (1 - drag) / drag;
+            int life;
             if (isPaper) {
-                s.size(0.12f, 0.12f).color(0xE8E2D4, 0xBDB5A4).gravity(0.0025f).spin(0.18f).life(260 + RANDOM.nextInt(160));
+                s.size(0.12f, 0.12f).color(0xE8E2D4, 0xBDB5A4).spin(0.18f);
+                life = 260 + RANDOM.nextInt(160);
             } else if (debris) {
                 // small litter: dark, heavier, falls faster
-                s.size(0.05f, 0.05f).color(0x2E2822, 0x2E2822).gravity(0.012f).spin(0.25f).life(120 + RANDOM.nextInt(60));
+                s.size(0.05f, 0.05f).color(0x2E2822, 0x2E2822).spin(0.25f);
+                life = 120 + RANDOM.nextInt(60);
             } else {
                 // ash: gray and whitish, darker from burned material
                 int c = RANDOM.nextFloat() < 0.4f ? 0xC8C4BE : RANDOM.nextFloat() < 0.5f ? 0x8E8A84 : 0x5A5652;
-                s.size(0.035f + 0.03f * RANDOM.nextFloat(), 0.035f + 0.03f * RANDOM.nextFloat()).color(c, c).life(220 + RANDOM.nextInt(160));
+                s.size(0.035f + 0.03f * RANDOM.nextFloat(), 0.035f + 0.03f * RANDOM.nextFloat()).color(c, c);
+                life = 220 + RANDOM.nextInt(160);
             }
-            s.drag(drag).drift(ax, az).vel(wx, -0.02, wz).budget(FxBudget.ASH).spawn(level, x, y, z);
+            if (back >= life) continue;
+            double down = 0.02;
+            if (back > 0) {
+                down = falls(gravity, drag);
+                // the wind has carried it until it lay down
+                double flown = Math.min(back, (y - roof) / down);
+                x += wx / drag * flown;
+                z += wz / drag * flown;
+                bx = Mth.floor(x);
+                bz = Mth.floor(z);
+                chunk = level.getChunkSource().getChunk(bx >> 4, bz >> 4, false);
+                if (chunk == null) continue;
+                y = Math.max(chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15) + 1, y - down * back);
+                down *= drag;
+            }
+            s.life(life).aged(back).gravity(gravity).drag(drag).drift(ax, az).vel(wx, -down, wz).budget(FxBudget.ASH).spawn(level, x, y, z);
         }
     }
 
     static void reset() {
+        missing = true;
+        was = null;
     }
 
     /** Number of living flakes (for the scenario line). */
