@@ -465,18 +465,21 @@ void main() {
                 vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), e * INMURK * (.4 - .4 * smoothstep(20., 80., s))) * GAIN, told_.y); nz *= 1. - told_.y;
                 // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
                 face_ = 0.; wave_ = 0.; rim_ = 0.; vec3 roll_ = rolling(EYE + d * s); if (roll_.y < 0.) roll_.y *= -brown(a);
+                // Or pale: a strike's cloud is half earth. The wave's dust in a town takes pale dust of walls in, so that counts only ahead of the front and high over its crest; and not in the great cloud itself
+                bool other_ = a.b > (.8 + .12 * j) * a.r || a.r > (.32 + .04 * j) * a.w && a.b > .6 * a.r && vast_ < .5 && (EYE.y + d.y * s > CREST.y + 2. * CREST.x || distance(EYE.xz + d.xz * s, ROLL.xy) > ROLL.z);
                 // another's smoke, a fire's or a missile's trail, keeps its place in the sky and its colour: it is grey or black, the wave's dust is brown even with soot in it (blue over red .65). By the ray's own chance: a share kept costs a card a block of registers
-                if (roll_.x <= 0. && a.b > (.8 + .12 * j) * a.r) roll_.y = 0.;
+                if (roll_.x <= 0. && other_) roll_.y = 0.;
                 roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); e0 *= 1. - brown(a) * (1. - vast_) * smoothstep(CEILING.x, CEILING.y, EYE.y + d.y * s - ENDS_ * nz) * smoothstep(900., 600., s);
                 // one edge for the whole front: near the eye the cells' dust ran out before the line on which the drawn roll begins, and the bank stood broken where the one takes over from the other
-                if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), dusty(a) * (1. - roll_.y) * (1. - TROD));
+                if (CREST.x > 0.) e0 *= mix(1., smoothstep(-7., 5., ROLL.z - distance(EYE.xz + d.xz * s, ROLL.xy) - .025 * ROLL.w + 2. * nz), brown(a) * (1. - roll_.y) * (1. - TROD));
                 told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
+                // both steps below are short only where there is dust: in the clear air over a lump the ray goes on in long ones, and comes back when it has met the next (`few_`)
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
                 if (roll_.y > .5 && e0 > 0.) { vec3 over_ = EYE + d * s; over_.y = max(over_.y, CREST.y + .9 * CREST.x); int b_ = finest(l, over_); READ(1); if (b_ >= 0) { lc = (nodeOf(b_, high) + cellsOf(b_, over_) * .5) * NODES; li = textureLod(LIGHT, lc, 0.); li0 = li.x; sky0 = li.y; READ(1); } else { li.xy = vec2(0, 1); li0 = 0.; sky0 = 1.; } }
-                if (roll_.y > .1) { float few_ = max(.4, .003 * s); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
+                if (roll_.y > .1) { float few_ = max(.4, .003 * s) * (roll_.x > 0. ? 1. : 6.); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
                 // steps by what the grains tell and not by the cells, which are ten times as wide: by those a ray passed over most lumps
                 // no step shorter than a fifth of a depth of the cell's dust: a lump so thin is not seen, and for seconds behind the front, while the grains live, a pixel over the thin murk took 1400 reads for 400
-                if (told_.y > .1) { float few_ = max(max(.25, .008 * s), .2 / (e + 1e-3)); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
+                if (told_.y > .1) { float few_ = max(max(.25, .008 * s), .2 / (e + 1e-3)) * (e0 > 0. ? 1. : 3.); wide = min(wide, few_); if (st > 1.7 * few_) { TICK(backs); s -= st; st = few_; s = max(s, first - (1. - j) * st); continue; } }
 #endif
                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
 #ifdef VAST
@@ -521,9 +524,9 @@ void main() {
                 // presentation: the key goes through a front's dust by a small extinction of its own (KEY of the dust's), and what shades a lump is what stands over 1.6, 4.5 and 10 m towards it: by the whole depth face and mass were one tone. As in the accepted prototype
                 // the cells' share of the face, where the roll begins, is as dark as the roll's: it stood on it as a pale patch
                 float before_ = 0.; if (roll_.y < .5 && CREST.x > 0.) { vec3 x_ = EYE + d * s; before_ = (1. - crossed(x_, 0.)) * step(distance(x_.xz, ROLL.xy), ROLL.z + ROLL.w);
-                    if (drawn_(x_.xz)) { float here_ = drawnRoll(x_.xz, 0.) * step(1., CREST.x); if (a.b > (.8 + .12 * j) * a.r) here_ = 0.; wave_ = here_; fold *= mix(1., PALES, here_ * before_); }
+                    if (drawn_(x_.xz)) { float here_ = drawnRoll(x_.xz, 0.) * step(1., CREST.x); if (other_) here_ = 0.; wave_ = here_; fold *= mix(1., PALES, here_ * before_); }
                     if (told_.y > roll_.y) face_ = 4.2 * told_.y * before_; }
-                float laid_ = told_.y + roll_.y; if (roll_.y > .5 || a.b <= (.8 + .12 * j) * a.r) wave_ = max(wave_, laid_); if (laid_ > 0.) {
+                float laid_ = told_.y + roll_.y; if (roll_.y > .5 || !other_) wave_ = max(wave_, laid_); if (laid_ > 0.) {
                     vec3 at_ = EYE + d * s - fl.xyz * age, key_ = HEATED.w < 1e8 ? normalize(HEATED.xyz * vec3(1, 0, 1) + vec3(0, .5, 0)) : SUN, near3; if (roll_.y > told_.y) near3 = vec3(rolling(EYE + d * s + key_ * 1.6).x, rolling(EYE + d * s + key_ * 4.5).x, rolling(EYE + d * s + key_ * 10.).x); else near3 = min(e_ / FULLY * vec3(grained(at_ + key_ * 1.6, high).x, grained(at_ + key_ * 4.5, high).x, grained(at_ + key_ * 10., high).x), vec3(1)); float self_ = SELF * dot(near3, vec3(2.4, 4., 7.));
                     li.x = mix(li.x, KEY * li0 + self_, laid_); fold = mix(fold, exp(.45 * (1.4 - self_)), laid_); li.y = mix(li.y, min(sky0 * fold, 1.), laid_);
                     // where a lump is let go two ways of naming it are mixed and it is drawn out into flat scales: there its tone is faint, or a torn black thread ran along the crest
