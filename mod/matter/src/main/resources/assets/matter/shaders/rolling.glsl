@@ -54,5 +54,11 @@ vec4 rolls(vec3 x) {
     float mass = smoothstep(LETGO.x, LETGO.y, s / (k * .5)), at = clamp((x.y - CREST.y) / (25. * k), 0., 1.), a4 = at * at * at * at;
     return vec4(vec3(a.x / r * ROLL.w * GOES_, 50. / (FOOTS + 16. * SLOWS * a4 * a4 * a4 * at * at * at), a.y / r * ROLL.w * GOES_) * (1. - mass), drawnRoll(x.xz, s));
 }
+// What the lumps that stand on the face keep from it of the sun, optical depth: a sun that grazes the slope from behind the burst goes a long way through them, one from before the front or from above a short one.
+// By the slope alone, 25 m on 115, such a sun lay on all of it, and the face was a bright scaly hill
+#ifndef SHADY
+#define SHADY .35                                                     // presentation: the same for a sun straight above
+#endif
+float shady(vec2 q) { return SHADY / max(SUN.y + 25. / (PEAK * ROLL.w) * dot(SUN.xz, q) * inversesqrt(dot(q, q) + 1.), .04); }
 // 0 on the face, 1 in the mass behind the crest: asked anew, for kept through a sample it costs a card a block of registers
 float crossed(vec3 x) { return smoothstep(.7, 1.05, (ROLL.z - length(x.xz - ROLL.xy)) / ROLL.w / PEAK); }
