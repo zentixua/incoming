@@ -3,8 +3,9 @@ package ua.zentix.incoming.nuclear.model;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What a conventional charge's blast breaks: an equal-damage curve in pressure–impulse coordinates using Jarrett's law. Charge in kg TNT, pressure in kPa, impulse in Pa·s; surface explosion
- * ({@link BlastModel#surfaceOverpressureKpa}, {@link BlastModel#chemicalImpulse}).
+ * What a conventional charge's blast breaks: an equal-damage curve in pressure–impulse coordinates using Jarrett's law. Charge in
+ * kg TNT, pressure in kPa, impulse in Pa·s; surface explosion ({@link BlastModel#surfaceOverpressureKpa},
+ * {@link BlastModel#chemicalImpulse}).
  *
  * <p><b>Jarrett</b> (D. E. Jarrett, “Derivation of the British explosives safety distances”, Annals of the New York Academy
  * of Sciences 152, 1968): bomb damage-level radius for brick houses R = K·∛W / (1 + (3175/W)²)^⅙ (W — kg TNT, R — m;
