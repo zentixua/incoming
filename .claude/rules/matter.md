@@ -64,6 +64,7 @@ The engine is a product of its own inside this repository; Incoming is its first
   knows nothing past the present: `Matter.ahead` goes on at its last pace, or nothing is given. `Event.given` is the age
   up to which its matter was given: nothing is lost or given twice. A wave is steered to the
   same age (`engine.wave(handle, until, dt)`).
+- A step is cut into parts by the fastest gas against its cells. In a great burst's air the few smallest cells, round an eye or in a room, do not set that for all: no more parts than levels with steps of their own would cost (`MatterEngine.shared`), but for some seconds after a source threw hard in small cells. Check: `run.sh mushroom … quarter= hearths= tally=`.
 - A step takes `MatterEngine.MOST` sources. In a raid the strikes it has no place for wait with their `given` where it was and go first in the next
   one (`Matter.fits`); parts of a source the step cannot give are `owed` (`MatterEngine.share`): matter comes later, it is never lost (`MatterRaidTest`).
 - Smoke is as old as the clock says at any frame rate (`PairsTest`): a late step is as long as the time it owes (`Matter.longer`). Time is never made up in sight: where a client only ticks the matter goes on in its ticks (`Matter.Hidden`; who draws says `drawn`). A leap of the

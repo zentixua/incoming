@@ -53,7 +53,7 @@ public final class Matter {
     /** Seconds of one step of the flow while an event is early; afterwards the air is slow enough for two of them at once. */
     static final float STEP = .05f;
     /** Seconds in which a cloud gets its shape: in double steps from the start it ends 18 % lower, from 2 s on within 1 % (lab, 15 s), and a blast's
-     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). Gas that is fast for longer, a great burst's or a jet's, keeps them longer ({@link MatterEngine#violent}). */
+     * smoke in a house moves as evenly between frames in them as in short ones ({@code jumps.py}: .080 and .085 of the mean). Gas that is fast for longer, a jet's or a great burst's where most of its cells need it, keeps them longer ({@link MatterEngine#violent}). */
     static final double EARLY = 2, GREAT = 4;
 
     /** Whether something of this age, s, needs the short steps; {@code fast}: whether its gas still crosses many cells in a step, {@code wave}: when its front has passed the eye. */
@@ -806,7 +806,7 @@ public final class Matter {
     /** Height its wave comes from where it has a roof over it ({@link Waves.Wave#from}): the land over a cave gives no dust to a blast in it. */
     private double from(Event s, double age, double t) { return covered(s, age, t) != null ? blocks.above(s.at.x - originX, s.at.y, s.at.z - originZ) : Double.NaN; }
 
-    private final Rooms rooms = new Rooms();
+    final Rooms rooms = new Rooms();
 
     /** Looks for the room an event gives its matter in ({@link Rooms}); where no chunk is held yet there is nothing to look at. */
     private void room(Event s, double age, double t) {
@@ -815,13 +815,13 @@ public final class Matter {
     }
 
     /** The rooms that hold matter keep cells their walls hold. A burst's are looked at again once it has broken what it breaks; a raid's hundreds take turns. */
-    private void rooms(double t, double now, Vec3 eye) {
+    private void rooms(double t, double now, Vec3 eye, List<Release> in, double dt) {
         long began = System.nanoTime();
         for (Event s : events) {
             double age = s.age(t, now); if (Double.isNaN(s.given) || age > s.source.end() || s.roomed > (s.sudden && age >= 1 ? 1 : 0)) continue;
             if (!EXACT && !past && System.nanoTime() - began > SLICE / 2) break; room(s, age, t);
         }
-        engine.rooms = rooms.now(blocks, r -> engine.holds(r) || engine.waits(r), t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); engine.beyond = rooms.beyond; MatterCalls.mark("rooms");
+        rooms.given(in, dt); engine.rooms = rooms.now(blocks, r -> engine.holds(r) || engine.waits(r), engine.vast ? engine::shows : null, t, eye.x - originX, eye.y, eye.z - originZ, engine.grid.slots); engine.beyond = rooms.beyond; MatterCalls.mark("rooms");
     }
 
     /** It stands in a building. */
@@ -1175,7 +1175,7 @@ public final class Matter {
                 s.given = until;
             }
             long before = EXACT ? System.nanoTime() : 0;
-            rooms(t, now, eye); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); unbegun = false; for (Event s : events) if (s.vast && Double.isNaN(s.shows) && s.given > 0) s.shows = engine.end(); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past || crosses) engine.work(1); if (crosses) across = k + 1;
+            rooms(t, now, eye, in, step); MatterCalls.mark("events"); solids(now, engine.end() + step); begunAt = now; engine.begin(step, in); unbegun = false; for (Event s : events) if (s.vast && Double.isNaN(s.shows) && s.given > 0) s.shows = engine.end(); if (engine.handed()) pass.cost().hand(); MatterCalls.mark("begin"); if (EXACT || past || crosses) engine.work(1); if (crosses) across = k + 1;
             if (!EXACT && (past || crosses && across < over.length) && !load.more(began)) break;
             if (single && !crosses) break;
             if (EXACT) { org.lwjgl.opengl.GL11.glFinish(); LOG.info("[matter] step to {} of {}: events {}, the first {} s old, {} ms, bricks {}, cells kept {} times coarser over {}, aside {}, speed {}, of matter {}, divergence {}, broken {}", engine.end(), now - start, events.size(), events.isEmpty() ? "-" : (float) events.getFirst().age(t, now), (System.nanoTime() - before) / 1_000_000, java.util.Arrays.toString(engine.bricksByLevel()), engine.tight(), engine.law.angle, engine.giving(), engine.topSpeed, engine.race, engine.worstDivergence, engine.broken); }
