@@ -1,8 +1,6 @@
 package ua.zentix.incoming.client.fx.layer;
 
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.shaders.ProgramManager;
-import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.core.SectionPos;
@@ -15,7 +13,6 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
-import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.system.MemoryUtil;
 import ua.zentix.scene.view.OpenAir;
@@ -369,8 +366,7 @@ public final class Solids {
 
     /**
      * This frame's window to shader {@code s}: texture on unit {@link #UNIT} ({@code HeatSolids}), {@code HeatSolidsAt} —
-     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. Like
-     * {@link PallAir#bind}: unit index directly into the program, on every bind.
+     * eye-relative lower corner (xyz), window present (w), {@code HeatSolidsWrap} — that corner's texture position. The unit itself: {@link LayerUnits}.
      */
     static void bind(ShaderInstance s) {
         boolean on = ready && texture >= 0;
@@ -380,10 +376,6 @@ public final class Solids {
         GlStateManager._activeTexture(GL13.GL_TEXTURE0 + UNIT);
         GL11.glBindTexture(GL12.GL_TEXTURE_3D, on ? texture : Empty3D.texture());
         GlStateManager._activeTexture(unit);
-        int program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        ProgramManager.glUseProgram(s.getId());
-        Uniform.uploadInteger(Uniform.glGetUniformLocation(s.getId(), "HeatSolids"), UNIT);
-        ProgramManager.glUseProgram(program);
     }
 
     /** Window no longer bound here (after the pass): 3D texture unbound from its unit to avoid interfering with other programs. */
