@@ -374,7 +374,7 @@ public final class MatterGame {
         MATTER.tick(level); DETONATED.removeIf(e -> !e.live()); CLOUDS.values().removeIf(e -> !e.live()); HAZE.removeIf(h -> { if (ua.zentix.fire.Fires.outSince(level, h.lit)) h.event.stop(); return !h.event.live(); }); BROKEN.removeIf(e -> !e.live());
         // OFF keeps the clouds of detonations and nothing of their waves and fires
         boolean was = off; off = !OURS.on(); if (off != was) { forget(); ClientNuclear.toMatter(); }
-        if (was && !off) behindScreen();
+        if (was && !off) { ua.zentix.incoming.client.fx.layer.FxLayer.rehearseAnew(); behindScreen(); }
     }
 
     /** Checks: matter is there and every step of it is taken, however slow: the sandbox moves the game by frames. */

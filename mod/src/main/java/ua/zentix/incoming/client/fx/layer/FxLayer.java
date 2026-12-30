@@ -497,6 +497,9 @@ public final class FxLayer {
         }
     }
 
+    /** The passes once more: a setting has brought one that was not there ({@code Effects} OFF has no glow). */
+    public static void rehearseAnew() { rehearsed = 0; OwnShader.warmed = false; }
+
     /** The next pass with a program that has not drawn since it was replaced, once they stay as they are; {@link #PASSES}: none. */
     private static int replaced() {
         if (!OwnShader.settled()) return PASSES;
