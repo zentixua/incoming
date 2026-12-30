@@ -236,6 +236,10 @@ public final class ClientNuclear {
             return motionTicksAt(ticks(partialTick));
         }
 
+        /** Its cloud as last asked for, and at which motion age, model seconds ({@link NukeBall#now}). */
+        @Nullable NukeBall.Now cloud;
+        double cloudAt = Double.NaN;
+
         private @org.jetbrains.annotations.Nullable java.util.function.DoubleFunction<ua.zentix.matter.source.Shape> cap;
 
         /** Where its cap is at an age, s of ours, blocks from the burst's place on the ground: the engine's cloud, its ball of fire and their light go by this one way. */
