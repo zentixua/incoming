@@ -109,7 +109,7 @@ public final class StrikeService {
         return launch(level, shot, shot.owner() == null ? null : level.getServer().getPlayerList().getPlayer(shot.owner()));
     }
 
-    /** Same for already known {@code shooter} (GameTest shooter is NeoForge {@code FakePlayer}, absent from the player list). */
+    /** Same for already known {@code shooter}, the shot's owner; null: they are not there (GameTest shooter is NeoForge {@code FakePlayer}, absent from the player list). */
     public static boolean launch(ServerLevel level, Shot shot, @Nullable ServerPlayer shooter) {
         if (shooter != null && shooter.level() != level) shooter = null;
         FixedLauncherBlockEntity fixed = null;
