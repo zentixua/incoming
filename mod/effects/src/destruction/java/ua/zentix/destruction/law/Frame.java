@@ -485,7 +485,7 @@ public final class Frame {
         private final LongArrayList open = new LongArrayList();
 
         /** How each place on the way was come to. */
-        private final Long2LongOpenHashMap from = new Long2LongOpenHashMap();
+        private Long2LongOpenHashMap from = new Long2LongOpenHashMap();
 
         /** {@code firm}: what holds; {@code not}: where no way goes; {@code loose}: rubble, which bears what lies on it and holds nothing beside it or under it. */
         Hold(Cells cells, Looked firm, Looked not, Looked loose) {
@@ -509,7 +509,8 @@ public final class Frame {
             if (way.size() > 4096) way = new LongOpenHashSet();
             else way.clear();
             open.clear();
-            this.from.clear();
+            if (this.from.size() > 4096) this.from = new Long2LongOpenHashMap();
+            else this.from.clear();
             way.add(from);
             open.add(from);
             boolean stands = false, rubble = false;
