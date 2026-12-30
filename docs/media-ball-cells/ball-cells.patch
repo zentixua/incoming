@@ -1,0 +1,198 @@
+diff --git a/docs/design/matter/picture.md b/docs/design/matter/picture.md
+index 70695ea..352b895 100644
+--- a/docs/design/matter/picture.md
++++ b/docs/design/matter/picture.md
+@@ -132,7 +132,7 @@ no air is mixed in yet, its buoyancy there, how far the skin has come apart), fo
+ - `light.csh` turns a cell's heat over its extinction, a mean over the cells round it, into a temperature, and inside such a body writes it to `LIGHT.w` in place of the ground's light. Heat by density alone showed the cells
+   as steps at the edge of the matter. Dust in the gas takes its share of the heat (`LOADED`). In the rim of a body `LIGHT.w` is part temperature, part the light of the ground: only the place
+   inside it shines (`shines`), or every lump that stood out through the rim wore a ring of fire. While the skin is whole a body shines through what cold air its edge has taken in (`YOUNG`).
+-- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), and lets burning gas hide more than its
++- `march.csh` (`VAST`) gives each sample light by its temperature on a film curve (`burns`, presentation), the knobs cooler and the creases hotter as the skin comes apart (`TORN`), by lumps a fifth of the ball's radius wide and no wider than 64 m (`FINER`, `MatterPicture.cracks`), and lets burning gas hide more than its
+   smoke does (`BLINDS`), or the sky stands in its thin places.
+   Its bodies are those of the solution the ray sees, at the time shown (`MatterPicture.at`): the later one's taken at once, the edge of the fire leapt with every step. What is over white has the hue of the drawn ball.
+   Each body comes apart by its own share: by that of the hottest one the others stayed smooth. Haze dims the fire and never shows before it, and thin mist does not dim what is many times white.
+diff --git a/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java b/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
+index 8fde5f1..9a634c5 100644
+--- a/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
++++ b/mod/matter/src/main/java/ua/zentix/matter/MatterPicture.java
+@@ -541,8 +541,29 @@ public final class MatterPicture {
+         float x = heated[0], z = heated[2], all = (float) Math.sqrt(x * x + .25 + z * z); key = new float[]{x / all, .5f / all, z / all};
+     }
+ 
++    /**
++     * Radius, m, from which on a round cloud's fire has the cracks of a great one: its knobs, 64 m wide ({@code detail.glsl}, KNOBS0), are a fifth of that. In a smaller one they stay a fifth of its own radius, down to half of 64 m (CRACKS).
++     * Still smaller ones have finer cells, whose lumps are finer anyway.
++     */
++    private static final float GREAT_BALL = 320;
++    /** Gas colder than this shows no light, K. */
++    private static final float DARK = 610;
++
++    /**
++     * Shares of the knobs and of those half as wide in the cracks of the fire, for {@code FINER} in {@code march.csh}: by the clouds {@code whole} that hold a hot body, each as much as it shines and is wide, so that nothing leaps as one of them goes out. Together as strong as
++     * the knobs alone: two sorts of lumps that lie independently add up to less.
++     */
++    static float[] cracks(float[] whole, float[] hot) {
++        double sum = 0, all = 0;
++        for (int i = 0; i < whole.length; i += 5) for (int k = 0; k < hot.length && hot[k + 3] > 0; k += 7) {
++            float dx = whole[i] - hot[k], dy = whole[i + 1] - hot[k + 1], dz = whole[i + 2] - hot[k + 2], r = whole[i + 3]; if (dx * dx + dy * dy + dz * dz >= r * r) continue;
++            double shines = Math.max(hot[k + 4] - DARK, 1e-3) * r * r; all += shines; sum += shines * Math.clamp(Math.log(GREAT_BALL / r) / Math.log(2), 0, 1);
++        }
++        float finer = all > 0 ? (float) (sum / all) : 0, strong = 1 + .38f * finer * (1 - finer); return new float[]{(1 - finer) * strong, finer * strong};
++    }
++
+     private void bodies(MatterGl.Program q, float share, View v) {
+-        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]); key(to, sun);
++        float[][] both = {at(hots[0], hots[1], share, 7), at(hots[1], hots[0], 1 - share, 7)}; float[] to = heated(v.eyeX, v.eyeY, v.eyeZ, both); q.f4("HEATED", to[0], to[1], to[2], to[3]); q.f("HEATS", to[4]); float[] c = cracks(e.whole, e.hot); q.f2("FINER", c[0], c[1]); key(to, sun);
+         for (int h = 0; h < 2; h++) {
+             float[] b = both[h];
+             for (int i = 0; i < 4; i++) { int k = 7 * i, n = 4 * h + i; q.f4("HOT[" + n + "]", b[k], b[k + 1], b[k + 2], b[k + 3]); q.f4("CORE[" + n + "]", b[k + 4], b[k + 5], b[k + 6], 0); }
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/detail.glsl b/mod/matter/src/main/resources/assets/matter/shaders/detail.glsl
+index 589f5e6..2989b5e 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/detail.glsl
++++ b/mod/matter/src/main/resources/assets/matter/shaders/detail.glsl
+@@ -69,15 +69,31 @@ Octaves spread(float great, float cell, float foot, float least, out float got)
+ }
+ #ifdef VAST
+ float knobs = 0.;                               // billow's lumps of the widest tiling alone, 256 to 32 m: the shape that takes the light
++// The same half as wide, 64 to 16 m by the shares that 128 to 32 m have there (KNOBS0): the cracks in the fire of a ball half as large (march.csh, finer). By those of a great one a ball of 5 kt had seven across, and was a disc of light and dark squares.
++float knobs2 = 0.; const vec3 CRACKS = vec3(.371, 1.72, 1.875);
+ #endif
+ // Known part of the threshold at a place whose carried coordinates are x.
+ float billow(vec3 x, Octaves o, float cell, float foot) {
+     float n = 0.;
+-    if (o.a != uvec2(0)) { n += dot(whole(o.a), textureLod(NOISE, x * (small(cell) ? 4. : 1. / 1024.) + 140.288, 0.) - .64); READ(1); }
++#ifdef VAST
++    float half_ = 0.;
++#endif
++    if (o.a != uvec2(0)) { vec4 w = whole(o.a), v = textureLod(NOISE, x * (small(cell) ? 4. : 1. / 1024.) + 140.288, 0.) - .64; n += dot(w, v); READ(1);
++#ifdef VAST
++        half_ = dot(w.zw * v.zw, CRACKS.xy);
++#endif
++    }
+ #ifdef VAST
+     knobs = n * 4.6;
+ #endif
+-    if (o.b != uvec2(0)) { n += dot(whole(o.b), textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64); READ(1); }
++    if (o.b != uvec2(0)) { vec4 w = whole(o.b), v = textureLod(NOISE, x * (1. / 64.) + 8.768, 0.) - .64; n += dot(w, v); READ(1);
++#ifdef VAST
++        half_ += CRACKS.z * w.x * v.x;
++#endif
++    }
++#ifdef VAST
++    knobs2 = half_ * 4.6;
++#endif
+     if (o.c != uvec2(0)) { n += dot(whole(o.c), textureLod(NOISE, x * (broads(cell, foot) ? 1. / 16384. : .25) + .548, 0.) - .64); READ(1); }
+     return n * 4.6;
+ }
+diff --git a/mod/matter/src/main/resources/assets/matter/shaders/march.csh b/mod/matter/src/main/resources/assets/matter/shaders/march.csh
+index 13d07e8..041ac64 100644
+--- a/mod/matter/src/main/resources/assets/matter/shaders/march.csh
++++ b/mod/matter/src/main/resources/assets/matter/shaders/march.csh
+@@ -183,6 +183,7 @@ float met(vec3 d, float at, float T, vec3 C) {
+ // shone longest, is so much cooler than the mean by its height, and what a crease lets out so much hotter: the crust breaks along the knobs, on film of Fizeau from the third second; BLINDS:
+ // HOTTER: what is white hot is by so much over the white of the screen, or it was a dull cream disc;
+ // burning gas hides what is behind it so many times more than its smoke does, or the sky stood lilac in its thin places
++uniform vec2 FINER;                              // shares of the knobs and of those half as wide in the cracks of the fire (MatterPicture.cracks). One for the view: by body it takes 128 registers to 144
+ const float FILM = 1900., SOFT = .5, TORN = .18, BLINDS = 3., HOTTER = .8;
+ // presentation: the hue of what is over white is the drawn ball's on film: in neutral white, the smoke that comes out of it early stood beside it as cotton
+ const vec3 HOTTEST_HUE = vec3(1., .92, .55);
+@@ -433,7 +434,7 @@ void main() {
+ #endif
+             // one phase of the detail a sample, by its share: the past averages them, and only for a moment (two mixed blur)
+             bool second = fract(j + float(i) * .61803) < smoothstep(0., 1., li.z + go); vec4 c0; if (second) { c0 = textureLod(C1, now_, 0.); } else { c0 = textureLod(C0, now_, 0.); } READ(1);
+-            float heat = 0., k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
++            float k = DETAIL * min(c0.w, 1.), g = WIDE * min(k, 1.), fold = 1.;
+ #ifdef VAST
+             float vast_ = great(size_, EYE + d * t, dust_);
+ #ifndef FRONT
+@@ -460,6 +461,9 @@ void main() {
+             k = 0.;
+ #endif
+             if (T < .1) k = 0.;                                 // behind nine tenths of cover nobody sees it
++#ifdef VAST
++            uint hot_ = packHalf2x16(vec2(li.w, 0.)) ^ NIL;     // the ground's light or the temperature, and the crack in the fire there: two halves in one number, or the march takes 128 registers to 144
++#endif
+             if (k > .02) {
+ #if defined(VAST) && !defined(FRONT)
+                 float e_ = e, li0 = li.x, sky0 = li.y;
+@@ -530,7 +534,7 @@ void main() {
+ #endif
+                 if (e0 * cell < 1e-5) { TICK(bare); st = min(st * 1.6, wide); continue; }
+ #ifdef VAST
+-                nz = mix(nz, knobs, vast); heat = -nz;
++                hot_ = packHalf2x16(vec2(li.w, -mix(nz, FINER.x * knobs + FINER.y * knobs2, vast))) ^ NIL; nz = mix(nz, knobs, vast);
+ #endif
+                 // a front inside the step: back, and on in short steps, so that every ray finds the same surface
+                 if (e0 * st > .1 + .8 * (1. - T) && st > LUMPY * SHORT) { TICK(backs); s -= st; st = max(st * .35, LUMPY * SHORT); 
+@@ -601,8 +605,8 @@ void main() {
+ #endif
+             vec3 al = a.rgb / a.w, fire = vec3(0);
+ #if defined(VAST) && !defined(FRONT)
+-            float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
+-            if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * heat)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
++            vec2 crack = unpackHalf2x16(hot_ ^ NIL); li.w = crack.x; float out_ = 1., cold = 1., torn = 0.; for (int b = two ? 4 : 0, n_ = b + 4; b < n_ && HOT[b].w > 0.; b++) { float r = afar(b, EYE + d * s), in_ = shines(r); out_ *= 1. - inHot(r); cold *= 1. - in_; torn = mix(torn, CORE[b].z, in_); }
++            if (out_ < 1.) { fire = (1. - cold) * burns(HOTTEST * clamp(li.w, 0., 1.) * (1. + TORN * torn * crack.y)); li.w *= out_; e *= 1. + BLINDS * (1. - exp(-fire.r)); }
+ #endif
+ #if defined(VAST) && !defined(FRONT)
+             for (int b = 0; b < 3 && HUE[b].w > 0.; b++) al *= mix(vec3(1), HUE[b].rgb, min(HUE[b].w, 1.) * (1. - smoothstep(1., 1.3, outOf(b, EYE + d * s, brown(a)))));
+diff --git a/mod/src/test/java/ua/zentix/matter/FireCracksTest.java b/mod/src/test/java/ua/zentix/matter/FireCracksTest.java
+new file mode 100644
+index 0000000..7f82b61
+--- /dev/null
++++ b/mod/src/test/java/ua/zentix/matter/FireCracksTest.java
+@@ -0,0 +1,55 @@
++package ua.zentix.matter;
++
++import static org.junit.jupiter.api.Assertions.assertArrayEquals;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.nio.charset.StandardCharsets;
++import java.util.regex.Pattern;
++import org.junit.jupiter.api.Test;
++import ua.zentix.incoming.client.matter.source.Mushroom;
++
++/** The cracks in a ball's fire go by its size ({@link MatterPicture#cracks}): by those of a great one a ball of 5 kt on the ground had seven lumps across, and from 2 km off was a disc of light and dark squares. */
++class FireCracksTest {
++    /** The clouds of bursts so many kt on the ground, side by side, and their hot bodies, at {@code t} s. */
++    private static float[] cracks(double t, double... kts) {
++        float[] whole = new float[5 * kts.length], hot = new float[28]; int n = 0;
++        for (int i = 0; i < kts.length; i++) {
++            var cap = Mushroom.cap(kts[i], 0, true, 1, 1, 0, 0); var ball = cap.apply(t); float x = 5000 * i;
++            whole[5 * i] = x; whole[5 * i + 1] = (float) ball.y(); whole[5 * i + 3] = (float) ball.radius();
++            float[] of = Mushroom.hot(t, kts[i], true, 1, 1, cap); of[0] += x; System.arraycopy(of, 0, hot, 7 * n++, 7);
++        }
++        return MatterPicture.cracks(whole, hot);
++    }
++
++    @Test
++    void aSmallBallHasAsManyLumpsAcrossAsAGreatOne() {
++        for (double kt : new double[]{3, 5, 8}) for (double t : new double[]{2, 3, 4, 6}) {
++            float[] c = cracks(t, kt); double finer = c[1] / (c[0] + c[1]), across = 2 * Mushroom.cap(kt, 0, true, 1, 1, 0, 0).apply(t).radius() / (64 * Math.pow(2, -finer));
++            assertTrue(across > 9.5, kt + " kt at " + t + " s: " + across);
++        }
++    }
++
++    @Test
++    void aGreatBallKeepsItsOwnToTheBit() {
++        for (double kt : new double[]{15, 100}) for (double t : new double[]{2, 3, 4, 6}) assertArrayEquals(new float[]{1, 0}, cracks(t, kt), kt + " kt at " + t);
++        assertArrayEquals(new float[]{1, 0}, MatterPicture.cracks(new float[0], new float[28]), "no fire");
++    }
++
++    /** A great ball goes out beside a small one that burns: the small one's cracks do not leap. */
++    @Test
++    void nothingLeapsAsOneOfTwoGoesOut() {
++        float[] whole = {0, 0, 0, 340, 0, 5000, 0, 0, 217, 0}, both = new float[28], one = new float[28]; both[3] = 400; both[4] = 611; both[7] = 5000; both[10] = 250; both[11] = 4000; System.arraycopy(both, 7, one, 0, 7);
++        assertArrayEquals(MatterPicture.cracks(whole, one), MatterPicture.cracks(whole, both), .01f); assertTrue(MatterPicture.cracks(whole, one)[1] > .5f);
++    }
++
++    /** The lumps half as wide have the shares of the wide ones: {@code CRACKS} follows from {@code KNOBS0}. */
++    @Test
++    void theFineLumpsHaveTheSharesOfTheWide() throws Exception {
++        String s; try (var in = MatterPicture.class.getResourceAsStream("/assets/matter/shaders/detail.glsl")) { s = new String(in.readAllBytes(), StandardCharsets.UTF_8); }
++        double[] knobs = numbers(s, "KNOBS0 = vec4\\(([^)]*)\\)"), cracks = numbers(s, "CRACKS = vec3\\(([^)]*)\\)"); double wider = Math.pow(2, .42);     // the spread of a lump twice as wide
++        assertEquals(knobs[1] / knobs[2] * wider, cracks[0], .01); assertEquals(knobs[2] / knobs[3] * wider, cracks[1], .01); assertEquals(knobs[3] * wider, cracks[2], .01);
++    }
++
++    private static double[] numbers(String s, String of) { var m = Pattern.compile(of).matcher(s); assertTrue(m.find(), of); return java.util.Arrays.stream(m.group(1).split(",")).mapToDouble(Double::parseDouble).toArray(); }
++}
