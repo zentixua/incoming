@@ -266,7 +266,7 @@ public record Detonation(int id, Vec3 burst, double groundY, double yieldKt, boo
     public ua.zentix.incoming.nuclear.model.ShockAtBody shock(Vec3 p, double open) {
         double kpa = overpressureKpa(p) * open, phase = positivePhaseSeconds(p);
         return new ua.zentix.incoming.nuclear.model.ShockAtBody(arrivalTicks(p.distanceTo(burst)) / 20, 1000 * kpa, phase, 1000 * kpa * phase / Math.E,
-                1000 * BlastModel.dynamicPressureKpa(kpa), BlastModel.windSpeed(kpa), 0);
+                1000 * BlastModel.dynamicPressureKpa(kpa), BlastModel.windSpeed(kpa));
     }
 
     /** Positive phase on epicenter ground at {@code groundBlocks} blocks ground range, model s. */
