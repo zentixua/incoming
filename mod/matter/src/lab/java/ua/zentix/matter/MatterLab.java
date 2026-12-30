@@ -45,6 +45,10 @@ public final class MatterLab {
                 BACK = make("back", .35f, .55f, .75f, new float[]{3.4f, 3.1f, 2.6f}, new float[]{.42f, .52f, .68f}, new float[]{.57f, .62f, .71f}, 1.15f),
                 DULL = make("dull", .1f, .98f, -.1f, new float[]{.2f, .2f, .2f}, new float[]{.8f, .84f, .9f}, new float[]{.9f, .93f, .97f}, 1.1f),
                 LOW = make("low", .93f, .12f, .25f, new float[]{2.6f, 1.45f, .62f}, new float[]{.25f, .3f, .42f}, new float[]{.62f, .45f, .33f}, 1.5f),
+                // an evening whose light comes from behind the burst, as in the reference of the nuclear wave (docs/design/wave-passport.md)
+                GLOW = make("glow", -.5f, .2f, .85f, new float[]{1.5f, .68f, .2f}, new float[]{.2f, .17f, .14f}, new float[]{.45f, .33f, .2f}, 1),
+                // the game's own evening at 12700 ticks, the sun a degree and a half high, across the way to the burst (Daylight.part): its films of the wave are taken by it
+                FILMED = make("filmed", -1, .024f, 0, new float[]{.63f, .25f, .024f}, new float[]{.217f, .218f, .236f}, new float[]{.6f, .25f, .09f}, 0),
                 // the sun of the film of Fizeau: from the right, behind the cloud
                 FIZEAU = make("fizeau", .75f, .33f, .57f, new float[]{3.4f, 2.8f, 2.1f}, new float[]{.30f, .42f, .66f}, new float[]{.36f, .46f, .62f}, 1.05f),
                 // as the game has it by day at 3000 ticks

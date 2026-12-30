@@ -290,6 +290,34 @@ final class Waves {
     /** How long the wind behind it carries and whirls the air, in parts of that time ({@code hurl.csh}). */
     private static final double BLOWS = 3.2;
 
+    /** Of the time its wind blows: so much after the front its dust is there all along it, for it comes in tongues and over a while (late, LASTS in thrown.glsl). Drawn before that the roll was cut out of cells that held nothing yet. */
+    private static final double DUSTY = .17;
+
+    /** The front that throws and whose edge is nearest to the eye in time, coming or gone by, at engine time {@code at}: its middle, how far the edge of its dust has run, m, its speed, m/s, its crest there, m, and the ground there on the way to {@code x}, {@code z}; null: none runs. */
+    float @org.jetbrains.annotations.Nullable [] roll(double at, MatterBlocks ground, float x, float z) {
+        float[] of = null; double soonest = 0;
+        for (Wave w : waves) { float[] one = w.law.throwing() ? roll(w, at, ground, x, z) : null; if (one == null) continue; double off = away(w.law, Math.hypot(x - w.x, z - w.z), w.ageAt(at)) / w.rate; if (of == null || off < soonest) { of = one; soonest = off; } }
+        return of;
+    }
+
+    /** Seconds of its own clock between a front of that age and its passing a place {@code off} m from its middle, coming or gone by. By its arrival, not by its speed of now: a front just born runs many times as fast. */
+    static double away(Front law, double off, double age) { return Math.abs(law.passes(Math.min(off, law.outer())) - age); }
+
+    private static float @org.jetbrains.annotations.Nullable [] roll(Wave of, double at, MatterBlocks ground, float x, float z) {
+        if (of.ageAt(at) <= 0 || of.ageAt(at) >= of.law.arrival()[of.law.arrival().length - 1]) return null;
+        double[] when = of.law.arrival(), r = of.law.r(); double age = of.ageAt(at); int i = 1; while (when[i] < age) i++; double v = (r[i] - r[i - 1]) / Math.max(when[i] - when[i - 1], 1e-6), out = r[i] - v * (when[i] - age); if (out <= r[0] || at(of.law, of.law.up(), out) <= 0) return null;
+        double dx = x - of.x, dz = z - of.z, off = Math.max(Math.hypot(dx, dz), 1), f = Math.min(out / off, 1); return new float[]{of.x, of.z, (float) (out - DUSTY * v * at(of.law, of.law.duration(), out)), (float) (v * of.rate), (float) at(of.law, of.law.top(), out), ground.height((float) (of.x + dx * f), (float) (of.z + dz * f))};
+    }
+
+    /** Whether any front told of throws the air, now or later. */
+    boolean throwing() { for (Wave w : waves) if (w.law.throwing()) return true; return false; }
+
+    /** The highest crest of the fronts that throw and whose edge is within {@code reach} m of a place at engine time {@code at}, m; 0: none is. */
+    float crest(double at, float x, float z, float reach) {
+        double most = 0; for (Wave w : waves) if (w.law.throwing()) { double off = Math.hypot(x - w.x, z - w.z), age = w.ageAt(at); if (off - reach < w.law.outer() && age >= w.law.passes(Math.max(off - reach, 0)) && age <= w.law.passes(Math.min(off + reach, w.law.outer()))) most = Math.max(most, at(w.law, w.law.top(), off)); }
+        return (float) most;
+    }
+
     /** Whether at engine time {@code from} a front still throws the air somewhere ({@link Front#up}). */
     boolean throwing(double from) { for (Wave w : waves) if (w.law.throwing() && w.ageAt(from) < w.law.passes(w.law.outer()) + (BLOWS + LATE - 1) * w.law.duration()[w.law.duration().length - 1]) return true; return false; }
 
@@ -298,6 +326,18 @@ final class Waves {
 
     /** Pieces of this step that have their bricks, and cells of the one after them: a frame's time was up, the rest comes in the next. */
     private int roomed, celled;
+
+    /** How far the first front that throws the air has run by engine time {@code now}, m, and how fast it goes there, m/s; null: none. */
+    double @org.jetbrains.annotations.Nullable [] running(double now) {
+        for (Wave w : waves) if (w.law.throwing()) { double a = w.ageAt(now), out = reach(w.law, a); return new double[]{out, (out - reach(w.law, a - .1)) / .1}; }
+        return null;
+    }
+
+    private static double reach(ua.zentix.matter.source.Front law, double age) {
+        double[] when = law.arrival(), r = law.r(); if (age <= when[0]) return 0;
+        for (int i = 1; i < r.length; i++) if (when[i] > age) return r[i - 1] + (r[i] - r[i - 1]) * (age - when[i - 1]) / Math.max(when[i] - when[i - 1], 1e-9);
+        return r[r.length - 1];
+    }
 
     /** Bricks for the dust lifted from {@code from} to {@code until}, engine time; false: {@code enough} ended it, and it is to be asked again. */
     boolean room(MatterEngine e, double from, double until, MatterBlocks ground, java.util.function.BooleanSupplier enough) {

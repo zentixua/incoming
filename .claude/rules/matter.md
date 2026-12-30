@@ -85,8 +85,11 @@ The engine is a product of its own inside this repository; Incoming is its first
   and dust is born there unseen (`ClientHeightmapTest`).
 - Waves read their ground in small pieces, what the front reaches now at once and what comes next within 1 ms a frame; a wave wider than `Waves.WIDE` takes one of the few large maps.
   A cell of a nuclear wave's map is about 40 m: where the chunks are loaded it is the mean of points 7 m apart (`Waves.patch`), or one house would give the dust of the whole cell. Large maps are read in pieces of 8 cells: one of 16 took 20 ms of a frame.
+- A front that throws has two things that only the picture knows, with no mass and no push on the air (`docs/design/nuclear-wave.md`): `Grains` by the eye, which say how a cell's dust lies in it, and the drawn roll afar
+  (`Waves.roll`, `rolling.glsl`), of one front at a time. What the cells hold is judged with both off: `-Dmatter.grains=false -Dmatter.rolls=false`.
 
 ## Programs and the card
+- Never `glGenerateMipmap` on a volume: NVIDIA's driver makes its levels on the processor (four of 192 x 96 x 192 took 240 ms a frame, the card half idle). `Grains` makes them by a pass of its own.
 - `GlKeep` puts back every binding and switch the pass touches; a new unit, image or buffer goes into its counts. It tells OpenGL and the game's cache (`GlStateManager`) alike: a cache off by the active unit binds the game's next texture where nobody reads it (seen: cracks in garbage beside a fire, with Sodium; lab scene `cracks-fire`). In exact mode what is left
   changed is an ERROR line.
 - One texture unit takes one kind of sampler in a program, included files counted (`MatterShaderTest`): NVIDIA may let a clash pass, Mesa then reads
