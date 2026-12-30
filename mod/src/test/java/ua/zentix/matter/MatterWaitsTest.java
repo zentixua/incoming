@@ -25,7 +25,7 @@ class MatterWaitsTest {
             "Costs", 3,             // stamps of the works of a step, taken once the driver says they are there
             "MatterGl", 2,          // a new texture without glClearTexImage; the lab's watch
             "MatterEngine", 1,      // held(): checks
-            "MatterPicture", 3,     // counted(): the lab
+            "MatterPicture", 2,     // counted(): the lab
             "Matter", 1);       // exact mode
 
     @Test
@@ -39,6 +39,16 @@ class MatterWaitsTest {
             // the window's texture is made once
             assertEquals(f.endsWith("OpenAir") ? 1 : 0, count((f.startsWith("scene/") ? SCENE : CODE).resolve(f + ".java")), f + ": the window's voxels go through MatterStream");
         }
+    }
+
+    /** Storage that may be given anew the driver may move and copy as it likes: only where the driver has no fixed one ({@code MatterGl.buffer}, {@code MatterStream}). */
+    @Test
+    void storageOnTheCardIsFixed() throws IOException {
+        Map<String, Integer> found = new java.util.TreeMap<>();
+        try (var files = Files.list(ENGINE)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) { int n = Files.readString(p).split("glBufferData\\(", -1).length - 1; if (n > 0) found.put(p.getFileName().toString().replace(".java", ""), n); }
+        }
+        assertEquals(Map.of("MatterGl", 1, "MatterStream", 1), found);
     }
 
     private static int count(Path p) throws IOException {

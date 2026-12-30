@@ -25,6 +25,8 @@ final class MatterGl {
 
     /** What the engine holds on the card: textures and buffers by name, bytes. A name not in them is another's by now and is never deleted. */
     private static final Map<Integer, Long> TEXTURES = new HashMap<>(), BUFFERS = new HashMap<>();
+    /** What each buffer is for ({@code Bound}). */
+    static final Map<Integer, String> WHAT = new HashMap<>();
     private static final java.util.Set<Integer> PROGRAMS = new java.util.HashSet<>();
 
     /** Bytes of the textures and buffers held now. */
@@ -220,17 +222,18 @@ final class MatterGl {
         GL42C.glMemoryBarrier(GL42C.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL42C.GL_TEXTURE_FETCH_BARRIER_BIT);
     }
 
-    static int buffer(int target, long bytes, int usage) {
-        int b = GL15C.glGenBuffers(); buffer(b, target, bytes, usage); return b;
-    }
+    /** A larger buffer in place of one ({@code 0}: none yet); what was in it is gone. */
+    static int larger(String what, int old, long bytes) { if (old != 0) freeBuffers(old); return buffer(what, bytes); }
 
     /**
-     * Gives a buffer new storage, all of it 0: it would hold whatever was in its memory. The first bricks are lit before a frame has counted its fires,
-     * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109).
+     * A buffer of the programs, all of it 0: it would hold whatever was in its memory. The first bricks are lit before a frame has counted its fires,
+     * and a count left there by someone else kept the card busy for seconds until the driver stopped it (Xid 109). Its storage is fixed, as the volumes' is, and the thread never touches it
+     * (that is {@link MatterStream}'s): one that may be given anew ({@code glBufferData}) the driver may keep in a copy of its own, move between the card and the computer, and bring back without what the card wrote.
      */
-    static void buffer(int b, int target, long bytes, int usage) {
-        MatterCalls.first("buffer"); GL15C.glBindBuffer(target, b); GL15C.glBufferData(target, bytes, usage); BUFFERS.put(b, bytes);
-        GL43C.glClearBufferData(target, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null);
+    static int buffer(String what, long bytes) {
+        int target = GL43C.GL_SHADER_STORAGE_BUFFER, b = GL15C.glGenBuffers(); MatterCalls.first("buffer"); GL15C.glBindBuffer(target, b);
+        if (org.lwjgl.opengl.GL.getCapabilities().glBufferStorage != 0) org.lwjgl.opengl.ARBBufferStorage.glBufferStorage(target, bytes, 0); else GL15C.glBufferData(target, bytes, GL15C.GL_DYNAMIC_COPY);
+        BUFFERS.put(b, bytes); WHAT.put(b, what); GL43C.glClearBufferData(target, GL30C.GL_R32UI, GL30C.GL_RED_INTEGER, GL11C.GL_UNSIGNED_INT, (java.nio.ByteBuffer) null); return b;
     }
 
     static final int RGBA16F = GL30C.GL_RGBA16F, R32F = GL30C.GL_R32F;

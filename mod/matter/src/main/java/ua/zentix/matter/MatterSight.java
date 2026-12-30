@@ -18,7 +18,7 @@ final class MatterSight {
     static final int ACROSS = 48, UP = 32, WORDS = 6;
 
     private final MatterGl.Program q = MatterGl.program("sight");
-    private final int sums = MatterGl.buffer(GL43C.GL_SHADER_STORAGE_BUFFER, WORDS * 4, GL15C.GL_DYNAMIC_COPY);
+    private final int sums = MatterGl.buffer("sight", WORDS * 4);
     private final MatterStream stream = new MatterStream();
     private final ByteBuffer into = BufferUtils.createByteBuffer(WORDS * 4);
     private MatterStream.@org.jetbrains.annotations.Nullable Answer asked;
