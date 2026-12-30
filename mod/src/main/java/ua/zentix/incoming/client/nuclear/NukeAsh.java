@@ -11,6 +11,7 @@ import ua.zentix.incoming.client.ClientTicks;
 import ua.zentix.incoming.client.fx.particle.Fx;
 import ua.zentix.incoming.client.fx.particle.FxBudget;
 import ua.zentix.incoming.client.fx.particle.FxPool;
+import ua.zentix.incoming.compat.FlashbackReplay;
 import ua.zentix.incoming.nuclear.Detonation;
 
 import java.util.List;
@@ -65,7 +66,8 @@ public final class NukeAsh {
      * ash is what fell there before it came.
      */
     static void frame(ClientLevel level, Vec3 cam, List<ClientNuclear.Active> all, float partial) {
-        if (leaves(fed, cam, since)) missing = true;
+        // an export ticks on its way to the first frame without drawing any: that is no slow frame
+        if (leaves(fed, cam, FlashbackReplay.exporting() ? 1 : since)) missing = true;
         since = 0;
         // a camera on a fast missile leaves its ash behind in every tick: the next is made where it stops
         if (!missing || flies || all.isEmpty() || level.dimensionType().hasCeiling() || !ready(level, cam)) return;
