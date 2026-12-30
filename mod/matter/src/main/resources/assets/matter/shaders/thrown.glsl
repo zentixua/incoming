@@ -11,11 +11,11 @@ float strips(int seed, vec2 q, float across, float along) {
 }
 // presentation: how high the roll and the mass behind it stand at a place, in crests, by the reference's: long ridges along its way two crests wide, and on them lumps a crest and less wide with hollows between, that rise and sink as it goes by. The front
 // has no gap: nowhere is it lower than LOW_. Behind it hollows are as deep as a third of a crest (DEEP_), and right behind the crest runs a trough (TROUGH): so its edge stands alone, lit from behind, with a shade after it
-const float LOW_ = .74, HIGH_ = 1.4, DEEP_ = .5, TROUGH = .3;
+const float LOW_ = .84, HIGH_ = 1.4, DEEP_ = .62, TROUGH = .22;
 // s: age there, throws
 float stands(vec2 q, float top, float s) {
     // half of the reference's relief is in waves of one to two crests; the widest are all that cells as wide as the crest is high can hold, and without them the mass far behind the front was a plate
-    float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(98, vec3(q / (1.9 * top), .2 * s)) + .27 * unoise(96, vec3(q / top, .3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), .5 * s));
+    float n = .16 * strips(94, q, 1.8 * top, 8. * top) + .1 * strips(95, q, .75 * top, 6. * top) + .32 * unoise(98, vec3(q / (1.9 * top), .8 * s)) + .27 * unoise(96, vec3(q / top, 1.3 * s)) + .15 * unoise(97, vec3(q / (.45 * top), 2. * s));
     return mix(mix(LOW_, DEEP_, smoothstep(.6, 1.6, s)), HIGH_, smoothstep(.36, .64, n)) * (1. - TROUGH * smoothstep(.4, .7, s) * (1. - smoothstep(1., 1.8, s)));
 }
 // presentation: where the front is late, by at most RAGGED throws, a sixth of a crest and more wide: the reference's edge spreads by .23 s at most, and a longer wait made gaps in the front
@@ -27,13 +27,13 @@ float paced(vec2 q, float top) { return .82 + .36 * unoise(92, vec3(q / (.45 * t
 // The face is round: the front's edge runs so many crests ahead of the place where it stands full
 const float ROUND_ = 1.28;
 // Dust stands in the round face up to this share of its height: the air in it carries it over the crest
-const float FACE = .7;
+const float FACE = .8;
 // The roll's own air at an age and a height, in parts of the throw: x ahead, y up. s: age in throws, already paced; at: height in crests, high: stands().
 // Its ages are the reference's (docs/design/wave-passport.md): the air at the ground is torn ahead, at once goes up the face, is held at the crest, sinks a little behind it and stands: the dust stays where it was torn up.
 // presentation: its pace and its speeds are the reference's, by the lumps followed there: before the crest they gain on it at 23 m/s of a throw of 50, behind it they sink at up to 10.
 // SLOW: how fast it goes through its ages, of the table's own pace: at 1 a lump was over the crest twice too soon, and the whole roll turned over too fast. RUNS, CLIMBS: how much of the table's way ahead and up the face there is;
 // HELD: from this height of the roll to that its air is braked ahead; SINKS: how fast it comes down behind the crest, from SUNK.x of the height up
-const float SLOW = .72, RUNS = .9, CLIMBS = 1.1, SINKS = .12; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
+const float SLOW = .72, RUNS = .9, CLIMBS = 1.1, SINKS = .06; const vec2 HELD = vec2(.2, .58), SUNK = vec2(.45, 1.);
 const float LAST = 3.4;     // throws after which nothing of it is left
 vec2 rolled(float s, float at, float high) {
     if (s <= 0. || s >= LAST) return vec2(0); float since = s; s *= SLOW;

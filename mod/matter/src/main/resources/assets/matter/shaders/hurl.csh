@@ -27,7 +27,7 @@ void eddies(vec3 x, float top, float cell, out vec3 one, out vec3 two) {
 }
 // presentation: how hard they push at the edge (its dust bursts up in lobes) and behind it, in throws of speed a throw; when their push behind the front begins to end and has ended, throws: the reference's mass
 // churns for as long as it is seen, ours has to stand as still haze a quarter of a minute later
-const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(2.5, 6.);
+const float BURSTS = 3.6, STIRS = 5.5; const vec2 SPENT = vec2(2.5, 5.);
 // presentation: behind the front they push only air slower than this, in throws: the reference churns at 11 to 18 m/s of a throw of 50. They push forty times as hard as the dust weighs, and in cells of a metre nothing else slows them: by the
 // eye they went on until the dust stood up as a hill over a head thirty metres up
 const vec2 CHURNS = vec2(.2, .42);
@@ -79,7 +79,7 @@ void main() {
             }
         }
         if (s <= 0.) continue;
-        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * (1. - smoothstep(CHURNS.x, CHURNS.y, length(u.xyz) / th.x)) * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
+        float stirs = BURSTS * smoothstep(0., .1, s) * (1. - smoothstep(.28, .46, s)) + STIRS * (1. - smoothstep(CHURNS.x, CHURNS.y, length(u.xyz) / th.x * (1. + smoothstep(1.5, 3., s)))) * smoothstep(.3, .55, s) * (1. - smoothstep(SPENT.x, SPENT.y, s)), lid = 1. - smoothstep(LID.x, LID.y, at / high);
         if (stirs > 0. && lid > 0.) {
             vec3 e1, e2; eddies(x, th.z, h.x, e1, e2); float turn = TURNS * WAGE[k].y / one; vec3 push = stirs * lid * mix(LEAST, 1., smoothstep(0., CALM, at)) * sqrt(roomy(t, open)) * step_ * th.x * (e1 * cos(turn) + e2 * sin(turn));
             for (int i = 0; i < 3; i++) if (open[i] > 0. && (only < 0 || i == only)) u[i] += push[i];
