@@ -1256,7 +1256,8 @@ public final class GridGameTests {
         ServerLevel level = h.getLevel();
         quiet(level);
         var chunks = level.getChunkSource();
-        ChunkPos far = new ChunkPos(h.absolutePos(CENTER.north(480)));
+        // aside in X, not back along Z among the platforms of earlier tests, whose chunks and tickets would keep it in memory
+        ChunkPos far = new ChunkPos(h.absolutePos(CENTER.west(1500)));
         Map<BlockPos, BlockState> placed = new LinkedHashMap<>();
         Map<BlockPos, Holder<Biome>> biomes = new LinkedHashMap<>();
         BlockPos[] glow = new BlockPos[1], chest = new BlockPos[1], own = new BlockPos[1];
