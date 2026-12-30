@@ -68,7 +68,7 @@ decal), `client-bloom.md`, `client-heat.md` (fire light, shimmer), `nuclear-clie
 
 ## Particles and pieces
 - Particle slots by `FxBudget` group (fire, shock rings, litter, splashes, flashes, sparks, ash): a full group refuses
-  births (`FxPool.refused`). Never thin births by fill (the first impacts' long-lived particles
+  births. Never thin births by fill (the first impacts' long-lived particles
   would starve later ones). A new kind gets its own group (`Spec.budget`). Frame culling by the whole quad's sphere
   (`FxParticle.reach`). From some hundreds of particles on helpers of the background pool take part in a tick (`Shares`): `FxParticle.ahead` may only
   read the world and change its own particle; smoke trails and the vanilla sweep stay on the game's thread. Smoke and dust are never particles (`matter.md`); the one exception is a pinch of it off a crack (`Fx.veil`, `ground-tremor.md`), too small for the engine's cells.

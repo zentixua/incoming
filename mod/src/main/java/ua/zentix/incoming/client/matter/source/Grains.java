@@ -10,27 +10,25 @@ public final class Grains {
     static final int FINE_BINS = 3;
     /** Extinction of a kilogram of the whole bin mixture carried by its fine and its coarse bins. */
     public static final double MIX_FINE, MIX_COARSE;
-    /** A kilogram of the small-particle mode (3 and 15 µm, what COMBIC's lofted fractions count), and of the coarse bins alone. */
-    public static final double SMALL, COARSE;
+    /** A kilogram of the small-particle mode (3 and 15 µm, what COMBIC's lofted fractions count). */
+    public static final double SMALL;
     /** Settling speed the coarse kind falls at, m/s: its bins' mean by extinction. */
     public static final double COARSE_SETTLE;
     /** Soot and mist drops of radius r (geometric optics, 3/(2ρr)). */
     public static final double SOOT = CloudModel.SOOT_K;
 
     static {
-        double fine = 0, coarse = 0, coarseMass = 0, fall = 0;
+        double fine = 0, coarse = 0, fall = 0;
         for (int i = 0; i < DustModel.bins(); i++) {
             double k = DustModel.extinction(i) * DustModel.share(i);
             if (i < FINE_BINS) fine += k;
             else {
                 coarse += k;
-                coarseMass += DustModel.share(i);
                 fall += k * DustModel.settling(i);
             }
         }
         MIX_FINE = fine;
         MIX_COARSE = coarse;
-        COARSE = coarse / coarseMass;
         COARSE_SETTLE = fall / coarse;
         SMALL = (DustModel.extinction(0) * DustModel.share(0) + DustModel.extinction(1) * DustModel.share(1)) / (DustModel.share(0) + DustModel.share(1));
     }

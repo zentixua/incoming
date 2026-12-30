@@ -31,11 +31,8 @@ import ua.zentix.incoming.warhead.GroundMaterial;
  * @param hole     slab hole radius, m: √(R² − t²) for breach radius R (BreachGameTests: hole √(R² − t²)); 0 if not a slab
  * @param face     charge location on slab face (null if not a slab or location unknown)
  * @param normal   breached face normal into slab, hole axis (downward for non-slab)
- * @param atFace   charge at server-found face (packet support): destroyed matter at explosion point, rather than
- *                 underlying terrain height, which client knows coarsely at distance (front F review 3)
  */
-public record BlastTarget(Family family, GroundMaterial material, double slab, double hole, @Nullable Vec3 face, Vec3 normal,
-                          boolean atFace) {
+public record BlastTarget(Family family, GroundMaterial material, double slab, double hole, @Nullable Vec3 face, Vec3 normal) {
     /** World down: target axis without a slab. */
     static final Vec3 DOWN = new Vec3(0, -1, 0);
 
@@ -139,7 +136,7 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
     static final double FINES_CRUSHED = PM10_CONTACT / ua.zentix.incoming.nuclear.model.DustModel.PM10_SHARE;
 
     /** Impact on bare loose soil, as for an explosion without target information (tests, legacy calls). */
-    public static final BlastTarget SOIL = new BlastTarget(Family.SOIL, GroundMaterial.DIRT, 0, 0, null, DOWN, false);
+    public static final BlastTarget SOIL = new BlastTarget(Family.SOIL, GroundMaterial.DIRT, 0, 0, null, DOWN);
 
     /** Target matter. */
     public Matter matter() {
@@ -163,7 +160,7 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
 
     /** Target by material, without world (no client chunk): continuous support, cohesion from material matter. */
     public static BlastTarget of(GroundMaterial material, double tntKg, double hobM) {
-        return new BlastTarget(family(material, Matter.of(material).loose, 0, CloudModel.digs(tntKg, hobM)), material, 0, 0, null, DOWN, false);
+        return new BlastTarget(family(material, Matter.of(material).loose, 0, CloudModel.digs(tntKg, hobM)), material, 0, 0, null, DOWN);
     }
 
     /**
@@ -184,7 +181,7 @@ public record BlastTarget(Family family, GroundMaterial material, double slab, d
         Family f = family(material, loose, slab, true);
         boolean plate = f == Family.SLAB;
         double hole = plate ? Math.sqrt(Math.max(0, breach * breach - slab * slab)) : 0;
-        return new BlastTarget(f, material, plate ? slab : 0, hole, plate ? face : null, plate ? normal.normalize() : DOWN, true);
+        return new BlastTarget(f, material, plate ? slab : 0, hole, plate ? face : null, plate ? normal.normalize() : DOWN);
     }
 
     /** Hole centre on rear slab face (null if not a slab or charge location unknown). */

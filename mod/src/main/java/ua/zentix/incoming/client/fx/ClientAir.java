@@ -44,16 +44,11 @@ public final class ClientAir {
     private static java.lang.ref.WeakReference<ClientLevel> cached = new java.lang.ref.WeakReference<>(null);
 
     /**
-     * Ground wind at (x, z) ({@link LocalWind}) from client chunks and map terrain tiles under current world wind; once per
-     * {@value #CELL}-block cell and direction in π/16 steps (a Grad salvo does not recompute the site). No world — open field.
-     * {@link LocalWind#base} belongs to the cell rather than the point: sources use {@link #site(double, double, double)}.
+     * Ground wind at (x, z) ({@link LocalWind}) from client chunks and map terrain tiles under world air {@code a} (a resent strike's cloud keeps the air of its
+     * moment); once per {@value #CELL}-block cell and direction in π/16 steps (a Grad salvo does not recompute the site). No world — open field.
+     * {@link LocalWind#base} belongs to the cell rather than the point.
      */
-    public static LocalWind site(double x, double z) {
-        return site(x, z, now());
-    }
-
-    /** Same under world air {@code a} (a resent strike's cloud keeps the air of its moment). */
-    public static LocalWind site(double x, double z, Air a) {
+    private static LocalWind site(double x, double z, Air a) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc == null ? null : mc.level;
         if (level == null) return LocalWind.OPEN;
@@ -73,12 +68,7 @@ public final class ClientAir {
         return site;
     }
 
-    /** Ground wind at site (x, z), measured from the surface at world height y (below the blast). */
-    public static LocalWind site(double x, double y, double z) {
-        return site(x, z).from(y);
-    }
-
-    /** Same under world air {@code a}. */
+    /** Ground wind at site (x, z), measured from the surface at world height y (below the blast), under world air {@code a}. */
     public static LocalWind site(double x, double y, double z, Air a) {
         return site(x, z, a).from(y);
     }
