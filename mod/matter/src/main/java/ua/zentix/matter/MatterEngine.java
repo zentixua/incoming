@@ -128,6 +128,8 @@ public final class MatterEngine {
     private static final int[] MARK = {0x5ab07a6e, 0xa54f8591};
     /** The card lost what this engine keeps there, the smoke with it: all is to begin anew ({@link Matter#again}). */
     boolean lost;
+    /** This driver does not give back what was written, not once in a freeze but always: nothing is judged by it any more, or the smoke would begin anew for ever ({@link Matter#OFTEN}). */
+    static boolean unmarked;
     /** What a warning says of it; null: nothing new. */
     @org.jetbrains.annotations.Nullable String spoilt;
     /** By the last sound reading: of which air it was, the soot and fine dust in it, m², and what had been given. */
@@ -1635,8 +1637,8 @@ public final class MatterEngine {
 
     /** Takes the account out of the reading, unless it cannot be one: its mark is another, or a term is more than all cells there are could ever hold. */
     private boolean account(Brick[] of) {
-        int w = grid.slots * STAT * 4; if (answer.getInt(w + TERMS) != MARK[0] || answer.getInt(w + TERMS + 4) != MARK[1]) return false;
-        double room = full(grid.deep - 1); for (Brick b : of) if (b != null) room += full(b.level); for (int i = 0; i < TERMS; i += 8) if (told(w + i) > room) return false;
+        int w = grid.slots * STAT * 4; if (!unmarked && (answer.getInt(w + TERMS) != MARK[0] || answer.getInt(w + TERMS + 4) != MARK[1])) return false;
+        double room = full(grid.deep - 1); for (Brick b : of) if (b != null) room += full(b.level); for (int i = 0; i < TERMS && !unmarked; i += 8) if (told(w + i) > room) return false;
         raised = told(w); for (int k = 0; k < 2; k++) { settled[k] = told(w + 8 + 24 * k); dispersed[k] = told(w + 16 + 24 * k); strayed[k] = told(w + 24 + 24 * k); gave[k] = base[k] + told(w + 56 + 8 * k); } return true;
     }
     /** What a brick of a level holds with every cell as full as a half float goes (65504 1/m), m². */

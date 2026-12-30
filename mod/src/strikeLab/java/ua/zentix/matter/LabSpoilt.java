@@ -35,6 +35,9 @@ final class LabSpoilt {
             double held = e.totals[0] + e.totals[1], lost = Math.max(Math.abs(e.missing(0)), Math.abs(e.missing(1))), least = gone ? 1 : .95 * air; boolean ok = m.engine == e && held > least && lost < .01 && e.runaway.times == faults && e.broken == 0; good &= ok;
             System.out.printf(Locale.ROOT, "%s %s: %.0f m2 in the air before, %.0f a second later, %.2f %% of it not in the account, runaway told %d times%n", ok ? "mended" : "FAILED spoilt", what, air, held, 100 * lost, e.runaway.times - faults);
         }
+        // a driver that always does so: it ends
+        int n = 0; Matter m = play.matter; for (; n < 9 && !MatterEngine.unmarked; n++) { m.engine.lost = true; play.to(play.air.now + .05); double now = play.air.now; play = new LabPlay(new MatterLab(LabScenes.world("strike"), 96, out), play.eye, m, play.air); play.join(now); }
+        boolean ends = MatterEngine.unmarked && n == Matter.OFTEN; System.out.printf("%s: smoke that was lost again and again began anew %d times more, then no more%n", ends ? "mended" : "FAILED spoilt", n); good &= ends;
         if (!good) System.exit(1);
     }
 }

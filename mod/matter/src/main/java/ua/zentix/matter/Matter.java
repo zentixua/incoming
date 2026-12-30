@@ -1093,6 +1093,9 @@ public final class Matter {
     /** It went on unseen since the last frame: that one's length tells nothing of how fast the game draws. */
     private boolean away;
 
+    /** So often, each time within half a minute of the last, the smoke begins anew for a card that lost its memory. */
+    static final int OFTEN = 3; private int losses; private long lostAt;
+
     /** Brings the matter to this frame's moment, or, not {@code seen}, to a tick's of a client that draws none. */
     void advance(ClientLevel level, Vec3 eye, float partial, boolean seen) {
         if (world != level) {      // another dimension: its matter stays there
@@ -1100,7 +1103,11 @@ public final class Matter {
             if (events.isEmpty()) return;
         }
         // the card lost its memory: what still burns gives its smoke again from the next frame on, what is over is gone. The pictures of the frames before are spoilt as well
-        if (engine != null && engine.lost) { LOG.warn("{}", engine.spoilt); pass.release(); again(); return; }
+        if (engine != null && engine.lost) {
+            long at = System.nanoTime(); losses = at - lostAt < 30_000_000_000L ? losses + 1 : 1; lostAt = at; LOG.warn("{}", engine.spoilt);
+            if (losses > OFTEN) { MatterEngine.unmarked = true; LOG.warn("[matter] spoilt {} times in a row: this is no accident, what the card gives back is not judged any more", losses); }
+            pass.release(); again(); return;
+        }
         if (engine != null && engine.spoilt != null) { LOG.warn("{}", engine.spoilt); engine.spoilt = null; }
         // a leap across the world: the origin stays while matter is there, and so far from it a float has steps of centimetres
         if (engine != null && !idle && far(eye.x - originX, eye.z - originZ)) { drop(s -> far(s.at.x - eye.x, s.at.z - eye.z)); again(); }
