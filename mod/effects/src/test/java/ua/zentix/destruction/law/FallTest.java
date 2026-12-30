@@ -219,6 +219,25 @@ class FallTest {
         }
     }
 
+    /** A deck between piers, cut across the middle of a span: each half was held from both ends and is held by one now. Past its reach it comes down; a short one stays, and so does one that was built to reach out so. */
+    @Test
+    void halfOfASpanDoesNotReachOutAsTheSpanDid() {
+        for (Stuff of : new Stuff[]{Stuffs.CONCRETE, Stuffs.MASONRY}) for (int span : new int[]{8, 30}) {
+            Town t = new Town().box(0, 14, 0, 3 * span, 14, 4, of).box(0, 13, 0, 3 * span, 15, 0, of).box(0, 13, 4, 3 * span, 15, 4, of);
+            for (int x = 0; x <= 3 * span; x += span) t.box(x, 0, 0, x, 13, 4, of);
+            int mid = span + span / 2, half = 0;
+            for (int[] b : go("deck of " + of.name() + ", span " + span + " cut in the middle", t, box(t, mid, 13, 0, mid + 1, 15, 4)).fell) if (b[0] > span && b[0] < mid) half++;
+            int all = (span / 2 - 1) * 9;
+            assertTrue(span == 8 ? half == 0 : half > all * .9, of.name() + ", span " + span + ": " + half + " of " + all);
+        }
+        // on piers narrower than the deck its edges go on past them: the next span is no hold for the half of this one
+        Town narrow = new Town().box(0, 14, 0, 90, 14, 6, Stuffs.CONCRETE).box(0, 13, 0, 90, 15, 0, Stuffs.CONCRETE).box(0, 13, 6, 90, 15, 6, Stuffs.CONCRETE);
+        for (int x = 0; x <= 90; x += 30) narrow.box(x, 0, 1, x, 13, 5, Stuffs.CONCRETE);
+        assertTrue(go("deck on narrow piers, cut in the middle", narrow, box(narrow, 45, 13, 0, 46, 15, 6)).fell.size() > 250);
+        Town built = new Town().box(0, 0, 0, 3, 13, 4, Stuffs.CONCRETE).box(-14, 14, 0, 17, 14, 4, Stuffs.CONCRETE);
+        assertTrue(go("deck built to reach out, one block of it", built, box(built, 17, 14, 0, 17, 14, 0)).fell.isEmpty());
+    }
+
     /** Glass walls did hold a wide roof, whatever single post stands beside: with all of them gone it comes down. */
     @Test
     void aWideRoofOnGlassGoesWithItsGlass() {
