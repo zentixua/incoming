@@ -497,8 +497,7 @@ public final class Fragments {
                 // only the floor below the centre: wall-breach bounds also touch neighbouring side blocks; checking them
                 // would raise the piece by a block, into the wall above the breach
                 out = true;
-                for (int i = 0; i < 4 && !level.noCollision(new net.minecraft.world.phys.AABB(x - 0.05, getBoundingBox().minY, z - 0.05, x + 0.05,
-                        getBoundingBox().minY + 0.5 * bbHeight, z + 0.05)); i++) {
+                for (int i = 0; i < 4 && !free(getBoundingBox().minY, getBoundingBox().minY + 0.5 * bbHeight); i++) {
                     setPos(x, y + 0.25, z);
                     yo = y;
                 }
@@ -531,6 +530,12 @@ public final class Fragments {
             // tumbles faster with faster airflow around it
             spin = Math.copySign((float) Math.min(0.8, 0.1 + 0.25 * rel), spin);
             angle += spin;
+        }
+
+        /** No block round its middle from {@code low} to {@code high}; most start in the open their own block has left, which needs no sweep. */
+        private boolean free(double low, double high) {
+            return OpenBox.clear(level, x - 0.05, low, z - 0.05, x + 0.05, high, z + 0.05, 0, 0, 0)
+                    || level.noCollision(new AABB(x - 0.05, low, z - 0.05, x + 0.05, high, z + 0.05));
         }
 
         /**
