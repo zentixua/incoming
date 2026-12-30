@@ -43,6 +43,7 @@ final class DevBench extends DevTake {
     /** Of the same, no sums: bytes of the textures and of the buffers that live now. */
     private static final int TEXTURES = CALLS.length, BUFFERS = TEXTURES + 1;
     private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    private static final com.sun.management.OperatingSystemMXBean PROCESS = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
     private record Step(double at, String line) {}
 
@@ -64,7 +65,7 @@ final class DevBench extends DevTake {
     private long last;
     /** Of the client's ticks since the window opened: how many, all of them, the longest, our listeners' part, ns; allocated in them, bytes. */
     private long ticks, tickSum, tickMax, tickOurs, tickBytes, tickBegan, tickMark, tickHeld;
-    private long collections, collecting, allRender, all, heapMost, cardLeast = Long.MAX_VALUE, texturesMost, buffersMost, asked;
+    private long collections, collecting, allRender, all, cpuRender, cpuServer, cpuAll, heapMost, cardLeast = Long.MAX_VALUE, texturesMost, buffersMost, asked;
 
     /** {@code script}: commands of the scene, the first at its zero, each further one after {@code ;; @<s>}; one that begins with {@code ui} opens the console ({@link UiScene}). */
     DevBench(String zero, double from, double seconds, String script, Path out, Consumer<String> answer) {
@@ -159,6 +160,7 @@ final class DevBench extends DevTake {
             FrameChain.start(frames::add, CALLS.length + 1, this::count);
             card.count(); collections = -collected(false); collecting = -collected(true);
             allRender = -THREADS.getCurrentThreadAllocatedBytes(); all = -THREADS.getTotalThreadAllocatedBytes();
+            cpuRender = -THREADS.getCurrentThreadCpuTime(); cpuServer = -server(mc); cpuAll = -PROCESS.getProcessCpuTime();
             start = last = now;
             return false;
         }
@@ -167,20 +169,24 @@ final class DevBench extends DevTake {
         if (now - asked > 1_000_000_000L) {
             asked = now;
             heapMost = Math.max(heapMost, Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory());
-            // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, KB
-            if (GL.getCapabilities().GL_NVX_gpu_memory_info) cardLeast = Math.min(cardLeast, GL11C.glGetInteger(0x9049) * 1024L);
+            // GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX and _DEDICATED_VIDMEM_NVX, KB; a processor that draws answers too
+            if (GL.getCapabilities().GL_NVX_gpu_memory_info && GL11C.glGetInteger(0x9047) > 2_000_000) cardLeast = Math.min(cardLeast, GL11C.glGetInteger(0x9049) * 1024L);
             if (calls != 0) { texturesMost = Math.max(texturesMost, MemoryUtil.memGetLong(calls + 8L * TEXTURES)); buffersMost = Math.max(buffersMost, MemoryUtil.memGetLong(calls + 8L * BUFFERS)); }
         }
-        return at >= from + seconds && end(report(now));
+        return at >= from + seconds && end(report(mc, now));
     }
+
+    /** Processor time of the world's own server, ns. */
+    private static long server(Minecraft mc) { var s = mc.getSingleplayerServer(); return s == null ? 0 : THREADS.getThreadCpuTime(s.getRunningThread().threadId()); }
 
     private static long collected(boolean time) {
         return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b -> time ? b.getCollectionTime() : b.getCollectionCount()).sum();
     }
 
-    private String report(long now) {
+    private String report(Minecraft mc, long now) {
         collections += collected(false); collecting += collected(true);
         allRender += THREADS.getCurrentThreadAllocatedBytes(); all += THREADS.getTotalThreadAllocatedBytes();
+        cpuRender += THREADS.getCurrentThreadCpuTime(); cpuServer += server(mc); cpuAll += PROCESS.getProcessCpuTime();
         double[] clock = card.stop(), server = serverTicks(start, now);
         double span = (now - start) / 1e9;
         long epoch = System.currentTimeMillis() - (System.nanoTime() - start) / 1_000_000;
@@ -193,6 +199,8 @@ final class DevBench extends DevTake {
         say.put("tick_ours", tickOurs / 1e6 / Math.max(ticks, 1)); say.put("tick_bytes", tickBytes / Math.max(ticks, 1));
         say.put("server_ticks", server.length); say.put("server_mean", Arrays.stream(server).average().orElse(0)); say.put("server_p95", at(server, .95)); say.put("server_max", at(server, 1));
         say.put("collections", collections); say.put("collecting_ms", collecting); say.put("heap_most", heapMost);
+        // the profiler's samples are shares of these
+        say.put("cpu_render_ms", cpuRender / 1e6); say.put("cpu_server_ms", cpuServer / 1e6); say.put("cpu_all_ms", cpuAll / 1e6);
         say.put("bytes_render", allRender); say.put("bytes_all", all);
         if (cardLeast != Long.MAX_VALUE) say.put("card_free_least", cardLeast);
         if (calls != 0) { say.put("card_textures_most", texturesMost); say.put("card_buffers_most", buffersMost); }

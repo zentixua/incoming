@@ -60,7 +60,9 @@ Which tool for which job: the table in AGENTS.md. Here every script by name, wit
 - `wave_passport/`: a dust wave's motion, crest and light in numbers from its frames and camera (the far roll, the mass near the eye, the light of the crest; what a take is: the header of its `source`), beside those of the reference in `docs/design/wave-passport.md`.
 - `matter_scenes/` (README there): the hard scenes for smoke, dust and haze (house, pit, street, sand, afar, inside,
   night, raid, nuclear haze) played in the sandbox; frame sheets per scene and branch, for the picture only, not cost.
-- `dev_client.sh probe` (skill `client-runs`): the only measure of speed; `FrameProfile.java` reads what it recorded.
+- `dev_client.sh probe` (skill `client-runs`): the speed of one change; `FrameProfile.java` reads what it recorded.
+- `client_bench.sh` (`client_bench.py`, `BenchProfile.java`, `gl_count/`): the whole client by system in nine fixed scenes, from idle to 1 Mt beside a town, on a card or on the processor: time on each thread, garbage, calls of the
+  driver, memory, the card by pass; `table <before> <after>` lays runs side by side. A new package of ours gets its system in `BenchProfile.SYSTEMS`, or it is counted as "other of ours".
 - `replayscan/` (README there): a Flashback replay analysed by the game into tables (events, paths, visibility, ground
   at explosions) and `replaydb.py` (DuckDB) for video plans; filming plans checked frame by frame
   (`-Dreplayscan.film`). `clips/` (README): moments, filming plans, editing. `replay_payloads.py`: replay bytes per

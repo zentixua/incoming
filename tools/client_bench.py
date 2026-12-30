@@ -9,6 +9,25 @@ import sys
 ORDER = "idle map salvo raid tower fire near far city".split()
 
 
+def scaled(r):
+    """The kernel's timer may tick more seldom than the profiler asks (every 4 ms in a virtual machine): the samples are shares of the processor time the machine itself counted."""
+    for thread, known in (("render", "cpu_render_ms"), ("server", "cpu_server_ms")):
+        rows = [x for x in r["prof"] if x[0] in ("cpu", "method") and x[1] == thread]
+        seen = sum(float(x[4]) for x in rows if x[0] == "cpu")
+        if not seen or known not in r["n"]: continue
+        k = r["n"][known] / seen
+        r.setdefault("scale", {})[thread] = k
+        for x in rows:
+            for i in (4, 5):
+                if x[0] == "cpu" or i == 5: x[i] = str(float(x[i]) * k)
+    # the others by the same measure
+    k = r.get("scale", {}).get("render", 1)
+    for x in r["prof"]:
+        if x[1] in ("render", "server"): continue
+        if x[0] == "cpu": x[4], x[5] = str(float(x[4]) * k), str(float(x[5]) * k)
+        elif x[0] == "method": x[5] = str(float(x[5]) * k)
+
+
 def read(folder):
     """scene -> list of rounds: numbers, pieces, the profile, the passes of the smoke"""
     scenes = collections.defaultdict(list)
@@ -23,6 +42,7 @@ def read(folder):
                 except ValueError: r["n"][k] = v[0]
         base = f[:-4]
         if os.path.exists(base + ".prof"): r["prof"] = [l.rstrip("\n").split("\t") for l in open(base + ".prof")]
+        scaled(r)
         for line in open(base + ".passes", errors="replace") if os.path.exists(base + ".passes") else ():
             m = re.search(r"PASSES of (\d+) frames, card's ms a frame [\d.]+:(.*)", line)
             if not m: continue
@@ -101,8 +121,8 @@ def report(folder):
     matrix("Server thread, processor ms a second", scenes, {s: systems(data[s], "cpu", "server", None, whole) for s in scenes}, 1, 0.5)
     matrix("Background threads, processor ms a second (1000: one core)", scenes, {s: systems(data[s], "cpu", "background", None, whole) for s in scenes}, 0, 2)
     print("### Threads, processor ms a second\n")
-    rows = []
-    for t in ("render", "server", "background", "collector", "compiler", "drawing", "other"):
+    rows = [["the whole game, by the system's own count"] + second("cpu_all_ms", 1)]
+    for t in ("render", "server", "background", "collector", "compiler"):
         rows.append([t] + [show(sum(systems(data[s], "cpu", t, None, whole).values()), 0) for s in scenes])
     table([""] + scenes, rows)
 
@@ -153,8 +173,8 @@ def beside(folders):
     all_data = [read(f) for f in folders]
     scenes = [s for s in ORDER if all(s in d for d in all_data)]
     keys = [("frames a second", lambda r: r["n"]["frames"] / r["n"]["seconds"]), ("frame, 95 of 100 under, ms", lambda r: r["n"]["frame_p95"]), ("card, ms a frame", lambda r: sum(p["card_ms"] for p in r["piece"].values())),
-            ("client tick, ms", lambda r: r["n"]["tick_mean"]), ("our time on the render thread, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "render" and x[3] != "game") / r["n"]["seconds"]),
-            ("our background time, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "background" and x[3] != "game") / r["n"]["seconds"]),
+            ("client tick, ms", lambda r: r["n"]["tick_mean"]), ("our time on the render thread, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "render" and x[3] not in ("game", "the bench itself")) / r["n"]["seconds"]),
+            ("our background time, ms/s", lambda r: sum(float(x[4]) for x in r["prof"] if x[0] == "cpu" and x[1] == "background" and x[3] not in ("game", "the bench itself")) / r["n"]["seconds"]),
             ("garbage, MB/s", lambda r: r["n"]["bytes_all"] / 2 ** 20 / r["n"]["seconds"]), ("draw calls a frame", lambda r: sum(p.get("draws", 0) for p in r["piece"].values()))]
     rows = []
     for s in scenes:

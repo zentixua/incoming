@@ -14,6 +14,7 @@ import jdk.jfr.consumer.*;
 class BenchProfile {
     /** System and the classes of it, as the beginnings of their names after {@code ua.zentix.}; the zones of docs and tasks. */
     private static final String[][] SYSTEMS = {
+            {"the bench itself", "incoming.client.fx.layer.FrameChain", "incoming.client.fx.layer.GpuTimer", "incoming.scenario"},
             {"scars", "incoming.client.nuclear.FlashMarks", "incoming.client.FlashBurn", "incoming.client.BurntAhead", "incoming.client.BurntChunk", "incoming.client.FlashSections", "incoming.client.SectionMarks",
                     "incoming.client.KeptSection", "incoming.client.Bare", "incoming.client.sodium", "incoming.client.Finished", "incoming.nuclear.world.ColumnScar", "incoming.nuclear.world.ScarQueue", "incoming.nuclear.world.Scorch",
                     "incoming.nuclear.world.Flash"},
@@ -42,8 +43,7 @@ class BenchProfile {
             {"net-start", "incoming.net", "incoming.registry", "incoming.client.StrikeWarm"},
     };
     /** Between the caller and the work: whoever called them pays. */
-    private static final List<String> COMMON = List.of("base.", "incoming.util", "incoming.work", "incoming.client.IncomingClient", "incoming.client.fx.layer.FrameChain", "incoming.client.fx.layer.GpuTimer", "incoming.scenario",
-            "incoming.client.ClientTicks", "incoming.client.fx.FxLayer");
+    private static final List<String> COMMON = List.of("base.", "incoming.util", "incoming.work", "incoming.client.IncomingClient", "incoming.client.ClientTicks");
     private static final Map<String, String> KNOWN = new HashMap<>();
 
     private static String system(String type) {
@@ -109,7 +109,7 @@ class BenchProfile {
                     String where = t.equals("render") ? w.tick ? "tick" : "frame" : "-", key = t + "\t" + where + "\t" + w.system;
                     double[] c = cpu.computeIfAbsent(key, k -> new double[2]);
                     c[0] += ms; if (w.driver) c[1] += ms;
-                    if (!w.system.equals("game")) methods.merge(key + "\t" + w.method, ms, Double::sum);
+                    if (!w.system.equals("game") && !w.system.equals("the bench itself")) methods.merge(key + "\t" + w.method, ms, Double::sum);
                 } else if (type.equals("jdk.ObjectAllocationInNewTLAB") || type.equals("jdk.ObjectAllocationOutsideTLAB")) {
                     String t = thread(e.getThread());
                     Whose w = whose(e.getStackTrace());

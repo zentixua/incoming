@@ -10,7 +10,7 @@
 # on the processor, its calls of the driver and the bytes given to the card (devtest DevBench, tools/gl_count); the smoke's passes on the card (-Dmatter.passes); collections; memory of the card.
 # Without a card the processor draws: the pieces' card column and every "driver" number mean nothing, the smoke is coarser (-Dmatter.bricks=192), frames are few: read our own code's time, garbage and calls there.
 # --weak: a weak computer as far as one can be had here: 6 GB heap, four threads, OpenGL 4.1 without compute shaders (Mesa alone can be told so). --no-card-passes: without the stamps between the smoke's passes.
-# Files: mod/run/bench/<name>/<scene>.<round>.{tsv,prof,passes}; the recordings stay beside them (.jfr).
+# Files: mod/run/bench/<name>/<scene>.<round>.{tsv,prof,passes,png}, the picture from the scene's end; the recordings stay beside them (.jfr).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=tools/dev_client.sh RUN=mod/run/client world=mod/run/sandbox/saves/incoming_sandbox
@@ -40,7 +40,7 @@ flags="$passes -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints"
 if command -v gcc > /dev/null; then
   mkdir -p mod/build; gcc -shared -fPIC -O1 -o mod/build/libglcount.so tools/gl_count/count.c -ldl; flags="$flags -Dorg.lwjgl.opengl.libname=$PWD/mod/build/libglcount.so"
 else echo "no gcc: the calls of the driver are not counted" >&2; fi
-if [ -z "$card" ]; then size=${size:-640x360}; flags="$flags -Dmatter.bricks=192"; export INCOMING_SOFT_HEAP=${INCOMING_SOFT_HEAP:-5g} INCOMING_SOFT_RESERVE_MB=${INCOMING_SOFT_RESERVE_MB:-1000}; fi
+if [ -z "$card" ]; then size=${size:-320x200}; flags="$flags -Dmatter.bricks=192"; export INCOMING_SOFT_HEAP=${INCOMING_SOFT_HEAP:-5g} INCOMING_SOFT_RESERVE_MB=${INCOMING_SOFT_RESERVE_MB:-1000}; fi
 wrap=()
 if [ -n "$weak" ]; then
   export MESA_GL_VERSION_OVERRIDE=4.1FC MESA_GLSL_VERSION_OVERRIDE=410 INCOMING_SOFT_HEAP=6g
@@ -52,6 +52,15 @@ trap '$D stop > /dev/null 2>&1 || true' EXIT
 [ -d "$world" ] || { INCOMING_SANDBOX_START=900 tools/sandbox.sh start --size 640x360; tools/sandbox.sh stop; }
 say() { $D cmd "$1" > /dev/null 2>&1 || true; }
 begin() { "${wrap[@]}" $D start client-bench "$@" $view ${size:+--size "$size"}; }
+# the mod rehearses its programs and a strike's code in a session's first seconds, minutes where a processor draws: nothing is measured meanwhile
+rehearsed() {
+  local i log=$RUN/logs/latest.log
+  for i in $(seq 150); do
+    grep -aq "landing rehearsed" "$log" && grep -aq "rehearsal over\|rehearsal given up\|needs OpenGL 4.3" "$log" && return
+    sleep 2
+  done
+  echo "the rehearsals did not end within 5 min: the first scene holds a part of them" >&2
+}
 
 kept="$(git rev-parse --path-format=absolute --git-common-dir)/../mod/run/dev-worlds/client-bench"
 if [ ! -d "${INCOMING_WORLDS:-}/client-bench" ] && [ ! -d "$kept" ]; then
@@ -102,13 +111,16 @@ take() {
   $D bench "$name $zero $from $seconds $commands" || { "$ASPROF" stop "$pid" > /dev/null; tail -n 3 "$RUN/logs/latest.log" >&2; return 1; }
   "$ASPROF" stop -o jfr -f "$out/$name.jfr" "$pid" > /dev/null
   cp "$RUN/bench/$name.tsv" "$out/$name.tsv"
+  # how it looked as it ended: whether the scene was the scene
+  $D shot "bench-$name" --settle 0 > /dev/null && mv "$RUN/shots/bench-$name.png" "$out/$name.png" || true
   tail -c +$((at + 1)) "$RUN/logs/latest.log" | grep -a 'PASSES\|bricks of\|Can.t keep up\|failed\|ERROR' > "$out/$name.passes" || true
   "$(dirname "$(cat "$RUN/dev/java")")/java" tools/BenchProfile.java "$out/$name.jfr" "$(awk -F'\t' '$1 == "from_ms" { print $2 }' "$out/$name.tsv")" "$(awk -F'\t' '$1 == "to_ms" { print $2 }' "$out/$name.tsv")" 1 2> /dev/null > "$out/$name.prof"
 }
+rehearsed
 $D bench "warm flash 0 6 incoming nuke now at 0.5 65 -1500.5 15" > /dev/null || true
 for r in $(seq "$rounds"); do for s in ${only//,/ }; do
   # a burst's ruins and smoke stay with the session on a processor's small heap: a new one for each
-  if [ -z "$card" ] && [[ $s =~ ^(near|far|city)$ ]]; then $D stop > /dev/null; begin > /dev/null; else $D again > /dev/null; fi
+  if [ -z "$card" ] && [[ $s =~ ^(near|far|city)$ ]]; then $D stop > /dev/null; begin > /dev/null; rehearsed; else $D again > /dev/null; fi
   sleep 5
   take "$s" "$r" || echo "scene $s failed" | tee -a "$out/about"
 done; done
