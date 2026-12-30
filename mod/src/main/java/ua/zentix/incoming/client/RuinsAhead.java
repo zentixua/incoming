@@ -1169,6 +1169,8 @@ public final class RuinsAhead {
         for (boolean s : t.split) two |= s;
         if (!two) return false;
         t.stage = BARE;
+        // nobody looks at it from now on, and the flash may have marked it otherwise than foreseen a moment ago
+        t.marks = marks(t);
         lost(t);
         // its ruins may be here already
         if (!t.arrived) {

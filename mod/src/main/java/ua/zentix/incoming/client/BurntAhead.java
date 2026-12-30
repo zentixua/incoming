@@ -20,6 +20,7 @@ import ua.zentix.incoming.client.replay.Replay;
 import ua.zentix.incoming.net.S2C;
 import ua.zentix.incoming.nuclear.flash.FlashMarks;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -174,16 +175,19 @@ public final class BurntAhead {
     }
 
     private static void drop(Predicate<Land> which) {
-        for (var it = LAND.values().iterator(); it.hasNext(); ) {
-            Land l = it.next();
-            if (!which.test(l)) continue;
-            it.remove();
-            for (long s : l.reaches) {
-                // a neighbour's edge was drawn as if this one had burnt too
-                if (SHOWN.remove(s) != NOBODY && !l.burnt) dirty(s);
-                outdated(s);
-            }
+        List<Land> gone = new ArrayList<>();
+        for (Land l : LAND.values()) if (which.test(l)) gone.add(l);
+        if (gone.isEmpty()) return;
+        LAND.values().removeAll(gone);
+        // a neighbour's edge was drawn as if this one had burnt too: asked of all of them before any is forgotten
+        LongOpenHashSet owed = new LongOpenHashSet();
+        for (Land l : gone) if (!l.burnt) for (long s : l.reaches) if (SHOWN.containsKey(s)) owed.add(s);
+        for (Land l : gone) for (long s : l.reaches) {
+            SHOWN.remove(s);
+            if (WAITS.remove(s) != NOBODY) owed.add(s);
+            outdated(s);
         }
+        for (long s : owed) dirty(s);
         // nobody hears of changes while there is nothing: what stays here would pass for the land of the next flash
         if (LAND.isEmpty()) {
             SHOWN.clear();
