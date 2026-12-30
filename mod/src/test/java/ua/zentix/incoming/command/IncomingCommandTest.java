@@ -210,6 +210,54 @@ class IncomingCommandTest {
         }
     }
 
+    /** What follows a target is one branch of the tree under all of them: it runs the order of the target and weapon it was read after. */
+    @Test
+    void whatFollowsATargetReachesThatTargetsOrder() throws CommandSyntaxException {
+        ServerLevel level = mock(ServerLevel.class);
+        Vec3 point = new Vec3(10.25, 64.5, 20.75);
+        var from = new ua.zentix.incoming.strike.LaunchOrigin.Place(new Vec3(30.25, 0, 40.75));
+        Waypoints via = new Waypoints(List.of(new Vec3(1.5, 0, 2.5), new Vec3(3.5, 0, 4.5)));
+        for (var weapon : Map.of("missile", WeaponType.MISSILE, "lancet", WeaponType.LOITER).entrySet()) {
+            for (var target : Map.of("at 10.25 64.5 20.75", point, "me", Vec3.ZERO).entrySet()) {
+                try (var actions = mockStatic(ServerActions.class)) {
+                    dispatcher.execute("incoming salvo " + weapon.getKey() + " 3 7 " + target.getKey() + " from 30.25 40.75 via 1.5 2.5 3.5 4.5 tag wave1", source(2, false, level));
+                    ServerActions.Aim aim = new ServerActions.Aim(new Target.Point(target.getValue()), target.getValue(), null);
+                    actions.verify(() -> ServerActions.dispatch(isNull(), eq(level), eq("test"), eq(0f), eq(weapon.getValue()), eq(3), eq(7), eq(aim), eq(Loadout.Nuke.DEFAULT),
+                            eq(via), eq(from), eq("wave1"), any(), any()));
+                }
+            }
+        }
+    }
+
+    /** The same through a redirect: {@code /execute … run incoming …}, and an alias of another mod that leads straight to a target. */
+    @Test
+    void whatFollowsATargetReachesItThroughARedirect() throws CommandSyntaxException {
+        ServerLevel level = mock(ServerLevel.class);
+        dispatcher.register(net.minecraft.commands.Commands.literal("run").redirect(dispatcher.getRoot()));
+        dispatcher.register(net.minecraft.commands.Commands.literal("volley").redirect(node("incoming", "salvo", "missile", "count", "spread", "me")));
+        for (String command : List.of("run incoming nuke at 10.25 64.5 20.75 50 air prep 10 from 30 40 tag a", "run incoming salvo missile 1 0 me from 30 40 tag a")) {
+            try (var actions = mockStatic(ServerActions.class)) {
+                dispatcher.execute(command, source(2, false, level));
+                actions.verify(() -> ServerActions.dispatch(isNull(), eq(level), any(), any(Float.class), any(), eq(1), eq(0), any(), any(), eq(Waypoints.NONE),
+                        eq(new ua.zentix.incoming.strike.LaunchOrigin.Place(new Vec3(30.5, 0, 40.5))), eq("a"), any(), any()));
+            }
+        }
+        // the alias skipped the count: what is missing is told as such
+        assertThrows(IllegalArgumentException.class, () -> dispatcher.execute("volley tag a", source(2, false, level)));
+    }
+
+    /** The whole tree goes to every player who joins: its repeated branches are the same nodes, sent once (they were 2300, 23 KB of it). */
+    @Test
+    void repeatedBranchesAreSharedNodes() {
+        Set<CommandNode<CommandSourceStack>> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        var next = new java.util.ArrayDeque<>(dispatcher.getRoot().getChildren());
+        while (!next.isEmpty()) {
+            CommandNode<CommandSourceStack> node = next.poll();
+            if (seen.add(node)) next.addAll(node.getChildren());
+        }
+        assertTrue(seen.size() < 300, seen.size() + " nodes");
+    }
+
     @Test
     void nuclearCommandPassesSelectedSiteToLaunch() throws CommandSyntaxException {
         ServerLevel level = mock(ServerLevel.class);

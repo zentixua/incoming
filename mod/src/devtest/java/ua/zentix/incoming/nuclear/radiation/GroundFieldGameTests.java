@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Fallout on the ground by its law to the end ({@code docs/design/time.md} §8.3 rules 4 and 7, §9 change 8, §10 #14):
+ * Fallout on the ground by its law to the end ({@code docs/design/time.md} §8.3 rules 4 and 7):
  * against a live server, a detonation forgotten at day 7 of its clock hands its fallout to a ground field with no step in the
  * dosimeter; fallout that landed after the show reads its landing age; a field reads nothing beyond its reach, is saved and
  * cleared; a night someone stayed awake for moves the dose on the ground, not the air. Detached event lists: no world work.
