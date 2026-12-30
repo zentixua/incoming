@@ -340,6 +340,7 @@ public final class FxLayer {
         // occluders at the eye — for the shadow of direct light (world blocks, not frame depth): while any source
         // lights the world, on screen or not, so turning toward a fire finds its shadows ready
         boolean blocks = HeatPass.solids(heat, level, view.camera());
+        HalfPass.rehearsing = warmup < PASSES;
         if (warmup < PASSES) rehearse(warmup, view);
         FrameChain.mark("layer, gathering");
         NukePass.Frame nuke = NukePall.frame(level, view.camera(), view.partial());
@@ -547,7 +548,7 @@ public final class FxLayer {
         QUADS.part(was);
         QUADS.seenBy(0);
         if (pass > GLOW_PASS) return;
-        // the program with the tubes too: one without smoke before the quad
+        // the program with the tubes too: one without smoke, nearer than the quad
         SmokeTubes.Node a = new SmokeTubes.Node(), b = new SmokeTubes.Node();
         a.sigma = b.sigma = 1;
         a.x = f.x() * 8 + l.x(); a.y = f.y() * 8 + l.y(); a.z = f.z() * 8 + l.z();

@@ -68,6 +68,8 @@ final class HalfPass {
     private static boolean[] soft = new boolean[0];
     /** They are this frame's. */
     private static boolean screened;
+    /** A frame of the warm-up ({@code FxLayer.rehearse}): each program draws, however little. */
+    static boolean rehearsing;
     private static int[] tiles = new int[0], trails = new int[0];
     private static int[] VIEWPORT = new int[4];
     /** Last frame: quads by kind and lays, for the scenario line. */
@@ -480,7 +482,7 @@ final class HalfPass {
         int[] t = tiles;
         LayerPrograms.runs(from, to, k -> trails[k] != 0 && (PLAN.where[k] & here) != 0 && t[4 * k] <= t[4 * k + 2],
                 k -> (PLAN.where[k] & here) == 0 ? 0 : Math.max(0, t[4 * k + 2] - t[4 * k] + 1) * Math.max(0, t[4 * k + 3] - t[4 * k + 1] + 1),
-                (int) (PLAN.tilesX * PLAN.tilesY / 4 * pixel * pixel), run);
+                rehearsing ? 0 : (int) (PLAN.tilesX * PLAN.tilesY / 4 * pixel * pixel), run);
     }
 
     private static void layerBlend() {
