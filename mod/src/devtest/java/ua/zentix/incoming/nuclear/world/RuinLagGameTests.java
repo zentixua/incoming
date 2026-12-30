@@ -211,11 +211,15 @@ public final class RuinLagGameTests {
     }
 
     /**
-     * Bench (log only, {@code -PgametestOnly=nuke_mixed_digest}): the plans of land with a little of everything, over whole, absent and already ruined
+     * Runs only alone ({@code -PgametestOnly=nuke_mixed_digest}): the plans of land with a little of everything, over whole, absent and already ruined
      * neighbours, as one digest for each distance. A change of the solvers that is to change nothing keeps them.
      */
     @GameTest(template = "range", batch = "nuke_mixed_digest", timeoutTicks = 60_000, skyAccess = true, manualOnly = true)
     public static void mixedLandDigest(GameTestHelper h) {
+        if (!System.getProperty("incoming.gametest.only", "").equals("nuke_mixed_digest")) {
+            h.succeed();
+            return;
+        }
         ServerLevel level = h.getLevel();
         ChunkPos mid = new ChunkPos(70_000, 70_000);
         int r = 2, seen = r + 2 * RuinPlanner.REACH;
@@ -233,7 +237,7 @@ public final class RuinLagGameTests {
                         ChunkPos at = new ChunkPos(mid.x + x + k % 5 - 2, mid.z + z + k / 5 - 2);
                         RuinContext.Grid of = ctx.grid(level, at, false);
                         RuinPlan own = RuinPlanner.finish(of, Collapse.solve(of));
-                        g.shots()[k] = ChunkShot.take(level.getChunk(at.x, at.z), new RuinContext.Applied(own.oldBlocks(), new short[256]), null);
+                        g.shots()[k] = ChunkShot.take(ruined(level, own, level.getChunk(at.x, at.z)), new RuinContext.Applied(own.oldBlocks(), new short[256]), null);
                     }
                     RuinPlan plan = RuinPlanner.finish(g, Collapse.solve(g));
                     digest[way] = digest[way] * 31 + plan.fireCount() * 7L + plan.fluidTickCount() * 13L + plan.outsideCount();
@@ -247,6 +251,15 @@ public final class RuinLagGameTests {
             h.assertTrue(digest[0] == digest[2], "a ruined neighbour's old blocks give another plan than the neighbour whole");
         }
         h.succeed();
+    }
+
+    /** The chunk as this plan leaves it, beside the world's own. */
+    private static LevelChunk ruined(ServerLevel level, RuinPlan plan, LevelChunk chunk) {
+        LevelChunk out = new LevelChunk(level, chunk.getPos(), net.minecraft.world.level.chunk.UpgradeData.EMPTY, new net.minecraft.world.ticks.LevelChunkTicks<>(),
+                new net.minecraft.world.ticks.LevelChunkTicks<>(), 0, plan.testAppliedCopy(level, chunk), null, null);
+        net.minecraft.world.level.levelgen.Heightmap.primeHeightmaps(out, java.util.Set.of(RuinPlan.HEIGHTMAP_TYPES));
+        out.getSkyLightSources().fillFrom(out);
+        return out;
     }
 
     /** Hills, pools, trees, piers, halls and things that hang on others, drawn from the place. */
