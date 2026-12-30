@@ -10,11 +10,10 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The ruin write ({@link RuinPlan} {@code write}) stays in small phases. A single write method compiles to a 100-135 kB
+ * The ruin write ({@link RuinWrite}) stays in small phases. A single write method compiles to a 100-135 kB
  * unit and recompiles on each branch first taken at the front (1 Mt over a city at 3 km: six C2 recompiles, 3.85 CPU-s in
  * the 4 s of the front, on cores the client's render thread waits for). Bytecode size stands in for compiled size: with
  * small phases the largest compile of a write phase at that front is 35 kB. Read from the class files without loading Minecraft.
@@ -22,19 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RuinWriteShapeTest {
     /** Bytecode bytes a write phase may have: under a quarter of the 2,550-byte single method. */
     private static final int PHASE_BYTES = 600;
-    /** {@code RuinPlan.write}'s descriptor start: other methods named write (serializers) are not the ruin write. */
-    private static final String WRITE = "write(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/LevelChunk;";
-
     @Test
     void writeAndEachPhaseStaySmall() throws IOException {
-        Map<String, Integer> plan = codeLengths("RuinPlan");
-        Map.Entry<String, Integer> write = plan.entrySet().stream().filter(e -> e.getKey().startsWith(WRITE)).findFirst().orElse(null);
-        assertNotNull(write, "RuinPlan ruin write not found: " + plan.keySet());
-        assertTrue(write.getValue() <= PHASE_BYTES, "RuinPlan." + write.getKey() + " is " + write.getValue() + " bytecode bytes");
-        Map<String, Integer> phases = codeLengths("RuinPlan$Write");
-        assertFalse(phases.isEmpty(), "RuinPlan$Write not found");
+        Map<String, Integer> phases = codeLengths("RuinWrite");
+        assertFalse(phases.isEmpty(), "RuinWrite not found");
         for (Map.Entry<String, Integer> e : phases.entrySet()) {
-            assertTrue(e.getValue() <= PHASE_BYTES, "RuinPlan$Write." + e.getKey() + " is " + e.getValue() + " bytecode bytes");
+            assertTrue(e.getValue() <= PHASE_BYTES, "RuinWrite." + e.getKey() + " is " + e.getValue() + " bytecode bytes");
         }
     }
 

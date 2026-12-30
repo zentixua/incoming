@@ -539,20 +539,20 @@ public final class ScarQueue {
             Incoming.LOG.info("Ruins for detonation #{}: unplaced {} chunks (in the zone behind the wave {}, beyond its edge {}), queued {}{}", detonation,
                     left.size(), inZone, left.size() - inZone, queued, inZone == 0 ? "" : "; in the zone: " + some);
         }
-        long[] ph = RuinPlan.PHASES;
+        long[] ph = RuinWrite.PHASES;
         Incoming.LOG.info("Ruins: chunk swap by phase (total since start, ms) — check {}, sections {}, heightmaps {}, light and packets {}, block entities {}",
                 ph[0] / 1_000_000, ph[1] / 1_000_000, ph[2] / 1_000_000, ph[3] / 1_000_000, ph[4] / 1_000_000);
         Incoming.LOG.info("Ruins: delivery to viewers — {}; visible chunks planned ahead of the wave {} (ruin pool full on {} ticks)",
                 ua.zentix.incoming.work.ChunkDelivery.describe(), plannedAhead, planAheadRefused);
         plannedAhead = planAheadRefused = 0;
-        if (RuinPlan.slowestWorldNanos > 0) {
+        if (RuinWrite.slowestWorldNanos > 0) {
             Incoming.LOG.info("Ruins: slowest through the world — chunk {}: {} cells, {} ms (block entities, POI, Distant Horizons LOD); "
                             + "slowest block {} — {} ms, Distant Horizons LOD {} ms",
-                    new ChunkPos(RuinPlan.slowestWorldChunk), RuinPlan.slowestWorldCells, ms(RuinPlan.slowestWorldNanos),
-                    RuinPlan.slowestWorldBlock == null ? "—" : BuiltInRegistries.BLOCK.getKey(RuinPlan.slowestWorldBlock.getBlock()),
-                    ms(RuinPlan.slowestWorldBlockNanos), ms(RuinPlan.slowestWorldDhNanos));
-            RuinPlan.slowestWorldNanos = 0;
-            RuinPlan.slowestWorldBlock = null;
+                    new ChunkPos(RuinWrite.slowestWorldChunk), RuinWrite.slowestWorldCells, ms(RuinWrite.slowestWorldNanos),
+                    RuinWrite.slowestWorldBlock == null ? "—" : BuiltInRegistries.BLOCK.getKey(RuinWrite.slowestWorldBlock.getBlock()),
+                    ms(RuinWrite.slowestWorldBlockNanos), ms(RuinWrite.slowestWorldDhNanos));
+            RuinWrite.slowestWorldNanos = 0;
+            RuinWrite.slowestWorldBlock = null;
         }
         // trunks deferred until ruins for chunk never queued (unloaded with ready plan)
         if (left != null) {
@@ -1290,7 +1290,7 @@ public final class ScarQueue {
             if (jobs.get(job.chunk) != job) continue; // unloaded or removed
             long c0 = clock.begin();
             long gc0 = ua.zentix.incoming.util.GcPauses.millis();
-            long[] phases0 = RuinPlan.PHASES.clone();
+            long[] phases0 = RuinWrite.PHASES.clone();
             int result = WORKED;
             try {
                 result = work(level, job, now);
@@ -1310,7 +1310,7 @@ public final class ScarQueue {
                 // single chunk over 50 ms means external delay (chunk load, GC): log at most every 5 s
                 if (took > 50_000_000L && now - lastSlowChunk >= 100) {
                     lastSlowChunk = now;
-                    long[] ph = RuinPlan.PHASES;
+                    long[] ph = RuinWrite.PHASES;
                     // swap phases all zero: the unit took snapshots for a background plan or planned on the spot
                     Incoming.LOG.warn("Slow ruin chunk {}: {} ms (swap: check {}, sections {}, heightmaps {}, light and packets {}, block entities {} ms; "
                                     + "GC pauses inside {} ms)", new ChunkPos(job.chunk), took / 1_000_000,
@@ -1612,7 +1612,7 @@ public final class ScarQueue {
 
     /** Toppled trunk log into a neighboring chunk, unless claim protection keeps that chunk ({@link NuclearClaims}). */
     private static void placeLog(ServerLevel level, Detonation d, long at, BlockState log) {
-        if (NuclearClaims.gate(level, d).allows(level, BlockPos.of(at))) RuinPlan.placeLog(level, at, log);
+        if (NuclearClaims.gate(level, d).allows(level, BlockPos.of(at))) RuinWrite.placeLog(level, at, log);
     }
 
     /** Trunks in neighboring chunks: immediately if neighbor already ruined/not queued, otherwise afterward. */
