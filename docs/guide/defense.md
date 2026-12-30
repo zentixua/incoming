@@ -28,7 +28,8 @@ speed, Grad rockets, SAM interceptors and B-2 bombs can be supersonic too, so th
 
 An explosion is heard as far as its charge carries: on a quiet night even a Lancet or a Grad rocket rumbles tens of
 kilometres away, up to 32 km, the farthest the mod sends anything; by day, behind hills and in rain much less. A small
-charge sounds short and sharp, a big one low and long; its echo comes back from the hills after the blast itself.
+charge sounds short and sharp, a big one low and long; its echo comes back from the hills after the blast itself. Under a loud blast the
+game's ordinary sounds dip for a second or two; music, records and voices do not.
 
 Nearby you also hear what a blast breaks: windows bursting where they stand, a collapsing building's walls and floors
 coming down, clods, stones, wreck parts and spent boosters landing where they fall. Each is as loud as the mass it moves
@@ -115,8 +116,8 @@ Without Create, use a clock in the SAM and a comparator in the interceptor inste
 
 1. Place the SAM under open sky and keep its chunk ticking by staying nearby.
 2. Load interceptors with RMB or a hopper. Stock has two slots of 16 missiles each, separate from the four ready rails.
-   A hopper touching the SAM stops while its radar sees a hostile target: the alarm is a [redstone signal](#redstone), and
-   the signal locks hoppers. Fill the stock before a raid, or by hand during it.
+   A hopper or a Create funnel that touches the SAM does not get its [alarm signal](#redstone) and keeps loading it during a
+   raid; your own redstone signal still locks it. Put it beside the SAM: on top it covers the sky, and the SAM does not fire.
 3. Wait for loading: by default one missile moves from stock to a free rail every 8 seconds, including the first one.
    Filling four empty rails takes 32 seconds if nothing fires (`air_defense.reload_seconds` and `air_defense.rails` change this).
 4. RMB with an empty hand checks ready missiles and stock. If the SAM is covered, it shows only "blocked from above";
@@ -128,7 +129,7 @@ Missiles cannot be taken back out, but a broken SAM drops its stock and ready mi
 
 The SAM gives a redstone signal while its radar sees a hostile target: strength 15 from every side, like a daylight
 detector. It powers dust, lamps, pistons, doors and the redstone inputs of Create and ComputerCraft blocks next to it,
-not through the block it touches. Through a redstone torch the signal inverts: iron doors fed by the torch stand open
+not through the block it touches; hoppers and Create funnels do not get it. Through a redstone torch the signal inverts: iron doors fed by the torch stand open
 while the sky is clear and shut on alarm (more examples in [For server owners and pack makers](packs.md#redstone)).
 
 - It comes on within half a second of a hostile target appearing on the radar and goes off within half a second of the

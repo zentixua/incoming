@@ -21,7 +21,7 @@ It includes eight weapons, air defense and sirens, with a designator for choosin
 
 ### Nuclear strikes
 
-Flash, blast wave, mushroom cloud, fires and ruins. The dust wave rolls over hills and between houses, and a ground burst leaves a crater and fallout downwind. Villagers who see the flash cover their faces and run for the nearest house.
+Flash, blast wave, mushroom cloud, fires and ruins. The fireball lights the land and throws shadows across it, and the ground rumbles before the wave comes. The dust wave rolls over hills and between houses, and a ground burst leaves a crater and fallout downwind. Villagers who see the flash cover their faces and run for the nearest house.
 Before the launch the map shows where houses will fall, where the fallout will go and whether it will reach you.
 Launch an ICBM or fit a nuclear warhead to a Tomahawk or B-2 bomb, from 1 kt to 1 Mt. By default only operators and the host of a single-player or LAN world can launch one, up to 100 kt.
 
@@ -50,7 +50,7 @@ Launch an ICBM or fit a nuclear warhead to a Tomahawk or B-2 bomb, from 1 kt to 
 
 ### For servers and modpacks
 
-- **Events and commands:** scripts and other mods (KubeJS included) see every strike order, round, nuclear burst and power outage and can refuse an order, so a pack can set its own price, cooldown or scoring. Strikes take tags, `/incoming status` lists them, and `/incoming rule` changes world rules while the world runs.
+- **Events and commands:** scripts and other mods (KubeJS included) see every strike order, round, nuclear burst and power outage and can refuse an order, so a pack can set its own price, cooldown or scoring. Strikes take tags, `/incoming status` lists them, and `/incoming rule` changes world rules while the world runs. `/clearsmoke` and `/clearfire` take all smoke out of the air and put out every fire.
 - **Rules:** a permission mod such as LuckPerms decides who may launch; claims from Open Parties and Claims, FTB Chunks and others keep their blocks against every strike; FTB Teams and Open Parties and Claims parties are sides, and the SAM spares their rounds.
 - **Signals:** advancements and statistics; redstone from the SAM during an air raid and from a working substation; Create Display Links, Jade and CC:Tweaked computers read the SAM and the fixed launcher.
 - **Data:** recipes take common ingredients from other mods, and packs can give any worn item radiation shielding (Mekanism's hazmat suit works out of the box). See [For server owners and pack makers](docs/guide/packs.md).
@@ -60,9 +60,10 @@ Launch an ICBM or fit a nuclear warhead to a Tomahawk or B-2 bomb, from 1 kt to 
 **Minecraft 1.21.1 · NeoForge 21.1.264+ · Java 21.** Incoming is required on the server and every client.
 No other mods are required.
 
-The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither. Without them strikes keep their fireballs, debris, damage and sound, and fires look like the game's own.
+The smoke and dust of strikes and the mushroom cloud need a graphics card with OpenGL 4.3, the flames of burning buildings need 4.4; macOS has neither, and we do not promise that the mod works there. Without them strikes keep their fireballs, debris, damage and sound, and fires look like the game's own.
 
-Create, Create Aeronautics with Sable, Distant Horizons, Voxy through Roxy, Iris, Vista, Jade, CC:Tweaked, Mekanism, FTB Teams and Open Parties and Claims are optional.
+Create, Create Aeronautics with Sable, Sodium, Iris, Voxy through Roxy, LOD Server Support, Distant Horizons, Flashback, Vista, Jade, CC:Tweaked, Mekanism, Neo-Ledger, FTB Teams and Open Parties and Claims are optional.
+With Sodium, houses break into pieces as a nuclear wave reaches them; without it they turn into ruins as it passes.
 See [compatibility and supported versions](docs/guide/compatibility.md).
 
 ## Installation

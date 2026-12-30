@@ -87,9 +87,14 @@ with a nuclear warhead still waits 90 seconds before launch, even with early war
 - **You hear the wave as it passes.** It comes at its own speed, after the flash and after the ground (below): then one heavy blow, the push of
   air with grit in it and a long fall, with the wind behind it. Far away it is one dull push that rolls away for seconds.
 - **The ground comes first.** A burst on the ground sends a push through it faster than sound goes through the air: a dull thud under your feet, under a second after the flash at 1.5 km,
-  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
+  about three at 5.5 km. Then a low rumble grows as the wave nears; close in, panes, doors and flower pots of the houses round you rattle. The view trembles a little, dust trickles from roofs and ledges, and pebbles hop. How strong it is follows the style (`ground_tremor`), and in the air you feel none of it. Just before the wave it holds its breath.
 - **In a mine only the ground is heard.** Neither the blow nor the wind of the wave comes down there: a push from below (if the burst touched the ground), grit pattering from a ceiling of earth or rock, a second
   and heavier push as the wave passes overhead, and the last crumbs. Near a cave mouth the wave is heard the weaker, the farther you stand from daylight.
+- **You feel the front.** The moment the wave reaches you the view is thrown aside for less than a second, what you hold swings
+  after it, and the wind leans you over. Your aim does not move. At 100 kt and 5.5 km it is a hard jolt, at 15 kt and 12 km a light
+  shiver. Grass and leaves around you tear off and fly past. From about 1.5 psi the picture also blurs, loses colour and darkens at the
+  edges for one to three seconds. Camera shake and Concussion on screen in the [settings](settings.md#your-settings) weaken this or turn it
+  off; the gentle style has neither the jolt nor the blur. Sealed underground the wave neither jolts, stuns nor deafens you.
 - **The wave deafens.** At 15 kt it reaches your ears out to about 4 km. Close in they block at once, as if water got into them: the
   world goes dull and distant, only low thuds stay, and within about 2 km a quiet ringing rises in a second or two and fades in about half
   a minute. Hearing comes back over about half a minute, high sounds last. A slight dullness stays for game hours: up to 16
@@ -213,8 +218,9 @@ roofs and rubble give much less. The layer rolls on in ridges and hollows; caugh
 some ten metres at first. The dust then moves with the air around it: it flows around hills and buildings, rises
 over ground the flash has heated, drifts with the wind, spreads, thins and settles. The dust of several bursts shares one
 air and adds up; at most eight waves lift dust at once.
-For the first seconds a thin white condensation shell stands over the wave: the air behind it expands and cools below its dew
-point (Minecraft air is humid enough for it in clear weather and in rain).
+In moist air the wave leaves thin rings of mist at several heights round the ball and the stem: behind the front the air expands and cools
+below its dew point. They open from the middle, spread and melt within about ten seconds, longer for large yields; how many there are and
+how high they stand differs by place and day. In rain a dome of mist joins them.
 The dust has the colour of the ground it comes from. As the town burns, the smoke of its fires joins it and drifts away
 downwind.
 With **Quality** set to OFF, the dust wave and the smoke over the burning town are not drawn; the mushroom cloud stays, at LOW detail. Spray drops near you and dust from breaking buildings remain.

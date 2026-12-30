@@ -320,6 +320,8 @@ learn of a change on the tick it happens, observers included. It works the same 
 | SAM | its radar's latest sweep (every half second) saw a hostile projectile, whether or not it would fire at it | no hostile projectile in its radar's sight; a solid roof over it blinds it |
 | Transformer Substation | it works (hums) | it is knocked out (sparks and burning oil), until power starts coming back to its area |
 
+- A hopper or a Create funnel that touches the SAM does not get its signal, so it goes on loading missiles; other blocks that
+  should not get it can be added to the block tag `incoming:loaders`.
 - The SAM's comparator output is still its stock. A SAM without an owner counts every projectile hostile; one without
   missiles still gives the signal. Details: [Defense](defense.md#redstone).
 - The substation's signal follows the substation itself, not its district: another substation's outage over it leaves

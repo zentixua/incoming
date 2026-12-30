@@ -127,7 +127,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   rule is meant to be sure of a breach, so a real charge may break somewhat more. What the hole leaves without support
   falls (next point).
 - **Collapse.** Every block of a building carries what stands on it and passes the load on to the ground, by the strength of
-  its material: concrete and metal hold the most, planks little, glass almost nothing. When a blast takes blocks out, their
+  its material: concrete and metal hold the most, planks little, and glass bears nothing while anything else can. When a blast takes blocks out, their
   load goes to the neighbours. What can bear it stands, what cannot gives way, and the load moves on, so a house may stand
   for a moment, sag and come down storey by storey. There are no scripts for kinds of buildings: a wall over
   a door-wide hole stands, a part left on a foot too narrow leans and topples, and a flat blown out by a
@@ -137,7 +137,8 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   columns, a floating platform) stands until it is hit and then loses what the blast broke and what
   that held up. Natural ground stays as it is, except the ground over a hollow blown under it.
   What falls, falls as whole parts: they break when they strike, knock out what they land on, and raise dust
-  where they strike. The heap that is left is rubble of the building's own blocks. The same laws bring down the houses in a nuclear wave.
+  where they strike. The heap that is left is rubble of the building's own blocks. The blocks that went to bits leave their items in a few piles: a house
+  leaves all of them, a very large collapse ever fewer of each kind past the first 512. What was in chests is all there. The same laws bring down the houses in a nuclear wave.
   With `world.debris_stay` off, falling rubble disappears on landing. Fallen chests, barrels, shulker boxes, modded storage such as Create
   vaults or depots, and other blocks with something of their own (signs, banners, heads, beds) drop as when broken, even when empty, and never land as rubble.
   Shulker boxes keep their name and contents. A chest, barrel or dispenser with unopened structure loot drops as
@@ -199,7 +200,7 @@ A blast is the warhead's charge in TNT, not a game explosion power. Everything f
   estimates for most of these warheads; real ones also have nose and base plates and sometimes ready-made fragments.
 - **Aircraft** of Create Aeronautics lose the blocks that the same law breaks at their distance.
 
-A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. How deep the bomb goes and where a warhead's fuze fires are counted by the path inside the block's collision shape times `thickness` in `data/incoming/data_maps/block/penetration.json`; the table below lists these values. The hole a charge blows through a wall or a slab is counted by the block's material in the data map `zentix_effects:facts` ([for pack makers](packs.md#strength-against-a-blast-the-facts-data-map)): planks, brick, stone masonry and concrete as in the table, a log 0.25 m, terracotta 0.38 m, deepslate tiles 0.10 m, smooth stone and quartz 0.20 m as concrete. Datapacks can replace both. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
+A building block represents an element made of its material: boarding or a masonry wall can occupy one block without being a solid metre of timber or brick. How deep the bomb goes and where a warhead's fuze fires are counted by the path inside the block's collision shape times `thickness` in `data/incoming/data_maps/block/penetration.json`; the table below lists these values. The hole a charge blows through a wall or a slab is counted by the block's material in the data map `zentix_effects:facts` ([for pack makers](packs.md#strength-against-a-blast-the-facts-data-map)): planks, brick, stone masonry and concrete as in the table, a log 0.25 m, terracotta 0.38 m, deepslate tiles 0.10 m, smooth stone and quartz 0.20 m as concrete. Datapacks can replace both. The values below are assumptions about what each block depicts (est.), independent of where it is placed: there is no roof or wall recognition. Slabs and stairs contribute only their actual shape, once. The depth of the hole is counted in metres of material too: a Shahed-136 opens a wall of 6 concrete blocks, a Tomahawk one of 10, and no hole is longer than 16 blocks. A Grad can breach a one-block brick wall or plank roof; four brick layers represent 1 m and stop its 0.77 m contact breach. A breach reaches no farther from the hit than its largest radius plus the block it struck, so a charge on a plank roof opens a hole rather than lifting the whole roof. Natural ground and rock count as solid.
 
 | Blocks | Metres of material per full-block path (est.) | Interpretation and source |
 |---|---:|---|
@@ -255,7 +256,8 @@ further away. At 1 the B-2 bomb falls for about 50 seconds after the drop, so it
 - **Turns** build up and ease off smoothly; nothing turns on the spot. A Shahed or a missile rolls into a turn at its
   roll rate and banks as steeply as the turn needs, a Shahed-136 up to about 63°, a Shahed-238 and a missile up to about 77° in its
   tightest level turn; on a straight path and in a straight dive the wings stay level. Over a crest it eases its nose
-  down gently rather than pushing hard. A Lancet's cross-shaped wings turn it without banking. Its nose holds steady over the terrain and follows the shape of the hills.
+  down gently rather than pushing hard. The B-2 rolls slowly, as a large aircraft does, and
+  turns away from its target at up to about 50° of bank; a hard turn on the way in may take it to about 83°. A Lancet's cross-shaped wings turn it without banking. Its nose holds steady over the terrain and follows the shape of the hills.
 - **Climbs and dives** trade height for speed: a Shahed-136 climbing at 15° loses about 13 % of its speed, a dive speeds it up
   faster than the engine alone, and afterwards it settles back to its cruising speed.
 - **A salvo flies as a wave**, not a string. Shaheds, missiles and Lancets leave the launcher one after another, and
@@ -610,15 +612,14 @@ same up close and far away.
   on a calm night it stays narrow and hangs much longer. Turbulence bends its axis while the smoke itself spreads more
   slowly: a SAM trail remains visible for tens of seconds by day and minutes on a calm night, drifting with the wind
   at its height. The SAM's trail continues beyond entity tracking distance, including its sustainer section.
-  Near you a thick trail is a cloud with volume, made of the same moving smoke as a strike's: it billows and spreads in the air.
-  Far off, where it is thin as the Grad's, with **Quality** at OFF and without OpenGL 4.3 it is one soft band, densest along its
-  middle and fading to its edges; one passes smoothly into the other. When many strikes smoke at once, trails lose detail first. Both
-  are lit by the sun and by the flame. While it is dense it is unbroken; as it
+  A trail is a body of smoke, round from every side and with you inside it, densest along its middle and fading outward. It leaves the
+  flame smooth and grows billows as it ages. Near you a thick one is the same moving smoke as a strike's cloud, and one passes
+  into the other without a seam. The sun, the sky and the flame light it, near and kilometres away alike. When many strikes smoke at
+  once, trails lose detail first. While it is dense it is unbroken; as it
   thins out toward invisibility it breaks up into clumps with clear sky between them. Thin smoke scatters back nearly
   all the light it stops, so a fresh thin trail of white smoke is almost white against the sky; only a thick column of
-  the same smoke turns grey, bright on its sunlit side and darker in its own shade, its billows lit on the side facing
-  the sun, and both of its ends round off as its sides do. A booster's trail rises unbroken out of its launch cloud. At
-  dusk and at night it takes the light of the open sky the way the clouds do: grey at sunset, pale lilac under the moon.
+  the same smoke turns grey, bright on its sunlit side and darker in its own shade. A booster's trail rises unbroken out of
+  its launch cloud. At sunset it turns gold, at night it is pale under the open sky.
   The smoke starts where the visible flame ends: closer to the nozzle the exhaust is still the flame itself.
   A Grad trail covers the real burn path at any `scale.flight_speed`: a real 9M22U speeds up to about 690 m/s over its
   2 s burn and leaves about 680 m of smoke, with the smoke of all its fuel spread over that length. At game speed the
