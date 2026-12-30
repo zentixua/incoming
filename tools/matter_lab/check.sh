@@ -32,6 +32,7 @@ export LAB_OPTS="-Dmatter.exact=false -Dlab.hidden=true"
 lab slow slow-card gaps=37 card=5 seconds=4 longest=320   # 37 s behind another window, a step takes the card a quarter of a second: the smoke is as old as the clock (8 s behind without its law)
 lab slow slow-thread gaps=37 card=2 thread=1500 seconds=6   # the same where the thread that prepares a step holds it (4 s behind, and 5.5 after 6 s of play)
 lab slow slow-still gaps=37 still=1 card=.6 wind=4 seconds=3   # the client stood still: crossed within a second in sight
+lab slow slow-bursts gaps=7.4 still=1 card=5 wind=8 seconds=5 bursts=.15 slots=192 lost=.01 most=99 longest=9999   # the client stood still in a raid and the card crosses it in steps of seconds: no smoke is made (5 % without cells that such steps can follow, 12 % after 14 s)
 lab slow slow-hitch gaps=0 card=.1 game=33 bursts=1 hitch=.9 seconds=5 step=.45   # one long frame on a good card: no long step in wide cells for the bursts in sight
 unset LAB_OPTS
 lab even even end=1                     # an even wind stays even across every edge between levels (.01)
