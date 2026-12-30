@@ -18,7 +18,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   A piece of a house is hollow to smoke: floors and walls are boxes of their own, eight a body, as many bodies as it takes; past `InTheWay.MANY` bodies a new piece is one coarse block. One that breaks up in the air vanishes (`Scene.vanish`), one that comes to rest is removed when its blocks stand (`Scene.remove`).
   A block's model is asked for its place before the first block of a tick goes (`One.told`) and keeps the answer on its way: char, a frame's filling, joined pictures. A quad's own colour and full light count too.
 - What a first fall draws is drawn once before it, unseen (`client/FirstDraws`): pieces go by the game's own programs for blocks, which standing blocks do not use under Sodium, and a driver holds the frame at a program's first draw.
-  So are cracks and bits of blocks. A new way of drawing pieces joins it (`KINDS`): a tiny piece, some hundred times, into the real buffers.
+  So are cracks and bits of blocks. A new way of drawing pieces joins it (`KINDS`).
 
 ## Laws
 - No building types, no scripts, no special cases: a wrong fall means a wrong law or a wrong `Material`. Tuned against `FallTest`'s buildings and `probe/destruction-law/gallery`, which must all still hold after a change.
@@ -62,7 +62,8 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
   A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (in the tests). `Collapse.WORK` is no such change.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
-- Fire weakens a block of a house in every tick: those out of the frame wait for the next look (`Collapse.weak`), or for one they ask for themselves once one has lost a quarter of its strength, every second for a house, every five for a street (`Collapse.asked`).
+- What burns mostly carries nothing: a block `law/Bearing` calls idle (it must be so by `Frame` too) starts no look. For the rest a look 16 blocks wide says only whether anything gives (`Collapse.stands`), then the wide one decides from the building as it stood:
+  a near look widened later counts what it let go as how the building always was, and a glazed tower came down whole. Blocks out of the frame wait for the next look (`weak`, `asked`). Falls of fire where nothing moves yet work one at a time, after those of events (`Falls.order`).
 - Several large falls at once share the laws' threads (`Cores.laws`: two of four cores, then a third) and, from six cores on, Jolt's own (`Solids.shared`): how many there are changes only how late a fall is, not what comes of it, as long as Jolt's buffers for pairs and contacts hold.
 - The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box, never a ball).
 - An error in the laws ends the motion: the rest is laid down (`Wreck.settles`, `aFallThatMeetsAnErrorStillComesDown`).
@@ -88,10 +89,11 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
 - `taken()` empties the lists of a tick; a block at rest must not leave again before it (`fresh`), or client and server count different blocks.
 
 ## Checks
-- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; it ticks far faster than 20 a second; `LAB_NO_PHYSICS=true`: as on a machine without the library; without `-PwithSable` there is no Sable and the tests of craft pass over), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; it makes a flat world of its own; the line "Fall … late" says how far the laws were behind; how much falls differs by half between runs),
-  `LAB_HEAVY=corner|tower|five|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items by whoever dropped them, memory, while it falls and `LAB_AFTER` seconds after),
-  `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).
-- A city: `LAB_CITY=<blocks of TNT> ./gradlew runPartsServer` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder: what every house lost, what fell of itself, the ticks.
+- `./gradlew :effects:test`, `./gradlew runPartsTest` (falls in a real world; `LAB_NO_PHYSICS=true`: as on a machine without the library; `-PwithSable`: the tests of craft too), `LAB_BENCH=<n> ./gradlew runPartsServer` (ticks with n nine-storey blocks falling at once; with `LAB_HITS=<m>` m charges of 50 kg at the front of each, one every other tick; `LAB_BUILDS`, `LAB_BUILD`: a building of people instead; how much falls differs by half between runs),
+  `LAB_HEAVY=corner|tower|five|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items, memory),
+  `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed).
+- A city: `LAB_CITY=<blocks of TNT> ./gradlew runPartsServer` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder.
+- Furniture burning in a town: `LAB_BURNT=<pieces> ./gradlew runPartsServer` (`lab/BurntTown`).
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs for each fall what the events took and every part let go, with its corners and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: a folder of structure files (`.nbt` of structure mods, never committed: they belong to their authors) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more, prints what is left and fails
   on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

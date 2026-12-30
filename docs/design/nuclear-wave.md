@@ -1,0 +1,37 @@
+# The dust wave of a nuclear burst
+
+The picture agreed on (the reference and its numbers: `wave-passport.md`; it is a presentation, marked so in the code): dust stands along the whole front at its full height from the first moment, with no gap; its face is dark, the crest's edge lit from
+behind; behind it lies an uneven, restless mass with a sharp top under a clear sky. The dust does not run on with the front.
+
+**One law for every burst**, told in the front's own measures: a length by the crest (`Front.top`), a speed by the throw (`Front.ahead`, `up`), an age by the time the wind blows (`Front.duration`). What a wave gives (mass by ground, crest, throw,
+arrival) stays `GroundWave`'s: 15 kt at 1.9 km has a crest of 20 m thrown at 36 m/s; in the default world its front runs at 206 m/s there, the reference's at 204.
+
+## The law
+**One shape for all that show the front** (`bank.glsl`): how high its dust stands so many metres behind its edge. The picture draws it, the dust is stamped by it, the grains climb it; nobody keeps a height of their own. Two laws, one near and one far, met
+at 60 m from the eye in a step, and the face sank before it came.
+
+| Step | Where |
+|---|---|
+| The face goes up as a wall and rounds to the crest within `RISES` metres behind the edge, a little over the murk (`TUBE`); no place is lower than that, heaps are only added | `bank()`, `more()`, `begins()` (`bank.glsl`) |
+| The front stamps the dust to that height as it runs over a place, once, and throws the air there once; behind the crest the dust stands where the law comes to rest | `filled()` (`thrown.glsl`), `wave.csh`, `hurl.csh` |
+| From then on the air has it: whirls for a while, the dust's weight and its drag on the ground bring it to rest | `hurl.csh` |
+| Light: the burst's own goes through this dust far more easily than the eye does, with a shade by the dust nearest on its way, so crests are lit and the side turned away is dark; of other light in its own shade it keeps little | `light.csh`, `march.csh` |
+
+**Why no air lifts it:** the front goes some 10 m in a step of the simulation, and its face stands 12 m high after that way. No push lifts dust so fast, and the pressure takes an even push up away again.
+
+**Whether it rolls** is measured on a film: lumps followed in the picture that rides with the front climb the reference's far face at 43 m/s, 9 and 6 m under the crest, at 21 three metres under it and at 1 on it. Dust that stands and is only uncovered gives 9, 6 and 3.
+
+## What the eye is shown
+The cells hold all the dust and move it. At 2 m by the eye and a third of a crest afar they cannot hold the shape of a lump, so two things tell the picture how a cell's dust lies in it; neither has mass, nor acts on the air.
+
+| Where | What | Files |
+|---|---|---|
+| To some 230 m from the eye | Grains: they wake in the ground as the front passes, go with the solved air and small whirls of their own, and live 4 to 8 s. Where they are dense the cell's dust is denser | `Grains`, `grains.csh`, `gather.csh`, `grained.glsl` |
+| The face everywhere, to the eye itself; behind the crest from some 110 m on | The drawn roll: the law's shape, and lumps that climb it, pass over the crest and stay behind. By the eye the mass behind the crest is the cells' own | `Waves.roll`, `bank.glsl`, `rolling.glsl` |
+
+- **An eye in the dust sees no clear way out.** The grains take a fixed amount from every cell, the fog mixed into the air beside a lump; three seconds behind the front the murk is thinner than that, and the sky stood open over a player. Half of a cell's dust stays within 20 m of an eye under the crest (`INMURK`). An eye over the crest gets no such floor: it made smooth balls of the billows.
+- **One front has the drawn roll:** the one nearest to the eye in time, by its arrival there, coming or gone by (`Waves.away`). Any other is shown by its cells alone, pale and flat from afar.
+- **The roll stands on one height of the ground**, that on the way to the eye: over hills its sides are drawn too high or too low.
+
+## Cost
+The march over a great wave takes 128 registers on AMD, by day and by night, all there are: who adds to it gives back (`registers.py march:VAST march:VAST:NIGHT`). The grains take 176 MB of the card's memory, only from the first wave that throws dust on (`Grains.make`). The dust's bricks are asked for as any other wave's, so a step's cost has the bound it had, whatever the number of strikes.
