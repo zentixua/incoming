@@ -1,6 +1,7 @@
 // What the grains say of a place (gather.csh): how much denser the dust is there than its cell's mean; how far they say it, 0..1. Four windows round the eye, each twice as wide as the one in it, one behind the other in z; of three solutions side by side.
 layout(binding = 12) uniform sampler3D GRAINED;
 uniform vec4 WINDOWS[8]; uniform float TOLDUP[8];                    // by the picture's half: low corner, cell (0: none); the share of its height that is told
+uniform float INMURK;                                              // how deep the eye stands in the dust, 0: over its crest
 uniform vec2 SHOWN; uniform vec3 WIDTH;                            // where each half's solution lies; cells of a window
 // Over the outer part of a window it goes over to the next, and from the last to nothing
 const float EDGE = .14;

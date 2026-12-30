@@ -434,6 +434,8 @@ void main() {
 #if defined(VAST) && !defined(FRONT)
                 // near the eye the grains say how a throwing front's dust lies in its cell, and the pattern of the noise gives way to them
                 vec2 told_ = grained(EYE + d * s - fl.xyz * age, high); e0 = mix(e0, max(e * told_.x * exp(FRAY * nz) - TR * FULLY * told_.y * smoothstep(2., 14., s) * (1. - .7 * smoothstep(60., 180., s)), 0.) * GAIN, told_.y); nz *= 1. - told_.y;
+                // an eye that stands in the dust sees no clear way out of it: what the grains take from thin old dust above it was a hole to the sky
+                e0 = max(e0, e * INMURK * (.5 - .5 * smoothstep(20., 80., s)));
                 // where the roll begins a sample is the roll's or the cells', whole, by the chance it was asked with: mixed, the thick dust asked at the foot stood as high as the crest in the light of the open sky, a bright soft slab
                 vec3 roll_ = rolling(EYE + d * s); roll_.y = step(fract(j + float(i) * .32471) + 1e-4, roll_.y); told_.y *= 1. - roll_.y; e0 = mix(e0, min(max(fl.w, e) * 12., THICKS) * roll_.x, roll_.y); nz *= 1. - roll_.y;
                 // its light is that over its crest, less what its own lumps take: in cells as high as a third of it the light went up its face in steps, ruled from end to end
