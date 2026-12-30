@@ -186,6 +186,8 @@ public final class Wreck {
     int late, ticks, moved, most, anew;
     /** {@link #moved} when it last came to rest. */
     private int rested;
+    /** By {@link Falls#orders}, when its laws were last set to work. */
+    long ordered;
     /** {@link #again} was asked for. */
     private boolean beside;
 
@@ -308,13 +310,14 @@ public final class Wreck {
         else still.loosen(x, y, z);
     }
 
-    public void weakened(int x, int y, int z, float share) {
+    /** {@code bears}: something may come down with it. */
+    public void weakened(int x, int y, int z, float share, boolean bears) {
         drops = Math.max(drops, DROPS);
         told = ticks;
         idle = 0;
         doubt(x, y, z);
-        if (run != null) orders.add(() -> run.weakened(x, y, z, share));
-        else if (share <= 0) still.add(x, y, z, 0, 0, 0, true, false);
+        if (run != null) orders.add(() -> run.weakened(x, y, z, share, bears));
+        else if (share <= 0 && bears) still.add(x, y, z, 0, 0, 0, true, false);
     }
 
     /** It has gone on this long after the last event told to it, longer than anything takes to fall, and neither the laws nor the writing are behind. */
@@ -433,9 +436,30 @@ public final class Wreck {
         worstServer = Math.max(worstServer, t);
     }
 
+    /** An event broke something here, or something is under way: it does not wait for others. */
+    boolean moves() {
+        return stays || flying != null || settles || !changes.isEmpty();
+    }
+
+    /** Its laws wait for a thread. */
+    boolean queued() {
+        return job != null && !job.isDone() && began == 0;
+    }
+
+    /** There is something for its laws to do, and they are not at it. */
+    boolean wants() {
+        return job == null && idle == 0;
+    }
+
+    /** It is not its turn: that is no fall without end. */
+    void waited() {
+        told = ticks;
+    }
+
     /** Sets the laws to work on the next tick of the fall; after the players have been told of this one. */
     void order() {
         if (job != null || idle > 0) return;
+        ordered = ++falls.orders;
         long t = System.nanoTime();
         begin();
         count(t);

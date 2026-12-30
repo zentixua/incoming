@@ -62,6 +62,9 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   one that writes `on`, `stiff` or `fixed` past `cut`, `take`, `give` begins all anew (`poise`, `ways` null, `stale`), as `inherit` does (`KeptTest`). A load lays out only what changed (`alter`).
   A change meant for speed alone gives the same falls to the last bit: the digest of `LookBench` (in the tests). `Collapse.WORK` is no such change.
   A newcomer is told on a tick when the laws are done (`Wreck.whole`, null until then).
+- Most of what burns carries nothing, and a look at a city block takes seconds. So a block that burns is first asked about by its neighbours alone (`law/Bearing`, server thread; all it calls idle must be idle by `Frame` too, `BearingTest`): an idle one starts no look,
+  and no fall while it stands. For one that may bear, a look 16 blocks wide says only whether anything gives (`Collapse.stands`); if a single bond does, the wide look decides from the building as it stood. Never widen a near look instead: what it let go counts as how the building always was, and a glazed tower came down whole.
+  Falls that fire began and where nothing moves yet are worked on one at a time, after those of events (`Falls.order`). What a chunk's fires had told before it left is not told again (`Field.knew`).
 - Fire weakens a block of a house in every tick: those out of the frame wait for the next look (`Collapse.weak`), or for one they ask for themselves once one has lost a quarter of its strength, every second for a house, every five for a street (`Collapse.asked`).
 - Several large falls at once share the laws' threads (`Cores.laws`: two of four cores, then a third) and, from six cores on, Jolt's own (`Solids.shared`): how many there are changes only how late a fall is, not what comes of it, as long as Jolt's buffers for pairs and contacts hold.
 - The physics holds standing blocks only where a piece can touch them (`Solids.near`: a box, never a ball).
@@ -92,6 +95,7 @@ All that happens to blocks: what breaks, what loses its support, the fall as rea
   `LAB_HEAVY=corner|tower|five|cottage ./gradlew runPartsServer -PwithSable -PwithLithium` (lab/Heavy: lived-in houses blown up beside two walking players; ticks, items by whoever dropped them, memory, while it falls and `LAB_AFTER` seconds after),
   `tools/lab_film.sh <scene>` (a clip of a `LabScene` at true speed, however slow the machine).
 - A city: `LAB_CITY=<blocks of TNT> ./gradlew runPartsServer` (`lab/City`; `LAB_CELLAR=true`: one slab and cellar under all; `LAB_HEAPS`): dynamite under a tower among houses, streets and roofs of hanging powder: what every house lost, what fell of itself, the ticks.
+- Furniture that burns in a town, its chunks gone and back: `LAB_BURNT=<pieces alight> ./gradlew runPartsServer` (`lab/BurntTown`): looks, seconds of the laws, how long a blast beside it waits.
 - Why did it fall: `-Dzentix.falls.why=true` on the server (`LAB_WHY=1` in the runs) logs for each fall what the events took and every part let go, with its corners and by what: `gone` (what held it was taken), `load`, `blow` (something lay or fell on it), `reach` (too far from a hold), `balance`.
 - What people really build: a folder of structure files (`.nbt` of structure mods, never committed: they belong to their authors) in `LAB_BUILDS=<folder>`: `runPartsTest` strikes each with one charge of 50 kg and nine more, prints what is left and fails
   on what hangs; `LAB_BUILD=<name> tools/lab_film.sh build` films one.

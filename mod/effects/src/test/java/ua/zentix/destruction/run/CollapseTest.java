@@ -174,6 +174,41 @@ class CollapseTest {
         c.free();
     }
 
+    /** A shelf that burns in a house is seen to go, and the house is not worked out for it, whether it is known to bear nothing or that has to be asked. */
+    @Test
+    void aBurntShelfAsksForNoLook() {
+        for (boolean bears : new boolean[]{false, true}) {
+            Town t = Buildings.flats().set(3, 4, 3, Stuffs.GOODS);
+            Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+            for (float left : new float[]{.9f, .6f, .3f, 0}) {
+                c.weakened(3, 4, 3, left, bears);
+                c.step();
+            }
+            World w = run("a shelf in flats, " + (bears ? "asked about" : "not asked about"), c);
+            assertEquals(0, c.looks, "looks");
+            assertEquals(1, w.gone.size());
+            c.free();
+        }
+    }
+
+    /** What fire took is first asked about close by, and what comes down is what the widest look from the beginning brings down. */
+    @Test
+    void aNearLookFellsWhatAWideOneDoes() {
+        int[][] burnt = {{0, 0, 0, 2, 2, 11}, {0, 0, 0, 14, 2, 5}, {18, 0, 0, 18, 2, 0}, {6, 1, 1, 7, 2, 10}};
+        Town[] towns = {Buildings.flats(), Buildings.quarter(4, 2, 6), Buildings.lobby(6, Stuffs.CONCRETE)};
+        for (Town t : towns) for (int[] b : burnt) {
+            int[] went = new int[2];
+            for (int wide = 0; wide < 2; wide++) {
+                Collapse c = new Collapse(t, 0, 0, 0, 48, 3000, 1);
+                if (wide == 1) c.asksNear = false;
+                for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (c.at(x, y, z).solid()) c.weakened(x, y, z, 0);
+                went[wide] = run(wide == 1 ? "burnt, looked at widely" : "burnt, looked at near", c).gone.size();
+                c.free();
+            }
+            assertEquals(went[1], went[0], "asked close by first");
+        }
+    }
+
     /** The fire takes the post out of the world and the world is looked at anew before the fall hears of it: what stood on the post comes down all the same. */
     @Test
     void aPostThatBurntBeforeItWasToldIsMissed() {

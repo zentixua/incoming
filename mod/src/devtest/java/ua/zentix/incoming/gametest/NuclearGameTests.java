@@ -1828,7 +1828,8 @@ public final class NuclearGameTests {
         Burning.allow(h);
         ServerLevel level = h.getLevel();
         for (BlockPos p : BlockPos.betweenClosed(CENTER, CENTER.offset(4, 5, 4))) h.setBlock(p, Blocks.OAK_PLANKS);
-        BlockPos at = h.absolutePos(CENTER.offset(2, 5, 2));
+        // one that bears those over it: the top one bears nothing, and nobody looks at the house for it
+        BlockPos at = h.absolutePos(CENTER.offset(2, 1, 2));
         ua.zentix.base.api.Cause cause = new ua.zentix.base.api.Cause(java.util.UUID.randomUUID(), Incoming.id("nuke"), null, null, ua.zentix.base.api.WorldRules.ALL);
         int before = level.getChunkSource().getLoadedChunksCount();
         ua.zentix.base.api.Consequences.of(cause).weakened(level, at, .3f, cause);

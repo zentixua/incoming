@@ -106,7 +106,7 @@ public final class Collapse {
     private boolean asks;
     private float looked = -100;
     /** Down to this share of its strength a block still bears what it bore: bonds and reaches have more to spare. */
-    private static final float WEAK = .75f;
+    public static final float WEAK = .75f;
     /** Ground torn off the ground beside it. */
     private final LongOpenHashSet torn = new LongOpenHashSet();
     private boolean tore;
@@ -123,6 +123,10 @@ public final class Collapse {
     private final List<Hull> hulls = new ArrayList<>();
     private final SplittableRandom rnd;
     private final int reach, most;
+    /** So far sideways it is first asked whether anything gives for what fire or water took, blocks: more than twice what the stiffest floor reaches. */
+    private static final int NEAR = 16;
+    /** For tests. */
+    boolean asksNear = true;
     /** Pieces of the step not looked at yet: they are out of the list and still in the physics. */
     private int waiting;
     private int open, steps, ids;
@@ -566,6 +570,11 @@ public final class Collapse {
 
     /** Heat or water: share of strength left; 0: gone without a piece. */
     public void weakened(int x, int y, int z, float share) {
+        weakened(x, y, z, share, true);
+    }
+
+    /** {@code bears}: something may come down with it ({@link ua.zentix.destruction.law.Bearing}); if not, a block the frame does not know asks for no look at the house. */
+    public void weakened(int x, int y, int z, float share, boolean bears) {
         long k = key(x, y, z);
         boolean known = frame != null && frame.at(x, y, z) >= 0;
         if (share <= 0) {
@@ -576,15 +585,20 @@ public final class Collapse {
                 px.removeInt(px.size() - 1);
                 py.removeInt(py.size() - 1);
                 pz.removeInt(pz.size() - 1);
-                weak.put(k, 0);
-                asks = true;
+                if (bears) {
+                    weak.put(k, 0);
+                    asks = true;
+                } else {
+                    weak.remove(k);
+                    pending.remove(k);
+                }
             }
             return;
         }
         // what lies loose holds nothing
         if (now.get(x, y, z) >= 0) return;
         if (known) frame.weaken(x, y, z, share);
-        else if (share < weak.get(k)) {
+        else if (bears && share < weak.get(k)) {
             weak.put(k, share);
             asks |= share <= WEAK;
         }
@@ -873,6 +887,27 @@ public final class Collapse {
         }
     }
 
+    /**
+     * Whether all stands though fire or water took from it, by a look at what is close by: most of what burns in a town brings nothing down, and a look at a whole city block takes a second.
+     * This one only answers that nothing gives. Where a single bond does the building is looked at as far as ever, as it stood before; what was taken is kept for that, or for the next question.
+     */
+    private boolean stands() {
+        int n = weak.size(), i = 0;
+        int[] x = new int[n], y = new int[n], z = new int[n];
+        for (long k : weak.keySet()) {
+            x[i] = keyX(k);
+            y[i] = keyY(k);
+            z[i++] = keyZ(k);
+        }
+        Frame near = Frame.around((bx, by, bz) -> {
+            Stuff s = pending.get(key(bx, by, bz));
+            return s == null ? at(bx, by, bz) : s;
+        }, x, y, z, n, NEAR);
+        for (i = 0; i < n; i++) near.weaken(x[i], y[i], z[i], weak.get(key(x[i], y[i], z[i])));
+        while (!near.gave() && near.step(LOOKS * DT)) {}
+        return !near.gave();
+    }
+
     // ---- a step ----
 
     public void step() {
@@ -885,7 +920,13 @@ public final class Collapse {
             late = true;
             due = true;
         }
-        due |= open == 0 && asked();
+        if (!due && open == 0 && asked()) {
+            boolean first = frame == null && px.isEmpty() && torn.isEmpty();
+            if (first && falls && asksNear && stands()) {
+                asks = false;
+                looked = time;
+            } else due = true;
+        }
         if (due && !wait) {
             due = false;
             look();

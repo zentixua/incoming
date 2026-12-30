@@ -430,7 +430,7 @@ public final class Frame {
             return key(x(p) + o[0], y(p) + o[1], z(p) + o[2]);
         }
 
-        private static long key(int x, int y, int z) {
+        static long key(int x, int y, int z) {
             return (long) (x & 0x3FFFFFF) << 38 | (long) (z & 0x3FFFFFF) << 12 | y & 0xFFF;
         }
 
@@ -1276,6 +1276,13 @@ public final class Frame {
         return !changed && !solving;
     }
 
+    /** Whether anything gave for what was taken: a bond that yielded or broke, a block let go or crushed. */
+    public boolean gave() {
+        if (!loose.isEmpty() || !crushed.isEmpty()) return true;
+        for (int e = 0; e < m; e++) if (on[e] ? stiff[e] != whole[e] : here[a[e]] && here[b[e]]) return true;
+        return false;
+    }
+
     /** Something happened to the block or beside it. */
     public boolean touched(int node) {
         return touched[node];
@@ -1736,6 +1743,11 @@ public final class Frame {
             share[i] = is;
         }
         return i;
+    }
+
+    /** How many blocks one course of it reaches from what holds it. */
+    static double course(Stuff s) {
+        return REACH * Math.sqrt(s.hold().pull() / (s.hold().weight() + BORNE));
     }
 
     void shares() {
