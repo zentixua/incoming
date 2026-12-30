@@ -18,3 +18,19 @@ float stands(vec2 q, float top) {
     float n = .85 * unoise(94, vec3(q / (2.2 * top), 0)) + .15 * flutes(q, top), swell = .5 * unoise(95, vec3(q / (1.7 * top), 0)) + .5 * unoise(96, vec3(q / (5. * top), 0));
     return mix(HOLLOW, 1., smoothstep(.28, .7, n)) * mix(LOWEST, HIGHEST, smoothstep(.3, .8, swell) * smoothstep(.3, .8, swell));
 }
+// The land such a front leaves standing: how high its dust is seen over the ground, in parts of the crest. Round clubs a crest and a half and three fifths of one wide, on swells of three and a half: from afar it is the swells
+// that make hills of it, clubs of one height end in a ruled line. since: seconds since the front came by; each club swells and sinks by itself, ever slower.
+// presentation: LANDS: that height over the clubs' own; RESTLESS: how fast they do, rad/s, by how much of their height, and the seconds in which it slows to a half
+const float LANDS = .95; const vec3 RESTLESS = vec3(2.4, .35, 6.);
+float clubs(int seed, vec2 p, float turn) {
+    ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); float m = 0.;
+    for (int n = 0; n < 9; n++) {
+        ivec2 o = ivec2(n % 3, n / 3) - 1; ivec3 at = ivec3(i + o, 0); float a = 6.2832 * uhash(seed, at), big = .55 + .45 * uhash(seed + 1, at);
+        vec2 c = vec2(o) + .5 + .38 * vec2(cos(a), sin(a)) - f; float d = 1. - dot(c, c) / big; if (d > 0.) m = max(m, sqrt(d) * big * (1. + RESTLESS.y * sin(turn + 2.7 * a)));
+    }
+    return m;
+}
+float land(vec2 q, float top, float since) {
+    vec2 m = q + .3 * top * (vec2(unoise(114, vec3(q / (.7 * top), 0)), unoise(115, vec3(q / (.7 * top), 0))) - .5); float turn = RESTLESS.x * RESTLESS.z * log(1. + max(since, 0.) / RESTLESS.z);
+    return LANDS * (.78 * clubs(110, m / (1.55 * top), turn) + .34 * clubs(112, m / (.62 * top), 1.7 * turn)) * mix(.55, 1.45, smoothstep(.25, .8, unoise(96, vec3(q / (3.6 * top), 0))));
+}

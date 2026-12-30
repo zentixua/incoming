@@ -91,7 +91,7 @@ public final class MatterEngine {
     /** Of a new brick: every block has matter that goes any way, through air that may be torn. */
     private static final int[] ALL = {-1, -1, 3, 1, 0, 0, 0, 0};
     final MatterStream stream = new MatterStream();
-    private final Waves waves = new Waves(stream);
+    final Waves waves = new Waves(stream);
     final int[] offset = new int[MatterGrid.LEVELS], count = new int[MatterGrid.LEVELS];
     int total;
     private final int[] record = new int[MatterGrid.WORDS];
