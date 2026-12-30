@@ -26,7 +26,7 @@ import ua.zentix.incoming.util.StrikeClock;
 import ua.zentix.incoming.nuclear.radiation.RetinaScars;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -615,7 +615,7 @@ public final class ClientNuclear {
     }
 
     /** Whether the world has forgotten a detonation the client still {@code shows} ({@code /incoming clear}): its smoke must go too. */
-    static boolean shownAndGone(java.util.Collection<Integer> shows, List<Detonation> known) {
+    static boolean shownAndGone(Collection<Integer> shows, List<Detonation> known) {
         return shows.stream().anyMatch(id -> known.stream().noneMatch(d -> d.id() == id));
     }
 
@@ -959,8 +959,19 @@ public final class ClientNuclear {
         return !a.discarded && DETONATIONS.get(a.d.id()) == a;
     }
 
+    /** All of them, as they are now: one list until they change, for it is asked for by every mob several times a tick. */
     public static List<Active> detonations() {
-        return DETONATIONS.isEmpty() ? List.of() : Collections.unmodifiableList(new ArrayList<>(DETONATIONS.values()));
+        if (!same(all, DETONATIONS.values())) all = List.copyOf(DETONATIONS.values());
+        return all;
+    }
+
+    private static List<Active> all = List.of();
+
+    private static boolean same(List<Active> list, Collection<Active> now) {
+        if (list.size() != now.size()) return false;
+        int i = 0;
+        for (Active a : now) if (list.get(i++) != a) return false;
+        return true;
     }
 
     public static boolean isEmpty() {

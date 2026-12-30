@@ -26,12 +26,12 @@ public final class WallProbe {
         StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "camera %.0f %.0f %.0f biome %s, time %d; ", eye.x, eye.y, eye.z, biome, mc.level.getDayTime()));
         b.append(String.format(Locale.ROOT, "sky: sun (%.2f, %.2f) day %.2f sun %s sky %s exposure %.4f",
                 sky.sx, sky.sy, sky.day, rgb(sky.sun), rgb(sky.sky), sky.exposure));
-        float[] s = new float[BlastWall.SLOT];
         for (ClientNuclear.Active a : ClientNuclear.detonations()) {
             double t = a.seconds(0), ticks = a.ticks(0);
             Detonation d = a.d;
             double gx = eye.x - d.burst().x, gz = eye.z - d.burst().z, range = Math.hypot(gx, gz);
-            boolean head = a.wall.slot(t, s) && s[3] > 0;
+            BlastWall.Head s = a.wall.head(t);
+            boolean head = s != null;
             b.append(String.format(Locale.ROOT, " | det %d %.0f kt %s: t %.2f s, clock %.1f s, camera range %.0f, shock radius %.1f, fire growth %.4f",
                     d.id(), d.yieldKt(), d.surface() ? "surface" : "air", t, a.clockSeconds(0), range, d.frontRadius(ticks),
                     FireStormLaw.growth(a.clockSeconds(0))));
@@ -39,13 +39,13 @@ public final class WallProbe {
                 b.append(", no head");
                 continue;
             }
-            b.append(String.format(Locale.ROOT, ", head edge %.1f (edge - shock %.2f), wedge %.1f, top %.1f, scale %.4g, carried %.1f",
-                    s[0], s[0] - d.frontRadius(ticks), s[1], s[2], s[3], s[4]));
+            b.append(String.format(Locale.ROOT, ", head edge %.1f (edge - shock %.2f), wedge %.1f, top %.1f, densest %.4g",
+                    s.edge(), s.edge() - d.frontRadius(ticks), s.length(), s.top(), s.dense()));
             double ux = range > 1e-3 ? gx / range : 1, uz = range > 1e-3 ? gz / range : 0;
             for (double u : new double[]{0.05, 0.3, 1.0, 1.3}) {
-                double r = s[0] - u * s[1];
+                double r = s.edge() - u * s.length();
                 b.append(String.format(Locale.ROOT, "; u %.2f (r %.0f, sigma@0.1top %.3g):", u, r,
-                        BlastWall.sigma(s, ux * r, uz * r, 0.1 * s[2], 0)));
+                        s.sigma(ux * r, uz * r, 0.1 * s.top(), 0, 0)));
             }
         }
         return b.toString();
