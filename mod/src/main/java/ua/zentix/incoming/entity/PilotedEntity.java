@@ -66,7 +66,7 @@ abstract class PilotedEntity extends StrikeProjectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        // an old save keeps the decisions beside the rest
+        // an old save of a Shahed keeps the decisions beside the rest
         autopilot().load(tag.contains("autopilot") ? tag.getCompound("autopilot") : tag);
     }
 
