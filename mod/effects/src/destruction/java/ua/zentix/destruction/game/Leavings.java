@@ -49,8 +49,11 @@ final class Leavings {
                 }
                 e.discard();
             }
-            ItemEntity heap = grows ? new ItemEntity(level, e.getX(), e.getY(), e.getZ(), all, 0, 0, 0) : new ItemEntity(level, at.x, at.y, at.z, all);
+            Vec3 to = grows ? e.position() : at;
+            // an item with an entity of its own gets it from the loader, which looks for the game's plain one
+            ItemEntity heap = all.getItem().hasCustomEntity(all) ? new ItemEntity(level, to.x, to.y, to.z, all) : new Heap(level, to, all);
             heap.setDefaultPickUpDelay();
+            if (grows) heap.setDeltaMovement(Vec3.ZERO);
             laying = true;
             boolean lies;
             try {

@@ -51,6 +51,12 @@ public final class EchoMix {
     static final double[] PATH = {250, 1000, 3000, Double.POSITIVE_INFINITY};
     static final double[] CUTOFF = {0, 2000, 900, 450};
 
+    /**
+     * Samples after the last impulse in which the lowest {@link #CUTOFF} sinks under 1e-100: filtered to the end of the transform the rest would be
+     * numbers too small for the processor's fast path.
+     */
+    private static final int SETTLES = 1024;
+
     private EchoMix() {}
 
     /**
@@ -72,8 +78,8 @@ public final class EchoMix {
      *
      * @param t60 tail decay time (s) for reverb over the tracks: from delay spread, weighted by power
      */
-    public record Mix(List<Track> tracks, double t60, int taps) {
-        public static final Mix NONE = new Mix(List.of(), 0, 0);
+    public record Mix(List<Track> tracks, double t60) {
+        public static final Mix NONE = new Mix(List.of(), 0);
     }
 
     /** Response impulses of one direction: sample since direct impact, amplitude, grain copy. */
@@ -179,7 +185,7 @@ public final class EchoMix {
         double mean = sumT / sumE, spread = Math.sqrt(Math.max(0, sumT2 / sumE - mean * mean));
         // tail fades over the time in which most reflections arrive
         double t60 = Math.max(1.5, Math.min(8, 1 + mean + 2 * spread));
-        return new Mix(List.copyOf(tracks), t60, taps);
+        return new Mix(List.copyOf(tracks), t60);
     }
 
     /** Facet arrival spread, s (at most track length; no spread — 0). */
@@ -217,8 +223,9 @@ public final class EchoMix {
                 any = true;
             }
             if (!any || !filter) continue;
-            lowpass(part, CUTOFF[v]);
-            for (int i = 0; i < out.length; i++) out[i] += part[i];
+            int until = Math.min(out.length, span + SETTLES);
+            lowpass(part, CUTOFF[v], until);
+            for (int i = 0; i < until; i++) out[i] += part[i];
         }
     }
 
@@ -290,11 +297,11 @@ public final class EchoMix {
     }
 
     /** In-place low-pass (two one-pole filters in series — −12 dB per octave). */
-    static void lowpass(double[] y, double cutoff) {
+    static void lowpass(double[] y, double cutoff, int until) {
         double a = 1 - Math.exp(-2 * Math.PI * cutoff / RATE);
         for (int pass = 0; pass < 2; pass++) {
             double s = 0;
-            for (int i = 0; i < y.length; i++) {
+            for (int i = 0; i < until; i++) {
                 s += a * (y[i] - s);
                 y[i] = s;
             }

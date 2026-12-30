@@ -12,7 +12,6 @@ public final class Spectra {
     public static final Spectrum DRONE_ENGINE = Spectrum.of(-19.6, 0.0, -5.1, -9.6, -14.3, -19.2, -21.1, -37.7);
     public static final Spectrum LOITER_ENGINE = Spectrum.of(-53.3, -42.9, 0.0, -2.3, -3.7, -4.2, -2.1, -11.4);
     public static final Spectrum LOITER_DIVE = Spectrum.of(-27.4, -13.9, -4.9, 0.0, -0.2, -6.2, -13.6, -16.5);
-    public static final Spectrum MISSILE_ENGINE = Spectrum.of(-19.6, -9.5, -8.5, -9.4, -7.1, -3.9, 0.0, -9.9);
     public static final Spectrum MISSILE_ENGINE_REAR = Spectrum.of(-10.8, -0.4, 0.0, -5.4, -9.0, -11.8, -10.9, -20.6);
     public static final Spectrum BOMBER_ENGINE = Spectrum.of(-4.9, -1.0, 0.0, -1.2, -2.7, -3.5, -3.4, -7.7);
     public static final Spectrum BOMB_FALL = Spectrum.of(-37.6, -21.2, -10.2, -2.9, 0.0, -5.7, -15.0, -22.0);

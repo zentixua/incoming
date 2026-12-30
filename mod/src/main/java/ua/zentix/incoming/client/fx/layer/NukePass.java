@@ -346,6 +346,9 @@ public final class NukePass {
         return blank;
     }
 
+    /** The world is left: the storms whose fires lie on the card go with it. */
+    static void forget() { java.util.Arrays.fill(FIRE_SOURCE, null); }
+
     /** Map {@code f} on the card, −1: none. */
     private static int fire(int k, Fire f) {
         FIRE_NOW[k] = -1; if (!f.on()) return -1;
