@@ -117,7 +117,10 @@ public final class AreaLoader {
     private static final int SETTLE = 3;
     /** Unloading holders up to which the queue gives back areas freely: chunks leave by other ways too, and past {@link #UNLOAD_CALM} each of them is saved in that very tick. */
     private static final int UNLOAD_FREE = UNLOAD_CALM / 4;
-    /** Server ticks an area waits for that before it goes on {@link #credit}: a tick that ran over is followed by some without free time, and they need no more to save. */
+    /**
+     * Server ticks an area waits for that before it goes on {@link #credit}: a tick that ran over is followed by some without free time, and they need no more to save.
+     * It spares a short queue; in one that lasts longer every area has waited enough, and credit keeps its pace.
+     */
     private static final int PATIENCE = 15;
 
     /**

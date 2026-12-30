@@ -753,7 +753,7 @@ public final class LifecycleGameTests {
      *  above, and the queue that would be waiting for a place at the unloading would release the area once every 100 tick: after ~60 volleys -
      * 12,5 thousand ticket release and ~25 thousand downloaded chunks. Therefore, the queue goes at a vanilla pace (it translates into
      *  unloading 200 holders per tick and without free time): 8 districts without common holders go per tick to their
-     *  squares at this pace and two ticks per area, at unloading ({@link AreaLoader#unloading}) at the end of the tick not more
+     *  squares at this pace and two ticks per area (the first area's wait, {@code AreaLoader.PATIENCE}, is within them), at unloading ({@link AreaLoader#unloading}) at the end of the tick not more
      * 2000, this tempo and one area (for a tick vanilla retains in addition to its 2000 no more than its tempo and one area -
      *  and in the first tick, when free time returns), the vacation ticket is exactly for the areas in the queue, the released ones do not tick.
      */
